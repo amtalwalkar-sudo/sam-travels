@@ -46,7 +46,7 @@ class WorkDailyBusinessKilometreBackupTest {
         val dailyEnvelope = JSONObject().put("id", dailyId).put("schemaVersion", 1)
             .put("createdAt", endAt).put("updatedAt", endAt).put("source", "integration").put("revision", 1)
             .put("data", JSONObject().put("schemaVersion", 1).put("kind", "daily_business_kilometres")
-                .put("vehicleId", vehicleId).put("operationalDate", "2026-11-08")
+                .put("sourceEventContractVersion", 1).put("vehicleId", vehicleId).put("operationalDate", "2026-11-08")
                 .put("entries", org.json.JSONArray().put(JSONObject().put("shiftId", "shift-start")
                     .put("shiftStartEventId", "shift-start").put("shiftEndEventId", "shift-end")
                     .put("shiftStartedAt", startAt).put("shiftEndedAt", endAt)
