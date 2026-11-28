@@ -10,6 +10,8 @@
 - TypeScript and Kotlin keep platform-native implementations, but both implementations must pass the same fixture cases. The fixture is the conformance source for first/subsequent shift starts, personal-distance gaps, shift-end business distance, operational-boundary allocation and daily totals.
 - Browser IndexedDB and Android Room transactions remain platform-specific. They must call their platform's pure rule implementation rather than reimplementing the distance arithmetic inside persistence code.
 - Any rule change requires an explicit fixture/schema update and passing browser plus Android conformance tests. This is not a shared executable runtime and does not change stored event/projection schemas.
+- Backup validation reconstructs each complete v2 daily contribution from its immutable shift-start and shift-end/rotation events, recomputes allocation and totals, and checks projection revision and timestamps against event order. A committed v2 shift-end/rotation without a matching daily contribution is rejected before restore mutation.
+- Historical entries that predate source-event linkage are preserved as legacy records; they are not upgraded or fabricated into source-reconciled v2 contributions.
 
 ## Authority
 
