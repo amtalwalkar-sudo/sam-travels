@@ -97,7 +97,7 @@ describe("Maintenance browser backup participant", () => {
     ];
     await browserDatabase.driverEvents.bulkPut(events as never[]);
     await browserDatabase.records.put({ id: dailyId, schemaVersion: 1, createdAt: firstEnd, updatedAt: unallocated ? secondEnd : firstEnd,
-      source: "integration", revision, data: { schemaVersion: 1, kind: "daily_business_kilometres", vehicleId,
+      source: "integration", revision, data: { schemaVersion: 1, kind: "daily_business_kilometres", sourceEventContractVersion: 1, vehicleId,
         operationalDate: "2026-11-02", entries: [
           { shiftId: "shift-a", shiftStartEventId: "shift-a", shiftEndEventId: "shift-end-a", shiftStartedAt: firstStart, shiftEndedAt: firstEnd, startOdometerKm: 100, endOdometerKm: 220, businessKm: 120, personalKm: 0, allocationStatus: "allocated" },
           ...(unallocated ? [{ shiftId: "shift-b", shiftStartEventId: "shift-b", shiftEndEventId: "shift-end-b", shiftStartedAt: secondStart, shiftEndedAt: secondEnd, startOdometerKm: 220, endOdometerKm: 220 + unallocated, businessKm: unallocated, personalKm: 0, allocationStatus: "awaiting_operational_boundary" }] : []),
