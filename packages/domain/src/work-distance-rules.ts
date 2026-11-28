@@ -103,7 +103,11 @@ export function validateWorkDailyDistanceProjections(records: readonly unknown[]
     }
     const entries = data.entries as Array<Record<string, unknown>>;
     const totals: DailyDistanceEntry[] = [];
-    for (const entry of entries) {
+    for (const rawEntry of entries) {
+      if (!rawEntry || typeof rawEntry !== "object" || Array.isArray(rawEntry)) {
+        throw new Error("backup_work_daily_distance_entry_invalid");
+      }
+      const entry = rawEntry as Record<string, unknown>;
       const shiftId = entry.shiftId;
       const startId = entry.shiftStartEventId;
       const endId = entry.shiftEndEventId;
