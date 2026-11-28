@@ -20,14 +20,18 @@ const baseCommand = (overrides: Partial<DriverTransitionCommand> = {}): DriverTr
 
 describe("Operational Truth shared conformance contract", () => {
   it("matches the shared trip lifecycle transition matrix", () => {
-    for (const row of operationalTruth.tripTransitions) {
+    const rows = operationalTruth.tripTransitions as readonly { id: string; from: string; event: string; expected: string | null }[];
+    for (const row of rows) {
       expect(transitionTarget(row.from as DriverWorkflowState, row.event as DriverTransitionCommand["eventType"]), row.id)
         .toBe(row.expected);
     }
   });
 
   it("classifies offline command replay and conflict cases without last-write-wins", () => {
-    for (const row of operationalTruth.syncConflictCases) {
+    const rows = operationalTruth.syncConflictCases as readonly {
+      id: string; expected: string; expectedRevision?: number; currentRevision?: number;
+    }[];
+    for (const row of rows) {
       const incoming = baseCommand();
       let known: KnownOperationalCommandV1[] = [];
       let currentRevision = 5;
