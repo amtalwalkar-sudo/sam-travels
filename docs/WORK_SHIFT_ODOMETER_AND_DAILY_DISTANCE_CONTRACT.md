@@ -11,6 +11,7 @@
 - Browser IndexedDB and Android Room transactions remain platform-specific. They must call their platform's pure rule implementation rather than reimplementing the distance arithmetic inside persistence code.
 - Any rule change requires an explicit fixture/schema update and passing browser plus Android conformance tests. This is not a shared executable runtime and does not change stored event/projection schemas.
 - Backup validation reconstructs each complete v2 daily contribution from its immutable shift-start and shift-end/rotation events, recomputes allocation and totals, and checks projection revision and timestamps against event order. A committed v2 shift-end/rotation without a matching daily contribution is rejected before restore mutation.
+- New browser and Room daily projections declare `sourceEventContractVersion: 1`; restore validates their full source-event linkage and deterministic projection envelope. Older projections without this marker remain readable as legacy history and are not silently reinterpreted under the newer source-event contract.
 - Historical entries that predate source-event linkage are preserved as legacy records; they are not upgraded or fabricated into source-reconciled v2 contributions.
 
 ## Authority
