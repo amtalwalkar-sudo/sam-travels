@@ -68,7 +68,7 @@ internal object WorkDailyBusinessKilometreStore {
             entry.getLong("businessKm") to entry.optString("allocationStatus")
         })
         val data = JSONObject().put("schemaVersion", 1).put("kind", "daily_business_kilometres")
-            .put("vehicleId", vehicleId).put("operationalDate", operationalDate)
+            .put("sourceEventContractVersion", 1).put("vehicleId", vehicleId).put("operationalDate", operationalDate)
             .put("entries", entries).put("totalBusinessKm", totals.totalBusinessKm).put("unallocatedBusinessKm", totals.unallocatedBusinessKm)
         val envelope = JSONObject().put("id", dailyId).put("schemaVersion", 1)
             .put("createdAt", existingEnvelope?.optString("createdAt") ?: now).put("updatedAt", now)
