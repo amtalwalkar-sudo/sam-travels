@@ -34,7 +34,8 @@ class WorkDailyBusinessKilometreBackupTest {
         val startEvent = event("shift-start", "shift_start", startAt, 1, "idle",
             JSONObject().put("schemaVersion", 1).put("readingKm", 500),
             JSONObject().put("schemaVersion", 1).put("driverId", "driver-1")
-                .put("assignmentId", "assignment-1").put("vehicleId", vehicleId))
+                .put("assignmentId", "assignment-1").put("vehicleId", vehicleId)
+                .put("selectionRevision", 1).put("driverRevision", 1).put("vehicleRevision", 1).put("assignmentRevision", 1))
         val endEvent = event("shift-end", "shift_end", endAt, 2, "shift_active",
             JSONObject().put("schemaVersion", 1).put("readingKm", 600).put("businessKm", 100))
         val dailyId = "work:daily-business-km:" + java.net.URLEncoder.encode(vehicleId, "UTF-8") + ":2026-11-08"
