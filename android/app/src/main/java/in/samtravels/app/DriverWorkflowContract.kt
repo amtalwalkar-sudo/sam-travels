@@ -34,7 +34,7 @@ internal object DriverWorkflowContract {
         if(workflowVersion==2L&&(eventType=="shift_start"||eventType=="shift_end"||eventType=="shift_rotate")) {
             val odometer=command.optJSONObject("odometer")?:error("shift_odometer_required")
             val allowed=setOf("schemaVersion","readingKm","previousConfirmedKm","personalKm","businessKm")
-            require(odometer.keys().asSequence().toSet().all{it in allowed}&&odometer.optInt("schemaVersion",-1)==1) { "shift_odometer_invalid" }
+            require(odometer.keys().asSequence().toSet().all{it in allowed}&&odometer.optInt("schemaVersion",-1)==1) { "shift_odometer_invalid: schemaVersion=${odometer.opt("schemaVersion")}, keys=${odometer.keys().asSequence().toList().sorted()}" }
             fun validKm(key:String,required:Boolean=false):Long? {
                 if(!odometer.has(key)) { require(!required){"shift_odometer_invalid"};return null }
                 val value=odometer.opt(key) as? Number?:error("shift_odometer_invalid")
