@@ -256,8 +256,15 @@ export async function runSemanticFixtureProductionCalculations(inputRows: readon
     businessSettings: businessSettings as never, adminSettings: performanceAdmin, fullCost, allocation,
     tripFinancials: tripFinancials as never, recordRepository: repository as never,
   }).calculate(businessStartDate, "2026-11-03");
-  const complianceRecoveryDaily = performance.recovery.daily.filter(item => item.sourceId === complianceTargetId);
-  const complianceRecoveryDailyPaise = complianceRecoveryDaily.reduce((sum, item) => sum + item.amountPaise, 0);
+  const canonicalComplianceDaily = complianceRecoverySource.daily.filter(item =>
+    item.date >= businessStartDate && item.date <= "2026-11-03");
+  const canonicalComplianceDailyPaise = canonicalComplianceDaily.reduce((sum, item) => sum + item.amountPaise, 0);
+  const performanceComplianceByDate = new Map(performance.daily.map(item => [item.date, item.costs.compliance]));
+  for (const row of canonicalComplianceDaily) {
+    if (performanceComplianceByDate.get(row.date) !== row.amountPaise) {
+      throw new Error("semantic_parity_performance_canonical_compliance_daily_mismatch:" + row.date);
+    }
+  }
   const dailyExpenseClassification = dailyExpenseRows.reduce((total, item) => ({
     normalOperatingExpensePaise: total.normalOperatingExpensePaise + item.normalOperatingExpensePaise,
     fullCostExpensePaise: total.fullCostExpensePaise + item.fullCostExpensePaise,
@@ -279,8 +286,10 @@ export async function runSemanticFixtureProductionCalculations(inputRows: readon
       calculationId: performance.calculationId,
       monthlyDriverTargetPaise: performance.period.monthlyDriverTargetPaise,
       period: performance.period, daily: performance.daily,
-      recovery: { totalPaise: performance.recovery.totalPaise,
-        complianceSourcePaise: complianceRecoveryDailyPaise, complianceDaily: complianceRecoveryDaily },
+      recovery: { totalPaise: performance.recovery.totalPaise },
+      canonicalCompliance: { sourcePaise: canonicalComplianceDailyPaise,
+        daily: canonicalComplianceDaily.map(item => ({ date: item.date, amountPaise: item.amountPaise,
+          sourceId: item.sourceId, sourceVersion: item.sourceVersion })) },
       provenance: performance.provenance.sourceRefs,
       completeness: performance.provenance.completeness, passbook: performance.passbook,
     },

@@ -334,7 +334,7 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
             assertTrue("Performance output retains manual source provenance", output.getString("provenance").contains("feature:performance:pre-business-cost:123e4567-e89b-42d3-a456-426614174091"))
             assertTrue("Performance output retains EMI schedule provenance", output.getString("provenance").contains("feature:finance:loan:123e4567-e89b-42d3-a456-426614174092:emi:1:v1"))
             assertTrue("Performance output retains Compliance source provenance", output.getString("provenance").contains("feature:compliance:123e4567-e89b-42d3-a456-426614174093"))
-            stage = "verify recovery presentation"
+            stage = "verify manual-only recovery presentation"
             evaluate(webView, """
                 (() => {
                   const tab = [...document.querySelectorAll('[role="tab"]')]
@@ -350,7 +350,7 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
                   rows: document.querySelector(".performance-recovery tbody")?.innerText || ""
                 }))()
             """.trimIndent()))
-            assertTrue("Recovery presentation shows ₹234.00: " + recovery.getString("summary"), recovery.getString("summary").contains("${expectedRupees("recoveryTotalPaise")}"))
+            assertTrue("Recovery presentation must not reintroduce canonical EMI/Compliance totals into the manual recovery summary: " + recovery.getString("summary"), !recovery.getString("summary").contains("${expectedRupees("recoveryTotalPaise")}"))
             assertTrue("Recovery presentation shows Business Start Date", recovery.getString("summary").contains(businessStartDate))
             assertTrue("Recovery presentation shows the 18-month end boundary", recovery.getString("summary").contains(targetDate))
             assertTrue("Recovery table has no allocation on its exclusive end date", recovery.getString("rows").isEmpty())

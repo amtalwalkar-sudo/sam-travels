@@ -30,7 +30,7 @@ describe("Performance fixed-cost allocation adapter v1", () => {
         sourceAmountPaise: 31, disposition: "allocated",
         sourcePeriod: { from: "2026-01-01", to: "2026-02-28", label: "EMI installment 2" },
         eligibleFrom: "2026-03-01", eligibleTo: "2026-03-31",
-        daily: daily("loan:emi:pre-business", "emi", 2, "2026-03-01", "2026-03-31"),
+        daily: daily("loan:emi:pre-business", "emi", 2, "2026-03-01", "2026-03-31").map(row => ({ ...row, scheduleVersion: 1 })),
       }),
       source({
         sourceId: "loan:emi:2", sourceKind: "emi", sourceVersion: 2, scheduleVersion: 1,
@@ -81,7 +81,6 @@ describe("Performance fixed-cost allocation adapter v1", () => {
     });
 
     await adapter.prepareSnapshot("2026-03-01", "2026-12-31");
-    const preBusiness = await adapter.listPreBusinessRecoveryEntries();
     const emi = await adapter.listDailyEmiAllocations("2026-03-01", "2026-03-31");
     const compliance = await adapter.listDailyComplianceAllocations("2026-03-01", "2026-12-31");
     const firstDayEmi = await adapter.listDailyEmiAllocations("2026-03-01", "2026-03-01");
@@ -90,21 +89,29 @@ describe("Performance fixed-cost allocation adapter v1", () => {
     adapter.releaseSnapshot();
 
     expect(reads).toBe(1);
-    expect(emi.reduce((sum, row) => sum + row.amountPaise, 0)).toBe(31);
-    expect(preBusiness).toContainEqual(expect.objectContaining({ sourceId: "loan:emi:pre-business", amountPaise: 31, origin: "emi", scheduleVersion: 1 }));
-    expect(preBusiness).toContainEqual(expect.objectContaining({ sourceId: "compliance:pre-business", amountPaise: 31, origin: "compliance" }));
+    expect(emi.reduce((sum, row) => sum + row.amountPaise, 0)).toBe(62);
+    expect(emi).toContainEqual(expect.objectContaining({
+      date: "2026-03-01", amountPaise: 1,
+      sourceRefs: expect.arrayContaining([expect.objectContaining({ sourceId: "loan:emi:pre-business", scheduleVersion: 1 })]),
+    }));
     expect(emi.every(row => row.verified && row.sourceRefs[0].revision === 2)).toBe(true);
     expect(emi.find(row => row.sourceRefs[0].sourceId === "loan:emi:3")?.sourceRefs[0].scheduleVersion).toBe(1);
     expect(new Set(emi.map(row => row.sourceRefs[0].sourceId)))
-      .toEqual(new Set(["loan:emi:3"]));
-    expect(compliance.reduce((sum, row) => sum + row.amountPaise, 0)).toBe(306);
-    expect(compliance.every(row => row.verified &&
-      row.sourceRefs.some(ref => ref.sourceId === "compliance:overlap" && ref.revision === 4) &&
+      .toEqual(new Set(["loan:emi:3", "loan:emi:pre-business"]));
+    expect(compliance.reduce((sum, row) => sum + row.amountPaise, 0)).toBe(337);
+    expect(compliance).toContainEqual(expect.objectContaining({
+      date: "2026-03-01", amountPaise: 1,
+      sourceRefs: expect.arrayContaining([expect.objectContaining({ sourceId: "compliance:pre-business" })]),
+    }));
+    expect(compliance.every(row => row.verified)).toBe(true);
+    const correctedOverlapRows = compliance.filter(row =>
+      row.sourceRefs.some(ref => ref.sourceId === "compliance:overlap"));
+    expect(correctedOverlapRows.every(row =>
       row.sourceRefs.some(ref => ref.sourceId === "historical-correction:compliance-validity-change" && ref.revision === 1))).toBe(true);
     // The adapter returns the canonical daily paise rows verbatim and does not
     // reconstruct a new distribution for the requested report window.
-    expect(firstDayEmi.reduce((sum, row) => sum + row.amountPaise, 0)).toBe(1);
-    expect(firstDayCompliance.reduce((sum, row) => sum + row.amountPaise, 0)).toBe(1);
+    expect(firstDayEmi.reduce((sum, row) => sum + row.amountPaise, 0)).toBe(2);
+    expect(firstDayCompliance.reduce((sum, row) => sum + row.amountPaise, 0)).toBe(2);
     expect(completeness).toEqual([expect.objectContaining({ status: "review-required" })]);
   });
 
