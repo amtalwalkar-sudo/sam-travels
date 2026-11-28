@@ -36,7 +36,7 @@ describe("Work daily-distance projection backup integrity", () => {
     } });
     await browserDatabase.records.put({
       id: dailyId, schemaVersion: 1, createdAt: endAt, updatedAt: endAt, source: "integration", revision: 1,
-      data: { schemaVersion: 1, kind: "daily_business_kilometres", vehicleId, operationalDate: "2026-11-08",
+      data: { schemaVersion: 1, kind: "daily_business_kilometres", sourceEventContractVersion: 1, vehicleId, operationalDate: "2026-11-08",
         entries: [{ shiftId: "shift-start", shiftStartEventId: "shift-start", shiftEndEventId: "shift-end",
           shiftStartedAt: startAt, shiftEndedAt: endAt, startOdometerKm: 500, endOdometerKm: 600,
           businessKm: 100, personalKm: 0, allocationStatus: "allocated" }],
