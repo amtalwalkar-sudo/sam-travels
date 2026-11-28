@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "timezone": "Asia/Kolkata",
+  "boundaryLocalTime": "04:00",
+  "shiftStartCases": [
+    {"id":"first-shift","previousConfirmedKm":null,"readingKm":100,"providedPreviousKm":null,"providedPersonalKm":null,"valid":true,"personalKm":0},
+    {"id":"unchanged-reading","previousConfirmedKm":500,"readingKm":500,"providedPreviousKm":500,"providedPersonalKm":0,"valid":true,"personalKm":0},
+    {"id":"personal-gap","previousConfirmedKm":500,"readingKm":550,"providedPreviousKm":500,"providedPersonalKm":50,"valid":true,"personalKm":50},
+    {"id":"lower-than-confirmed","previousConfirmedKm":500,"readingKm":499,"providedPreviousKm":500,"providedPersonalKm":0,"valid":false},
+    {"id":"wrong-previous-snapshot","previousConfirmedKm":500,"readingKm":550,"providedPreviousKm":499,"providedPersonalKm":51,"valid":false},
+    {"id":"wrong-personal-distance","previousConfirmedKm":500,"readingKm":550,"providedPreviousKm":500,"providedPersonalKm":49,"valid":false}
+  ],
+  "shiftEndCases": [
+    {"id":"zero-business-distance","startOdometerKm":500,"readingKm":500,"providedBusinessKm":0,"valid":true,"businessKm":0},
+    {"id":"positive-business-distance","startOdometerKm":500,"readingKm":600,"providedBusinessKm":100,"valid":true,"businessKm":100},
+    {"id":"odometer-rollback","startOdometerKm":500,"readingKm":499,"providedBusinessKm":0,"valid":false},
+    {"id":"wrong-business-distance","startOdometerKm":500,"readingKm":600,"providedBusinessKm":99,"valid":false}
+  ],
+  "allocationCases": [
+    {"id":"same-operational-day","startOperationalDate":"2026-11-08","endOperationalDate":"2026-11-08","rotation":false,"expected":"allocated"},
+    {"id":"crossed-boundary-pending","startOperationalDate":"2026-11-08","endOperationalDate":"2026-11-09","rotation":false,"expected":"awaiting_operational_boundary"},
+    {"id":"confirmed-rotation","startOperationalDate":"2026-11-08","endOperationalDate":"2026-11-09","rotation":true,"expected":"allocated"}
+  ],
+  "aggregateCases": [
+    {"id":"pending-never-enters-confirmed-total","entries":[{"businessKm":100,"allocationStatus":"allocated"},{"businessKm":40,"allocationStatus":"awaiting_operational_boundary"},{"businessKm":0,"allocationStatus":"allocated"}],"expectedTotalBusinessKm":100,"expectedUnallocatedBusinessKm":40,"fullyAllocated":false},
+    {"id":"fully-allocated-day","entries":[{"businessKm":25,"allocationStatus":"allocated"},{"businessKm":0,"allocationStatus":"allocated"}],"expectedTotalBusinessKm":25,"expectedUnallocatedBusinessKm":0,"fullyAllocated":true},
+    {"id":"personal-km-not-in-business-aggregate","entries":[{"businessKm":100,"personalKm":50,"allocationStatus":"allocated"}],"expectedTotalBusinessKm":100,"expectedUnallocatedBusinessKm":0,"fullyAllocated":true}
+  ]
+}
