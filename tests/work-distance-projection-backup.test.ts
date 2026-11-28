@@ -21,7 +21,7 @@ describe("Work daily-distance projection backup integrity", () => {
       command: { schemaVersion: 1, workflowVersion: 2, commandId: "shift-start", eventId: "shift-start",
         eventType: "shift_start", originSurface: "pwa", transitionAt: startAt, expectedPriorState: "idle",
         expectedRevision: 0, idempotencyKey: "shift-start", driverContext: { schemaVersion: 1, driverId: "driver-1",
-          assignmentId: "assignment-1", vehicleId }, odometer: { schemaVersion: 1, readingKm: 500 } },
+          assignmentId: "assignment-1", vehicleId, selectionRevision: 1, driverRevision: 1, vehicleRevision: 1, assignmentRevision: 1 }, odometer: { schemaVersion: 1, readingKm: 500 } },
     };
     const end = {
       eventId: "shift-end", committedAt: endAt, revision: 2,
