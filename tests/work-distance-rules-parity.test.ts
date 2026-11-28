@@ -54,7 +54,7 @@ describe("Work distance rules shared conformance fixture", () => {
     const daily = {
       id: "work:daily-business-km:" + encodeURIComponent(vehicleId) + ":2026-11-08",
       revision: 1, createdAt: endAt, updatedAt: endAt,
-      data: { schemaVersion: 1, kind: "daily_business_kilometres", vehicleId, operationalDate: "2026-11-08",
+      data: { schemaVersion: 1, kind: "daily_business_kilometres", sourceEventContractVersion: 1, vehicleId, operationalDate: "2026-11-08",
         entries: [{ shiftId: "shift-start", shiftStartEventId: "shift-start", shiftEndEventId: "shift-end",
           shiftStartedAt: startAt, shiftEndedAt: endAt, startOdometerKm: 500, endOdometerKm: 600,
           businessKm: 100, personalKm: 0, allocationStatus: "allocated" }],
