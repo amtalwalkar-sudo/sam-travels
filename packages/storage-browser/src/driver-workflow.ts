@@ -7,6 +7,7 @@ import type { DriverWorkflowRepository } from "../../application/src/driver-work
 import { browserDatabase } from "./database";
 import { operationalDateAt, resolveWorkDriverContext } from "../../domain/src/work-driver-context";
 import { resolveDriverContextV1 } from "../../domain/src/driver-workflow";
+import { calculateShiftBusinessKm, classifyDailyDistanceAllocation, isValidShiftStartOdometer, reconcileDailyDistanceEntries } from "../../domain/src/work-distance-rules";
 type SnapshotRow={id:"driver-state";value:DriverStateProjection};
 type OutboxRow={id:string;eventId:string;revision:number;integrationId:string;contractVersion:number;eventName:string;payloadVersion:number;delivered:boolean;createdAt:string};
 const states=()=>browserDatabase.table("driverState") as Table<SnapshotRow,string>;
@@ -21,12 +22,11 @@ export class DexieDriverWorkflowRepository implements DriverWorkflowRepository{
  if(intent.command.workflowVersion===2&&intent.command.eventType==="shift_rotate"&&s.state==="trip_active")throw new Error("shift_rotation_during_active_trip");
  if(intent.command.workflowVersion===2&&intent.command.eventType==="shift_start"&&intent.command.odometer){
   const previous=s.lastConfirmedOdometerKm,odometer=intent.command.odometer;
-  if(previous!==undefined&&(odometer.readingKm<previous||odometer.previousConfirmedKm!==previous||odometer.personalKm!==odometer.readingKm-previous))throw new Error("shift_start_odometer_invalid");
-  if(previous===undefined&&(odometer.previousConfirmedKm!==undefined||odometer.personalKm!==undefined))throw new Error("shift_start_odometer_invalid");
+  if(!isValidShiftStartOdometer(previous,odometer.readingKm,odometer.previousConfirmedKm,odometer.personalKm))throw new Error("shift_start_odometer_invalid");
  }
  if(intent.command.workflowVersion===2&&(intent.command.eventType==="shift_end"||intent.command.eventType==="shift_rotate")&&intent.command.odometer){
   const start=s.shiftStartOdometerKm,odometer=intent.command.odometer;
-  if(start===undefined||odometer.readingKm<start||odometer.businessKm!==odometer.readingKm-start)throw new Error("shift_end_odometer_invalid");
+  if(calculateShiftBusinessKm(start,odometer.readingKm,odometer.businessKm)===undefined)throw new Error("shift_end_odometer_invalid");
  }
  if(intent.command.eventType==="shift_end"||intent.command.eventType==="shift_rotate"){
   const outstanding=(await browserDatabase.records.toArray()).some(record=>
@@ -84,13 +84,12 @@ export class DexieDriverWorkflowRepository implements DriverWorkflowRepository{
     if(existing&&(!previousData||previousData.schemaVersion!==1||previousData.kind!=="daily_business_kilometres"||previousData.vehicleId!==vehicleId||previousData.operationalDate!==operationalDate||!Array.isArray(previousData.entries)))throw new Error("daily_business_km_record_invalid");
     const entries=[...(previousData?.entries??[])];
     if(entries.some(entry=>entry.shiftId===current.shiftId))throw new Error("daily_business_km_duplicate_shift");
-    const allocationStatus=command.eventType==="shift_rotate"||operationalDateAt(command.transitionAt)===operationalDate?"allocated":"awaiting_operational_boundary";
+    const allocationStatus=classifyDailyDistanceAllocation(operationalDate,operationalDateAt(command.transitionAt),command.eventType==="shift_rotate");
     const shiftEndedAt=command.eventType==="shift_rotate"?command.rotation!.boundaryAt:command.transitionAt;
     entries.push({shiftId:current.shiftId,shiftStartEventId:current.shiftId,shiftEndEventId:command.eventId,shiftStartedAt:current.shiftStartedAt,shiftEndedAt,
       startOdometerKm:current.shiftStartOdometerKm,endOdometerKm:command.odometer.readingKm,businessKm:command.odometer.businessKm,personalKm:current.shiftStartPersonalKm??0,allocationStatus});
-    const totalBusinessKm=entries.reduce((sum,entry)=>sum+(entry.allocationStatus==="allocated"?Number(entry.businessKm):0),0);
-    const unallocatedBusinessKm=entries.reduce((sum,entry)=>sum+(entry.allocationStatus==="awaiting_operational_boundary"?Number(entry.businessKm):0),0);
-    if(!Number.isSafeInteger(totalBusinessKm)||!Number.isSafeInteger(unallocatedBusinessKm))throw new Error("daily_business_km_total_out_of_range");
+    const totals=reconcileDailyDistanceEntries(entries.map(entry=>({businessKm:Number(entry.businessKm),allocationStatus:entry.allocationStatus as "allocated"|"awaiting_operational_boundary"})));
+    const {totalBusinessKm,unallocatedBusinessKm}=totals;
     await browserDatabase.records.put({id,schemaVersion:1,createdAt:existing?.createdAt??now,updatedAt:now,source:"integration",revision:(existing?.revision??0)+1,
       data:{schemaVersion:1,kind:"daily_business_kilometres",vehicleId,operationalDate,entries,totalBusinessKm,unallocatedBusinessKm}});
    }
