@@ -46,14 +46,18 @@ internal object WorkDistanceRules {
     fun reconcileDailyDistance(entries: List<Pair<Long, String>>): DailyTotals {
         var allocated = 0L
         var unallocated = 0L
+        var hasUnallocatedEntries = false
         entries.forEach { (businessKm, allocationStatus) ->
             require(businessKm >= 0L) { "daily_business_km_entry_invalid" }
             when (allocationStatus) {
                 "allocated" -> allocated = Math.addExact(allocated, businessKm)
-                "awaiting_operational_boundary" -> unallocated = Math.addExact(unallocated, businessKm)
+                "awaiting_operational_boundary" -> {
+                    hasUnallocatedEntries = true
+                    unallocated = Math.addExact(unallocated, businessKm)
+                }
                 else -> error("daily_business_km_allocation_status_invalid")
             }
         }
-        return DailyTotals(allocated, unallocated, unallocated == 0L)
+        return DailyTotals(allocated, unallocated, !hasUnallocatedEntries && unallocated == 0L)
     }
 }
