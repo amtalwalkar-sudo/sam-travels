@@ -45,8 +45,8 @@ describe("Operational Truth shared conformance contract", () => {
       } else if (row.id === "reused-idempotency-key") {
         known = [{ command: baseCommand({ eventId: "event-other", commandId: "command-other" }), status: "recorded" }];
       } else if (row.id === "stale-expected-revision" || row.id === "future-expected-revision") {
-        incoming.expectedRevision = row.expectedRevision;
-        currentRevision = row.currentRevision;
+        incoming.expectedRevision = row.expectedRevision ?? -1;
+        currentRevision = row.currentRevision ?? 5;
       } else if (row.id === "two-distinct-commands-same-base") {
         known = [{ command: baseCommand({ eventId: "event-other", commandId: "command-other", idempotencyKey: "idem-other" }), status: "pending_location" }];
       }
