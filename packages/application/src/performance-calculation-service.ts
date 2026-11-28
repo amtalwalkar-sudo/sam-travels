@@ -157,8 +157,8 @@ export class PerformanceCalculationServiceV1 {
     // BusinessStartDateCostAllocationService. Only manual entries use this
     // Performance-owned recovery schedule.
     const preBusinessRecovery = [...manualRecovery];
-    if (preBusinessRecovery.some(row => !["manual", "emi", "compliance"].includes(row.origin))) {
-      throw new Error("performance_pre_business_recovery_source_kind_invalid");
+    if (preBusinessRecovery.some(row => row.origin !== "manual")) {
+      throw new Error("performance_manual_pre_business_recovery_source_kind_invalid");
     }
 
     // Bind the result to the complete set of source revisions actually read,
