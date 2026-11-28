@@ -58,9 +58,7 @@ internal object DriverWorkflowContract {
                 driver.optInt("schemaVersion",-1)==1&&driver.optString("driverId").matches(Regex("[A-Za-z0-9_-]{1,128}"))&&
                 driver.optString("assignmentId").matches(Regex("[A-Za-z0-9_-]{1,128}"))&&
                 driver.optString("vehicleId").matches(Regex("feature:vehicle:[A-Za-z0-9_-]{1,128}"))&&
-                (revisionFields.isEmpty()||revisionFields.all { field ->
-                    if (!driver.has(field)) true else integer(driver,field)>=0L
-                })) { "invalid_driver_context" }
+                (fields==baseFields||revisionFields.all { field -> integer(driver,field)>=1L })) { "invalid_driver_context" }
         }
         if(command.has("tripContext")) {
             require(eventType=="trip_create"&&workflowVersion==2L) { "invalid_trip_context" }
