@@ -151,7 +151,6 @@ async function readSnapshotTables(tables: Table<unknown, string>[]): Promise<Bro
   const entries = await Promise.all(tables.map(async table => [table.name, await table.toArray()] as const));
   return Object.fromEntries(entries) as unknown as BrowserSnapshotData;
 }
-
 function rowKey(table: BrowserSnapshotTable, row: unknown): string {
   if (!row || typeof row !== "object") return JSON.stringify(row);
   const value = row as Record<string, unknown>;
@@ -161,7 +160,6 @@ function rowKey(table: BrowserSnapshotTable, row: unknown): string {
   }
   return String(value.id ?? value.eventId ?? "");
 }
-
 function snapshotsEqual(left: BrowserSnapshotData, right: BrowserSnapshotData): boolean {
   return tableNames().every(name => {
     const canonical = (rows: unknown[]) => [...rows]
