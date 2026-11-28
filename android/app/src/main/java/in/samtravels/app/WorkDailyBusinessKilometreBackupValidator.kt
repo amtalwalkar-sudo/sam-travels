@@ -26,6 +26,15 @@ internal object WorkDailyBusinessKilometreBackupValidator {
                 id == "work:daily-business-km:" + java.net.URLEncoder.encode(vehicleId, "UTF-8") + ":" + operationalDate) {
                 "backup_work_daily_distance_record_invalid"
             }
+            val linkedEntries = (0 until entries.length()).mapNotNull { entries.optJSONObject(it) }
+            fun fullyLinked(entry: JSONObject) = entry.has("shiftStartEventId") && entry.has("shiftEndEventId") &&
+                entry.has("startOdometerKm") && entry.has("endOdometerKm") &&
+                entry.has("shiftStartedAt") && entry.has("shiftEndedAt")
+            // Preserve legacy unlinked history; only complete v2 contributions are source-reconciled.
+            if (linkedEntries.none(::fullyLinked)) return@forEach
+            require(linkedEntries.size == entries.length() && linkedEntries.all(::fullyLinked)) {
+                "backup_work_daily_distance_entry_invalid"
+            }
             val totals = mutableListOf<Pair<Long, String>>()
             for (index in 0 until entries.length()) {
                 val entry = entries.optJSONObject(index) ?: error("backup_work_daily_distance_entry_invalid")
