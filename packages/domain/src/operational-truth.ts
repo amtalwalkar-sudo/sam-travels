@@ -20,7 +20,7 @@ export type OperationalCommandDecisionV1 =
 
 /** Canonical JSON makes payload identity independent of object key insertion order. */
 export function canonicalOperationalPayloadV1(value: unknown): string {
-  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "undefined";
   if (Array.isArray(value)) return "[" + value.map(canonicalOperationalPayloadV1).join(",") + "]";
   const row = value as Record<string, unknown>;
   return "{" + Object.keys(row).sort().map(key =>
