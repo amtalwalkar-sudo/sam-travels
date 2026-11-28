@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { RecordEnvelope } from "../packages/core/src/types";
 import type { DriverEvent } from "../packages/domain/src/driver-workflow";
+import type { MaintenanceService } from "../packages/application/src/maintenance-service";
 import { accrueMaintenanceForCompletedWorkDay } from "../packages/application/src/maintenance-daily-accrual-integration";
 
 function rotationEvent(): DriverEvent {
@@ -36,8 +37,8 @@ describe("Maintenance consumes only fully reconciled Work distance", () => {
     ], 100, 0);
     const accrue = vi.fn(async () => undefined);
     await expect(accrueMaintenanceForCompletedWorkDay({
-      event: rotationEvent(), records: { list: async () => [record] },
-      maintenance: { accrueDailyBusinessKilometres: accrue }, source: "web",
+      event: rotationEvent(), records: { list: async <T>() => [record as RecordEnvelope<T>] },
+      maintenance: { accrueDailyBusinessKilometres: accrue as unknown as MaintenanceService["accrueDailyBusinessKilometres"] }, source: "web",
     })).rejects.toThrow("maintenance_daily_business_km_not_fully_allocated");
     expect(accrue).not.toHaveBeenCalled();
   });
@@ -48,8 +49,8 @@ describe("Maintenance consumes only fully reconciled Work distance", () => {
     ], 100, 0);
     const accrue = vi.fn(async () => undefined);
     await expect(accrueMaintenanceForCompletedWorkDay({
-      event: rotationEvent(), records: { list: async () => [record] },
-      maintenance: { accrueDailyBusinessKilometres: accrue }, source: "web",
+      event: rotationEvent(), records: { list: async <T>() => [record as RecordEnvelope<T>] },
+      maintenance: { accrueDailyBusinessKilometres: accrue as unknown as MaintenanceService["accrueDailyBusinessKilometres"] }, source: "web",
     })).rejects.toThrow("maintenance_daily_business_km_not_fully_allocated");
     expect(accrue).not.toHaveBeenCalled();
   });
@@ -61,8 +62,8 @@ describe("Maintenance consumes only fully reconciled Work distance", () => {
     ], 125, 0);
     const accrue = vi.fn(async () => undefined);
     await accrueMaintenanceForCompletedWorkDay({
-      event: rotationEvent(), records: { list: async () => [record] },
-      maintenance: { accrueDailyBusinessKilometres: accrue }, source: "web",
+      event: rotationEvent(), records: { list: async <T>() => [record as RecordEnvelope<T>] },
+      maintenance: { accrueDailyBusinessKilometres: accrue as unknown as MaintenanceService["accrueDailyBusinessKilometres"] }, source: "web",
     });
     expect(accrue).toHaveBeenCalledOnce();
     expect(accrue).toHaveBeenCalledWith({
