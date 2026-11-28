@@ -91,7 +91,7 @@ export class DexieDriverWorkflowRepository implements DriverWorkflowRepository{
     const totals=reconcileDailyDistanceEntries(entries.map(entry=>({businessKm:Number(entry.businessKm),allocationStatus:entry.allocationStatus as "allocated"|"awaiting_operational_boundary"})));
     const {totalBusinessKm,unallocatedBusinessKm}=totals;
     await browserDatabase.records.put({id,schemaVersion:1,createdAt:existing?.createdAt??now,updatedAt:now,source:"integration",revision:(existing?.revision??0)+1,
-      data:{schemaVersion:1,kind:"daily_business_kilometres",vehicleId,operationalDate,entries,totalBusinessKm,unallocatedBusinessKm}});
+      data:{schemaVersion:1,kind:"daily_business_kilometres",sourceEventContractVersion:1,vehicleId,operationalDate,entries,totalBusinessKm,unallocatedBusinessKm}});
    }
    if(command.workflowVersion===2){
     if(command.eventType==="shift_start"){
