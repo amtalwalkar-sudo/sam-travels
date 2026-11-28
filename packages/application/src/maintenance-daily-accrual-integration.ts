@@ -56,8 +56,18 @@ export async function accrueMaintenanceForCompletedWorkDay(input: {
   }
   const contribution = data.entries.find(entry =>
     entry.shiftId === rotation.outgoingShiftId && entry.shiftEndEventId === event.eventId);
+  const entries = data.entries;
+  const reconciledBusinessKm = entries.reduce((sum, entry) => {
+    if (!Number.isSafeInteger(entry.businessKm) || entry.businessKm < 0) {
+      throw new Error("maintenance_completed_daily_distance_invalid");
+    }
+    return sum + entry.businessKm;
+  }, 0);
   if (!contribution || contribution.allocationStatus !== "allocated" ||
-      data.unallocatedBusinessKm !== 0) {
+      data.unallocatedBusinessKm !== 0 ||
+      entries.some(entry => entry.allocationStatus !== "allocated") ||
+      !Number.isSafeInteger(reconciledBusinessKm) ||
+      reconciledBusinessKm !== data.totalBusinessKm) {
     throw new Error("maintenance_daily_business_km_not_fully_allocated");
   }
 
