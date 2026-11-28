@@ -109,6 +109,16 @@ describe("PerformanceCalculationServiceV1", () => {
     }));
   });
 
+  it("rejects EMI or Compliance totals supplied through the manual recovery port", async () => {
+    const readModels = sources();
+    readModels.manualPreBusinessCosts.listEntries = vi.fn(async () => [
+      { sourceId: "incorrect-emi-recovery", revision: 1, amountPaise: 1_000,
+        note: "Must use canonical allocation rows", origin: "emi" as const },
+    ]);
+    await expect(new PerformanceCalculationServiceV1(readModels).calculate("2026-03-16", "2026-03-16"))
+      .rejects.toThrow("performance_manual_pre_business_recovery_source_kind_invalid");
+  });
+
   it("rejects cross-category source leakage instead of silently double counting", async () => {
     const readModels = sources();
     vi.mocked(readModels.operatingCosts.listDailyCosts).mockResolvedValue([
