@@ -71,7 +71,7 @@ describe("Work distance rules shared conformance fixture", () => {
 
   it("keeps pending distance out of confirmed totals and rejects malformed entries", () => {
     for (const row of fixture.aggregateCases) {
-      const totals = reconcileDailyDistanceEntries(row.entries);
+      const totals = reconcileDailyDistanceEntries(row.entries as never);
       expect(totals.totalBusinessKm, row.id).toBe(row.expectedTotalBusinessKm);
       expect(totals.unallocatedBusinessKm, row.id).toBe(row.expectedUnallocatedBusinessKm);
       expect(totals.fullyAllocated, row.id).toBe(row.fullyAllocated);
