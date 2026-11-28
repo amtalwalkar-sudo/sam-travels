@@ -36,6 +36,9 @@ internal object WorkDailyBusinessKilometreBackupValidator {
                 "backup_work_daily_distance_entry_invalid"
             }
             val totals = mutableListOf<Pair<Long, String>>()
+            var firstCommittedAt: String? = null
+            var lastCommittedAt: String? = null
+            var previousEndRevision = 0
             for (index in 0 until entries.length()) {
                 val entry = entries.optJSONObject(index) ?: error("backup_work_daily_distance_entry_invalid")
                 val shiftId = entry.optString("shiftId")
@@ -57,6 +60,13 @@ internal object WorkDailyBusinessKilometreBackupValidator {
                     endType in setOf("shift_end", "shift_rotate")) {
                     "backup_work_daily_distance_source_event_invalid"
                 }
+                val endRevision = endEvent.optInt("revision", -1)
+                require(endRevision > previousEndRevision && endEvent.optString("committedAt").isNotBlank()) {
+                    "backup_work_daily_distance_event_order_invalid"
+                }
+                previousEndRevision = endRevision
+                if (firstCommittedAt == null) firstCommittedAt = endEvent.getString("committedAt")
+                lastCommittedAt = endEvent.getString("committedAt")
                 val startOdometer = startCommand.optJSONObject("odometer") ?: error("backup_work_daily_distance_source_event_invalid")
                 val endOdometer = endCommand.optJSONObject("odometer") ?: error("backup_work_daily_distance_source_event_invalid")
                 val startKm = startOdometer.optLong("readingKm", -1L)
@@ -91,6 +101,11 @@ internal object WorkDailyBusinessKilometreBackupValidator {
                 totals += businessKm to expectedAllocation
             }
             val reconciled = WorkDistanceRules.reconcileDailyDistance(totals)
+            require(envelope.optInt("revision", -1) == entries.length() &&
+                envelope.optString("createdAt") == firstCommittedAt &&
+                envelope.optString("updatedAt") == lastCommittedAt) {
+                "backup_work_daily_distance_projection_revision_mismatch"
+            }
             require(data.optLong("totalBusinessKm", -1L) == reconciled.totalBusinessKm &&
                 data.optLong("unallocatedBusinessKm", -1L) == reconciled.unallocatedBusinessKm) {
                 "backup_work_daily_distance_total_mismatch"
