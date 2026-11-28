@@ -24,6 +24,7 @@
   "aggregateCases": [
     {"id":"pending-never-enters-confirmed-total","entries":[{"businessKm":100,"allocationStatus":"allocated"},{"businessKm":40,"allocationStatus":"awaiting_operational_boundary"},{"businessKm":0,"allocationStatus":"allocated"}],"expectedTotalBusinessKm":100,"expectedUnallocatedBusinessKm":40,"fullyAllocated":false},
     {"id":"fully-allocated-day","entries":[{"businessKm":25,"allocationStatus":"allocated"},{"businessKm":0,"allocationStatus":"allocated"}],"expectedTotalBusinessKm":25,"expectedUnallocatedBusinessKm":0,"fullyAllocated":true},
-    {"id":"personal-km-not-in-business-aggregate","entries":[{"businessKm":100,"personalKm":50,"allocationStatus":"allocated"}],"expectedTotalBusinessKm":100,"expectedUnallocatedBusinessKm":0,"fullyAllocated":true}
+    {"id":"personal-km-not-in-business-aggregate","entries":[{"businessKm":100,"personalKm":50,"allocationStatus":"allocated"}],"expectedTotalBusinessKm":100,"expectedUnallocatedBusinessKm":0,"fullyAllocated":true},
+    {"id":"zero-distance-still-pending","entries":[{"businessKm":0,"allocationStatus":"awaiting_operational_boundary"}],"expectedTotalBusinessKm":0,"expectedUnallocatedBusinessKm":0,"fullyAllocated":false}
   ]
 }
