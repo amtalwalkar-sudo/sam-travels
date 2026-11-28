@@ -8,6 +8,7 @@ export type OperationalCommandIdentityV1 = Pick<
 export type KnownOperationalCommandV1 = Readonly<{
   command: DriverTransitionCommand;
   status?: string;
+  reason?: string;
 }>;
 
 export type OperationalCommandDecisionV1 =
@@ -54,7 +55,7 @@ export function classifyOperationalCommandV1(input: Readonly<{
   if (known.some(item =>
     item.command.expectedRevision === incoming.expectedRevision &&
     (item.status === "pending_location" ||
-      (item.status === "needs_attention" && item.command.eventId !== incoming.eventId))
+      (item.status === "needs_attention" && item.reason !== "gps_recovery_window_expired"))
   )) return "competing_revision_conflict";
   return "accept";
 }
