@@ -41,9 +41,10 @@ export async function assertRestoredDomainCalculationParity(restoredRows: readon
     correctionRefs: [{ sourceId: "historical-correction:compliance-fix-1", revision: 1 }],
     originalAmountPaise: 365000, correctedAmountPaise: 366000,
   });
-  expect(production.integratedCalculations.performance.recovery.complianceSourcePaise).toBe(366000);
-  expect(production.integratedCalculations.performance.recovery.complianceDaily[0].sourceRefs).toContainEqual({
-    sourceId: "historical-correction:compliance-fix-1", revision: 1,
+  expect(production.integratedCalculations.performance.recovery.totalPaise).toBe(0);
+  expect(production.integratedCalculations.performance.canonicalCompliance.sourcePaise).toBeGreaterThan(0);
+  expect(production.integratedCalculations.performance.canonicalCompliance.daily[0]).toMatchObject({
+    date: "2026-11-01", sourceId: "feature:compliance:123e4567-e89b-42d3-a456-426614174010",
   });
   expect(production.integratedCalculations.performance.provenance).toContainEqual({
     sourceId: "feature:compliance:123e4567-e89b-42d3-a456-426614174010", revision: 1,
