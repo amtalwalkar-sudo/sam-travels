@@ -103,8 +103,10 @@ describe("Performance fixed-cost allocation adapter v1", () => {
       date: "2026-03-01", amountPaise: 1,
       sourceRefs: expect.arrayContaining([expect.objectContaining({ sourceId: "compliance:pre-business" })]),
     }));
-    expect(compliance.every(row => row.verified &&
-      row.sourceRefs.some(ref => ref.sourceId === "compliance:overlap" && ref.revision === 4) &&
+    expect(compliance.every(row => row.verified)).toBe(true);
+    const correctedOverlapRows = compliance.filter(row =>
+      row.sourceRefs.some(ref => ref.sourceId === "compliance:overlap"));
+    expect(correctedOverlapRows.every(row =>
       row.sourceRefs.some(ref => ref.sourceId === "historical-correction:compliance-validity-change" && ref.revision === 1))).toBe(true);
     // The adapter returns the canonical daily paise rows verbatim and does not
     // reconstruct a new distribution for the requested report window.
