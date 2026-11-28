@@ -139,7 +139,7 @@ class DriverWorkflowStoreTest {
 
         var rejected = false
         try { DriverWorkflowStore.queue(db, command("same-event", "trip_start")) }
-        catch (_: IllegalArgumentException) { rejected = true }
+        catch (_: IllegalStateException) { rejected = true }
         assertTrue(rejected)
         assertEquals(1, db.records().list().count { it.id.startsWith("driver-intent:") })
     }
