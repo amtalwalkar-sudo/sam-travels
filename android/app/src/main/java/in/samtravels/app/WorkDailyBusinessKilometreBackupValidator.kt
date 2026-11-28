@@ -30,8 +30,10 @@ internal object WorkDailyBusinessKilometreBackupValidator {
             fun fullyLinked(entry: JSONObject) = entry.has("shiftStartEventId") && entry.has("shiftEndEventId") &&
                 entry.has("startOdometerKm") && entry.has("endOdometerKm") &&
                 entry.has("shiftStartedAt") && entry.has("shiftEndedAt")
-            // Preserve legacy unlinked history; only complete v2 contributions are source-reconciled.
-            if (linkedEntries.none(::fullyLinked)) return@forEach
+            // Older projections predate the source-event contract; preserve them unchanged.
+            // New projections opt in explicitly so missing source events fail closed.
+            if (data.optInt("sourceEventContractVersion", 0) != 1) return@forEach
+            require(linkedEntries.any(::fullyLinked)) { "backup_work_daily_distance_entry_invalid" }
             require(linkedEntries.size == entries.length() && linkedEntries.all(::fullyLinked)) {
                 "backup_work_daily_distance_entry_invalid"
             }
