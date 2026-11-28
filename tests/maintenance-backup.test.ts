@@ -84,7 +84,7 @@ describe("Maintenance browser backup participant", () => {
       command: { schemaVersion: 1, workflowVersion: 2, commandId: eventId, eventId, eventType,
         originSurface: "pwa", transitionAt: at, expectedPriorState: priorState,
         expectedRevision: eventRevision - 1, idempotencyKey: eventId,
-        ...(withContext ? { driverContext: { schemaVersion: 1, driverId: "driver-1", assignmentId: "assignment-1", vehicleId } } : {}),
+        ...(withContext ? { driverContext: { schemaVersion: 1, driverId: "driver-1", assignmentId: "assignment-1", vehicleId, selectionRevision: 1, driverRevision: 1, vehicleRevision: 1, assignmentRevision: 1 } } : {}),
         odometer: { schemaVersion: 1, ...odometer } },
     });
     const events = [
