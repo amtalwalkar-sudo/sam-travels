@@ -48,8 +48,10 @@ export function validateWorkDailyDistanceProjections(records: readonly unknown[]
       typeof entry.shiftStartEventId === "string" && typeof entry.shiftEndEventId === "string" &&
       Number.isSafeInteger(entry.startOdometerKm) && Number.isSafeInteger(entry.endOdometerKm) &&
       typeof entry.shiftStartedAt === "string" && typeof entry.shiftEndedAt === "string";
-    // Preserve legacy unlinked history; only complete v2 contributions are eligible for source reconciliation.
-    if (!entries.some(isFullyLinked)) continue;
+    // Older projections predate the source-event contract; preserve them unchanged.
+    // New projections opt in explicitly so missing source events fail closed.
+    if (data.sourceEventContractVersion !== 1) continue;
+    if (!entries.some(isFullyLinked)) throw new Error("backup_work_daily_distance_entry_invalid");
     if (!entries.every(isFullyLinked)) throw new Error("backup_work_daily_distance_entry_invalid");
     const totals: DailyDistanceEntry[] = [];
     let firstCommittedAt: string | undefined;
