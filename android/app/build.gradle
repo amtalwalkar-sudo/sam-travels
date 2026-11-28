@@ -65,7 +65,8 @@ android {
             // the implicit src/androidTest/assets directory is not retained.
             assets.srcDirs = [
                 new File(projectDir, 'src/androidTest/assets'),
-                new File(projectDir, 'schemas')
+                new File(projectDir, 'schemas'),
+                new File(rootProject.projectDir, '../contracts')
             ]
         }
     }
