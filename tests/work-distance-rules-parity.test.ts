@@ -5,8 +5,8 @@ import {
   classifyDailyDistanceAllocation,
   isValidShiftStartOdometer,
   reconcileDailyDistanceEntries,
-  validateWorkDailyDistanceProjections,
 } from "../packages/domain/src/work-distance-rules";
+import { validateWorkDailyDistanceProjections } from "../packages/domain/src/work-distance-backup-validation";
 
 describe("Work distance rules shared conformance fixture", () => {
   it("matches every shift-start odometer case", () => {
