@@ -9,6 +9,7 @@ import {
 type WorkDistanceSourceEvent = {
   eventId?: unknown;
   committedAt?: unknown;
+  revision?: unknown;
   command?: {
     workflowVersion?: unknown;
     eventType?: unknown;
@@ -51,6 +52,9 @@ export function validateWorkDailyDistanceProjections(records: readonly unknown[]
     if (!entries.some(isFullyLinked)) continue;
     if (!entries.every(isFullyLinked)) throw new Error("backup_work_daily_distance_entry_invalid");
     const totals: DailyDistanceEntry[] = [];
+    let firstCommittedAt: string | undefined;
+    let lastCommittedAt: string | undefined;
+    let previousEndRevision = 0;
     for (const rawEntry of entries) {
       if (!rawEntry || typeof rawEntry !== "object" || Array.isArray(rawEntry)) {
         throw new Error("backup_work_daily_distance_entry_invalid");
@@ -72,6 +76,14 @@ export function validateWorkDailyDistanceProjections(records: readonly unknown[]
           !["shift_end", "shift_rotate"].includes(String(endCommand.eventType))) {
         throw new Error("backup_work_daily_distance_source_event_missing");
       }
+      const endRevision = endEvent.revision;
+      if (!Number.isSafeInteger(endRevision) || Number(endRevision) <= previousEndRevision ||
+          typeof endEvent.committedAt !== "string") {
+        throw new Error("backup_work_daily_distance_event_order_invalid");
+      }
+      previousEndRevision = Number(endRevision);
+      firstCommittedAt ??= endEvent.committedAt;
+      lastCommittedAt = endEvent.committedAt;
       const startOdometer = startCommand.odometer?.readingKm;
       const endOdometer = endCommand.odometer?.readingKm;
       const businessKm = endCommand.odometer?.businessKm;
@@ -108,6 +120,10 @@ export function validateWorkDailyDistanceProjections(records: readonly unknown[]
       });
     }
     const reconciled = reconcileDailyDistanceEntries(totals);
+    if (envelope.revision !== entries.length || envelope.createdAt !== firstCommittedAt ||
+        envelope.updatedAt !== lastCommittedAt) {
+      throw new Error("backup_work_daily_distance_projection_revision_mismatch");
+    }
     if (data.totalBusinessKm !== reconciled.totalBusinessKm ||
         data.unallocatedBusinessKm !== reconciled.unallocatedBusinessKm) {
       throw new Error("backup_work_daily_distance_total_mismatch");
