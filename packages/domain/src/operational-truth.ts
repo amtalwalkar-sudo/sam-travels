@@ -6,7 +6,7 @@ export type OperationalCommandIdentityV1 = Pick<
 >;
 
 export type KnownOperationalCommandV1 = Readonly<{
-  command: OperationalCommandIdentityV1 & Record<string, unknown>;
+  command: DriverTransitionCommand;
   status?: string;
 }>;
 
