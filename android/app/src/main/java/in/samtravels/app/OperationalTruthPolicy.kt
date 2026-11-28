@@ -5,7 +5,7 @@ import org.json.JSONObject
 
 /** Deterministic mirror of the language-neutral offline command conflict policy. */
 internal object OperationalTruthPolicy {
-    data class KnownCommand(val command: JSONObject, val status: String)
+    data class KnownCommand(val command: JSONObject, val status: String, val reason: String? = null)
 
     fun classify(
         incoming: JSONObject,
@@ -26,7 +26,7 @@ internal object OperationalTruthPolicy {
             incoming.optString("expectedPriorState") != currentState) return "stale_revision"
         if (known.any {
                 it.command.optInt("expectedRevision", -1) == incoming.optInt("expectedRevision", -2) &&
-                    (it.status == "pending_location" || it.status == "needs_attention")
+                    (it.status == "pending_location" || (it.status == "needs_attention" && it.reason != "gps_recovery_window_expired"))
             }) return "competing_revision_conflict"
         return "accept"
     }
