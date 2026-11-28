@@ -1,4 +1,5 @@
 import { assertDriverEventContract, assertDriverIntentContract, assertDriverOutboxContract, assertDriverStateContract } from "../../domain/src/driver-workflow";
+import { validateWorkDailyDistanceProjections } from "../../domain/src/work-distance-rules";
 import { assertBackupRecordCount, assertRecordEnvelope, assertSnapshotManifest, BACKUP_SNAPSHOT_SCHEMA_VERSION } from "../../core/src/persistence-contract";
 import type { Table } from "dexie";
 import { browserDatabase } from "./database";
@@ -181,6 +182,7 @@ function validateSnapshotRows(data: BrowserSnapshotData): void {
   data.driverIntents.forEach(assertDriverIntentContract);
   data.driverEvents.forEach(assertDriverEventContract);
   data.driverOutbox.forEach(assertDriverOutboxContract);
+  validateWorkDailyDistanceProjections(data.records, data.driverEvents);
 }
 
 function validateCustomFeatureBackupRecords(rows: unknown[]): void {
