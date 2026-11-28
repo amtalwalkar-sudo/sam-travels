@@ -1,5 +1,5 @@
 import { assertDriverEventContract, assertDriverIntentContract, assertDriverOutboxContract, assertDriverStateContract } from "../../domain/src/driver-workflow";
-import { validateWorkDailyDistanceProjections } from "../../domain/src/work-distance-rules";
+import { validateWorkDailyDistanceProjections } from "../../domain/src/work-distance-backup-validation";
 import { assertBackupRecordCount, assertRecordEnvelope, assertSnapshotManifest, BACKUP_SNAPSHOT_SCHEMA_VERSION } from "../../core/src/persistence-contract";
 import type { Table } from "dexie";
 import { browserDatabase } from "./database";
