@@ -1,8 +1,12 @@
 package `in`.samtravels.app
 
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.json.JSONArray
 import org.json.JSONObject
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,6 +60,15 @@ class WorkDailyBusinessKilometreBackupTest {
             .put(row("shift-start", startEvent, "logbook-events"))
             .put(row("shift-end", endEvent, "logbook-events"))
         NativeBackupCoverage.validateBusinessRecords(valid)
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val database = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java)
+            .allowMainThreadQueries().build()
+        try {
+            NativeBackupCoverage.replaceBusinessRecords(database, valid)
+            val restored = JSONObject(database.records().get(dailyId)!!.json).getJSONObject("data")
+            assertEquals(100L, restored.getLong("totalBusinessKm"))
+            assertEquals(2, database.logBookEvents().list().size)
+        } finally { database.close() }
 
         val mismatched = JSONArray().put(row(dailyId,
             JSONObject(dailyEnvelope.toString()).apply {
