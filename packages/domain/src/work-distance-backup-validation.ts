@@ -35,7 +35,7 @@ export function validateWorkDailyDistanceProjections(records: readonly unknown[]
     String((raw as Record<string, unknown>).id).startsWith("work:daily-business-km:"));
   for (const raw of dailyRows) {
     const id = String(raw.id);
-    const envelope = raw as { data?: Record<string, unknown>; revision?: number };
+    const envelope = raw as { data?: Record<string, unknown>; revision?: number; createdAt?: string; updatedAt?: string };
     const data = envelope.data;
     if (!data || data.schemaVersion !== 1 || data.kind !== "daily_business_kilometres" ||
         typeof data.vehicleId !== "string" || typeof data.operationalDate !== "string" ||
