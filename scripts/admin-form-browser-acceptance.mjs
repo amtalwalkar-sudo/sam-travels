@@ -21,8 +21,8 @@ function monthDateOffset(offset) {
   date.setUTCMonth(date.getUTCMonth() + offset);
   return date.toISOString().slice(0, 10);
 }
-const loanStartDate = monthDateOffset(-10);
-const firstEmiDate = monthDateOffset(-9);
+const loanStartDate = monthDateOffset(-7);
+const firstEmiDate = monthDateOffset(-6);
 const complianceValidTo = monthDateOffset(12);
 const nextServiceDate = monthDateOffset(6);
 const nextEmiDueDate = monthDateOffset(1);
@@ -246,7 +246,12 @@ try {
   await paymentPanel.getByRole("button", { name: "Checking…", exact: true }).waitFor({ state: "visible", timeout: 5000 });
   await paymentPanel.getByRole("button", { name: "Check settlement amount", exact: true }).waitFor({ state: "visible", timeout: 10000 });
   console.log("Settlement preview status element count:", await paymentPanel.locator("[role=status]").count());
-  await paymentPanel.getByText("Settlement amount:", { exact: false }).waitFor({ state: "visible", timeout: 15000 });
+  try {
+    await paymentPanel.getByText("Settlement amount:", { exact: false }).waitFor({ state: "visible", timeout: 15000 });
+  } catch (error) {
+    console.log("Settlement preview status:", await paymentPanel.getByRole("status").allTextContents());
+    throw new Error("admin_settlement_preview_failed");
+  }
   await paymentPanel.getByRole("button", { name: "Confirm settlement and close Loan", exact: true }).click();
   await paymentPanel.getByRole("status").filter({ hasText: "Final settlement recorded and Loan closed." }).waitFor({ state: "visible" });
   await page.getByRole("heading", { name: "Platform Fees", exact: true }).waitFor({ state: "visible" });
