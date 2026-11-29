@@ -135,7 +135,7 @@ These records are evidence snapshots, not live policy. Their recorded base SHA, 
 
 - PR #69 is a historical merged integrated reliability and cross-platform workstream; its recorded head and CI run are evidence for that baseline, not a live open workstream.
 - PR #97 is the merged architecture/performance implementation. Exact head `ffb26044fd9d9e4c2989f904eddecfed632122d0` passed Architecture, Web, Android and Integrated regression in [workflow run #44101565896](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/44101565896). Production geocoder verification was skipped; physical-phone acceptance remains deferred.
-- For current Performance status, use the post-PR #93 [Performance End-to-End Conformance Audit](PERFORMANCE_END_TO_END_IMPLEMENTATION_CONFORMANCE_AUDIT.md); for cross-domain calculation ownership and wiring, use the [Calculation Authority and Application Wiring Audit v1](CALCULATION_AUTHORITY_AND_APPLICATION_WIRING_AUDIT_V1.md).
+- For current engine and cross-domain data-flow requirements, use the [Central Engines and End-to-End Data Flow Contract](CENTRAL_ENGINES_AND_END_TO_END_DATA_FLOW_CONTRACT.md). The PR #101 and earlier calculation audits remain evidence snapshots at their stated baselines; they are not current-main status reports.
 - Green CI proves only the jobs and tests it ran. It does not prove physical-device acceptance, OS/OEM force-stop behaviour or live Dropbox account acceptance.
 - The [Form Conformance Audit](FORM_CONFORMANCE_AUDIT.md) records form-specific evidence. It does not certify every possible form/surface/lifecycle combination.
 - Historical audit documents must not be rewritten to appear as if they were performed on the current commit.
