@@ -2,7 +2,7 @@
 
 **Document ID:** ST-CALCULATION-AGGREGATION  
 **Version:** 1.1  
-**Status:** Proposed follow-on technical contract; implementation explicitly deferred  
+**Status:** Implemented technical foundation; this document remains the narrow financial aggregation contract. Current whole-system integration requirements and conformance are governed by [Central Engines and End-to-End Data Flow Contract](CENTRAL_ENGINES_AND_END_TO_END_DATA_FLOW_CONTRACT.md).  
 **Authority:** Technical composition, source-result completeness, provenance and consumer wiring. Existing approved product/domain contracts remain authoritative for business rules.  
 **Prerequisite evidence:** PR #99 was merged at `ef1f3671d5aafbb4ad064092da18700df61536cd`. Its required automated CI gates passed on the final PR head. The owner explicitly deferred the remaining physical-phone/OEM, live Dropbox account and large-snapshot physical benchmark gates; those are not represented as CI-passed or physically accepted. This documentation PR does not reopen those decisions. Any implementation phase must carry forward the exact external acceptance disposition and identify which gates are relevant to its release.  
 **Scope:** One selected vehicle and the existing single-driver business workflow.  
@@ -11,7 +11,7 @@
 
 ## 1. Purpose and authority
 
-Define the separately delivered technical phase for making Sam Travels' existing financial calculations consistently consumable by downstream features.
+Define the technical requirements for making Sam Travels' existing financial calculations consistently consumable by downstream features. The current repository contains substantial implementation of this contract; this document is not evidence that every acceptance gate has passed.
 
 The objective is to make source-owned calculations reliable, traceable and composable—not to rebuild the application's architecture or move every formula into one central module.
 
