@@ -108,12 +108,10 @@ try {
   await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
   await page.getByLabel("Person name").fill("Compliance Browser Admin");
   await page.getByLabel("Admin role").check();
-  await page.getByLabel("Set initial Admin PIN").fill("4831");
   await page.getByRole("button", { name: "Enroll person" }).click();
   await page.getByRole("status").filter({ hasText: "Person enrolled" }).waitFor();
   await page.locator("label").filter({ hasText: "Select person" }).locator("select").selectOption({ label: "Compliance Browser Admin" });
   await page.getByLabel("Active role").selectOption("admin");
-  await page.getByLabel("Admin PIN").fill("4831");
   await page.getByRole("button", { name: "Activate role" }).click();
   await page.getByRole("status").filter({ hasText: "Role activated" }).waitFor();
 
