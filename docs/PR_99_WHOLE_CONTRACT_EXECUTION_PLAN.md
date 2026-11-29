@@ -1,6 +1,6 @@
 # PR #99 — Whole-Contract Completion Execution Plan
 
-**Status:** Approved execution sequence; whole contract remains **INCOMPLETE**.  
+**Status:** Historical execution plan for PR #99. PR #99 was merged on 2026-11-28; the original plan and acceptance limitations below are retained as historical evidence. See the current-status addendum at the end of this document.  
 **PR:** [#99](https://github.com/amtalwalkar-sudo/sam-travels/pull/99)  
 **Current operating scope:** One configured active Vehicle and one configured active Driver.  
 **Scope rule:** This plan organizes work already required by the PR #99 end-to-end contract and its referenced owner contracts. It does not authorize new product scope.
@@ -573,3 +573,8 @@ PR #99 remains **OPEN · DRAFT · UNMERGED**. No merge is authorized by this che
 - **Exact-head CI:** run [#5317](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/46151083944) on implementation/documentation SHA `1bbdb22eb6eec473cdbed58567704cd2e51680d5` completed successfully. All five required jobs passed: Architecture, Web, Android, Cross-platform encrypted backup restore, and Integrated regression. Optional Production geocoder verification was skipped by configuration and is not a required gate.
 - **Remaining non-CI acceptance:** physical OEM/device certification (unless separately deferred by owner), full OS reboot persistence where emulator coverage is insufficient, live Dropbox account authentication/upload/download/scheduled backup/restore, owner visual/usability approval, and owner/admin confirmation of branch-protection/ruleset policy. These cannot be represented as completed by CI.
 - **Disposition:** automated implementation and the five required CI gates are green on the SHA above. The whole contract remains **INCOMPLETE** while the listed external/manual acceptance decisions remain open. PR #99 stays **OPEN · DRAFT · UNMERGED**; no merge is authorized. This checkpoint supersedes older statements that the Android/browser target was undefined or that the physical benchmark was still awaiting owner setup.
+
+
+## Current repository status — 2026-11-30
+
+PR #99 is **merged**, not open/draft. Its merge commit is `ef1f3671d5aafbb4ad064092da18700df61536cd`. The later PR #100, PR #106 and PR #107 workstreams are also merged; the latest post-PR-#107 main head is `ce251a053caf4e7dc1489612bdb7a7d52e2b0140`, and post-merge CI run [#5533](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/46310297796) completed successfully. Historical statements in this plan that PR #99 remains open/draft/unmerged refer to its earlier state and are superseded by this addendum. Physical-device/OEM, live Dropbox account and other explicitly deferred acceptance items remain distinct from automated CI and must not be described as passed.
