@@ -273,8 +273,6 @@ class AdminFormsCapacitorAcceptanceTest {
             "'" + label.replace("\\", "\\\\").replace("'", "\\'") + "'"
         }
         val js = """(()=>{const labels=[$jsLabels];const norm=s=>(s||'').replace(/\\s+/g,' ').trim().toLocaleLowerCase();const b=[...document.querySelectorAll('button')].find(n=>!n.disabled&&labels.some(label=>norm(n.innerText||n.textContent).includes(norm(label))));if(!b)return false;b.click();return true})()"""
-        // Performance refresh can remain disabled while the Room-backed projection is calculating.
-        // Wait for the matching action to become enabled instead of racing the initial WebView render.
         val readyJs = js.replace("if(!b)return false;b.click();return true", "return !!b")
         val ready = await(activity, readyJs, 45000)
         val clicked = ready && javascriptValue(activity, js) == "true"
