@@ -214,26 +214,8 @@ internal object NativeBackupCoverage {
         }
     }
 
-    /**
-     * Feature-owned records live in the shared Room records table, so their
-     * backup participants are process registrations rather than Room entities.
-     * Snapshot creation also runs in a headless WorkManager process where
-     * MainActivity has not necessarily been created. Register the complete
-     * feature set at the shared backup boundary, not only from UI startup.
-     */
-    fun ensureAllFeatureParticipantsRegistered() {
-        NativeBusinessSettingsBackup.ensureRegistered()
-        NativeVehicleBackup.ensureRegistered()
-        NativeDriverRecordsBackup.ensureRegistered()
-        NativeComplianceBackup.ensureRegistered()
-        NativeMaintenanceBackup.ensureRegistered()
-        NativeFinanceBackup.ensureRegistered()
-        NativeBusinessExpensesBackup.ensureRegistered()
-        NativePerformanceBackup.ensureRegistered()
-    }
-
     fun exportBusinessRecords(database: LocalDatabase, isInternal: (String) -> Boolean): JSONArray {
-        ensureAllFeatureParticipantsRegistered()
+        ensureAllNativeFeatureBackupParticipantsRegistered()
         assertRoomSchemaCovered(database)
         database.records().list().filter { it.id.startsWith("feature:") }.forEach { row ->
             require(isFeatureOwnedRecord(row.id)) { "backup_unregistered_feature_record:" + row.id }
@@ -277,7 +259,7 @@ internal object NativeBackupCoverage {
     }
 
     fun validateBusinessRecords(records: JSONArray, requireExplicitOwnerTags: Boolean = false) {
-        ensureAllFeatureParticipantsRegistered()
+        ensureAllNativeFeatureBackupParticipantsRegistered()
         // The interchange wire format has one Finance owner. Split that owner
         // back into Room's internal loan/payment/prepayment validators before
         // applying platform-specific validation and relationship checks.
