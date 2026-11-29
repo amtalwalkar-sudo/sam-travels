@@ -18,7 +18,7 @@ internal object TripFinancialCorrectionAcceptanceSupport {
         assignmentRecordId: String,
         adminDisplayName: String,
         verifyBackupRestore: Boolean = false,
-    ) {
+    ): MainActivity {
         var activity = startingActivity
         val assignmentRow = db.records().get(assignmentRecordId) ?: error("driver_assignment_history_missing")
         val assignments = JSONObject(assignmentRow.json).getJSONObject("data").getJSONArray("assignments")
@@ -97,11 +97,24 @@ internal object TripFinancialCorrectionAcceptanceSupport {
         support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Admin')n.click()})")
         assertTrue("Admin workspace is available for trip correction",
             support.await(activity, "!!document.querySelector('.admin-replacement-shell')", 15000))
-        val adminPerson = db.records().list().firstOrNull { row ->
+        var adminPerson = db.records().list().firstOrNull { row ->
             row.id.startsWith("identity:person:") &&
                 JSONObject(row.json).getJSONObject("data").optString("displayName") == adminDisplayName
-        } ?: error("trip_correction_admin_identity_missing")
-        val adminPersonId = JSONObject(adminPerson.json).getJSONObject("data").getString("personId")
+        }
+        // Business-only backup intentionally excludes local identity/PIN material.
+        // Re-enrol the acceptance Admin through the rendered form after restore.
+        if (adminPerson == null) {
+            val enrol = """(()=>{const labels=[...document.querySelectorAll('label')];const role=labels.find(n=>n.textContent.includes('Admin role'))?.querySelector('input[type=checkbox]');const name=labels.find(n=>n.textContent.includes('Person name'))?.querySelector('input');const pin=labels.find(n=>n.textContent.includes('Set initial Admin PIN'))?.querySelector('input');if(!role||!name||!pin)return false;role.click();const set=(i,v)=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,v);i.dispatchEvent(new Event('input',{bubbles:true}))};set(name,'$adminDisplayName');set(pin,'4831');document.querySelector('form button')?.click();return true})()"""
+            check(support.javascriptValue(activity, enrol) == "true") { "Admin identity enrollment controls unavailable after restore" }
+            assertTrue("Test Admin identity re-enrolled after business-only restore",
+                support.await(activity, "document.querySelector('[role=status]')?.textContent.includes('Person enrolled')", 15000))
+            adminPerson = db.records().list().firstOrNull { row ->
+                row.id.startsWith("identity:person:") &&
+                    JSONObject(row.json).getJSONObject("data").optString("displayName") == adminDisplayName
+            }
+        }
+        val adminPersonId = JSONObject(adminPerson?.json ?: error("trip_correction_admin_identity_missing"))
+            .getJSONObject("data").getString("personId")
         support.set(activity, "Select person", adminPersonId)
         support.set(activity, "Active role", "admin")
         support.set(activity, "Admin PIN", "4831")
@@ -168,5 +181,6 @@ internal object TripFinancialCorrectionAcceptanceSupport {
             assertEquals(1, JSONObject(restoredChainHead!!.json).getJSONObject("data").getInt("chainRevision"))
             }
         assertEquals("Work/GPS event is immutable", originalLogbookJson, db.records().get(logbookId)!!.json)
+        return activity
     }
 }
