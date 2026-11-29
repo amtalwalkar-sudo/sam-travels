@@ -22,10 +22,7 @@ export interface BusinessPersonRepository {
 export class PersonIdentityService {
   private activeActor?: CorrectionActorV1;
 
-  constructor(
-    private readonly people: BusinessPersonRepository,
-    private readonly now: () => string = () => new Date().toISOString(),
-  ) {}
+  constructor(private readonly people: BusinessPersonRepository) {}
 
   async listPeople(): Promise<BusinessPersonV1[]> {
     if (!this.people.list) throw new Error("business_person_repository_list_unavailable");
