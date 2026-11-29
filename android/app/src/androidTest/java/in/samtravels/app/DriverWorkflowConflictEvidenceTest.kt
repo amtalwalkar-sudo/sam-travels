@@ -35,6 +35,20 @@ class DriverWorkflowConflictEvidenceTest {
             assertEquals(1, evidence.size)
             assertEquals("competing_revision_conflict",
                 JSONObject(evidence.single().json).getJSONObject("data").getString("decision"))
+
+            val fix = JSONObject().put("latitude", 19.076).put("longitude", 72.8777)
+                .put("horizontalAccuracyM", 8).put("fixAt", at.toString()).put("provider", "conflict-backup-test")
+            DriverWorkflowStore.complete(first, "conflict-owner", fix, at.plusSeconds(1))
+            val backup = NativeBackupCoverage.exportBusinessRecords(first) { id -> id.startsWith("__sam_travels_") }
+            first.runInTransaction { NativeBackupCoverage.replaceBusinessRecords(first, backup) }
+            val restored = first.records().list().filter { row ->
+                JSONObject(row.json).optJSONObject("data")?.optString("kind") == "operational_command_conflict"
+            }
+            assertEquals(1, restored.size)
+            assertEquals("competing_revision_conflict", JSONObject(restored.single().json).getJSONObject("data").getString("decision"))
+            assertEquals("conflict-owner", JSONObject(restored.single().json).getJSONObject("data").getJSONArray("relatedEventIds").getString(0))
+            assertEquals(listOf("conflict-owner"), DriverWorkflowStore.listIntents(first).map { it.getJSONObject("command").getString("eventId") })
+            assertEquals(listOf("conflict-owner"), first.logBookEvents().list().map { it.eventId })
         } finally {
             first.close()
         }
