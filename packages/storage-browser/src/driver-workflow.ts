@@ -8,7 +8,7 @@ import { browserDatabase } from "./database";
 import { operationalDateAt, resolveWorkDriverContext } from "../../domain/src/work-driver-context";
 import { resolveDriverContextV1 } from "../../domain/src/driver-workflow";
 import { calculateShiftBusinessKm, classifyDailyDistanceAllocation, isValidShiftStartOdometer, reconcileDailyDistanceEntries } from "../../domain/src/work-distance-rules";
-import { classifyOperationalCommandV1 } from "../../domain/src/operational-truth";
+import { canonicalOperationalPayloadV1, classifyOperationalCommandV1 } from "../../domain/src/operational-truth";
 type SnapshotRow={id:"driver-state";value:DriverStateProjection};
 type OutboxRow={id:string;eventId:string;revision:number;integrationId:string;contractVersion:number;eventName:string;payloadVersion:number;delivered:boolean;createdAt:string};
 const states=()=>browserDatabase.table("driverState") as Table<SnapshotRow,string>;
@@ -38,7 +38,7 @@ export class DexieDriverWorkflowRepository implements DriverWorkflowRepository{
     const error=decision==="identity_conflict"
      ?(sameEvent?"duplicate_command_id_conflict":"duplicate_command_identity_conflict")
      :decision==="stale_revision"?"stale_revision":"competing_transition_pending";
-    const canonical=JSON.stringify(JSON.parse(JSON.stringify(intent.command,Object.keys(intent.command).sort())));
+    const canonical=canonicalOperationalPayloadV1(intent.command);
     const conflictId="operational-conflict:"+decision+":"+encodeURIComponent(intent.command.eventId)+":"+encodeURIComponent(canonical);
     if(!(await browserDatabase.records.get(conflictId))){
      const now=new Date().toISOString();
