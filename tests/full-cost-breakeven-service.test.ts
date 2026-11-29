@@ -336,3 +336,45 @@ describe("FullCostBreakevenService source integration", () => {
   });
 
 });
+
+
+describe("FullCostBreakevenService source snapshot consistency", () => {
+  it("rejects a mixed-revision direct Full-Cost read when a source changes during projection", async () => {
+    const vehicleId = "feature:vehicle:MH01AB1234";
+    const dailyId = "work:daily-business-km:" + encodeURIComponent(vehicleId) + ":2026-11-01";
+    let repositoryReads = 0;
+    const records = {
+      list: async () => {
+        repositoryReads += 1;
+        const revision = repositoryReads < 3 ? 1 : 2;
+        return [{
+          id: "feature:business-expenses:platform-fee:source",
+          revision,
+          updatedAt: revision === 1 ? "2026-11-01T00:00:00.000Z" : "2026-11-01T00:00:01.000Z",
+        }];
+      },
+    };
+    const service = new FullCostBreakevenService(
+      { list: async () => [{ id: vehicleId, revision: 1, data: { lifecycleState: "active" } }] } as never,
+      { listVehicleRecords: async () => ({ accruals: [], visits: [], expenses: [], rateHistory: [] }) } as never,
+      {
+        listExpenseEntries: async () => [],
+        listDailyExpenseOutputs: async () => [],
+        listFuelPurchases: async () => [],
+        listFuelCostRateHistory: async () => [],
+      } as never,
+      { getReport: async () => ({
+        businessStartDate: "2026-01-01",
+        businessSettingsRevision: 1,
+        result: { sources: [], daily: [], monthly: [] },
+      }) } as never,
+      { submittedTripFinancialRecords: async () => [] } as never,
+      records as never,
+    );
+
+    await expect(service.getSourceProjection("2026-11-01", "2026-11-01"))
+      .rejects.toThrow("full_cost_breakeven_source_snapshot_changed_during_calculation");
+    expect(repositoryReads).toBe(3);
+    void dailyId;
+  });
+});
