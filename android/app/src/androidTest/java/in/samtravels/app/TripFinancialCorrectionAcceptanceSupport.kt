@@ -13,8 +13,16 @@ internal object TripFinancialCorrectionAcceptanceSupport {
         db: LocalDatabase,
         driverId: String,
         vehicleId: String,
-        assignmentId: String,
+        assignmentRecordId: String,
     ) {
+        val assignmentRow = db.records().get(assignmentRecordId) ?: error("driver_assignment_history_missing")
+        val assignments = JSONObject(assignmentRow.json).getJSONObject("data").getJSONArray("assignments")
+        val activeAssignmentIds = (0 until assignments.length()).mapNotNull { index ->
+            assignments.optJSONObject(index)?.takeIf { !it.has("unassignedAt") || it.isNull("unassignedAt") }
+                ?.optString("assignmentId")?.takeIf { it.isNotBlank() }
+        }
+        require(activeAssignmentIds.size == 1) { "driver_assignment_identity_ambiguous" }
+        val assignmentId = activeAssignmentIds.single()
         // Seed a submitted trip-financial source and its immutable end-ride evidence.
         // The rendered correction form must append a correction without rewriting either.
         val tripId = "trip-correction-" + UUID.randomUUID().toString()
