@@ -85,6 +85,7 @@ object DriverWorkflowStore {
 
     fun queue(db: LocalDatabase, command: JSONObject, createdAt: Instant = Instant.now()): JSONObject {
         var result: JSONObject? = null
+        var rejection: String? = null
         db.runInTransaction {
             val eventId = command.optString("eventId")
             val commandId = command.optString("commandId")
@@ -121,9 +122,40 @@ object DriverWorkflowStore {
                     result = oldRow?.let { JSONObject(it.json) } ?: error("duplicate_event_identity_missing")
                     return@runInTransaction
                 }
-                "identity_conflict" -> error(if (oldRow != null) "duplicate_event_id_conflict" else "duplicate_command_identity_conflict")
-                "stale_revision" -> error("stale_revision")
-                "competing_revision_conflict" -> error("competing_transition_pending")
+                "identity_conflict", "stale_revision", "competing_revision_conflict" -> {
+                    rejection = when (decision) {
+                        "identity_conflict" -> if (oldRow != null) "duplicate_event_id_conflict" else "duplicate_command_identity_conflict"
+                        "stale_revision" -> "stale_revision"
+                        else -> "competing_transition_pending"
+                    }
+                    val now = createdAt.toString()
+                    val conflictId = "operational-conflict:" + decision + ":" +
+                        java.net.URLEncoder.encode(eventId, "UTF-8") + ":" +
+                        java.net.URLEncoder.encode(OperationalTruthPolicy.canonicalPayload(command), "UTF-8")
+                    if (db.records().get(conflictId) == null) {
+                        val related = org.json.JSONArray()
+                        storedIntents.filter { known ->
+                            val knownCommand = known.command
+                            knownCommand.optString("eventId") == eventId ||
+                                knownCommand.optString("commandId") == commandId ||
+                                knownCommand.optString("idempotencyKey") == idempotencyKey ||
+                                (knownCommand.optInt("expectedRevision", -1) == command.optInt("expectedRevision", -2) &&
+                                    (known.status == "pending_location" ||
+                                        (known.status == "needs_attention" && known.reason != "gps_recovery_window_expired")))
+                        }.map { it.command.optString("eventId") }.distinct().sorted().forEach(related::put)
+                        val data = JSONObject().put("schemaVersion", 1)
+                            .put("kind", "operational_command_conflict").put("decision", decision)
+                            .put("incomingCommand", JSONObject(command.toString()))
+                            .put("currentRevision", current.optInt("revision"))
+                            .put("currentState", current.optString("state"))
+                            .put("relatedEventIds", related).put("recordedAt", now)
+                        val envelope = JSONObject().put("id", conflictId).put("schemaVersion", 1)
+                            .put("createdAt", now).put("updatedAt", now).put("source", "android")
+                            .put("revision", 1).put("data", data)
+                        save(db, conflictId, envelope, now)
+                    }
+                    return@runInTransaction
+                }
                 "accept" -> Unit
                 else -> error("operational_command_decision_invalid")
             }
@@ -147,6 +179,7 @@ object DriverWorkflowStore {
             save(db, key, intent, now)
             result = intent
         }
+        rejection?.let { error(it) }
         return result ?: error("intent_enqueue_failed")
     }
 
