@@ -1,8 +1,10 @@
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { browserDatabase } from "../packages/storage-browser/src/database";
-import { exportBrowserSnapshot } from "../packages/storage-browser/src";
+import { DexieRecordRepository, exportBrowserSnapshot, restoreBrowserSnapshot } from "../packages/storage-browser/src";
 import { registerVehicleBrowserBackupParticipant } from "../apps/web/src/vehicle-backup";
+import { TripFinancialCorrectionServiceV1 } from "../packages/application/src/trip-financial-correction-service";
+import type { CompletedTripFinancialObligation } from "../packages/application/src/trip-financial-service";
 
 const at = (minute: number) => `2026-11-08T10:${String(minute).padStart(2, "0")}:00.000Z`;
 const tripContext = {
@@ -66,5 +68,67 @@ describe("trip financial backup source reconciliation", () => {
     await seed("start-a");
     await expect(exportBrowserSnapshot("0.1.0"))
       .rejects.toThrow("backup_trip_financial_source_mismatch:work:trip-financial-obligation:trip-a");
+  });
+
+  it("round-trips a submitted trip fact and its append-only correction chain", async () => {
+    await seed("end-a");
+    const id = "work:trip-financial-obligation:trip-a";
+    const pending = await browserDatabase.records.get(id);
+    if (!pending) throw new Error("trip_financial_obligation_missing");
+    const submittedAt = at(13);
+    await browserDatabase.records.put({
+      ...pending,
+      revision: 2,
+      updatedAt: submittedAt,
+      createdBy: { personId: "driver-a", role: "driver" },
+      data: {
+        ...(pending.data as Record<string, unknown>),
+        status: "submitted",
+        farePaise: 10000,
+        tollPaise: 500,
+        tollPayer: "driver",
+        parkingPaise: 0,
+        parkingPayer: "customer",
+        operationId: "trip-submit-1",
+        submittedAt,
+      },
+    });
+
+    const records = new DexieRecordRepository();
+    const corrections = new TripFinancialCorrectionServiceV1(records, {
+      currentActor: async () => ({ role: "driver", actorId: "driver-a" }),
+    }, "web", () => at(14));
+    await corrections.submit({
+      correctionId: "trip-fare-correction-1",
+      targetRecordId: id,
+      expectedTargetRevision: 2,
+      expectedChainRevision: 0,
+      fieldPath: "farePaise",
+      afterValue: 12500,
+      reason: "Verified against the original trip receipt",
+      businessEffectiveDate: "2026-11-08",
+    });
+
+    const snapshot = await exportBrowserSnapshot("0.1.0");
+    await browserDatabase.records.clear();
+    await browserDatabase.driverEvents.clear();
+    await restoreBrowserSnapshot({
+      data: snapshot.data, manifest: snapshot.manifest as never, confirmed: true,
+    });
+
+    const restored = await records.get<CompletedTripFinancialObligation>(id);
+    if (!restored) throw new Error("restored_trip_financial_obligation_missing");
+    const restoredCorrections = new TripFinancialCorrectionServiceV1(records, {
+      currentActor: async () => ({ role: "driver", actorId: "driver-a" }),
+    });
+    const projection = await restoredCorrections.project(restored);
+    expect(restored.data).toMatchObject({
+      status: "submitted", farePaise: 10000, endRideEventId: "end-a", tripContext,
+    });
+    expect(projection.data).toMatchObject({ farePaise: 12500, tripContext, endRideEventId: "end-a" });
+    expect(projection.correctionChainRevision).toBe(1);
+    expect(projection.correctionRefs).toEqual([{
+      sourceId: "historical-correction:trip-fare-correction-1", revision: 1, chainRevision: 1,
+    }]);
   });
 });
