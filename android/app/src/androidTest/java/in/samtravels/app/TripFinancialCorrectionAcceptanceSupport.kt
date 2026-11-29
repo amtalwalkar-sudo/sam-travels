@@ -78,8 +78,15 @@ internal object TripFinancialCorrectionAcceptanceSupport {
         sourceEvent("start-" + tripId, "start_ride", 2, "going_to_pickup")
         sourceEvent(endRideEventId, "end_ride", 3, "trip_active")
         val originalLogbookJson = db.records().get(logbookId)!!.json
-        support.eval(activity, "document.getElementById('admin-section-trigger-vehicle')?.click()")
+        // The preceding Performance backup/restore acceptance leaves Admin unmounted.
+        // Navigate back to Admin before opening the Driver section; clicking section IDs
+        // while Performance is active is a silent no-op in the WebView.
+        support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Admin')n.click()})")
+        assertTrue("Admin workspace is available for trip correction",
+            support.await(activity, "!!document.querySelector('.admin-replacement-shell')", 15000))
         support.eval(activity, "document.getElementById('admin-section-trigger-driver')?.click()")
+        assertTrue("Driver correction section is expanded", support.await(activity,
+            "(()=>{const p=document.getElementById('admin-section-panel-driver');return !!p&&!p.hidden})()", 10000))
         assertTrue("Submitted trip appears in correction form", support.await(activity,
         "document.querySelector('section[aria-label=\\\"Trip financial corrections\\\"]')?.innerText.includes('$tripId')===true", 15000))
         support.set(activity, "Correct value", "175")
