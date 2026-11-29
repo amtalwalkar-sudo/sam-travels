@@ -52,12 +52,37 @@ class NativeBusinessExpensesBackupTest {
                 .put("vehicleId", vehicleId).put("description", "Business expense")
                 .also { data -> extras.keys().asSequence().forEach { key -> data.put(key, extras.get(key)) } })
 
+    private fun tripEventRow(
+        eventId: String,
+        eventType: String,
+        revision: Int,
+        expectedPriorState: String,
+        tripContext: JSONObject? = null,
+    ): JSONObject {
+        val transitionAt = "2026-11-15T05:" + String.format("%02d", (revision - 1) * 10) + ":00.000Z"
+        val command = JSONObject().put("schemaVersion", 1).put("workflowVersion", 2)
+            .put("commandId", eventId).put("eventId", eventId).put("eventType", eventType)
+            .put("originSurface", "pwa").put("transitionAt", transitionAt)
+            .put("expectedPriorState", expectedPriorState).put("expectedRevision", revision - 1)
+            .put("idempotencyKey", eventId)
+        tripContext?.let { command.put("tripContext", JSONObject(it.toString())) }
+        val event = JSONObject().put("eventId", eventId).put("command", command)
+            .put("gps", JSONObject().put("latitude", 19.076).put("longitude", 72.8777)
+                .put("horizontalAccuracyM", 8).put("fixAt", transitionAt).put("provider", "backup-test"))
+            .put("committedAt", transitionAt).put("revision", revision)
+            .put("createdBy", JSONObject().put("personId", "driver-synthetic-001").put("role", "driver"))
+        return JSONObject().put("id", eventId).put("json", event.toString())
+            .put("schemaVersion", 1).put("updatedAt", transitionAt).put("participantId", "logbook-events")
+    }
+
     private fun tripFinancialRow() = row(
         "work:trip-financial-obligation:trip-dup", "platform-records",
         JSONObject().put("schemaVersion", 1).put("tripId", "trip-dup")
             .put("kind", "completed_ride_financials").put("status", "submitted").put("endRideEventId", "end-ride-1")
-            // Legacy source row: no creation-time tripContext, so it remains unresolved and is
-            // retained for this expense-link validator test without inventing source evidence.
+            .put("tripContext", JSONObject().put("schemaVersion", 1)
+                .put("shiftId", "shift-1").put("driverId", "driver-synthetic-001")
+                .put("assignmentId", "assignment-1").put("vehicleId", vehicleId)
+                .put("operationalDate", "2026-11-15"))
             .put("tollPaise", 1200).put("tollPayer", "driver"),
     )
 
@@ -144,7 +169,11 @@ class NativeBusinessExpensesBackupTest {
                 .put("businessDate", "2026-11-16").put("reversesSourceId", originalId)
                 .put("tripFinancialSourceId", tripId).put("tripFinancialComponent", "toll"))
         NativeBackupCoverage.validateBusinessRecords(
-            JSONArray().put(vehicleRow()).put(driverRow()).put(tripFinancialRow()).put(original).put(reversal),
+            JSONArray().put(vehicleRow()).put(driverRow())
+                .put(tripEventRow("trip-dup", "trip_create", 1, "shift_active", [object Object]))
+                .put(tripEventRow("start-ride-1", "start_ride", 2, "going_to_pickup"))
+                .put(tripEventRow("end-ride-1", "end_ride", 3, "trip_active"))
+                .put(tripFinancialRow()).put(original).put(reversal),
             requireExplicitOwnerTags = true,
         )
     }
@@ -158,7 +187,11 @@ class NativeBusinessExpensesBackupTest {
                 .put("tripFinancialSourceId", tripId).put("tripFinancialComponent", "toll"))
         val error = assertThrows(IllegalArgumentException::class.java) {
             NativeBackupCoverage.validateBusinessRecords(
-                JSONArray().put(vehicleRow()).put(driverRow()).put(tripFinancialRow()).put(invalid),
+                JSONArray().put(vehicleRow()).put(driverRow())
+                    .put(tripEventRow("trip-dup", "trip_create", 1, "shift_active", [object Object]))
+                    .put(tripEventRow("start-ride-1", "start_ride", 2, "going_to_pickup"))
+                    .put(tripEventRow("end-ride-1", "end_ride", 3, "trip_active"))
+                    .put(tripFinancialRow()).put(invalid),
                 requireExplicitOwnerTags = true,
             )
         }
