@@ -381,3 +381,23 @@ Exact existing test bodies now mapped to the remaining backup contract:
   - Current inspected line counts: `NativeBackupCoverage.kt` 392; `NativeBackupCoverageTest.kt` 361; isolated headless test 66; registration helper 17.
 - This is a bounded file-size/ownership extraction required by the Architecture gate; no new business capability, registry or engine was introduced.
 - The failure was from Architecture CI; Web was still running at the time of inspection. The new head must rerun Architecture, Web, Android and Integrated gates. Do not treat the correction as passed until those jobs complete.
+
+
+## 13. Progress update — CI failure root cause and bounded correction (PR head `a812a1e`)
+
+### Failure evidence
+- CI run `46318393521` passed Architecture, the complete Web regression suite and `npm run build`, but failed the rendered Performance PWA acceptance at the final encrypted-backup export.
+- Exact failure: `backup_trip_financial_source_mismatch:work:trip-financial-obligation:<live-trip-id>`.
+- The production validator correctly reconstructs Work trip history in immutable event revision order and requires each v2 financial obligation to match the trip-creation context and terminal event.
+- Root cause was the Performance browser acceptance fixture, not the production validator: after creating a real trip through the PWA (Work revisions 1–4), the fixture inserted a second synthetic cancellation trip using hard-coded event revisions 1 and 2. The synthetic trip events therefore interleaved with the live trip in the globally ordered event stream. Depending on their timestamps, the synthetic `trip_create` could mark the live trip as overlapping and its `cancel_ride` could close the live trip before its real `start_ride/end_ride` events. Backup then correctly rejected the now-inconsistent live financial source.
+- The existing validator and its shared source-link contract were left unchanged.
+
+### Correction
+- The browser acceptance now reads the maximum committed Work event revision from the same IndexedDB database after the live trip, and passes the next revision into the synthetic fixture builder.
+- The fixture builder requires a positive safe-integer starting revision and assigns consecutive revisions to its synthetic `trip_create` and `cancel_ride` events. This preserves one globally monotonic event stream and prevents fixture data from impersonating/reordering production Work history.
+- Added a focused backup regression test with a completed trip followed by a separately cancelled trip in one monotonically revisioned event stream; both financial obligations must export successfully.
+- Test event helper now models `cancel_ride` with the correct `going_to_pickup` prior state.
+
+### Verification
+- Source correction and regression are committed; exact-head CI has not yet completed. The next run must pass the rendered Performance acceptance before Android and cross-platform encrypted restore can proceed.
+- This is a test-fixture correction only. No production engine, financial formula, Work lifecycle policy or backup validation rule was weakened or expanded.
