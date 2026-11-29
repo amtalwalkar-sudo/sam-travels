@@ -26,14 +26,17 @@ describe("PIN-free person identity service", () => {
     expect(driver.actorId).toBe(admin.actorId);
     expect(driver.role).toBe("driver");
     expect(admin).toEqual({ role: "admin", actorId: "person-1" });
-    await expect(identity.registerPerson({
+    await expect(identity.updatePerson({ ...person, displayName: "Driver update" }))
+      .rejects.toThrow("business_admin_authority_required");
+    const admin = await identity.activate("person-1", "admin");
+    const secondPerson: BusinessPersonV1 = {
       schemaVersion: 1, personId: "person-2", displayName: "Second person",
       roles: ["driver"], status: "active",
-    })).rejects.toThrow("business_admin_authority_required");
-    await identity.registerPerson({
-      schemaVersion: 1, personId: "person-3", displayName: "Second admin",
-      roles: ["driver"], status: "active",
-    }).catch(error => { throw error; });
+    };
+    await identity.registerPerson(secondPerson);
+    await identity.updatePerson({ ...secondPerson, displayName: "Updated second person" });
+    expect(people.get("person-2")?.displayName).toBe("Updated second person");
+    expect(admin).toEqual({ role: "admin", actorId: "person-1" });
   });
 
   it("revokes an active session when the persisted person loses the active role", async () => {
@@ -54,7 +57,7 @@ describe("PIN-free person identity service", () => {
     await expect(identity.registerPerson({
       schemaVersion: 1, personId: "another-person", displayName: "Another",
       roles: ["driver"], status: "active",
-    })).rejects.toThrow("business_actor_not_active");
+    })).rejects.toThrow("business_initial_admin_required");
   });
 
   it("allows the first Admin to bootstrap without a credential and rejects a non-Admin first enrolment", async () => {
