@@ -115,8 +115,9 @@ internal object WorkDailyBusinessKilometreBackupValidator {
         }
         sourceEvents.forEach { (eventId, event) ->
             val command = event.optJSONObject("command") ?: return@forEach
-            if (command.optInt("workflowVersion", 1) == 2 &&
-                command.optString("eventType") in setOf("shift_end", "shift_rotate")) {
+            // Only events committed with the daily-distance projection marker opt into
+            // this reconciliation contract. Older workflow-v2 backups remain readable.
+            if (event.optString("workDailyBusinessKilometresProjectionId").isNotBlank()) {
                 require(eventId in projectedEndEventIds) { "backup_work_daily_distance_projection_missing" }
             }
         }
