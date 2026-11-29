@@ -95,7 +95,16 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
       assertEquals("Selected Driver identity is the saved Driver",
           driverData.getString("driverId"), JSONObject(selectedDriver!!.json).getJSONObject("data").getString("driverId"))
       assignmentRecordId = "feature:driver-records:assignment:" + driverData.getString("driverId")
-      assertNotNull("Driver–Vehicle assignment persisted", db.records().get(assignmentRecordId!!))
+      val assignmentRow = db.records().get(assignmentRecordId!!)
+      assertNotNull("Driver–Vehicle assignment persisted", assignmentRow)
+      val assignmentHistory = JSONObject(assignmentRow!!.json).getJSONObject("data")
+      val activeAssignments = assignmentHistory.getJSONArray("assignments")
+      val assignmentIds = (0 until activeAssignments.length()).mapNotNull { index ->
+          activeAssignments.optJSONObject(index)?.takeIf { !it.has("unassignedAt") || it.isNull("unassignedAt") }
+              ?.optString("assignmentId")?.takeIf { it.isNotBlank() }
+      }
+      assertEquals("One active assignment identity", 1, assignmentIds.size)
+      val assignmentId = assignmentIds.single()
 
       val historicalDriver = db.records().list().firstOrNull { row ->
           row.id.startsWith("feature:driver-records:driver:") &&
@@ -107,7 +116,7 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
       )
 
       TripFinancialCorrectionAcceptanceSupport.assertTripFinancialCorrection(
-          activity, support, db, driverData.getString("driverId"), vehicleRecordId!!, assignmentRecordId!!,
+          activity, support, db, driverData.getString("driverId"), vehicleRecordId!!, assignmentId,
       )
       support.eval(activity, "document.getElementById('admin-section-trigger-compliance')?.click()")
       support.click(activity, "Add compliance / renewal")
