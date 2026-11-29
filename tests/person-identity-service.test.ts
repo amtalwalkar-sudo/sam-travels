@@ -22,10 +22,7 @@ describe("PIN-free person identity service", () => {
     await expect(identity.activate("person-1", "admin")).rejects.toThrow("business_person_not_found");
     await identity.registerPerson(person);
     const driver = await identity.activate("person-1", "driver");
-    const admin = await identity.activate("person-1", "admin");
-    expect(driver.actorId).toBe(admin.actorId);
-    expect(driver.role).toBe("driver");
-    expect(admin).toEqual({ role: "admin", actorId: "person-1" });
+    expect(driver).toEqual({ role: "driver", actorId: "person-1" });
     await expect(identity.updatePerson({ ...person, displayName: "Driver update" }))
       .rejects.toThrow("business_admin_authority_required");
     const admin = await identity.activate("person-1", "admin");
