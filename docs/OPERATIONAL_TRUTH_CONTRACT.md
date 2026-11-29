@@ -1,7 +1,7 @@
 # Operational Truth Contract
 
 **Version:** 1  
-**Status:** Target contract for the Operational Truth implementation PR  
+**Status:** Implemented local single-installation contract; multi-device authority is explicitly out of scope  
 **Scope:** Work/Shift distance, Trip lifecycle and financial facts, and offline synchronization/conflict recovery  
 **Platforms:** Browser/PWA and Capacitor/Android (Room)
 
@@ -72,7 +72,7 @@ This document defines the authoritative facts and invariants shared by every sur
 - Trip history is rebuilt from ordered immutable lifecycle events.
 - Trip financial projections are rebuilt from the original submitted financial record plus its validated correction chain.
 - Every financial fact must reconcile to one trip identity and the correct terminal event. Duplicate terminal facts, mismatched trip IDs, or missing source events fail closed.
-- Browser and Android conformance tests must cover completed trips, cancellation before start, cancellation after start, duplicate/replayed events, overlapping trips, unmatched terminal events, financial submission retries, and correction-chain failures.
+- Browser and Android conformance tests cover completed trips, cancellation before start, cancellation after start, duplicate/replayed events, overlapping trips, unmatched terminal events, financial submission retries, and correction-chain failures.
 
 ## 4. Offline synchronization, conflicts, and recovery
 
@@ -81,25 +81,26 @@ This document defines the authoritative facts and invariants shared by every sur
 - Persist a command intent before requesting location or attempting an external integration.
 - A committed source event is immutable and has a stable event ID, command ID, idempotency key, source revision, transition timestamp, commit timestamp, and actor attribution.
 - Replaying the same event ID with the same canonical payload is idempotent. Reusing an event ID, command ID, or idempotency key with a different payload is an identity conflict.
-- Integration delivery is at-least-once. Consumers deduplicate by event ID; an outbox acknowledgement is written only after consumer success.
-- A crash between consumer success and acknowledgement may redeliver the event. It must never duplicate the consumer's business effect.
+- Integration delivery is at-least-once. Consumers deduplicate by event ID; an outbox acknowledgement is written only after the consumer's durable receipt commits.
+- A crash between applying a consumer effect and committing its receipt can redeliver the event. Therefore each consumer effect must itself be idempotent or transactionally committed with its receipt. A crash after receipt commit but before producer acknowledgement is a no-op on replay.
 
 ### 4.2 Conflict policy
 
 - Expected state/revision is a precondition, not a hint. A stale command is not applied to a newer state.
 - Conflicting state transitions are never resolved by timestamp order or last-write-wins.
 - Identical event replays collapse to one fact. Different payloads under the same identity are hard conflicts.
-- Distinct events that compete for the same prior revision or violate lifecycle/odometer invariants are retained as conflict evidence and require deterministic reconciliation or explicit review; they are not silently discarded.
+- In the current local single-installation model, a rejected stale/competing/identity-conflicting command is persisted as append-only conflict evidence before the enqueue error is returned. Rejected commands are not source events and cannot mutate the accepted event stream or its projections; the accepted command remains the only authoritative local fact.
+- A rejected command may be retried only as a new command with a fresh identity and current revision/state preconditions. The original rejected command and its evidence are never rewritten.
+- If a future shared/replicated source stream contains two accepted events that compete for the same prior revision or violate lifecycle/odometer invariants, affected projections must be marked needs-attention and excluded from Maintenance, revenue, and other dependent financial calculations until resolved.
+- Resolution of competing accepted source events requires an append-only resolution record identifying all affected source events, the chosen resolution, the actor/reason when human action is required, and the resulting projection revision. This resolution protocol is not claimed as implemented by local revision checks; it belongs to the future shared synchronization authority.
 - Independent facts may be accepted together only when their identities are distinct and their combined projection passes all domain invariants.
-- Conflict resolution must identify the affected source events, the chosen resolution, the actor/reason when human action is required, and the resulting projection revision. Resolution is append-only and auditable.
-- Until a conflict is resolved, affected projections are marked incomplete/needs-attention and excluded from Maintenance, revenue, and other financial calculations that require confirmed operational truth.
 
 ### 4.3 Recovery guarantees
 
-- Startup recovery scans durable intents, committed events, outbox rows, and projections.
+- Startup recovery scans durable intents, committed events, outbox rows, conflict evidence, and projections.
 - A recorded intent must have exactly one matching source event and outbox identity. A committed event must not be re-applied as a new transition.
 - Recoverable pending intents may resume only within the applicable evidence window and while their expected revision/state remains current. Expired or stale intents move to needs-attention; they are not silently rewritten.
-- Outbox replay retries only unacknowledged events and remains idempotent.
+- Outbox replay retries only unacknowledged events and remains idempotent at the consumer boundary.
 - Projection rebuild is deterministic and repeatable. A rebuilt projection must match the original projection; a mismatch is a recovery failure.
 - Backup/restore preserves source events, pending intents, outbox state, conflict evidence, correction chains, and source-linked projections. Restore validation reconciles them before accepting the restored operational state.
 
@@ -117,19 +118,21 @@ A local IndexedDB or Room transaction can serialize commands within that reposit
 
 ## 6. Required conformance and acceptance gates
 
-The same language-neutral fixtures must be consumed by TypeScript and Kotlin tests. At minimum they cover:
+The same language-neutral fixtures are consumed by TypeScript and Kotlin tests. They cover:
 
 1. First shift baseline, personal odometer gap, shift delta, 04:00 boundary deferral, rotation, and pending-versus-confirmed daily totals.
 2. Trip create/start/end/cancel transitions, illegal ordering, overlapping trips, attribution snapshots, and deterministic rebuild.
 3. Completed-trip financial submission, cancellation-fee obligation/submission, idempotent retry, correction projection, and invalid source linkage.
 4. Duplicate command/event replay, identity reuse with a different payload, stale revision, competing transitions, interrupted commit, outbox redelivery, and startup recovery.
-5. Backup/restore source-event reconciliation and deterministic projection rebuild.
-6. Maintenance and revenue consumers reject incomplete, conflicting, unallocated, or unreconciled source facts.
+5. Backup/restore source-event reconciliation and deterministic projection rebuild, including conflict evidence retention.
+6. Maintenance and revenue consumers reject incomplete, unallocated, or unreconciled source facts.
 7. All required architecture, browser, Android, backup/restore, and integrated CI gates pass. Physical-device acceptance remains a separate release gate.
 
-## 7. Implementation status (maintained by the PR)
+## 7. Implementation status
 
-- Work/Shift distance: existing browser and Room implementations, shared distance-rule fixtures, and source-event restore reconciliation are being consolidated under this contract.
-- Trip lifecycle: event-driven history and lifecycle transitions already exist; the remaining work is to make lifecycle invariants and rebuild/reconciliation conformance explicit across both platforms.
-- Trip financial facts: submitted obligations, cancellation-fee handling, and append-only correction services already exist; the remaining work is to bind them consistently to lifecycle source events and test parity/recovery.
-- Offline recovery: durable intents, revision preconditions, local transactions, and at-least-once outbox replay already exist. This PR adds a deterministic command conflict classifier (exact replay, identity conflict, stale revision, competing revision, accept) and applies it at both browser and Room enqueue boundaries. Global multi-replica ordering/conflict resolution is not yet implemented; clients must fail closed until a shared authority/protocol is added.
+- Work/Shift distance: implemented with shared TypeScript/Kotlin distance fixtures, source-event-linked daily projections, active-trip boundary deferral, personal-gap allocation, and backup/restore validation.
+- Trip lifecycle: implemented with shared transition fixtures, immutable creation-time attribution, deterministic history rebuild, and source-linked financial terminal-event checks.
+- Trip financial facts: implemented with shared financial/source-link fixtures, idempotent submission rules, append-only correction chains, and browser/Room restore validation.
+- Offline local recovery: implemented with durable intents, atomic platform transactions, revision/identity conflict classification, append-only rejected-command evidence, at-least-once outbox replay, consumer receipts, and browser/Room backup/reopen coverage.
+- Admin identity: PIN-free for the approved single-driver/single-admin deployment; person/role attribution remains and the obsolete credential is removed at startup.
+- Multi-device global ordering and resolution remain out of scope until a shared authority/protocol is designed and tested. Physical-device acceptance remains separate from CI.
