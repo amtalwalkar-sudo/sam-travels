@@ -161,11 +161,10 @@ export async function assertBrowserWorkDistanceThroughUi(page) {
   return { state: state.state, revision: state.revision, gpsCalls, businessKilometres: 42 };
 }
 
-export async function assertBrowserFuelPerformanceAndBackupJourney(page, adminPin, purchases) {
+export async function assertBrowserFuelPerformanceAndBackupJourney(page, purchases) {
   await page.getByRole("button", { name: "Admin", exact: true }).click();
   await page.getByLabel("Select person").selectOption({ label: "Fuel Entry Browser Admin" });
   await page.getByLabel("Active role").selectOption("admin");
-  await page.getByLabel("Admin PIN").fill(adminPin);
   await page.getByRole("button", { name: "Activate role", exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Role activated." }).waitFor({ state: "visible" });
   await page.locator("#admin-section-trigger-performance").click();
