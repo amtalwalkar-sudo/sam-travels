@@ -17,7 +17,6 @@ import {
 } from "./full-cost-breakeven-historical-backfills";
 import {
   calculateFullCostBreakevenV1,
-  type BreakevenDailyActivityV1,
   type BreakevenDailyCostV1,
   type BreakevenCompletenessV1,
   type BreakevenPeriodResultV1,
