@@ -128,32 +128,9 @@ object DriverWorkflowStore {
                         "stale_revision" -> "stale_revision"
                         else -> "competing_transition_pending"
                     }
-                    val now = createdAt.toString()
-                    val conflictId = "operational-conflict:" + decision + ":" +
-                        java.net.URLEncoder.encode(eventId, "UTF-8") + ":" +
-                        java.net.URLEncoder.encode(OperationalTruthPolicy.canonicalPayload(command), "UTF-8")
-                    if (db.records().get(conflictId) == null) {
-                        val related = org.json.JSONArray()
-                        storedIntents.filter { known ->
-                            val knownCommand = known.command
-                            knownCommand.optString("eventId") == eventId ||
-                                knownCommand.optString("commandId") == commandId ||
-                                knownCommand.optString("idempotencyKey") == idempotencyKey ||
-                                (knownCommand.optInt("expectedRevision", -1) == command.optInt("expectedRevision", -2) &&
-                                    (known.status == "pending_location" ||
-                                        (known.status == "needs_attention" && known.reason != "gps_recovery_window_expired")))
-                        }.map { it.command.optString("eventId") }.distinct().sorted().forEach(related::put)
-                        val data = JSONObject().put("schemaVersion", 1)
-                            .put("kind", "operational_command_conflict").put("decision", decision)
-                            .put("incomingCommand", JSONObject(command.toString()))
-                            .put("currentRevision", current.optInt("revision"))
-                            .put("currentState", current.optString("state"))
-                            .put("relatedEventIds", related).put("recordedAt", now)
-                        val envelope = JSONObject().put("id", conflictId).put("schemaVersion", 1)
-                            .put("createdAt", now).put("updatedAt", now).put("source", "android")
-                            .put("revision", 1).put("data", data)
-                        save(db, conflictId, envelope, now)
-                    }
+                    OperationalConflictStore.append(
+                        db, decision, command, current, storedIntents, createdAt.toString(),
+                    )
                     return@runInTransaction
                 }
                 "accept" -> Unit
