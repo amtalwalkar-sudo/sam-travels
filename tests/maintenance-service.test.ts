@@ -321,6 +321,45 @@ describe("MaintenanceService", () => {
     })).toBeUndefined();
   });
 
+  it("rejects replay when the authoritative daily Work source changes after accrual", async () => {
+    const { service, repository } = setup();
+    const dailyId = "work:daily-business-km:" + encodeURIComponent(vehicleId) + ":2026-11-02";
+    await repository.put({
+      id: dailyId, schemaVersion: 1, createdAt: "2026-11-02T00:00:00.000Z", updatedAt: "2026-11-02T08:00:00.000Z",
+      source: "integration", revision: 2,
+      data: { schemaVersion: 1, kind: "daily_business_kilometres", vehicleId, operationalDate: "2026-11-02",
+        entries: [{ shiftId: "shift-a", businessKm: 120, personalKm: 50, allocationStatus: "allocated" }],
+        totalBusinessKm: 120, unallocatedBusinessKm: 0 },
+    });
+    await service.setRate({ vehicleId, ratePaisePerKm: 300,
+      commandId: "123e4567-e89b-42d3-a456-426614174097", source: "integration" });
+    const committed = await service.accrueDailyBusinessKilometres({
+      vehicleId, operationalDate: "2026-11-02", source: "integration",
+    });
+
+    const daily = await repository.get<{
+      schemaVersion: number; kind: string; vehicleId: string; operationalDate: string;
+      entries: Array<{ shiftId: string; businessKm: number; personalKm: number; allocationStatus: string }>;
+      totalBusinessKm: number; unallocatedBusinessKm: number;
+    }>(dailyId);
+    if (!daily) throw new Error("test_daily_work_record_missing");
+    await repository.put({
+      ...daily,
+      revision: daily.revision + 1,
+      updatedAt: "2026-11-02T09:00:00.000Z",
+      data: {
+        ...daily.data,
+        entries: daily.data.entries.map(entry => ({ ...entry, businessKm: 121 })),
+        totalBusinessKm: 121,
+      },
+    });
+
+    await expect(service.accrueDailyBusinessKilometres({
+      vehicleId, operationalDate: "2026-11-02", source: "integration",
+    })).rejects.toThrow("maintenance_daily_accrual_immutable_conflict");
+    expect((await repository.get(committed.id))?.data).toEqual(committed.data);
+  });
+
   it("rejects daily accrual when a contribution awaits the operational boundary", async () => {
     const { service, repository } = setup();
     const dailyId = "work:daily-business-km:" + encodeURIComponent(vehicleId) + ":2026-11-02";
