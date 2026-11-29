@@ -232,7 +232,7 @@ class AdminFormsCapacitorAcceptanceTest {
             listOf(registration, marker + " Driver", marker + " Insurance",
                 marker + " Loan", "FEE-" + marker, "PARK-" + marker, marker + " service visit")
                 .forEach { assertTrue("Room persists " + it, records.contains(it)) }
-            TripFinancialCorrectionAcceptanceSupport.assertTripFinancialCorrection(
+            activity = TripFinancialCorrectionAcceptanceSupport.assertTripFinancialCorrection(
                 activity, this, db, configuredDriverData.getString("driverId"), vehicleRecordId, assignmentHistory.id,
                 marker + " Admin", verifyBackupRestore = true,
             )
