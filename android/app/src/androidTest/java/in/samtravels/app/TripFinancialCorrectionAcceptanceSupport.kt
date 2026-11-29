@@ -10,7 +10,7 @@ import java.util.UUID
 
 internal object TripFinancialCorrectionAcceptanceSupport {
     fun assertTripFinancialCorrection(
-        activity: MainActivity,
+        startingActivity: MainActivity,
         support: AdminFormsCapacitorAcceptanceTest,
         db: LocalDatabase,
         driverId: String,
@@ -19,6 +19,7 @@ internal object TripFinancialCorrectionAcceptanceSupport {
         adminDisplayName: String,
         verifyBackupRestore: Boolean = false,
     ) {
+        var activity = startingActivity
         val assignmentRow = db.records().get(assignmentRecordId) ?: error("driver_assignment_history_missing")
         val assignments = JSONObject(assignmentRow.json).getJSONObject("data").getJSONArray("assignments")
         val activeAssignmentIds = (0 until assignments.length()).mapNotNull { index ->
