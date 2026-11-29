@@ -3,7 +3,6 @@ package `in`.samtravels.app
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
-import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -16,8 +15,7 @@ class NativeBackupHeadlessSnapshotRegistrationTest {
         val database = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java)
             .allowMainThreadQueries().build()
         try {
-            // The class-level @Before deliberately registers owners for the other
-            // tests. Clear all process-local feature registries here to model a
+            // Clear all process-local feature registries to model a fresh
             // WorkManager process that has not created MainActivity.
             NativeBackupCoverage.dynamicFeatureParticipants.clear()
             NativeBackupCoverage.dynamicFeatureRecordPrefixes.clear()
