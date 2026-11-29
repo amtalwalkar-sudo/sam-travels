@@ -2,7 +2,7 @@
 
 **Audited head:** eee93d175baecd8014e5a236cff454b9fede4143  
 **PR:** #107 — Operational Truth: Work distance, trip facts, and offline conflict recovery  
-**Disposition:** Local single-installation engine implementation is covered by shared contracts and cross-platform tests. Keep draft and unmerged until the current CI run is green and physical-device acceptance is completed separately.
+**Disposition at audit time:** Local single-installation engine implementation was covered by shared contracts and cross-platform tests. PR #107 was subsequently merged; the final post-merge main CI run #5533 passed. Physical-device acceptance remains separately deferred and is not implied by CI.
 
 This audit supersedes the earlier audit at c3549a04cba9dfa211b3262109aa98288a02a3eb. It distinguishes local operational guarantees from multi-device synchronization, which this PR does not implement.
 
@@ -67,6 +67,6 @@ The approved single-driver/single-admin/single-vehicle deployment is PIN-free en
 ## Final acceptance gates
 
 - The four local engines have shared contracts, TypeScript/Kotlin conformance coverage, and the backup/recovery evidence described above.
-- The final PR head must pass web, architecture, Android, encrypted backup/restore, and integrated regression CI.
+- PR #107 merged at `ce251a053caf4e7dc1489612bdb7a7d52e2b0140`; post-merge main CI run [#5533](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/46310297796) completed successfully. This verifies only the jobs executed by that run.
 - Physical-device testing (especially GPS, 04:00 active-trip deferral, process death/restart, and Room restore) remains a separate manual acceptance gate. Automated CI must not be reported as physical-device verification.
-- Keep PR #107 draft and unmerged until the current CI run is green and the remaining manual acceptance is explicitly recorded.
+- PR #107 is merged. Physical-device/OEM testing remains a separate manual acceptance item and must not be reported as passed by CI.
