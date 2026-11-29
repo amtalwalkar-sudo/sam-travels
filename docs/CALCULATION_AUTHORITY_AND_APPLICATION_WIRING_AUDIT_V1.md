@@ -1,6 +1,6 @@
 # Sam Travels — Calculation Authority and Application Wiring Audit v1
 
-**Audit status:** Baseline audit complete; owner policy decisions have been reconciled in the current owner contracts. Implementation and wiring findings remain open pending code changes and exact-SHA verification.  
+**Audit status:** Historical baseline audit. Owner policy decisions and several identified wiring issues were subsequently addressed by later contracts/PRs, including PR #100, PR #106 and PR #107. The original findings below are preserved as evidence at the recorded baseline and must not be treated as current open defects without revalidation.  
 **Repository:** `amtalwalkar-sudo/sam-travels`  
 **Audited baseline:** `main` at `2148f244ac20f1ab503002763b7cea856c4c41ec` (2026-11-16; includes merged PRs #93, #94 and #95).  
 **Audit date:** 2026-11-17  
@@ -523,3 +523,15 @@ This map describes the current source placement against the intended capability 
 8. Run architecture checks, full web tests/build, Android build/unit/instrumentation/reliability checks and integrated CI on the final PR head. Report physical-device acceptance separately.
 
 No generic formula engine, second feature registry, universal event bus, second form system, new persistence layer or speculative UI framework is part of this cleanup. Existing foundations are to be adopted consistently, not replaced.
+
+
+## Current-main reconciliation (2026-11-30)
+
+This audit was performed against `2148f244ac20f1ab503002763b7cea856c4c41ec` on 2026-11-17. It is not a current-main status report. Since that baseline:
+
+- PR #100 merged the Central Financial Calculation and Aggregation Contract at `0d37b42e71e0e4b3b5d5fb09a9a819fc4ba0d84f`.
+- PR #106 merged the canonical pre-business EMI/Compliance allocation pass-through correction at `1ba0cac8227d6549f8ba19454e1cc9a2b04e92fc`.
+- PR #107 merged operational distance, trip facts, offline conflict recovery and cross-platform conformance work at `ce251a053caf4e7dc1489612bdb7a7d52e2b0140`.
+- Current-main engine ownership, production data paths and remaining acceptance obligations are consolidated in [Central Engines and End-to-End Data Flow Contract](CENTRAL_ENGINES_AND_END_TO_END_DATA_FLOW_CONTRACT.md).
+
+The historical CA findings are not silently marked closed by this note. Their exact current disposition must be established by source/test evidence in the consolidated contract PR. UI/UX shell and screen replacement proof and architecture simplification remain separate follow-on workstreams; simplification is intentionally deferred until the data-flow foundation is complete.
