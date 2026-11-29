@@ -120,4 +120,47 @@ describe("backup restore failure recovery", () => {
       expect.objectContaining({ status: "rollback_complete" }),
     ]);
   });
+
+  it("preserves conflict evidence and the authoritative winner without promoting the rejected command", async () => {
+    const { DexieDriverWorkflowRepository } = await import("../packages/storage-browser/src/driver-workflow");
+    const { createDriverCommand } = await import("../packages/features/work");
+    const repository = new DexieDriverWorkflowRepository();
+    const at = "2026-11-08T10:00:00.000Z";
+    const initial = await repository.getSnapshot();
+    const winner = createDriverCommand(initial, "shift_start", "pwa", "winner-event", at);
+    await repository.queueIntent({ command: winner, status: "pending_location", createdAt: at, updatedAt: at });
+    await repository.completeIntent(winner.eventId, {
+      latitude: 19.076, longitude: 72.8777, horizontalAccuracyM: 8, fixAt: at, provider: "backup-conflict-test",
+    }, at);
+
+    const rejected = createDriverCommand(initial, "shift_start", "native_overlay", "loser-event", at);
+    const conflictId = "operational-conflict:competing_revision_conflict:loser-event:loser-payload";
+    const conflict = {
+      id: conflictId, schemaVersion: 1, createdAt: at, updatedAt: at, source: "integration" as const, revision: 1,
+      data: {
+        schemaVersion: 1, kind: "operational_command_conflict", decision: "competing_revision_conflict",
+        incomingCommand: rejected, currentRevision: 1, currentState: "shift_active",
+        relatedEventIds: ["winner-event"], recordedAt: at,
+      },
+    };
+    await browserDatabase.records.put(conflict);
+    const source = await exportBrowserSnapshot("0.1.0");
+
+    await browserDatabase.records.clear();
+    await browserDatabase.driverState.clear();
+    await browserDatabase.driverIntents.clear();
+    await browserDatabase.driverEvents.clear();
+    await browserDatabase.driverOutbox.clear();
+    await restoreBrowserSnapshot({ data: source.data, manifest: source.manifest, confirmed: true });
+
+    expect(await browserDatabase.records.get(conflictId)).toEqual(conflict);
+    expect(await repository.getSnapshot()).toMatchObject({ revision: 1, state: "shift_active", lastEventId: "winner-event" });
+    expect((await repository.listEvents()).map(event => event.eventId)).toEqual(["winner-event"]);
+    expect(await repository.getIntent("loser-event")).toBeUndefined();
+    expect((await browserDatabase.records.get(conflictId))?.data).toMatchObject({
+      decision: "competing_revision_conflict", currentRevision: 1, currentState: "shift_active",
+      relatedEventIds: ["winner-event"], incomingCommand: { eventId: "loser-event", commandId: "loser-event" },
+    });
+  });
+
 });
