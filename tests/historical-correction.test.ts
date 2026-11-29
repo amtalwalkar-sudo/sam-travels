@@ -38,7 +38,6 @@ class MemoryRecords implements AtomicRecordBatchRepository {
   }
 }
 const NOW = "2026-11-11T10:00:00.000Z";
-const ADMIN_VERIFIED_AT = NOW;
 function original(): RecordEnvelope<Sample> {
   return {
     id: "feature:sample:record-1", schemaVersion: 1, createdAt: NOW, updatedAt: NOW,
