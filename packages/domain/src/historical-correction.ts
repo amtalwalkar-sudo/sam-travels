@@ -77,8 +77,7 @@ export function assertHistoricalCorrectionV1(value: unknown): asserts value is H
   }
   const actor = row.actor as Record<string, unknown>;
   if ((actor.role !== "driver" && actor.role !== "admin") ||
-      typeof actor.actorId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(actor.actorId) ||
-      false) {
+      typeof actor.actorId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(actor.actorId)) {
     throw new Error("historical_correction_actor_required");
   }
   assertJsonValue(row.beforeValue);
