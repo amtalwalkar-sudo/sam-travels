@@ -394,7 +394,4 @@ class DriverWorkflowStoreTest {
         val failure = runCatching { DriverWorkflowStore.listEvents(db) }.exceptionOrNull()
         assertTrue(failure is IllegalArgumentException)
     }
-
-
-
 }
