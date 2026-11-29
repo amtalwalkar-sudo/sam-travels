@@ -5,6 +5,9 @@ import {
   type DailyDistanceAllocationStatus,
   type DailyDistanceEntry,
 } from "./work-distance-rules";
+import type { DriverEvent } from "./driver-workflow";
+import type { RecordEnvelope } from "../../core/src/types";
+import { validateTripFinancialSourceLinks } from "./trip-financial-source-validation";
 
 type WorkDistanceSourceEvent = {
   eventId?: unknown;
@@ -147,4 +150,13 @@ function operationalDateForDistance(instant: string): string {
   let day = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate());
   if (local.getUTCHours() < 4) day -= 86_400_000;
   return new Date(day).toISOString().slice(0, 10);
+}
+
+/** Validate all source-linked operational projections before a portable snapshot is accepted. */
+export function validateOperationalBackupProjections(records: readonly unknown[], sourceEvents: readonly unknown[]): void {
+  validateWorkDailyDistanceProjections(records, sourceEvents);
+  validateTripFinancialSourceLinks(
+    records as readonly RecordEnvelope<unknown>[],
+    sourceEvents as readonly DriverEvent[],
+  );
 }
