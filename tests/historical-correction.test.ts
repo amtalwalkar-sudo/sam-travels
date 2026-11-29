@@ -65,6 +65,18 @@ function makeService(records: MemoryRecords, actor: CorrectionActorV1) {
   );
 }
 describe("historical correction policy", () => {
+  it("reads legacy correction metadata without requiring an Admin PIN", () => {
+    const legacy = {
+      schemaVersion: 1, correctionId: "legacy-correction", targetRecordId: "target-1",
+      targetRecordRevision: 1, featureId: "sample", chainRevision: 1,
+      fieldPath: "amountPaise", beforeValue: 100, afterValue: 200,
+      reason: "Legacy audit record", actor: {
+        role: "admin", actorId: "admin-1", adminPinVerifiedAt: NOW,
+      }, recordedAt: NOW,
+    };
+    expect(() => assertHistoricalCorrectionV1(legacy)).not.toThrow();
+    expect(() => assertCorrectionAuthority({ role: "admin", actorId: "admin-1" }, "driver-1")).not.toThrow();
+  });
   it("allows driver self-correction and admin correction of another actor's entry", () => {
     expect(() => assertCorrectionAuthority({ role: "driver", actorId: "driver-1" }, "driver-1")).not.toThrow();
     expect(() => assertCorrectionAuthority({ role: "admin", actorId: "admin-1" }, "driver-1")).not.toThrow();
