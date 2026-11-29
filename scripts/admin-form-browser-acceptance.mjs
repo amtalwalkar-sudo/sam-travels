@@ -44,15 +44,13 @@ try {
   await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
   await page.getByLabel("Person name").fill("Admin Form Browser Admin");
   await page.getByLabel("Admin role").check();
-  await page.getByLabel("Set initial Admin PIN").fill("4831");
   await page.getByRole("button", { name: "Enroll person", exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Person enrolled." }).waitFor({ state: "visible" });
   await page.locator("label").filter({ hasText: "Select person" }).locator("select").selectOption({ label: "Admin Form Browser Admin" });
   await page.getByLabel("Active role").selectOption("admin");
-  await page.getByLabel("Admin PIN").fill("4831");
   await page.getByRole("button", { name: "Activate role", exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Role activated." }).waitFor({ state: "visible" });
-  console.log("Admin identity enrolled and PIN-verified actor activated.");
+  console.log("Admin identity enrolled and actor activated without a PIN.");
   await page.getByRole("button", { name: "Business setup", exact: true }).click();
   await page.getByLabel("Business start date").fill("2024-01-01");
   await page.getByRole("button", { name: /Set business start date|Save changes/, exact: true }).click();
