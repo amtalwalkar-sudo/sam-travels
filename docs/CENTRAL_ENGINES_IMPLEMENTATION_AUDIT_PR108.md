@@ -348,3 +348,23 @@ Further test-body inventory confirms that the earlier CE-004 open item is narrow
 - The source-to-test mapping now covers fuel interval math, full/partial checkpoint behavior, effective-date corrections, purchase immutability, challan/platform treatment and Compliance review/correction lineage. The next review should verify the exact service implementation and canonical output provenance for any uncovered contract clause, not add more tests with duplicate intent.
 - Run these suites on the final PR head and verify browser/Room semantic backup parity under the CI-produced artifacts.
 - CE-004 remains Incomplete pending source-to-contract closure and execution; this is not a pass report.
+
+
+## 11. Progress update — CE-005 restore/recovery and cross-platform evidence inventory
+
+Exact existing test bodies now mapped to the remaining backup contract:
+
+- Browser `tests/backup-restore-failure-recovery.test.ts`: interrupted export does not return a partial snapshot; malformed feature rows are rejected before replacement; interrupted table write rolls back to the pre-restore snapshot; conflict evidence and authoritative winner are preserved.
+- Browser `tests/performance-room-parity.test.ts`: canonical source envelopes round-trip in browser storage; populated manual/EMI/Compliance pool passes encrypted production export, restore, reopen, recovery and recomputation.
+- Browser `tests/semantic-backup-lifecycle-fixture-validator-parity.test.ts`: shared populated graph accepted; malformed, dangling, wrong-owner and broken-lineage cases rejected.
+- Android `NativeBackupRestoreCoordinatorTest`: production Room restore/reopen/recovery/re-export; dangling vehicle references rejected before mutation; injected post-replacement failure rolls back; populated manual/EMI/Compliance pool survives production restore/reopen/recovery/re-export.
+- Android `NativeBackupSnapshotConsistencyTest.snapshotAndManifestShareOneRoomTransactionBoundaryDuringConcurrentWrite`: snapshot and manifest share a transaction boundary under concurrent write.
+- Android `NativeBackupWorkRestoreReplayTest.pendingWorkIntentSurvivesEncryptedRestoreAndCreatesOneEventAndOutboxEffect`: pending Work intent survives encrypted restore and creates one event/outbox effect.
+- Android `NativeMaintenanceBackupRoomTest`: Maintenance and Vehicle records round-trip atomically; correction chain survives native recovery; invalid Maintenance snapshot rejected before replacement.
+- Android `SharedSemanticBackupValidatorParityTest` and browser `semantic-backup-lifecycle-fixture-validator-parity.test.ts`: same shared validator matrix is accepted/rejected across runtimes.
+- Android `SharedSevenDomainBackupLifecycleTest.sharedSevenDomainFixtureSurvivesProductionRoomRestoreReopenAndReexport`: populated multi-domain fixture survives production Room lifecycle.
+
+### Remaining CE-005 proof
+- Inspect exact artifact-producing test `tests/android-produced-backup-restore.test.ts` and the CI dependency chain to ensure the Android-produced encrypted package is restored through the production Browser/Dexie path on the same run.
+- Verify every authoritative record family is represented in the shared seven-domain fixture and canonical owner manifest, and check restore outbox replay ordering against the Work coordinator.
+- CE-005 remains Incomplete pending exact-head CI, full source-to-fixture inventory and explicit out-of-CI live Dropbox/device acceptance.
