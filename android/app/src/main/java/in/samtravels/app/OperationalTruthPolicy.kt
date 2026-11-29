@@ -31,6 +31,8 @@ internal object OperationalTruthPolicy {
         return "accept"
     }
 
+    fun canonicalPayload(value: Any?): String = canonical(value)
+
     private fun canonical(value: Any?): String = when (value) {
         null, JSONObject.NULL -> "null"
         is JSONObject -> {
