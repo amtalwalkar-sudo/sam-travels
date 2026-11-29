@@ -1,6 +1,5 @@
 package `in`.samtravels.app
 
-import org.json.JSONArray
 import org.json.JSONObject
 
 /** Source-link validator shared by the Room restore gate and the language-neutral fixture tests. */
@@ -103,6 +102,9 @@ internal object TripFinancialBackupValidator {
         }.forEach { row ->
             val envelope = JSONObject(row.getString("json"))
             val data = envelope.optJSONObject("data") ?: error("backup_trip_financial_obligation_invalid")
+            require(row.optString("id") == "work:trip-financial-obligation:" + data.optString("tripId")) {
+                "backup_trip_financial_obligation_identity_mismatch"
+            }
             if (data.optInt("schemaVersion", -1) == 1 &&
                 data.optString("kind") in setOf("completed_ride_financials", "cancellation_fee") &&
                 classify(data, events) == "source_mismatch") {
