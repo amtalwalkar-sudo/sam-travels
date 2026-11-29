@@ -107,7 +107,7 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
       )
 
       TripFinancialCorrectionAcceptanceSupport.assertTripFinancialCorrection(
-          activity, support, db, driverData.getString("driverId"), vehicleRecordId!!, assignmentRecordId!!,
+          activity, support, db, driverData.getString("driverId"), vehicleRecordId!!, assignmentRecordId!!, "$marker Admin",
       )
       support.eval(activity, "document.getElementById('admin-section-trigger-compliance')?.click()")
       support.click(activity, "Add compliance / renewal")
