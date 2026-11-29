@@ -44,6 +44,46 @@ describe("version 2 Work trip lifecycle",()=>{
   expect(await repository.listEvents()).toHaveLength(0);
   expect(await repository.getSnapshot()).toMatchObject({state:"trip_active",activeTripId:"active-trip",revision:4});
  });
+ it("commits the deferred 04:00 rotation once after an active trip closes",async()=>{
+  await browserDatabase.records.bulkPut(records);
+  const repository=new DexieDriverWorkflowRepository();
+  const selection=new WorkDriverSelectionService(new DexieRecordRepository(),repository);
+  await selection.selectDriver("driver-v2");
+  const startedAt=timestamp;
+  const boundaryAt=nextOperationalBoundaryAt(startedAt);
+  const at=(seconds:number)=>new Date(Date.parse(boundaryAt)+seconds*1000).toISOString();
+  const send=async(type:"shift_start"|"trip_create"|"start_ride"|"end_ride"|"shift_rotate",
+   id:string,transitionAt:string,odometer?:{schemaVersion:1;readingKm:number;businessKm?:number},
+   rotation?:{schemaVersion:1;outgoingShiftId:string;outgoingShiftStartedAt:string;outgoingStartOdometerKm:number;boundaryAt:string})=>{
+   const snapshot=await repository.getSnapshot();
+   const command=createDriverCommandV2(snapshot,type,"pwa",id,transitionAt,odometer,rotation);
+   await repository.queueIntent({command,status:"pending_location",createdAt:transitionAt,updatedAt:transitionAt});
+   return repository.completeIntent(id,gpsAt(transitionAt),new Date(Date.parse(transitionAt)+1_000).toISOString());
+  };
+  await send("shift_start","boundary-shift-start",startedAt,{schemaVersion:1,readingKm:45_000});
+  await send("trip_create","boundary-trip-create",at(-60));
+  await send("start_ride","boundary-ride-start",at(-30));
+  const rotation={schemaVersion:1 as const,outgoingShiftId:"boundary-shift-start",
+   outgoingShiftStartedAt:startedAt,outgoingStartOdometerKm:45_000,boundaryAt};
+  const active=await repository.getSnapshot();
+  const blocked=createDriverCommandV2(active,"shift_rotate","pwa","boundary-rotation-deferred",at(60),
+   {schemaVersion:1,readingKm:45_100,businessKm:100},rotation);
+  await expect(repository.queueIntent({command:blocked,status:"pending_location",createdAt:at(60),updatedAt:at(60)}))
+   .rejects.toThrow("shift_rotation_during_active_trip");
+  expect(await repository.getSnapshot()).toMatchObject({state:"trip_active",revision:3,activeTripId:"boundary-trip-create"});
+  expect(await repository.getIntent("boundary-rotation-deferred")).toBeUndefined();
+
+  await send("end_ride","boundary-ride-end",at(120));
+  await send("shift_rotate","boundary-shift-rotate",at(180),
+   {schemaVersion:1,readingKm:45_100,businessKm:100},rotation);
+  const operationalDate=operationalDateAt(startedAt);
+  const daily=await browserDatabase.records.get("work:daily-business-km:"+encodeURIComponent("feature:vehicle:MH01AB1234")+":"+operationalDate);
+  expect(daily?.data).toMatchObject({totalBusinessKm:100,unallocatedBusinessKm:0,
+   entries:[{shiftId:"boundary-shift-start",shiftEndEventId:"boundary-shift-rotate",
+    shiftEndedAt:boundaryAt,businessKm:100,allocationStatus:"allocated"}]});
+  expect(await repository.listEvents()).toHaveLength(5);
+  expect(await repository.listPending()).toHaveLength(0);
+ });
  it("captures Work Driver context at shift start and immutable trip context at trip creation",async()=>{
   await browserDatabase.records.bulkPut(records);
   const repository=new DexieDriverWorkflowRepository();
