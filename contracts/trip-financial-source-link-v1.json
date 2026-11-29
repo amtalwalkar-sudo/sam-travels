@@ -29,7 +29,8 @@
               "assignmentId": "assignment-1",
               "vehicleId": "feature:vehicle:MH01AB1234",
               "operationalDate": "2026-11-08"
-            }
+            },
+            "transitionAt": "2026-11-08T10:01:00.000Z"
           }
         },
         {
@@ -37,7 +38,8 @@
           "revision": 2,
           "committedAt": "2026-11-08T10:02:00.000Z",
           "command": {
-            "eventType": "start_ride"
+            "eventType": "start_ride",
+            "transitionAt": "2026-11-08T10:02:00.000Z"
           }
         },
         {
@@ -45,7 +47,8 @@
           "revision": 3,
           "committedAt": "2026-11-08T10:03:00.000Z",
           "command": {
-            "eventType": "end_ride"
+            "eventType": "end_ride",
+            "transitionAt": "2026-11-08T10:03:00.000Z"
           }
         }
       ],
@@ -78,7 +81,8 @@
               "assignmentId": "assignment-1",
               "vehicleId": "feature:vehicle:MH01AB1234",
               "operationalDate": "2026-11-08"
-            }
+            },
+            "transitionAt": "2026-11-08T10:01:00.000Z"
           }
         },
         {
@@ -86,7 +90,8 @@
           "revision": 2,
           "committedAt": "2026-11-08T10:02:00.000Z",
           "command": {
-            "eventType": "start_ride"
+            "eventType": "start_ride",
+            "transitionAt": "2026-11-08T10:02:00.000Z"
           }
         },
         {
@@ -94,7 +99,8 @@
           "revision": 3,
           "committedAt": "2026-11-08T10:03:00.000Z",
           "command": {
-            "eventType": "end_ride"
+            "eventType": "end_ride",
+            "transitionAt": "2026-11-08T10:03:00.000Z"
           }
         }
       ],
@@ -127,7 +133,8 @@
               "assignmentId": "assignment-1",
               "vehicleId": "feature:vehicle:MH01AB1234",
               "operationalDate": "2026-11-08"
-            }
+            },
+            "transitionAt": "2026-11-08T10:01:00.000Z"
           }
         },
         {
@@ -135,7 +142,8 @@
           "revision": 2,
           "committedAt": "2026-11-08T10:02:00.000Z",
           "command": {
-            "eventType": "start_ride"
+            "eventType": "start_ride",
+            "transitionAt": "2026-11-08T10:02:00.000Z"
           }
         },
         {
@@ -143,7 +151,8 @@
           "revision": 3,
           "committedAt": "2026-11-08T10:03:00.000Z",
           "command": {
-            "eventType": "end_ride"
+            "eventType": "end_ride",
+            "transitionAt": "2026-11-08T10:03:00.000Z"
           }
         }
       ],
@@ -176,7 +185,8 @@
               "assignmentId": "assignment-1",
               "vehicleId": "feature:vehicle:MH01AB1234",
               "operationalDate": "2026-11-08"
-            }
+            },
+            "transitionAt": "2026-11-08T10:01:00.000Z"
           }
         },
         {
@@ -184,7 +194,8 @@
           "revision": 2,
           "committedAt": "2026-11-08T10:02:00.000Z",
           "command": {
-            "eventType": "start_ride"
+            "eventType": "start_ride",
+            "transitionAt": "2026-11-08T10:02:00.000Z"
           }
         },
         {
@@ -192,7 +203,8 @@
           "revision": 3,
           "committedAt": "2026-11-08T10:03:00.000Z",
           "command": {
-            "eventType": "end_ride"
+            "eventType": "end_ride",
+            "transitionAt": "2026-11-08T10:03:00.000Z"
           }
         }
       ],
@@ -225,7 +237,8 @@
               "assignmentId": "assignment-1",
               "vehicleId": "feature:vehicle:MH01AB1234",
               "operationalDate": "2026-11-08"
-            }
+            },
+            "transitionAt": "2026-11-08T10:01:00.000Z"
           }
         },
         {
@@ -233,7 +246,8 @@
           "revision": 2,
           "committedAt": "2026-11-08T10:02:00.000Z",
           "command": {
-            "eventType": "cancel_ride"
+            "eventType": "cancel_ride",
+            "transitionAt": "2026-11-08T10:02:00.000Z"
           }
         }
       ],
@@ -266,7 +280,8 @@
               "assignmentId": "assignment-1",
               "vehicleId": "feature:vehicle:MH01AB1234",
               "operationalDate": "2026-11-08"
-            }
+            },
+            "transitionAt": "2026-11-08T10:01:00.000Z"
           }
         },
         {
@@ -274,7 +289,8 @@
           "revision": 2,
           "committedAt": "2026-11-08T10:02:00.000Z",
           "command": {
-            "eventType": "cancel_ride"
+            "eventType": "cancel_ride",
+            "transitionAt": "2026-11-08T10:02:00.000Z"
           }
         }
       ],
