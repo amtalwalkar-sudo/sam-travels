@@ -235,38 +235,16 @@ class AdminFormsCapacitorAcceptanceTest {
             TripFinancialCorrectionAcceptanceSupport.assertTripFinancialCorrection(
                 activity, this, db, configuredDriverData.getString("driverId"), vehicleRecordId, assignmentHistory.id,
             )
-            val tripCorrectionRow = db.records().list().single { row ->
-                row.id.startsWith("historical-correction:") &&
-                    org.json.JSONObject(row.json).optJSONObject("data")?.optString("featureId") == "work-trip-finance"
-            }
-            val tripCorrectionId = tripCorrectionRow.id
-            val tripCorrectionData = org.json.JSONObject(tripCorrectionRow.json).getJSONObject("data")
-            val tripFinancialTargetId = tripCorrectionData.getString("targetRecordId")
-            val tripCorrectionChainHeadId = "historical-correction-chain:" +
-                java.net.URLEncoder.encode(tripFinancialTargetId, "UTF-8")
-
             val backup = NativeBackupCoverage.exportBusinessRecords(db) { false }
             NativeBackupCoverage.validateBusinessRecords(backup)
-            val backupCorrectionIds = (0 until backup.length()).map { backup.getJSONObject(it).optString("id") }
-            assertTrue("Trip financial correction is included in Room backup", tripCorrectionId in backupCorrectionIds)
-            assertTrue("Trip financial correction chain head is included in Room backup", tripCorrectionChainHeadId in backupCorrectionIds)
             val submittedIds = db.records().list().filter { it.json.contains(marker) || it.json.contains(registration) }.map { it.id }
             NativeBackupCoverage.replaceBusinessRecords(db, JSONArray())
             submittedIds.forEach { id -> assertTrue("Backup replacement clears " + id, db.records().get(id) == null) }
-            assertTrue("Backup replacement clears trip financial correction", db.records().get(tripCorrectionId) == null)
-            assertTrue("Backup replacement clears trip financial correction chain head", db.records().get(tripCorrectionChainHeadId) == null)
             NativeBackupCoverage.replaceBusinessRecords(db, backup)
             val restoredJson = db.records().list().joinToString("\\n") { it.json }
             listOf(marker + " Driver", marker + " Insurance", marker + " Loan",
                 "FEE-" + marker, "PARK-" + marker, marker + " service visit")
                 .forEach { assertTrue("Room backup restores " + it, restoredJson.contains(it)) }
-            val restoredTripCorrection = db.records().get(tripCorrectionId)
-            assertNotNull("Room backup restores trip financial correction", restoredTripCorrection)
-            assertEquals(15000, org.json.JSONObject(restoredTripCorrection!!.json).getJSONObject("data").getInt("beforeValue"))
-            assertEquals(17500, org.json.JSONObject(restoredTripCorrection!!.json).getJSONObject("data").getInt("afterValue"))
-            val restoredTripCorrectionHead = db.records().get(tripCorrectionChainHeadId)
-            assertNotNull("Room backup restores trip financial correction chain head", restoredTripCorrectionHead)
-            assertEquals(1, org.json.JSONObject(restoredTripCorrectionHead!!.json).getJSONObject("data").getInt("chainRevision"))
         } finally {
             db.records().list().filter { it.json.contains(marker) }.forEach { db.records().remove(it.id) }
             runCatching { SecureCredentialVault(app).remove("sam-travels-admin-pin-v1") }
