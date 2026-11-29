@@ -103,4 +103,34 @@ describe("authoritative completion transaction", () => {
     expect(await browserDatabase.table("driverOutbox").count()).toBe(1);
     expect(await repository.getSnapshot()).toMatchObject({ revision: 1, lastEventId: command.eventId });
   });
+  it("persists competing command conflict evidence without changing operational state", async () => {
+    const repository = new DexieDriverWorkflowRepository();
+    const at = "2026-11-06T10:00:00.000Z";
+    const first = createDriverCommand(await repository.getSnapshot(), "shift_start", "pwa", "conflict-owner", at);
+    await repository.queueIntent({ command: first, status: "pending_location", createdAt: at, updatedAt: at });
+
+    const competing = createDriverCommand(await repository.getSnapshot(), "shift_start", "native_overlay", "conflict-loser", at);
+    await expect(repository.queueIntent({
+      command: competing, status: "pending_location", createdAt: at, updatedAt: at,
+    })).rejects.toThrow("competing_transition_pending");
+
+    const evidence = (await browserDatabase.records.toArray()).filter(row =>
+      (row.data as { kind?: string }).kind === "operational_command_conflict"
+    );
+    expect(evidence).toHaveLength(1);
+    expect(evidence[0].data).toMatchObject({
+      schemaVersion: 1, kind: "operational_command_conflict",
+      decision: "competing_revision_conflict", currentRevision: 0, currentState: "idle",
+      relatedEventIds: ["conflict-owner"],
+    });
+    expect(await repository.listPending()).toHaveLength(1);
+
+    await browserDatabase.close();
+    await browserDatabase.open();
+    const restoredEvidence = (await browserDatabase.records.toArray()).filter(row =>
+      (row.data as { kind?: string }).kind === "operational_command_conflict"
+    );
+    expect(restoredEvidence).toHaveLength(1);
+  });
+
 });
