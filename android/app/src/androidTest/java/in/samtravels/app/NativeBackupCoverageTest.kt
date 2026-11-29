@@ -20,6 +20,19 @@ class NativeBackupCoverageTest {
         NativeMaintenanceBackup.ensureRegistered(); NativeFinanceBackup.ensureRegistered()
         NativeBusinessExpensesBackup.ensureRegistered(); NativePerformanceBackup.ensureRegistered()
     }
+    @Test fun headlessSnapshotBoundaryRegistersEveryFeatureOwner() {
+        // WorkManager may construct a snapshot in a fresh process without MainActivity.
+        // The shared snapshot boundary must install every feature-owned record validator.
+        NativeBackupCoverage.ensureAllFeatureParticipantsRegistered()
+        assertEquals(setOf(
+            "platform-records", "work-driver-state", "logbook-events",
+            "business-settings-records", "vehicle-records", "driver-records",
+            "compliance-records", "maintenance-records", "finance-records",
+            "finance-payment-records", "finance-prepayment-records",
+            "business-expenses-records", "performance-records",
+        ), NativeBackupCoverage.registeredParticipantIds())
+    }
+
     @Test fun sharedSnapshotManifestIncludesLogBook() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val database = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java)
