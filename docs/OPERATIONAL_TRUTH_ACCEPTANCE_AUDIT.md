@@ -57,8 +57,8 @@ Evidence in the branch:
 - The contract explicitly prohibits last-write-wins.
 
 Remaining acceptance work:
-1. Persist rejected stale/competing/identity-conflict commands as append-only conflict evidence. At present the enqueue path rejects them, but does not retain a durable conflict record.
-2. Add browser and Room tests proving conflict evidence survives restart and backup/restore, and cannot mutate source events or projections.
+1. **Implemented on this branch; CI verification pending:** rejected stale/competing/identity-conflict commands are now persisted as append-only conflict evidence in browser records and Room before the enqueue error is returned.
+2. Browser and Room tests now verify competing-command evidence survives database restart. Still add backup/restore reconciliation coverage and prove conflict evidence cannot mutate source events or projections.
 3. Prove consumer-side event-ID deduplication for the Work-to-Log Book delivery path, including crash-after-consumer-success/before-ack redelivery.
 4. Exercise interrupted completion and outbox replay/recovery on both platforms against the same fixtures.
 5. Define the explicit resolution record/provenance contract for human or deterministic conflict resolution before any unresolved fact can re-enter financial projections.
