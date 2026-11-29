@@ -20,11 +20,6 @@ import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
-/**
- * Exercises the actual Android Capacitor WebView Performance screen over the
- * same populated Room repository that has passed the production backup/restore
- * coordinator. This intentionally does not inject a fake calculation context.
- */
 @RunWith(AndroidJUnit4::class)
 internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerformanceWebViewAcceptanceSupport() {
 
@@ -67,8 +62,6 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
                     row.getInt("schemaVersion"), row.getString("updatedAt"),
                 ))
             }
-            // The real BusinessStartDateCostAllocationService reads this
-            // singleton from the repository; it is deliberately in the backup.
             val settingsAt = "2026-01-01T00:00:00.000Z"
             val settings = envelope(
                 "feature:business-settings:business",
@@ -78,8 +71,6 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
             sourceDb.records().put(StoredRecord(
                 settings.getString("id"), settings.toString(), 1, settings.getString("updatedAt"),
             ))
-            // Add the second, target-date fare so the screen proves period and
-            // lifetime totals against actual persisted trip obligations.
             val secondTripId = "work:trip-financial-obligation:parity-trip-2"
             val secondTripAt = targetDate + "T05:00:00.000Z"
             val secondTrip = envelope(
@@ -111,9 +102,6 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
                 sourceDb, "parity-trip-2", "end-parity-2",
                 secondTrip.getJSONObject("data").getJSONObject("tripContext"), secondTripAt, 4,
             )
-            // The target-date cost is a real persisted Business Expenses
-            // charge. The production FullCost source projection feeds it into
-            // Performance's miscellaneous cost category.
             val targetExpenseId = "feature:business-expenses:entry:123e4567-e89b-42d3-a456-426614174094"
             val targetExpenseAt = targetDate + "T06:00:00.000Z"
             val targetExpense = envelope(
