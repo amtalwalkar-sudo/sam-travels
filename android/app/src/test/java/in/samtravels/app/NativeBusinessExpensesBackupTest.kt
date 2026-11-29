@@ -56,10 +56,8 @@ class NativeBusinessExpensesBackupTest {
         "work:trip-financial-obligation:trip-dup", "platform-records",
         JSONObject().put("schemaVersion", 1).put("tripId", "trip-dup")
             .put("kind", "completed_ride_financials").put("status", "submitted").put("endRideEventId", "end-ride-1")
-            .put("tripContext", JSONObject().put("schemaVersion", 1)
-                .put("shiftId", "shift-1").put("driverId", "driver-synthetic-001")
-                .put("assignmentId", "assignment-1").put("vehicleId", vehicleId)
-                .put("operationalDate", "2026-11-15"))
+            // Legacy source row: no creation-time tripContext, so it remains unresolved and is
+            // retained for this expense-link validator test without inventing source evidence.
             .put("tollPaise", 1200).put("tollPayer", "driver"),
     )
 
