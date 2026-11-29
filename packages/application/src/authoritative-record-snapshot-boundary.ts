@@ -55,3 +55,10 @@ export class AuthoritativeRecordSnapshotBoundaryV1 {
 
 /** Backward-compatible name for the Performance composition root. */
 export class PerformanceCalculationSnapshotBoundaryV1 extends AuthoritativeRecordSnapshotBoundaryV1 {}
+
+
+  async assertUnchanged(before: AuthoritativeRecordSnapshotV1 | undefined, errorCode: string): Promise<void> {
+    if (!before) return;
+    const after = await this.capture();
+    if (before.identity !== after.identity) throw new Error(errorCode);
+  }
