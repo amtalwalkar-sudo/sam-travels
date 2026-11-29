@@ -19,7 +19,7 @@ const WORK_EVENT_TYPES = [
   // Immutable legacy v1 event meanings.
   "trip_start", "trip_end", "ride_cancel",
   // Authoritative v2 lifecycle events.
-  "trip_create", "start_ride", "end_ride", "cancel_ride",
+  "trip_create", "start_ride", "end_ride", "cancel_ride", "shift_rotate",
 ] as const;
 const WORK_STATES = ["idle", "shift_active", "going_to_pickup", "trip_active", "approach_active", "needs_attention"] as const;
 
@@ -54,10 +54,11 @@ export const LOGBOOK_WORK_EVENT_INTEGRATION = Object.freeze({
       typeof gps.fixAt === "string" && Number.isFinite(Date.parse(gps.fixAt)) &&
       typeof gps.provider === "string" && gps.provider.length > 0)) return false;
     if (command.workflowVersion === 2) {
-      if (!["shift_start", "shift_end", "trip_create", "start_ride", "end_ride", "cancel_ride"].includes(command.eventType)) return false;
+      if (!["shift_start", "shift_end", "shift_rotate", "trip_create", "start_ride", "end_ride", "cancel_ride"].includes(command.eventType)) return false;
       if (command.eventType === "trip_create" && !command.tripContext) return false;
       if (command.eventType === "shift_start" && !command.driverContext) return false;
-    } else if (["trip_create", "start_ride", "end_ride", "cancel_ride"].includes(command.eventType)) {
+      if (command.eventType === "shift_rotate" && !command.rotation) return false;
+    } else if (["trip_create", "start_ride", "end_ride", "cancel_ride", "shift_rotate"].includes(command.eventType)) {
       return false;
     }
     return true;
