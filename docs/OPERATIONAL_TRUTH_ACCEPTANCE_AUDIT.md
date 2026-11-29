@@ -1,77 +1,72 @@
 # PR #107 Operational Truth Acceptance Audit
 
-**Audited head:** c3549a04cba9dfa211b3262109aa98288a02a3eb  
+**Audited head:** eee93d175baecd8014e5a236cff454b9fede4143  
 **PR:** #107 — Operational Truth: Work distance, trip facts, and offline conflict recovery  
-**Disposition:** Not yet acceptance-complete. Keep draft and unmerged.
+**Disposition:** Local single-installation engine implementation is covered by shared contracts and cross-platform tests. Keep draft and unmerged until the current CI run is green and physical-device acceptance is completed separately.
 
-This audit separates implemented behavior from remaining acceptance evidence. A green CI run is necessary but does not by itself satisfy every contract item.
+This audit supersedes the earlier audit at c3549a04cba9dfa211b3262109aa98288a02a3eb. It distinguishes local operational guarantees from multi-device synchronization, which this PR does not implement.
 
-## 1. Operational distance and Work/Shift engine
+## 1. Work/Shift distance engine
 
-**Status: Implemented in the current branch; retain regression coverage.**
+**Status: Implemented; browser/Room parity and restore validation are covered.**
 
-Evidence in the branch:
-- Versioned TypeScript and Kotlin distance rules consume the same `contracts/work-distance-rules-v1.json` fixtures.
-- Browser and Room validate shift-start odometer gaps and shift-end business distance through the shared rule contracts.
-- Daily projections distinguish allocated business kilometres from unallocated boundary distance.
-- Backup validation reconciles marked v2 projections against source shift events while preserving legacy backups.
-- The contract documents the 04:00 Asia/Kolkata boundary, personal inter-shift gaps, and active-trip deferral.
+Evidence:
+- TypeScript and Kotlin consume `contracts/work-distance-rules-v1.json`.
+- The versioned operational-truth fixture covers transition and conflict decisions on both platforms.
+- Shift-start odometer gaps are personal kilometres; shift-end distance is derived from confirmed odometer readings.
+- 04:00 Asia/Kolkata rotation is deferred during an active trip; a confirmed rotation uses one boundary odometer reading for both shifts.
+- Crossing-boundary kilometres remain unallocated until confirmation and are excluded from confirmed daily totals and Maintenance accrual.
+- Daily projections retain source event IDs and are validated against immutable shift events during backup/restore.
+- Maintenance accrual is connected to the confirmed daily-distance flow and is idempotent by operational day/rate snapshot.
 
-Acceptance checks to keep explicit:
-- Boundary rotation is deferred while a trip is active.
-- Pending boundary kilometres never enter confirmed totals or Maintenance accrual.
-- A confirmed rotation closes and opens shifts at the same odometer reading.
-- Duplicate completion/replay cannot add a second daily contribution.
-- Restore/rebuild yields the same source-linked daily projection.
+Required regression coverage includes active-trip deferral, duplicate completion, personal-gap allocation, pending-distance exclusion, and source-linked restore/rebuild.
 
-## 2. Trip lifecycle and financial facts
+## 2. Trip lifecycle and attribution engine
 
-**Status: Core implementation exists; cross-platform source-reconciliation evidence is incomplete.**
+**Status: Implemented; shared lifecycle parity and source-history rebuild are covered.**
 
-Evidence in the branch:
-- The shared operational-truth fixture covers v2 trip transition acceptance/rejection and Kotlin consumes the same transition rows.
-- Trip creation snapshots shift, driver, assignment, vehicle, and operational date in `tripContext`.
-- Browser and Room create completed-trip or cancellation-fee obligations as part of the terminal-event transaction.
-- Existing services support submitted financial facts, stable operation IDs, CAS/revision conflict handling, and append-only corrections.
-- Existing history projection preserves unmatched and overlapping lifecycle events as needs-attention rather than silently dropping them.
+Evidence:
+- Browser and Android consume the same versioned operational transition fixture.
+- New trips snapshot shift, driver, assignment, vehicle, and operational date at creation.
+- Lifecycle history is rebuilt from immutable, revision-ordered source events; malformed, overlapping, unmatched, and contradictory events remain needs-attention rather than being guessed away.
+- Later driver/vehicle selection changes do not rewrite the trip's creation-time context.
+- Backup validation and source-link fixtures verify that financial obligations reconcile to the exact trip and terminal event.
 
-Remaining acceptance work:
-1. Add shared, language-neutral financial-fact fixtures consumed by TypeScript and Kotlin tests.
-2. Prove completed financial facts link to the exact trip and matching `end_ride` event; cancellation fees link to the exact cancellation event.
-3. Prove v2 trip attribution is immutable from creation through financial submission, correction, backup, and restore.
-4. Cover retry/replay, conflicting operation identity, invalid source links, and broken/stale correction chains on both platforms.
-5. Verify rebuilt history and submitted-financial projections exclude unresolved or mismatched source facts.
+Legacy events without sufficient attribution remain unresolved; no missing context is fabricated.
 
-Do not fabricate context for legacy records. Preserve them as unresolved legacy history where the source evidence is absent.
+## 3. Trip financial facts and correction engine
 
-## 3. Offline synchronization, conflict resolution, and recovery
+**Status: Implemented; TypeScript/Kotlin conformance and backup/correction coverage are present.**
 
-**Status: Local durability and fail-closed classification exist; conflict evidence retention and cross-replica authority remain gaps/boundaries.**
+Evidence:
+- Both platforms consume `contracts/trip-financial-facts-v1.json` for completed-trip values, cancellation fees, and safe integer-paise boundaries.
+- Both platforms consume `contracts/trip-financial-source-link-v1.json` for completed and cancelled terminal-event linkage, trip identity, attribution mismatch, and unresolved legacy cases.
+- Completed facts link to the matching `end_ride`; cancellation-fee obligations link to the matching cancellation event.
+- Submission uses stable operation identity; identity reuse with a different payload fails closed.
+- Corrections are append-only, revision-linked, reasoned records. Browser backup/restore tests retain the original submission and correction projection; Android restore validation checks source linkage and correction integrity.
+- Reporting consumes validated submitted facts, not drafts or unresolved source links.
 
-Evidence in the branch:
-- Both platforms classify exact replay, identity reuse, stale revision, competing revision, and accept outcomes.
-- Intents are persisted before GPS acquisition.
-- Event, state, intent status, and outbox writes are committed within the platform transaction.
-- The outbox is at-least-once with durable acknowledgement; consumers must deduplicate by event ID.
-- Startup/retry recovery respects the original GPS evidence window and fails stale or expired intents closed.
-- The contract explicitly prohibits last-write-wins.
+## 4. Offline command, conflict, and recovery engine
 
-Remaining acceptance work:
-1. **Implemented on this branch; CI verification pending:** rejected stale/competing/identity-conflict commands are now persisted as append-only conflict evidence in browser records and Room before the enqueue error is returned.
-2. Browser and Room tests now verify competing-command evidence survives database restart. Still add backup/restore reconciliation coverage and prove conflict evidence cannot mutate source events or projections.
-3. Prove consumer-side event-ID deduplication for the Work-to-Log Book delivery path, including crash-after-consumer-success/before-ack redelivery.
-4. Exercise interrupted completion and outbox replay/recovery on both platforms against the same fixtures.
-5. Define the explicit resolution record/provenance contract for human or deterministic conflict resolution before any unresolved fact can re-enter financial projections.
+**Status: Local single-installation guarantees implemented; cross-platform durability and replay coverage present.**
 
-**Multi-device boundary:** Local IndexedDB and Room transactions cannot establish a global order between independently writable installations. No server/shared synchronization authority is present in this PR's implementation. The safe current behavior is to reject stale/competing revisions and fail closed. Do not claim global multi-device synchronization until a shared authority/protocol is implemented and tested.
+Evidence:
+- Intents are persisted before GPS acquisition. Event, state, intent status, and outbox writes use the platform's atomic transaction boundary.
+- Recovery preserves the original transition/GPS evidence window and fails stale or expired intents closed.
+- Outbox delivery is at-least-once. The Work coordinator wires the durable consumer receipt into the Log Book integration; downstream effects must remain idempotent across a crash before receipt commit.
+- Duplicate event IDs and command/idempotency identity reuse are rejected or treated as exact replay; stale and competing commands are not resolved by last-write-wins.
+- Rejected-command conflict evidence is append-only and survives browser backup/restore and Room backup replacement/database reopen. The regression tests also assert that restoring evidence does not add source events or alter the accepted state projection.
+- Transaction fault-injection tests cover event, state, intent, and outbox write failures and restart recovery.
 
-## Exit criteria for PR #107
+**Multi-device boundary:** IndexedDB and Room can serialize only within their own local stores. This PR has no shared synchronization authority and does not claim global ordering or automatic reconciliation between independently writable devices. Cross-device synchronization requires a separately designed authority/protocol and its own acceptance suite.
 
-- All three sections above have implementation evidence and required cross-platform tests.
-- Conflict evidence is durable and restorable.
-- Financial facts are proven to reconcile to immutable terminal events and immutable trip attribution.
-- Outbox consumer idempotency is demonstrated, not merely assumed in comments.
-- Required CI gates pass on the final PR head.
-- Physical-device testing remains a separate acceptance gate and must not be reported as covered by CI.
+## PIN-free Admin decision
 
-PR #107 remains draft and unmerged until these exit criteria are met.
+The approved single-driver/single-admin/single-vehicle deployment is PIN-free end to end. Role and person attribution remain; Admin activation and correction authority do not use a PIN. Startup removes the obsolete Admin PIN credential. The device OS lock is the current access boundary; a future multi-user deployment requires a separately approved authentication design.
+
+## Final acceptance gates
+
+- The four local engines have shared contracts, TypeScript/Kotlin conformance coverage, and the backup/recovery evidence described above.
+- The final PR head must pass web, architecture, Android, encrypted backup/restore, and integrated regression CI.
+- Physical-device testing (especially GPS, 04:00 active-trip deferral, process death/restart, and Room restore) remains a separate manual acceptance gate. Automated CI must not be reported as physical-device verification.
+- Keep PR #107 draft and unmerged until the current CI run is green and the remaining manual acceptance is explicitly recorded.
