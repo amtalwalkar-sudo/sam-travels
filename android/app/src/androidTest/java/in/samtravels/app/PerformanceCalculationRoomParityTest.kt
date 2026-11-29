@@ -14,6 +14,28 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class PerformanceCalculationRoomParityTest {
+    private fun sourceEventRow(
+        eventId: String,
+        eventType: String,
+        revision: Int,
+        expectedPriorState: String,
+        transitionAt: String,
+        tripContext: JSONObject? = null,
+    ): JSONObject {
+        val command = JSONObject().put("schemaVersion", 1).put("workflowVersion", 2)
+            .put("commandId", eventId).put("eventId", eventId).put("eventType", eventType)
+            .put("originSurface", "pwa").put("transitionAt", transitionAt)
+            .put("expectedPriorState", expectedPriorState).put("expectedRevision", revision - 1)
+            .put("idempotencyKey", eventId)
+        tripContext?.let { command.put("tripContext", JSONObject(it.toString())) }
+        val event = JSONObject().put("eventId", eventId).put("command", command)
+            .put("gps", JSONObject().put("latitude", 19.076).put("longitude", 72.8777)
+                .put("horizontalAccuracyM", 8).put("fixAt", transitionAt).put("provider", "performance-parity"))
+            .put("committedAt", transitionAt).put("revision", revision)
+            .put("createdBy", JSONObject().put("personId", "driver-1").put("role", "driver"))
+        return JSONObject().put("id", eventId).put("json", event.toString())
+            .put("schemaVersion", 1).put("updatedAt", transitionAt).put("participantId", "logbook-events")
+    }
     @Test fun roomPreservesTheSameSharedPerformanceFixtureEnvelopes() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val fixture = InstrumentationRegistry.getInstrumentation().context.assets.open("performance-calculation-v1-parity.json")
@@ -75,6 +97,15 @@ class PerformanceCalculationRoomParityTest {
                     .put("updatedAt", source.getString("updatedAt"))
                     .put("participantId", participant))
             }
+            val tripFinancial = recordsById.values.first { it.optJSONObject("data")?.optString("kind") == "completed_ride_financials" }
+                .getJSONObject("data")
+            val tripContext = tripFinancial.getJSONObject("tripContext")
+            backupRows.put(sourceEventRow("parity-trip-1", "trip_create", 1, "shift_active",
+                "2026-03-15T05:00:00.000Z", tripContext))
+            backupRows.put(sourceEventRow("start-parity-1", "start_ride", 2, "going_to_pickup",
+                "2026-03-15T05:02:00.000Z"))
+            backupRows.put(sourceEventRow(tripFinancial.getString("endRideEventId"), "end_ride", 3, "trip_active",
+                "2026-03-15T05:05:00.000Z"))
             NativeBackupCoverage.validateBusinessRecords(backupRows, requireExplicitOwnerTags = true)
 
             // Bind each Performance recovery member to the exact persisted
