@@ -107,7 +107,6 @@ internal object AdminEntryPathAuditTestSupport {
         val adminPersonId = JSONObject(adminPerson.json).getJSONObject("data").getString("personId")
         support.set(activity, "Select person", adminPersonId)
         support.set(activity, "Active role", "admin")
-        support.set(activity, "Admin PIN", "4831")
         support.click(activity, "Activate role")
         assertTrue("Admin session is reactivated after Platform Fee recovery restart",
             support.await(activity, "document.querySelector('[role=status]')?.textContent.includes('Role activated')", 15000))
