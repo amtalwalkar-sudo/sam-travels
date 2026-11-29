@@ -320,3 +320,13 @@ The following exact test bodies are present in the current branch and have been 
 - Keep the production registration boundary unchanged unless the isolated test reveals a defect.
 - Continue the full native Room restore/checkpoint rollback and browser/Room semantic parity trace; live Dropbox OAuth and physical-device scheduling remain out-of-CI acceptance.
 - CE-005 and CE-006 remain Incomplete pending isolated headless proof and exact-head Android CI.
+
+
+## 9. Progress update — isolated headless backup registration regression added (PR head `7615537`)
+
+- Added `NativeBackupCoverageTest.headlessSnapshotBuildRegistersOwnersFromAnEmptyProcessRegistry`.
+- The test deliberately clears the process-local dynamic participant, prefix and relationship-validator registries after the class-level fixture setup, verifies only the three static core participants remain, and then calls `NativeSnapshotBuilder.build` inside the same Room transaction boundary used by the scheduled worker.
+- It asserts that the builder itself re-registers all eight feature owners, that the canonical manifest contains all 11 interchange owners (Finance's three Room sub-participants normalize to one canonical Finance owner), and that a Log Book event row carries the `logbook-events` owner tag.
+- Test cleanup restores the normal feature registration set for subsequent instrumentation methods.
+- Production code was not changed in this step; this closes the identified test-isolation gap at source level.
+- **Not yet verified:** Android compilation/instrumentation has not run on this commit. CE-006 remains Incomplete until the test passes on CI and the headless worker snapshot path is verified on-device/worker process. CE-005 restore/rollback and cross-runtime parity work also remains open.
