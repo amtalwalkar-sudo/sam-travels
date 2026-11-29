@@ -9,7 +9,7 @@ import org.junit.Test
 import java.time.Instant
 
 class DriverWorkflowConflictEvidenceTest {
-    @Test fun competingConflictEvidenceSurvivesRoomReopen() {
+    @Test fun competingConflictEvidenceSurvivesRoomBackupRestoreAndReopen() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val databaseName = "driver-workflow-conflict-evidence.db"
         context.deleteDatabase(databaseName)
@@ -39,6 +39,10 @@ class DriverWorkflowConflictEvidenceTest {
             val fix = JSONObject().put("latitude", 19.076).put("longitude", 72.8777)
                 .put("horizontalAccuracyM", 8).put("fixAt", at.toString()).put("provider", "conflict-backup-test")
             DriverWorkflowStore.complete(first, "conflict-owner", fix, at.plusSeconds(1))
+            val acceptedState = JSONObject(first.records().get("driver-state")!!.json).getJSONObject("value")
+            assertEquals("shift_active", acceptedState.getString("state"))
+            assertEquals(1, acceptedState.getInt("revision"))
+
             val backup = NativeBackupCoverage.exportBusinessRecords(first) { id -> id.startsWith("__sam_travels_") }
             first.runInTransaction { NativeBackupCoverage.replaceBusinessRecords(first, backup) }
             val restored = first.records().list().filter { row ->
@@ -49,6 +53,10 @@ class DriverWorkflowConflictEvidenceTest {
             assertEquals("conflict-owner", JSONObject(restored.single().json).getJSONObject("data").getJSONArray("relatedEventIds").getString(0))
             assertEquals(listOf("conflict-owner"), DriverWorkflowStore.listIntents(first).map { it.getJSONObject("command").getString("eventId") })
             assertEquals(listOf("conflict-owner"), first.logBookEvents().list().map { it.eventId })
+            val restoredState = JSONObject(first.records().get("driver-state")!!.json).getJSONObject("value")
+            assertEquals("shift_active", restoredState.getString("state"))
+            assertEquals(1, restoredState.getInt("revision"))
+            assertEquals(1, first.records().list().count { it.id.startsWith("driver-outbox:") })
         } finally {
             first.close()
         }
@@ -63,6 +71,10 @@ class DriverWorkflowConflictEvidenceTest {
             assertEquals("conflict-owner",
                 evidence.single().let { JSONObject(it.json).getJSONObject("data").getJSONArray("relatedEventIds").getString(0) })
             assertEquals(1, DriverWorkflowStore.listIntents(reopened).size)
+            assertEquals(listOf("conflict-owner"), reopened.logBookEvents().list().map { it.eventId })
+            val reopenedState = JSONObject(reopened.records().get("driver-state")!!.json).getJSONObject("value")
+            assertEquals("shift_active", reopenedState.getString("state"))
+            assertEquals(1, reopenedState.getInt("revision"))
         } finally {
             reopened.close()
             context.deleteDatabase(databaseName)
