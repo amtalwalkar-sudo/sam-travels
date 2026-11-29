@@ -280,3 +280,21 @@ This pass narrows the previously open Work/Shift verification instead of repeati
 
 ### Verification state
 - Source and test-body inspection only; no test command has been executed in this pass. The audit remains evidence collection, not a test-pass claim.
+
+
+## 7. Progress update — CE-004 financial composition test inventory (PR head `f031add`)
+
+The following exact test bodies are present in the current branch and have been inventoried to prevent duplicate coverage work:
+
+- `tests/business-start-date-cost-allocation-service.test.ts`: current Compliance and effective prepayment EMI schedule reconstruction; Compliance correction-chain provenance; corrected premium in pre-business pool; pre-start Compliance plus post-start renewal; settlement cutoff; outgoing schedule preservation; deterministic provenance; unresolved overlap withholding; required Business Start Date.
+- `tests/finance-loan-prepayment-service.test.ts`: atomic loan/payment-ledger revisions; actor authorization; first-submit timestamp; daily EMI rebuilt from actual prepayment schedule with earlier final due date; date ordering; unsettled EMI allocation rejection; fixed contractual EMI mode; competing prepayment serialization; closed-loan rejection.
+- `tests/performance-fixed-cost-allocation-adapter.test.ts`: canonical daily rows emitted once; historical sources without eligible days flagged; mismatched Business Start Date rejected; unresolved overlap excluded from daily and recovery totals.
+- `tests/performance-operating-cost-adapter.test.ts`: consumption, accrual and expense categories retain category-specific provenance; independent source completeness is combined.
+- `tests/full-cost-breakeven-contract-boundaries.test.ts`: shared Android/TypeScript 04:00 active-day fixture; immutable Work context; zero-km active day; post-boundary ride retains immutable pre-boundary Work date; corrected Maintenance actual expenses excluded while confirmed per-km accrual is included; corrected Business Expense effective-date provenance.
+- `tests/full-cost-breakeven-service.test.ts`: canonical fuel/Maintenance/dated expense/annual allocation joins; immutable trip operational date and shift association; pending boundary withholding; toll/parking no-double-counting and correction; stale operating pair rejection; mixed-revision direct Full-Cost read rejection.
+
+### Remaining CE-004 audit (no scope expansion)
+- Trace the detailed owner rules for fuel interval construction, full/partial refill handling, correction lineage, expense effective dates and duplicate purchase/consumption exclusion against their tests and actual output shapes.
+- Complete the Finance/Compliance source rule-to-code trace (renewal validity, overlap review and pre-business pooling) and verify screen consumers use the established application capabilities.
+- Execute the listed suites on the exact final head; test inventory is not evidence of passing execution.
+- CE-004 remains Incomplete. No calculation policy or formula change is proposed by this inventory.
