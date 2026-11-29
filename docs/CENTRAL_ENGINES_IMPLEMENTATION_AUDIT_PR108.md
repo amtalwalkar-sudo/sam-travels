@@ -401,3 +401,29 @@ Exact existing test bodies now mapped to the remaining backup contract:
 ### Verification
 - Source correction and regression are committed; exact-head CI has not yet completed. The next run must pass the rendered Performance acceptance before Android and cross-platform encrypted restore can proceed.
 - This is a test-fixture correction only. No production engine, financial formula, Work lifecycle policy or backup validation rule was weakened or expanded.
+
+
+## 14. Progress update — Android headless owner-registration failure diagnosed and corrected (PR head `50f06e8`)
+
+### Exact CI evidence
+- Run `46319216943`: Architecture passed; Web regressions, build and all rendered PWA acceptance passed; Android compile/unit assembly passed.
+- Android Room/workflow/backup instrumentation ran 193 tests and reported four failures:
+  1. `NativeBackupHeadlessSnapshotRegistrationTest.headlessSnapshotBuildRegistersOwnersFromAnEmptyProcessRegistry`: after the snapshot boundary, only the three core owners plus Vehicle, Driver Records, Compliance and Maintenance were registered; Business Settings, Finance (three Room participants), Business Expenses and Performance were missing.
+  2. `NativeBusinessExpensesRoomBackupTest.fuelAndExpenseOwnersRoundTripThroughRoomBackup`: unregistered Business Expenses entry.
+  3. `SharedSemanticBackupValidatorParityTest.sharedFixtureAcceptsAndRejectsTheSameValidatorMatrix`: unregistered Business Expenses fuel row.
+  4. `SharedSevenDomainBackupLifecycleTest.sharedSevenDomainFixtureSurvivesProductionRoomRestoreReopenAndReexport`: same missing Business Expenses owner.
+
+### Root cause
+- The headless test correctly cleared the process-local participant maps, but the test process retained each owner's cached `processRegistration` handle from earlier instrumentation setup.
+- Vehicle, Driver Records, Compliance and Maintenance already made `ensureRegistered()` check both the cached handle and actual registry membership.
+- Business Settings, Finance, Business Expenses and Performance checked only whether the cached handle was non-null. When registry state was empty but the old handle remained, these owners incorrectly skipped registration.
+- This was a real idempotency/registry-coherence defect in four owner guards, not a reason to weaken the manifest or validator. Finance owns three native participant IDs and all three must be present.
+
+### Correction committed
+- Updated Business Settings, Business Expenses and Performance `ensureRegistered()` to re-register when their participant ID is absent from the actual registry, even if a stale process handle exists.
+- Updated Finance `ensureRegistered()` to verify all three Room participant IDs: loan, payment and prepayment; it re-registers the composite owner when any is absent.
+- This aligns all eight feature owners with the existing registry-membership guard pattern. The headless test remains strict and the backup validator/manifest rules remain unchanged.
+- Commits: `d42c390`, `1d35f2c`, `5bd2a28`, `50f06e8`.
+
+### Verification required
+- The fix is committed but not yet tested on the new head. Rerun Architecture, Web, Android's complete 193-test instrumentation sequence, the emulator OS-restart recovery, Android-produced encrypted package, and Browser/Dexie restore parity before closing CE-005/CE-006.
