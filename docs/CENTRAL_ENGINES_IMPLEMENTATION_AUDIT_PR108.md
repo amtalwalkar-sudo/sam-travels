@@ -2,7 +2,7 @@
 
 **Document ID:** ST-CENTRAL-ENGINES-AUDIT-PR108  
 **Status:** In progress — initial production-path inspection recorded; not a completion report  
-**Inspected PR head:** `9cd440a25bea86f32d00c79ed828965c0817882c`  
+**Inspected PR heads:** `c26717f5060e8939e3801f4595a2d05f4c174c96` (initial trace); follow-up implementation at `479d2bfd8110e216f28298ff2de2f6aadeafa3a4`.  
 **Governing contracts:** [Central Engines and End-to-End Data Flow](CENTRAL_ENGINES_AND_END_TO_END_DATA_FLOW_CONTRACT.md) and [Central Engines Implementation Control](CENTRAL_ENGINES_IMPLEMENTATION_CONTROL_CONTRACT.md)  
 **Delivery:** PR #108 only
 
@@ -73,7 +73,15 @@ No new engine or architecture layer is proposed by this pass. No implementation 
 - `tests/work-application-coordinator.test.ts`
 - `tests/logbook-workflow-integration.test.ts`
 
-**Remaining verification:** Trace the exact Android instrumentation counterparts and shared fixtures for active-trip boundary deferral, retry after interruption, duplicate command replay, cross-store rollback, and personal odometer-gap treatment. Confirm the Work-to-Maintenance event consumer is wired in each runtime and does not accrue an unallocated day. Do not mark this finding Complete until those assertions are tied to production call paths.
+**Additional production wiring traced:**
+- `packages/features/work/application/work-application-coordinator.ts` owns the cross-feature event delivery boundary. It wraps each committed event with `consumeDriverEventOnce`, calls the Maintenance completed-day integration, then dispatches the Log Book feature event.
+- `apps/web/src/work-application-runtime.ts` constructs the same coordinator for browser and native workflow repositories.
+- `apps/web/src/driver-workflow.ts` selects the native Room-backed Capacitor repository on Android and Dexie on browser. The native adapter exposes durable undelivered-event listing and acknowledgement.
+- Android `DriverWorkflowPlugin` exposes `listUndeliveredEvents` and `markEventDelivered`; `DriverWorkflowOutbox` reads and acknowledges Room outbox records. Thus Android Work events are delivered by the shared TypeScript application coordinator when the app runtime initializes/resumes, rather than by a second native Maintenance engine.
+- `DriverWorkflowService.replayCommittedEvents` replays durable unacknowledged events. `consumeDriverEventOnce` uses a payload-fingerprinted receipt; its documented at-least-once window requires downstream effects to be idempotent.
+- `tests/work-application-coordinator.test.ts` checks startup/lifecycle ordering; `tests/work-event-consumer-receipt.test.ts` checks receipt replay and event-ID payload conflict; Android instrumentation covers Room outbox acknowledgement, process reopen, active-trip rotation rejection and personal-distance separation.
+
+**Remaining verification:** Trace the exact Android instrumentation counterparts and shared fixtures for active-trip boundary deferral, retry after interruption, duplicate command replay, cross-store rollback, and personal odometer-gap treatment. Confirm runtime initialization/re-entry tests exercise the native outbox adapter end-to-end with the shared coordinator, not only the isolated Room store. Do not mark this finding Complete until those assertions are tied to production call paths.
 
 ### CE-003 — Maintenance daily accrual consumes only fully allocated Work distance
 
@@ -95,7 +103,13 @@ No new engine or architecture layer is proposed by this pass. No implementation 
 - `tests/maintenance-daily-accrual-integration.test.ts` includes rejection of pending/unallocated contributions and mismatched aggregate totals before invoking accrual.
 - `tests/maintenance-service.test.ts` and `tests/maintenance-domain.test.ts` are identified for deeper review but were not fully inspected in this pass.
 
-**Remaining verification:** Inspect the full Maintenance accrual command's idempotency key and transaction boundary, effective-rate snapshot, correction/replay handling, browser and Android event consumers, backup validation and end-to-end test coverage. Keep any gap narrow; do not create a new Maintenance engine.
+**Additional production evidence:**
+- `accrueMaintenanceForCompletedWorkDay` accepts only v2 `shift_rotate` events, finds exactly one daily Work projection linked to the outgoing shift and rotation event, and rejects pending allocations or entry/total mismatch.
+- `MaintenanceService.accrueDailyBusinessKilometres` independently re-reads the authoritative daily record, validates all allocations/totals, snapshots the rate effective on the operational date, stores the daily record ID/revision, and returns an existing accrual only when its source snapshot matches. A concurrent create race is reconciled by re-reading and matching the immutable record.
+- Personal kilometres and their rate-derived personal amount are kept separately from business km and business accrual amount.
+- The browser backup validator and Android `NativeMaintenanceBackup` both validate daily accrual source identity/revision, allocated totals, personal totals and effective-rate snapshot.
+
+**Remaining verification:** Inspect and run the full Maintenance rate history, duplicate/retry, correction/replay and backup validator suites; verify a changed Work daily record fails closed and is handled only through the approved correction path. Trace the actual production runtime initialization/re-entry on Android and browser. Keep any gap narrow; do not create a new Maintenance engine.
 
 ### CE-004 — Business Expenses, Finance/Compliance allocation and Performance composition
 
@@ -147,7 +161,33 @@ No new engine or architecture layer is proposed by this pass. No implementation 
 - `tests/android-produced-backup-restore.test.ts`
 - `tests/stage5-work-outbox-encrypted-restore.test.ts`
 
-**Remaining verification:** Trace all backup participants and registration/coverage checks, native Room export/import and encrypted restore, browser/Room canonical snapshot parity, validator ordering, checkpoint rollback and outbox replay after restore. Verify that no authoritative record/table is omitted. CI/mocked tests do not establish live Dropbox OAuth or physical-device acceptance.
+**Additional production evidence and issue found:**
+- Browser registers Business Settings, Vehicle, Driver Records, Compliance, Maintenance, Finance, Business Expenses and Performance participants through `registerBrowserBackupParticipants` before opening the persistent repository.
+- Native Room uses participant adapters for the `records` and `logbook_events` tables; `NativeBackupCoverage.assertRoomSchemaCovered` fails closed if the Room table inventory differs from registered adapters.
+- `MainActivity.onCreate` registered all eight feature participants, but the scheduled `DailyDropboxBackupWorker` builds snapshots headlessly through `NativeSnapshotBuilder` without creating MainActivity. Before the follow-up fix, the shared export/validation boundary ensured only Vehicle, Driver Records, Compliance and Maintenance. The other process-local feature registrations could therefore be absent in a fresh WorkManager process.
+- **Narrow in-scope correction committed:** `NativeBackupCoverage.ensureAllFeatureParticipantsRegistered()` now registers all eight feature owners at the shared export and validation boundary, so interactive export, restore validation and headless WorkManager snapshot creation use the same participant set. Android regression coverage asserts the complete registered participant inventory in `NativeBackupCoverageTest.headlessSnapshotBoundaryRegistersEveryFeatureOwner`.
+- Code/test commit: `a37fe457601e68e7a95abac033b11412c1465a9e` and `479d2bfd8110e216f28298ff2de2f6aadeafa3a4`.
+
+**Remaining verification:** Run the Android instrumentation test and headless worker snapshot test in CI on the current head; verify canonical participant manifest and owner tags in a fresh process (not only a process where MainActivity has already registered participants). Continue tracing native Room export/import and encrypted restore, browser/Room canonical snapshot parity, validator ordering, checkpoint rollback and outbox replay after restore. Verify no authoritative record/table is omitted. CI/mocked tests do not establish live Dropbox OAuth or physical-device acceptance.
+
+### CE-006 — Headless Android backup participant registration
+
+**Status: Implementation correction committed; verification pending on the current PR head.**
+
+**Contract basis:** Central Engines contract backup/restore requirements; implementation control sections 5, 8 and 11.
+
+**Evidence before correction:**
+- `MainActivity.onCreate` registered all eight dynamic feature backup participants.
+- `DailyDropboxBackupWorker.makeSnapshot` calls `NativeSnapshotBuilder.build` directly in a headless WorkManager process and does not create MainActivity.
+- `NativeSnapshotBuilder.build` calls `NativeBackupCoverage.exportBusinessRecords`. The old export/validation entry points ensured only Vehicle, Driver Records, Compliance and Maintenance, leaving Business Settings, Finance, Business Expenses and Performance dependent on prior foreground process registration.
+- Dynamic feature participant registration is process-local (`dynamicFeatureParticipants` / `dynamicFeatureRecordPrefixes`), not persisted Room state. A fresh worker process therefore cannot rely on MainActivity having run.
+
+**Correction:**
+- Added `NativeBackupCoverage.ensureAllFeatureParticipantsRegistered()`, called at the shared export and validation boundaries. It registers Business Settings, Vehicle, Driver Records, Compliance, Maintenance, Finance, Business Expenses and Performance, including Finance sub-participants through the existing owner registration.
+- Added `NativeBackupCoverageTest.headlessSnapshotBoundaryRegistersEveryFeatureOwner` to assert the complete expected owner inventory.
+- No new engine, persistence table or backup format was introduced. This is a bounded wiring correction to the existing backup owner registry.
+
+**Acceptance still required:** Android compile/instrumentation CI on the exact head; fresh-process snapshot/manifest proof; confirm canonical owner tags include all feature participants in the headless path. Until then this finding is not Complete.
 
 ## 3. Explicitly not yet closed
 
@@ -155,7 +195,8 @@ The following are not claimed complete by this first pass:
 
 1. Full end-to-end inventory of every engine and every production consumer.
 2. Exact Android instrumentation coverage for Work/Shift 04:00 boundary, active-trip deferral and retry/recovery.
-3. Maintenance event-consumer wiring and idempotent accrual proof on both runtimes.
+3. Maintenance event-consumer wiring and idempotent accrual proof on both runtimes; production coordinator path is now traced, but runtime acceptance remains open.
+4. Headless Android WorkManager backup registration correction requires CI and fresh-process acceptance.
 4. Full Finance/Compliance/Fuel/business-expense policy-to-code conformance.
 5. Full backup participant registry, Room export/restore, browser restore and cross-runtime semantic proof.
 6. Production screen entry points and composition-root verification for all relevant calculations.
