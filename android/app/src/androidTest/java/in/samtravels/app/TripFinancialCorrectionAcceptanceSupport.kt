@@ -101,13 +101,13 @@ internal object TripFinancialCorrectionAcceptanceSupport {
             row.id.startsWith("identity:person:") &&
                 JSONObject(row.json).getJSONObject("data").optString("displayName") == adminDisplayName
         }
-        // Business-only backup intentionally excludes local identity/PIN material.
+        // Business-only backup intentionally excludes local identity material.
         // Re-enrol the acceptance Admin through the rendered form after restore.
         if (adminPerson == null) {
             support.eval(activity, """(()=>{const labels=[...document.querySelectorAll('label')];const role=labels.find(n=>n.textContent.includes('Admin role'))?.querySelector('input[type=checkbox]');if(!role)return false;if(!role.checked)role.click();return true})()""")
             assertTrue("Admin identity enrollment controls render after selecting Admin role",
                 support.await(activity, "[...document.querySelectorAll('label')].some(n=>n.textContent.includes('Person name')&&n.querySelector('input'))", 10000))
-            val enrol = """(()=>{const labels=[...document.querySelectorAll('label')];const name=labels.find(n=>n.textContent.includes('Person name'))?.querySelector('input');const panel=document.querySelector('.admin-capability-panel');const form=panel?.querySelector('form');if(!name||!form)return 'identity enrollment controls missing';const pin=panel.querySelector('input[type=password]');const set=(input,value)=>{const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;setter.call(input,value);input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}))};set(name,'$adminDisplayName');if(pin)set(pin,'4831');form.requestSubmit();return 'submitted'})()"""
+            val enrol = """(()=>{const labels=[...document.querySelectorAll('label')];const name=labels.find(n=>n.textContent.includes('Person name'))?.querySelector('input');const panel=document.querySelector('.admin-capability-panel');const form=panel?.querySelector('form');if(!name||!form)return 'identity enrollment controls missing';const pin=panel.querySelector('input[type=password]');const set=(input,value)=>{const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;setter.call(input,value);input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}))};set(name,'$adminDisplayName');form.requestSubmit();return 'submitted'})()"""
             val enrolResult = support.javascriptValue(activity, enrol)
             check(enrolResult?.contains("submitted") == true) {
                 "Admin identity enrollment could not submit: " + (enrolResult ?: "no result")
@@ -123,7 +123,6 @@ internal object TripFinancialCorrectionAcceptanceSupport {
             .getJSONObject("data").getString("personId")
         support.set(activity, "Select person", adminPersonId)
         support.set(activity, "Active role", "admin")
-        support.set(activity, "Admin PIN", "4831")
         support.click(activity, "Activate role")
         assertTrue("Admin actor is reactivated after Room-backed WebView refresh",
             support.await(activity, "document.querySelector('[role=status]')?.textContent.includes('Role activated')", 15000))
