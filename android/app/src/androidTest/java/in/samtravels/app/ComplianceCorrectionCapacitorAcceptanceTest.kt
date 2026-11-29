@@ -135,8 +135,19 @@ class ComplianceCorrectionCapacitorAcceptanceTest {
       readMaintenanceWebViewText(page, """
         (() => { document.querySelector('.compliance-correction-editor button.admin-primary')?.click(); return true; })()
       """)
-      assertTrue("Corrected daily cost refreshed", awaitMaintenanceJavascript(page,
-        "Array.from(document.querySelectorAll('.compliance-daily-cost')).some(node => node.textContent.includes('73000 ÷ 365 paise'))", 15_000))
+      val correctedDailyCostVisible = awaitMaintenanceJavascript(page,
+        "Array.from(document.querySelectorAll('.compliance-daily-cost')).some(node => node.textContent.includes('73000 ÷ 365 paise'))", 15_000)
+      if (!correctedDailyCostVisible) {
+        val diagnostic = readMaintenanceWebViewText(page, """
+          (() => JSON.stringify({
+            dailyCostCards: Array.from(document.querySelectorAll('.compliance-daily-cost')).map(node => node.textContent),
+            status: document.querySelector('.compliance-fleet-overview [role=status]')?.textContent ?? null,
+            correctionStatus: Array.from(document.querySelectorAll('.compliance-correction [role=status]')).map(node => node.textContent),
+            overviewRecords: Array.from(document.querySelectorAll('.compliance-fleet-overview .admin-capability-record')).map(node => node.textContent),
+          }))()
+        """)
+        throw AssertionError("Corrected daily cost did not refresh: " + diagnostic)
+      }
       val original = JSONObject(database.records().get(complianceId)!!.json).getJSONObject("data")
       assertEquals("Original Compliance premium remains immutable", 36500L, original.getLong("totalCostPaise"))
       val corrections = database.records().list().filter { it.id.startsWith("historical-correction:") }
