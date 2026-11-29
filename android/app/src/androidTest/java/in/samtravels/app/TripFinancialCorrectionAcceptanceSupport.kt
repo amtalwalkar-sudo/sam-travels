@@ -52,28 +52,22 @@ internal object TripFinancialCorrectionAcceptanceSupport {
         .put("createdAt", recordedAt).put("updatedAt", recordedAt)
         .put("source", "integration").put("revision", 1).put("data", logbookData)
         db.records().put(StoredRecord(logbookId, logbookEnvelope.toString(), 1, recordedAt))
-        db.logBookEvents().put(LogBookEventRecord(
-            endRideEventId,
-            JSONObject().put("eventId", endRideEventId).put("revision", 3)
-                .put("command", JSONObject().put("eventId", endRideEventId).put("eventType", "end_ride"))
-                .toString(),
-            1, recordedAt,
-        ))
-        db.logBookEvents().put(LogBookEventRecord(
-            "start-" + tripId,
-            JSONObject().put("eventId", "start-" + tripId).put("revision", 2)
-                .put("command", JSONObject().put("eventId", "start-" + tripId).put("eventType", "start_ride"))
-                .toString(),
-            1, recordedAt,
-        ))
-        db.logBookEvents().put(LogBookEventRecord(
-            tripId,
-            JSONObject().put("eventId", tripId).put("revision", 1)
-                .put("command", JSONObject().put("eventId", tripId).put("eventType", "trip_create")
-                    .put("tripContext", JSONObject(tripContext.toString())))
-                .toString(),
-            1, recordedAt,
-        ))
+        fun sourceEvent(id: String, type: String, revision: Int, prior: String, context: JSONObject? = null) {
+            val command = JSONObject().put("schemaVersion", 1).put("workflowVersion", 2)
+                .put("commandId", id).put("eventId", id).put("eventType", type)
+                .put("originSurface", "pwa").put("transitionAt", recordedAt)
+                .put("expectedPriorState", prior).put("expectedRevision", revision - 1)
+                .put("idempotencyKey", id)
+            context?.let { command.put("tripContext", JSONObject(it.toString())) }
+            val gps = JSONObject().put("latitude", 19.076).put("longitude", 72.8777)
+                .put("horizontalAccuracyM", 8).put("provider", "trip-correction-test").put("fixAt", recordedAt)
+            val event = JSONObject().put("eventId", id).put("revision", revision)
+                .put("committedAt", recordedAt).put("command", command).put("gps", gps)
+            db.logBookEvents().put(LogBookEventRecord(id, event.toString(), 1, recordedAt))
+        }
+        sourceEvent(tripId, "trip_create", 1, "shift_active", tripContext)
+        sourceEvent("start-" + tripId, "start_ride", 2, "going_to_pickup")
+        sourceEvent(endRideEventId, "end_ride", 3, "trip_active")
         val originalLogbookJson = db.records().get(logbookId)!!.json
         support.eval(activity, "document.getElementById('admin-section-trigger-vehicle')?.click()")
         support.eval(activity, "document.getElementById('admin-section-trigger-driver')?.click()")
