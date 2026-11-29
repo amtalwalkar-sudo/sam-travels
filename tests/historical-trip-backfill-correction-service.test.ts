@@ -43,7 +43,7 @@ describe("historical trip backfill financial corrections", () => {
     const records = new Records(), original = source();
     await records.put(original);
     const corrections = new HistoricalTripBackfillCorrectionServiceV1(records, {
-      currentActor: async () => ({ role: "admin", actorId: "admin-1",  }),
+      currentActor: async () => ({ role: "admin", actorId: "admin-1" }),
     }, "web", () => "2026-11-11T08:01:00.000Z");
 
     const fare = await corrections.submit({
@@ -72,7 +72,7 @@ describe("historical trip backfill financial corrections", () => {
   it("rejects edits to historical identity, operational date and fabricated Work evidence", async () => {
     const records = new Records(), original = source(); await records.put(original);
     const corrections = new HistoricalTripBackfillCorrectionServiceV1(records, {
-      currentActor: async () => ({ role: "admin", actorId: "admin-1", adminPinVerifiedAt: "2026-11-11T08:00:00.000Z" }),
+      currentActor: async () => ({ role: "admin", actorId: "admin-1" }),
     });
     await expect(corrections.submit({
       correctionId: "vehicle-change", targetRecordId: original.id, expectedTargetRevision: 1,
@@ -104,7 +104,7 @@ describe("historical trip backfill financial corrections", () => {
   it("refreshes verified daily fare revenue and provenance after a backfill correction", async () => {
     const records = new Records(), original = source(); await records.put(original);
     const corrections = new HistoricalTripBackfillCorrectionServiceV1(records, {
-      currentActor: async () => ({ role: "admin", actorId: "admin-1", adminPinVerifiedAt: "2026-11-11T08:00:00.000Z" }),
+      currentActor: async () => ({ role: "admin", actorId: "admin-1" }),
     });
     await corrections.submit({
       correctionId: "backfill-revenue-fix", targetRecordId: original.id,
