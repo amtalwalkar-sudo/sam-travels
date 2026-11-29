@@ -206,7 +206,7 @@ class AdminFormsCapacitorAcceptanceTest {
             set(activity, "Amount (₹)", "4000")
             set(activity, "Description", marker + " tyre receipt")
             click(activity, "Save maintenance record")
-            assertTrue("Expense saved", await(activity, "document.body.innerText.includes('Expense saved')", 15000))
+            assertTrue("Expense saved", await(activity, "document.body.innerText.includes('Maintenance expense saved')", 15000))
             click(activity, "Change per-kilometre rate")
             set(activity, "New rate (₹ per km)", "2.50")
             click(activity, "Save rate")
