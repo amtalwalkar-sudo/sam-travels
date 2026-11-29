@@ -73,7 +73,7 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
       support.click(activity, "Set business start date")
       assertTrue("Start date saved",
           support.await(activity, "document.body.innerText.includes('Business start date saved.')", 15000))
-      support.eval(activity, "document.getElementById('admin-section-trigger-driver')?.click()")
+      support.eval(activity, "(()=>{const b=document.getElementById('admin-section-trigger-driver');if(b&&b.getAttribute('aria-expanded')!=='true')b.click()})()")
       support.click(activity, "Add driver")
       support.set(activity, "Driver name", marker + " Driver")
       support.set(activity, "Driving licence number", "LIC-" + marker)
