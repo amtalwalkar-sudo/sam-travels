@@ -12,6 +12,7 @@ import org.json.JSONObject
 import org.json.JSONTokener
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
 
 /** Only transient form working copies may be hard-deleted through the generic Room repository. */
@@ -115,6 +116,15 @@ class RoomStorePlugin : Plugin() {
         failNextWorkingCopyCompletion = true
         call.resolve()
     }
+    /** Reject late WebView bridge calls cleanly once Activity teardown has shut down Room work. */
+    private fun enqueue(call: PluginCall, task: () -> Unit) {
+        try {
+            executor.execute(task)
+        } catch (error: RejectedExecutionException) {
+            call.reject("Room store is shutting down; retry after the Activity is ready", error)
+        }
+    }
+
     private val database = lazy {
         Room.databaseBuilder(context, LocalDatabase::class.java, "sam-travels.db")
             .addMigrations(LocalDatabase.MIGRATION_1_2, LocalDatabase.MIGRATION_2_3)
@@ -135,7 +145,7 @@ class RoomStorePlugin : Plugin() {
         if (database.isInitialized()) {
             // The single-thread executor preserves operation order: close runs after
             // every accepted repository operation, and shutdown prevents new work.
-            executor.execute { runCatching { db.close() } }
+            enqueue(call) { runCatching { db.close() } }
         }
         executor.shutdown()
         try {
@@ -169,7 +179,7 @@ class RoomStorePlugin : Plugin() {
             call.reject("Record id required")
             return
         }
-        executor.execute {
+        enqueue(call) {
             try {
                 NativeStartupRecovery.ensure(db)
                 val row = db.records().get(id)
@@ -198,7 +208,7 @@ class RoomStorePlugin : Plugin() {
         val id = record.optString("id")
         val version = record.optInt("schemaVersion", -1)
         val updated = record.optString("updatedAt")
-        executor.execute {
+        enqueue(call) {
             try {
                 NativeStartupRecovery.ensure(db)
                 db.records().put(StoredRecord(id, record.toString(), version, updated))
@@ -229,7 +239,7 @@ class RoomStorePlugin : Plugin() {
             call.reject("Invalid record envelope", error)
             return
         }
-        executor.execute {
+        enqueue(call) {
             try {
                 val workingCopyStatus = record.optJSONObject("data")?.optString("status")
                 if (BuildConfig.DEBUG && failNextWorkingCopyCompletion &&
@@ -257,7 +267,7 @@ class RoomStorePlugin : Plugin() {
         val deletes = call.getArray("deletes") ?: JSONArray()
         val expected = call.getObject("expectedRevisions") ?: JSONObject()
         val deleteNamespacePrefix = call.getString("deleteNamespacePrefix")
-        executor.execute {
+        enqueue(call) {
             try {
                 NativeStartupRecovery.ensure(db)
                 val committed = runBlocking { commitFeatureUpgradeBatch(db, records, deletes, expected, deleteNamespacePrefix) }
@@ -272,7 +282,7 @@ class RoomStorePlugin : Plugin() {
 
     @PluginMethod
     fun list(call: PluginCall) {
-        executor.execute {
+        enqueue(call) {
             try {
                 NativeStartupRecovery.ensure(db)
                 val rows = db.records().list()
@@ -304,7 +314,7 @@ class RoomStorePlugin : Plugin() {
             call.reject("Room delete failed", error)
             return
         }
-        executor.execute {
+        enqueue(call) {
             try {
                 NativeStartupRecovery.ensure(db)
                 db.records().remove(id)
