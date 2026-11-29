@@ -39,7 +39,7 @@
 | [Breakeven and Driver Target Calculation Contract](BREAKEVEN_AND_DRIVER_TARGET_CALCULATION_CONTRACT.md) | Breakeven and fixed-rupee driver target calculation semantics |
 | [Central Engines and End-to-End Data Flow Contract](CENTRAL_ENGINES_AND_END_TO_END_DATA_FLOW_CONTRACT.md) | Current normative inventory of engine ownership, upstream/downstream data paths, cross-platform consistency, recovery and acceptance |
 | [Central Financial Calculation and Aggregation Contract](CENTRAL_FINANCIAL_CALCULATION_AGGREGATION_CONTRACT.md) | Narrow financial aggregation/completeness/provenance contract; current implementation status is reconciled by the central-engine contract and exact-head evidence |
-| [PR #101 Source-to-Consumer Wiring Audit](PR_101_SOURCE_TO_CONSUMER_WIRING_AUDIT.md) | Historical PR-baseline audit of canonical allocation pass-through and Performance wiring; not a live current-main audit |
+| [PR #106 Source-to-Consumer Wiring Audit](PR_101_SOURCE_TO_CONSUMER_WIRING_AUDIT.md) | Historical PR-baseline audit of canonical allocation pass-through and Performance wiring; not a live current-main audit |
 | [Finance Loan Calculation Contract](FINANCE_LOAN_CALCULATION_CONTRACT.md) | EMI/amortization calculation authority |
 | [Finance and Performance Calculation Approval](FINANCE_PERFORMANCE_CALCULATION_APPROVAL.md) | Approved calculation decisions and scope |
 | [Calculation Authority and Application Wiring Audit](CALCULATION_AUTHORITY_AND_APPLICATION_WIRING_AUDIT_V1.md) | Historical calculation owner/consumer baseline, policy conflicts and wiring findings |
