@@ -170,7 +170,9 @@ class NativeBusinessExpensesBackupTest {
                 .put("tripFinancialSourceId", tripId).put("tripFinancialComponent", "toll"))
         NativeBackupCoverage.validateBusinessRecords(
             JSONArray().put(vehicleRow()).put(driverRow())
-                .put(tripEventRow("trip-dup", "trip_create", 1, "shift_active", [object Object]))
+                .put(tripEventRow("trip-dup", "trip_create", 1, "shift_active", JSONObject().put("schemaVersion", 1).put("shiftId", "shift-1")
+                    .put("driverId", "driver-synthetic-001").put("assignmentId", "assignment-1")
+                    .put("vehicleId", vehicleId).put("operationalDate", "2026-11-15")))
                 .put(tripEventRow("start-ride-1", "start_ride", 2, "going_to_pickup"))
                 .put(tripEventRow("end-ride-1", "end_ride", 3, "trip_active"))
                 .put(tripFinancialRow()).put(original).put(reversal),
@@ -188,7 +190,9 @@ class NativeBusinessExpensesBackupTest {
         val error = assertThrows(IllegalArgumentException::class.java) {
             NativeBackupCoverage.validateBusinessRecords(
                 JSONArray().put(vehicleRow()).put(driverRow())
-                    .put(tripEventRow("trip-dup", "trip_create", 1, "shift_active", [object Object]))
+                    .put(tripEventRow("trip-dup", "trip_create", 1, "shift_active", JSONObject().put("schemaVersion", 1).put("shiftId", "shift-1")
+                    .put("driverId", "driver-synthetic-001").put("assignmentId", "assignment-1")
+                    .put("vehicleId", vehicleId).put("operationalDate", "2026-11-15")))
                     .put(tripEventRow("start-ride-1", "start_ride", 2, "going_to_pickup"))
                     .put(tripEventRow("end-ride-1", "end_ride", 3, "trip_active"))
                     .put(tripFinancialRow()).put(invalid),
