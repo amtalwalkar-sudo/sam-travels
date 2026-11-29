@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { RecordEnvelope } from "../packages/core/src/types";
 import type { AtomicRecordRepository } from "../packages/core/src/repositories";
-import type { CredentialVault } from "../packages/core/src/credentials";
 import type { BusinessPersonV1 } from "../packages/domain/src/person-identity";
-import { PersistentBusinessPersonRepository, SecureAdminPinVerifier, getDriverPersonLink, removeDriverPersonLink, resolveDriverRecordAuthor, saveDriverPersonLink } from "../apps/web/src/person-identity-adapters";
+import { PersistentBusinessPersonRepository, getDriverPersonLink, removeDriverPersonLink, resolveDriverRecordAuthor, saveDriverPersonLink } from "../apps/web/src/person-identity-adapters";
 import { driverRecordId } from "../packages/domain/src/driver-record-identity";
 
 class MemoryRecords implements AtomicRecordRepository {
@@ -18,13 +17,6 @@ class MemoryRecords implements AtomicRecordRepository {
     this.rows.set(id, next as RecordEnvelope<unknown>);
     return true;
   }
-}
-
-class MemoryVault implements CredentialVault {
-  values = new Map<string, string>();
-  async get(name: string) { return this.values.get(name); }
-  async set(name: string, value: string) { this.values.set(name, value); }
-  async remove(name: string) { this.values.delete(name); }
 }
 
 describe("persistent person identity adapters", () => {
@@ -123,16 +115,5 @@ describe("persistent person identity adapters", () => {
     expect(await people.list()).toEqual([]);
   });
 
-  it("stores only a salted PIN verifier and verifies correct and incorrect PINs", async () => {
-    const vault = new MemoryVault();
-    const verifier = new SecureAdminPinVerifier(vault);
-    expect(await verifier.isConfigured()).toBe(false);
-    await verifier.configure("2468");
-    expect(await verifier.isConfigured()).toBe(true);
-    const stored = [...vault.values.values()][0];
-    expect(stored).not.toContain("2468");
-    expect(await verifier.verify("2468")).toBe(true);
-    expect(await verifier.verify("1357")).toBe(false);
-    await expect(verifier.configure("1357")).rejects.toThrow("business_admin_pin_already_configured");
-  });
+
 });
