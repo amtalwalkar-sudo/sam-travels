@@ -449,3 +449,11 @@ Exact existing test bodies now mapped to the remaining backup contract:
 - Commits for the bounded implementation and contract update are present on the PR branch. The tests and Architecture/Web/Android/restore gates have **not yet run on this new head**.
 - CE-002 remains Incomplete until exact-head CI passes and the remaining Android/browser active-trip 04:00, native adapter re-entry, cross-store rollback and personal odometer-gap assertions are mapped to their production paths.
 - No new engine, event bus, registry, database or recovery layer was introduced.
+
+## CE-003 follow-up — immutable source-mutation replay proof
+
+- On the previously tested head `0aada9e06520c9cfd5c72a2ffac9e4d0d3184c2d`, CI run `46322763223` completed successfully for Architecture, Web/PWA, Android build and required instrumentation, Android-produced populated backup, cross-platform encrypted restore and Integrated regression. Production geocoder verification was skipped.
+- The source review confirmed `MaintenanceService.accrueDailyBusinessKilometres` re-reads the authoritative Work daily-distance record and binds an existing accrual to that record's exact revision, business km and personal km. If the Work source changes after the accrual, replay throws `maintenance_daily_accrual_immutable_conflict` instead of silently returning or rewriting the prior accrual.
+- Added `tests/maintenance-service.test.ts` regression: create a valid daily Work record and accrual, mutate the authoritative daily record's revision and kilometre values, then assert replay rejects with `maintenance_daily_accrual_immutable_conflict` and the committed accrual remains unchanged.
+- Test commit: `f2ad761910bff62513a9b80ca9eaaeaaa7893987`. This is a focused regression test for the existing Maintenance owner; no production formula, persistence model or engine changed.
+- The audit and this test are now on the updated PR branch. The new exact-head CI run must execute before the test is counted as passed. CE-003 remains Incomplete until exact-head tests, runtime re-entry and the remaining cross-platform integration proof are closed.
