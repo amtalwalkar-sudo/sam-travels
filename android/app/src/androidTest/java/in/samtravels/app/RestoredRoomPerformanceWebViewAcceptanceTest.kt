@@ -27,6 +27,34 @@ import java.util.concurrent.atomic.AtomicReference
  */
 @RunWith(AndroidJUnit4::class)
 internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerformanceWebViewAcceptanceSupport() {
+    private fun persistTripLifecycle(
+        db: LocalDatabase,
+        tripId: String,
+        endEventId: String,
+        tripContext: JSONObject,
+        createdAt: String,
+        firstRevision: Int,
+    ) {
+        val startAt = java.time.Instant.parse(createdAt).plusSeconds(120).toString()
+        val endAt = java.time.Instant.parse(createdAt).plusSeconds(300).toString()
+        fun store(eventId: String, eventType: String, revision: Int, priorState: String, at: String, context: JSONObject? = null) {
+            val command = JSONObject().put("schemaVersion", 1).put("workflowVersion", 2)
+                .put("commandId", eventId).put("eventId", eventId).put("eventType", eventType)
+                .put("originSurface", "pwa").put("transitionAt", at)
+                .put("expectedPriorState", priorState).put("expectedRevision", revision - 1)
+                .put("idempotencyKey", eventId)
+            context?.let { command.put("tripContext", JSONObject(it.toString())) }
+            val event = JSONObject().put("eventId", eventId).put("command", command)
+                .put("gps", JSONObject().put("latitude", 19.076).put("longitude", 72.8777)
+                    .put("horizontalAccuracyM", 8).put("fixAt", at).put("provider", "performance-restore"))
+                .put("committedAt", at).put("revision", revision)
+                .put("createdBy", JSONObject().put("personId", tripContext.getString("driverId")).put("role", "driver"))
+            db.logBookEvents().put(LogBookEventRecord(eventId, event.toString(), 1, at))
+        }
+        store(tripId, "trip_create", firstRevision, "shift_active", createdAt, tripContext)
+        store("start-" + tripId, "start_ride", firstRevision + 1, "going_to_pickup", startAt)
+        store(endEventId, "end_ride", firstRevision + 2, "trip_active", endAt)
+    }
     @Test fun restoredRoomPoolDrivesTheActualAndroidPerformanceScreen() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -99,6 +127,17 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
             sourceDb.records().put(StoredRecord(
                 secondTripId, secondTrip.toString(), 1, secondTripAt,
             ))
+            val firstFinancial = (0 until fixtureRecords.length()).map { fixtureRecords.getJSONObject(it) }
+                .first { it.optJSONObject("data")?.optString("kind") == "completed_ride_financials" }
+            val firstFinancialData = firstFinancial.getJSONObject("data")
+            persistTripLifecycle(
+                sourceDb, firstFinancialData.getString("tripId"), firstFinancialData.getString("endRideEventId"),
+                firstFinancialData.getJSONObject("tripContext"), firstFinancialData.getString("createdAt"), 1,
+            )
+            persistTripLifecycle(
+                sourceDb, "parity-trip-2", "end-parity-2",
+                secondTrip.getJSONObject("data").getJSONObject("tripContext"), secondTripAt, 4,
+            )
             // The target-date cost is a real persisted Business Expenses
             // charge. The production FullCost source projection feeds it into
             // Performance's miscellaneous cost category.
