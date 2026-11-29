@@ -149,6 +149,72 @@ class DriverWorkflowV2Test {
         assertEquals("cancel_ride",events.first { it.optString("eventId")=="ride-cancel-v2" }.getJSONObject("command").getString("eventType"))
     }
 
+    @Test fun defersFourAmRotationDuringActiveTripAndCommitsItOnceAfterTripCloses() {
+        val startedAt="2026-11-08T20:00:00Z"
+        val boundaryAt="2026-11-08T22:30:00Z"
+        fun at(seconds:Long)=java.time.Instant.parse(boundaryAt).plusSeconds(seconds).toString()
+        fun putFeatureRecord(id:String,data:JSONObject) {
+            val created=java.time.Instant.parse(startedAt).minusSeconds(3600).toString()
+            val envelope=JSONObject().put("id",id).put("schemaVersion",1).put("createdAt",created)
+                .put("updatedAt",created).put("source","android").put("revision",1).put("data",data)
+            db.records().put(StoredRecord(id,envelope.toString(),1,created))
+        }
+        putFeatureRecord("work:selected-driver",JSONObject().put("schemaVersion",1).put("driverId","deferred-driver"))
+        DriverWorkflowIdentityTestFixtures.seed(db,"deferred-driver","deferred-person")
+        putFeatureRecord("feature:driver-records:driver:deferred-driver",JSONObject().put("schemaVersion",1)
+            .put("driverId","deferred-driver").put("name","Deferred Driver").put("lifecycleState","active"))
+        putFeatureRecord("feature:driver-records:assignment:deferred-driver",JSONObject().put("schemaVersion",1)
+            .put("driverId","deferred-driver").put("assignments",org.json.JSONArray().put(JSONObject()
+                .put("assignmentId","deferred-assignment").put("vehicleId","feature:vehicle:MH01AB1234")
+                .put("assignedAt",java.time.Instant.parse(startedAt).minusSeconds(3600).toString()))))
+        putFeatureRecord("feature:vehicle:MH01AB1234",JSONObject().put("schemaVersion",1)
+            .put("registrationNumber","MH01AB1234").put("make","Make").put("model","Model")
+            .put("vehicleType","Sedan").put("fuelType","Petrol").put("yearOfManufacture",2024)
+            .put("ownership","Owned").put("lifecycleState","active"))
+
+        fun command(id:String,event:String,state:String,revision:Int,at:String,
+            odometer:JSONObject?=null,rotation:JSONObject?=null)=JSONObject()
+            .put("schemaVersion",1).put("workflowVersion",2).put("commandId",id).put("eventId",id)
+            .put("eventType",event).put("originSurface","native_overlay").put("transitionAt",at)
+            .put("expectedPriorState",state).put("expectedRevision",revision).put("idempotencyKey",id)
+            .apply { if(odometer!=null)put("odometer",odometer);if(rotation!=null)put("rotation",rotation) }
+        fun complete(id:String,event:String,state:String,revision:Int,at:String,
+            odometer:JSONObject?=null,rotation:JSONObject?=null):JSONObject {
+            DriverWorkflowStore.queue(db,command(id,event,state,revision,at,odometer,rotation))
+            return DriverWorkflowStore.complete(db,id,
+                JSONObject().put("latitude",19.076).put("longitude",72.8777).put("horizontalAccuracyM",8)
+                    .put("fixAt",at).put("provider","deferred-boundary-test"),
+                java.time.Instant.parse(at).plusSeconds(1))
+        }
+
+        complete("boundary-shift-start","shift_start","idle",0,startedAt,
+            JSONObject().put("schemaVersion",1).put("readingKm",45000))
+        complete("boundary-trip-create","trip_create","shift_active",1,at(-120))
+        complete("boundary-ride-start","start_ride","going_to_pickup",2,at(-60))
+        val rotation=JSONObject().put("schemaVersion",1).put("outgoingShiftId","boundary-shift-start")
+            .put("outgoingShiftStartedAt",startedAt).put("outgoingStartOdometerKm",45000).put("boundaryAt",boundaryAt)
+        val blocked=command("boundary-rotation-deferred","shift_rotate","trip_active",3,at(60),
+            JSONObject().put("schemaVersion",1).put("readingKm",45100).put("businessKm",100),rotation)
+        val rejection=runCatching { DriverWorkflowStore.queue(db,blocked) }.exceptionOrNull()
+        assertTrue("Rotation must remain blocked while the trip is active",rejection!=null)
+        assertEquals("trip_active",DriverWorkflowStore.snapshot(db).getString("state"))
+        assertNull(db.records().get("driver-intent:boundary-rotation-deferred"))
+
+        complete("boundary-ride-end","end_ride","trip_active",3,at(120))
+        complete("boundary-shift-rotate","shift_rotate","shift_active",4,at(180),
+            JSONObject().put("schemaVersion",1).put("readingKm",45100).put("businessKm",100),rotation)
+        val dailyId="work:daily-business-km:"+java.net.URLEncoder.encode("feature:vehicle:MH01AB1234","UTF-8")+":2026-11-08"
+        val daily=JSONObject(db.records().get(dailyId)!!.json).getJSONObject("data")
+        assertEquals(100,daily.getLong("totalBusinessKm"))
+        assertEquals(0,daily.getLong("unallocatedBusinessKm"))
+        assertEquals(1,daily.getJSONArray("entries").length())
+        assertEquals("boundary-shift-rotate",daily.getJSONArray("entries").getJSONObject(0).getString("shiftEndEventId"))
+        assertEquals(boundaryAt,daily.getJSONArray("entries").getJSONObject(0).getString("shiftEndedAt"))
+        assertEquals("allocated",daily.getJSONArray("entries").getJSONObject(0).getString("allocationStatus"))
+        assertEquals(5,DriverWorkflowStore.listEvents(db).size)
+        assertEquals(5,db.records().list().count { it.id.startsWith("driver-outbox:") })
+    }
+
     @Test fun nativeSwipeActionFollowsThePersistedWorkflowState() {
         assertEquals("trip_create", DriverTransitionPolicy.swipeEvent("shift_active"))
         assertEquals("start_ride", DriverTransitionPolicy.swipeEvent("going_to_pickup"))
