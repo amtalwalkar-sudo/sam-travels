@@ -105,6 +105,7 @@ internal object TripFinancialCorrectionAcceptanceSupport {
         assertEquals("Verified against the original trip receipt", tripCorrectionData.getString("reason"))
 
         if (verifyBackupRestore) {
+            val backup = NativeBackupCoverage.exportBusinessRecords(db, NativeBackupRecovery::isInternalRecord)
             NativeBackupCoverage.validateBusinessRecords(backup)
             val chainHeadId = "historical-correction-chain:" +
                 java.net.URLEncoder.encode(tripFinancialId, "UTF-8")
