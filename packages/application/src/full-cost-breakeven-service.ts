@@ -6,6 +6,8 @@ import type { BusinessStartDateCostAllocationService } from "./business-start-da
 import type { TripFinancialService } from "./trip-financial-service";
 import type { OperatingConfigurationServiceV1 } from "./operating-configuration-service";
 import { AuthoritativeRecordSnapshotBoundaryV1 } from "./authoritative-record-snapshot-boundary";
+import { ratioAmount, type FullCostBreakevenSourceActivityV1, type FullCostBreakevenSourceProjectionV1 } from "./full-cost-breakeven-source-projection";
+export type { FullCostBreakevenSourceActivityV1, FullCostBreakevenSourceProjectionV1 } from "./full-cost-breakeven-source-projection";
 import { buildFullCostWorkDistanceProjectionV1 } from "./full-cost-breakeven-work-distance";
 import {
   listProjectedHistoricalTripBackfillsV1,
@@ -20,25 +22,6 @@ import {
   type BreakevenCompletenessV1,
   type BreakevenPeriodResultV1,
 } from "../../domain/src/full-cost-breakeven";
-export type FullCostBreakevenSourceActivityV1 = Readonly<BreakevenDailyActivityV1 & {
-  fuelSourceRefs: readonly Readonly<{ sourceId: string; revision: number }>[];
-  maintenanceSourceRefs: readonly Readonly<{ sourceId: string; revision: number }>[];
-}>;
-export type FullCostBreakevenSourceProjectionV1 = Readonly<{
-  /** Identity of the fixed-cost allocation snapshot used by this projection. */
-  businessStartDate?: string;
-  businessSettingsRevision?: number;
-  dailyActivity: readonly FullCostBreakevenSourceActivityV1[];
-  datedCosts: readonly BreakevenDailyCostV1[];
-  completeness: readonly BreakevenCompletenessV1[];
-}>;
-function ratioAmount(km: number, ratio: { numerator: string; denominator: string }): number {
-  const numerator = BigInt(ratio.numerator), denominator = BigInt(ratio.denominator);
-  if (denominator <= 0n || numerator < 0n) throw new Error("breakeven_source_rate_invalid");
-  const amount = (BigInt(km) * numerator * 2n + denominator) / (2n * denominator);
-  if (amount > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("breakeven_source_amount_overflow");
-  return Number(amount);
-}
 /**
  * Read-only adapter over owning application services. Annual-first fixed-cost
  * allocation remains owned by BusinessStartDateCostAllocationService; every
@@ -391,11 +374,9 @@ export class FullCostBreakevenService {
     if (operating) await this.operatingConfiguration?.assertCurrentForReadOnly?.(operating);
     else if (operatingVehicle) await this.operatingConfiguration?.assertVehicleCurrentForReadOnly?.(operatingVehicle);
 
-    const repositorySnapshotAfter = await this.snapshotBoundary?.capture();
-    if (repositorySnapshotBefore && repositorySnapshotAfter &&
-        repositorySnapshotBefore.identity !== repositorySnapshotAfter.identity) {
-      throw new Error("full_cost_breakeven_source_snapshot_changed_during_calculation");
-    }
+    await this.snapshotBoundary?.assertUnchanged(
+      repositorySnapshotBefore, "full_cost_breakeven_source_snapshot_changed_during_calculation",
+    );
 
     return Object.freeze({
       businessStartDate: allocationReport.businessStartDate,
