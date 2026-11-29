@@ -124,6 +124,9 @@ describe("backup restore failure recovery", () => {
   it("preserves conflict evidence and the authoritative winner without promoting the rejected command", async () => {
     const { DexieDriverWorkflowRepository } = await import("../packages/storage-browser/src/driver-workflow");
     const { createDriverCommand } = await import("../packages/features/work");
+    const { DriverWorkflowService } = await import("../packages/application/src/driver-workflow-service");
+    const { consumeDriverEventOnce } = await import("../packages/application/src/work-event-consumer-receipt");
+    const { DexieRecordRepository } = await import("../packages/storage-browser/src");
     const repository = new DexieDriverWorkflowRepository();
     const at = "2026-11-08T10:00:00.000Z";
     const initial = await repository.getSnapshot();
@@ -144,6 +147,17 @@ describe("backup restore failure recovery", () => {
       },
     };
     await browserDatabase.records.put(conflict);
+    const event = (await repository.listEvents())[0];
+    const recordRepository = new DexieRecordRepository();
+    let consumerEffects = 0;
+    const consume = (value: typeof event) => consumeDriverEventOnce({
+      records: recordRepository, integrationId: "logbook.work-driver-events.v1",
+      consumerFeatureId: "logbook", event: value, consume: async () => { consumerEffects += 1; },
+    });
+    expect(await consume(event)).toBe("processed");
+    expect(consumerEffects).toBe(1);
+    // The consumer has committed its receipt, but the producer has not yet
+    // acknowledged the outbox row: this is the crash window under test.
     const source = await exportBrowserSnapshot("0.1.0");
 
     await browserDatabase.records.clear();
@@ -153,6 +167,12 @@ describe("backup restore failure recovery", () => {
     await browserDatabase.driverOutbox.clear();
     await restoreBrowserSnapshot({ data: source.data, manifest: source.manifest, confirmed: true });
 
+    const replay = new DriverWorkflowService(repository, { capture: async transitionAt => ({
+      latitude: 19.076, longitude: 72.8777, horizontalAccuracyM: 8, fixAt: transitionAt, provider: "backup-conflict-test",
+    }) }, async replayed => { await consume(replayed); });
+    expect(await replay.replayCommittedEvents()).toEqual({ delivered: 1, pending: 0 });
+    expect(consumerEffects).toBe(1);
+    expect(await browserDatabase.records.get("integration-receipt:logbook.work-driver-events.v1:winner-event")).toBeTruthy();
     expect(await browserDatabase.records.get(conflictId)).toEqual(conflict);
     expect(await repository.getSnapshot()).toMatchObject({ revision: 1, state: "shift_active", lastEventId: "winner-event" });
     expect((await repository.listEvents()).map(event => event.eventId)).toEqual(["winner-event"]);
