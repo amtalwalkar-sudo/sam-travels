@@ -296,6 +296,7 @@ internal object NativeBackupCoverage {
         }
         val allNormalizedRows = (0 until normalizedRecords.length()).map { normalizedRecords.getJSONObject(it) }
         WorkDailyBusinessKilometreBackupValidator.validate(allNormalizedRows)
+        TripFinancialBackupValidator.validate(allNormalizedRows)
         dynamicFeatureRelationshipValidators.forEach { (participantId, validator) ->
             val owned = allNormalizedRows.filter { it.optString("participantId") == participantId }
             validator(owned, allNormalizedRows)
