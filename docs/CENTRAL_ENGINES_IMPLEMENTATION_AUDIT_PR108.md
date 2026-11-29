@@ -368,3 +368,16 @@ Exact existing test bodies now mapped to the remaining backup contract:
 - Inspect exact artifact-producing test `tests/android-produced-backup-restore.test.ts` and the CI dependency chain to ensure the Android-produced encrypted package is restored through the production Browser/Dexie path on the same run.
 - Verify every authoritative record family is represented in the shared seven-domain fixture and canonical owner manifest, and check restore outbox replay ordering against the Work coordinator.
 - CE-005 remains Incomplete pending exact-head CI, full source-to-fixture inventory and explicit out-of-CI live Dropbox/device acceptance.
+
+
+## 12. Progress update — Architecture CI failure corrected (PR head `8e112b4`)
+
+- CI run `46318190711` (run 5556) executed the Architecture gate and failed the repository's existing per-file size guard:
+  - `NativeBackupCoverageTest.kt`: 428 lines, limit 400.
+  - `NativeBackupCoverage.kt`: 410 lines, limit 400.
+- Corrected without changing the backup behavior:
+  - Moved the fresh-process snapshot test into `NativeBackupHeadlessSnapshotRegistrationTest.kt`; removed the redundant earlier helper-only test from `NativeBackupCoverageTest.kt`.
+  - Extracted the existing eight-owner registration function into `NativeBackupParticipantRegistration.kt`; the same export and validation boundaries call the extracted helper.
+  - Current inspected line counts: `NativeBackupCoverage.kt` 392; `NativeBackupCoverageTest.kt` 361; isolated headless test 66; registration helper 17.
+- This is a bounded file-size/ownership extraction required by the Architecture gate; no new business capability, registry or engine was introduced.
+- The failure was from Architecture CI; Web was still running at the time of inspection. The new head must rerun Architecture, Web, Android and Integrated gates. Do not treat the correction as passed until those jobs complete.
