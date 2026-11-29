@@ -209,7 +209,6 @@ await identityPanel.getByRole("button", { name: "Activate role", exact: true }).
   // Restore Admin authority after Work changes actor.
   await identityPersonSelect.selectOption({ label: "Performance Screen Acceptance Admin" });
   await identityPanel.getByLabel("Active role").selectOption("admin");
-  await identityPanel.getByLabel("Admin PIN").fill(testPin);
   await identityPanel.getByRole("button", { name: "Activate role", exact: true }).click();
   await identityPanel.getByRole("status").filter({ hasText: "Role activated." }).waitFor();
 
