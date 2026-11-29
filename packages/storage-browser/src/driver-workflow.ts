@@ -19,24 +19,68 @@ const sameCommand=(left:DriverIntent["command"],right:DriverIntent["command"])=>
 export class DexieDriverWorkflowRepository implements DriverWorkflowRepository{
  private listeners=new Set<(s:DriverStateProjection)=>void>();
  async getSnapshot(){const value=(await states().get("driver-state"))?.value??EMPTY_DRIVER_STATE;assertDriverStateContract(value);return value}
- async queueIntent(intent:DriverIntent){assertDriverIntentContract(intent);if(intent.status!=="pending_location")throw new Error("invalid_driver_intent");return browserDatabase.transaction("rw",browserDatabase.records,states(),intents(),async()=>{const existing=await intents().toArray();existing.forEach(assertDriverIntentContract);const s=await this.getSnapshot();const sameEvent=existing.find(i=>i.command.eventId===intent.command.eventId);const decision=classifyOperationalCommandV1({incoming:intent.command,known:existing.map(i=>({command:i.command,status:i.status,reason:i.reason})),currentRevision:s.revision,currentState:s.state});if(decision==="idempotent_replay"){if(!sameEvent)throw new Error("duplicate_event_identity_missing");return sameEvent}if(decision==="identity_conflict")throw new Error(sameEvent?"duplicate_command_id_conflict":"duplicate_command_identity_conflict");if(decision==="stale_revision")throw new Error("stale_revision");if(decision==="competing_revision_conflict")throw new Error("competing_transition_pending");
- if(intent.command.workflowVersion===2&&intent.command.eventType==="shift_rotate"&&s.state==="trip_active")throw new Error("shift_rotation_during_active_trip");
- if(intent.command.workflowVersion===2&&intent.command.eventType==="shift_start"&&intent.command.odometer){
-  const previous=s.lastConfirmedOdometerKm,odometer=intent.command.odometer;
-  if(!isValidShiftStartOdometer(previous,odometer.readingKm,odometer.previousConfirmedKm,odometer.personalKm))throw new Error("shift_start_odometer_invalid");
+ async queueIntent(intent:DriverIntent){
+  assertDriverIntentContract(intent);
+  if(intent.status!=="pending_location")throw new Error("invalid_driver_intent");
+  const outcome=await browserDatabase.transaction("rw",browserDatabase.records,states(),intents(),async()=>{
+   const existing=await intents().toArray();existing.forEach(assertDriverIntentContract);
+   const s=await this.getSnapshot();
+   const sameEvent=existing.find(i=>i.command.eventId===intent.command.eventId);
+   const decision=classifyOperationalCommandV1({
+    incoming:intent.command,known:existing.map(i=>({command:i.command,status:i.status,reason:i.reason})),
+    currentRevision:s.revision,currentState:s.state,
+   });
+   if(decision==="idempotent_replay"){
+    if(!sameEvent)throw new Error("duplicate_event_identity_missing");
+    return {intent:sameEvent};
+   }
+   if(decision!=="accept"){
+    const error=decision==="identity_conflict"
+     ?(sameEvent?"duplicate_command_id_conflict":"duplicate_command_identity_conflict")
+     :decision==="stale_revision"?"stale_revision":"competing_transition_pending";
+    const canonical=JSON.stringify(JSON.parse(JSON.stringify(intent.command,Object.keys(intent.command).sort())));
+    const conflictId="operational-conflict:"+decision+":"+encodeURIComponent(intent.command.eventId)+":"+encodeURIComponent(canonical);
+    if(!(await browserDatabase.records.get(conflictId))){
+     const now=new Date().toISOString();
+     await browserDatabase.records.put({
+      id:conflictId,schemaVersion:1,createdAt:now,updatedAt:now,source:"integration",revision:1,
+      data:{schemaVersion:1,kind:"operational_command_conflict",decision,incomingCommand:intent.command,
+       currentRevision:s.revision,currentState:s.state,
+       relatedEventIds:existing.filter(item=>item.command.eventId===intent.command.eventId||
+        item.command.commandId===intent.command.commandId||item.command.idempotencyKey===intent.command.idempotencyKey||
+        (item.command.expectedRevision===intent.command.expectedRevision&&
+         (item.status==="pending_location"||(item.status==="needs_attention"&&item.reason!=="gps_recovery_window_expired"))))
+        .map(item=>item.command.eventId).sort(),
+       recordedAt:now},
+     });
+    }
+    return {error};
+   }
+   if(intent.command.workflowVersion===2&&intent.command.eventType==="shift_rotate"&&s.state==="trip_active")
+    throw new Error("shift_rotation_during_active_trip");
+   if(intent.command.workflowVersion===2&&intent.command.eventType==="shift_start"&&intent.command.odometer){
+    const previous=s.lastConfirmedOdometerKm,odometer=intent.command.odometer;
+    if(!isValidShiftStartOdometer(previous,odometer.readingKm,odometer.previousConfirmedKm,odometer.personalKm))
+     throw new Error("shift_start_odometer_invalid");
+   }
+   if(intent.command.workflowVersion===2&&(intent.command.eventType==="shift_end"||intent.command.eventType==="shift_rotate")&&intent.command.odometer){
+    const start=s.shiftStartOdometerKm,odometer=intent.command.odometer;
+    if(calculateShiftBusinessKm(start,odometer.readingKm,odometer.businessKm)===undefined)
+     throw new Error("shift_end_odometer_invalid");
+   }
+   if(intent.command.eventType==="shift_end"||intent.command.eventType==="shift_rotate"){
+    const outstanding=(await browserDatabase.records.toArray()).some(record=>
+     record.id.startsWith("work:trip-financial-obligation:")&&
+     (record.data as {kind?:string;status?:string}).kind==="cancellation_fee"&&
+     (record.data as {kind?:string;status?:string}).status==="pending");
+    if(outstanding)throw new Error("trip_cancellation_fee_required");
+   }
+   await intents().add(intent);
+   return {intent};
+  });
+  if("error" in outcome)throw new Error(outcome.error);
+  return outcome.intent;
  }
- if(intent.command.workflowVersion===2&&(intent.command.eventType==="shift_end"||intent.command.eventType==="shift_rotate")&&intent.command.odometer){
-  const start=s.shiftStartOdometerKm,odometer=intent.command.odometer;
-  if(calculateShiftBusinessKm(start,odometer.readingKm,odometer.businessKm)===undefined)throw new Error("shift_end_odometer_invalid");
- }
- if(intent.command.eventType==="shift_end"||intent.command.eventType==="shift_rotate"){
-  const outstanding=(await browserDatabase.records.toArray()).some(record=>
-   record.id.startsWith("work:trip-financial-obligation:")&&
-   (record.data as {kind?:string;status?:string}).kind==="cancellation_fee"&&
-   (record.data as {kind?:string;status?:string}).status==="pending");
-  if(outstanding)throw new Error("trip_cancellation_fee_required");
- }
- await intents().add(intent);return intent})}
  async getIntent(id:string){const intent=await intents().get(id);if(intent)assertDriverIntentContract(intent);return intent}
  async reactivateIntent(id:string){return browserDatabase.transaction("rw",states(),intents(),async()=>{const i=await intents().get(id);if(!i)throw new Error("intent_missing");assertDriverIntentContract(i);if(i.status!=="needs_attention"&&i.status!=="pending_location")throw new Error("intent_not_recoverable");const s=await this.getSnapshot();if(i.command.expectedRevision!==s.revision||i.command.expectedPriorState!==s.state)throw new Error("stale_revision");const next={...i,status:"pending_location" as const,updatedAt:new Date().toISOString(),reason:undefined};assertDriverIntentContract(next);await intents().put(next);return next})}
  async listPending(){const pending=await intents().where("status").anyOf("pending_location","needs_attention").toArray();pending.forEach(assertDriverIntentContract);return pending}
