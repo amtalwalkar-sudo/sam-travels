@@ -1,5 +1,7 @@
 package `in`.samtravels.app
 
+import android.content.Intent
+import androidx.test.platform.app.InstrumentationRegistry
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -14,6 +16,7 @@ internal object TripFinancialCorrectionAcceptanceSupport {
         driverId: String,
         vehicleId: String,
         assignmentRecordId: String,
+        adminDisplayName: String,
         verifyBackupRestore: Boolean = false,
     ) {
         val assignmentRow = db.records().get(assignmentRecordId) ?: error("driver_assignment_history_missing")
@@ -78,12 +81,32 @@ internal object TripFinancialCorrectionAcceptanceSupport {
         sourceEvent("start-" + tripId, "start_ride", 2, "going_to_pickup")
         sourceEvent(endRideEventId, "end_ride", 3, "trip_active")
         val originalLogbookJson = db.records().get(logbookId)!!.json
-        // The preceding Performance backup/restore acceptance leaves Admin unmounted.
-        // Navigate back to Admin before opening the Driver section; clicking section IDs
-        // while Performance is active is a silent no-op in the WebView.
+        // Seeded Room records are written outside the WebView repository. Recreate the
+        // activity so the Room-backed store reloads those records before rendering the
+        // correction selector. Activity recreation also clears the in-memory actor session,
+        // so explicitly re-authenticate the Admin before submitting the correction.
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        activity.finish()
+        instrumentation.waitForIdleSync()
+        activity = instrumentation.startActivitySync(
+            Intent(activity.applicationContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        ) as MainActivity
+        assertTrue("Admin navigation is available after Room refresh",
+            support.await(activity, "!!document.querySelector('.bottom-navigation-item')", 30000))
         support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Admin')n.click()})")
         assertTrue("Admin workspace is available for trip correction",
             support.await(activity, "!!document.querySelector('.admin-replacement-shell')", 15000))
+        val adminPerson = db.records().list().firstOrNull { row ->
+            row.id.startsWith("identity:person:") &&
+                JSONObject(row.json).getJSONObject("data").optString("displayName") == adminDisplayName
+        } ?: error("trip_correction_admin_identity_missing")
+        val adminPersonId = JSONObject(adminPerson.json).getJSONObject("data").getString("personId")
+        support.set(activity, "Select person", adminPersonId)
+        support.set(activity, "Active role", "admin")
+        support.set(activity, "Admin PIN", "4831")
+        support.click(activity, "Activate role")
+        assertTrue("Admin actor is reactivated after Room-backed WebView refresh",
+            support.await(activity, "document.querySelector('[role=status]')?.textContent.includes('Role activated')", 15000))
         support.eval(activity, "(()=>{const b=document.getElementById('admin-section-trigger-driver');if(b&&b.getAttribute('aria-expanded')!=='true')b.click()})()")
         assertTrue("Driver correction section is expanded", support.await(activity,
             "(()=>{const p=document.getElementById('admin-section-panel-driver');return !!p&&!p.hidden})()", 10000))
