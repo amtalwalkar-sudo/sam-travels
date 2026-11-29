@@ -26,13 +26,8 @@ internal object NativeFinanceBackup {
 
     @Synchronized
     fun ensureRegistered() {
-        val registered = NativeBackupCoverage.registeredParticipantIds()
-        if (processRegistration == null ||
-            LOAN_PARTICIPANT_ID !in registered ||
-            PAYMENT_PARTICIPANT_ID !in registered ||
-            NativeFinancePrepaymentBackup.PARTICIPANT_ID !in registered) {
-            processRegistration = register()
-        }
+        if (processRegistration == null || setOf(LOAN_PARTICIPANT_ID, PAYMENT_PARTICIPANT_ID,
+                NativeFinancePrepaymentBackup.PARTICIPANT_ID).any { it !in NativeBackupCoverage.registeredParticipantIds() }) processRegistration = register()
     }
 
     private fun date(value: String): LocalDate = LocalDate.parse(value).also {
