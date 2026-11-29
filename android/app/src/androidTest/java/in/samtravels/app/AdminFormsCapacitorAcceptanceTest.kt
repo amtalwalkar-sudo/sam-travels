@@ -99,16 +99,16 @@ class AdminFormsCapacitorAcceptanceTest {
             val driverRecordId = configuredDriverRows.single().id
             assertRoomOperationReceiptExists(db, driverRecordId)
             click(activity, "Configure for Work")
-            assertTrue("Admin configures Work Driver",
+            assertTrue("Work driver configured",
                 await(activity, "document.body.innerText.includes('$marker Driver is configured with $registration for Work.')", 15000))
             val configuredDriverData = org.json.JSONObject(configuredDriverRows.single().json).getJSONObject("data")
             val selectedWorkDriver = db.records().get("work:selected-driver")
-            assertNotNull("Admin writes the authoritative Work selection record", selectedWorkDriver)
+            assertNotNull("Work selection exists", selectedWorkDriver)
             val selectedWorkDriverData = org.json.JSONObject(selectedWorkDriver!!.json).getJSONObject("data")
-            assertEquals("Work selection references the sole active Driver",
+            assertEquals("Work driver matches",
                 configuredDriverData.getString("driverId"), selectedWorkDriverData.getString("driverId"))
             val assignmentHistory = db.records().get("feature:driver-records:assignment:" + configuredDriverData.getString("driverId"))
-            assertNotNull("Admin creates the current Driver–Vehicle assignment", assignmentHistory)
+            assertNotNull("Assignment exists", assignmentHistory)
             val assignment = org.json.JSONObject(assignmentHistory!!.json).getJSONObject("data").getJSONArray("assignments").getJSONObject(0)
             assertEquals("Active Vehicle assigned", vehicleRecordId, assignment.getString("vehicleId"))
             assertFalse("Current assignment remains open", assignment.has("unassignedAt"))
