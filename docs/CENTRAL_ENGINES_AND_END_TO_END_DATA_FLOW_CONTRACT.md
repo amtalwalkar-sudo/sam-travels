@@ -191,8 +191,9 @@ The following code paths were inspected at baseline `ce251a053caf4e7dc1489612bdb
 - `accrueMaintenanceForCompletedWorkDay()` reacts only to the authoritative `shift_rotate` event, requires one matching fully allocated daily-distance record with no unallocated km, and delegates idempotent accrual/rate snapshotting to Maintenance.
 - `FullCostBreakevenService` reads owning services and validates daily distance, Maintenance accrual, fuel and expense references before producing the source projection.
 - Existing tests include Business Start Date allocation, fixed-cost adapter, Full-Cost service, Maintenance daily accrual integration, Performance calculation and Room parity, and backup/restore lifecycle coverage.
+- **Gap found and corrected in this PR:** the Performance path already fenced the shared repository, but the direct Full-Cost screen path called `FullCostBreakevenService.calculate()` without a source-revision fence. The service now reuses the extracted `AuthoritativeRecordSnapshotBoundaryV1` before and after all source reads and fails closed with `full_cost_breakeven_source_snapshot_changed_during_calculation` if the record set changes. A regression test injects a source revision change during the direct projection and asserts rejection. Production composition supplies the same authoritative repository to Full-Cost and Performance.
 
-These observations must be rechecked on the final PR head. They do not prove every UI entry path, every failure boundary, live production data, physical-device behaviour or live Dropbox acceptance.
+These observations must be rechecked on the final PR head. The direct Full-Cost snapshot-fence gap above is the demonstrated implementation change made in this PR. Other paths are retained where current source and tests support their responsibility; no speculative central engine or broad rewrite is justified. These observations do not prove every UI entry path, every failure boundary, live production data, physical-device behaviour or live Dropbox acceptance.
 
 ## 12. Required disposition of old documentation
 
