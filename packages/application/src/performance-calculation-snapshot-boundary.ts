@@ -18,7 +18,7 @@ export type PerformanceRepositorySnapshotV1 = Readonly<{
  * own immutable audit row while preparing the read-only allocation projection;
  * those rows describe the calculation inputs but are not calculation inputs.
  */
-export class PerformanceCalculationSnapshotBoundaryV1 {
+export class AuthoritativeRecordSnapshotBoundaryV1 {
   constructor(private readonly records: Pick<RecordRepository, "list">) {}
 
   async capture(): Promise<PerformanceRepositorySnapshotV1> {
@@ -52,3 +52,6 @@ export class PerformanceCalculationSnapshotBoundaryV1 {
     });
   }
 }
+
+/** Backward-compatible name for the Performance composition root. */
+export class PerformanceCalculationSnapshotBoundaryV1 extends AuthoritativeRecordSnapshotBoundaryV1 {}
