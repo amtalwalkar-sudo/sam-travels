@@ -2,7 +2,7 @@ import { chromium } from "playwright";
 import { spawn } from "node:child_process";
 import { indiaDateOffsetDays, proratedTargetPaise, moneyFromPaise, monthTargetPaise, previousMonthDate } from "./performance-acceptance-helpers.mjs";
 import { assertBrowserStage3GoldenJourney } from "./stage3-browser-golden-journey.mjs";
-import { buildPerformanceBackfillCorrectionFixtureV1 } from "./performance-backfill-correction-fixture.mjs";
+import { buildPerformanceBackfillCorrectionEventsV1, buildPerformanceBackfillCorrectionFixtureV1 } from "./performance-backfill-correction-fixture.mjs";
 
 const baseUrl = "http://127.0.0.1:4173";
 const indiaHour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).find(part => part.type === "hour")?.value ?? "0");
@@ -233,21 +233,25 @@ try {
   const acceptanceRecords = buildPerformanceBackfillCorrectionFixtureV1(
     today, committedTripFinancials.data.tripContext,
   );
-  await page.evaluate(async (records) => {
+  const acceptanceEvents = buildPerformanceBackfillCorrectionEventsV1(
+    today, committedTripFinancials.data.tripContext,
+  );
+  await page.evaluate(async ({ records, events }) => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => {
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
     await new Promise((resolve, reject) => {
-      const transaction = db.transaction("records", "readwrite");
+      const transaction = db.transaction(["records", "driverEvents"], "readwrite");
       for (const record of records) transaction.objectStore("records").put(record);
+      for (const event of events) transaction.objectStore("driverEvents").put(event);
       transaction.oncomplete = resolve;
       transaction.onerror = () => reject(transaction.error);
       transaction.onabort = () => reject(transaction.error);
     });
     db.close();
-  }, acceptanceRecords);
+  }, { records: acceptanceRecords, events: acceptanceEvents });
   console.log("Verified fare and cancellation-fee source records seeded for the selected operational date.");
   console.log("Performance Admin inputs saved: actual business start date, fixed monthly target, and a separately noted pre-business cost.");
 
