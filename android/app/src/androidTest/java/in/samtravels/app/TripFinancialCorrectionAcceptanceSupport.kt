@@ -84,7 +84,7 @@ internal object TripFinancialCorrectionAcceptanceSupport {
         support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Admin')n.click()})")
         assertTrue("Admin workspace is available for trip correction",
             support.await(activity, "!!document.querySelector('.admin-replacement-shell')", 15000))
-        support.eval(activity, "document.getElementById('admin-section-trigger-driver')?.click()")
+        support.eval(activity, "(()=>{const b=document.getElementById('admin-section-trigger-driver');if(b&&b.getAttribute('aria-expanded')!=='true')b.click()})()")
         assertTrue("Driver correction section is expanded", support.await(activity,
             "(()=>{const p=document.getElementById('admin-section-panel-driver');return !!p&&!p.hidden})()", 10000))
         assertTrue("Submitted trip appears in correction form", support.await(activity,
@@ -92,8 +92,14 @@ internal object TripFinancialCorrectionAcceptanceSupport {
         support.set(activity, "Correct value", "175")
         support.set(activity, "Reason for correction", "Verified against the original trip receipt")
         support.click(activity, "Record correction")
-        assertTrue("Trip correction committed and projected", support.await(activity,
-        "document.querySelector('section[aria-label=\\\"Trip financial corrections\\\"] [role=status]')?.textContent.includes('Trip financial correction recorded')===true && document.querySelector('section[aria-label=\\\"Trip financial corrections\\\"]')?.innerText.includes('Fare ₹175.00')===true", 20000))
+        assertTrue("Trip correction response returned", support.await(activity,
+            "!!document.querySelector('section[aria-label=\\\"Trip financial corrections\\\"] [role=status]')?.textContent.trim()", 20000))
+        val correctionResponse = support.javascriptValue(activity,
+            "document.querySelector('section[aria-label=\\\"Trip financial corrections\\\"] [role=status]')?.textContent || ''").orEmpty()
+        assertTrue("Trip correction committed and projected: " + correctionResponse,
+            correctionResponse.contains("Trip financial correction recorded") &&
+                support.await(activity,
+                    "document.querySelector('section[aria-label=\\\"Trip financial corrections\\\"]')?.innerText.includes('Fare ₹175.00')===true", 10000))
         val immutableTripSource = db.records().get(tripFinancialId)
         assertNotNull("Original trip financial source remains", immutableTripSource)
         val immutableTripData = JSONObject(immutableTripSource!!.json).getJSONObject("data")
