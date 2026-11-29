@@ -36,10 +36,10 @@ export function classifyTripFinancialSourceLinkV1(
   const data = record.data as TripFinancialSourceDataV1;
   if (data.schemaVersion !== 1 ||
       (data.kind !== "completed_ride_financials" && data.kind !== "cancellation_fee") ||
-      typeof data.tripId !== "string") return "source_mismatch";
+      typeof data.tripId !== "string" || record.id !== "work:trip-financial-obligation:" + data.tripId) return "source_mismatch";
   // Legacy obligations without a creation-time attribution snapshot remain visible,
   // but are not upgraded by borrowing the currently selected driver or vehicle.
-  if (data.tripContext === undefined) return "legacy_unresolved";
+  if (data.tripContext == null) return "legacy_unresolved";
 
   const trip = buildTripHistory(events).find(item => item.id === data.tripId);
   if (!trip || !sameTripContext(data.tripContext, trip.tripContext)) return "source_mismatch";
