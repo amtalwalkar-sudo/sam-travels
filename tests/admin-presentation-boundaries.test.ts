@@ -62,6 +62,18 @@ describe("Admin presentation dependency boundaries", () => {
       expect(source("../apps/web/src/ui/" + file)).not.toContain("useAdminServices(");
     }
   });
+  it("keeps current Admin identity and role activation entirely PIN-free", () => {
+    const panel = source("../apps/web/src/ui/PersonIdentityPanel.tsx");
+    const adapter = source("../apps/web/src/admin-identity-presentation-adapter.ts");
+    const service = source("../packages/application/src/person-identity-service.ts");
+    const identity = source("../packages/domain/src/person-identity.ts");
+    for (const content of [panel, adapter, service, identity]) {
+      expect(content).not.toMatch(/Admin PIN|Set initial Admin PIN|initialAdminPin|AdminPinVerifier|isAdminPinConfigured|adminPinVerifiedAt|business_admin_pin/i);
+    }
+    const runtime = source("../apps/web/src/person-identity-runtime.ts");
+    expect(runtime).toContain('vault.remove("sam-travels-admin-pin-v1")');
+  });
+
 });
 
   it("exposes only owner-specific section adapters, not a shared broad services hook", () => {
