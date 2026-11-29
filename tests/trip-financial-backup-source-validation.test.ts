@@ -24,7 +24,7 @@ function event(id: string, revision: number, eventType: "trip_create" | "start_r
       schemaVersion: 1 as const, workflowVersion: 2 as const,
       commandId: id, eventId: id, eventType, originSurface: "pwa" as const,
       transitionAt, expectedPriorState: eventType === "trip_create" ? "shift_active" as const
-        : eventType === "start_ride" ? "going_to_pickup" as const : "trip_active" as const,
+        : eventType === "end_ride" ? "trip_active" as const : "going_to_pickup" as const,
       expectedRevision: revision - 1, idempotencyKey: id,
       ...(eventType === "trip_create" ? { tripContext } : {}),
     },
