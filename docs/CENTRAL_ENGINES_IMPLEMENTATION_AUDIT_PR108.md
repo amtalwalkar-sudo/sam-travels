@@ -226,3 +226,32 @@ The following are not claimed complete by this first pass:
 6. Update each finding with exact source/test evidence and close only when the implementation control contract's evidence requirements are met.
 
 No additional engine, layer, database, ledger or framework is recommended by this initial pass. Any proposed architecture change must satisfy the new implementation-control contract's engine-creation gate and receive owner approval.
+
+
+## 5. Progress update — CE-002 test-to-production-path inventory (PR head 2422304)
+
+This pass narrows the previously open Work/Shift verification instead of repeating the initial source trace.
+
+### Existing browser coverage confirmed by test body inspection
+- `tests/driver-workflow-parity.test.ts`: durable v2 intent recovery after Dexie close/reopen; offline local Work commit; shared-fixture inter-shift odometer gap allocated to personal distance; persisted shift restart across the exact 04:00 Asia/Kolkata boundary.
+- `tests/work-distance-rules-parity.test.ts`: shared shift-start, shift-end and operational-date allocation fixtures; immutable event-to-daily-projection reconciliation; missing/mutated projection rejection; pending-distance exclusion and malformed-entry rejection.
+- `tests/work-event-consumer-receipt.test.ts`: successful consumer replay after producer acknowledgement loss is not reapplied; reused event ID with a different payload fails closed.
+
+### Existing Android Room/instrumentation coverage confirmed by test body inspection
+- `DriverWorkflowV2Test.operationalDateUsesExactIndiaFourAmBoundary`.
+- `WorkDailyBusinessKilometreStoreTest.boundaryRotationIsRejectedWhileATripIsActive`: rotation is rejected while a trip is active.
+- `WorkDailyBusinessKilometreStoreTest.pendingOperationalBoundaryDistanceIsExcludedFromAllocatedTotal`: a boundary-crossing contribution remains unallocated and excluded from confirmed total.
+- `WorkDailyBusinessKilometreStoreTest.personalKilometresRemainSeparateFromBusinessKilometresInRoomProjection`.
+- `DriverWorkflowParityInterruptionTest.operationalDayBoundarySurvivesRoomReopenAndUsesFourAmIndiaCutover`: Room projection is compared with the shared PWA fixture after database reopen.
+- `DriverWorkflowParityInterruptionTest.v2RideStartRecoveryAfterRoomReopenMatchesSharedPwaScenario`: durable pending intent is recovered after Room reopen and state/event/outbox totals are checked.
+- `DriverWorkflowOutboxTest.durableOutboxAcknowledgementSurvivesRoomReopenAndExcludesDeliveredEvents`.
+
+### Remaining CE-002 acceptance gap (not a claim of missing business logic)
+- The currently inspected `WorkApplicationCoordinatorV1` tests verify startup/resume call ordering with a mocked `DriverWorkflowService`; they do not exercise `createWorkflow` → real repository outbox replay → `consumeDriverEventOnce` → Maintenance accrual → Log Book dispatch as one integration.
+- The Android tests above establish Room-store and outbox persistence behavior, but the inspected set does not yet establish that the native Room adapter is consumed end-to-end by the shared TypeScript coordinator through an app runtime restart.
+- The active-trip test establishes safe rejection and the pending-boundary test establishes withholding; a paired assertion that the deferred contribution is committed exactly once after the trip closes and the boundary rotation is retried is still required.
+- These are targeted proof gaps. Do not add another event engine or alter the Work domain rules to address them.
+
+### Verification state
+- This was source/test-body inspection only. No test command was executed in this pass, and GitHub still reported no workflow runs/status checks for the inspected head.
+- CE-002 remains Incomplete. The next action is a narrowly scoped integration test (or proof that an existing exact-path test already covers it), followed by execution of the browser and Android suites on the final PR head.
