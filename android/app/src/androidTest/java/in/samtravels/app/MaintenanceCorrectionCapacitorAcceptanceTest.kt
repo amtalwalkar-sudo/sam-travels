@@ -166,6 +166,10 @@ class MaintenanceCorrectionCapacitorAcceptanceTest {
           };
           setSelect(person, Array.from(person.options).find(option => option.textContent.trim() === 'Corr Admin')?.value ?? '');
           setSelect(role, 'admin');
+          const activate = Array.from(document.querySelectorAll('form button'))
+            .find(button => button.textContent.includes('Activate role'));
+          if (!activate || activate.disabled) return false;
+          activate.click();
           return true;
         })()
     """))
