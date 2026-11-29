@@ -4,8 +4,6 @@ export type CorrectionActorV1 = Readonly<{
   role: "driver" | "admin";
   /** Stable person ID, shared across all roles held by the same person. */
   actorId: string;
-  /** Legacy audit metadata from pre-PIN-removal records; new actions never write it. */
-  adminPinVerifiedAt?: string;
 }>;
 
 export type CorrectionJsonValue =
@@ -80,7 +78,7 @@ export function assertHistoricalCorrectionV1(value: unknown): asserts value is H
   const actor = row.actor as Record<string, unknown>;
   if ((actor.role !== "driver" && actor.role !== "admin") ||
       typeof actor.actorId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(actor.actorId) ||
-      (actor.adminPinVerifiedAt !== undefined && !isInstant(actor.adminPinVerifiedAt))) {
+      false) {
     throw new Error("historical_correction_actor_required");
   }
   assertJsonValue(row.beforeValue);
