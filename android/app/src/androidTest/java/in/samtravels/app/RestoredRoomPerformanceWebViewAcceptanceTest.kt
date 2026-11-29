@@ -196,8 +196,8 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
                 assertEquals("Web bootstrap must preserve the restored single active vehicle", listOf(vehicleId), activeAfterBootstrap)
             } finally { afterBootstrap.close() }
             // Compliance's production overview is Admin-authorized. Establish
-            // the first Admin and activate its PIN-verified session through the
-            // same identity UI used by the real application, not a test bypass.
+            // the first Admin and activate its role through the same PIN-free
+            // identity UI used by the real application, not a test bypass.
             stage = "open Admin identity"
             evaluate(webView, """
                 document.querySelectorAll(".bottom-navigation-item").forEach(item => {
@@ -224,7 +224,7 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
                   const checkbox = role?.querySelector('input[type="checkbox"]');
                   if (!checkbox) return false;
                   if (!checkbox.checked) checkbox.click();
-                  return set("Person name", "$adminMarker Admin") && set("Set initial Admin PIN", "4831");
+                  return set("Person name", "$adminMarker Admin");
                 })()
             """.trimIndent())
             assertEquals("Admin enrollment fields are available", "true", enrolled)
@@ -252,23 +252,17 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
                 })()
             """.trimIndent())
             assertEquals("Admin role can be selected for the enrolled person", "true", selectedAdmin)
-            waitFor(webView) {
-                it.getString("body").contains("Admin PIN") &&
-                    evaluate(webView, "Boolean([...document.querySelectorAll('label')].find(n=>n.textContent.trim()==='Admin PIN')?.querySelector('input'))") == "true"
-            }
-            stage = "activate PIN-verified Admin"
+            stage = "activate PIN-free Admin"
             val activated = evaluate(webView, """
                 (() => {
-                  const label = [...document.querySelectorAll("label")].find(node => node.textContent.trim() === "Admin PIN");
-                  const input = label?.querySelector("input");
-                  if (!input) return false;
-                  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "4831");
-                  input.dispatchEvent(new Event("input", { bubbles: true }));
-                  label.closest("form")?.querySelector("button")?.click();
+                  const button = [...document.querySelectorAll("form button")]
+                    .find(node => node.textContent.includes("Activate role"));
+                  if (!button || button.disabled) return false;
+                  button.click();
                   return true;
                 })()
             """.trimIndent())
-            assertEquals("PIN-verified Admin activation form submits", "true", activated)
+            assertEquals("PIN-free Admin activation form submits", "true", activated)
             waitFor(webView) { it.getString("body").contains("Role activated") }
             stage = "open Performance screen"
             evaluate(webView, """
