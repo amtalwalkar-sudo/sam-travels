@@ -330,3 +330,21 @@ The following exact test bodies are present in the current branch and have been 
 - Test cleanup restores the normal feature registration set for subsequent instrumentation methods.
 - Production code was not changed in this step; this closes the identified test-isolation gap at source level.
 - **Not yet verified:** Android compilation/instrumentation has not run on this commit. CE-006 remains Incomplete until the test passes on CI and the headless worker snapshot path is verified on-device/worker process. CE-005 restore/rollback and cross-runtime parity work also remains open.
+
+
+## 10. Progress update — CE-004 fuel, expense-correction and Compliance owner coverage
+
+Further test-body inventory confirms that the earlier CE-004 open item is narrower than initially stated; substantial owner coverage already exists:
+
+- `tests/business-expenses-calculations.test.ts`: fuel purchase operational-date attribution; quantity derived to nearest gram; full-checkpoint interval construction with intervening partial refills; incomplete interval until next full checkpoint; prospective weighted cost-rate history only after completed intervals; invalid odometer withholding; independent vehicle checkpoints; paid challan and platform fee treatment; already-netted platform fee rejection; reversal on its own business date.
+- `tests/business-expenses-service.test.ts`: immutable purchase facts and replay; changed-payload idempotency conflict; derived historical rate timeline; append-only fuel correction projection; corrected daily expense effective date; corrected prospective fuel cost/km timeline; distinct Admin expense sources and normal/full-cost treatment; paid platform fee attribution; separate reversal source; explicit toll/parking treatment and duplicate suppression.
+- `tests/business-expense-correction-retry.test.ts`: ambiguous UI retry preserves target/chain revisions; corrected price/kg rebuilds fuel quantity and cost-per-km intervals; fuel totals do not require Work assignment and driver-attributed expenses are excluded.
+- `tests/business-expenses-backup.test.ts`: fuel facts and correction history round-trip through the feature backup participant and reproduce the corrected source projection.
+- `tests/compliance-overlap-review.test.ts`: immutable attributed confirmation scoped to exact source revisions; later decision appends instead of mutating prior review; mismatched intersection rejected.
+- `tests/compliance-analysis-correction-projection.test.ts`: corrected Compliance source/premium values flow into overview and Performance allocation; broken correction chain fails closed.
+- `tests/performance-calculation-service.test.ts`: EMI/Compliance source separation; canonical allocation excluded from manual recovery; cross-category double counting rejected; source preparation/release lifecycle; revision mismatch and mid-calculation repository drift rejected; correction revision reconciliation; revisioned Admin driver target and read-only monthly target.
+
+### Remaining CE-004 work
+- The source-to-test mapping now covers fuel interval math, full/partial checkpoint behavior, effective-date corrections, purchase immutability, challan/platform treatment and Compliance review/correction lineage. The next review should verify the exact service implementation and canonical output provenance for any uncovered contract clause, not add more tests with duplicate intent.
+- Run these suites on the final PR head and verify browser/Room semantic backup parity under the CI-produced artifacts.
+- CE-004 remains Incomplete pending source-to-contract closure and execution; this is not a pass report.
