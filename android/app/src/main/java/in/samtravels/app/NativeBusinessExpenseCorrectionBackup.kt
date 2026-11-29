@@ -124,8 +124,8 @@ internal object NativeBusinessExpenseCorrectionBackup {
                 val actor = data.optJSONObject("actor") ?: error("business_expense_correction_actor_invalid")
                 val role = actor.optString("role")
                 val actorId = actor.optString("actorId")
-                assertExactKeys(actor, setOf("role", "actorId"),
-                    if (role == "admin") setOf("adminPinVerifiedAt") else emptySet())
+                // Older backups may contain this metadata; it is never required or used for authority.
+                assertExactKeys(actor, setOf("role", "actorId"), setOf("adminPinVerifiedAt"))
                 require(safeId.matches(actorId) && (role == "driver" || role == "admin")) {
                     "business_expense_correction_actor_invalid"
                 }
@@ -134,14 +134,13 @@ internal object NativeBusinessExpenseCorrectionBackup {
                     createdBy.optString("role") == role) {
                     "business_expense_correction_actor_envelope_mismatch"
                 }
-                if (role == "admin") {
-                    require(actor.has("adminPinVerifiedAt") &&
-                        validInstant(actor.optString("adminPinVerifiedAt"))) {
-                        "business_expense_correction_admin_verification_required"
+                if (actor.has("adminPinVerifiedAt")) {
+                    require(validInstant(actor.optString("adminPinVerifiedAt"))) {
+                        "business_expense_correction_legacy_actor_metadata_invalid"
                     }
-                } else {
-                    require(!actor.has("adminPinVerifiedAt") &&
-                        targetEnvelope.optJSONObject("createdBy")?.optString("personId") == actorId) {
+                }
+                if (role == "driver") {
+                    require(targetEnvelope.optJSONObject("createdBy")?.optString("personId") == actorId) {
                         "business_expense_correction_driver_authority_invalid"
                     }
                 }
