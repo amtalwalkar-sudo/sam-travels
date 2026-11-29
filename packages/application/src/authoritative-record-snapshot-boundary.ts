@@ -10,7 +10,7 @@ export type AuthoritativeRecordSnapshotV1 = Readonly<{
 
 /**
  * Optimistic read fence over the one authoritative application record store.
- * Capture before any Performance source adapter prepares its read model and
+ * Capture before any source adapter prepares its read model and
  * again after every source has been consumed. A changed record set invalidates
  * the calculation instead of publishing a mixed-revision result.
  *
@@ -25,7 +25,7 @@ export class AuthoritativeRecordSnapshotBoundaryV1 {
     const rows = await this.records.list<unknown>();
     const canonicalRows = rows
       // Restore checkpoints and journals are transaction-control metadata, not
-      // Performance inputs. A verified restore remains pending until the UI
+      // calculation inputs. A verified restore remains pending until the UI
       // confirms its readback, so these rows legitimately change between two
       // calculations over an otherwise identical business graph.
       .filter(row =>
