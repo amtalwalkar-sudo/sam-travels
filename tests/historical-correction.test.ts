@@ -68,7 +68,7 @@ function makeService(records: MemoryRecords, actor: CorrectionActorV1) {
 describe("historical correction policy", () => {
   it("allows driver self-correction and admin correction of another actor's entry", () => {
     expect(() => assertCorrectionAuthority({ role: "driver", actorId: "driver-1" }, "driver-1")).not.toThrow();
-    expect(() => assertCorrectionAuthority({ role: "admin", actorId: "admin-1", adminPinVerifiedAt: ADMIN_VERIFIED_AT }, "driver-1")).not.toThrow();
+    expect(() => assertCorrectionAuthority({ role: "admin", actorId: "admin-1" }, "driver-1")).not.toThrow();
   });
   it("rejects a driver correcting another driver's entry", () => {
     expect(() => assertCorrectionAuthority({ role: "driver", actorId: "driver-2" }, "driver-1"))
@@ -138,7 +138,7 @@ describe("HistoricalCorrectionService", () => {
       expectedTargetRevision: 1, expectedChainRevision: 0, fieldPath: "amountPaise",
       afterValue: 11000, reason: "attempt",
     })).rejects.toThrow("historical_correction_forbidden");
-    const result = await makeService(records, { role: "admin", actorId: "admin-1", adminPinVerifiedAt: ADMIN_VERIFIED_AT }).submit({
+    const result = await makeService(records, { role: "admin", actorId: "admin-1" }).submit({
       correctionId: "admin-fix", targetRecordId: "feature:sample:record-1",
       expectedTargetRevision: 1, expectedChainRevision: 0, fieldPath: "amountPaise",
       afterValue: 11000, reason: "Admin correction",
@@ -169,7 +169,7 @@ describe("HistoricalCorrectionService", () => {
     });
     const service = new HistoricalCorrectionService(
       records,
-      { currentActor: async () => ({ role: "admin", actorId: "admin-1", adminPinVerifiedAt: ADMIN_VERIFIED_AT }) },
+      { currentActor: async () => ({ role: "admin", actorId: "admin-1" }) },
       { resolve: async target => {
         const row = target.data as Record<string, unknown>;
         if (target.id !== expense.id || row.kind !== "expense" || row.schemaVersion !== 1) {
@@ -256,13 +256,13 @@ describe("HistoricalCorrectionService", () => {
       fieldPath: "amountPaise", afterValue: 9700, reason: "Not my record",
     })).rejects.toThrow("historical_correction_forbidden");
     const admin = new HistoricalCorrectionService(
-      records, { currentActor: async () => ({ role: "admin", actorId: "person-admin", adminPinVerifiedAt: ADMIN_VERIFIED_AT }) },
+      records, { currentActor: async () => ({ role: "admin", actorId: "person-admin" }) },
       { resolve: resolveTarget }, "web", () => NOW,
     );
     const adminInput = {
       correctionId: "expense-admin-correction", targetRecordId: expense.id,
       expectedTargetRevision: expense.revision, expectedChainRevision: 1,
-      fieldPath: "amountPaise", afterValue: 9700, reason: "Admin verified receipt",
+      fieldPath: "amountPaise", afterValue: 9700, reason: "Admin receipt",
       businessEffectiveDate: expense.data.expenseDate,
     } as const;
     const second = await admin.submit(adminInput);
@@ -278,7 +278,7 @@ describe("HistoricalCorrectionService", () => {
       { chainRevision: 2, supersedesCorrectionId: "expense-self-correction", fieldPath: "amountPaise",
         beforeValue: 9500, afterValue: 9700, reason: "Admin verified receipt",
         businessEffectiveDate: "2026-11-10",
-        actor: { role: "admin", actorId: "person-admin", adminPinVerifiedAt: ADMIN_VERIFIED_AT } },
+        actor: { role: "admin", actorId: "person-admin" } },
     ]);
     expect(projectHistoricalCorrectionsV1((await records.get<typeof expense.data>(expense.id))!.data, history))
       .toMatchObject({ status: "valid", chainRevision: 2, data: { amountPaise: 9700 } });
@@ -292,8 +292,8 @@ describe("HistoricalCorrectionService", () => {
   it("serializes concurrent corrections to the same target chain", async () => {
     const records = new MemoryRecords();
     await records.put(original());
-    const first = makeService(records, { role: "admin", actorId: "admin-1", adminPinVerifiedAt: ADMIN_VERIFIED_AT });
-    const second = makeService(records, { role: "admin", actorId: "admin-2", adminPinVerifiedAt: ADMIN_VERIFIED_AT });
+    const first = makeService(records, { role: "admin", actorId: "admin-1" });
+    const second = makeService(records, { role: "admin", actorId: "admin-2" });
     const results = await Promise.allSettled([
       first.submit({ correctionId: "parallel-a", targetRecordId: "feature:sample:record-1",
         expectedTargetRevision: 1, expectedChainRevision: 0, fieldPath: "amountPaise", afterValue: 12000, reason: "first" }),
@@ -321,7 +321,7 @@ describe("HistoricalCorrectionService", () => {
       afterValue: 11000, reason: "not attributed",
     })).rejects.toThrow("historical_correction_target_author_unattributed");
     const adminWithoutOriginalAuthor = new HistoricalCorrectionService(
-      records, { currentActor: async () => ({ role: "admin", actorId: "admin-1", adminPinVerifiedAt: ADMIN_VERIFIED_AT }) },
+      records, { currentActor: async () => ({ role: "admin", actorId: "admin-1" }) },
       { resolve: async () => ({ featureId: "sample", allowedFieldPaths: ["amountPaise"],
         validateProjectedData: () => undefined }) },
       "web", () => NOW,
@@ -332,7 +332,7 @@ describe("HistoricalCorrectionService", () => {
       afterValue: 10500, reason: "Admin corrected legacy entry",
     });
     expect(legacyAdminCorrection.currentData).toMatchObject({ amountPaise: 10500 });
-    const service = makeService(records, { role: "admin", actorId: "admin-1", adminPinVerifiedAt: ADMIN_VERIFIED_AT });
+    const service = makeService(records, { role: "admin", actorId: "admin-1" });
     await expect(service.submit({
       correctionId: "stale", targetRecordId: "feature:sample:record-1",
       expectedTargetRevision: 2, expectedChainRevision: 0, fieldPath: "amountPaise",
@@ -342,7 +342,7 @@ describe("HistoricalCorrectionService", () => {
   it("rejects stale chains, disallowed fields and correction-id payload reuse", async () => {
     const records = new MemoryRecords();
     await records.put(original());
-    const service = makeService(records, { role: "admin", actorId: "admin-1", adminPinVerifiedAt: ADMIN_VERIFIED_AT });
+    const service = makeService(records, { role: "admin", actorId: "admin-1" });
     const input = {
       correctionId: "reuse-id", targetRecordId: "feature:sample:record-1",
       expectedTargetRevision: 1, expectedChainRevision: 0, fieldPath: "amountPaise",
