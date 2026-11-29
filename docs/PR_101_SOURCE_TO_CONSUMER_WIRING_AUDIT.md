@@ -1,8 +1,8 @@
-# PR #101 Source-to-Consumer Wiring Audit
+# Source-to-Consumer Wiring Audit (implemented in PR #106)
 
-**Repository baseline:** PR #100 head `5a319adc12abdc22c0bb7454f3529f1b74268ac5` plus the PR #101 commits recorded in this branch.  
+**Repository baseline:** PR #100 contract baseline, followed by the implementation delivered in PR #106; this file was added as the source-to-consumer audit artifact in PR #106.  
 **Scope:** Source ownership, canonical projections, application composition and downstream Performance consumption.  
-**Status:** Audit performed against repository code and regression tests; one demonstrated wiring gap corrected in this PR.  
+**Status:** Historical implementation audit. The demonstrated canonical EMI/Compliance consumer-wiring gap was corrected in PR #106 and merged into main. This document's original source inspection is not a live audit of later commits.  
 **Policy authority:** The Central Financial Calculation and Aggregation Contract (PR #100), the Business Start Date Cost Allocation Contract, the Breakeven and Driver Target Calculation Contract v2.0, and the relevant source-feature contracts. This audit does not amend business policy.
 
 ## 1. Audit method and boundary
@@ -38,7 +38,7 @@ As a result, the consumer did not use the owning Business Start Date allocation 
 
 This contradicted the Central Financial Calculation and Aggregation Contract and the Business Start Date Cost Allocation Contract: source-owned canonical allocations must be consumed verbatim, not recalculated by a consumer.
 
-### Correction in PR #101
+### Correction in PR #106
 
 - Removed the EMI/Compliance pre-business-total read method from the Performance read-model contract and adapter.
 - Removed the source-period filter that excluded pre-business sources from canonical daily EMI/Compliance queries.
@@ -69,3 +69,8 @@ The audit found established paths that were retained:
 This audit establishes repository-level source wiring and regression behaviour, not reconciliation against every live production record or physical-device acceptance. The PR's required Architecture, Web, Android and Integrated CI results must be checked on the final PR head. Production-data reconciliation, live Dropbox account acceptance, physical Android/OEM acceptance and other previously deferred owner gates retain their separately recorded status; this PR does not claim they passed.
 
 **Disposition:** The demonstrated canonical EMI/Compliance consumer-wiring gap is corrected. Other inspected source paths are retained because the current code and tests support their stated responsibilities; no broader rewrite is justified by this audit.
+
+
+## 6. Current-status note
+
+This audit was originally referred to as the next implementation workstream before GitHub assigned its actual implementation PR number. The canonical EMI/Compliance pass-through correction was delivered by **PR #106**, merged at `1ba0cac8227d6549f8ba19454e1cc9a2b04e92fc`. The later Work/Shift, trip lifecycle, offline conflict and recovery work was delivered by **PR #107**, merged at `ce251a053caf4e7dc1489612bdb7a7d52e2b0140`. For the current normative engine inventory and acceptance criteria, use [Central Engines and End-to-End Data Flow Contract](CENTRAL_ENGINES_AND_END_TO_END_DATA_FLOW_CONTRACT.md). This audit retains its original evidence scope and does not claim to cover all later changes.
