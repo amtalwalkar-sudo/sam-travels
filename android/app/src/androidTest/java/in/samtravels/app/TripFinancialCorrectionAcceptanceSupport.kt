@@ -52,6 +52,28 @@ internal object TripFinancialCorrectionAcceptanceSupport {
         .put("createdAt", recordedAt).put("updatedAt", recordedAt)
         .put("source", "integration").put("revision", 1).put("data", logbookData)
         db.records().put(StoredRecord(logbookId, logbookEnvelope.toString(), 1, recordedAt))
+        db.logBookEvents().put(LogBookEventRecord(
+            endRideEventId,
+            JSONObject().put("eventId", endRideEventId).put("revision", 3)
+                .put("command", JSONObject().put("eventId", endRideEventId).put("eventType", "end_ride"))
+                .toString(),
+            1, recordedAt,
+        ))
+        db.logBookEvents().put(LogBookEventRecord(
+            "start-" + tripId,
+            JSONObject().put("eventId", "start-" + tripId).put("revision", 2)
+                .put("command", JSONObject().put("eventId", "start-" + tripId).put("eventType", "start_ride"))
+                .toString(),
+            1, recordedAt,
+        ))
+        db.logBookEvents().put(LogBookEventRecord(
+            tripId,
+            JSONObject().put("eventId", tripId).put("revision", 1)
+                .put("command", JSONObject().put("eventId", tripId).put("eventType", "trip_create")
+                    .put("tripContext", JSONObject(tripContext.toString())))
+                .toString(),
+            1, recordedAt,
+        ))
         val originalLogbookJson = db.records().get(logbookId)!!.json
         support.eval(activity, "document.getElementById('admin-section-trigger-vehicle')?.click()")
         support.eval(activity, "document.getElementById('admin-section-trigger-driver')?.click()")
