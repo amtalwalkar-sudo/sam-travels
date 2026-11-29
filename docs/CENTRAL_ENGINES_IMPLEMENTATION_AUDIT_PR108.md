@@ -139,9 +139,14 @@ No new engine or architecture layer is proposed by this pass. No implementation 
 
 **Inspected regression evidence:**
 - `tests/performance-calculation-service.test.ts`
-- `tests/performance-fixed-cost-allocation-adapter.test.ts`
+- `tests/performance-fixed-cost-allocation-adapter.test.ts` — canonical rows emitted once; overlap withholding and historical-without-eligible-days completeness.
 - `tests/performance-operating-cost-adapter.test.ts`
 - `tests/full-cost-breakeven-service.test.ts`
+- `tests/full-cost-breakeven-contract-boundaries.test.ts` — shared Android Room/TypeScript 04:00 fixture, immutable Work context, zero-km active day, and corrected Maintenance/Business Expense treatment.
+- `tests/business-start-date-cost-allocation-service.test.ts` — pre-business Compliance pooling, renewal, settlement cutoff, prepayment open-period preservation, correction provenance and deterministic provenance.
+- `tests/finance-loan-prepayment-service.test.ts` — atomic loan/payment-ledger revisions, effective schedule reconstruction, fixed contractual EMI, earlier final due date, and competing prepayment serialization.
+
+**Remaining verification:** Run these owner and integration suites on the exact PR head and inspect the remaining fuel interval/correction and Compliance overlap review tests. Source inspection supports the canonical ownership composition; test names alone do not establish that the current PR head passes.
 
 **Remaining verification:** Audit each approved Finance, Compliance, fuel, expense and Performance owner rule against actual service outputs, including corrections, schedule versions, effective dates, pre-business recovery and no-double-counting. Verify production composition is the only path used by screens and all consumers. Do not alter formulas or policy to simplify the wiring.
 
