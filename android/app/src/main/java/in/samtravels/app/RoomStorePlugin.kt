@@ -246,18 +246,19 @@ class RoomStorePlugin : Plugin() {
         enqueue(call) {
             try {
                 val workingCopyStatus = record.optJSONObject("data")?.optString("status")
-                if (BuildConfig.DEBUG && failNextWorkingCopyCompletion &&
+                val simulateFailure = BuildConfig.DEBUG && failNextWorkingCopyCompletion &&
                     id.startsWith("__sam_travels_form_working_copy__:") &&
-                    (workingCopyStatus == "saved" || workingCopyStatus == "submitted")) {
+                    (workingCopyStatus == "saved" || workingCopyStatus == "submitted")
+                if (simulateFailure) {
                     failNextWorkingCopyCompletion = false
                     call.reject("simulated_process_death_after_domain_commit")
-                    return@enqueue
+                } else {
+                    NativeStartupRecovery.ensure(db)
+                    val committed = runBlocking { compareAndSetStoredRecord(db, id, expected, record) }
+                    val out = JSObject()
+                    out.put("committed", committed)
+                    call.resolve(out)
                 }
-                NativeStartupRecovery.ensure(db)
-                val committed = runBlocking { compareAndSetStoredRecord(db, id, expected, record) }
-                val out = JSObject()
-                out.put("committed", committed)
-                call.resolve(out)
             } catch (error: Exception) {
                 call.reject("Room compare-and-set failed", error)
             }
