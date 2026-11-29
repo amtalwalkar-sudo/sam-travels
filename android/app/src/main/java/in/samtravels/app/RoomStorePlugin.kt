@@ -145,7 +145,11 @@ class RoomStorePlugin : Plugin() {
         if (database.isInitialized()) {
             // The single-thread executor preserves operation order: close runs after
             // every accepted repository operation, and shutdown prevents new work.
-            enqueue(call) { runCatching { db.close() } }
+            try {
+                executor.execute { runCatching { db.close() } }
+            } catch (_: RejectedExecutionException) {
+                // Teardown is already underway; there is no live Room task to drain.
+            }
         }
         executor.shutdown()
         try {
@@ -247,7 +251,7 @@ class RoomStorePlugin : Plugin() {
                     (workingCopyStatus == "saved" || workingCopyStatus == "submitted")) {
                     failNextWorkingCopyCompletion = false
                     call.reject("simulated_process_death_after_domain_commit")
-                    return@execute
+                    return@enqueue
                 }
                 NativeStartupRecovery.ensure(db)
                 val committed = runBlocking { compareAndSetStoredRecord(db, id, expected, record) }
