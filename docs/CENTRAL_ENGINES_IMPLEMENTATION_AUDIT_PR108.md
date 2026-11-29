@@ -427,3 +427,25 @@ Exact existing test bodies now mapped to the remaining backup contract:
 
 ### Verification required
 - The fix is committed but not yet tested on the new head. Rerun Architecture, Web, Android's complete 193-test instrumentation sequence, the emulator OS-restart recovery, Android-produced encrypted package, and Browser/Dexie restore parity before closing CE-005/CE-006.
+
+
+## 15. Progress update — exact-head backup/restore baseline passed; Work rotation integration gap corrected (PR #108)
+
+### Previous-head CI baseline
+- Run `46320670356` completed successfully on PR head `b74e0d14595852cc8e4a70b9c2b35aa7e237fbeb`.
+- Architecture, Web (including rendered PWA acceptance), Android (including Room/workflow/backup instrumentation), Android-produced populated backup, cross-platform encrypted backup restore and Integrated regression gates all passed.
+- Production geocoder verification was skipped by the workflow and is not counted as verified.
+- This is the baseline before the following Work-to-Log Book correction; it is not CI evidence for the new commits in this section.
+
+### CE-002 integration defect and correction
+- Production path traced: `DriverWorkflowService.replayCommittedEvents` → `WorkApplicationCoordinatorV1.publishCommittedEvent` → durable `consumeDriverEventOnce` receipt → `accrueMaintenanceForCompletedWorkDay` → `dispatchCommittedFeatureEvent` → Log Book projection refresh → Work outbox acknowledgement.
+- The Log Book integration's v2 event allowlist omitted `shift_rotate`, although Work v2 emits it and the coordinator routes every committed event through the same integration. This could accrue Maintenance successfully and then reject Log Book dispatch, leaving the durable Work outbox unacknowledged and Log Book projection stale.
+- Corrected `packages/features/logbook/runtime.ts`: v2 `shift_rotate` is now accepted only with its immutable `rotation` snapshot; legacy/v1 `shift_rotate` remains rejected. The existing integration identity/version and coordinator are unchanged.
+- Extended `tests/logbook-workflow-integration.test.ts` to accept valid v2 rotation and reject missing rotation context and v1 rotation.
+- Added `tests/work-shift-rotate-logbook-integration.test.ts` against the production `WorkApplicationCoordinatorV1` and registered `LOGBOOK_FEATURE_EXTENSION`. It proves the committed rotation accrues only the fully allocated daily distance, dispatches Log Book, and on simulated acknowledgement loss replays the durable receipt without repeating Maintenance accrual or Log Book projection refresh.
+- Updated the normative Central Engines data-flow contract to require complete v2 Work event coverage, rotation snapshot validation, Maintenance-before-Log-Book coordinator ordering, receipt-protected retry, and shared browser/Android integration.
+
+### Current verification status
+- Commits for the bounded implementation and contract update are present on the PR branch. The tests and Architecture/Web/Android/restore gates have **not yet run on this new head**.
+- CE-002 remains Incomplete until exact-head CI passes and the remaining Android/browser active-trip 04:00, native adapter re-entry, cross-store rollback and personal odometer-gap assertions are mapped to their production paths.
+- No new engine, event bus, registry, database or recovery layer was introduced.
