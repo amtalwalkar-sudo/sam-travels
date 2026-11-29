@@ -5,6 +5,7 @@ import { DexieDriverWorkflowRepository } from "../packages/storage-browser/src/d
 import { createDriverCommand } from "../packages/features/work-shift";
 import type { GpsFix } from "../packages/core/src/types";
 import { exportBrowserSnapshot, restoreBrowserSnapshot } from "../packages/storage-browser/src";
+import { registerBrowserBackupParticipants } from "../apps/web/src/register-browser-backup-participants";
 
 const at = "2026-11-06T10:00:00.000Z";
 const gps: GpsFix = {
@@ -16,12 +17,19 @@ const gps: GpsFix = {
 };
 
 describe("operational conflict evidence backup/restore", () => {
+  let unregister: (() => void) | undefined;
+
   beforeEach(async () => {
+    unregister = registerBrowserBackupParticipants();
     await browserDatabase.delete();
     await browserDatabase.open();
   });
 
-  afterEach(() => browserDatabase.close());
+  afterEach(() => {
+    unregister?.();
+    unregister = undefined;
+    browserDatabase.close();
+  });
 
   it("restores rejected-command evidence without changing the accepted event or state projection", async () => {
     const repository = new DexieDriverWorkflowRepository();
