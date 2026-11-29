@@ -298,3 +298,25 @@ The following exact test bodies are present in the current branch and have been 
 - Complete the Finance/Compliance source rule-to-code trace (renewal validity, overlap review and pre-business pooling) and verify screen consumers use the established application capabilities.
 - Execute the listed suites on the exact final head; test inventory is not evidence of passing execution.
 - CE-004 remains Incomplete. No calculation policy or formula change is proposed by this inventory.
+
+
+## 8. Progress update — CE-005/CE-006 backup registry and headless test audit (PR head `b76261f`)
+
+### Production wiring confirmed
+- Browser backup canonicalization maps Work state/intents/outbox and Log Book events to explicit canonical owners, preserves feature record ownership, omits non-portable local identity rows, and reconstructs Browser/Dexie tables on restore.
+- `apps/web/src/backup-runtime.ts` selects exactly one authoritative store at runtime: Room on Android, IndexedDB in browser. Both paths use the canonical interchange snapshot; restore authenticates/decrypts and validates before invoking the authoritative store's checkpointed restore.
+- Native interactive export and headless `DailyDropboxBackupWorker.makeSnapshot` both call `NativeSnapshotBuilder.build`. The builder calls `NativeBackupCoverage.exportBusinessRecords`; that export boundary calls `ensureAllFeatureParticipantsRegistered`, asserts Room schema coverage, exports each participant, and validates explicit owner tags.
+- Native validation also ensures all feature participants before checking owner tags, participant snapshot versions, duplicate rows, Work daily-distance source events, Trip Financial backup invariants and feature relationship validators.
+- The native Room restore path uses `NativeBackupRestoreCoordinator`; the Backup plugin calls startup recovery before export/restore and runs restore through the existing checkpoint/recovery coordinator.
+
+### Exact test limitation found
+- `NativeBackupCoverageTest` has a class-level `@Before ensureAllFeatureParticipants` that registers all eight feature participants before every test.
+- Consequently, `headlessSnapshotBoundaryRegistersEveryFeatureOwner` currently calls `ensureAllFeatureParticipantsRegistered()` explicitly and checks the resulting IDs, but it does **not** simulate a fresh process with empty process-local registries. The class-level setup pre-registers them, so this test cannot prove the regression scenario by itself.
+- `sharedSnapshotManifestIncludesLogBook` does prove that a built snapshot includes a Log Book owner row and canonical participant manifest after registrations are present; it is not fresh-process evidence either.
+- This does not invalidate the production fix: the production export boundary calls the registration helper before discovery/export. It means the test does not isolate that guarantee.
+
+### Bounded acceptance gap
+- Add a test seam that starts from empty dynamic participant registries (or isolates the registry in a fresh test process), invokes the same `NativeSnapshotBuilder.build` path used by WorkManager without MainActivity or a test `@Before` registration, then asserts every canonical owner tag and manifest entry.
+- Keep the production registration boundary unchanged unless the isolated test reveals a defect.
+- Continue the full native Room restore/checkpoint rollback and browser/Room semantic parity trace; live Dropbox OAuth and physical-device scheduling remain out-of-CI acceptance.
+- CE-005 and CE-006 remain Incomplete pending isolated headless proof and exact-head Android CI.
