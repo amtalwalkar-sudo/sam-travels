@@ -72,7 +72,7 @@ describe("authenticated invalid-reference encrypted restore", () => {
   it("rejects a validly encrypted dangling Driver→Vehicle reference before checkpoint or replacement", async () => {
     await browserDatabase.records.bulkPut(fixture.populatedGraph.records as never);
     const work = fixture.populatedGraph.work;
-    await browserDatabase.driverEvents.bulkPut(semanticWorkEventRecords(work.committedTransitions));
+    await browserDatabase.driverEvents.bulkPut(semanticWorkEventRecords(work.committedTransitions) as never);
     const financial = work.tripFinancial;
     const endRide = work.committedTransitions.find((item: any) => item.type === "end_ride")!;
     const tripCreate = work.committedTransitions.find((item: any) => item.type === "trip_create")!;
