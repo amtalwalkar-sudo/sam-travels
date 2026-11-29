@@ -35,6 +35,14 @@ No new engine or architecture layer is proposed by this pass. No implementation 
 - Restore checkpoint/journal records, timeline enrichment sidecars and Business Start Date allocation provenance rows are excluded from this calculation-input fence for documented reasons in the implementation.
 - This is an optimistic revision-drift fence, not a database-wide MVCC transaction. The existing contract/evidence must continue to describe that limitation accurately.
 
+**Additional composition and calculation-boundary evidence:**
+- `apps/web/src/main.tsx` is the composition root: it initializes the shared repository and owner services, creates `BusinessStartDateCostAllocationService`, then `FullCostBreakevenService`, then calls `createPerformanceCalculationServiceV1` with those canonical services and the same authoritative record repository.
+- `packages/application/src/performance-calculation-runtime.ts` wires existing adapters: Full-Cost for operating costs, Business Start Date allocation for fixed costs, Trip Financial plus historical backfills for revenue, and Admin settings for the driver target/manual pre-business costs. No duplicate formula engine is created.
+- `PerformanceFixedCostAllocationAdapterV1` consumes daily EMI/Compliance allocation rows verbatim and rejects incomplete, missing-period, overlap-review or pre-business-only sources through completeness reporting; it does not re-spread costs.
+- `PerformanceOperatingCostAdapterV1` projects Full-Cost daily fuel/Maintenance and dated expense rows while retaining source references. It does not re-count raw pump purchases or Maintenance actual expenses as operating consumption costs.
+- `PerformanceCalculationServiceV1.calculate` captures the shared repository revision vector before source preparation and after reads, checks per-source fingerprints and releases prepared snapshots in `finally`. `AuthoritativeRecordSnapshotBoundaryV1` compares exact canonical identity vectors rather than relying on the digest alone.
+- `apps/web/src/ui/PrimaryScreenComposition.tsx` receives calculation services as capabilities and exposes them through feature-owned screen controllers; it does not calculate costs in presentation code. `BusinessStartDateCostAllocationPanel` reads the owner report service directly.
+
 **Inspected regression evidence:**
 - `tests/performance-calculation-service.test.ts`: cross-source mutation during calculation is rejected; restore-control/timeline sidecar churn is ignored while a business-record revision remains fenced.
 - `tests/full-cost-breakeven-service.test.ts`: direct Full-Cost source projection and calculation integration, including authoritative daily Work distance, Maintenance reconciliation, expense provenance and completeness cases.
