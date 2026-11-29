@@ -170,7 +170,6 @@ internal object AdminEntryPathAuditTestSupport {
                 support.await(activity, "!!document.querySelector('.admin-replacement-shell')", 15000))
             support.set(activity, "Select person", adminPersonId)
             support.set(activity, "Active role", "admin")
-            support.set(activity, "Admin PIN", "4831")
             support.click(activity, "Activate role")
             assertTrue("Admin session is reactivated after WebView recreation",
                 support.await(activity, "document.querySelector('[role=status]')?.textContent.includes('Role activated')", 15000))
