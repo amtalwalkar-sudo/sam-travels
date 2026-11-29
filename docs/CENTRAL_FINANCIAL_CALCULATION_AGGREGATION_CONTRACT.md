@@ -165,9 +165,9 @@ A published aggregate must be traceable from its result back through each includ
 
 The application orchestration must:
 
-- establish one coherent as-of/period boundary for all participating public source queries;
+- establish one coherent as-of/period boundary for all participating public source queries; both direct Full-Cost Breakeven reads and Performance composition must fence the shared authoritative record repository before and after their complete source-read window;
 - use the existing snapshot/revision-vector fence and source identities; do not describe an optimistic revision-vector fence as a serializable database transaction or MVCC snapshot;
-- prevent a result from mixing incompatible source revisions or calculation versions without explicitly marking the snapshot inconsistent/incomplete; detect observed source drift and retry or expose a stale/partial result;
+- prevent a result from mixing incompatible source revisions or calculation versions without explicitly marking the snapshot inconsistent/incomplete; detect observed source drift and reject the mixed result before publishing it, then retry through the supported orchestration path or expose a truthful stale/partial state;
 - preserve effective-date semantics and the Asia/Kolkata operational calendar;
 - retain source IDs, revisions, correction heads, reversal links and canonical allocation references;
 - make the calculation reproducible from the same source snapshot and rule versions;
@@ -244,3 +244,8 @@ This phase does not authorize:
 This document is a future-phase technical contract only. Its presence in the repository does not mean the current wiring is correct, implementation has started, or any acceptance gate has passed.
 
 Before implementation begins, record the exact prerequisite PR/commit and its CI/owner disposition. During implementation, record each stage's changed paths, tests, unresolved gaps and exact commit SHA. Do not call the phase complete until every applicable acceptance item is evidenced and required CI is green.
+
+
+## 7A. Direct Full-Cost read consistency addendum
+
+The Full-Cost Breakeven screen invokes `FullCostBreakevenService.calculate()` directly, outside Performance orchestration. Therefore a snapshot fence located only in Performance is insufficient. The shared `AuthoritativeRecordSnapshotBoundaryV1` is used by both paths. Full-Cost captures the authoritative record revision vector before its source queries and again before returning the source projection; any change rejects the result. This remains an optimistic drift fence, not serializable isolation. The regression test in `tests/full-cost-breakeven-service.test.ts` simulates a concurrent source revision and verifies fail-closed behaviour.
