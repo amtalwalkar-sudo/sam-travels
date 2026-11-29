@@ -262,7 +262,7 @@ describe("HistoricalCorrectionService", () => {
     const adminInput = {
       correctionId: "expense-admin-correction", targetRecordId: expense.id,
       expectedTargetRevision: expense.revision, expectedChainRevision: 1,
-      fieldPath: "amountPaise", afterValue: 9700, reason: "Admin receipt",
+      fieldPath: "amountPaise", afterValue: 9700, reason: "Admin verified receipt",
       businessEffectiveDate: expense.data.expenseDate,
     } as const;
     const second = await admin.submit(adminInput);
