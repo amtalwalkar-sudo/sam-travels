@@ -278,6 +278,14 @@ object DriverWorkflowStore {
                 .put("committedAt", now)
                 .put("revision", revision)
                 .put("createdBy", author)
+            if (command.optInt("workflowVersion", 1) == 2 &&
+                eventType in setOf("shift_end", "shift_rotate")) {
+                val shiftContext = current.optJSONObject("shiftContext") ?: error("work_shift_context_missing")
+                val vehicleId = shiftContext.getString("vehicleId")
+                val operationalDate = operationalDateAt(current.getString("shiftStartedAt"))
+                val projectionId = "work:daily-business-km:" + java.net.URLEncoder.encode(vehicleId, "UTF-8") + ":" + operationalDate
+                eventRecord.put("workDailyBusinessKilometresProjectionId", projectionId)
+            }
             DriverWorkflowContract.validateNewlyCommittedEvent(eventRecord)
             intent.put("status", "recorded").put("updatedAt", now).remove("reason")
 
