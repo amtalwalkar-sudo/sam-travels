@@ -85,6 +85,7 @@ object DriverWorkflowStore {
 
     fun queue(db: LocalDatabase, command: JSONObject, createdAt: Instant = Instant.now()): JSONObject {
         var result: JSONObject? = null
+        var rejection: String? = null
         db.runInTransaction {
             val eventId = command.optString("eventId")
             val commandId = command.optString("commandId")
@@ -105,30 +106,36 @@ object DriverWorkflowStore {
 
             val key = "driver-intent:$eventId"
             val oldRow = db.records().get(key)
-            if (oldRow != null) {
-                val old = JSONObject(oldRow.json)
-                DriverWorkflowContract.validateIntent(old)
-                val previousCommand = old.optJSONObject("command")
-                require(previousCommand != null && sameCommand(previousCommand, command)) {
-                    "duplicate_event_id_conflict"
-                }
-                result = old
-                return@runInTransaction
+            val storedIntents = db.records().list().filter { it.id.startsWith("driver-intent:") }.map { stored ->
+                val item = JSONObject(stored.json)
+                DriverWorkflowContract.validateIntent(item)
+                OperationalTruthPolicy.KnownCommand(
+                    item.getJSONObject("command"), item.optString("status"), item.optString("reason").takeIf { it.isNotBlank() },
+                )
             }
-
-            val identityConflict = db.records().list()
-                .filter { it.id.startsWith("driver-intent:") }
-                .any { stored ->
-                    val existingIntent = JSONObject(stored.json)
-                    DriverWorkflowContract.validateIntent(existingIntent)
-                    val existingCommand = existingIntent.getJSONObject("command")
-                    existingCommand.optString("eventId") != eventId &&
-                        (existingCommand.optString("commandId") == commandId ||
-                            existingCommand.optString("idempotencyKey") == idempotencyKey)
-                }
-            require(!identityConflict) { "duplicate_command_identity_conflict" }
-
             val current = snapshot(db)
+            val decision = OperationalTruthPolicy.classify(
+                command, storedIntents, current.optInt("revision"), current.optString("state"),
+            )
+            when (decision) {
+                "idempotent_replay" -> {
+                    result = oldRow?.let { JSONObject(it.json) } ?: error("duplicate_event_identity_missing")
+                    return@runInTransaction
+                }
+                "identity_conflict", "stale_revision", "competing_revision_conflict" -> {
+                    rejection = when (decision) {
+                        "identity_conflict" -> if (oldRow != null) "duplicate_event_id_conflict" else "duplicate_command_identity_conflict"
+                        "stale_revision" -> "stale_revision"
+                        else -> "competing_transition_pending"
+                    }
+                    OperationalConflictStore.append(
+                        db, decision, command, current, storedIntents, createdAt.toString(),
+                    )
+                    return@runInTransaction
+                }
+                "accept" -> Unit
+                else -> error("operational_command_decision_invalid")
+            }
             if(command.optString("eventType") in setOf("shift_end","shift_rotate")) DriverCancellationFeeStore.requireNoPendingObligation(db)
             WorkDailyBusinessKilometreStore.validateTransition(current,command)
             require(
@@ -138,21 +145,6 @@ object DriverWorkflowStore {
             require(
                 DriverTransitionPolicy.target(current.optString("state"), command.optString("eventType")) != null,
             ) { "invalid_transition" }
-
-            val competing = db.records().list().any { row ->
-                if (!row.id.startsWith("driver-intent:")) {
-                    false
-                } else {
-                    runCatching {
-                        val item = JSONObject(row.json)
-                        val revision = item.optJSONObject("command")?.optInt("expectedRevision", -1)
-                        (item.optString("status") == "pending_location" ||
-                            (item.optString("status") == "needs_attention" && item.optString("reason") != "gps_recovery_window_expired")) &&
-                            revision == current.optInt("revision")
-                    }.getOrDefault(false)
-                }
-            }
-            require(!competing) { "competing_transition_pending" }
 
             val now = createdAt.toString()
             val intent = JSONObject()
@@ -164,6 +156,7 @@ object DriverWorkflowStore {
             save(db, key, intent, now)
             result = intent
         }
+        rejection?.let { error(it) }
         return result ?: error("intent_enqueue_failed")
     }
 
@@ -295,6 +288,14 @@ object DriverWorkflowStore {
                 .put("committedAt", now)
                 .put("revision", revision)
                 .put("createdBy", author)
+            if (command.optInt("workflowVersion", 1) == 2 &&
+                eventType in setOf("shift_end", "shift_rotate")) {
+                val shiftContext = current.optJSONObject("shiftContext") ?: error("work_shift_context_missing")
+                val vehicleId = shiftContext.getString("vehicleId")
+                val operationalDate = operationalDateAt(current.getString("shiftStartedAt"))
+                val projectionId = "work:daily-business-km:" + java.net.URLEncoder.encode(vehicleId, "UTF-8") + ":" + operationalDate
+                eventRecord.put("workDailyBusinessKilometresProjectionId", projectionId)
+            }
             DriverWorkflowContract.validateNewlyCommittedEvent(eventRecord)
             intent.put("status", "recorded").put("updatedAt", now).remove("reason")
 

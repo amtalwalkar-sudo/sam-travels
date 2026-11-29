@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "contract": "operational-truth",
+  "tripTransitions": [
+    {"id":"create-trip-from-shift","from":"shift_active","event":"trip_create","expected":"going_to_pickup"},
+    {"id":"start-created-ride","from":"going_to_pickup","event":"start_ride","expected":"trip_active"},
+    {"id":"complete-ride","from":"trip_active","event":"end_ride","expected":"shift_active"},
+    {"id":"cancel-before-ride-start","from":"going_to_pickup","event":"cancel_ride","expected":"shift_active"},
+    {"id":"legacy-start-from-shift","from":"shift_active","event":"trip_start","expected":"trip_active"},
+    {"id":"legacy-start-from-approach","from":"approach_active","event":"trip_start","expected":"trip_active"},
+    {"id":"legacy-end-ride","from":"trip_active","event":"trip_end","expected":"shift_active"},
+    {"id":"legacy-cancel-active-ride","from":"trip_active","event":"ride_cancel","expected":"shift_active"},
+    {"id":"legacy-cancel-approach","from":"approach_active","event":"ride_cancel","expected":"shift_active"},
+    {"id":"reject-create-without-shift","from":"idle","event":"trip_create","expected":null},
+    {"id":"reject-start-without-created-trip","from":"shift_active","event":"start_ride","expected":null},
+    {"id":"reject-end-without-active-ride","from":"going_to_pickup","event":"end_ride","expected":null},
+    {"id":"reject-shift-end-during-pickup","from":"going_to_pickup","event":"shift_end","expected":null},
+    {"id":"reject-shift-end-during-ride","from":"trip_active","event":"shift_end","expected":null},
+    {"id":"reject-rotation-during-ride","from":"trip_active","event":"shift_rotate","expected":null}
+  ],
+  "syncConflictCases": [
+    {"id":"same-event-same-payload","existingIdentity":"event","samePayload":true,"expected":"idempotent_replay"},
+    {"id":"same-event-different-payload","existingIdentity":"event","samePayload":false,"expected":"identity_conflict"},
+    {"id":"reused-command-id","existingIdentity":"command","samePayload":false,"expected":"identity_conflict"},
+    {"id":"reused-idempotency-key","existingIdentity":"idempotency","samePayload":false,"expected":"identity_conflict"},
+    {"id":"stale-expected-revision","expectedRevision":4,"currentRevision":5,"expected":"stale_revision"},
+    {"id":"future-expected-revision","expectedRevision":6,"currentRevision":5,"expected":"stale_revision"},
+    {"id":"two-distinct-commands-same-base","expectedRevision":5,"currentRevision":5,"competingCommands":2,"expected":"competing_revision_conflict"},
+    {"id":"next-command-current-base","expectedRevision":5,"currentRevision":5,"competingCommands":1,"expected":"accept"}
+  ],
+  "policy": {
+    "lastWriteWins": false,
+    "duplicateDelivery": "at_least_once",
+    "consumerDeduplicationKey": "eventId",
+    "unresolvedConflictProjection": "needs_attention",
+    "financialConsumersRequire": "resolved_and_source_reconciled"
+  }
+}

@@ -5,7 +5,7 @@ import type { DriverWorkflowService } from "../packages/application/src/driver-w
 function coordinator() {
   return new WorkApplicationCoordinatorV1({
     runtime: {} as never,
-    records: { list: async () => [] },
+    records: { list: async () => [], get: async () => undefined, compareAndSet: async () => true },
     maintenance: { accrueDailyBusinessKilometres: async () => ({} as never) },
     source: "web",
   });

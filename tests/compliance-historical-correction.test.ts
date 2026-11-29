@@ -43,7 +43,7 @@ function setup() {
   repository.put(original);
   const service = createComplianceHistoricalCorrectionService(repository, {
     async currentActor() {
-      return { role: "admin" as const, actorId: "admin-1", adminPinVerifiedAt: timestamp };
+      return { role: "admin" as const, actorId: "admin-1" };
     },
   }, "web", () => timestamp);
   return { repository, service, original };

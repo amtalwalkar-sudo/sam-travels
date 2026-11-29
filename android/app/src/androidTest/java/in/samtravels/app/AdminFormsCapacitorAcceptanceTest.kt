@@ -34,13 +34,13 @@ class AdminFormsCapacitorAcceptanceTest {
             assertTrue("Drive loads", await(activity, "!!document.querySelector('.driver-card')", 30000))
             eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Admin')n.click()})")
             assertTrue("Admin loads", await(activity, "!!document.querySelector('.admin-replacement-shell')", 15000))
-            check(javascriptValue(activity, """(()=>{const set=(labelText,value)=>{const l=[...document.querySelectorAll('label')].find(n=>n.textContent.includes(labelText));const i=l?.querySelector('input');if(!i)return false;Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,value);i.dispatchEvent(new Event('input',{bubbles:true}));return true};const l=[...document.querySelectorAll('label')].find(n=>n.textContent.includes('Admin role'));const i=l?.querySelector('input[type=checkbox]');if(!i)return false;i.click();return set('Person name','$marker Admin')&&set('Set initial Admin PIN','4831')})()""")=="true") { "Admin enrollment fields unavailable" }
+            check(javascriptValue(activity, """(()=>{const set=(labelText,value)=>{const l=[...document.querySelectorAll('label')].find(n=>n.textContent.includes(labelText));const i=l?.querySelector('input');if(!i)return false;Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,value);i.dispatchEvent(new Event('input',{bubbles:true}));return true};const l=[...document.querySelectorAll('label')].find(n=>n.textContent.includes('Admin role'));const i=l?.querySelector('input[type=checkbox]');if(!i)return false;i.click();return set('Person name','$marker Admin')})()""")=="true") { "Admin enrollment fields unavailable" }
             eval(activity, "document.querySelector('form button')?.click()")
             assertTrue("Admin enrollment", await(activity, "document.querySelector('[role=status]')?.textContent.includes('Person enrolled')", 15000))
-            assertTrue("Admin activation controls", await(activity, "(()=>{const l=[...document.querySelectorAll('label')].find(n=>n.textContent.includes('Select person'));return !!l?.querySelector('select')&&[...l.querySelectorAll('option')].some(o=>o.textContent.trim()==='$marker Admin')})()", 15000))
+            assertTrue("Activation controls", await(activity, "(()=>{const l=[...document.querySelectorAll('label')].find(n=>n.textContent.includes('Select person'));return !!l?.querySelector('select')&&[...l.querySelectorAll('option')].some(o=>o.textContent.trim()==='$marker Admin')})()", 15000))
             check(javascriptValue(activity, """(()=>{const find=t=>[...document.querySelectorAll('label')].find(n=>n.textContent.includes(t));const p=find('Select person')?.querySelector('select');const r=find('Active role')?.querySelector('select');if(!p||!r)return false;const set=(s,v)=>{Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,v);s.dispatchEvent(new Event('input',{bubbles:true}));s.dispatchEvent(new Event('change',{bubbles:true}))};const o=[...p.options].find(o=>o.textContent.trim()==='$marker Admin');if(!o)return false;set(p,o.value);set(r,'admin');return true})()""")=="true") { "Admin activation selectors unavailable" }
-            assertTrue("Admin PIN appears", await(activity, "[...document.querySelectorAll('label')].some(n=>n.textContent.trim()==='Admin PIN')", 5000))
-            check(javascriptValue(activity, """(()=>{const l=[...document.querySelectorAll('label')].find(n=>n.textContent.trim()==='Admin PIN');const i=l?.querySelector('input');if(!i)return false;Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,'4831');i.dispatchEvent(new Event('input',{bubbles:true}));l.closest('form')?.querySelector('button')?.click();return true})()""")=="true") { "Admin PIN input unavailable" }
+            assertTrue("Admin selections", await(activity, """(()=>{const f=[...document.querySelectorAll('form.admin-capability-form')].find(n=>[...n.querySelectorAll('select')].some(s=>s.closest('label')?.textContent.includes('Active role')));const s=f?.querySelectorAll('select');return s?.[0]?.selectedOptions[0]?.textContent.trim()==='$marker Admin'&&s?.[1]?.value==='admin'&&!f.querySelector('button').disabled})()""", 10000))
+            eval(activity, """(()=>{const f=[...document.querySelectorAll('form.admin-capability-form')].find(n=>[...n.querySelectorAll('select')].some(s=>s.closest('label')?.textContent.includes('Active role')));f?.requestSubmit()})()""")
             assertTrue("Admin activation", await(activity, "document.querySelector('[role=status]')?.textContent.includes('Role activated')", 15000))
             val sections = listOf("business-setup" to "Business start date", "vehicle" to "Add vehicle",
                 "driver" to "Add driver", "compliance" to "Configure exactly one active Vehicle before recording compliance.",
@@ -75,7 +75,7 @@ class AdminFormsCapacitorAcceptanceTest {
             click(activity, "Create vehicle")
             assertTrue("Vehicle saved", await(activity, "document.body.innerText.includes('$registration')", 15000))
             val vehicleRecordId = "feature:vehicle:" + registration
-            assertTrue("Vehicle Room identity", db.records().get(vehicleRecordId) != null)
+            assertTrue("Vehicle persisted", db.records().get(vehicleRecordId) != null)
             assertRoomOperationReceiptExists(db, vehicleRecordId)
             eval(activity, "document.getElementById('admin-section-trigger-driver')?.click()")
             click(activity, "Add driver")
@@ -99,19 +99,19 @@ class AdminFormsCapacitorAcceptanceTest {
             val driverRecordId = configuredDriverRows.single().id
             assertRoomOperationReceiptExists(db, driverRecordId)
             click(activity, "Configure for Work")
-            assertTrue("Admin configures Work Driver",
+            assertTrue("Work configured",
                 await(activity, "document.body.innerText.includes('$marker Driver is configured with $registration for Work.')", 15000))
             val configuredDriverData = org.json.JSONObject(configuredDriverRows.single().json).getJSONObject("data")
             val selectedWorkDriver = db.records().get("work:selected-driver")
-            assertNotNull("Admin writes the authoritative Work selection record", selectedWorkDriver)
+            assertNotNull("Selection exists", selectedWorkDriver)
             val selectedWorkDriverData = org.json.JSONObject(selectedWorkDriver!!.json).getJSONObject("data")
-            assertEquals("Work selection references the sole active Driver",
+            assertEquals("Selection matches",
                 configuredDriverData.getString("driverId"), selectedWorkDriverData.getString("driverId"))
             val assignmentHistory = db.records().get("feature:driver-records:assignment:" + configuredDriverData.getString("driverId"))
-            assertNotNull("Admin creates the current Driver–Vehicle assignment", assignmentHistory)
+            assertNotNull("Assignment exists", assignmentHistory)
             val assignment = org.json.JSONObject(assignmentHistory!!.json).getJSONObject("data").getJSONArray("assignments").getJSONObject(0)
-            assertEquals("Active Vehicle assigned", vehicleRecordId, assignment.getString("vehicleId"))
-            assertFalse("Current assignment remains open", assignment.has("unassignedAt"))
+            assertEquals("Vehicle assigned", vehicleRecordId, assignment.getString("vehicleId"))
+            assertFalse("Assignment open", assignment.has("unassignedAt"))
             val fuelRecovery = AdminEntryPathAuditTestSupport.assertFuelDraftAndPostCommitRecovery(
                 activity, this, db, vehicleRecordId, marker + " Admin",
             )
@@ -121,9 +121,9 @@ class AdminFormsCapacitorAcceptanceTest {
                 activity, this, db, vehicleRecordId,
             )
             eval(activity, "document.getElementById('admin-section-trigger-compliance')?.click()")
-            assertTrue("Compliance uses configured Vehicle", await(activity,
+            assertTrue("Compliance vehicle", await(activity,
                 "document.querySelector('#admin-section-panel-compliance .admin-operating-vehicle-context')?.textContent.includes('$registration')", 10000))
-            assertTrue("No routine Compliance Vehicle selector", await(activity,
+            assertTrue("No vehicle selector", await(activity,
                 "!document.querySelector('#admin-section-panel-compliance .admin-operating-vehicle-context select')", 10000))
             click(activity, "Add compliance / renewal")
             set(activity, "Compliance type / name", marker + " Insurance")
@@ -137,15 +137,15 @@ class AdminFormsCapacitorAcceptanceTest {
                 val data = org.json.JSONObject(row.json).optJSONObject("data") ?: return@singleOrNull false
                 row.id.startsWith("feature:compliance:") && data.optString("complianceName") == marker + " Insurance"
             }
-            assertNotNull("Compliance record persisted after form submit", savedCompliance)
+            assertNotNull("Compliance saved", savedCompliance)
             val savedComplianceData = org.json.JSONObject(savedCompliance!!.json).getJSONObject("data")
-            assertEquals("Compliance persists the configured operating Vehicle", vehicleRecordId,
+            assertEquals("Compliance vehicle link", vehicleRecordId,
                 savedComplianceData.getString("vehicleId"))
             assertRoomOperationReceiptExists(db, savedCompliance!!.id)
-            assertTrue("Traffic challan form fields render", await(activity,
+            assertTrue("Challan form", await(activity,
                 "document.body.innerText.includes('Challan amount (₹)')&&document.body.innerText.includes('Save expense')", 15000))
             eval(activity, "document.getElementById('admin-section-trigger-finance')?.click()")
-            assertTrue("Finance uses configured operating vehicle", await(activity,
+            assertTrue("Finance vehicle", await(activity,
                 "document.querySelector('#admin-section-panel-finance .admin-vehicle-context')?.textContent.includes('$registration') && !document.querySelector('#admin-section-panel-finance #admin-vehicle')", 10000))
             click(activity, "Add loan")
             set(activity, "Loan name", marker + " Loan")
@@ -162,17 +162,17 @@ class AdminFormsCapacitorAcceptanceTest {
                 row.id.startsWith("feature:finance:loan:") &&
                     data.optJSONObject("details")?.optString("loanName") == marker + " Loan"
             }
-            assertNotNull("Loan details record persists in Room", loanRecord)
+            assertNotNull("Loan persisted", loanRecord)
             assertRoomOperationReceiptExists(db, loanRecord!!.id)
-            assertTrue("Loan actions render", await(activity,
+            assertTrue("Loan actions", await(activity,
                 "document.body.innerText.includes('Record payment')&&document.body.innerText.includes('Prepay principal')&&document.body.innerText.includes('Settle & close')", 15000))
             set(activity, "Fee date", "2026-11-15")
             set(activity, "Vehicle", vehicleRecordId)
             set(activity, "Fee amount (₹)", "120")
             set(activity, "Trip / settlement reference", "FEE-" + marker)
             set(activity, "Note", marker + " platform fee")
-            assertTrue("Platform fee inputs valid: " + javascriptValue(activity, "(()=>{const s=[...document.querySelectorAll('.admin-capability-panel')].find(n=>n.querySelector('h3')?.textContent==='Platform Fees');const f=s?.querySelector('form');return [...(f?.querySelectorAll(':invalid')??[])].map(e=>e.closest('label')?.textContent||e.name||e.type).join(',')})()"), await(activity, "[...document.querySelectorAll('.admin-capability-panel')].find(n=>n.querySelector('h3')?.textContent==='Platform Fees')?.querySelector('form')?.checkValidity()", 10000))
-            assertTrue("Platform Fee submit enabled", await(activity, "[...document.querySelectorAll('.admin-capability-panel')].find(n=>n.querySelector('h3')?.textContent==='Platform Fees')?.querySelector('button[type=submit]')?.disabled===false", 15000))
+            assertTrue("Fee inputs: " + javascriptValue(activity, "(()=>{const s=[...document.querySelectorAll('.admin-capability-panel')].find(n=>n.querySelector('h3')?.textContent==='Platform Fees');const f=s?.querySelector('form');return [...(f?.querySelectorAll(':invalid')??[])].map(e=>e.closest('label')?.textContent||e.name||e.type).join(',')})()"), await(activity, "[...document.querySelectorAll('.admin-capability-panel')].find(n=>n.querySelector('h3')?.textContent==='Platform Fees')?.querySelector('form')?.checkValidity()", 10000))
+            assertTrue("Fee enabled", await(activity, "[...document.querySelectorAll('.admin-capability-panel')].find(n=>n.querySelector('h3')?.textContent==='Platform Fees')?.querySelector('button[type=submit]')?.disabled===false", 15000))
             val adminFeeRecovery = AdminEntryPathAuditTestSupport.assertPlatformFeePostCommitRecovery(
                 activity, this, db, marker, marker + " Admin",
             )
@@ -196,7 +196,7 @@ class AdminFormsCapacitorAcceptanceTest {
             set(activity, "Item 1", "Oil and filter")
             set(activity, "Amount (₹)", "1200")
             click(activity, "Save maintenance record")
-            assertTrue("Maintenance visit saved", await(activity, "document.body.innerText.includes('Service visit saved')", 15000))
+            assertTrue("Visit saved", await(activity, "document.body.innerText.includes('Service visit saved')", 15000))
             eval(activity, """(()=>{const s=document.querySelectorAll('#admin-section-panel-maintenance .admin-vehicle-context select')[0];if(!s)return false;Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,'expense');s.dispatchEvent(new Event('change',{bubbles:true}));return true})()""")
             click(activity, "Start general expense")
             set(activity, "Expense name", marker + " tyre repair")
@@ -206,11 +206,11 @@ class AdminFormsCapacitorAcceptanceTest {
             set(activity, "Amount (₹)", "4000")
             set(activity, "Description", marker + " tyre receipt")
             click(activity, "Save maintenance record")
-            assertTrue("Maintenance expense saved", await(activity, "document.body.innerText.includes('Maintenance expense saved')", 15000))
+            assertTrue("Expense saved", await(activity, "document.body.innerText.includes('Maintenance expense saved')", 15000))
             click(activity, "Change per-kilometre rate")
             set(activity, "New rate (₹ per km)", "2.50")
             click(activity, "Save rate")
-            assertTrue("Maintenance rate saved", await(activity, "document.body.innerText.includes('Per-kilometre rate saved with effective-date history')", 15000))
+            assertTrue("Rate saved", await(activity, "document.body.innerText.includes('Per-kilometre rate saved with effective-date history')", 15000))
             Stage3AndroidUiBackupAcceptance.assertPerformanceAndRestore(
                 db, vehicleRecordId, fuelRecordId, listOf(fuelRecordId, closingFuelRecordId), adminFeeRecordId,
                 evaluate = { script -> eval(activity, script) },
@@ -225,26 +225,29 @@ class AdminFormsCapacitorAcceptanceTest {
                 .addMigrations(LocalDatabase.MIGRATION_1_2, LocalDatabase.MIGRATION_2_3)
                 .enableMultiInstanceInvalidation().allowMainThreadQueries().build()
             val businessSettings = db.records().get("feature:business-settings:business")
-            assertNotNull("Business date survives Room reopen", businessSettings)
-            assertEquals("Business date value survives reopen", "2024-01-01",
+            assertNotNull("Business date restored", businessSettings)
+            assertEquals("Business date matches", "2024-01-01",
                 org.json.JSONObject(businessSettings!!.json).getJSONObject("data").getString("businessStartDate"))
             val records = db.records().list().joinToString("\n") { it.json }
             listOf(registration, marker + " Driver", marker + " Insurance",
                 marker + " Loan", "FEE-" + marker, "PARK-" + marker, marker + " service visit")
                 .forEach { assertTrue("Room persists " + it, records.contains(it)) }
+            activity = TripFinancialCorrectionAcceptanceSupport.assertTripFinancialCorrection(
+                activity, this, db, configuredDriverData.getString("driverId"), vehicleRecordId, assignmentHistory.id,
+                marker + " Admin", verifyBackupRestore = true,
+            )
             val backup = NativeBackupCoverage.exportBusinessRecords(db) { false }
             NativeBackupCoverage.validateBusinessRecords(backup)
             val submittedIds = db.records().list().filter { it.json.contains(marker) || it.json.contains(registration) }.map { it.id }
             NativeBackupCoverage.replaceBusinessRecords(db, JSONArray())
-            submittedIds.forEach { id -> assertTrue("Backup replacement clears " + id, db.records().get(id) == null) }
+            submittedIds.forEach { id -> assertTrue("Clears " + id, db.records().get(id) == null) }
             NativeBackupCoverage.replaceBusinessRecords(db, backup)
             val restoredJson = db.records().list().joinToString("\\n") { it.json }
             listOf(marker + " Driver", marker + " Insurance", marker + " Loan",
                 "FEE-" + marker, "PARK-" + marker, marker + " service visit")
-                .forEach { assertTrue("Room backup restores " + it, restoredJson.contains(it)) }
+                .forEach { assertTrue("Restores " + it, restoredJson.contains(it)) }
         } finally {
             db.records().list().filter { it.json.contains(marker) }.forEach { db.records().remove(it.id) }
-            runCatching { SecureCredentialVault(app).remove("sam-travels-admin-pin-v1") }
             NativeStartupRecovery.invalidate(db)
             instrumentation.runOnMainSync { activity.finish() }
             db.close()
@@ -258,7 +261,7 @@ class AdminFormsCapacitorAcceptanceTest {
         )
     internal fun click(activity: MainActivity, label: String, index: Int = 0) {
         val name = label.replace("'", "\\'")
-        assertTrue("Admin action loads: " + label, await(activity,
+        assertTrue("Loads: " + label, await(activity,
             "[...document.querySelectorAll('button')].some(n=>n.textContent.trim()==='$name'&&!n.disabled)", 15000))
         val js = """(()=>{const a=[...document.querySelectorAll('button')].filter(n=>n.textContent.trim()==='$name');if(!a[$index])return false;a[$index].click();return true})()"""
         check(javascriptValue(activity, js) == "true") { "Missing Admin action: " + label }
@@ -270,7 +273,9 @@ class AdminFormsCapacitorAcceptanceTest {
             "'" + label.replace("\\", "\\\\").replace("'", "\\'") + "'"
         }
         val js = """(()=>{const labels=[$jsLabels];const norm=s=>(s||'').replace(/\\s+/g,' ').trim().toLocaleLowerCase();const b=[...document.querySelectorAll('button')].find(n=>!n.disabled&&labels.some(label=>norm(n.innerText||n.textContent).includes(norm(label))));if(!b)return false;b.click();return true})()"""
-        val clicked = javascriptValue(activity, js) == "true"
+        val readyJs = js.replace("if(!b)return false;b.click();return true", "return !!b")
+        val ready = await(activity, readyJs, 45000)
+        val clicked = ready && javascriptValue(activity, js) == "true"
         if (!clicked) {
             val diagnostic = javascriptValue(activity,
                 """JSON.stringify([...document.querySelectorAll('button')].map(n=>({text:(n.innerText||n.textContent||'').trim(),disabled:n.disabled,aria:n.getAttribute('aria-label')})))""")

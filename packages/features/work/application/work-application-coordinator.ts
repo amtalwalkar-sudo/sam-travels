@@ -8,21 +8,20 @@ import {
   type DriverWorkflowRepository,
   type EventLocationProvider,
 } from "../../../application/src/driver-workflow-service";
-import { accrueMaintenanceForCompletedWorkDay, dispatchCommittedFeatureEvent } from "../../../application/src";
+import { accrueMaintenanceForCompletedWorkDay, consumeDriverEventOnce, dispatchCommittedFeatureEvent } from "../../../application/src";
 import { LOGBOOK_WORK_EVENT_INTEGRATION, rebuildTripHistoryProjection } from "../../logbook";
 
 /** Dependencies for Work's durable cross-feature event and recovery orchestration. */
 export type WorkApplicationCoordinatorDependenciesV1 = Readonly<{
   runtime: RuntimeRegistry;
-  records: Pick<AtomicRecordRepository, "list">;
+  records: Pick<AtomicRecordRepository, "get" | "compareAndSet" | "list">;
   maintenance: Pick<MaintenanceService, "accrueDailyBusinessKilometres">;
   source: FeatureRecordSource;
 }>;
 
 /**
  * Work application boundary: owns committed-event delivery, Maintenance
- * accrual, Log Book projection refresh, and startup outbox recovery. UI hooks
- * subscribe to the workflow but do not coordinate feature side effects.
+ * accrual, Log Book projection refresh, and startup outbox recovery.
  */
 export class WorkApplicationCoordinatorV1 {
   constructor(private readonly dependencies: WorkApplicationCoordinatorDependenciesV1) {}
@@ -54,19 +53,27 @@ export class WorkApplicationCoordinatorV1 {
   }
 
   private async publishCommittedEvent(event: DriverEvent, repository: DriverWorkflowRepository): Promise<void> {
-    await accrueMaintenanceForCompletedWorkDay({
-      event,
+    await consumeDriverEventOnce({
       records: this.dependencies.records,
-      maintenance: this.dependencies.maintenance,
-      source: this.dependencies.source,
-    });
-    await dispatchCommittedFeatureEvent(
-      this.dependencies.runtime,
-      LOGBOOK_WORK_EVENT_INTEGRATION,
+      integrationId: LOGBOOK_WORK_EVENT_INTEGRATION.id,
+      consumerFeatureId: LOGBOOK_WORK_EVENT_INTEGRATION.consumerFeatureId,
       event,
-      async () => {
-        rebuildTripHistoryProjection(await repository.listEvents());
+      consume: async () => {
+        await accrueMaintenanceForCompletedWorkDay({
+          event,
+          records: this.dependencies.records,
+          maintenance: this.dependencies.maintenance,
+          source: this.dependencies.source,
+        });
+        await dispatchCommittedFeatureEvent(
+          this.dependencies.runtime,
+          LOGBOOK_WORK_EVENT_INTEGRATION,
+          event,
+          async () => {
+            rebuildTripHistoryProjection(await repository.listEvents());
+          },
+        );
       },
-    );
+    });
   }
 }

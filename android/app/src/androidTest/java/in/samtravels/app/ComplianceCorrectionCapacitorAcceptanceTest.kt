@@ -104,7 +104,7 @@ class ComplianceCorrectionCapacitorAcceptanceTest {
         (() => { const label = Array.from(document.querySelectorAll('label')).find(node => node.textContent.includes('Admin role')); const input = label?.querySelector('input[type=checkbox]'); if (!input) return false; input.click(); return true; })()
       """))
       assertTrue("Enroll admin fields", readMaintenanceWebViewText(page, """
-        (() => { const set = (name, value) => { const label = Array.from(document.querySelectorAll('label')).find(node => node.textContent.includes(name)); const input = label?.querySelector('input'); if (!input) return false; const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; setter.call(input, value); input.dispatchEvent(new Event('input', { bubbles: true })); return true; }; return set('Person name', 'Compliance Acceptance Admin') && set('Set initial Admin PIN', '4831'); })()
+        (() => { const set = (name, value) => { const label = Array.from(document.querySelectorAll('label')).find(node => node.textContent.includes(name)); const input = label?.querySelector('input'); if (!input) return false; const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; setter.call(input, value); input.dispatchEvent(new Event('input', { bubbles: true })); return true; }; return set('Person name', 'Compliance Acceptance Admin'); })()
       """))
       readMaintenanceWebViewText(page, "Array.from(document.querySelectorAll('form button')).find(node => node.textContent.includes('Enroll person'))?.click()")
       assertTrue("Admin enrolled", awaitMaintenanceJavascript(page, "document.querySelector('[role=status]')?.textContent.includes('Person enrolled')", 15_000))
@@ -113,11 +113,7 @@ class ComplianceCorrectionCapacitorAcceptanceTest {
       assertTrue("Admin activation selection", readMaintenanceWebViewText(page, """
         (() => { const label = Array.from(document.querySelectorAll('label')).find(node => node.textContent.includes('Select person')); const select = label?.querySelector('select'); if (!select) return false; const option = Array.from(select.options).find(item => item.textContent.trim() === 'Compliance Acceptance Admin'); if (!option) return false; select.value = option.value; select.dispatchEvent(new Event('input', { bubbles: true })); select.dispatchEvent(new Event('change', { bubbles: true })); const roleLabel = Array.from(document.querySelectorAll('label')).find(node => node.textContent.includes('Active role')); const role = roleLabel?.querySelector('select'); if (!role) return false; role.value = 'admin'; role.dispatchEvent(new Event('change', { bubbles: true })); return true; })()
       """))
-      assertTrue("Admin PIN field", awaitMaintenanceJavascript(page,
-        "Array.from(document.querySelectorAll('label')).some(node => node.textContent.trim() === 'Admin PIN')", 5_000))
-      assertTrue("Activate admin", readMaintenanceWebViewText(page, """
-        (() => { const label = Array.from(document.querySelectorAll('label')).find(node => node.textContent.trim() === 'Admin PIN'); const input = label?.querySelector('input'); if (!input) return false; const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; setter.call(input, '4831'); input.dispatchEvent(new Event('input', { bubbles: true })); label.closest('form')?.querySelector('button')?.click(); return true; })()
-      """))
+      assertTrue("Activate admin", readMaintenanceWebViewText(page, "(() => { const button = Array.from(document.querySelectorAll('form button')).find(node => node.textContent.includes('Activate role')); if (!button) return false; button.click(); return true; })()"))
       assertTrue("Admin active", awaitMaintenanceJavascript(page, "document.querySelector('[role=status]')?.textContent.includes('Role activated')", 15_000))
       readMaintenanceWebViewText(page, "document.getElementById('admin-section-trigger-compliance')?.click()")
       assertTrue("Compliance overview", awaitMaintenanceJavascript(page, "document.querySelector('.compliance-fleet-overview') !== null", 15_000))
@@ -135,8 +131,19 @@ class ComplianceCorrectionCapacitorAcceptanceTest {
       readMaintenanceWebViewText(page, """
         (() => { document.querySelector('.compliance-correction-editor button.admin-primary')?.click(); return true; })()
       """)
-      assertTrue("Corrected daily cost refreshed", awaitMaintenanceJavascript(page,
-        "Array.from(document.querySelectorAll('.compliance-daily-cost')).some(node => node.textContent.includes('73000 ÷ 365 paise'))", 15_000))
+      val correctedDailyCostVisible = awaitMaintenanceJavascript(page,
+        "Array.from(document.querySelectorAll('.compliance-daily-cost')).some(node => node.textContent.includes('73000 ÷ 365 paise'))", 15_000)
+      if (!correctedDailyCostVisible) {
+        val diagnostic = readMaintenanceWebViewText(page, """
+          (() => JSON.stringify({
+            dailyCostCards: Array.from(document.querySelectorAll('.compliance-daily-cost')).map(node => node.textContent),
+            status: document.querySelector('.compliance-fleet-overview [role=status]')?.textContent ?? null,
+            correctionStatus: Array.from(document.querySelectorAll('.compliance-correction [role=status]')).map(node => node.textContent),
+            overviewRecords: Array.from(document.querySelectorAll('.compliance-fleet-overview .admin-capability-record')).map(node => node.textContent),
+          }))()
+        """)
+        throw AssertionError("Corrected daily cost did not refresh: " + diagnostic)
+      }
       val original = JSONObject(database.records().get(complianceId)!!.json).getJSONObject("data")
       assertEquals("Original Compliance premium remains immutable", 36500L, original.getLong("totalCostPaise"))
       val corrections = database.records().list().filter { it.id.startsWith("historical-correction:") }
@@ -276,7 +283,6 @@ class ComplianceCorrectionCapacitorAcceptanceTest {
       else database.records().remove("work:selected-driver")
       if (previousDriverState != null) database.records().put(previousDriverState)
       else database.records().remove("driver-state")
-      runCatching { SecureCredentialVault(app).remove("sam-travels-admin-pin-v1") }
       NativeStartupRecovery.invalidate(database)
       activity?.let { instrumentation.runOnMainSync { it.finish() } }
       database.close()

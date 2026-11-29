@@ -17,6 +17,35 @@ const fixture = JSON.parse(readFileSync(
   new URL("../fixtures/semantic-backup-lifecycle-v1.json", import.meta.url), "utf8",
 )) as any;
 
+type SemanticWorkTransition = {
+  id: string; type: string; at: string; workflowVersion?: number;
+  tripContext?: Record<string, unknown>; driverContext?: Record<string, unknown>;
+  odometer?: Record<string, unknown>;
+};
+function semanticWorkEventRecords(transitions: SemanticWorkTransition[]) {
+  return transitions.map((transition, index) => ({
+    eventId: transition.id,
+    command: {
+      schemaVersion: 1 as const,
+      ...(transition.workflowVersion === 2 ? { workflowVersion: 2 as const } : {}),
+      commandId: transition.id, eventId: transition.id, eventType: transition.type,
+      originSurface: "pwa" as const, transitionAt: transition.at,
+      expectedPriorState: transition.type === "shift_start" ? "idle" as const
+        : transition.type === "trip_create" || transition.type === "trip_start" ? "shift_active" as const
+        : transition.type === "start_ride" ? "going_to_pickup" as const : "trip_active" as const,
+      expectedRevision: index, idempotencyKey: transition.id,
+      ...(transition.tripContext ? { tripContext: transition.tripContext } : {}),
+      ...(transition.driverContext ? { driverContext: transition.driverContext } : {}),
+      ...(transition.odometer ? { odometer: transition.odometer } : {}),
+    },
+    gps: {
+      latitude: 19.076, longitude: 72.8777, horizontalAccuracyM: 8,
+      fixAt: transition.at, provider: "semantic-backup-fixture",
+    },
+    committedAt: transition.at, revision: index + 1,
+  }));
+}
+
 describe("shared semantic backup validator parity matrix", () => {
   let unregister: Array<() => void> = [];
   let exported: Awaited<ReturnType<typeof exportBrowserSnapshot>>;
@@ -37,6 +66,7 @@ describe("shared semantic backup validator parity matrix", () => {
     await browserDatabase.open();
     await browserDatabase.records.bulkPut(fixture.populatedGraph.records as never);
     const work = fixture.populatedGraph.work;
+    await browserDatabase.driverEvents.bulkPut(semanticWorkEventRecords(work.committedTransitions) as never);
     const financial = work.tripFinancial;
     const endRide = work.committedTransitions.find((item: any) => item.type === "end_ride")!;
     const tripCreate = work.committedTransitions.find((item: any) => item.type === "trip_create")!;

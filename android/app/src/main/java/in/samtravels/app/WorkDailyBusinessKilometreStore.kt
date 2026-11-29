@@ -10,18 +10,18 @@ internal object WorkDailyBusinessKilometreStore {
         val odometer = command.optJSONObject("odometer")
         if (command.optInt("workflowVersion", 1) == 2 && eventType == "shift_start") {
             val reading = odometer?.getLong("readingKm") ?: error("shift_odometer_required")
-            if (current.has("lastConfirmedOdometerKm")) {
-                val previous = current.getLong("lastConfirmedOdometerKm")
-                require(reading >= previous && odometer.optLong("previousConfirmedKm", -1L) == previous &&
-                    odometer.optLong("personalKm", -1L) == reading - previous) { "shift_start_odometer_invalid" }
-            } else require(!odometer.has("previousConfirmedKm") && !odometer.has("personalKm")) {
+            val previous = if (current.has("lastConfirmedOdometerKm")) current.getLong("lastConfirmedOdometerKm") else null
+            val suppliedPrevious = if (odometer?.has("previousConfirmedKm") == true) odometer.getLong("previousConfirmedKm") else null
+            val suppliedPersonal = if (odometer?.has("personalKm") == true) odometer.getLong("personalKm") else null
+            require(WorkDistanceRules.isValidShiftStart(previous, reading, suppliedPrevious, suppliedPersonal)) {
                 "shift_start_odometer_invalid"
             }
         }
         if (command.optInt("workflowVersion", 1) == 2 && (eventType == "shift_end" || eventType == "shift_rotate")) {
-            val start = current.optLong("shiftStartOdometerKm", -1L)
+            val start = if (current.has("shiftStartOdometerKm")) current.getLong("shiftStartOdometerKm") else null
             val end = odometer?.optLong("readingKm", -1L) ?: -1L
-            require(start >= 0L && end >= start && odometer?.optLong("businessKm", -1L) == end - start) {
+            val providedBusiness = if (odometer?.has("businessKm") == true) odometer.getLong("businessKm") else null
+            require(WorkDistanceRules.calculateShiftBusinessKm(start, end, providedBusiness) != null) {
                 "shift_end_odometer_invalid"
             }
         }
@@ -52,8 +52,10 @@ internal object WorkDailyBusinessKilometreStore {
             "daily_business_km_duplicate_shift"
         }
         val businessKm = odometer.getLong("businessKm")
-        val allocationStatus = if (command.optString("eventType")=="shift_rotate" || DriverWorkflowStore.operationalDateAt(command.getString("transitionAt")) == operationalDate)
-            "allocated" else "awaiting_operational_boundary"
+        val allocationStatus = WorkDistanceRules.classifyAllocation(
+            operationalDate, DriverWorkflowStore.operationalDateAt(command.getString("transitionAt")),
+            command.optString("eventType") == "shift_rotate",
+        )
         val shiftEndedAt = if(command.optString("eventType")=="shift_rotate") command.getJSONObject("rotation").getString("boundaryAt") else command.getString("transitionAt")
         entries.put(
             JSONObject().put("shiftId", shiftId).put("shiftStartEventId", shiftId).put("shiftEndEventId", eventId)
@@ -61,17 +63,13 @@ internal object WorkDailyBusinessKilometreStore {
                  .put("startOdometerKm", startKm).put("endOdometerKm", endKm).put("businessKm", businessKm)
                 .put("personalKm", current.optLong("shiftStartPersonalKm", 0L)).put("allocationStatus", allocationStatus),
         )
-        var total = 0L
-        var unallocated = 0L
-        for (index in 0 until entries.length()) {
+        val totals = WorkDistanceRules.reconcileDailyDistance((0 until entries.length()).map { index ->
             val entry = entries.getJSONObject(index)
-            if (entry.optString("allocationStatus") == "allocated") total = Math.addExact(total, entry.getLong("businessKm"))
-            else if (entry.optString("allocationStatus") == "awaiting_operational_boundary") unallocated = Math.addExact(unallocated, entry.getLong("businessKm"))
-            else error("daily_business_km_allocation_status_invalid")
-        }
+            entry.getLong("businessKm") to entry.optString("allocationStatus")
+        })
         val data = JSONObject().put("schemaVersion", 1).put("kind", "daily_business_kilometres")
-            .put("vehicleId", vehicleId).put("operationalDate", operationalDate)
-            .put("entries", entries).put("totalBusinessKm", total).put("unallocatedBusinessKm", unallocated)
+            .put("sourceEventContractVersion", 1).put("vehicleId", vehicleId).put("operationalDate", operationalDate)
+            .put("entries", entries).put("totalBusinessKm", totals.totalBusinessKm).put("unallocatedBusinessKm", totals.unallocatedBusinessKm)
         val envelope = JSONObject().put("id", dailyId).put("schemaVersion", 1)
             .put("createdAt", existingEnvelope?.optString("createdAt") ?: now).put("updatedAt", now)
             .put("source", "integration").put("revision", (existingEnvelope?.optInt("revision") ?: 0) + 1)

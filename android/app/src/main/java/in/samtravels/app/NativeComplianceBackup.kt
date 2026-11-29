@@ -237,10 +237,6 @@ internal object NativeComplianceBackup {
             val role = actor.optString("role")
             require(actor.optString("actorId").matches(Regex("[A-Za-z0-9_-]{1,128}")) &&
                 role in setOf("driver", "admin")) { "historical_correction_actor_required" }
-            if (role == "admin") {
-                runCatching { Instant.parse(actor.optString("adminPinVerifiedAt")) }
-                    .getOrElse { error("historical_correction_admin_verification_required") }
-            }
             runCatching { Instant.parse(correction.optString("recordedAt")) }
                 .getOrElse { error("historical_correction_invalid") }
             corrections.getOrPut(targetId) { mutableListOf() }.add(correction)

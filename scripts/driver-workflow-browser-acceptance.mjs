@@ -4,7 +4,6 @@ import { chromium } from "playwright";
 import { exerciseWorkTripEntryPaths } from "./admin-entry-path-audit.mjs";
 
 const baseUrl = "http://127.0.0.1:4175";
-const adminPin = String(Math.floor(1000 + Math.random() * 9000));
 const server = spawn("npm", ["run", "dev", "--", "--host", "127.0.0.1", "--port", "4175"], {
   stdio: "ignore",
 });
@@ -75,12 +74,10 @@ try {
   await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
   await page.getByLabel("Person name").fill("Workflow Browser Admin");
   await page.getByLabel("Admin role").check();
-  await page.getByLabel("Set initial Admin PIN").fill(adminPin);
   await page.getByRole("button", { name: "Enroll person", exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Person enrolled." }).waitFor({ state: "visible" });
   await page.locator("label").filter({ hasText: "Select person" }).locator("select").selectOption({ label: "Workflow Browser Admin" });
   await page.getByLabel("Active role").selectOption("admin");
-  await page.getByLabel("Admin PIN").fill(adminPin);
   await page.getByRole("button", { name: "Activate role", exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Role activated." }).waitFor({ state: "visible" });
 
@@ -180,7 +177,7 @@ try {
   const insertedTrip = tripHistory.locator(".trip-history-item").filter({ hasText: backfillReference });
   await insertedTrip.getByText("TOLL · DRIVER", { exact: true }).waitFor({ state: "visible" });
   await insertedTrip.getByText("PARKING · CUSTOMER", { exact: true }).waitFor({ state: "visible" });
-  await exerciseWorkTripEntryPaths(page, { adminName: "Workflow Browser Admin", adminPin });
+  await exerciseWorkTripEntryPaths(page, { adminName: "Workflow Browser Admin" });
 
   const persistedState = await page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");

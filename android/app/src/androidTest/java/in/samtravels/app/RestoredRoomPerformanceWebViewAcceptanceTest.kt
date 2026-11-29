@@ -20,13 +20,9 @@ import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
-/**
- * Exercises the actual Android Capacitor WebView Performance screen over the
- * same populated Room repository that has passed the production backup/restore
- * coordinator. This intentionally does not inject a fake calculation context.
- */
 @RunWith(AndroidJUnit4::class)
 internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerformanceWebViewAcceptanceSupport() {
+
     @Test fun restoredRoomPoolDrivesTheActualAndroidPerformanceScreen() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -66,8 +62,6 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
                     row.getInt("schemaVersion"), row.getString("updatedAt"),
                 ))
             }
-            // The real BusinessStartDateCostAllocationService reads this
-            // singleton from the repository; it is deliberately in the backup.
             val settingsAt = "2026-01-01T00:00:00.000Z"
             val settings = envelope(
                 "feature:business-settings:business",
@@ -77,8 +71,6 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
             sourceDb.records().put(StoredRecord(
                 settings.getString("id"), settings.toString(), 1, settings.getString("updatedAt"),
             ))
-            // Add the second, target-date fare so the screen proves period and
-            // lifetime totals against actual persisted trip obligations.
             val secondTripId = "work:trip-financial-obligation:parity-trip-2"
             val secondTripAt = targetDate + "T05:00:00.000Z"
             val secondTrip = envelope(
@@ -99,9 +91,17 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
             sourceDb.records().put(StoredRecord(
                 secondTripId, secondTrip.toString(), 1, secondTripAt,
             ))
-            // The target-date cost is a real persisted Business Expenses
-            // charge. The production FullCost source projection feeds it into
-            // Performance's miscellaneous cost category.
+            val firstFinancial = (0 until fixtureRecords.length()).map { fixtureRecords.getJSONObject(it) }
+                .first { it.optJSONObject("data")?.optString("kind") == "completed_ride_financials" }
+            val firstFinancialData = firstFinancial.getJSONObject("data")
+            persistTripLifecycle(
+                sourceDb, firstFinancialData.getString("tripId"), firstFinancialData.getString("endRideEventId"),
+                firstFinancialData.getJSONObject("tripContext"), firstFinancialData.getString("createdAt"), 1,
+            )
+            persistTripLifecycle(
+                sourceDb, "parity-trip-2", "end-parity-2",
+                secondTrip.getJSONObject("data").getJSONObject("tripContext"), secondTripAt, 4,
+            )
             val targetExpenseId = "feature:business-expenses:entry:123e4567-e89b-42d3-a456-426614174094"
             val targetExpenseAt = targetDate + "T06:00:00.000Z"
             val targetExpense = envelope(
@@ -196,8 +196,8 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
                 assertEquals("Web bootstrap must preserve the restored single active vehicle", listOf(vehicleId), activeAfterBootstrap)
             } finally { afterBootstrap.close() }
             // Compliance's production overview is Admin-authorized. Establish
-            // the first Admin and activate its PIN-verified session through the
-            // same identity UI used by the real application, not a test bypass.
+            // the first Admin and activate its role through the same PIN-free
+            // identity UI used by the real application, not a test bypass.
             stage = "open Admin identity"
             evaluate(webView, """
                 document.querySelectorAll(".bottom-navigation-item").forEach(item => {
@@ -224,7 +224,7 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
                   const checkbox = role?.querySelector('input[type="checkbox"]');
                   if (!checkbox) return false;
                   if (!checkbox.checked) checkbox.click();
-                  return set("Person name", "$adminMarker Admin") && set("Set initial Admin PIN", "4831");
+                  return set("Person name", "$adminMarker Admin");
                 })()
             """.trimIndent())
             assertEquals("Admin enrollment fields are available", "true", enrolled)
@@ -252,23 +252,17 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
                 })()
             """.trimIndent())
             assertEquals("Admin role can be selected for the enrolled person", "true", selectedAdmin)
-            waitFor(webView) {
-                it.getString("body").contains("Admin PIN") &&
-                    evaluate(webView, "Boolean([...document.querySelectorAll('label')].find(n=>n.textContent.trim()==='Admin PIN')?.querySelector('input'))") == "true"
-            }
-            stage = "activate PIN-verified Admin"
+            stage = "activate PIN-free Admin"
             val activated = evaluate(webView, """
                 (() => {
-                  const label = [...document.querySelectorAll("label")].find(node => node.textContent.trim() === "Admin PIN");
-                  const input = label?.querySelector("input");
-                  if (!input) return false;
-                  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "4831");
-                  input.dispatchEvent(new Event("input", { bubbles: true }));
-                  label.closest("form")?.querySelector("button")?.click();
+                  const button = [...document.querySelectorAll("form button")]
+                    .find(node => node.textContent.includes("Activate role"));
+                  if (!button || button.disabled) return false;
+                  button.click();
                   return true;
                 })()
             """.trimIndent())
-            assertEquals("PIN-verified Admin activation form submits", "true", activated)
+            assertEquals("PIN-free Admin activation form submits", "true", activated)
             waitFor(webView) { it.getString("body").contains("Role activated") }
             stage = "open Performance screen"
             evaluate(webView, """

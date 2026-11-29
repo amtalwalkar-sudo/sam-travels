@@ -126,8 +126,7 @@ class MaintenanceCorrectionCapacitorAcceptanceTest {
         })()
     """))
     awaitMaintenanceJavascript(activity,
-        "Array.from(document.querySelectorAll('label')).some(node => node.textContent.includes('Set initial Admin PIN')) || " +
-          "Array.from(document.querySelectorAll('label')).some(node => node.textContent.includes('Select person'))", 5_000)
+        "Array.from(document.querySelectorAll('label')).some(node => node.textContent.includes('Person name'))", 5_000)
     assertTrue("Fields", readMaintenanceWebViewText(activity, """
         (() => {
           const set = (labelText, value) => {
@@ -139,8 +138,7 @@ class MaintenanceCorrectionCapacitorAcceptanceTest {
             input.dispatchEvent(new Event('input', { bubbles: true }));
             return true;
           };
-          const pinLabel = Array.from(document.querySelectorAll('label')).find(node => node.textContent.includes('Set initial Admin PIN'));
-          return set('Person name', 'Corr Admin') && (!pinLabel || set('Set initial Admin PIN', '4831'));
+          return set('Person name', 'Corr Admin');
         })()
     """))
     assertTrue("Enroll", awaitMaintenanceJavascript(activity,
@@ -168,21 +166,10 @@ class MaintenanceCorrectionCapacitorAcceptanceTest {
           };
           setSelect(person, Array.from(person.options).find(option => option.textContent.trim() === 'Corr Admin')?.value ?? '');
           setSelect(role, 'admin');
-          return true;
-        })()
-    """))
-    assertTrue("PIN", awaitMaintenanceJavascript(activity,
-        "Array.from(document.querySelectorAll('label')).some(node => node.textContent.trim() === 'Admin PIN')",
-        5_000))
-    assertTrue("PIN accept", readMaintenanceWebViewText(activity, """
-        (() => {
-          const label = Array.from(document.querySelectorAll('label')).find(node => node.textContent.trim() === 'Admin PIN');
-          const pin = label?.querySelector('input');
-          if (!pin) return false;
-          const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
-          setter.call(pin, '4831');
-          pin.dispatchEvent(new Event('input', { bubbles: true }));
-          label.closest('form')?.querySelector('button')?.click();
+          const activate = Array.from(document.querySelectorAll('form button'))
+            .find(button => button.textContent.includes('Activate role'));
+          if (!activate || activate.disabled) return false;
+          activate.click();
           return true;
         })()
     """))
@@ -281,7 +268,6 @@ class MaintenanceCorrectionCapacitorAcceptanceTest {
     database.records().list().filter { it.id.startsWith("identity:person:") }
         .filter { runCatching { JSONObject(it.json).getJSONObject("data").optString("displayName") in setOf("Correction Admin", "Driver One", "Driver Two") }.getOrDefault(false) }
         .forEach { database.records().remove(it.id) }
-    runCatching { SecureCredentialVault(app).remove("sam-travels-admin-pin-v1") }
     NativeStartupRecovery.invalidate(database)
     instrumentation.runOnMainSync { activity.finish() }
     database.close()

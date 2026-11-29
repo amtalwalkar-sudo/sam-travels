@@ -15,6 +15,35 @@ import { registerMaintenanceBrowserBackupParticipant } from "../apps/web/src/mai
 import { registerBusinessExpensesBrowserBackupParticipant } from "../apps/web/src/business-expenses-backup";
 import { registerPerformanceBrowserBackupParticipant } from "../apps/web/src/performance-backup";
 
+type SemanticWorkTransition = {
+  id: string; type: string; at: string; workflowVersion?: number;
+  tripContext?: Record<string, unknown>; driverContext?: Record<string, unknown>;
+  odometer?: Record<string, unknown>;
+};
+function semanticWorkEventRecords(transitions: SemanticWorkTransition[]) {
+  return transitions.map((transition, index) => ({
+    eventId: transition.id,
+    command: {
+      schemaVersion: 1 as const,
+      ...(transition.workflowVersion === 2 ? { workflowVersion: 2 as const } : {}),
+      commandId: transition.id, eventId: transition.id, eventType: transition.type,
+      originSurface: "pwa" as const, transitionAt: transition.at,
+      expectedPriorState: transition.type === "shift_start" ? "idle" as const
+        : transition.type === "trip_create" || transition.type === "trip_start" ? "shift_active" as const
+        : transition.type === "start_ride" ? "going_to_pickup" as const : "trip_active" as const,
+      expectedRevision: index, idempotencyKey: transition.id,
+      ...(transition.tripContext ? { tripContext: transition.tripContext } : {}),
+      ...(transition.driverContext ? { driverContext: transition.driverContext } : {}),
+      ...(transition.odometer ? { odometer: transition.odometer } : {}),
+    },
+    gps: {
+      latitude: 19.076, longitude: 72.8777, horizontalAccuracyM: 8,
+      fixAt: transition.at, provider: "semantic-backup-fixture",
+    },
+    committedAt: transition.at, revision: index + 1,
+  }));
+}
+
 describe("authenticated invalid-reference encrypted restore", () => {
   let unregister: Array<() => void> = [];
 
@@ -43,6 +72,7 @@ describe("authenticated invalid-reference encrypted restore", () => {
   it("rejects a validly encrypted dangling Driver→Vehicle reference before checkpoint or replacement", async () => {
     await browserDatabase.records.bulkPut(fixture.populatedGraph.records as never);
     const work = fixture.populatedGraph.work;
+    await browserDatabase.driverEvents.bulkPut(semanticWorkEventRecords(work.committedTransitions) as never);
     const financial = work.tripFinancial;
     const endRide = work.committedTransitions.find((item: any) => item.type === "end_ride")!;
     const tripCreate = work.committedTransitions.find((item: any) => item.type === "trip_create")!;

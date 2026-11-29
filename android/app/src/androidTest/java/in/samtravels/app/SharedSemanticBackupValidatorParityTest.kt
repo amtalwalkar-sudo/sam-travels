@@ -14,6 +14,27 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 
 @RunWith(AndroidJUnit4::class)
 class SharedSemanticBackupValidatorParityTest {
+    private fun sourceEventRecord(
+        eventId: String,
+        eventType: String,
+        revision: Int,
+        expectedPriorState: String,
+        at: String,
+        tripContext: JSONObject? = null,
+    ): LogBookEventRecord {
+        val command = JSONObject().put("schemaVersion", 1).put("workflowVersion", 2)
+            .put("commandId", eventId).put("eventId", eventId).put("eventType", eventType)
+            .put("originSurface", "pwa").put("transitionAt", at)
+            .put("expectedPriorState", expectedPriorState).put("expectedRevision", revision - 1)
+            .put("idempotencyKey", eventId)
+        tripContext?.let { command.put("tripContext", JSONObject(it.toString())) }
+        val event = JSONObject().put("eventId", eventId).put("command", command)
+            .put("gps", JSONObject().put("latitude", 19.076).put("longitude", 72.8777)
+                .put("horizontalAccuracyM", 8).put("fixAt", at).put("provider", "semantic-fixture"))
+            .put("committedAt", at).put("revision", revision)
+            .put("createdBy", JSONObject().put("personId", "driver-001").put("role", "driver"))
+        return LogBookEventRecord(eventId, event.toString(), 1, at)
+    }
     @Test fun sharedFixtureAcceptsAndRejectsTheSameValidatorMatrix() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val database = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java)
@@ -46,6 +67,19 @@ class SharedSemanticBackupValidatorParityTest {
             val tripCreate = (0 until work.getJSONArray("committedTransitions").length()).map {
                 work.getJSONArray("committedTransitions").getJSONObject(it)
             }.first { it.optString("type") == "trip_create" }
+            val startRide = (0 until work.getJSONArray("committedTransitions").length()).map {
+                work.getJSONArray("committedTransitions").getJSONObject(it)
+            }.first { it.optString("type") == "start_ride" }
+            database.logBookEvents().put(sourceEventRecord(
+                tripCreate.getString("id"), "trip_create", 4, "shift_active",
+                tripCreate.getString("at"), tripCreate.getJSONObject("tripContext"),
+            ))
+            database.logBookEvents().put(sourceEventRecord(
+                startRide.getString("id"), "start_ride", 5, "going_to_pickup", startRide.getString("at"),
+            ))
+            database.logBookEvents().put(sourceEventRecord(
+                endRide.getString("id"), "end_ride", 6, "trip_active", endRide.getString("at"),
+            ))
             val financialData = JSONObject().put("schemaVersion", 1).put("tripId", financial.getString("tripId"))
                 .put("kind", "completed_ride_financials").put("status", "submitted")
                 .put("endRideEventId", endRide.getString("id")).put("createdAt", endRide.getString("at"))

@@ -85,6 +85,11 @@ internal object ComplianceCorrectionBackupAcceptanceSupport {
     await: (MainActivity, String, Long) -> Boolean,
     read: (MainActivity, String) -> String,
   ): Boolean {
+    // The Admin overview can remount its correction subtree between the
+    // trigger click and the next WebView evaluation. Reopen if that happened.
+    if (read(page, "document.querySelector('.compliance-correction-editor') !== null") != "true") {
+      openCorrectionEditor(page, await, read)
+    }
     val selected = read(page, """
       (() => {
         const editor = document.querySelector('.compliance-correction-editor');

@@ -10,18 +10,17 @@ export type AdminIdentitySnapshot = Readonly<{
   people: readonly BusinessPersonV1[];
   drivers: readonly Readonly<{ driverId: string; name: string }>[];
   links: Readonly<Record<string, string>>;
-  pinConfigured: boolean;
 }>;
 
 export interface AdminIdentityPresentationAdapter {
   load(): Promise<AdminIdentitySnapshot>;
-  enroll(input: Readonly<{ displayName: string; roles: readonly BusinessRoleV1[]; initialAdminPin?: string }>): Promise<void>;
+  enroll(input: Readonly<{ displayName: string; roles: readonly BusinessRoleV1[] }>): Promise<void>;
   linkDriver(input: Readonly<{ driverId: string; personId: string }>): Promise<void>;
-  activate(input: Readonly<{ personId: string; role: BusinessRoleV1; pin?: string }>): Promise<CorrectionActorV1>;
+  activate(input: Readonly<{ personId: string; role: BusinessRoleV1 }>): Promise<CorrectionActorV1>;
   clear(): void;
 }
 
-/** Composition-boundary adapter. Identity persistence, PIN policy and actor authority stay outside React. */
+/** Composition-boundary adapter. Identity persistence and actor attribution stay outside React. */
 export function createAdminIdentityPresentationAdapter(input: {
   identity: PersonIdentityService;
   records: AtomicRecordRepository;
@@ -31,8 +30,8 @@ export function createAdminIdentityPresentationAdapter(input: {
   const { identity, records, source, driverRecords } = input;
 
   const loadSnapshot = async (): Promise<AdminIdentitySnapshot> => {
-      const [people, driverRows, pinConfigured] = await Promise.all([
-        identity.listPeople(), driverRecords.list(), identity.isAdminPinConfigured(),
+      const [people, driverRows] = await Promise.all([
+        identity.listPeople(), driverRecords.list(),
       ]);
       const pairs = await Promise.all(driverRows.map(async row =>
         [row.data.driverId, (await getDriverPersonLink(records, row.data.driverId))?.personId ?? ""] as const));
@@ -40,7 +39,6 @@ export function createAdminIdentityPresentationAdapter(input: {
         people,
         drivers: driverRows.map(row => ({ driverId: row.data.driverId, name: row.data.name })),
         links: Object.freeze(Object.fromEntries(pairs)),
-        pinConfigured,
       });
   };
 
@@ -51,16 +49,12 @@ export function createAdminIdentityPresentationAdapter(input: {
       await identity.registerPerson({
         schemaVersion: 1, personId, displayName: enrollment.displayName.trim(),
         roles: [...enrollment.roles], status: "active",
-      }, enrollment.initialAdminPin);
+      });
     },
 
     async linkDriver({ driverId, personId }) {
-      if (await identity.isAdminPinConfigured()) {
-        const actor = await identity.currentActor();
-        if (actor.role !== "admin" || !actor.adminPinVerifiedAt) {
-          throw new Error("An active PIN-verified Admin session is required to link Driver profiles.");
-        }
-      }
+      const actor = await identity.currentActor();
+      if (actor.role !== "admin") throw new Error("An active Admin role is required to link Driver profiles.");
       if (personId) {
         const person = (await identity.listPeople()).find(item => item.personId === personId);
         if (!person || person.status !== "active" || !person.roles.includes("driver")) {
@@ -72,14 +66,14 @@ export function createAdminIdentityPresentationAdapter(input: {
       }
     },
 
-    async activate({ personId, role, pin }) {
+    async activate({ personId, role }) {
       if (role === "driver") {
         const snapshot = await loadSnapshot();
         if (!Object.values(snapshot.links).includes(personId)) {
           throw new Error("Link this person to a Driver profile before activating Driver role.");
         }
       }
-      return identity.activate(personId, role, pin);
+      return identity.activate(personId, role);
     },
 
     clear() { identity.clear(); },

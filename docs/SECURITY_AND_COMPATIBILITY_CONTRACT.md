@@ -9,6 +9,14 @@
 - Redact access tokens, passwords, authentication headers, and sensitive personal/financial fields from logs and crash reports.
 - Keep diagnostics useful but data-minimized; avoid collecting telemetry or sending diagnostics unless an explicitly enabled capability and purpose authorize it.
 
+## Current single-user Admin access model
+
+- The current deployment is one driver, one Admin and one vehicle. Admin access is intentionally PIN-free; do not introduce an Admin PIN, password prompt, or local Admin credential.
+- Person IDs and Driver/Admin roles remain for action attribution and domain validation. They are not authentication credentials.
+- Admin is available to anyone holding the already-unlocked app/device. This is an explicit single-owner deployment assumption; rely on the device's OS lock rather than an in-app Admin PIN.
+- Historical Admin PIN credentials from earlier versions are removed during application startup migration. OAuth credentials continue to use the platform credential vault.
+- A future multi-user or multi-device deployment requires a separately approved authentication and authorization design before distinct users are enabled.
+
 ## Network and integration security
 
 - All app-initiated network traffic passes through the user-controlled network capability gateway.

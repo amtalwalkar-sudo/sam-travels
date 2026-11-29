@@ -62,8 +62,7 @@ export function buildPerformanceBackfillCorrectionFixtureV1(operationalDate, tri
         chainRevision: index + 1,
         ...(index > 0 ? { supersedesCorrectionId: all[index - 1].correctionId } : {}),
         reason: "Rendered PWA verified correction fixture",
-        actor: { role: "admin", actorId: "performance-screen-acceptance-admin",
-          adminPinVerifiedAt: createdAt },
+        actor: { role: "admin", actorId: "performance-screen-acceptance-admin" },
         recordedAt: createdAt, businessEffectiveDate: operationalDate,
       },
     })),
@@ -74,5 +73,30 @@ export function buildPerformanceBackfillCorrectionFixtureV1(operationalDate, tri
       data: { schemaVersion: 1, targetRecordId: targetId, chainRevision: 4,
         headCorrectionId: "performance-backfill-parking-payer-fix" },
     },
+  ];
+}
+
+
+export function buildPerformanceBackfillCorrectionEventsV1(operationalDate, tripContext) {
+  const event = (eventId, eventType, revision, minute, expectedPriorState) => {
+    const transitionAt = operationalDate + "T10:" + String(minute).padStart(2, "0") + ":00.000Z";
+    return {
+      eventId,
+      command: {
+        schemaVersion: 1, workflowVersion: 2, commandId: eventId, eventId, eventType,
+        originSurface: "pwa", transitionAt, expectedPriorState,
+        expectedRevision: revision - 1, idempotencyKey: eventId,
+        ...(eventType === "trip_create" ? { tripContext } : {}),
+      },
+      gps: {
+        latitude: 19.076, longitude: 72.8777, horizontalAccuracyM: 8,
+        fixAt: transitionAt, provider: "performance-acceptance-fixture",
+      },
+      committedAt: transitionAt, revision,
+    };
+  };
+  return [
+    event("performance-screen-cancellation", "trip_create", 1, 1, "shift_active"),
+    event("performance-screen-cancellation-event", "cancel_ride", 2, 2, "going_to_pickup"),
   ];
 }

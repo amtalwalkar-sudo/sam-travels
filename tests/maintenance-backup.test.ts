@@ -72,16 +72,40 @@ describe("Maintenance browser backup participant", () => {
 
   async function seedDailyAccrual(unallocated = 0) {
     const dailyId = "work:daily-business-km:" + encodeURIComponent(vehicleId) + ":2026-11-02";
-    await browserDatabase.records.put({ id: dailyId, schemaVersion: 1, createdAt: timestamp, updatedAt: timestamp,
-      source: "integration", revision: 2, data: { schemaVersion: 1, kind: "daily_business_kilometres", vehicleId,
+    const firstStart = "2026-11-02T00:00:00.000Z";
+    const firstEnd = "2026-11-02T08:00:00.000Z";
+    const secondStart = "2026-11-02T20:00:00.000Z";
+    const secondEnd = "2026-11-02T23:00:00.000Z";
+    const revision = unallocated ? 2 : 1;
+    const sourceEvent = (eventId: string, eventType: string, at: string, eventRevision: number, priorState: string,
+      odometer: Record<string, number>, withContext = false) => ({
+      eventId, committedAt: at, revision: eventRevision,
+      gps: { latitude: 19.076, longitude: 72.8777, horizontalAccuracyM: 8, fixAt: at, provider: "maintenance-backup-test" },
+      command: { schemaVersion: 1, workflowVersion: 2, commandId: eventId, eventId, eventType,
+        originSurface: "pwa", transitionAt: at, expectedPriorState: priorState,
+        expectedRevision: eventRevision - 1, idempotencyKey: eventId,
+        ...(withContext ? { driverContext: { schemaVersion: 1, driverId: "driver-1", assignmentId: "assignment-1", vehicleId, selectionRevision: 1, driverRevision: 1, vehicleRevision: 1, assignmentRevision: 1 } } : {}),
+        odometer: { schemaVersion: 1, ...odometer } },
+    });
+    const events = [
+      sourceEvent("shift-a", "shift_start", firstStart, 1, "idle", { readingKm: 100 }, true),
+      sourceEvent("shift-end-a", "shift_end", firstEnd, 2, "shift_active", { readingKm: 220, businessKm: 120 }),
+      ...(unallocated ? [
+        sourceEvent("shift-b", "shift_start", secondStart, 3, "idle", { readingKm: 220, previousConfirmedKm: 220, personalKm: 0 }, true),
+        sourceEvent("shift-end-b", "shift_end", secondEnd, 4, "shift_active", { readingKm: 220 + unallocated, businessKm: unallocated }),
+      ] : []),
+    ];
+    await browserDatabase.driverEvents.bulkPut(events as never[]);
+    await browserDatabase.records.put({ id: dailyId, schemaVersion: 1, createdAt: firstEnd, updatedAt: unallocated ? secondEnd : firstEnd,
+      source: "integration", revision, data: { schemaVersion: 1, kind: "daily_business_kilometres", sourceEventContractVersion: 1, vehicleId,
         operationalDate: "2026-11-02", entries: [
-          { shiftId: "shift-a", shiftStartEventId: "shift-a", shiftEndEventId: "shift-end-a", shiftStartedAt: "2026-11-02T00:00:00.000Z", shiftEndedAt: "2026-11-02T08:00:00.000Z", startOdometerKm: 100, endOdometerKm: 220, businessKm: 120, personalKm: 50, allocationStatus: "allocated" },
-          ...(unallocated ? [{ shiftId: "shift-b", shiftStartEventId: "shift-b", shiftEndEventId: "shift-end-b", shiftStartedAt: "2026-11-02T08:00:00.000Z", shiftEndedAt: "2026-11-02T10:00:00.000Z", startOdometerKm: 220, endOdometerKm: 220 + unallocated, businessKm: unallocated, allocationStatus: "awaiting_operational_boundary" }] : []),
+          { shiftId: "shift-a", shiftStartEventId: "shift-a", shiftEndEventId: "shift-end-a", shiftStartedAt: firstStart, shiftEndedAt: firstEnd, startOdometerKm: 100, endOdometerKm: 220, businessKm: 120, personalKm: 0, allocationStatus: "allocated" },
+          ...(unallocated ? [{ shiftId: "shift-b", shiftStartEventId: "shift-b", shiftEndEventId: "shift-end-b", shiftStartedAt: secondStart, shiftEndedAt: secondEnd, startOdometerKm: 220, endOdometerKm: 220 + unallocated, businessKm: unallocated, personalKm: 0, allocationStatus: "awaiting_operational_boundary" }] : []),
         ], totalBusinessKm: 120, unallocatedBusinessKm: unallocated } });
     await browserDatabase.records.put({ id: "feature:maintenance:daily-accrual:" + encodeURIComponent(vehicleId) + ":2026-11-02",
       schemaVersion: 1, createdAt: timestamp, updatedAt: timestamp, source: "integration", revision: 1, businessDate: "2026-11-02",
       data: { schemaVersion: 1, kind: "daily_accrual", vehicleId, operationalDate: "2026-11-02", dailyBusinessKmRecordId: dailyId,
-        dailyBusinessKmRevision: 2, businessKm: 120, personalKm: 50, personalAmountPaise: 15000, rateEffectiveFrom: "2026-11-02", ratePaisePerKm: 300, amountPaise: 36000 } });
+        dailyBusinessKmRevision: revision, businessKm: 120, personalKm: 0, personalAmountPaise: 0, rateEffectiveFrom: "2026-11-02", ratePaisePerKm: 300, amountPaise: 36000 } });
   }
 
   it("exports and restores an immutable accrual linked to fully allocated daily kilometres and the effective rate", async () => {
@@ -90,7 +114,7 @@ describe("Maintenance browser backup participant", () => {
     expect(snapshot.data.records).toHaveLength(5);
     await browserDatabase.records.clear();
     await restoreBrowserSnapshot({ data: snapshot.data, manifest: snapshot.manifest as never, confirmed: true });
-    expect((await browserDatabase.records.get("feature:maintenance:daily-accrual:" + encodeURIComponent(vehicleId) + ":2026-11-02"))?.data).toMatchObject({ personalKm: 50, personalAmountPaise: 15000, amountPaise: 36000 });
+    expect((await browserDatabase.records.get("feature:maintenance:daily-accrual:" + encodeURIComponent(vehicleId) + ":2026-11-02"))?.data).toMatchObject({ personalKm: 0, personalAmountPaise: 0, amountPaise: 36000 });
   });
 
   it("rejects accrual backup when any source kilometres are still unallocated", async () => {

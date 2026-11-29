@@ -2,7 +2,7 @@ import { chromium } from "playwright";
 import { spawn } from "node:child_process";
 import { indiaDateOffsetDays, proratedTargetPaise, moneyFromPaise, monthTargetPaise, previousMonthDate } from "./performance-acceptance-helpers.mjs";
 import { assertBrowserStage3GoldenJourney } from "./stage3-browser-golden-journey.mjs";
-import { buildPerformanceBackfillCorrectionFixtureV1 } from "./performance-backfill-correction-fixture.mjs";
+import { buildPerformanceBackfillCorrectionEventsV1, buildPerformanceBackfillCorrectionFixtureV1 } from "./performance-backfill-correction-fixture.mjs";
 
 const baseUrl = "http://127.0.0.1:4173";
 const indiaHour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).find(part => part.type === "hour")?.value ?? "0");
@@ -44,16 +44,13 @@ try {
   await page.getByRole("navigation", { name: "Primary navigation" })
     .getByRole("button", { name: "Admin", exact: true }).click();
   await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
-  const testPin = String(1000 + (Date.now() % 9000));
   await page.getByLabel("Person name").fill("Performance Screen Acceptance Admin");
   await page.getByLabel("Admin role").check();
-  await page.getByLabel("Set initial Admin PIN").fill(testPin);
   await page.getByRole("button", { name: "Enroll person", exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Person enrolled." }).waitFor();
   await page.locator("label").filter({ hasText: "Select person" }).locator("select")
     .selectOption({ label: "Performance Screen Acceptance Admin" });
   await page.getByLabel("Active role").selectOption("admin");
-  await page.getByLabel("Admin PIN").fill(testPin);
   await page.getByRole("button", { name: "Activate role", exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Role activated." }).waitFor();
 
@@ -136,7 +133,7 @@ try {
   await identityPersonSelect.locator("option").filter({ hasText: "Performance Screen Acceptance Admin" }).waitFor({ state: "attached" });
   await identityPersonSelect.selectOption({ label: "Performance Screen Acceptance Admin" });
   await identityPanel.getByLabel("Active role").selectOption("admin");
-  await identityPanel.getByLabel("Admin PIN").fill(testPin); await identityPanel.getByRole("button", { name: "Activate role", exact: true }).click();
+await identityPanel.getByRole("button", { name: "Activate role", exact: true }).click();
   await identityPanel.getByRole("status").filter({ hasText: "Role activated." }).waitFor();
   await page.getByLabel("Person name").fill("Performance Acceptance Driver Person");
   await page.getByRole("button", { name: "Enroll person", exact: true }).click();
@@ -212,7 +209,6 @@ try {
   // Restore Admin authority after Work changes actor.
   await identityPersonSelect.selectOption({ label: "Performance Screen Acceptance Admin" });
   await identityPanel.getByLabel("Active role").selectOption("admin");
-  await identityPanel.getByLabel("Admin PIN").fill(testPin);
   await identityPanel.getByRole("button", { name: "Activate role", exact: true }).click();
   await identityPanel.getByRole("status").filter({ hasText: "Role activated." }).waitFor();
 
@@ -233,21 +229,25 @@ try {
   const acceptanceRecords = buildPerformanceBackfillCorrectionFixtureV1(
     today, committedTripFinancials.data.tripContext,
   );
-  await page.evaluate(async (records) => {
+  const acceptanceEvents = buildPerformanceBackfillCorrectionEventsV1(
+    today, committedTripFinancials.data.tripContext,
+  );
+  await page.evaluate(async ({ records, events }) => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => {
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
     await new Promise((resolve, reject) => {
-      const transaction = db.transaction("records", "readwrite");
+      const transaction = db.transaction(["records", "driverEvents"], "readwrite");
       for (const record of records) transaction.objectStore("records").put(record);
+      for (const event of events) transaction.objectStore("driverEvents").put(event);
       transaction.oncomplete = resolve;
       transaction.onerror = () => reject(transaction.error);
       transaction.onabort = () => reject(transaction.error);
     });
     db.close();
-  }, acceptanceRecords);
+  }, { records: acceptanceRecords, events: acceptanceEvents });
   console.log("Verified fare and cancellation-fee source records seeded for the selected operational date.");
   console.log("Performance Admin inputs saved: actual business start date, fixed monthly target, and a separately noted pre-business cost.");
 

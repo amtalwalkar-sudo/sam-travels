@@ -1,0 +1,309 @@
+{
+  "schemaVersion": 1,
+  "contract": "trip-financial-source-link",
+  "cases": [
+    {
+      "id": "completed-source-linked",
+      "kind": "completed_ride_financials",
+      "tripId": "trip-1",
+      "terminalEventId": "end-1",
+      "tripContext": {
+        "schemaVersion": 1,
+        "shiftId": "shift-1",
+        "driverId": "driver-1",
+        "assignmentId": "assignment-1",
+        "vehicleId": "feature:vehicle:MH01AB1234",
+        "operationalDate": "2026-11-08"
+      },
+      "events": [
+        {
+          "eventId": "trip-1",
+          "revision": 1,
+          "committedAt": "2026-11-08T10:01:00.000Z",
+          "command": {
+            "eventType": "trip_create",
+            "tripContext": {
+              "schemaVersion": 1,
+              "shiftId": "shift-1",
+              "driverId": "driver-1",
+              "assignmentId": "assignment-1",
+              "vehicleId": "feature:vehicle:MH01AB1234",
+              "operationalDate": "2026-11-08"
+            },
+            "transitionAt": "2026-11-08T10:01:00.000Z"
+          }
+        },
+        {
+          "eventId": "start-1",
+          "revision": 2,
+          "committedAt": "2026-11-08T10:02:00.000Z",
+          "command": {
+            "eventType": "start_ride",
+            "transitionAt": "2026-11-08T10:02:00.000Z"
+          }
+        },
+        {
+          "eventId": "end-1",
+          "revision": 3,
+          "committedAt": "2026-11-08T10:03:00.000Z",
+          "command": {
+            "eventType": "end_ride",
+            "transitionAt": "2026-11-08T10:03:00.000Z"
+          }
+        }
+      ],
+      "expected": "source_reconciled"
+    },
+    {
+      "id": "completed-terminal-event-mismatch",
+      "kind": "completed_ride_financials",
+      "tripId": "trip-1",
+      "terminalEventId": "start-1",
+      "tripContext": {
+        "schemaVersion": 1,
+        "shiftId": "shift-1",
+        "driverId": "driver-1",
+        "assignmentId": "assignment-1",
+        "vehicleId": "feature:vehicle:MH01AB1234",
+        "operationalDate": "2026-11-08"
+      },
+      "events": [
+        {
+          "eventId": "trip-1",
+          "revision": 1,
+          "committedAt": "2026-11-08T10:01:00.000Z",
+          "command": {
+            "eventType": "trip_create",
+            "tripContext": {
+              "schemaVersion": 1,
+              "shiftId": "shift-1",
+              "driverId": "driver-1",
+              "assignmentId": "assignment-1",
+              "vehicleId": "feature:vehicle:MH01AB1234",
+              "operationalDate": "2026-11-08"
+            },
+            "transitionAt": "2026-11-08T10:01:00.000Z"
+          }
+        },
+        {
+          "eventId": "start-1",
+          "revision": 2,
+          "committedAt": "2026-11-08T10:02:00.000Z",
+          "command": {
+            "eventType": "start_ride",
+            "transitionAt": "2026-11-08T10:02:00.000Z"
+          }
+        },
+        {
+          "eventId": "end-1",
+          "revision": 3,
+          "committedAt": "2026-11-08T10:03:00.000Z",
+          "command": {
+            "eventType": "end_ride",
+            "transitionAt": "2026-11-08T10:03:00.000Z"
+          }
+        }
+      ],
+      "expected": "source_mismatch"
+    },
+    {
+      "id": "completed-trip-identity-mismatch",
+      "kind": "completed_ride_financials",
+      "tripId": "other-trip",
+      "terminalEventId": "end-1",
+      "tripContext": {
+        "schemaVersion": 1,
+        "shiftId": "shift-1",
+        "driverId": "driver-1",
+        "assignmentId": "assignment-1",
+        "vehicleId": "feature:vehicle:MH01AB1234",
+        "operationalDate": "2026-11-08"
+      },
+      "events": [
+        {
+          "eventId": "trip-1",
+          "revision": 1,
+          "committedAt": "2026-11-08T10:01:00.000Z",
+          "command": {
+            "eventType": "trip_create",
+            "tripContext": {
+              "schemaVersion": 1,
+              "shiftId": "shift-1",
+              "driverId": "driver-1",
+              "assignmentId": "assignment-1",
+              "vehicleId": "feature:vehicle:MH01AB1234",
+              "operationalDate": "2026-11-08"
+            },
+            "transitionAt": "2026-11-08T10:01:00.000Z"
+          }
+        },
+        {
+          "eventId": "start-1",
+          "revision": 2,
+          "committedAt": "2026-11-08T10:02:00.000Z",
+          "command": {
+            "eventType": "start_ride",
+            "transitionAt": "2026-11-08T10:02:00.000Z"
+          }
+        },
+        {
+          "eventId": "end-1",
+          "revision": 3,
+          "committedAt": "2026-11-08T10:03:00.000Z",
+          "command": {
+            "eventType": "end_ride",
+            "transitionAt": "2026-11-08T10:03:00.000Z"
+          }
+        }
+      ],
+      "expected": "source_mismatch"
+    },
+    {
+      "id": "completed-context-mismatch",
+      "kind": "completed_ride_financials",
+      "tripId": "trip-1",
+      "terminalEventId": "end-1",
+      "tripContext": {
+        "schemaVersion": 1,
+        "shiftId": "shift-1",
+        "driverId": "other-driver",
+        "assignmentId": "assignment-1",
+        "vehicleId": "feature:vehicle:MH01AB1234",
+        "operationalDate": "2026-11-08"
+      },
+      "events": [
+        {
+          "eventId": "trip-1",
+          "revision": 1,
+          "committedAt": "2026-11-08T10:01:00.000Z",
+          "command": {
+            "eventType": "trip_create",
+            "tripContext": {
+              "schemaVersion": 1,
+              "shiftId": "shift-1",
+              "driverId": "driver-1",
+              "assignmentId": "assignment-1",
+              "vehicleId": "feature:vehicle:MH01AB1234",
+              "operationalDate": "2026-11-08"
+            },
+            "transitionAt": "2026-11-08T10:01:00.000Z"
+          }
+        },
+        {
+          "eventId": "start-1",
+          "revision": 2,
+          "committedAt": "2026-11-08T10:02:00.000Z",
+          "command": {
+            "eventType": "start_ride",
+            "transitionAt": "2026-11-08T10:02:00.000Z"
+          }
+        },
+        {
+          "eventId": "end-1",
+          "revision": 3,
+          "committedAt": "2026-11-08T10:03:00.000Z",
+          "command": {
+            "eventType": "end_ride",
+            "transitionAt": "2026-11-08T10:03:00.000Z"
+          }
+        }
+      ],
+      "expected": "source_mismatch"
+    },
+    {
+      "id": "cancellation-source-linked",
+      "kind": "cancellation_fee",
+      "tripId": "trip-2",
+      "terminalEventId": "cancel-2",
+      "tripContext": {
+        "schemaVersion": 1,
+        "shiftId": "shift-1",
+        "driverId": "driver-1",
+        "assignmentId": "assignment-1",
+        "vehicleId": "feature:vehicle:MH01AB1234",
+        "operationalDate": "2026-11-08"
+      },
+      "events": [
+        {
+          "eventId": "trip-2",
+          "revision": 1,
+          "committedAt": "2026-11-08T10:01:00.000Z",
+          "command": {
+            "eventType": "trip_create",
+            "tripContext": {
+              "schemaVersion": 1,
+              "shiftId": "shift-1",
+              "driverId": "driver-1",
+              "assignmentId": "assignment-1",
+              "vehicleId": "feature:vehicle:MH01AB1234",
+              "operationalDate": "2026-11-08"
+            },
+            "transitionAt": "2026-11-08T10:01:00.000Z"
+          }
+        },
+        {
+          "eventId": "cancel-2",
+          "revision": 2,
+          "committedAt": "2026-11-08T10:02:00.000Z",
+          "command": {
+            "eventType": "cancel_ride",
+            "transitionAt": "2026-11-08T10:02:00.000Z"
+          }
+        }
+      ],
+      "expected": "source_reconciled"
+    },
+    {
+      "id": "cancellation-terminal-event-mismatch",
+      "kind": "cancellation_fee",
+      "tripId": "trip-2",
+      "terminalEventId": "end-2",
+      "tripContext": {
+        "schemaVersion": 1,
+        "shiftId": "shift-1",
+        "driverId": "driver-1",
+        "assignmentId": "assignment-1",
+        "vehicleId": "feature:vehicle:MH01AB1234",
+        "operationalDate": "2026-11-08"
+      },
+      "events": [
+        {
+          "eventId": "trip-2",
+          "revision": 1,
+          "committedAt": "2026-11-08T10:01:00.000Z",
+          "command": {
+            "eventType": "trip_create",
+            "tripContext": {
+              "schemaVersion": 1,
+              "shiftId": "shift-1",
+              "driverId": "driver-1",
+              "assignmentId": "assignment-1",
+              "vehicleId": "feature:vehicle:MH01AB1234",
+              "operationalDate": "2026-11-08"
+            },
+            "transitionAt": "2026-11-08T10:01:00.000Z"
+          }
+        },
+        {
+          "eventId": "cancel-2",
+          "revision": 2,
+          "committedAt": "2026-11-08T10:02:00.000Z",
+          "command": {
+            "eventType": "cancel_ride",
+            "transitionAt": "2026-11-08T10:02:00.000Z"
+          }
+        }
+      ],
+      "expected": "source_mismatch"
+    },
+    {
+      "id": "legacy-without-attribution-remains-unresolved",
+      "kind": "completed_ride_financials",
+      "tripId": "legacy-trip",
+      "terminalEventId": "legacy-end",
+      "tripContext": null,
+      "events": [],
+      "expected": "legacy_unresolved"
+    }
+  ]
+}

@@ -3,6 +3,7 @@ import type { GpsFix } from "../../core/src/types";
 import { validateGpsFix } from "../../core/src/gps";
 import type { RecordEnvelope } from "../../core/src/types";
 import { resolveOperatingConfiguration } from "./work-driver-context";
+import { calculateShiftBusinessKm, isValidShiftStartOdometer } from "./work-distance-rules";
 export type DriverIntentStatus = "pending_location" | "needs_attention" | "recorded" | "rejected";
 export type DriverIntent = { command: DriverTransitionCommand; status: DriverIntentStatus; createdAt: string; updatedAt: string; reason?: string };
 export type DriverEvent = { eventId: string; command: DriverTransitionCommand; gps: GpsFix; committedAt: string; revision: number; createdBy?: { personId: string; role: "driver" } };
@@ -202,13 +203,10 @@ export function validateDriverCompletion(snapshot:DriverStateProjection,intent:D
  if(c.expectedRevision!==snapshot.revision||c.expectedPriorState!==snapshot.state)return{ok:false,error:"stale_revision"};
  const target=transitionTarget(snapshot.state,c.eventType);if(!target)return{ok:false,error:"invalid_transition"};
  if(c.workflowVersion===2&&c.eventType==="shift_start"&&c.odometer){
-  const previous=snapshot.lastConfirmedOdometerKm;
-  if(previous!==undefined&&(c.odometer.readingKm<previous||c.odometer.previousConfirmedKm!==previous||c.odometer.personalKm!==c.odometer.readingKm-previous))return{ok:false,error:"invalid_command"};
-  if(previous===undefined&&(c.odometer.previousConfirmedKm!==undefined||c.odometer.personalKm!==undefined))return{ok:false,error:"invalid_command"};
+  if(!isValidShiftStartOdometer(snapshot.lastConfirmedOdometerKm,c.odometer.readingKm,c.odometer.previousConfirmedKm,c.odometer.personalKm))return{ok:false,error:"invalid_command"};
  }
  if(c.workflowVersion===2&&(c.eventType==="shift_end"||c.eventType==="shift_rotate")&&c.odometer){
-  if(snapshot.shiftStartOdometerKm===undefined||c.odometer.readingKm<snapshot.shiftStartOdometerKm||
-     c.odometer.businessKm!==c.odometer.readingKm-snapshot.shiftStartOdometerKm)return{ok:false,error:"invalid_command"};
+  if(calculateShiftBusinessKm(snapshot.shiftStartOdometerKm,c.odometer.readingKm,c.odometer.businessKm)===undefined)return{ok:false,error:"invalid_command"};
  }
  if(c.eventType==="shift_rotate"){const r=c.rotation;if(!r||snapshot.state!=="shift_active"||snapshot.shiftId!==r.outgoingShiftId||snapshot.shiftStartedAt!==r.outgoingShiftStartedAt||snapshot.shiftStartOdometerKm!==r.outgoingStartOdometerKm||Date.parse(c.transitionAt)<Date.parse(r.boundaryAt)||Date.parse(r.boundaryAt)<=Date.parse(r.outgoingShiftStartedAt))return{ok:false,error:"invalid_command"};}
 

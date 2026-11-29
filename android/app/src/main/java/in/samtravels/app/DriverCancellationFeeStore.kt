@@ -61,7 +61,7 @@ object DriverCancellationFeeStore {
     }
 
     fun updateCancellationFeeDraft(db:LocalDatabase,tripId:String,feePaise:Long?) {
-        require(feePaise==null||feePaise>=0L) { "cancellation_fee_must_be_non_negative_integer_paise" }
+        require(feePaise==null||TripFinancialRules.isValidPaise(feePaise)) { "cancellation_fee_must_be_non_negative_integer_paise" }
         db.runInTransaction {
             val id=draftRecordId(tripId)
             val row=db.records().get(id)?:error("form_working_copy_missing")
@@ -80,7 +80,7 @@ object DriverCancellationFeeStore {
 
     fun submitCancellationFee(db:LocalDatabase,tripId:String,feePaise:Long):JSONObject {
         require(tripId.matches(Regex("[A-Za-z0-9_-]{1,128}"))) { "trip_id_invalid" }
-        require(feePaise>=0L) { "cancellation_fee_must_be_non_negative_integer_paise" }
+        TripFinancialRules.validateCancellationFee(feePaise)
         ensureCancellationFeeDraft(db,tripId)
         var result:JSONObject?=null
         db.runInTransaction {
@@ -164,7 +164,7 @@ object DriverCancellationFeeStore {
     }
 
     fun updateCompletedTripFinancialDraft(db:LocalDatabase,tripId:String,values:JSONObject) {
-        validateCompletedTripFinancialValues(values,tripId,true,false)
+        TripFinancialRules.validateCompletedFinancialValues(values,tripId,true,false)
         db.runInTransaction {
             val id="__sam_travels_form_working_copy__:work.trip-completed-financials:$tripId"
             val row=db.records().get(id)?:error("form_working_copy_missing")
@@ -180,7 +180,7 @@ object DriverCancellationFeeStore {
     }
 
     fun submitCompletedTripFinancials(db:LocalDatabase,tripId:String,values:JSONObject):JSONObject {
-        validateCompletedTripFinancialValues(values,tripId,false,true)
+        TripFinancialRules.validateCompletedFinancialValues(values,tripId,false,true)
         ensureCompletedTripFinancialDraft(db,tripId)
         var result:JSONObject?=null
         db.runInTransaction {
@@ -225,18 +225,5 @@ object DriverCancellationFeeStore {
             if(left.has(key)!=right.has(key)) false else !left.has(key)||left.opt(key).toString()==right.opt(key).toString()
         }
 
-    private fun validateCompletedTripFinancialValues(values:JSONObject,tripId:String,allowMissingFare:Boolean,enforcePayers:Boolean) {
-        require(tripId.matches(Regex("[A-Za-z0-9_-]{1,128}"))) { "trip_id_invalid" }
-        if(!allowMissingFare)require(values.has("farePaise")) { "fare_required_non_negative_integer_paise" }
-        if(values.has("farePaise"))require(values.optLong("farePaise",-1L)>=0L&&values.optDouble("farePaise",Double.NaN)%1.0==0.0) { "fare_required_non_negative_integer_paise" }
-        listOf("toll","parking").forEach { kind ->
-            val amountKey=kind+"Paise";val payerKey=kind+"Payer"
-            if(values.has(amountKey)) {
-                require(values.optLong(amountKey,-1L)>=0L&&values.optDouble(amountKey,Double.NaN)%1.0==0.0) { kind+"_must_be_non_negative_integer_paise" }
-                if(enforcePayers)require(values.optString(payerKey) in setOf("driver","customer")) { kind+"_payer_required" }
-                if(values.has(payerKey))require(values.optString(payerKey) in setOf("driver","customer")) { kind+"_payer_invalid" }
-            } else require(!values.has(payerKey)) { kind+"_payer_without_amount" }
-        }
-    }
 
 }

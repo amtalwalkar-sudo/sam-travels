@@ -34,7 +34,7 @@ internal object DriverWorkflowContract {
         if(workflowVersion==2L&&(eventType=="shift_start"||eventType=="shift_end"||eventType=="shift_rotate")) {
             val odometer=command.optJSONObject("odometer")?:error("shift_odometer_required")
             val allowed=setOf("schemaVersion","readingKm","previousConfirmedKm","personalKm","businessKm")
-            require(odometer.keys().asSequence().toSet().all{it in allowed}&&odometer.optInt("schemaVersion",-1)==1) { "shift_odometer_invalid" }
+            require(odometer.keys().asSequence().toSet().all{it in allowed}&&odometer.optInt("schemaVersion",-1)==1) { "shift_odometer_invalid: schemaVersion=${odometer.opt("schemaVersion")}, keys=${odometer.keys().asSequence().toList().sorted()}" }
             fun validKm(key:String,required:Boolean=false):Long? {
                 if(!odometer.has(key)) { require(!required){"shift_odometer_invalid"};return null }
                 val value=odometer.opt(key) as? Number?:error("shift_odometer_invalid")
@@ -51,16 +51,17 @@ internal object DriverWorkflowContract {
         if (command.has("driverContext")) {
             require((eventType=="trip_start"&&workflowVersion==1L)||(eventType=="shift_start"&&workflowVersion==2L)) { "invalid_driver_context" }
             val driver=command.optJSONObject("driverContext")?:error("invalid_driver_context")
+            val legacyBaseFields=setOf("driverId","assignmentId","vehicleId")
             val baseFields=setOf("schemaVersion","driverId","assignmentId","vehicleId")
             val revisionFields=setOf("selectionRevision","driverRevision","vehicleRevision","assignmentRevision")
             val fields=driver.keys().asSequence().toSet()
-            require((fields==baseFields||fields==baseFields+revisionFields)&&
-                driver.optInt("schemaVersion",-1)==1&&driver.optString("driverId").matches(Regex("[A-Za-z0-9_-]{1,128}"))&&
+            val legacyShiftStart=eventType=="shift_start"&&workflowVersion==2L&&fields==legacyBaseFields
+            require((legacyShiftStart||fields==baseFields||fields==baseFields+revisionFields)&&
+                (legacyShiftStart||driver.optInt("schemaVersion",-1)==1)&&
+                driver.optString("driverId").matches(Regex("[A-Za-z0-9_-]{1,128}"))&&
                 driver.optString("assignmentId").matches(Regex("[A-Za-z0-9_-]{1,128}"))&&
                 driver.optString("vehicleId").matches(Regex("feature:vehicle:[A-Za-z0-9_-]{1,128}"))&&
-                (revisionFields.isEmpty()||revisionFields.all { field ->
-                    if (!driver.has(field)) true else integer(driver,field)>=0L
-                })) { "invalid_driver_context" }
+                (legacyShiftStart||fields==baseFields||revisionFields.all { field -> integer(driver,field)>=1L })) { "invalid_driver_context" }
         }
         if(command.has("tripContext")) {
             require(eventType=="trip_create"&&workflowVersion==2L) { "invalid_trip_context" }

@@ -15,11 +15,11 @@ const correction: HistoricalCorrectionV1 = {
   targetRecordRevision: 1, featureId: "compliance", chainRevision: 1,
   fieldPath: "validTo", beforeValue: "2026-01-31", afterValue: "2026-02-28",
   reason: "Correct source validity end date",
-  actor: { role: "admin", actorId: "admin-person", adminPinVerifiedAt: "2026-01-02T00:00:00.000Z" },
+  actor: { role: "admin", actorId: "admin-person" },
   recordedAt: "2026-01-02T00:00:00.000Z",
 };
 
-function service(corrections: HistoricalCorrectionV1[], identity = { async currentActor() { return { role: "admin", actorId: "admin-person", adminPinVerifiedAt: "2026-01-02T00:00:00.000Z" }; } }) {
+function service(corrections: HistoricalCorrectionV1[], identity = { async currentActor() { return { role: "admin", actorId: "admin-person" }; } }) {
   return new ComplianceAnalysisService(
     { async list() { return [record]; } } as never,
     { async list() { return []; }, async recordDecision() { throw new Error("not_expected"); } } as never,

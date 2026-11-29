@@ -21,10 +21,15 @@ function monthDateOffset(offset) {
   date.setUTCMonth(date.getUTCMonth() + offset);
   return date.toISOString().slice(0, 10);
 }
-const loanStartDate = monthDateOffset(-10);
-const firstEmiDate = monthDateOffset(-9);
+const loanStartDate = monthDateOffset(-7);
+const firstEmiDate = monthDateOffset(-6);
 const complianceValidTo = monthDateOffset(12);
 const nextServiceDate = monthDateOffset(6);
+const nextEmiDueDate = monthDateOffset(1);
+const futurePaymentDate = futureDateOffsetDays(1);
+const nextEmiAfterFuturePaymentDate = futurePaymentDate < nextEmiDueDate
+  ? nextEmiDueDate
+  : monthDateOffset(2);
 const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", "4173", "--strictPort"], {
   detached: true, stdio: "ignore",
 });
@@ -44,15 +49,13 @@ try {
   await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
   await page.getByLabel("Person name").fill("Admin Form Browser Admin");
   await page.getByLabel("Admin role").check();
-  await page.getByLabel("Set initial Admin PIN").fill("4831");
   await page.getByRole("button", { name: "Enroll person", exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Person enrolled." }).waitFor({ state: "visible" });
   await page.locator("label").filter({ hasText: "Select person" }).locator("select").selectOption({ label: "Admin Form Browser Admin" });
   await page.getByLabel("Active role").selectOption("admin");
-  await page.getByLabel("Admin PIN").fill("4831");
   await page.getByRole("button", { name: "Activate role", exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Role activated." }).waitFor({ state: "visible" });
-  console.log("Admin identity enrolled and PIN-verified actor activated.");
+  console.log("Admin identity enrolled and actor activated without a PIN.");
   await page.getByRole("button", { name: "Business setup", exact: true }).click();
   await page.getByLabel("Business start date").fill("2024-01-01");
   await page.getByRole("button", { name: /Set business start date|Save changes/, exact: true }).click();
@@ -204,7 +207,7 @@ try {
     throw new Error("admin_prepayment_commit_failed");
   }
   await paymentPanel.getByRole("button", { name: "Record payment", exact: true }).click();
-  await paymentPanel.getByLabel("Payment date").fill(futureDateOffsetDays(1));
+  await paymentPanel.getByLabel("Payment date").fill(futurePaymentDate);
   // The prior prepayment creates schedule v2 effective today. Select that effective
   // schedule explicitly; the restored payment draft may still carry v1.
   await paymentPanel.getByLabel("Schedule version").selectOption("2");
@@ -214,16 +217,22 @@ try {
   const allocationStatus = paymentPanel.getByRole("status");
   await allocationStatus.waitFor({ state: "visible" });
   const allocationMessage = (await allocationStatus.allTextContents()).join(" ");
-  if (!allocationMessage.includes("No eligible due EMI was suggested; amount will remain unallocated unless you add an allocation.")) {
-    throw new Error("admin_future_payment_allocation_result_mismatch");
+  if (futurePaymentDate < nextEmiDueDate) {
+    if (!allocationMessage.includes("No eligible due EMI was suggested; amount will remain unallocated unless you add an allocation.")) {
+      throw new Error("admin_future_payment_allocation_result_mismatch");
+    }
+    console.log("Future-dated payment before the next due date remains unallocated.");
+  } else if (!allocationMessage.includes("Suggested oldest-due-first allocation.")) {
+    throw new Error("admin_due_date_payment_allocation_result_mismatch");
+  } else {
+    console.log("Payment on the next EMI due date is allocated to the due installment.");
   }
-  console.log("Future-dated payment allocation eligibility was verified.");
   await paymentPanel.getByRole("button", { name: "Save payment", exact: true }).click();
   await paymentPanel.getByRole("status").filter({ hasText: "Payment recorded atomically." }).waitFor({ state: "visible" });
   await paymentPanel.getByText("EMI-FUTURE-ACCEPTANCE-1", { exact: false }).waitFor({ state: "visible" });
-  console.log("Future-dated payment correctly remains unallocated before the next EMI due-date cutoff.");
+  if (futurePaymentDate < nextEmiDueDate) console.log("Future-dated payment correctly remains unallocated before the next EMI due-date cutoff.");
   await paymentPanel.getByRole("button", { name: "Record payment", exact: true }).click();
-  await paymentPanel.getByLabel("Payment date").fill(monthDateOffset(1));
+  await paymentPanel.getByLabel("Payment date").fill(nextEmiAfterFuturePaymentDate);
   await paymentPanel.getByLabel("Schedule version").selectOption("2");
   await paymentPanel.getByLabel("Amount paid (₹)").fill("10000");
   await paymentPanel.getByLabel("Transaction reference (optional)").fill("EMI-NEXT-DUE-ACCEPTANCE-1");
@@ -232,12 +241,17 @@ try {
   await paymentPanel.getByRole("button", { name: "Save payment", exact: true }).click();
   await paymentPanel.getByRole("status").filter({ hasText: "Payment recorded atomically." }).waitFor({ state: "visible" });
     await paymentPanel.getByRole("button", { name: "Settle & close", exact: true }).click();
-  await paymentPanel.getByLabel("Settlement date").fill(monthDateOffset(1));
+  await paymentPanel.getByLabel("Settlement date").fill(nextEmiAfterFuturePaymentDate);
   await paymentPanel.getByRole("button", { name: "Check settlement amount", exact: true }).click();
   await paymentPanel.getByRole("button", { name: "Checking…", exact: true }).waitFor({ state: "visible", timeout: 5000 });
   await paymentPanel.getByRole("button", { name: "Check settlement amount", exact: true }).waitFor({ state: "visible", timeout: 10000 });
   console.log("Settlement preview status element count:", await paymentPanel.locator("[role=status]").count());
-  await paymentPanel.getByText("Settlement amount:", { exact: false }).waitFor({ state: "visible", timeout: 15000 });
+  try {
+    await paymentPanel.getByText("Settlement amount:", { exact: false }).waitFor({ state: "visible", timeout: 15000 });
+  } catch (error) {
+    console.log("Settlement preview status:", await paymentPanel.getByRole("status").allTextContents());
+    throw new Error("admin_settlement_preview_failed");
+  }
   await paymentPanel.getByRole("button", { name: "Confirm settlement and close Loan", exact: true }).click();
   await paymentPanel.getByRole("status").filter({ hasText: "Final settlement recorded and Loan closed." }).waitFor({ state: "visible" });
   await page.getByRole("heading", { name: "Platform Fees", exact: true }).waitFor({ state: "visible" });

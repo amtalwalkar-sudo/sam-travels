@@ -9,6 +9,14 @@ This document is the product-rule authority for the Admin experience. It records
 
 A conflict with a technical contract must be resolved by following that contract's authority and updating the appropriate owning documentation through review. This document does not weaken technical guarantees.
 
+## Approved identity and Admin access amendment (2026-11-29)
+
+For the current single-driver, single-admin, single-vehicle deployment, Admin access does not require a PIN or password. Remove the Admin PIN requirement from enrolment, role activation, authorization checks, browser and Android flows, and local credential storage. The app must also delete any legacy Admin PIN credential when upgrading.
+
+Person identity and role attribution remain in place so business actions and historical corrections retain stable actor IDs and Driver/Admin roles. This identity layer is attribution and role selection, not an authentication barrier. Admin authority is granted by activating an active person's Admin role. Do not remove actor attribution, record validation, correction provenance, backup integrity, or other data-integrity protections.
+
+If the product later expands to multiple drivers, admins, or devices with distinct users, define and approve an appropriate authentication and authorization model before enabling that deployment. Do not silently reintroduce a PIN.
+
 ## 1. Product scope and explicit driver-scope decision
 
 Admin contains six sections:

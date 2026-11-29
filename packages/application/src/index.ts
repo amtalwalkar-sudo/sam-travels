@@ -71,3 +71,4 @@ export * from "./work-driver-selection-service";
 export * from "./historical-trip-backfill-service";
 export * from "./historical-trip-backfill-correction-service";
 export * from "./operating-configuration-service";
+export * from "./work-event-consumer-receipt";

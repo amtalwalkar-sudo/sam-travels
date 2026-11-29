@@ -39,7 +39,6 @@ class NativeBusinessExpensesRoomBackupTest {
                 java.net.URLEncoder.encode(fuelId, "UTF-8").replace("+", "%20")
             db.records().put(record(fuelId, JSONObject().put("schemaVersion", 1).put("kind", "fuel_purchase").put("id", fuelId).put("revision", 1).put("businessDate", "2026-11-15").put("occurredAt", at).put("vehicleId", vehicleId).put("odometerKm", 45000).put("pricePaisePerKg", 9000).put("amountPaise", 18000).put("partialRefill", false), at))
             val actor = JSONObject().put("role", "admin").put("actorId", "admin-room")
-                .put("adminPinVerifiedAt", at)
             val correctionData = JSONObject().put("schemaVersion", 1)
                 .put("correctionId", "android-fuel-amount-fix").put("targetRecordId", fuelId)
                 .put("targetRecordRevision", 1).put("featureId", "business-expenses")

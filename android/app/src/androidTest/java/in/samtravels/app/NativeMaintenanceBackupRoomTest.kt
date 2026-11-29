@@ -176,7 +176,6 @@ class NativeMaintenanceBackupRoomTest {
 
             val driverActor = JSONObject().put("role", "driver").put("actorId", "driver-1")
             val adminActor = JSONObject().put("role", "admin").put("actorId", "admin-1")
-                .put("adminPinVerifiedAt", timestamp)
             val first = correction(firstId, 1, 10000L, 12500L,
                 "Receipt amount was entered incorrectly", driverActor)
             val firstHead = chainHead(1, "maintenance-fix-1", 1)

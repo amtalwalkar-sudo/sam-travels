@@ -40,13 +40,12 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
       assertTrue("Admin shell", support.await(activity, "!!document.querySelector('.admin-replacement-shell')", 15000))
       support.eval(activity, "[...document.querySelectorAll('label')].find(n=>n.textContent.includes('Admin role'))?.querySelector('input[type=checkbox]')?.click()")
       support.set(activity, "Person name", "$marker Admin")
-      support.set(activity, "Set initial Admin PIN", "4831")
       support.eval(activity, "document.querySelector('form button')?.click()")
       assertTrue("Enroll", support.await(activity, "document.querySelector('[role=status]')?.textContent.includes('Person enrolled')", 15000))
       assertTrue("Activation controls", support.await(activity,
           "(()=>{const l=[...document.querySelectorAll('label')].find(n=>n.textContent.includes('Select person'));return !!l?.querySelector('select')&&[...l.querySelectorAll('option')].some(o=>o.textContent.trim()==='$marker Admin')})()", 15000))
       check(support.javascriptValue(activity, """(()=>{const q=t=>[...document.querySelectorAll('select')].find(s=>s.closest('label')?.textContent.includes(t));const p=q('Select person'),r=q('Active role');if(!p||!r)return false;const o=[...p.options].find(o=>o.textContent.trim()==='$marker Admin');if(!o)return false;const set=(s,v)=>{Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,v);s.dispatchEvent(new Event('change',{bubbles:true}))};set(p,o.value);set(r,'admin');return true})()""") == "true")
-      check(support.javascriptValue(activity, """(()=>{const i=[...document.querySelectorAll('label')].find(n=>n.textContent.trim()==='Admin PIN')?.querySelector('input');if(!i)return false;Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,'4831');i.dispatchEvent(new Event('input',{bubbles:true}));i.closest('form')?.querySelector('button')?.click();return true})()""") == "true")
+      support.click(activity, "Activate role")
       assertTrue("Activated", support.await(activity, "document.querySelector('[role=status]')?.textContent.includes('Role activated')", 15000))
       support.eval(activity, "document.getElementById('admin-section-trigger-vehicle')?.click()")
       AdminTestUiControlSupport.retireProfileVehicle(
@@ -73,7 +72,7 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
       support.click(activity, "Set business start date")
       assertTrue("Start date saved",
           support.await(activity, "document.body.innerText.includes('Business start date saved.')", 15000))
-      support.eval(activity, "document.getElementById('admin-section-trigger-driver')?.click()")
+      support.eval(activity, "(()=>{const b=document.getElementById('admin-section-trigger-driver');if(b&&b.getAttribute('aria-expanded')!=='true')b.click()})()")
       support.click(activity, "Add driver")
       support.set(activity, "Driver name", marker + " Driver")
       support.set(activity, "Driving licence number", "LIC-" + marker)
@@ -106,8 +105,8 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
           activity, support, db, historicalDriverId, vehicleRecordId!!, marker,
       )
 
-      TripFinancialCorrectionAcceptanceSupport.assertTripFinancialCorrection(
-          activity, support, db, driverData.getString("driverId"), vehicleRecordId!!, assignmentRecordId!!,
+      activity = TripFinancialCorrectionAcceptanceSupport.assertTripFinancialCorrection(
+          activity, support, db, driverData.getString("driverId"), vehicleRecordId!!, assignmentRecordId!!, "$marker Admin",
       )
       support.eval(activity, "document.getElementById('admin-section-trigger-compliance')?.click()")
       support.click(activity, "Add compliance / renewal")
@@ -309,7 +308,6 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
       else db.records().remove("driver-state")
       if (previousPerformanceSettings != null) db.records().put(previousPerformanceSettings)
       else db.records().remove("feature:performance:settings")
-      runCatching { SecureCredentialVault(app).remove("sam-travels-admin-pin-v1") }
       NativeStartupRecovery.invalidate(db)
       instrumentation.runOnMainSync { activity.finish() }
       db.close()

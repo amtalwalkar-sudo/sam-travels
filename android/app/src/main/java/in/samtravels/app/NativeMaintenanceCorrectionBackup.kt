@@ -111,6 +111,7 @@ internal object NativeMaintenanceCorrectionBackup {
                     "maintenance_correction_before_value_mismatch"
                 }
                 val actor = data.optJSONObject("actor") ?: error("maintenance_correction_actor_invalid")
+                // Older backups may contain this metadata; it is never required or used for authority.
                 assertExactKeys(actor, setOf("role", "actorId"), setOf("adminPinVerifiedAt"))
                 val role = actor.optString("role")
                 val actorId = actor.optString("actorId")
@@ -122,13 +123,13 @@ internal object NativeMaintenanceCorrectionBackup {
                     createdBy.optString("role") == role) {
                     "maintenance_correction_actor_envelope_mismatch"
                 }
-                if (role == "admin") {
-                    require(actor.has("adminPinVerifiedAt") && validInstant(actor.optString("adminPinVerifiedAt"))) {
-                        "maintenance_correction_admin_verification_required"
+                if (actor.has("adminPinVerifiedAt")) {
+                    require(validInstant(actor.optString("adminPinVerifiedAt"))) {
+                        "maintenance_correction_legacy_actor_metadata_invalid"
                     }
-                } else {
-                    require(!actor.has("adminPinVerifiedAt") &&
-                        originalEnvelope.optJSONObject("createdBy")?.optString("personId") == actorId) {
+                }
+                if (role == "driver") {
+                    require(originalEnvelope.optJSONObject("createdBy")?.optString("personId") == actorId) {
                         "maintenance_correction_driver_authority_invalid"
                     }
                 }

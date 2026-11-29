@@ -159,7 +159,7 @@ This inventory was inspected on main at 8d7564b93ff9518ef89e17fe5e1133c250c4eb16
 - apps/web/src/ui/AdminWorkspace.css contains current Admin/loan presentation styling.
 - apps/web/src/ui/admin-services-context.tsx supplies explicit Admin service and identity-record dependencies.
 - packages/application/src/admin-presentation-services.ts defines the typed service boundary supplied to Admin.
-- PersonIdentityPanel is mounted at workspace level. Preserve existing identity/security responsibilities; do not weaken authentication/authorization policy as part of visual replacement.
+- PersonIdentityPanel is mounted at workspace level. Preserve person identity, active-role validation and actor attribution. The approved single-user access amendment removes Admin PIN authentication; presentation changes must not reintroduce a PIN or remove role and attribution validation.
 
 ### Section and form inventory
 
@@ -226,7 +226,7 @@ Physical-device testing remains a separate final owner acceptance gate. Green CI
 10. Stale revisions fail safely without overwriting newer records.
 11. Business calculations, eligibility, validation, histories and action results match owner services.
 12. PWA and Android have equivalent business outcomes while using their correct authoritative stores.
-13. Existing Admin/Driver identity, PIN/role, actor attribution and correction permissions remain enforced by authoritative services.
+13. Existing Admin/Driver identity, role attribution and correction permissions remain enforced by authoritative services. Admin role activation is PIN-free for the approved single-user deployment.
 14. Offline and blocked lifecycle states remain safe; no premature action enablement.
 15. Backup/restore round-trips capability records and histories through existing validators.
 16. Keyboard, focus, touch, screen-reader feedback and mobile viewport behaviour remain accessible.
