@@ -255,3 +255,28 @@ This pass narrows the previously open Work/Shift verification instead of repeati
 ### Verification state
 - This was source/test-body inspection only. No test command was executed in this pass, and GitHub still reported no workflow runs/status checks for the inspected head.
 - CE-002 remains Incomplete. The next action is a narrowly scoped integration test (or proof that an existing exact-path test already covers it), followed by execution of the browser and Android suites on the final PR head.
+
+
+## 6. Progress update — CE-003 Maintenance accrual evidence (PR head `4d41def`)
+
+### Production path confirmed
+- `WorkApplicationRuntimeV1.initialize` creates the platform workflow repository, creates `WorkApplicationCoordinatorV1` workflow service, then initializes the coordinator. The same runtime factory selects the Room-backed native adapter on Android and Dexie in the browser.
+- `WorkApplicationCoordinatorV1.initialize` rebuilds the event projection, replays durable undelivered events, reconciles pending intents and resumes eligible background work. Its publisher wraps each event in `consumeDriverEventOnce`, invokes `accrueMaintenanceForCompletedWorkDay`, then dispatches the Log Book event.
+- `accrueMaintenanceForCompletedWorkDay` accepts only v2 `shift_rotate`, resolves exactly one daily-distance projection linked to the outgoing shift and rotation event, and rejects any unallocated entry, non-zero unallocated total or mismatch between entry sum and published total.
+- `MaintenanceService.accrueDailyBusinessKilometres` independently re-reads the authoritative Work daily record, validates vehicle/date/shape, every business and personal allocation, and totals; it snapshots the effective rate for the operational date and persists the Work record ID/revision. Replays return the same immutable accrual only when source identity/revision and allocated totals still match. Concurrent creation is reconciled by re-reading the existing record.
+- The accrual stores business and personal kilometres/amounts separately. A later rate-history change does not rewrite a committed accrual.
+
+### Existing regression coverage confirmed by test-body inspection
+- `tests/maintenance-service.test.ts`: immutable daily accrual from fully allocated distance; effective-rate snapshot; duplicate accrual replay; later rate change does not rewrite accrual; automatic accrual only from completed 04:00 rotation; ordinary shift-end does not accrue; pending operational-boundary contribution is rejected.
+- `tests/maintenance-domain.test.ts`: Asia/Kolkata 04:00 effective date and rate changes applied only from their effective business date.
+- `tests/maintenance-daily-accrual-integration.test.ts`: rejects zero-km pending entries even when aggregate unallocated total is zero; rejects entry/total mismatch; accepts only fully allocated reconciled entries.
+- Android `WorkDailyBusinessKilometreBackupTest.dailyWorkDistanceBackupMustReconcileWithSourceEvents` validates the saved Work distance projection against immutable source events. Native Maintenance backup validation also checks accrual source identity/revision, allocation totals and effective-rate snapshot (production validator traced in the prior source pass).
+
+### Remaining CE-003 proof
+- The inspected Maintenance service tests do not yet show a direct assertion that mutating the Work daily record after an accrual causes the existing accrual replay to fail with `maintenance_daily_accrual_immutable_conflict`.
+- The coordinator lifecycle test remains a mocked ordering test; the exact shared-coordinator → Maintenance → Log Book path still needs the end-to-end coverage already recorded under CE-002.
+- Native Room backup validator parity needs its exact test-to-validator path included in the CE-005 restore/backup pass.
+- CE-003 remains Incomplete until those targeted assertions and execution on the final PR head are verified.
+
+### Verification state
+- Source and test-body inspection only; no test command has been executed in this pass. The audit remains evidence collection, not a test-pass claim.
