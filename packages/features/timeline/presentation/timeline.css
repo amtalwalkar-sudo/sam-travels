@@ -17,11 +17,11 @@
 .timeline-shift-heading strong{font-size:11px;color:#fff}.timeline-shift-heading span{font-size:9px;color:#aab8c4;background:#263746;border-radius:20px;padding:5px 8px}
 .timeline-events{display:grid;gap:8px}
 .timeline-event{display:grid;grid-template-columns:76px minmax(0,1fr);gap:8px;padding:10px 9px;border-left:2px solid #52758b;background:#1b2a36;border-radius:8px}
-.timeline-event-time{font-size:10px;color:#65b9e8;font-weight:700;padding-top:2px}
+.timeline-event-time{font-size:10px;color:#79cbb5;font-weight:700;padding-top:2px}
 .timeline-event-content{display:grid;gap:4px;min-width:0}.timeline-event-content strong{font-size:12px;color:#fff;text-transform:capitalize}.timeline-event-content small{font-size:10px;line-height:1.4;color:#aab8c4;overflow-wrap:anywhere}
-.timeline-event.boundary{background:#263746;border-left-color:#65b9e8}
+.timeline-event.boundary{background:#263746;border-left-color:#79cbb5}
 .timeline-event.system{border-left-style:dashed;background:#263746}.timeline-event.system .timeline-event-content strong{font-size:10px;letter-spacing:.04em}
-.timeline-event.ride{border-color:#52758b}
+.timeline-event.ride{border-color:#79cbb5}
 .timeline-event.cancelled{background:#302a25;border-left-color:#c69b70}
 .timeline-event.cancelled .timeline-event-content small{color:#d6b99a}
 .timeline-summary{margin-top:10px;padding:12px;background:#1a2934;border:1px solid #405363;border-radius:10px}
@@ -35,7 +35,7 @@
 @media(min-width:620px){.timeline-screen{margin:0;padding:0 24px 34px}.timeline-shift{padding:16px}.timeline-event{grid-template-columns:88px minmax(0,1fr)}}
 .timeline-event.pickup{background:transparent;border-left:0;padding-top:5px;padding-bottom:5px}
 .timeline-event.pickup .timeline-event-content{display:flex;align-items:center;gap:9px}
-.timeline-event.pickup .timeline-event-content:before{content:"↓";font-size:20px;line-height:1;color:#65b9e8;font-weight:700}
+.timeline-event.pickup .timeline-event-content:before{content:"↓";font-size:20px;line-height:1;color:#79cbb5;font-weight:700}
 .timeline-event.pickup .timeline-event-content strong{font-size:10px;color:#aab8c4;text-transform:uppercase;letter-spacing:.04em}
 .timeline-event.pickup .timeline-event-content small{font-size:10px}
 
@@ -61,7 +61,7 @@
 .timeline-week-day span{font-size:9px;text-transform:uppercase}
 .timeline-week-day strong{font-size:15px;color:#fff}
 .timeline-week-day small{font-size:8px;line-height:1.2;text-align:center;overflow-wrap:anywhere}
-.timeline-week-day.selected{border-color:#65b9e8;background:#21394a;box-shadow:inset 0 0 0 1px #65b9e8}
+.timeline-week-day.selected{border-color:#79cbb5;background:#21394a;box-shadow:inset 0 0 0 1px #65b9e8}
 .timeline-selected-period{margin:12px 2px 16px;color:#e6edf2;font-size:13px;font-weight:700}
 .timeline-refreshing{padding:9px 12px;border-radius:8px;background:#1b2a36;color:#aab8c4;font-size:10px}
 .timeline-shift-section{margin:0 0 16px;padding:13px 10px 14px;background:#17232d;border:1px solid #344452;border-radius:13px}
@@ -71,21 +71,21 @@
 .timeline-shift-sequence{display:grid;gap:7px}
 .timeline-event-card{display:grid;grid-template-columns:68px minmax(0,1fr) 12px;align-items:start;gap:8px;width:100%;padding:11px 9px;border:0;border-left:3px solid #52758b;border-radius:8px;background:#1b2a36;color:inherit;text-align:left;cursor:pointer}
 .timeline-event-card:hover,.timeline-event-card:focus-visible{outline:2px solid #65b9e8;outline-offset:1px}
-.timeline-event-card.shift{background:#263746;border-left-color:#65b9e8}
+.timeline-event-card.shift{background:#263746;border-left-color:#79cbb5}
 .timeline-event-card.pickup{background:#17232d;border-left:2px dashed #52758b}
 .timeline-event-card.ride{border-left-color:#91e0bd}
 .timeline-event-card.cancelled{background:#302a25;border-left-color:#c69b70}
 .timeline-event-card.system{background:#263746;border-left:2px dashed #65b9e8}
-.timeline-card-time{padding-top:2px;color:#65b9e8;font-size:10px;font-weight:750}
+.timeline-card-time{padding-top:2px;color:#79cbb5;font-size:10px;font-weight:750}
 .timeline-card-body{display:grid;gap:4px;min-width:0}
 .timeline-card-body strong{color:#fff;font-size:12px}
 .timeline-card-body small{color:#aab8c4;font-size:10px;line-height:1.4;overflow-wrap:anywhere}
 .timeline-event-card.cancelled .timeline-card-body small{color:#d6b99a}
-.timeline-card-open{color:#65b9e8;font-size:18px;line-height:1}
+.timeline-card-open{color:#79cbb5;font-size:18px;line-height:1}
 .timeline-detail-backdrop{position:fixed;inset:0;z-index:1000;display:flex;align-items:flex-end;justify-content:center;padding:12px;background:#050b10cc}
 .timeline-detail-panel{width:min(100%,560px);max-height:min(82vh,760px);overflow:auto;padding:20px;border:1px solid #52758b;border-radius:18px 18px 12px 12px;background:#172630;color:#fff;box-shadow:0 16px 50px #0009}
 .timeline-detail-header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
-.timeline-detail-header small{color:#65b9e8;font-size:9px;letter-spacing:.1em}
+.timeline-detail-header small{color:#79cbb5;font-size:9px;letter-spacing:.1em}
 .timeline-detail-header h3{margin:6px 0 0;font-size:21px}
 .timeline-detail-header button{width:36px;height:36px;border:1px solid #405363;border-radius:9px;background:#263746;color:#fff;font-size:22px}
 .timeline-detail-status{display:inline-block;margin:14px 0;padding:5px 9px;border-radius:20px;background:#263746;color:#91e0bd;font-size:10px;font-weight:700}
@@ -103,13 +103,13 @@
 @media(min-width:620px){.timeline-detail-backdrop{align-items:center}.timeline-detail-panel{border-radius:16px}.timeline-shift-section{padding:16px}.timeline-event-card{grid-template-columns:84px minmax(0,1fr) 12px}}
 @media(max-width:360px){.timeline-week-grid{gap:2px}.timeline-week-day{padding:7px 1px}.timeline-week-day span{font-size:8px}.timeline-week-day small{font-size:7px}.timeline-event-card{grid-template-columns:58px minmax(0,1fr) 10px;gap:6px;padding:9px 6px}}
 
-.timeline-summary header button{border:0;background:transparent;color:#65b9e8;font-size:9px;font-weight:750;letter-spacing:.04em;cursor:pointer}
+.timeline-summary header button{border:0;background:transparent;color:#79cbb5;font-size:9px;font-weight:750;letter-spacing:.04em;cursor:pointer}
 .timeline-summary header button:focus-visible{outline:2px solid #65b9e8;outline-offset:3px;border-radius:3px}
 .timeline-shift-detail-metrics div small{display:block;margin-top:5px;color:#8295a3;font-size:8px;text-transform:uppercase}
 
 /* Pickup attempts stay visually outside completed ride cards as a connector event. */
 .timeline-event-card.pickup{grid-template-columns:68px minmax(0,1fr) 12px;padding:5px 9px;background:transparent;border:0}
 .timeline-event-card.pickup .timeline-card-body{display:flex;align-items:center;gap:9px}
-.timeline-event-card.pickup .timeline-card-body:before{content:"↓";flex:none;color:#65b9e8;font-size:19px;font-weight:400}
+.timeline-event-card.pickup .timeline-card-body:before{content:"↓";flex:none;color:#79cbb5;font-size:19px;font-weight:400}
 .timeline-event-card.pickup .timeline-card-body strong{color:#a9c9db;font-size:11px}
 .timeline-event-card.pickup .timeline-card-body small{font-size:9px}
