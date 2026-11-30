@@ -31,14 +31,14 @@ export type PrimaryScreenCompositionProps = Readonly<{
   workspace: PrimaryScreenWorkspace;
   performanceCalculation: Pick<PerformanceCalculationServiceV1, "calculate">;
   fullCostBreakeven: Pick<FullCostBreakevenService, "calculate">;
-  onConfigureOperatingPair: () => void;
-  adminInitialExpandedSection: string;
+  onConfigureOperatingPair?: () => void;
+  adminInitialExpandedSection?: string;
 }>;
 
 /** Generic primary-screen host. Feature renderers own their UI; this layer supplies typed contexts only. */
 export function PrimaryScreenComposition({
   activeScreen, runtimeRegistry, workspace,
-  performanceCalculation, fullCostBreakeven, onConfigureOperatingPair, adminInitialExpandedSection,
+  performanceCalculation, fullCostBreakeven, onConfigureOperatingPair = () => undefined, adminInitialExpandedSection = "finance",
 }: PrimaryScreenCompositionProps) {
   const performanceController = useMemo(
     () => new PerformanceScreenControllerV1(
