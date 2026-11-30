@@ -11,7 +11,7 @@ export function DriveScreen({ context }: { context: DriveScreenContextV1 }) {
     <WorkScreenShell
       heading={<WorkScreenHeading />}
       status={<WorkScreenStatus ready={workspace.ready} error={workspace.error} />}
-      workflow={<DriverWorkflowPanel workspace={workspace} />}
+      workflow={<DriverWorkflowPanel workspace={workspace} onConfigureOperatingPair={context.onConfigureOperatingPair} />}
       extensions={extensions}
     />
   );
