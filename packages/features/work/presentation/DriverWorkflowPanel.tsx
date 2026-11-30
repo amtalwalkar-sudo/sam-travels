@@ -88,11 +88,25 @@ export function DriverWorkflowPanel({ workspace, onConfigureOperatingPair }: Dri
             {driver?.lastConfirmedOdometerKm !== undefined && shiftStartOdometer !== "" &&
               <small className="driver-note">Personal kilometres: {Math.max(0, Number(shiftStartOdometer) - driver.lastConfirmedOdometerKm)} km</small>}
             {driver?.lastConfirmedOdometerKm === undefined && <small className="driver-note">First shift: personal kilometres are not available.</small>}
-            <button className="primary-action" disabled={!driver || !hasWorkDriverSelection || driverBusy || pendingBlocksWorkflow ||
-              (shiftStartOdometer === "" && driver?.lastConfirmedOdometerKm === undefined) ||
-              !Number.isSafeInteger(Number(shiftStartOdometer || driver?.lastConfirmedOdometerKm)) ||
-              Number(shiftStartOdometer || driver?.lastConfirmedOdometerKm) < (driver?.lastConfirmedOdometerKm ?? 0)}
-              onClick={() => dispatch("shift_start", Number(shiftStartOdometer || driver?.lastConfirmedOdometerKm))}>Start shift</button>
+            {(() => {
+              const rawReading = shiftStartOdometer || (driver?.lastConfirmedOdometerKm === undefined ? "" : String(driver.lastConfirmedOdometerKm));
+              const reading = Number(rawReading);
+              const reasons = [
+                !driver ? "Work/Shift state is still restoring." : "",
+                !hasWorkDriverSelection ? "No driver is selected for Work." : "",
+                driverBusy ? "Another Work action is currently saving." : "",
+                pendingBlocksWorkflow ? "A pending action, recovery, or 04:00 boundary must be resolved first." : "",
+                rawReading === "" ? "Enter a shift-start odometer; there is no previous confirmed reading." : "",
+                rawReading !== "" && !Number.isSafeInteger(reading) ? "The odometer must be a whole number." : "",
+                rawReading !== "" && Number.isSafeInteger(reading) && reading < (driver?.lastConfirmedOdometerKm ?? 0)
+                  ? "The reading is below the latest confirmed odometer (" + driver?.lastConfirmedOdometerKm + " km)." : "",
+              ].filter(Boolean);
+              return <>
+                {reasons.length > 0 && <p className="driver-note" role="status">Start shift unavailable: {reasons.join(" ")}</p>}
+                <button className="primary-action" disabled={reasons.length > 0}
+                  onClick={() => dispatch("shift_start", reading)}>Start shift</button>
+              </>;
+            })()}
           </>}
           {driver?.state === "shift_active" && <>
             {pendingBoundary && <div className="pending-list" role="alert">
