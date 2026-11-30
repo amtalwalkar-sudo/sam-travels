@@ -485,3 +485,8 @@ Exact existing test bodies now mapped to the remaining backup contract:
 - Identified a material contract/code discrepancy in Fuel: the normative contract says partial refills are excluded from full-to-full mileage and cost/km interval calculations, while `calculateFuelIntervals` and its tests explicitly include intervening partial refill quantity/spend. Full-Cost consumes the resulting interval rate and does not separately add partial-refill spend as a dated fuel cost.
 - No fuel formula or cost-allocation policy was changed. The interpretation must be confirmed before implementation because excluding partials from the interval rate requires a separate path to preserve the rule that every fuel purchase remains a recognized business expense. This is a financial policy question, not a reason to add an engine.
 - CE-004 remains Incomplete pending the owner's clarification, completion of the source-to-contract audit and exact-head execution.
+
+## Latest source-fence correction commit
+
+- Direct Business Start Date allocation fence, mixed-revision regression, and audit update are committed together in `27f024e2a791fbdc29c61528dd5be50df0f86170`.
+- Exact-head CI has not yet reported a run for this commit. Do not count the new allocation test as passed until the workflow executes on the resulting PR head.
