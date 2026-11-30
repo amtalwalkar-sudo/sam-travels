@@ -118,9 +118,9 @@ export function ComplianceHistoricalCorrection({ record, service, onCorrected }:
       </div>
       <label>Reason for correction<textarea rows={2} maxLength={1000} value={reason}
         onChange={event => { resetIntent(); setReason(event.target.value); }} /></label>
-      <button className="admin-primary" type="button" disabled={busy || !reason.trim()} onClick={() => void submit()}>
+      <div className="form-action-footer"><button className="admin-primary" type="button" disabled={busy || !reason.trim()} onClick={() => void submit()}>
         {busy ? "Appending correction…" : "Append correction"}
-      </button>
+      </button></div>
     </div>}
     {history.length > 0 && <details className="compliance-correction-history">
       <summary>Correction history ({history.length})</summary>
