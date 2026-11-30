@@ -23,7 +23,7 @@ function overlapKey(item: Overview["overlaps"][number]) {
   return [item.vehicleId, item.firstRecordId, item.secondRecordId, item.from, item.to].join("|");
 }
 
-export function AdminComplianceOverview() {
+export function AdminComplianceOverview({ sourceRevision }: { sourceRevision: string }) {
   const services = useAdminComplianceServices();
   const corrections = useAdminComplianceCorrectionAdapter();
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -66,6 +66,11 @@ export function AdminComplianceOverview() {
     }
   }, [services, refreshDailyCosts]);
   useEffect(() => { void refresh(); }, [refresh]);
+  // Refresh source projections when the parent observes a new immutable Room revision.
+  // Keep this component mounted so in-progress correction editor state is preserved.
+  useEffect(() => {
+    if (sourceRevision) void refresh();
+  }, [sourceRevision, refresh]);
   useEffect(() => {
     if (!overview) return;
     void refreshDailyCosts(overview);
