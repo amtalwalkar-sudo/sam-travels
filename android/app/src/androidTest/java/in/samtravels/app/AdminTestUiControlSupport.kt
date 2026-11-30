@@ -63,7 +63,10 @@ internal object AdminTestUiControlSupport {
             const p = c instanceof HTMLSelectElement ? HTMLSelectElement.prototype
                 : c instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype
                 : HTMLInputElement.prototype;
-            Object.getOwnPropertyDescriptor(p, 'value').set.call(c, '$text');
+            const option = c instanceof HTMLSelectElement
+                ? [...c.options].find(o => o.value === '$text' || o.textContent.trim() === '$text')
+                : null;
+            Object.getOwnPropertyDescriptor(p, 'value').set.call(c, option ? option.value : '$text');
             if (c instanceof HTMLSelectElement) c.dispatchEvent(new Event('input', { bubbles: true }));
             c.dispatchEvent(new Event(c instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }));
             return true;
