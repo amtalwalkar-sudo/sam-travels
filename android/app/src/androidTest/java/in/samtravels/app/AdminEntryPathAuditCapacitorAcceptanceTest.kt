@@ -102,7 +102,8 @@ class AdminEntryPathAuditCapacitorAcceptanceTest : DriverOverlayServicePresentat
    val driverRecord = driverRows.single()
    val driverData = JSONObject(driverRecord.json).getJSONObject("data")
    DriverSetupWebViewRoomAcceptance().activateDriverIdentity(activity, support, marker)
-   support.click(activity, "Configure for Work")
+   assertTrue("Driver configuration action is visible", support.await(activity, """(()=>{const card=[...document.querySelectorAll('#admin-section-panel-driver .admin-capability-record')].find(n=>n.textContent.includes('$marker Driver'));return !!card&&[...card.querySelectorAll('button')].some(b=>b.getClientRects().length>0&&b.textContent.trim()==='Configure for Work')})()""", 10000))
+   support.eval(activity, """(()=>{const card=[...document.querySelectorAll('#admin-section-panel-driver .admin-capability-record')].find(n=>n.textContent.includes('$marker Driver'));const button=[...card?.querySelectorAll('button')??[]].find(b=>b.getClientRects().length>0&&b.textContent.trim()==='Configure for Work');button?.click();return !!button})()""")
    assertTrue("Returns to Drive", support.await(activity,
        "!!document.querySelector('.driver-card')&&!document.querySelector('.admin-replacement-shell')", 15000))
    val selectedDriver = db.records().get("work:selected-driver")
