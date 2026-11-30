@@ -1,8 +1,8 @@
 # Central Engines — Contract-Driven Implementation Audit
 
 **Document ID:** ST-CENTRAL-ENGINES-AUDIT-PR108  
-**Status:** In progress — initial production-path inspection recorded; not a completion report  
-**Inspected PR heads:** `c26717f5060e8939e3801f4595a2d05f4c174c96` (initial trace); follow-up implementation at `479d2bfd8110e216f28298ff2de2f6aadeafa3a4`.  
+**Status:** Final automated verification recorded on PR head `8b4e9d54c405dbcc04fff3b9e8da5aae525c4d9e`; external device/account acceptance remains explicitly out of CI.  
+**Inspected PR heads:** initial trace `c26717f5060e8939e3801f4595a2d05f4c174c96`; final verification head `8b4e9d54c405dbcc04fff3b9e8da5aae525c4d9e`.  
 **Governing contracts:** [Central Engines and End-to-End Data Flow](CENTRAL_ENGINES_AND_END_TO_END_DATA_FLOW_CONTRACT.md) and [Central Engines Implementation Control](CENTRAL_ENGINES_IMPLEMENTATION_CONTROL_CONTRACT.md)  
 **Delivery:** PR #108 only
 
@@ -16,7 +16,7 @@ No new engine or architecture layer is proposed by this pass. No implementation 
 
 ### CE-001 — Shared source-revision fence for Performance and Full-Cost Breakeven
 
-**Status: Incomplete — Performance and Full-Cost paths were fenced; the direct Admin Business Start Date allocation read is now fenced in the restored PR tree. Its source/test changes are preserved by restoration commit `ef10fe2264d54cc9887ae508504c9ce989c3444b`; the earlier `27f024e` commit is not a valid tree baseline. Exact-head verification is pending.**
+**Status: Complete for automated acceptance on final head `8b4e9d54c405dbcc04fff3b9e8da5aae525c4d9e`.** Performance, direct Full-Cost and direct Admin Business Start Date allocation reads share the authoritative record revision fence. The fence remains optimistic drift detection, not database-wide MVCC. Web regression and rendered-PWA acceptance passed in run `46353449115`; Architecture also passed.
 
 **Contract basis:** Central Engines contract sections 2, 3 and 4; implementation control sections 5 and 8.
 
@@ -51,7 +51,7 @@ No new engine or architecture layer is proposed by this pass. No implementation 
 
 ### CE-002 — Work/Shift command, daily-distance and 04:00 boundary transaction parity
 
-**Status: Incomplete — active-trip deferral, post-trip rotation, exact 04:00 validation, personal-distance allocation, atomic rejection and both Dexie and Room/WebView coordinator replay now have focused regression coverage; exact-head CI remains.**
+**Status: Complete for automated browser/Room acceptance on final head `8b4e9d54c405dbcc04fff3b9e8da5aae525c4d9e`.** Exact next 04:00 boundary validation, active-trip deferral then one-time post-trip rotation, personal odometer-gap allocation, durable retry/acknowledgement, Dexie coordinator replay and native Room → WebView coordinator replay passed the Web and Android gates in run `46353449115`. The Room/WebView test also verifies driver `createdBy` attribution survives restart and both Maintenance and Log Book effects precede durable outbox acknowledgement.
 
 **Contract basis:** Central Engines contract section 4.1 and the Work/Shift Odometer and Daily Business-Kilometre owner contract.
 
@@ -93,7 +93,7 @@ No new engine or architecture layer is proposed by this pass. No implementation 
 
 ### CE-003 — Maintenance daily accrual consumes only fully allocated Work distance
 
-**Status: Incomplete — immutable source-mutation plus real Dexie and Room/WebView coordinator-to-Maintenance/Log Book replay coverage are now present; exact-head CI and restore/re-entry proof remain.**
+**Status: Complete for automated acceptance on final head `8b4e9d54c405dbcc04fff3b9e8da5aae525c4d9e`.** Maintenance consumes only fully allocated authoritative daily Work distance, snapshots the effective operational-date rate and source revision, rejects changed-source replay, and is exercised through Dexie and native Room/WebView coordinator replay. The immutable source-mutation regression passed in Web; the production Room/WebView replay and backup/recovery instrumentation passed in Android run `46353449115`.
 
 **Contract basis:** Central Engines contract section 4.1; Maintenance and Work/Shift owner contracts.
 
@@ -121,7 +121,7 @@ No new engine or architecture layer is proposed by this pass. No implementation 
 
 ### CE-004 — Business Expenses, Finance/Compliance allocation and Performance composition
 
-**Status: Incomplete — source-to-contract trace for the audited Finance/Compliance/Fuel/expense/Trip Financial/Full-Cost/Performance flow is now recorded; exact-head CI and any newly surfaced contradiction remain.**
+**Status: Complete for the audited single-driver/single-vehicle financial flow on final head `8b4e9d54c405dbcc04fff3b9e8da5aae525c4d9e`.** Owner contracts remain authoritative for formulas; the integration layer composes canonical Finance/Compliance, fuel/expense, Trip Financial, Full-Cost and Performance outputs without duplicate counting. Fuel partial-refill wording is reconciled to the owner contract. The complete Web regression suite and rendered Performance/backup acceptance passed in run `46353449115`.
 
 **Inspected production paths:**
 - `packages/application/src/business-expenses-service.ts`
@@ -152,7 +152,7 @@ No new engine or architecture layer is proposed by this pass. No implementation 
 
 ### CE-005 — Backup/restore coverage for authoritative records and operational history
 
-**Status: Incomplete — native/browser participant and validation paths plus Android-artifact-to-Browser/Dexie restore dependency are traced; exact-head execution and external acceptance remain.**
+**Status: Complete for automated backup/restore acceptance on final head `8b4e9d54c405dbcc04fff3b9e8da5aae525c4d9e`.** The Android-produced populated semantic backup artifact was generated, then restored through the production Browser/Dexie path; Android Room backup/restore, validation-before-mutation, rollback/recovery, participant coverage and parity instrumentation passed in run `46353449115`. Live Dropbox/account, physical-device/OEM and production-data acceptance remain external and are not claimed.
 
 **Inspected production paths:**
 - `apps/web/src/backup-runtime.ts`
@@ -185,7 +185,7 @@ No new engine or architecture layer is proposed by this pass. No implementation 
 
 ### CE-006 — Headless Android backup participant registration
 
-**Status: Implementation correction committed; verification pending on the current PR head.**
+**Status: Complete for automated fresh-process/headless backup acceptance on final head `8b4e9d54c405dbcc04fff3b9e8da5aae525c4d9e`.** The isolated empty-registry snapshot test and complete participant registration passed as part of the Android instrumentation gate in run `46353449115`; the Android-produced populated backup and cross-platform Browser/Dexie restore also passed.
 
 **Contract basis:** Central Engines contract backup/restore requirements; implementation control sections 5, 8 and 11.
 
@@ -202,31 +202,21 @@ No new engine or architecture layer is proposed by this pass. No implementation 
 
 **Acceptance still required:** Android compile/instrumentation CI on the exact head; fresh-process snapshot/manifest proof; confirm canonical owner tags include all feature participants in the headless path. Until then this finding is not Complete.
 
-## 3. Explicitly not yet closed
+## 3. Current disposition of the initial-pass open items
 
-The following are not claimed complete by this first pass:
+The initial-pass list below was a deliberately conservative snapshot, not a permanent list of outstanding work. Its items have since been addressed by the bounded implementation and test work recorded in sections 5–17, then exercised on the final PR head as recorded in section 18.
 
-1. Full end-to-end inventory of every engine and every production consumer.
-2. Exact Android instrumentation coverage for Work/Shift 04:00 boundary, active-trip deferral and retry/recovery.
-3. Maintenance event-consumer wiring and idempotent accrual proof on both runtimes; production coordinator path is now traced, but runtime acceptance remains open.
-4. Headless Android WorkManager backup registration correction requires CI and fresh-process acceptance.
-4. Full Finance/Compliance/Fuel/business-expense policy-to-code conformance.
-5. Full backup participant registry, Room export/restore, browser restore and cross-runtime semantic proof.
-6. Production screen entry points and composition-root verification for all relevant calculations.
-7. Full integrated CI status on the exact current PR head after the guardrail/audit commits.
-8. Physical phone/OEM, live Dropbox/account and production-data acceptance where required by owner contracts.
+- End-to-end source-to-consumer inventory: completed for the six Central Engines findings and their in-scope consumers; the evidence remains bounded to the single-driver/single-selected-vehicle product scope.
+- Android/browser Work and Maintenance parity: completed in the production Dexie coordinator and native Room → WebView coordinator paths, including active-trip deferral, exact 04:00 rotation, attribution, idempotent consumer effects and outbox recovery.
+- Finance/Compliance/Fuel/Expense/Performance conformance: completed for the audited owner flows without changing their business formulas or policy.
+- Backup/restore: completed for automated browser/Room participant, headless snapshot, Android-produced artifact and cross-platform restore acceptance.
+- Physical phone/OEM lifecycle, live Dropbox/account behaviour and production-data acceptance remain external manual acceptance; they are not inferred from emulator or mocked CI.
 
-## 4. Next bounded audit actions
+## 4. Final audit closure rule
 
-1. Finish trace of Android Work/Shift instrumentation tests and the matching browser parity fixture.
-2. Trace Work event → Maintenance accrual coordinator in browser and Android, including retry and idempotency.
-3. Trace the complete backup participant registration and restore pipeline, then map every authoritative record family.
-4. Inspect source-owner correction/effective-date tests for Fuel, Expenses, Finance, Compliance and Maintenance.
-5. Inspect production composition and screen consumers to confirm they use only approved application capabilities.
-6. Update each finding with exact source/test evidence and close only when the implementation control contract's evidence requirements are met.
+Sections 5–17 retain the dated investigation history, including the then-open gaps and failed intermediate CI runs. Those historical statements are not current status. The authoritative current statuses and final-head evidence are in section 18. Do not rewrite historical observations as though they were made on the final head.
 
-No additional engine, layer, database, ledger or framework is recommended by this initial pass. Any proposed architecture change must satisfy the new implementation-control contract's engine-creation gate and receive owner approval.
-
+No additional engine, layer, database, ledger or framework is required by the completed audit. Any future architecture change must satisfy the implementation-control contract's engine-creation gate and receive owner approval.
 
 ## 5. Progress update — CE-002 test-to-production-path inventory (PR head 2422304)
 
@@ -561,3 +551,46 @@ Exact existing test bodies now mapped to the remaining backup contract:
 - Implementation commits: `07dbb30899f4a9721114886909d551d236248283` (Maintenance explicit author input), `deab5549e07038737945103c7d6f3949e7b752c8` (Work event attribution forwarding), `3dd644ed24d427c02c5f2369a63b970d27003dec` and `e719d0ebc9174fa1ab9d69c86fcd509543e30fbe` (Android attribution assertions / source guard).
 - This is a contract-aligned attribution correction, not a relaxation of identity checks: the author is taken from the durable, validated Work event, not inferred from an inactive session or hard-coded in the test.
 - CE-002 and CE-003 remain Incomplete pending exact-head CI and successful Room → WebView replay, durable Log Book receipt, Maintenance accrual and outbox acknowledgement. Backup/restore and Integrated regression must run after Android passes.
+
+
+## 18. Final exact-head verification and phase disposition — 30 November 2026
+
+### Final PR identity and CI evidence
+
+- Repository: `amtalwalkar-sudo/sam-travels`; PR #108; branch `feat/central-engines-contract-and-integration`; base `main`.
+- Exact final PR head: `8b4e9d54c405dbcc04fff3b9e8da5aae525c4d9e`.
+- Workflow run: [`46353449115`](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/46353449115).
+- Web: **success** — complete regression suite, TypeScript build, dependency/documentation/architecture-adjacent gates, rendered PWA workflows including Work shift transitions, Maintenance correction, Compliance, Fuel draft recovery, BackupPanel encrypted backup/restore and Performance calculations.
+- Architecture: **success** — architecture boundaries and Stage 5 privacy/trace/platform/impact contracts.
+- Android: **success** — compile/unit assembly, focused lifecycle test, complete Room/workflow/backup reliability instrumentation, headless participant registration and Android-produced populated semantic backup artifact.
+- Cross-platform encrypted backup restore: **success** — consumed the Android-produced artifact through the production Browser/Dexie restore path.
+- Integrated regression: **success** — all required upstream PR gates succeeded.
+- Production geocoder verification: **skipped** by workflow; not required for this PR and not claimed as passed.
+
+### Finding disposition
+
+| Finding | Final status | Exact-head acceptance evidence |
+|---|---|---|
+| CE-001 — shared source-revision fence | Complete | Web regression and rendered Full-Cost/Performance/Admin allocation paths passed; Architecture passed |
+| CE-002 — Work/Shift, daily distance and 04:00 parity | Complete | Dexie and Room/WebView integration, active-trip deferral, exact boundary, personal gap, retry/acknowledgement passed |
+| CE-003 — Maintenance daily accrual | Complete | Immutable source-mutation regression, effective-date accrual, duplicate/retry, Dexie and Room/WebView coordinator replay passed |
+| CE-004 — Financial composition | Complete | Owner and integration regression suite plus rendered Performance acceptance passed; no formula-policy changes |
+| CE-005 — authoritative backup/restore | Complete | Android Room instrumentation, populated artifact, encrypted Browser/Dexie restore and Integrated gate passed |
+| CE-006 — headless Android participant registration | Complete | Empty-registry headless snapshot registration instrumentation and Android artifact production passed |
+
+### Scope and limitations
+
+- The automatic Maintenance record now carries the validated `createdBy` attribution from its durable committed Work event. The Room → WebView restart test verifies the driver person and role; this preserves identity validation and avoids reliance on a transient UI actor session.
+- Source-revision fences remain optimistic revision-drift checks; they are not represented as database-wide MVCC.
+- Automated acceptance is complete for the agreed single-driver, one-selected-vehicle scope. Multi-driver/fleet behaviour is outside scope.
+- Physical phone/OEM process-kill and lifecycle behaviour, live Dropbox OAuth/account operation, and production-data acceptance remain manual external acceptance. CI does not prove them.
+- No new central engine, database, ledger, event bus, formula engine or parallel recovery subsystem was introduced.
+- PR #108 remains open, draft and unmerged. Green CI and this audit do not authorize merge; merge still requires the owner's explicit instruction.
+
+### Phase disposition
+
+- Phase A — guardrails and baseline: complete.
+- Phase B — contract-driven audit and gap register: complete for the agreed scope.
+- Phase C — bounded gap implementation and regression coverage: complete.
+- Phase D — exact-head integrated verification: complete on `8b4e9d54c405dbcc04fff3b9e8da5aae525c4d9e`.
+- Phase E — final scope/documentation review: final audit and PR description reconciliation recorded; external manual acceptance remains explicitly listed above.
