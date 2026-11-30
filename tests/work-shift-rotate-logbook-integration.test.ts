@@ -10,11 +10,13 @@ import { DexieDriverWorkflowRepository } from "../packages/storage-browser/src/d
 import { DexieRecordRepository } from "../packages/storage-browser/src";
 import { WorkDriverSelectionService } from "../packages/application/src/work-driver-selection-service";
 import { MaintenanceService } from "../packages/application/src/maintenance-service";
+import { VehicleService } from "../packages/application/src/vehicle-service";
 import {
   assertMaintenanceRecordV1,
   calculateMaintenanceVisitTotal,
   maintenanceBusinessDateFromInstant,
 } from "../packages/features/maintenance";
+import { assertVehicleRecordV1 } from "../packages/features/vehicle";
 
 const at = "2026-11-10T04:05:00.000Z";
 const event: DriverEvent = {
@@ -152,14 +154,14 @@ describe("production Work shift-rotation integration", () => {
         },
       }) as DexieDriverWorkflowRepository;
 
-      const vehicleDirectory = { getById: async (id: string) => records.get<{ lifecycleState: string }>(id) };
+      const vehicles = new VehicleService(records, assertVehicleRecordV1);
       const maintenanceService = new MaintenanceService(
-        records, assertMaintenanceRecordV1, vehicleDirectory,
+        records, assertMaintenanceRecordV1, vehicles,
         calculateMaintenanceVisitTotal, maintenanceBusinessDateFromInstant,
       );
       let maintenanceCalls = 0;
       const maintenance = {
-        accrueDailyBusinessKilometres: async (input: { vehicleId: string; operationalDate: string; source: string }) => {
+        accrueDailyBusinessKilometres: async (input: Parameters<MaintenanceService["accrueDailyBusinessKilometres"]>[0]) => {
           maintenanceCalls += 1;
           return maintenanceService.accrueDailyBusinessKilometres(input);
         },
