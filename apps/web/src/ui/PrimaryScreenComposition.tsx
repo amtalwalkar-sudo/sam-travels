@@ -31,12 +31,14 @@ export type PrimaryScreenCompositionProps = Readonly<{
   workspace: PrimaryScreenWorkspace;
   performanceCalculation: Pick<PerformanceCalculationServiceV1, "calculate">;
   fullCostBreakeven: Pick<FullCostBreakevenService, "calculate">;
+  onConfigureOperatingPair: () => void;
+  adminInitialExpandedSection: string;
 }>;
 
 /** Generic primary-screen host. Feature renderers own their UI; this layer supplies typed contexts only. */
 export function PrimaryScreenComposition({
   activeScreen, runtimeRegistry, workspace,
-  performanceCalculation, fullCostBreakeven,
+  performanceCalculation, fullCostBreakeven, onConfigureOperatingPair, adminInitialExpandedSection,
 }: PrimaryScreenCompositionProps) {
   const performanceController = useMemo(
     () => new PerformanceScreenControllerV1(
@@ -47,6 +49,7 @@ export function PrimaryScreenComposition({
 
   const workContext: DriveScreenContextV1 = {
     workspace,
+    onConfigureOperatingPair,
     extensions: (
       <>
         <TripHistory trips={workspace.tripHistory ?? []} />
@@ -61,7 +64,7 @@ export function PrimaryScreenComposition({
   const performanceContext: PerformanceScreenContextV1 = {
     loadPeriod: (from, to) => performanceController.loadPeriod(from, to),
   };
-  const adminContext: AdminPresentationContextV1 = { content: <AdminWorkspace /> };
+  const adminContext: AdminPresentationContextV1 = { content: <AdminWorkspace initialExpandedSection={adminInitialExpandedSection} /> };
 
   switch (activeScreen) {
     case "Drive":
