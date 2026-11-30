@@ -24,6 +24,11 @@ internal class DriverSetupWebViewRoomAcceptance : DriverOverlayServicePresentati
             "!!document.querySelector('.admin-replacement-shell')&&document.getElementById('admin-section-trigger-driver')?.getAttribute('aria-expanded')==='true'", 15000))
     }
 
+    fun assertVehicleReadinessRefresh(activity: MainActivity, support: AdminFormsCapacitorAcceptanceTest) {
+        assertTrue("Admin Driver readiness refreshes after Vehicle creation", support.await(activity,
+            "document.body.innerText.includes('0 active Driver record(s), 1 active Vehicle record(s)')", 15000))
+    }
+
     fun activateDriverIdentity(activity: MainActivity, support: AdminFormsCapacitorAcceptanceTest, marker: String) {
         support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Admin')n.click()})")
         assertTrue("Admin opens for driver identity activation", support.await(activity, "!!document.querySelector('.admin-replacement-shell')", 15000))
