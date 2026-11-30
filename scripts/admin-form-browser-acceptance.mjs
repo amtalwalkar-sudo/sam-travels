@@ -115,9 +115,28 @@ try {
   const configure = activeDriverCard.getByRole("button", { name: "Configure for Work", exact: true });
   if (await configure.count()) await configure.click();
   else await activeDriverCard.getByRole("button", { name: "Verify operating configuration", exact: true }).click();
-  await page.getByRole("status").filter({
-    hasText: activeDriverName + " is configured with " + registration + " for Work.",
-  }).waitFor({ state: "visible" });
+  await page.locator(".driver-card").waitFor({ state: "visible" });
+  await page.locator(".driver-setup-guidance").waitFor({ state: "hidden" });
+  const selectedWorkDriverId = await page.evaluate(async () => {
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const row = await new Promise((resolve, reject) => {
+      const tx = db.transaction("records", "readonly");
+      const get = tx.objectStore("records").get("work:selected-driver");
+      get.onsuccess = () => resolve(get.result);
+      get.onerror = () => reject(get.error);
+    });
+    db.close();
+    return row?.data?.driverId;
+  });
+  if (selectedWorkDriverId !== activeDriver.driverId) {
+    throw new Error("work_driver_selection_not_refreshed_after_admin_configuration");
+  }
+  await page.getByRole("button", { name: "Admin", exact: true }).click();
+  await page.getByRole("button", { name: "Driver", exact: true }).click();
   await page.getByRole("button", { name: "Add driver", exact: true }).click();
   await page.getByLabel("Driver name").fill(driverName);
   await page.getByLabel("Driving licence number").fill("ACCEPTANCE-LIC-1");
