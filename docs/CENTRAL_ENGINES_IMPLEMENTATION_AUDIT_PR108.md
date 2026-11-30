@@ -16,7 +16,7 @@ No new engine or architecture layer is proposed by this pass. No implementation 
 
 ### CE-001 — Shared source-revision fence for Performance and Full-Cost Breakeven
 
-**Status: Complete for the inspected optimistic record-revision fence; broader snapshot/isolation acceptance remains open.**
+**Status: Incomplete — Performance and Full-Cost paths were fenced; a direct Admin Business Start Date allocation read was found unprotected and is now corrected in `27f024e2a791fbdc29c61528dd5be50df0f86170`. Exact-head verification is pending.**
 
 **Contract basis:** Central Engines contract sections 2, 3 and 4; implementation control sections 5 and 8.
 
