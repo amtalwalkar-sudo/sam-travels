@@ -25,7 +25,7 @@ try {
     { id: "vehicle", label: "Vehicle", marker: "Vehicle owns canonical registration identity and lifecycle" },
     { id: "driver", label: "Driver", marker: "Configure one active Driver with the single active Vehicle", extraMarker: "Correct submitted fare, toll and parking values" },
     { id: "compliance", label: "Compliance", marker: "Expiry warning is 15 calendar days" },
-    { id: "finance", label: "Finance", marker: "Platform Fees", extraMarker: "Monthly Driver Target" },
+    { id: "finance", label: "Finance", marker: "Platform Fees", extraMarkers: ["Monthly Driver Target", "Pre-business costs"] },
     { id: "maintenance", label: "Maintenance", marker: "Record actual service visits and itemised costs" },
   ];
   for (const section of sections) {
@@ -35,7 +35,9 @@ try {
     const panel = page.locator("#admin-section-panel-" + section.id);
     await panel.waitFor({ state: "visible" });
     await panel.getByText(section.marker, { exact: false }).waitFor({ state: "visible", timeout: 10000 });
-    if (section.extraMarker) await panel.getByText(section.extraMarker, { exact: false }).waitFor({ state: "visible", timeout: 10000 });
+    for (const marker of section.extraMarkers ?? (section.extraMarker ? [section.extraMarker] : [])) {
+      await panel.getByText(marker, { exact: false }).waitFor({ state: "visible", timeout: 10000 });
+    }
     const expandedCount = await page.locator('[aria-expanded="true"]').count();
     if (expandedCount !== 1) throw new Error("admin_shell_single_expanded_section_contract_failed");
     console.log("Admin section rendered:", section.label);
