@@ -1,6 +1,6 @@
 # UI/UX and Application Shell Foundation Contract
 
-Status: approved presentation-boundary contract; its former shell composition and visual-system prescriptions are superseded by the clean-slate Stage 4 decision recorded below.
+Status: approved presentation-boundary contract. The 30 November 2026 [UI/UX Modernisation Programme Contract](UI_UX_MODERNISATION_PROGRAMME_CONTRACT.md) supersedes the former Stage 4 clean-slate visual/presentation direction; this document remains authoritative for presentation boundaries and architecture where not superseded.
 Scope: the Sam Travels single-driver PWA and Android application surfaces. This contract governs presentation architecture and user interaction. It does not define business rules, calculations, persistence semantics, or feature-specific workflows.
 
 ## Governing principle
