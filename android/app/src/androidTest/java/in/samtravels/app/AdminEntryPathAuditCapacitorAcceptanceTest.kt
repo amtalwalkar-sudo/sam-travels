@@ -166,6 +166,28 @@ class AdminEntryPathAuditCapacitorAcceptanceTest : DriverOverlayServicePresentat
    AdminEntryPathAuditTestSupport.setInPanel(activity, support, "section.admin-capability-panel", "Traffic Challans", "Reason", marker + " traffic challan")
    AdminEntryPathAuditTestSupport.setInPanel(activity, support, "section.admin-capability-panel", "Traffic Challans", "Challan / transaction reference", "CHALLAN-" + marker)
    AdminEntryPathAuditTestSupport.setInPanel(activity, support, "section.admin-capability-panel", "Traffic Challans", "Payment status", "paid")
+   // Each controlled input persists its own working-copy revision. Wait until
+   // the complete challan draft is durable before submitting, rather than
+   // racing the final asynchronous Room write from the WebView event handler.
+   val challanDraftDeadline = System.currentTimeMillis() + 15000
+   var challanDraftReady = false
+   while (System.currentTimeMillis() < challanDraftDeadline && !challanDraftReady) {
+       challanDraftReady = db.records().list().any { row ->
+           if (!row.id.startsWith("__sam_travels_form_working_copy__:admin.traffic-challan:")) false else {
+               val data = JSONObject(row.json).getJSONObject("data")
+               val values = data.optJSONObject("values")
+               data.optString("status") == "in_progress" && values != null &&
+                   values.optString("businessDate") == "2026-11-15" &&
+                   values.optString("vehicleId") == vehicleRecordId &&
+                   values.optDouble("amountRupees") == 300.0 &&
+                   values.optString("description") == marker + " traffic challan" &&
+                   values.optString("reference") == "CHALLAN-" + marker &&
+                   values.optString("paymentStatus") == "paid"
+           }
+       }
+       if (!challanDraftReady) Thread.sleep(100)
+   }
+   assertTrue("Complete Traffic Challan draft is durable before submit", challanDraftReady)
    AdminEntryPathAuditTestSupport.clickInPanel(activity, support, "section.admin-capability-panel", "Traffic Challans", "Save expense")
    assertTrue("Challan saved; page=" + support.javascriptValue(activity, "document.body.innerText"), support.await(activity,
        "(()=>{const p=[...document.querySelectorAll('section.admin-capability-panel')].find(n=>n.querySelector('h3')?.textContent.trim()==='Traffic Challans');return p?.querySelector('[role=status]')?.textContent.includes('Saved.')===true})()", 45000))
