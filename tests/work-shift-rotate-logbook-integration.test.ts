@@ -1,3 +1,4 @@
+import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 import type { RecordEnvelope } from "../packages/core/src/types";
 import type { DriverEvent } from "../packages/domain/src/driver-workflow";
