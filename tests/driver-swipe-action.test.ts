@@ -1,8 +1,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { SwipeActionBar } from "../packages/features/work/presentation/SwipeActionBar";
-import { driverSwipePresentationContract, getDriverSwipeAction } from "../packages/features/work";
+
+import { SwipeActionBar, driverSwipePresentationContract, getDriverSwipeAction } from "../packages/features/work";
 
 describe("state-aware trip swipe action", () => {
   it("offers Going to pickup only while a shift is active", () => {

@@ -55,7 +55,7 @@ internal class DriverOverlayPresentation(
         private set
     private var swipeLabel: TextView? = null
     private var swipeBar: SeekBar? = null
-    private var swipeAlternativeButton: Button? = null
+    private var swipeAlternativeButton: DriverOverlaySwipeAlternativeButton? = null
     private var cancelButton: Button? = null
     private var timerText: TextView? = null
     private var cancellationFeePanel: DriverCancellationFeePanel? = null
@@ -220,21 +220,11 @@ internal class DriverOverlayPresentation(
         swipeBar = slider
         content.addView(slider, LinearLayout.LayoutParams(dp(visual.overlayWidth - visual.overlayPanelPadding * 2), dp(visual.swipeHeight)))
 
-        val alternativeButton = Button(context).apply {
-            text = "Confirm action"
-            textSize = visual.hintSp
-            setTextColor(visual.textStrong)
-            backgroundTintList = ColorStateList.valueOf(visual.accentSoft)
-            minHeight = dp(visual.fieldHeight)
-            setOnClickListener {
-                if (!isEnabled) return@setOnClickListener
-                performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                isEnabled = false
-                onSwipeTransition()
-            }
+        val alternativeButton = DriverOverlaySwipeAlternativeButton(context, visual, swipePresentation) {
+            onSwipeTransition()
         }
         swipeAlternativeButton = alternativeButton
-        content.addView(alternativeButton)
+        content.addView(alternativeButton.view)
 
         val cancel = Button(context).apply {
             text = swipePresentation.secondaryAction("going_to_pickup")?.label ?: "Cancel ride"
@@ -328,12 +318,7 @@ internal class DriverOverlayPresentation(
         swipeLabel?.text = swipeText ?: "Trip action unavailable"
         swipeLabel?.contentDescription = swipeText ?: "Trip action unavailable"
         swipeBar?.contentDescription = swipeText ?: "Trip action unavailable"
-        val alternativeText = swipeAction?.let { swipePresentation.buttonAlternativeLabel(it.label) }
-        swipeAlternativeButton?.text = alternativeText ?: "Confirm action"
-        swipeAlternativeButton?.contentDescription = alternativeText ?: "Trip action unavailable"
-        swipeAlternativeButton?.visibility = if (alternativeText == null) View.GONE else View.VISIBLE
-        swipeAlternativeButton?.isEnabled = canSwipe
-        swipeAlternativeButton?.alpha = if (canSwipe) 1f else visual.disabledOpacity
+        swipeAlternativeButton?.render(swipeAction, canSwipe)
         swipeLabel?.visibility = if (swipeText == null) View.GONE else View.VISIBLE
         swipeBar?.visibility = if (swipeText == null) View.GONE else View.VISIBLE
         swipeBar?.progress = 0
@@ -354,7 +339,7 @@ internal class DriverOverlayPresentation(
         status?.text = "Saving action · GPS pending"
         main.post {
             swipeBar?.isEnabled = false
-            swipeAlternativeButton?.isEnabled = false
+            swipeAlternativeButton?.setEnabled(false)
             cancelButton?.isEnabled = false
         }
     }
