@@ -326,6 +326,7 @@ class AdminEntryPathAuditCapacitorAcceptanceTest : DriverOverlayServicePresentat
       if (previousPerformanceSettings != null) db.records().put(previousPerformanceSettings)
       else db.records().remove("feature:performance:settings")
       NativeStartupRecovery.invalidate(db)
+      DriverLocationSourceFactory.overrideForTests = null
       instrumentation.runOnMainSync { activity.finish() }
       db.close()
   }
