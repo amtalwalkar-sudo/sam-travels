@@ -365,7 +365,6 @@ class DriverWorkflowCapacitorBridgeTest {
             database.close()
         }
     }
-
     private fun javascriptValue(activity: MainActivity, expression: String): String? {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val webView: WebView = activity.getBridge().getWebView()
@@ -379,7 +378,6 @@ class DriverWorkflowCapacitorBridgeTest {
         }
         return if (latch.await(2, TimeUnit.SECONDS)) result.get() else null
     }
-
     private fun awaitJavascript(activity: MainActivity, expression: String, timeoutMs: Long): Boolean {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val webView: WebView = activity.getBridge().getWebView()
