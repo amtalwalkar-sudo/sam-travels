@@ -189,7 +189,7 @@ If an existing service already performs a responsibility correctly, keep it. Ada
 
 ## 9. Delivery sequence
 
-Implementation is explicitly gated until the prerequisite evidence in the document header is recorded and the implementation PR states which external acceptance gates remain deferred or are required for its scope.
+This section records the intended delivery sequence. PR #108 is the current in-progress contract-driven audit and implementation vehicle; the exact current status is recorded in the PR #108 audit register. Any remaining phase must identify prerequisite evidence and the disposition of external acceptance gates before completion is declared.
 
 Deliver in these controlled stages:
 
@@ -241,9 +241,9 @@ This phase does not authorize:
 
 ## 12. Completion and status discipline
 
-This document is a future-phase technical contract only. Its presence in the repository does not mean the current wiring is correct, implementation has started, or any acceptance gate has passed.
+This document defines the technical composition requirements and records the financial aggregation foundation; it is not a completion certificate for every end-to-end production path. Whole-system ownership, integration and current conformance are governed by the [Central Engines and End-to-End Data Flow Contract](CENTRAL_ENGINES_AND_END_TO_END_DATA_FLOW_CONTRACT.md) and its exact-head [PR #108 audit register](CENTRAL_ENGINES_IMPLEMENTATION_AUDIT_PR108.md).
 
-Before implementation begins, record the exact prerequisite PR/commit and its CI/owner disposition. During implementation, record each stage's changed paths, tests, unresolved gaps and exact commit SHA. Do not call the phase complete until every applicable acceptance item is evidenced and required CI is green.
+The audit register records the current implementation status, changed paths, tests, unresolved gaps, exact commit SHAs and CI results. Do not call the overall implementation complete until every applicable acceptance item is evidenced and required CI is green.
 
 
 ## 7A. Direct Full-Cost read consistency addendum
