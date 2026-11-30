@@ -42,11 +42,11 @@ class AdminEntryPathAuditCapacitorAcceptanceTest : DriverOverlayServicePresentat
  ) as MainActivity
  try {
    assertTrue("Drive loads", support.await(activity, "!!document.querySelector('.driver-card')", 30000))
-   assertTrue("Fresh app has no selected Work driver", support.await(activity,
+   assertTrue("No Work driver selected", support.await(activity,
        "document.body.innerText.includes('No driver is selected for Work.')", 15000))
-   assertTrue("Fresh app explains why Start shift is unavailable", support.await(activity,
+   assertTrue("Start shift blocker shown", support.await(activity,
        "document.body.innerText.includes('Start shift unavailable:')", 15000))
-   assertTrue("Start shift is disabled until operating configuration is complete", support.await(activity,
+   assertTrue("Start shift disabled", support.await(activity,
        "[...document.querySelectorAll('.driver-card button')].some(b=>b.textContent.trim()==='Start shift'&&b.disabled)", 15000))
    support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Admin')n.click()})")
    assertTrue("Admin shell", support.await(activity, "!!document.querySelector('.admin-replacement-shell')", 15000))
@@ -59,6 +59,12 @@ class AdminEntryPathAuditCapacitorAcceptanceTest : DriverOverlayServicePresentat
    check(support.javascriptValue(activity, """(()=>{const q=t=>[...document.querySelectorAll('select')].find(s=>s.closest('label')?.textContent.includes(t));const p=q('Select person'),r=q('Active role');if(!p||!r)return false;const o=[...p.options].find(o=>o.textContent.trim()==='$marker Admin');if(!o)return false;const set=(s,v)=>{Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,v);s.dispatchEvent(new Event('change',{bubbles:true}))};set(p,o.value);set(r,'admin');return true})()""") == "true")
    support.click(activity, "Activate role")
    assertTrue("Activated", support.await(activity, "document.querySelector('[role=status]')?.textContent.includes('Role activated')", 15000))
+   support.eval(activity, "document.getElementById('admin-section-trigger-business-setup')?.click()")
+   support.set(activity, "Business start date", "2026-11-15")
+   support.click(activity, "Set business start date")
+   assertTrue("Start date saved",
+       support.await(activity, "document.body.innerText.includes('Business start date saved.')", 15000))
+   DriverSetupWebViewRoomAcceptance().verifyFreshSetupRoute(activity, support)
    support.eval(activity, "document.getElementById('admin-section-trigger-vehicle')?.click()")
    AdminTestUiControlSupport.retireProfileVehicle(
        { label, value -> support.set(activity, label, value) },
@@ -78,13 +84,8 @@ class AdminEntryPathAuditCapacitorAcceptanceTest : DriverOverlayServicePresentat
    support.click(activity, "Create vehicle")
    assertTrue("Vehicle saved", support.await(activity, "document.body.innerText.includes('$registration')", 15000))
    vehicleRecordId = "feature:vehicle:" + registration
-   assertNotNull("Vehicle persists in Room", db.records().get(vehicleRecordId!!))
-   support.eval(activity, "document.getElementById('admin-section-trigger-business-setup')?.click()")
-   support.set(activity, "Business start date", "2026-11-15")
-   support.click(activity, "Set business start date")
-   assertTrue("Start date saved",
-       support.await(activity, "document.body.innerText.includes('Business start date saved.')", 15000))
-   DriverSetupWebViewRoomAcceptance().verifyFreshSetupRoute(activity, support)
+   assertNotNull("Vehicle in Room", db.records().get(vehicleRecordId!!))
+   support.eval(activity, "document.getElementById('admin-section-trigger-driver')?.click()")
    support.click(activity, "Add driver")
    support.set(activity, "Driver name", marker + " Driver")
    support.set(activity, "Driving licence number", "LIC-" + marker)
