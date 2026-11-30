@@ -144,7 +144,8 @@ export class FinanceLoanService {
       scheduleVersions: [this.buildScheduleVersion(1, input.details, createdAt)],
       lifecycleState: "active",
     };
-    if (readOnlyVehicle) await this.operatingConfiguration?.assertVehicleCurrentForReadOnly?.(readOnlyVehicle);\n    else if (operating) await this.operatingConfiguration?.assertCurrent(operating);
+    if (readOnlyVehicle) await this.operatingConfiguration?.assertVehicleCurrentForReadOnly?.(readOnlyVehicle);
+    else if (operating) await this.operatingConfiguration?.assertCurrent(operating);
     return this.records.create({
       id: recordId(input.uuid),
       data,
