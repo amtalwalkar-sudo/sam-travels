@@ -27,6 +27,26 @@ describe("version 2 Work trip lifecycle",()=>{
   expect(operationalDateAt("2026-11-08T22:30:00.000Z")).toBe("2026-11-09");
  });
  beforeEach(async()=>{await browserDatabase.delete();await browserDatabase.open();});
+ it("rejects a rotation timestamp that is not the next exact 04:00 boundary",async()=>{
+  const startedAt="2026-11-08T20:00:00.000Z";
+  const boundaryAt=nextOperationalBoundaryAt(startedAt);
+  const transitionAt=new Date(Date.parse(boundaryAt)+120_000).toISOString();
+  const snapshot={schemaVersion:1 as const,revision:0,state:"shift_active" as const,shiftId:"wrong-boundary-shift",
+   shiftStartedAt:startedAt,shiftStartOdometerKm:12000,lastConfirmedOdometerKm:12000};
+  await browserDatabase.driverState.put({id:"driver-state",value:snapshot});
+  const valid=createDriverCommandV2(snapshot,"shift_rotate","pwa","wrong-boundary-rotation",transitionAt,
+   {schemaVersion:1,readingKm:12050,businessKm:50},
+   {schemaVersion:1,outgoingShiftId:"wrong-boundary-shift",outgoingShiftStartedAt:startedAt,
+    outgoingStartOdometerKm:12000,boundaryAt});
+  const command={...valid,rotation:{...valid.rotation!,boundaryAt:new Date(Date.parse(boundaryAt)+60_000).toISOString()}};
+  const repository=new DexieDriverWorkflowRepository();
+  await expect(repository.queueIntent({command,status:"pending_location",createdAt:transitionAt,updatedAt:transitionAt}))
+   .rejects.toThrow("shift_rotation_boundary_mismatch");
+  expect(await repository.getSnapshot()).toMatchObject({state:"shift_active",revision:0,shiftId:"wrong-boundary-shift"});
+  expect(await repository.getIntent("wrong-boundary-rotation")).toBeUndefined();
+  expect(await repository.listEvents()).toHaveLength(0);
+  expect(await browserDatabase.driverOutbox.count()).toBe(0);
+ });
  it("defers 04:00 rotation while a trip is active using the shared parity contract",async()=>{
   expect(parity.activeTripRotation.allowed).toBe(false);
   const startedAt="2026-11-08T20:00:00.000Z";
