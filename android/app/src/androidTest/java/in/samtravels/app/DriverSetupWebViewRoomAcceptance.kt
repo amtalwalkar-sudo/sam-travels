@@ -1,8 +1,6 @@
 package `in`.samtravels.app
 
-import android.content.Intent
 import android.location.Location
-import android.os.Build
 import android.os.SystemClock
 import android.accessibilityservice.AccessibilityServiceInfo
 import androidx.test.platform.app.InstrumentationRegistry
@@ -56,7 +54,10 @@ internal class DriverSetupWebViewRoomAcceptance : DriverOverlayServicePresentati
         vehicleRecordId: String,
     ) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val app = instrumentation.targetContext.applicationContext
+        val overlayUi = instrumentation.uiAutomation
+        overlayUi.setServiceInfo(overlayUi.serviceInfo.apply {
+            flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        })
 
         support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Drive')n.click()})")
         assertTrue("Drive shows the configured Work selection", support.await(activity,
@@ -87,22 +88,13 @@ internal class DriverSetupWebViewRoomAcceptance : DriverOverlayServicePresentati
         assertEquals("Shift uses the assigned Vehicle", vehicleRecordId,
             committedShiftStart.getJSONObject("command").getJSONObject("driverContext").getString("vehicleId"))
 
-        val overlayUi = instrumentation.uiAutomation
-        overlayUi.setServiceInfo(overlayUi.serviceInfo.apply {
-            flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
-        })
-        val overlayIntent = Intent(app, DriverOverlayService::class.java)
-        instrumentation.runOnMainSync {
-            if (Build.VERSION.SDK_INT >= 26) app.startForegroundService(overlayIntent) else app.startService(overlayIntent)
-        }
+        // shift_start completion must auto-start the native overlay via the real Capacitor bridge.
         val roomRevision = DriverWorkflowStore.snapshot(db).optInt("revision")
         assertTrue("Native overlay synchronizes the exact Room shift revision", waitUntil(15000) {
             findOverlayNode(overlayUi) {
                 it.text?.toString() == "Sam Travels · shift active · r$roomRevision"
             } != null
         })
-        instrumentation.runOnMainSync { app.stopService(overlayIntent) }
-
         // Return to the Admin actor for the rest of the Admin-entry acceptance suite.
         support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Admin')n.click()})")
         assertTrue("Admin returns after native overlay synchronization", support.await(activity,
