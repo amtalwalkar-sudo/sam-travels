@@ -127,6 +127,221 @@ class DriverWorkflowCapacitorBridgeTest {
         }
     }
 
+
+    @Test
+    fun roomOutboxReplayRunsSharedWorkCoordinatorMaintenanceAndLogBookIntegrationAfterWebViewRestart() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val app = instrumentation.targetContext.applicationContext
+        val database = Room.databaseBuilder(app, LocalDatabase::class.java, "sam-travels.db")
+            .addMigrations(LocalDatabase.MIGRATION_1_2, LocalDatabase.MIGRATION_2_3)
+            .enableMultiInstanceInvalidation()
+            .allowMainThreadQueries()
+            .build()
+        val vehicleId = "feature:vehicle:MH01AB1234"
+        val shiftId = "coordinator-shift"
+        val shiftStartOdometerKm = 45_000L
+        val localNow = java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
+        var boundary = localNow.withHour(4).withMinute(0).withSecond(0).withNano(0)
+        if (boundary.isAfter(localNow)) boundary = boundary.minusDays(1)
+        val boundaryAt = boundary.toInstant().toString()
+        val startedAt = boundary.minusHours(1).toInstant().toString()
+        val sourceCreatedAt = boundary.minusHours(2).toInstant().toString()
+        val rotationEventId = "coordinator-shift-rotate"
+        var activity: MainActivity? = null
+
+        try {
+            DriverWorkflowIdentityTestFixtures.seedOperatingPair(
+                database, "coordinator-driver", "coordinator-person", "MH01AB1234",
+                "coordinator-assignment", sourceCreatedAt,
+            )
+            val selectedRow = database.records().get("work:selected-driver")!!
+            val selectedEnvelope = JSONObject(selectedRow.json)
+            selectedEnvelope.getJSONObject("data").put("lockedShiftId", shiftId)
+            database.records().put(StoredRecord(
+                "work:selected-driver", selectedEnvelope.toString(), selectedRow.schemaVersion, sourceCreatedAt,
+            ))
+            val shiftContext = JSONObject()
+                .put("schemaVersion", 1)
+                .put("driverId", "coordinator-driver")
+                .put("assignmentId", "coordinator-assignment")
+                .put("vehicleId", vehicleId)
+            val state = JSONObject()
+                .put("schemaVersion", 1)
+                .put("revision", 0)
+                .put("state", "shift_active")
+                .put("shiftId", shiftId)
+                .put("shiftStartedAt", startedAt)
+                .put("shiftStartOdometerKm", shiftStartOdometerKm)
+                .put("lastConfirmedOdometerKm", shiftStartOdometerKm)
+                .put("shiftStartPersonalKm", 0)
+                .put("shiftContext", shiftContext)
+                .put("shiftAuthor", JSONObject().put("personId", "coordinator-person").put("role", "driver"))
+            database.records().put(StoredRecord(
+                "driver-state", JSONObject().put("value", state).toString(), 1, startedAt,
+            ))
+
+            activity = instrumentation.startActivitySync(
+                Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            ) as MainActivity
+            assertTrue(
+                "Room-backed Work workspace should initialize before the integration events",
+                awaitJavascript(activity, "document.querySelector('.driver-card') !== null", 30_000),
+            )
+
+            fun command(eventId: String, eventType: String, priorState: String, revision: Int,
+                odometer: JSONObject? = null, rotation: JSONObject? = null): JSONObject {
+                val transitionAt = java.time.Instant.now().toString()
+                return JSONObject()
+                    .put("schemaVersion", 1)
+                    .put("workflowVersion", 2)
+                    .put("commandId", eventId)
+                    .put("eventId", eventId)
+                    .put("eventType", eventType)
+                    .put("originSurface", "pwa")
+                    .put("transitionAt", transitionAt)
+                    .put("expectedPriorState", priorState)
+                    .put("expectedRevision", revision)
+                    .put("idempotencyKey", eventId)
+                    .apply {
+                        if (odometer != null) put("odometer", odometer)
+                        if (rotation != null) put("rotation", rotation)
+                    }
+            }
+
+            fun commit(eventId: String, eventType: String, priorState: String, revision: Int,
+                odometer: JSONObject? = null, rotation: JSONObject? = null) {
+                val value = command(eventId, eventType, priorState, revision, odometer, rotation)
+                val transitionAt = value.getString("transitionAt")
+                val gps = JSONObject()
+                    .put("latitude", 19.076)
+                    .put("longitude", 72.8777)
+                    .put("horizontalAccuracyM", 8.0)
+                    .put("fixAt", transitionAt)
+                    .put("provider", "room-coordinator-integration")
+                val expression = """
+                    (() => {
+                      const plugin = window.Capacitor?.Plugins?.DriverWorkflow;
+                      if (!plugin) { window.__coordinatorCommit = 'plugin_missing'; return; }
+                      const command = __COMMAND__;
+                      const gps = __GPS__;
+                      window.__coordinatorCommit = 'pending';
+                      plugin.queueIntent({ command })
+                        .then(() => plugin.completeIntent({ eventId: '__EVENT_ID__', gps }))
+                        .then(() => { window.__coordinatorCommit = 'committed'; })
+                        .catch(error => { window.__coordinatorCommit = 'error:' + String(error); });
+                    })()
+                """.trimIndent()
+                    .replace("__COMMAND__", value.toString())
+                    .replace("__GPS__", gps.toString())
+                    .replace("__EVENT_ID__", eventId)
+                instrumentation.runOnMainSync {
+                    activity!!.getBridge().getWebView().evaluateJavascript(expression, null)
+                }
+                assertTrue(
+                    "$eventType should commit through the production Capacitor Room adapter; " +
+                        javascriptValue(activity!!, "window.__coordinatorCommit || 'pending'"),
+                    awaitJavascript(activity!!, "window.__coordinatorCommit === 'committed'", 20_000),
+                )
+            }
+
+            commit("coordinator-trip-create", "trip_create", "shift_active", 0)
+            commit("coordinator-ride-start", "start_ride", "going_to_pickup", 1)
+
+            val blockedRotation = command(
+                "coordinator-rotation-blocked", "shift_rotate", "trip_active", 2,
+                JSONObject().put("schemaVersion", 1).put("readingKm", 45_100).put("businessKm", 100),
+                JSONObject().put("schemaVersion", 1).put("outgoingShiftId", shiftId)
+                    .put("outgoingShiftStartedAt", startedAt)
+                    .put("outgoingStartOdometerKm", shiftStartOdometerKm)
+                    .put("boundaryAt", boundaryAt),
+            )
+            val blockedExpression = """
+                (() => {
+                  const plugin = window.Capacitor?.Plugins?.DriverWorkflow;
+                  if (!plugin) { window.__blockedRotation = 'plugin_missing'; return; }
+                  plugin.queueIntent({ command: __COMMAND__ })
+                    .then(() => { window.__blockedRotation = 'unexpectedly_accepted'; })
+                    .catch(() => { window.__blockedRotation = 'rejected'; });
+                })()
+            """.trimIndent().replace("__COMMAND__", blockedRotation.toString())
+            instrumentation.runOnMainSync {
+                activity!!.getBridge().getWebView().evaluateJavascript(blockedExpression, null)
+            }
+            assertTrue(
+                "The 04:00 rotation must remain blocked while the trip is active",
+                awaitJavascript(activity, "window.__blockedRotation === 'rejected'", 10_000),
+            )
+            assertTrue(
+                "A blocked rotation must not persist an intent",
+                database.records().get("driver-intent:coordinator-rotation-blocked") == null,
+            )
+
+            commit("coordinator-ride-end", "end_ride", "trip_active", 2)
+            commit(
+                rotationEventId, "shift_rotate", "shift_active", 3,
+                JSONObject().put("schemaVersion", 1).put("readingKm", 45_100).put("businessKm", 100),
+                JSONObject().put("schemaVersion", 1).put("outgoingShiftId", shiftId)
+                    .put("outgoingShiftStartedAt", startedAt)
+                    .put("outgoingStartOdometerKm", shiftStartOdometerKm)
+                    .put("boundaryAt", boundaryAt),
+            )
+
+            val operationalDate = DriverWorkflowStore.operationalDateAt(startedAt)
+            val encodedVehicle = java.net.URLEncoder.encode(vehicleId, "UTF-8")
+            val dailyId = "work:daily-business-km:$encodedVehicle:$operationalDate"
+            val dailyRow = database.records().get(dailyId)
+            assertNotNull("Room must atomically commit the allocated daily distance before replay", dailyRow)
+            val daily = JSONObject(dailyRow!!.json).getJSONObject("data")
+            assertEquals(100L, daily.getLong("totalBusinessKm"))
+            assertEquals(0L, daily.getLong("unallocatedBusinessKm"))
+            assertEquals("allocated", daily.getJSONArray("entries").getJSONObject(0).getString("allocationStatus"))
+
+            // The plugin writes the event/outbox to Room. Reloading the real WebView
+            // reconstructs WorkApplicationRuntimeV1 and exercises its startup replay
+            // through NativeDriverWorkflowRepository and WorkApplicationCoordinatorV1.
+            instrumentation.runOnMainSync { activity!!.getBridge().getWebView().reload() }
+            assertTrue(
+                "The restarted WebView should complete its Work startup recovery",
+                awaitJavascript(
+                    activity,
+                    "document.querySelector('.driver-card') !== null && " +
+                        "['Driver state is up to date','Recorded securely on this device'].includes(" +
+                        "document.querySelector('.driver-message')?.textContent?.trim() ?? '')",
+                    30_000,
+                ),
+            )
+
+            val accrualId = "feature:maintenance:daily-accrual:$encodedVehicle:$operationalDate"
+            val receiptId = "integration-receipt:logbook.work-driver-events.v1:$rotationEventId"
+            val deadline = SystemClock.uptimeMillis() + 25_000
+            var accrualRow: StoredRecord? = null
+            var receiptRow: StoredRecord? = null
+            var outboxDelivered = false
+            while (SystemClock.uptimeMillis() < deadline) {
+                accrualRow = database.records().get(accrualId)
+                receiptRow = database.records().get(receiptId)
+                val outbox = database.records().get("driver-outbox:4")
+                outboxDelivered = outbox != null && JSONObject(outbox.json).optBoolean("delivered")
+                if (accrualRow != null && receiptRow != null && outboxDelivered) break
+                SystemClock.sleep(100)
+            }
+            assertNotNull("Shared Work coordinator must create the real Maintenance daily accrual", accrualRow)
+            assertNotNull("Shared Work coordinator must commit the Log Book consumer receipt", receiptRow)
+            assertTrue("The replayed rotation outbox must be acknowledged after both consumers succeed", outboxDelivered)
+            val accrual = JSONObject(accrualRow!!.json).getJSONObject("data")
+            assertEquals("daily_accrual", accrual.getString("kind"))
+            assertEquals(100L, accrual.getLong("businessKm"))
+            assertEquals(0L, accrual.getLong("personalKm"))
+            assertEquals(250L, accrual.getLong("ratePaisePerKm"))
+            assertEquals(25_000L, accrual.getLong("amountPaise"))
+            assertEquals(dailyId, accrual.getString("dailyBusinessKmRecordId"))
+            assertEquals(1L, JSONObject(receiptRow!!.json).getJSONObject("data").getLong("schemaVersion"))
+        } finally {
+            if (activity != null) instrumentation.runOnMainSync { activity!!.finish() }
+            database.close()
+        }
+    }
+
     private fun javascriptValue(activity: MainActivity, expression: String): String? {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val webView: WebView = activity.getBridge().getWebView()
