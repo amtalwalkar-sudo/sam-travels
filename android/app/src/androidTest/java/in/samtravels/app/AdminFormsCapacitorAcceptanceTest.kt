@@ -261,10 +261,11 @@ class AdminFormsCapacitorAcceptanceTest {
         )
     internal fun click(activity: MainActivity, label: String, index: Int = 0) {
         val name = label.replace("'", "\\'")
+        val visible = "n.getClientRects().length>0"
         assertTrue("Loads: " + label, await(activity,
-            "[...document.querySelectorAll('button')].some(n=>n.textContent.trim()==='$name'&&!n.disabled)", 15000))
-        val js = """(()=>{const a=[...document.querySelectorAll('button')].filter(n=>n.textContent.trim()==='$name'&&!n.disabled);if(!a[$index])return false;a[$index].click();return true})()"""
-        check(javascriptValue(activity, js) == "true") { "Missing Admin action: " + label }
+            "[...document.querySelectorAll('button')].some(n=>n.textContent.trim()==='$name'&&!n.disabled&&$visible)", 15000))
+        val js = """(()=>{const a=[...document.querySelectorAll('button')].filter(n=>n.textContent.trim()==='$name'&&!n.disabled&&n.getClientRects().length>0);if(!a[$index])return false;a[$index].click();return true})()"""
+        check(javascriptValue(activity, js) == "true") { "Missing visible Admin action: " + label }
     }
     internal fun clickMatching(activity: MainActivity, pattern: String) {
         val alternatives = pattern.split('|').map(String::trim).filter(String::isNotEmpty)
