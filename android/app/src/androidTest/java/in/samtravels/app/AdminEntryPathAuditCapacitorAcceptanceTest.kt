@@ -318,7 +318,11 @@ class AdminEntryPathAuditCapacitorAcceptanceTest : DriverOverlayServicePresentat
      else db.records().remove("feature:performance:settings")
      NativeStartupRecovery.invalidate(db)
      DriverLocationSourceFactory.overrideForTests = null
-     instrumentation.runOnMainSync { activity.finish() }
+     DriverOverlayDatabaseFactory.databaseNameOverrideForTests = null
+     instrumentation.runOnMainSync {
+         app.stopService(Intent(app, DriverOverlayService::class.java))
+         activity.finish()
+     }
      db.close()
  }
 }
