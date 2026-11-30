@@ -13,7 +13,7 @@ import { AdminPerformanceSettingsSection } from "./AdminPerformanceSettingsSecti
 import { AdminHistoricalTripBackfillSection } from "./AdminHistoricalTripBackfillSection";
 import { TripFinancialCorrectionSection } from "./TripFinancialCorrectionSection";
 
-export function AdminWorkspace() {
+export function AdminWorkspace({ initialExpandedSection = "finance" }: { initialExpandedSection?: string }) {
   const identityAdapter = useAdminIdentityAdapter();
   const sections = [
     { id: "business-setup", label: "Business setup", content: <><BusinessSetupSection /><BusinessStartDateCostAllocationPanel /></> },
@@ -24,5 +24,5 @@ export function AdminWorkspace() {
     { id: "maintenance", label: "Maintenance", content: <MaintenanceSection /> },
   ];
   return <AdminWorkspaceShell identityPanel={<PersonIdentityPanel adapter={identityAdapter} />}
-    sections={sections} initialExpandedSection="finance" />;
+    sections={sections} initialExpandedSection={initialExpandedSection} />;
 }
