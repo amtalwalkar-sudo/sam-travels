@@ -1,11 +1,15 @@
 package `in`.samtravels.app
 
+import android.view.View
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(AndroidJUnit4::class)
 class DriverSwipePresentationContractTest {
@@ -30,3 +34,31 @@ class DriverSwipePresentationContractTest {
         assertEquals(null, contract.action("needs_attention"))
     }
 }
+
+    @Test
+    fun nativeAccessibleAlternativeInvokesTheSameActionOnceAndLocks() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val visual = DriverPresentationContract.fromAssets(context)
+        val contract = DriverSwipePresentationContract.fromAssets(context)
+        val calls = AtomicInteger()
+
+        instrumentation.runOnMainSync {
+            val alternative = DriverOverlaySwipeAlternativeButton(context, visual, contract) {
+                calls.incrementAndGet()
+            }
+            alternative.render(contract.action("trip_active"), true)
+            assertEquals("Confirm End trip", alternative.view.text.toString())
+            assertEquals(View.VISIBLE, alternative.view.visibility)
+            assertTrue(alternative.view.isEnabled)
+
+            alternative.view.performClick()
+            assertEquals(1, calls.get())
+            assertFalse(alternative.view.isEnabled)
+            alternative.view.performClick()
+            assertEquals("a repeated tap while disabled must not dispatch again", 1, calls.get())
+
+            alternative.render(null, false)
+            assertEquals(View.GONE, alternative.view.visibility)
+        }
+    }

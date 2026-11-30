@@ -347,7 +347,7 @@ internal class DriverOverlayPresentation(
     fun setRecoveryBlocked() {
         status?.text = "Recovery required · actions disabled"
         recoveryButton?.isEnabled = false
-        swipeAlternativeButton?.isEnabled = false
+        swipeAlternativeButton?.setEnabled(false)
     }
 
     fun minimizePanel() {
