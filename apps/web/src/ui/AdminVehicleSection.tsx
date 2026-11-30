@@ -121,7 +121,6 @@ export function VehicleSection() {
       closeForm();
       setMessage(editing ? "Vehicle details updated." : "Vehicle record created.");
       await refresh();
-      window.dispatchEvent(new Event("admin-vehicle-records-updated"));
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Vehicle could not be saved.");
     } finally { setSaving(false); }
