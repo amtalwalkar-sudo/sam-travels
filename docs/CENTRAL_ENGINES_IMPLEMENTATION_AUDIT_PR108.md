@@ -121,7 +121,7 @@ No new engine or architecture layer is proposed by this pass. No implementation 
 
 ### CE-004 — Business Expenses, Finance/Compliance allocation and Performance composition
 
-**Status: Incomplete — public owner services and composition inspected; full rule-by-rule and correction lineage audit remains.**
+**Status: Incomplete — source-to-contract trace for the audited Finance/Compliance/Fuel/expense/Trip Financial/Full-Cost/Performance flow is now recorded; exact-head CI and any newly surfaced contradiction remain.**
 
 **Inspected production paths:**
 - `packages/application/src/business-expenses-service.ts`
@@ -152,7 +152,7 @@ No new engine or architecture layer is proposed by this pass. No implementation 
 
 ### CE-005 — Backup/restore coverage for authoritative records and operational history
 
-**Status: Incomplete — native and browser foundations/validators inspected; full participant registry and restore lifecycle not yet traced.**
+**Status: Incomplete — native/browser participant and validation paths plus Android-artifact-to-Browser/Dexie restore dependency are traced; exact-head execution and external acceptance remain.**
 
 **Inspected production paths:**
 - `apps/web/src/backup-runtime.ts`
