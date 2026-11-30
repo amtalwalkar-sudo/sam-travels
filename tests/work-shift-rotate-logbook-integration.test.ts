@@ -213,8 +213,10 @@ describe("production Work shift-rotation integration", () => {
       );
 
       const service = coordinator.createWorkflow(repository, { capture: async () => gpsAt(at(181)) });
-      expect((await baseRepository.listUndeliveredEvents()).map(item => item.command.eventType))
-        .toEqual(["trip_create", "start_ride", "end_ride", "shift_rotate"]);
+      const undeliveredBeforeReplay = await baseRepository.listUndeliveredEvents();
+      expect(undeliveredBeforeReplay.map(item => [item.command.workflowVersion, item.command.eventType]))
+        .toEqual([[2, "trip_create"], [2, "start_ride"], [2, "end_ride"], [2, "shift_rotate"]]);
+      expect(await records.get(`integration-receipt:logbook.work-driver-events.v1:${rotationEventId}`)).toBeUndefined();
       expect(await service.replayCommittedEvents()).toEqual({ delivered: 3, pending: 1 });
       expect((await baseRepository.getSnapshot()).state).toBe("shift_active");
       expect(maintenanceCalls).toBe(1);
