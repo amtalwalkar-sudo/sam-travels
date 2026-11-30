@@ -42,6 +42,12 @@ class AdminEntryPathAuditCapacitorAcceptanceTest : DriverOverlayServicePresentat
  ) as MainActivity
  try {
      assertTrue("Drive loads", support.await(activity, "!!document.querySelector('.driver-card')", 30000))
+     assertTrue("Fresh app has no selected Work driver", support.await(activity,
+         "document.body.innerText.includes('No driver is selected for Work.')", 15000))
+     assertTrue("Fresh app explains why Start shift is unavailable", support.await(activity,
+         "document.body.innerText.includes('Start shift unavailable:')", 15000))
+     assertTrue("Start shift is disabled until operating configuration is complete", support.await(activity,
+         "[...document.querySelectorAll('.driver-card button')].some(b=>b.textContent.trim()==='Start shift'&&b.disabled)", 15000))
      support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Admin')n.click()})")
      assertTrue("Admin shell", support.await(activity, "!!document.querySelector('.admin-replacement-shell')", 15000))
      support.eval(activity, "[...document.querySelectorAll('label')].find(n=>n.textContent.includes('Admin role'))?.querySelector('input[type=checkbox]')?.click()")
