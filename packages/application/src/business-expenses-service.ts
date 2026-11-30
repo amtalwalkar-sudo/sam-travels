@@ -112,20 +112,18 @@ export class BusinessExpensesService {
     operation?: FeatureRecordOperationIdentityV1;
     now?: string;
   }): Promise<RecordEnvelope<FuelPurchaseV1>> {
-    const operating = this.operatingConfiguration?.getVehicleForReadOnly
-      ? await this.operatingConfiguration.getVehicleForReadOnly()
-      : await this.requireVehicle(input.data.vehicleId);
-    if (operating && operating.vehicleId !== input.data.vehicleId) throw new Error("business_expense_operating_vehicle_mismatch");
-    if (this.operatingConfiguration?.getVehicleForReadOnly && operating) {
-      await this.vehicles.getById(input.data.vehicleId).then(vehicle => {
-        if (!vehicle) throw new Error("business_expense_vehicle_not_found");
-      });
-      await this.operatingConfiguration.assertVehicleCurrentForReadOnly?.(operating as Awaited<ReturnType<NonNullable<OperatingConfigurationServiceV1["getVehicleForReadOnly"]>>>);
+    if (this.operatingConfiguration?.getVehicleForReadOnly) {
+      const operating = await this.operatingConfiguration.getVehicleForReadOnly();
+      if (operating.vehicleId !== input.data.vehicleId) throw new Error("business_expense_operating_vehicle_mismatch");
+      if (!await this.vehicles.getById(input.data.vehicleId)) throw new Error("business_expense_vehicle_not_found");
+      await this.operatingConfiguration.assertVehicleCurrentForReadOnly?.(operating);
+    } else {
+      const operating = await this.requireVehicle(input.data.vehicleId);
+      if (operating) await this.operatingConfiguration?.assertCurrent(operating);
     }
     const id = sourceId(FUEL_PREFIX, input.uuid);
     const data: FuelPurchaseV1 = { ...input.data, schemaVersion: 1, kind: "fuel_purchase", id, revision: 1 };
     this.domain.validateFuelPurchase(data);
-    if (operating) await this.operatingConfiguration?.assertCurrent(operating);
     return this.records.create({ id, data, source: input.source, businessDate: data.businessDate, operation: input.operation, now: input.now }) as
       Promise<RecordEnvelope<FuelPurchaseV1>>;
   }
