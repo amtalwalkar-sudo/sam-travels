@@ -29,4 +29,25 @@ describe("application shell accessibility and responsive contract", () => {
     expect(css).toMatch(/\.bottom-navigation-item\{[^}]*min-height:\s*(54|58)px/s);
     expect(css).toContain("100dvh");
   });
+
+  it("loads the shared visual tokens and preserves expanded shell layouts", async () => {
+    const [shellCss, tokensCss] = await Promise.all([
+      readFile("apps/web/src/ui/styles.css", "utf8"),
+      readFile("apps/web/src/ui/presentation-tokens.css", "utf8"),
+    ]);
+    expect(shellCss.startsWith('@import "./presentation-tokens.css";')).toBe(true);
+    expect(tokensCss).toContain("--st-brand:");
+    expect(tokensCss).toContain("--st-control-height:");
+    expect(tokensCss).toContain("--st-focus-ring:");
+    expect(shellCss).toContain("@media(min-width:900px)");
+    expect(shellCss).toContain(".screen-scroll{padding-right:clamp(24px,4vw,44px)");
+  });
+
+  it("keeps Admin form actions reachable and consistently sized", async () => {
+    const css = await readFile("apps/web/src/ui/AdminFormControls.css", "utf8");
+    expect(css).toContain(".loan-form-actions{position:sticky");
+    expect(css).toContain("env(safe-area-inset-bottom)");
+    expect(css).toContain("min-height:var(--st-action-height,52px)");
+    expect(css).toContain('.admin-capability-form>button[type="submit"]');
+  });
 });
