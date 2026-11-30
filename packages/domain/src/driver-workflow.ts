@@ -77,6 +77,7 @@ export function assertDriverCommandContract(value: unknown): asserts value is Dr
  if(command.eventType==="shift_rotate"){
   const r=command.rotation as Record<string,unknown>|undefined;
   if(command.workflowVersion!==2||!r||Object.keys(r).sort().join(",")!=="boundaryAt,outgoingShiftId,outgoingShiftStartedAt,outgoingStartOdometerKm,schemaVersion"||r.schemaVersion!==1||typeof r.outgoingShiftId!=="string"||!/^[A-Za-z0-9_-]{1,128}$/.test(r.outgoingShiftId)||!validInstant(r.outgoingShiftStartedAt)||!validInstant(r.boundaryAt)||!Number.isSafeInteger(r.outgoingStartOdometerKm)||(r.outgoingStartOdometerKm as number)<0)throw new Error("invalid_shift_rotation");
+  if(Date.parse(r.boundaryAt as string)!==Date.parse(nextOperationalBoundaryAt(r.outgoingShiftStartedAt as string)))throw new Error("shift_rotation_boundary_mismatch");
  } else if(command.rotation!==undefined)throw new Error("unexpected_shift_rotation");
 
  const tripContext = command.tripContext;
@@ -208,7 +209,7 @@ export function validateDriverCompletion(snapshot:DriverStateProjection,intent:D
  if(c.workflowVersion===2&&(c.eventType==="shift_end"||c.eventType==="shift_rotate")&&c.odometer){
   if(calculateShiftBusinessKm(snapshot.shiftStartOdometerKm,c.odometer.readingKm,c.odometer.businessKm)===undefined)return{ok:false,error:"invalid_command"};
  }
- if(c.eventType==="shift_rotate"){const r=c.rotation;if(!r||snapshot.state!=="shift_active"||snapshot.shiftId!==r.outgoingShiftId||snapshot.shiftStartedAt!==r.outgoingShiftStartedAt||snapshot.shiftStartOdometerKm!==r.outgoingStartOdometerKm||Date.parse(c.transitionAt)<Date.parse(r.boundaryAt)||Date.parse(r.boundaryAt)<=Date.parse(r.outgoingShiftStartedAt))return{ok:false,error:"invalid_command"};}
+ if(c.eventType==="shift_rotate"){const r=c.rotation;if(!r||snapshot.state!=="shift_active"||snapshot.shiftId!==r.outgoingShiftId||snapshot.shiftStartedAt!==r.outgoingShiftStartedAt||snapshot.shiftStartOdometerKm!==r.outgoingStartOdometerKm||Date.parse(r.boundaryAt)!==Date.parse(nextOperationalBoundaryAt(r.outgoingShiftStartedAt))||Date.parse(c.transitionAt)<Date.parse(r.boundaryAt))return{ok:false,error:"invalid_command"};}
 
  if(!validateGpsFix(gps,c.transitionAt,nowMs).accepted)return{ok:false,error:"gps_invalid"};
  const next:DriverStateProjection={...snapshot,schemaVersion:1,revision:snapshot.revision+1,state:target,lastEventId:c.eventId};
