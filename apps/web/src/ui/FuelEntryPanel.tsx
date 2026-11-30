@@ -196,7 +196,7 @@ export function FuelEntryPanel() {
           Partial refill
         </label>
         <small>Full tank is the default. All purchases count as fuel expense; only full-tank refills form mileage checkpoints.</small>
-        <button className="primary-action" type="submit" disabled={busy || !copy || !vehicles.length}>{busy ? "Saving…" : "Submit fuel purchase"}</button>
+        <div className="form-action-footer"><button className="primary-action" type="submit" disabled={busy || !copy || !vehicles.length}>{busy ? "Saving…" : "Submit fuel purchase"}</button></div>
       </form>
       {!copy && <p role="status">Loading fuel entry…</p>}
       {copy && <small>Draft · {copy.status.replaceAll("_", " ")}</small>}
