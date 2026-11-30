@@ -1,0 +1,229 @@
+import type { AtomicRecordRepository } from "../../core/src/repositories";
+import type { RecordEnvelope } from "../../core/src/types";
+import type { PreBusinessRecoverySourceV1 } from "../../domain/src/performance-calculation-v1";
+import type { BusinessSettingsService } from "./business-settings-service";
+import { FeatureRecordService, type FeatureRecordOperationIdentityV1, type FeatureRecordSource } from "./feature-record-service";
+import type {
+  PerformanceBusinessSettingsReadModel,
+  PerformanceDriverTargetReadModel,
+  PerformanceManualPreBusinessCostReadModel,
+} from "./performance-calculation-service";
+
+export const PERFORMANCE_ADMIN_SETTINGS_RECORD_ID = "feature:performance:settings";
+const PERFORMANCE_RECORD_PREFIX = "feature:performance:";
+const PRE_BUSINESS_COST_PREFIX = PERFORMANCE_RECORD_PREFIX + "pre-business-cost:";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export type PerformanceAdminSettingsRecordV1 = Readonly<{
+  schemaVersion: 1;
+  kind: "settings";
+  monthlyDriverTargetPaise: number;
+}>;
+export type PerformancePreBusinessCostRecordV1 = Readonly<{
+  schemaVersion: 1;
+  kind: "pre_business_cost";
+  amountPaise: number;
+  note: string;
+  commandId: string;
+}>;
+type PerformanceAdminRecordV1 = PerformanceAdminSettingsRecordV1 | PerformancePreBusinessCostRecordV1;
+
+function validatePerformanceAdminRecord(value: unknown): asserts value is PerformanceAdminRecordV1 {
+  if (!value || typeof value !== "object" || (value as { schemaVersion?: unknown }).schemaVersion !== 1) {
+    throw new Error("performance_admin_record_invalid");
+  }
+  const record = value as Record<string, unknown>;
+  const keys = Object.keys(record).sort();
+  if (record.kind === "settings") {
+    if (keys.join("|") !== "kind|monthlyDriverTargetPaise|schemaVersion" ||
+        !Number.isSafeInteger(record.monthlyDriverTargetPaise) ||
+        (record.monthlyDriverTargetPaise as number) < 0) {
+      throw new Error("performance_driver_target_invalid");
+    }
+    return;
+  }
+  if (record.kind === "pre_business_cost") {
+    if (keys.join("|") !== "amountPaise|commandId|kind|note|schemaVersion" ||
+        !Number.isSafeInteger(record.amountPaise) || (record.amountPaise as number) <= 0 ||
+        typeof record.note !== "string" || !record.note.trim() ||
+        typeof record.commandId !== "string" || !UUID.test(record.commandId)) {
+      throw new Error("performance_pre_business_cost_invalid");
+    }
+    return;
+  }
+  throw new Error("performance_admin_record_kind_invalid");
+}
+
+/** Admin-owned, revisioned target and append-only pre-business cost source records. */
+export class PerformanceAdminSettingsServiceV1
+implements PerformanceDriverTargetReadModel, PerformanceManualPreBusinessCostReadModel {
+  private readonly records: FeatureRecordService<PerformanceAdminRecordV1>;
+  private snapshot?: Promise<Array<RecordEnvelope<PerformanceAdminRecordV1>>>;
+
+  constructor(repository: AtomicRecordRepository, now?: () => string) {
+    this.records = new FeatureRecordService(repository, {
+      featureId: "performance",
+      recordIdPrefix: PERFORMANCE_RECORD_PREFIX,
+      validate: validatePerformanceAdminRecord,
+    }, now);
+  }
+
+  async getSettings(): Promise<RecordEnvelope<PerformanceAdminSettingsRecordV1> | undefined> {
+    const record = await this.records.get(PERFORMANCE_ADMIN_SETTINGS_RECORD_ID);
+    if (!record) return undefined;
+    if (record.data.kind !== "settings") throw new Error("performance_admin_settings_identity_mismatch");
+    return record as RecordEnvelope<PerformanceAdminSettingsRecordV1>;
+  }
+
+  async setMonthlyDriverTargetPaise(
+    monthlyDriverTargetPaise: number,
+    source: FeatureRecordSource,
+    operation?: FeatureRecordOperationIdentityV1,
+    now?: string,
+  ): Promise<RecordEnvelope<PerformanceAdminSettingsRecordV1>> {
+    if (!Number.isSafeInteger(monthlyDriverTargetPaise) || monthlyDriverTargetPaise < 0) {
+      throw new Error("performance_driver_target_invalid");
+    }
+    const data: PerformanceAdminSettingsRecordV1 = {
+      schemaVersion: 1, kind: "settings", monthlyDriverTargetPaise,
+    };
+    if (operation) {
+      const replay = await this.records.replayOperation(operation, PERFORMANCE_ADMIN_SETTINGS_RECORD_ID, data);
+      if (replay) return replay as RecordEnvelope<PerformanceAdminSettingsRecordV1>;
+    }
+    const current = await this.getSettings();
+    if (!current) {
+      return this.records.create({
+        id: PERFORMANCE_ADMIN_SETTINGS_RECORD_ID, data, source, operation, now,
+      }) as Promise<RecordEnvelope<PerformanceAdminSettingsRecordV1>>;
+    }
+    return this.records.update({
+      id: PERFORMANCE_ADMIN_SETTINGS_RECORD_ID, expectedRevision: current.revision, data, operation, now,
+    }) as Promise<RecordEnvelope<PerformanceAdminSettingsRecordV1>>;
+  }
+
+  async prepareSnapshot(_from: string, _to: string): Promise<void> {
+    this.snapshot = this.records.list();
+    await this.snapshot;
+  }
+
+  releaseSnapshot(): void {
+    this.snapshot = undefined;
+  }
+
+  async getSourceSnapshotIdentity(): Promise<string | undefined> {
+    const records = this.snapshot ? await this.snapshot : await this.records.list();
+    const settings = records.find(record => record.id === PERFORMANCE_ADMIN_SETTINGS_RECORD_ID);
+    if (!settings) return undefined;
+    if (settings.data.kind !== "settings") throw new Error("performance_admin_settings_identity_mismatch");
+    return "performance-driver-target:" + settings.id + "@" + settings.revision;
+  }
+
+  async getMonthlyTargetPaise(): Promise<number> {
+    const settings = this.snapshot
+      ? (await this.snapshot).find(record => record.id === PERFORMANCE_ADMIN_SETTINGS_RECORD_ID)
+      : await this.getSettings();
+    if (!settings) throw new Error("performance_driver_target_not_configured");
+    if (settings.data.kind !== "settings") throw new Error("performance_admin_settings_identity_mismatch");
+    return settings.data.monthlyDriverTargetPaise;
+  }
+
+  async createPreBusinessCost(input: {
+    commandId: string;
+    amountPaise: number;
+    note: string;
+    source: FeatureRecordSource;
+    operation?: FeatureRecordOperationIdentityV1;
+    now?: string;
+  }): Promise<RecordEnvelope<PerformancePreBusinessCostRecordV1>> {
+    if (!UUID.test(input.commandId) || !Number.isSafeInteger(input.amountPaise) ||
+        input.amountPaise <= 0 || typeof input.note !== "string" || !input.note.trim()) {
+      throw new Error("performance_pre_business_cost_invalid");
+    }
+    const commandId = input.commandId.toLowerCase();
+    const id = PRE_BUSINESS_COST_PREFIX + commandId;
+    const data: PerformancePreBusinessCostRecordV1 = {
+      schemaVersion: 1, kind: "pre_business_cost",
+      amountPaise: input.amountPaise, note: input.note.trim(), commandId,
+    };
+    if (input.operation) {
+      const replay = await this.records.replayOperation(input.operation, id, data);
+      if (replay) return replay as RecordEnvelope<PerformancePreBusinessCostRecordV1>;
+    }
+    const existing = await this.records.get(id);
+    if (existing) {
+      if (existing.data.kind !== "pre_business_cost" ||
+          existing.data.amountPaise !== input.amountPaise || existing.data.note !== input.note.trim() ||
+          existing.data.commandId !== commandId) {
+        throw new Error("performance_pre_business_cost_idempotency_conflict");
+      }
+      return existing as RecordEnvelope<PerformancePreBusinessCostRecordV1>;
+    }
+    try {
+      return await this.records.create({
+        id, data, source: input.source, operation: input.operation, now: input.now,
+      }) as RecordEnvelope<PerformancePreBusinessCostRecordV1>;
+    } catch (error) {
+      // Concurrent retries may race after both observe the identity as absent.
+      // Re-read the CAS winner and accept only an exact idempotent replay.
+      const committed = await this.records.get(id);
+      if (committed?.data.kind === "pre_business_cost" &&
+          committed.data.amountPaise === input.amountPaise &&
+          committed.data.note === input.note.trim() &&
+          committed.data.commandId === commandId) {
+        return committed as RecordEnvelope<PerformancePreBusinessCostRecordV1>;
+      }
+      if (committed) throw new Error("performance_pre_business_cost_idempotency_conflict");
+      throw error;
+    }
+  }
+
+  async listEntries(): Promise<readonly PreBusinessRecoverySourceV1[]> {
+    const records = this.snapshot ? await this.snapshot : await this.records.list();
+    return Object.freeze(records.flatMap(record => {
+      if (record.data.kind !== "pre_business_cost") return [];
+      return [Object.freeze({
+        sourceId: record.id, revision: record.revision,
+        amountPaise: record.data.amountPaise, note: record.data.note, origin: "manual" as const,
+      })];
+    }));
+  }
+}
+
+/** Snapshot adapter for the authoritative business-wide start date and its revision. */
+export class PerformanceBusinessSettingsAdapterV1 implements PerformanceBusinessSettingsReadModel {
+  private snapshot?: ReturnType<BusinessSettingsService["get"]>;
+
+  constructor(private readonly settings: Pick<BusinessSettingsService, "get">) {}
+
+  async prepareSnapshot(): Promise<void> {
+    this.snapshot = this.settings.get();
+    await this.snapshot;
+  }
+
+  releaseSnapshot(): void {
+    this.snapshot = undefined;
+  }
+
+  private async record() {
+    return this.snapshot ? await this.snapshot : await this.settings.get();
+  }
+
+  async getBusinessStartDate(): Promise<string> {
+    const settings = await this.record();
+    if (!settings) throw new Error("business_start_date_not_configured");
+    return settings.data.businessStartDate;
+  }
+
+  async getBusinessStartDateRevision(): Promise<number> {
+    const settings = await this.record();
+    if (!settings) throw new Error("business_start_date_not_configured");
+    return settings.revision;
+  }
+
+  async getSnapshotIdentity(): Promise<string> {
+    const settings = await this.record();
+    if (!settings) throw new Error("business_start_date_not_configured");
+    return "business-settings:" + settings.revision + ":" + settings.data.businessStartDate;
+  }
+}
