@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { ApplicationShell } from "../apps/web/src/ui/ApplicationShell";
 import { primaryShellDefinition } from "../apps/web/src/ui/primary-shell-definition";
+import { defineApplicationShell } from "../packages/presentation/src/shell-contracts";
 
 describe("application shell accessibility and responsive contract", () => {
   it("exposes named navigation, current destination, and an expandable settings control", () => {
@@ -20,6 +21,27 @@ describe("application shell accessibility and responsive contract", () => {
     expect(markup).toContain('aria-expanded="false"');
     expect(markup).toContain('aria-controls="application-settings"');
     expect((markup.match(/class="bottom-navigation-item/g) ?? []).length).toBe(4);
+  });
+
+  it("renders application-registered destinations without owning their identity", () => {
+    const alternateDefinition = defineApplicationShell({
+      id: "sam-travels.replacement-shell-fixture", version: 1, initialScreen: "Overview",
+      navigation: [{ screen: "Overview", label: "Overview", icon: "overview" }, { screen: "Records", label: "Records", icon: "records" }] as const,
+    });
+    const markup = renderToStaticMarkup(createElement(ApplicationShell, {
+      shellDefinition: alternateDefinition, activeScreen: "Overview", onNavigate: () => undefined,
+      settingsContent: createElement("p", null, "Settings"), children: createElement("p", null, "Overview content"),
+    }));
+    expect(markup).toContain(">Overview</span>");
+    expect(markup).toContain(">Records</span>");
+    expect(markup).toContain('aria-current="page"');
+    expect(markup).not.toContain(">Drive</span>");
+  });
+
+  it("keeps the shell renderer free of feature implementations and destination registration", async () => {
+    const source = await readFile("apps/web/src/ui/ApplicationShell.tsx", "utf8");
+    expect(source).not.toContain("packages/features/");
+    expect(source).not.toContain("primaryShellDefinition");
   });
 
   it("retains narrow-viewport, safe-area, focus-visible and touch-target rules", async () => {
