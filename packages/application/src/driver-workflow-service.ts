@@ -191,9 +191,11 @@ export class DriverWorkflowService {
       this.pendingIntegrationEventIds.delete(event.eventId);
       this.deliveredIntegrationEventIds.add(event.eventId);
       return true;
-    } catch {
-      // The source event is already durable. Keep its ID for retry and never
-      // misclassify an integration failure as a failed GPS/business transition.
+    } catch (cause) {
+      // Keep the durable source event pending; surface the precise consumer
+      // failure to native/browser diagnostics so recovery defects are actionable.
+      const reason = cause instanceof Error ? cause.message : String(cause);
+      console.warn("Committed Work integration delivery failed", event.eventId, reason);
       this.pendingIntegrationEventIds.add(event.eventId);
       return false;
     }

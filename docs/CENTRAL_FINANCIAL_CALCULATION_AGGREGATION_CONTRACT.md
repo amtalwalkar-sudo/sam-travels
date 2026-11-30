@@ -2,7 +2,7 @@
 
 **Document ID:** ST-CALCULATION-AGGREGATION  
 **Version:** 1.1  
-**Status:** Proposed follow-on technical contract; implementation explicitly deferred  
+**Status:** Implemented technical foundation; this document remains the narrow financial aggregation contract. Current whole-system integration requirements and conformance are governed by [Central Engines and End-to-End Data Flow Contract](CENTRAL_ENGINES_AND_END_TO_END_DATA_FLOW_CONTRACT.md).  
 **Authority:** Technical composition, source-result completeness, provenance and consumer wiring. Existing approved product/domain contracts remain authoritative for business rules.  
 **Prerequisite evidence:** PR #99 was merged at `ef1f3671d5aafbb4ad064092da18700df61536cd`. Its required automated CI gates passed on the final PR head. The owner explicitly deferred the remaining physical-phone/OEM, live Dropbox account and large-snapshot physical benchmark gates; those are not represented as CI-passed or physically accepted. This documentation PR does not reopen those decisions. Any implementation phase must carry forward the exact external acceptance disposition and identify which gates are relevant to its release.  
 **Scope:** One selected vehicle and the existing single-driver business workflow.  
@@ -11,7 +11,7 @@
 
 ## 1. Purpose and authority
 
-Define the separately delivered technical phase for making Sam Travels' existing financial calculations consistently consumable by downstream features.
+Define the technical requirements for making Sam Travels' existing financial calculations consistently consumable by downstream features. The current repository contains substantial implementation of this contract; this document is not evidence that every acceptance gate has passed.
 
 The objective is to make source-owned calculations reliable, traceable and composable—not to rebuild the application's architecture or move every formula into one central module.
 
@@ -165,9 +165,9 @@ A published aggregate must be traceable from its result back through each includ
 
 The application orchestration must:
 
-- establish one coherent as-of/period boundary for all participating public source queries;
+- establish one coherent as-of/period boundary for all participating public source queries; both direct Full-Cost Breakeven reads and Performance composition must fence the shared authoritative record repository before and after their complete source-read window;
 - use the existing snapshot/revision-vector fence and source identities; do not describe an optimistic revision-vector fence as a serializable database transaction or MVCC snapshot;
-- prevent a result from mixing incompatible source revisions or calculation versions without explicitly marking the snapshot inconsistent/incomplete; detect observed source drift and retry or expose a stale/partial result;
+- prevent a result from mixing incompatible source revisions or calculation versions without explicitly marking the snapshot inconsistent/incomplete; detect observed source drift and reject the mixed result before publishing it, then retry through the supported orchestration path or expose a truthful stale/partial state;
 - preserve effective-date semantics and the Asia/Kolkata operational calendar;
 - retain source IDs, revisions, correction heads, reversal links and canonical allocation references;
 - make the calculation reproducible from the same source snapshot and rule versions;
@@ -189,7 +189,7 @@ If an existing service already performs a responsibility correctly, keep it. Ada
 
 ## 9. Delivery sequence
 
-Implementation is explicitly gated until the prerequisite evidence in the document header is recorded and the implementation PR states which external acceptance gates remain deferred or are required for its scope.
+This section records the intended delivery sequence. PR #108 is the current in-progress contract-driven audit and implementation vehicle; the exact current status is recorded in the PR #108 audit register. Any remaining phase must identify prerequisite evidence and the disposition of external acceptance gates before completion is declared.
 
 Deliver in these controlled stages:
 
@@ -241,6 +241,11 @@ This phase does not authorize:
 
 ## 12. Completion and status discipline
 
-This document is a future-phase technical contract only. Its presence in the repository does not mean the current wiring is correct, implementation has started, or any acceptance gate has passed.
+This document defines the technical composition requirements and records the financial aggregation foundation; it is not a completion certificate for every end-to-end production path. Whole-system ownership, integration and current conformance are governed by the [Central Engines and End-to-End Data Flow Contract](CENTRAL_ENGINES_AND_END_TO_END_DATA_FLOW_CONTRACT.md) and its exact-head [PR #108 audit register](CENTRAL_ENGINES_IMPLEMENTATION_AUDIT_PR108.md).
 
-Before implementation begins, record the exact prerequisite PR/commit and its CI/owner disposition. During implementation, record each stage's changed paths, tests, unresolved gaps and exact commit SHA. Do not call the phase complete until every applicable acceptance item is evidenced and required CI is green.
+The audit register records the current implementation status, changed paths, tests, unresolved gaps, exact commit SHAs and CI results. Do not call the overall implementation complete until every applicable acceptance item is evidenced and required CI is green.
+
+
+## 7A. Direct Full-Cost read consistency addendum
+
+The Full-Cost Breakeven screen invokes `FullCostBreakevenService.calculate()` directly, outside Performance orchestration. Therefore a snapshot fence located only in Performance is insufficient. The shared `AuthoritativeRecordSnapshotBoundaryV1` is used by both paths. Full-Cost captures the authoritative record revision vector before its source queries and again before returning the source projection; any change rejects the result. This remains an optimistic drift fence, not serializable isolation. The regression test in `tests/full-cost-breakeven-service.test.ts` simulates a concurrent source revision and verifies fail-closed behaviour.

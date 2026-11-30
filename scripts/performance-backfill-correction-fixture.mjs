@@ -77,7 +77,10 @@ export function buildPerformanceBackfillCorrectionFixtureV1(operationalDate, tri
 }
 
 
-export function buildPerformanceBackfillCorrectionEventsV1(operationalDate, tripContext) {
+export function buildPerformanceBackfillCorrectionEventsV1(operationalDate, tripContext, firstRevision) {
+  if (!Number.isSafeInteger(firstRevision) || firstRevision < 1) {
+    throw new Error("performance_fixture_event_revision_invalid");
+  }
   const event = (eventId, eventType, revision, minute, expectedPriorState) => {
     const transitionAt = operationalDate + "T10:" + String(minute).padStart(2, "0") + ":00.000Z";
     return {
@@ -96,7 +99,7 @@ export function buildPerformanceBackfillCorrectionEventsV1(operationalDate, trip
     };
   };
   return [
-    event("performance-screen-cancellation", "trip_create", 1, 1, "shift_active"),
-    event("performance-screen-cancellation-event", "cancel_ride", 2, 2, "going_to_pickup"),
+    event("performance-screen-cancellation", "trip_create", firstRevision, 1, "shift_active"),
+    event("performance-screen-cancellation-event", "cancel_ride", firstRevision + 1, 2, "going_to_pickup"),
   ];
 }

@@ -2,7 +2,10 @@ package `in`.samtravels.app
 
 import org.json.JSONObject
 import java.time.Duration
+import java.time.Instant
+import java.time.LocalTime
 import java.time.OffsetDateTime
+import java.time.ZoneId
 
 /** Native mirror of the persisted Work command, intent, state and Log Book event contracts. */
 internal object DriverWorkflowContract {
@@ -46,7 +49,15 @@ internal object DriverWorkflowContract {
             if(eventType=="shift_start") { require(!odometer.has("businessKm")){"shift_start_odometer_invalid"};validKm("previousConfirmedKm");validKm("personalKm") }
             else { require(!odometer.has("previousConfirmedKm")&&!odometer.has("personalKm")){"shift_end_odometer_invalid"};validKm("businessKm",true) }
         } else require(!command.has("odometer")) { "unexpected_shift_odometer" }
-        if(eventType=="shift_rotate") { val r=command.optJSONObject("rotation")?:error("invalid_shift_rotation");require(r.keys().asSequence().toSet()==setOf("schemaVersion","outgoingShiftId","outgoingShiftStartedAt","outgoingStartOdometerKm","boundaryAt")&&r.optInt("schemaVersion",-1)==1&&r.optString("outgoingShiftId").matches(Regex("[A-Za-z0-9_-]{1,128}"))&&r.optLong("outgoingStartOdometerKm",-1L)>=0L){"invalid_shift_rotation"};parseInstant(r.optString("outgoingShiftStartedAt"),"invalid_shift_rotation");parseInstant(r.optString("boundaryAt"),"invalid_shift_rotation") } else require(!command.has("rotation")) { "unexpected_shift_rotation" }
+        if(eventType=="shift_rotate") {
+            val r=command.optJSONObject("rotation")?:error("invalid_shift_rotation")
+            require(r.keys().asSequence().toSet()==setOf("schemaVersion","outgoingShiftId","outgoingShiftStartedAt","outgoingStartOdometerKm","boundaryAt")&&
+                r.optInt("schemaVersion",-1)==1&&r.optString("outgoingShiftId").matches(Regex("[A-Za-z0-9_-]{1,128}"))&&
+                r.optLong("outgoingStartOdometerKm",-1L)>=0L) { "invalid_shift_rotation" }
+            val startedAt=parseInstant(r.optString("outgoingShiftStartedAt"),"invalid_shift_rotation")
+            val boundaryAt=parseInstant(r.optString("boundaryAt"),"invalid_shift_rotation")
+            require(boundaryAt==nextOperationalBoundaryAt(startedAt)) { "shift_rotation_boundary_mismatch" }
+        } else require(!command.has("rotation")) { "unexpected_shift_rotation" }
 
         if (command.has("driverContext")) {
             require((eventType=="trip_start"&&workflowVersion==1L)||(eventType=="shift_start"&&workflowVersion==2L)) { "invalid_driver_context" }
@@ -208,6 +219,17 @@ internal object DriverWorkflowContract {
         return value.toDouble().also {
             require(it.isFinite()) { "invalid_" + key }
         }
+    }
+
+    /** Next 04:00 Asia/Kolkata boundary strictly after the outgoing shift start. */
+    private fun nextOperationalBoundaryAt(startedAt: Instant): Instant {
+        val zone = ZoneId.of("Asia/Kolkata")
+        val localDate = startedAt.atZone(zone).toLocalDate()
+        var boundary = localDate.atTime(LocalTime.of(4, 0)).atZone(zone).toInstant()
+        if (!boundary.isAfter(startedAt)) {
+            boundary = localDate.plusDays(1).atTime(LocalTime.of(4, 0)).atZone(zone).toInstant()
+        }
+        return boundary
     }
 
     private fun parseInstant(value: String, errorCode: String) =

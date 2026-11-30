@@ -181,16 +181,26 @@ await identityPanel.getByRole("button", { name: "Activate role", exact: true }).
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
-    const rows = await new Promise((resolve, reject) => {
-      const transaction = db.transaction("records", "readonly");
-      const read = transaction.objectStore("records").getAll();
-      read.onsuccess = () => resolve(read.result);
-      read.onerror = () => reject(read.error);
+    const { rows, events } = await new Promise((resolve, reject) => {
+      const transaction = db.transaction(["records", "driverEvents"], "readonly");
+      const recordsRead = transaction.objectStore("records").getAll();
+      const eventsRead = transaction.objectStore("driverEvents").getAll();
+      let records;
+      let driverEvents;
+      const finish = () => {
+        if (records !== undefined && driverEvents !== undefined) resolve({ rows: records, events: driverEvents });
+      };
+      recordsRead.onsuccess = () => { records = recordsRead.result; finish(); };
+      eventsRead.onsuccess = () => { driverEvents = eventsRead.result; finish(); };
+      recordsRead.onerror = () => reject(recordsRead.error);
+      eventsRead.onerror = () => reject(eventsRead.error);
+      transaction.onerror = () => reject(transaction.error);
     });
     db.close();
     const row = rows.find(item => item.data?.kind === "completed_ride_financials" &&
       item.data.status === "submitted" && item.data.farePaise === 252000);
-    return row ? { id: row.id, revision: row.revision, data: row.data } : null;
+    const nextEventRevision = Math.max(0, ...events.map(event => Number(event.revision) || 0)) + 1;
+    return row ? { id: row.id, revision: row.revision, data: row.data, nextEventRevision } : null;
   });
   if (!committedTripFinancials || committedTripFinancials.revision !== 2 ||
       committedTripFinancials.data.tollPaise !== 32000 ||
@@ -230,7 +240,7 @@ await identityPanel.getByRole("button", { name: "Activate role", exact: true }).
     today, committedTripFinancials.data.tripContext,
   );
   const acceptanceEvents = buildPerformanceBackfillCorrectionEventsV1(
-    today, committedTripFinancials.data.tripContext,
+    today, committedTripFinancials.data.tripContext, committedTripFinancials.nextEventRevision,
   );
   await page.evaluate(async ({ records, events }) => {
     const request = indexedDB.open("sam-travels-browser");

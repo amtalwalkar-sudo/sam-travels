@@ -71,7 +71,7 @@ export class MaintenanceService {
     private readonly calculateVisitTotal: MaintenanceVisitTotalCalculator,
     private readonly businessDateFromInstant: MaintenanceBusinessDateResolver,
     private readonly now: () => string = () => new Date().toISOString(),
-    private readonly operatingConfiguration?: Pick<OperatingConfigurationServiceV1, "get" | "assertCurrent"> & Partial<Pick<OperatingConfigurationServiceV1, "getForReadOnly" | "getVehicleForReadOnly">>,
+    private readonly operatingConfiguration?: Pick<OperatingConfigurationServiceV1, "get" | "assertCurrent"> & Partial<Pick<OperatingConfigurationServiceV1, "getForReadOnly" | "getVehicleForReadOnly" | "assertVehicleCurrentForReadOnly">>,
   ) {
     this.repository = repository;
     this.records = new FeatureRecordService(repository, {
@@ -226,7 +226,6 @@ export class MaintenanceService {
       id, expectedRevision: current.revision, data, now: timestamp, operation: input.operation,
     }) as Promise<RecordEnvelope<MaintenanceRateHistoryV1>>;
   }
-
   async getRateForDate(vehicleId: string, businessDate: string): Promise<MaintenanceRateHistoryEntry> {
     if (!isValidDate(businessDate)) throw new Error("maintenance_business_date_invalid");
     const { entries } = await this.getRateHistory(vehicleId);
@@ -234,10 +233,12 @@ export class MaintenanceService {
     if (!eligible.length) throw new Error("maintenance_rate_not_effective");
     return eligible[eligible.length - 1];
   }
-
-  async accrueDailyBusinessKilometres(input: { vehicleId: string; operationalDate: string; source: FeatureRecordSource }): Promise<RecordEnvelope<MaintenanceDailyAccrualV1>> {
-    const operating = await this.operatingConfiguration?.get();
-    await this.requireVehicle(input.vehicleId, operating);
+  async accrueDailyBusinessKilometres(input: { vehicleId: string; operationalDate: string; source: FeatureRecordSource; createdBy?: { personId: string; role: "driver" | "admin" } }): Promise<RecordEnvelope<MaintenanceDailyAccrualV1>> {
+    // The next shift may already hold the driver lock; accrual is vehicle-scoped.
+    const operatingVehicle = await this.operatingConfiguration?.getVehicleForReadOnly?.();
+    const operating = operatingVehicle ? undefined : await this.operatingConfiguration?.get();
+    if (operatingVehicle) await this.requireVehicleReadOnly(input.vehicleId);
+    else await this.requireVehicle(input.vehicleId, operating);
     if (!isValidDate(input.operationalDate)) throw new Error("maintenance_business_date_invalid");
     const dailyBusinessKmRecordId = "work:daily-business-km:" + encodeURIComponent(input.vehicleId) + ":" + input.operationalDate;
     const daily = await this.repository.get<{
@@ -296,15 +297,15 @@ export class MaintenanceService {
       throw new Error("maintenance_daily_accrual_amount_out_of_range");
     }
     try {
-      if (operating) await this.operatingConfiguration?.assertCurrent(operating);
-      return await this.records.create({ id, data, source: input.source, businessDate: input.operationalDate }) as RecordEnvelope<MaintenanceDailyAccrualV1>;
+      if (operatingVehicle) await this.operatingConfiguration?.assertVehicleCurrentForReadOnly?.(operatingVehicle);
+      else if (operating) await this.operatingConfiguration?.assertCurrent(operating);
+      return await this.records.create({ id, data, source: input.source, businessDate: input.operationalDate, createdBy: input.createdBy }) as RecordEnvelope<MaintenanceDailyAccrualV1>;
     } catch (error) {
       const raced = await this.records.get(id);
       if (matchesSourceSnapshot(raced)) return raced as RecordEnvelope<MaintenanceDailyAccrualV1>;
       throw error;
     }
   }
-
   async listVehicleRecords(vehicleId: string): Promise<{
     accruals: readonly RecordEnvelope<MaintenanceDailyAccrualV1>[];
     visits: readonly RecordEnvelope<MaintenanceVisitV1>[];
@@ -331,7 +332,6 @@ export class MaintenanceService {
       ...(rate.record ? { rateHistoryRecord: rate.record } : {}),
     };
   }
-
   async getActualExpenseTotal(vehicleId: string): Promise<number> {
     await this.requireVehicle(vehicleId);
     const records = await this.records.list();
@@ -387,7 +387,6 @@ export class MaintenanceService {
       });
     return Object.freeze(states);
   }
-
   async getDateReminders(vehicleId: string, asOf: string): Promise<readonly RecordEnvelope<MaintenanceVisitV1>[]> {
     await this.requireVehicle(vehicleId);
     if (!isValidDate(asOf)) throw new Error("maintenance_business_date_invalid");

@@ -174,3 +174,12 @@ The [Contract and Documentation Index](CONTRACT_INDEX.md) is the authoritative n
 - Architecture: Architecture Foundation, Feature Module, Local Persistence, Persistence Schema, Transaction and Recovery, Application Lifecycle, Platform and Security contracts.
 - Presentation: UI/UX Shell Foundation, Form Architecture, Admin Presentation Replacement, Driver Overlay and Timeline presentation contracts.
 - Verification: Architecture Enforcement, Platform Acceptance, Android Device Readiness, Form Conformance and feature-specific audits.
+
+
+## 12. Current central-engine and end-to-end data-flow contract
+
+The [Central Engines and End-to-End Data Flow Contract](CENTRAL_ENGINES_AND_END_TO_END_DATA_FLOW_CONTRACT.md) is the current normative integration contract. It identifies the existing source owners, Business Start Date allocation, Full-Cost Breakeven, Performance, application coordination, persistence and backup/restore responsibilities, then defines the complete upstream-to-downstream paths and acceptance matrix. It does not authorize a new universal calculation engine or a wholesale architecture rewrite.
+
+At the audited post-PR #107 baseline, the code contains canonical Business Start Date allocation, Performance canonical EMI/Compliance pass-through, a shared repository snapshot fence, Work-rotation-driven Maintenance accrual integration and Full-Cost source reconciliation. These are specific code observations, not proof of every production entry path or physical acceptance. Final conformance must be recorded against the exact PR head. The older PR #101 and PR #96 audits remain historical snapshots at their recorded baselines.
+
+The next delivery is one consolidated PR: reconcile stale documentation first, implement only demonstrated integration/recovery gaps, add focused regression coverage, and verify required CI on its exact head. Shell/screen UI/UX correction and broad architecture simplification remain subsequent workstreams.

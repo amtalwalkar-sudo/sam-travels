@@ -5,6 +5,9 @@ import type { BusinessExpensesService } from "./business-expenses-service";
 import type { BusinessStartDateCostAllocationService } from "./business-start-date-cost-allocation-service";
 import type { TripFinancialService } from "./trip-financial-service";
 import type { OperatingConfigurationServiceV1 } from "./operating-configuration-service";
+import { AuthoritativeRecordSnapshotBoundaryV1 } from "./authoritative-record-snapshot-boundary";
+import { ratioAmount, type FullCostBreakevenSourceActivityV1, type FullCostBreakevenSourceProjectionV1 } from "./full-cost-breakeven-source-projection";
+export type { FullCostBreakevenSourceActivityV1, FullCostBreakevenSourceProjectionV1 } from "./full-cost-breakeven-source-projection";
 import { buildFullCostWorkDistanceProjectionV1 } from "./full-cost-breakeven-work-distance";
 import {
   listProjectedHistoricalTripBackfillsV1,
@@ -14,36 +17,18 @@ import {
 } from "./full-cost-breakeven-historical-backfills";
 import {
   calculateFullCostBreakevenV1,
-  type BreakevenDailyActivityV1,
   type BreakevenDailyCostV1,
   type BreakevenCompletenessV1,
   type BreakevenPeriodResultV1,
 } from "../../domain/src/full-cost-breakeven";
-export type FullCostBreakevenSourceActivityV1 = Readonly<BreakevenDailyActivityV1 & {
-  fuelSourceRefs: readonly Readonly<{ sourceId: string; revision: number }>[];
-  maintenanceSourceRefs: readonly Readonly<{ sourceId: string; revision: number }>[];
-}>;
-export type FullCostBreakevenSourceProjectionV1 = Readonly<{
-  /** Identity of the fixed-cost allocation snapshot used by this projection. */
-  businessStartDate?: string;
-  businessSettingsRevision?: number;
-  dailyActivity: readonly FullCostBreakevenSourceActivityV1[];
-  datedCosts: readonly BreakevenDailyCostV1[];
-  completeness: readonly BreakevenCompletenessV1[];
-}>;
-function ratioAmount(km: number, ratio: { numerator: string; denominator: string }): number {
-  const numerator = BigInt(ratio.numerator), denominator = BigInt(ratio.denominator);
-  if (denominator <= 0n || numerator < 0n) throw new Error("breakeven_source_rate_invalid");
-  const amount = (BigInt(km) * numerator * 2n + denominator) / (2n * denominator);
-  if (amount > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("breakeven_source_amount_overflow");
-  return Number(amount);
-}
 /**
  * Read-only adapter over owning application services. Annual-first fixed-cost
  * allocation remains owned by BusinessStartDateCostAllocationService; every
  * requested view is a projection of its canonical daily allocation rows.
  */
 export class FullCostBreakevenService {
+  private readonly snapshotBoundary?: AuthoritativeRecordSnapshotBoundaryV1;
+
   constructor(
     private readonly vehicles: Pick<VehicleService, "list">,
     private readonly maintenance: Pick<MaintenanceService, "listVehicleRecords">,
@@ -56,9 +41,17 @@ export class FullCostBreakevenService {
       Partial<Pick<OperatingConfigurationServiceV1, "assertCurrentForReadOnly" | "assertVehicleCurrentForReadOnly">>,
     private readonly historicalTripBackfills?: HistoricalTripBackfillCostReaderV1,
     private readonly historicalTripBackfillCorrections?: HistoricalTripBackfillCostCorrectionReaderV1,
-  ) {}
+  ) {
+    this.snapshotBoundary = recordRepository
+      ? new AuthoritativeRecordSnapshotBoundaryV1(recordRepository)
+      : undefined;
+  }
 
   async getSourceProjection(from: string, to: string): Promise<FullCostBreakevenSourceProjectionV1> {
+    // Full-Cost Breakeven is also queried directly by its own screen, outside
+    // Performance orchestration. Fence its complete source read independently
+    // so a concurrent correction cannot publish a mixed-revision projection.
+    const repositorySnapshotBefore = await this.snapshotBoundary?.capture();
     const operating = await this.operatingConfiguration?.getForReadOnly().catch(error => {
       if (error instanceof Error && error.message === "work_driver_not_selected") return undefined;
       throw error;
@@ -379,6 +372,10 @@ export class FullCostBreakevenService {
 
     if (operating) await this.operatingConfiguration?.assertCurrentForReadOnly?.(operating);
     else if (operatingVehicle) await this.operatingConfiguration?.assertVehicleCurrentForReadOnly?.(operatingVehicle);
+
+    await this.snapshotBoundary?.assertUnchanged(
+      repositorySnapshotBefore, "full_cost_breakeven_source_snapshot_changed_during_calculation",
+    );
 
     return Object.freeze({
       businessStartDate: allocationReport.businessStartDate,

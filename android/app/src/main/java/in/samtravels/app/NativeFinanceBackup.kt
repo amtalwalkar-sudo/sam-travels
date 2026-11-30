@@ -26,7 +26,8 @@ internal object NativeFinanceBackup {
 
     @Synchronized
     fun ensureRegistered() {
-        if (processRegistration == null) processRegistration = register()
+        if (processRegistration == null || setOf(LOAN_PARTICIPANT_ID, PAYMENT_PARTICIPANT_ID,
+                NativeFinancePrepaymentBackup.PARTICIPANT_ID).any { it !in NativeBackupCoverage.registeredParticipantIds() }) processRegistration = register()
     }
 
     private fun date(value: String): LocalDate = LocalDate.parse(value).also {

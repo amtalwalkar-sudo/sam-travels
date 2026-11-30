@@ -16,7 +16,9 @@ internal object NativeBusinessExpensesBackup {
 
     @Synchronized
     fun ensureRegistered() {
-        if (processRegistration == null) processRegistration = register()
+        if (processRegistration == null || PARTICIPANT_ID !in NativeBackupCoverage.registeredParticipantIds()) {
+            processRegistration = register()
+        }
     }
 
     private fun integer(data: JSONObject, key: String, minimum: Long = 1L): Long {

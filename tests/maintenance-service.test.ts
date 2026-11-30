@@ -9,7 +9,6 @@ import {
 import { MaintenanceService } from "../packages/application/src/maintenance-service";
 import { createMaintenanceExpenseCorrectionAdapter } from "../apps/web/src/maintenance-expense-correction-runtime";
 import { accrueMaintenanceForCompletedWorkDay } from "../packages/application/src/maintenance-daily-accrual-integration";
-
 class MemoryRepository implements AtomicRecordBatchRepository {
   private rows = new Map<string, RecordEnvelope<unknown>>();
   async get<T>(id: string) { return this.rows.get(id) as RecordEnvelope<T> | undefined; }
@@ -31,14 +30,12 @@ class MemoryRepository implements AtomicRecordBatchRepository {
     return true;
   }
 }
-
 const vehicleId = "feature:vehicle:MH01AB1234";
 const vehicle: RecordEnvelope<{ lifecycleState: string }> = {
   id: vehicleId, schemaVersion: 1, createdAt: "2026-10-31T20:00:00.000Z",
   updatedAt: "2026-10-31T20:00:00.000Z", source: "web", revision: 1,
   data: { lifecycleState: "active" },
 };
-
 function setup() {
   let now = "2026-11-02T10:00:00.000Z";
   const vehicles = { async getById(id: string) { return id === vehicleId ? vehicle : undefined; } };
@@ -49,7 +46,6 @@ function setup() {
   );
   return { service, repository, setNow(value: string) { now = value; } };
 }
-
 const visitInput = {
   vehicleId, maintenanceDate: "2026-10-05", maintenanceType: "Regular service",
   description: "Oil and filter replacement",
@@ -59,7 +55,6 @@ const visitInput = {
   ],
   odometerKm: 45000, provider: "Local Garage", nextServiceDate: "2027-04-05", nextServiceKm: 50000,
 };
-
 describe("MaintenanceService", () => {
   it("creates maintenance history as immutable business records", async () => {
     const { service } = setup();
@@ -87,7 +82,6 @@ describe("MaintenanceService", () => {
       uuid: "123e4567-e89b-42d3-a456-426614174030", data: visitInput, source: "web",
       operation: visitOperation, now: "2026-11-19T09:00:00.000Z",
     })).toEqual(visit);
-
     const expenseData = {
       vehicleId, expenseDate: "2026-10-06", expenseName: "Towing",
       description: "Roadside towing", amountPaise: 120000,
@@ -105,7 +99,6 @@ describe("MaintenanceService", () => {
       row.id.startsWith("__sam_travels_feature_operation__:"),
     )).toHaveLength(2);
   });
-
   it("keeps general expenses separate and sums only actual expenses", async () => {
     const { service } = setup();
     await service.createVisit({
@@ -152,7 +145,6 @@ describe("MaintenanceService", () => {
       fieldPath: "totalPaise", afterValue: 275000, reason: "Verified final service invoice",
       businessEffectiveDate: visit.data.maintenanceDate,
     });
-
     expect(await service.getActualExpenseTotal(vehicleId)).toBe(405000);
     const history = await service.listVehicleRecords(vehicleId);
     expect(history.expenses[0].data.amountPaise).toBe(130000);
@@ -164,14 +156,12 @@ describe("MaintenanceService", () => {
     });
     expect((await repository.list()).filter(row => row.id.startsWith("historical-correction:"))).toHaveLength(2);
   });
-
   it("starts each vehicle at ₹2.50/km and appends idempotent effective-date rate changes", async () => {
     const { service, repository, setNow } = setup();
     const defaultHistory = await service.getRateHistory(vehicleId);
     expect(defaultHistory.entries[0]).toMatchObject({
       effectiveFrom: "2026-10-31", ratePaisePerKm: 250, isDefault: true,
     });
-
     const commandId = "123e4567-e89b-42d3-a456-426614174020";
     const rateOperation = { operationId: "maintenance-rate-operation", payloadFingerprint: "maintenance-rate-300" };
     const first = await service.setRate({
@@ -195,7 +185,6 @@ describe("MaintenanceService", () => {
     })).rejects.toThrow("maintenance_rate_idempotency_conflict");
     expect((await service.getRateForDate(vehicleId, "2026-11-01")).ratePaisePerKm).toBe(250);
     expect((await service.getRateForDate(vehicleId, "2026-11-02")).ratePaisePerKm).toBe(300);
-
     setNow("2026-11-02T11:00:00.000Z");
     await service.setRate({
       vehicleId, ratePaisePerKm: 350,
@@ -215,7 +204,6 @@ describe("MaintenanceService", () => {
       }, source: "web",
     })).rejects.toThrow("maintenance_vehicle_not_found");
   });
-
   it("projects date and kilometre reminders from recorded readings only", async () => {
     const { service } = setup();
     await service.createVisit({
@@ -227,7 +215,6 @@ describe("MaintenanceService", () => {
     const withoutReading = await service.getServiceReminderStates(vehicleId, "2026-11-01");
     expect(withoutReading[0].kilometreStatus).toBe("not_due");
     expect(withoutReading[0].latestOdometerKm).toBe(45000);
-
     await service.createExpense({
       uuid: "123e4567-e89b-42d3-a456-426614174012",
       data: {
@@ -258,6 +245,44 @@ describe("MaintenanceService", () => {
     expect((await service.listVehicleRecords(vehicleId)).accruals[0].data.ratePaisePerKm).toBe(300);
   });
 
+  it("accrues the completed day through vehicle-only context while the next shift holds the driver lock", async () => {
+    const { repository } = setup();
+    const dailyId = "work:daily-business-km:" + encodeURIComponent(vehicleId) + ":2026-11-02";
+    await repository.put({
+      id: dailyId, schemaVersion: 1, createdAt: "2026-11-02T00:00:00.000Z", updatedAt: "2026-11-03T00:00:00.000Z",
+      source: "integration", revision: 1,
+      data: { schemaVersion: 1, kind: "daily_business_kilometres", vehicleId, operationalDate: "2026-11-02",
+        entries: [{ shiftId: "shift-outgoing", shiftEndEventId: "rotation-04-00",
+          businessKm: 100, personalKm: 25, allocationStatus: "allocated" }],
+        totalBusinessKm: 100, unallocatedBusinessKm: 0 },
+    });
+    const operatingVehicle = { schemaVersion: 1 as const, vehicleId, vehicleRevision: vehicle.revision };
+    let vehicleSnapshotChecks = 0;
+    const operatingConfiguration = {
+      async get() { throw new Error("work_driver_selection_locked_during_next_shift"); },
+      async assertCurrent() { throw new Error("maintenance_must_not_require_unlocked_driver_context"); },
+      async getVehicleForReadOnly() { return operatingVehicle; },
+      async assertVehicleCurrentForReadOnly(snapshot: typeof operatingVehicle) {
+        vehicleSnapshotChecks += 1;
+        expect(snapshot).toEqual(operatingVehicle);
+        return snapshot;
+      },
+    };
+    const vehicles = { async getById(id: string) { return id === vehicleId ? vehicle : undefined; } };
+    const service = new MaintenanceService(
+      repository, assertMaintenanceRecordV1, vehicles,
+      calculateMaintenanceVisitTotal, maintenanceBusinessDateFromInstant,
+      () => "2026-11-03T08:00:00.000Z", operatingConfiguration,
+    );
+    const accrual = await service.accrueDailyBusinessKilometres({
+      vehicleId, operationalDate: "2026-11-02", source: "integration",
+    });
+    expect(accrual.data).toMatchObject({
+      businessKm: 100, personalKm: 25, ratePaisePerKm: 250,
+      amountPaise: 25000, personalAmountPaise: 6250,
+    });
+    expect(vehicleSnapshotChecks).toBe(1);
+  });
   it("automatically accrues only a completed 04:00 Work day and replays the immutable rate snapshot", async () => {
     const { service, repository, setNow } = setup();
     const dailyId = "work:daily-business-km:" + encodeURIComponent(vehicleId) + ":2026-11-02";
@@ -286,7 +311,6 @@ describe("MaintenanceService", () => {
         fixAt: "2026-11-03T00:00:00.000Z", provider: "test" },
       committedAt: "2026-11-03T00:00:00.000Z", revision: 3,
     } as import("../packages/domain/src/driver-workflow").DriverEvent;
-
     const first = await accrueMaintenanceForCompletedWorkDay({
       event, records: repository, maintenance: service, source: "integration",
     });
@@ -298,7 +322,6 @@ describe("MaintenanceService", () => {
       event, records: repository, maintenance: service, source: "integration",
     });
     expect(replay?.id).toBe(first?.id);
-
     // A later same-day rate revision must not rewrite the already committed
     // daily accrual or make its outbox replay fail.
     setNow("2026-11-02T11:00:00.000Z");
@@ -309,7 +332,6 @@ describe("MaintenanceService", () => {
     });
     expect(afterRateChange?.data.ratePaisePerKm).toBe(300);
     expect(afterRateChange?.data.amountPaise).toBe(24000);
-
     const ordinaryShiftEnd = {
       ...event,
       eventId: "ordinary-shift-end",
@@ -321,6 +343,42 @@ describe("MaintenanceService", () => {
     })).toBeUndefined();
   });
 
+  it("rejects replay when the authoritative daily Work source changes after accrual", async () => {
+    const { service, repository } = setup();
+    const dailyId = "work:daily-business-km:" + encodeURIComponent(vehicleId) + ":2026-11-02";
+    await repository.put({
+      id: dailyId, schemaVersion: 1, createdAt: "2026-11-02T00:00:00.000Z", updatedAt: "2026-11-02T08:00:00.000Z",
+      source: "integration", revision: 2,
+      data: { schemaVersion: 1, kind: "daily_business_kilometres", vehicleId, operationalDate: "2026-11-02",
+        entries: [{ shiftId: "shift-a", businessKm: 120, personalKm: 50, allocationStatus: "allocated" }],
+        totalBusinessKm: 120, unallocatedBusinessKm: 0 },
+    });
+    await service.setRate({ vehicleId, ratePaisePerKm: 300,
+      commandId: "123e4567-e89b-42d3-a456-426614174097", source: "integration" });
+    const committed = await service.accrueDailyBusinessKilometres({
+      vehicleId, operationalDate: "2026-11-02", source: "integration",
+    });
+    const daily = await repository.get<{
+      schemaVersion: number; kind: string; vehicleId: string; operationalDate: string;
+      entries: Array<{ shiftId: string; businessKm: number; personalKm: number; allocationStatus: string }>;
+      totalBusinessKm: number; unallocatedBusinessKm: number;
+    }>(dailyId);
+    if (!daily) throw new Error("test_daily_work_record_missing");
+    await repository.put({
+      ...daily,
+      revision: daily.revision + 1,
+      updatedAt: "2026-11-02T09:00:00.000Z",
+      data: {
+        ...daily.data,
+        entries: daily.data.entries.map(entry => ({ ...entry, businessKm: 121 })),
+        totalBusinessKm: 121,
+      },
+    });
+    await expect(service.accrueDailyBusinessKilometres({
+      vehicleId, operationalDate: "2026-11-02", source: "integration",
+    })).rejects.toThrow("maintenance_daily_accrual_immutable_conflict");
+    expect((await repository.get(committed.id))?.data).toEqual(committed.data);
+  });
   it("rejects daily accrual when a contribution awaits the operational boundary", async () => {
     const { service, repository } = setup();
     const dailyId = "work:daily-business-km:" + encodeURIComponent(vehicleId) + ":2026-11-02";
@@ -334,5 +392,4 @@ describe("MaintenanceService", () => {
     await expect(service.accrueDailyBusinessKilometres({ vehicleId, operationalDate: "2026-11-02", source: "integration" }))
       .rejects.toThrow("maintenance_daily_business_km_not_fully_allocated");
   });
-
 });

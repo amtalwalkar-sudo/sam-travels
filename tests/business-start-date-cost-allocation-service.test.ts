@@ -74,6 +74,45 @@ function createService(options: { settlement?: boolean; overlap?: boolean; recor
 }
 
 describe("BusinessStartDateCostAllocationService", () => {
+  it("rejects a mixed-revision direct allocation read before persisting provenance", async () => {
+    const records = new Map<string, any>([[complianceRecord.id, complianceRecord]]);
+    const repository = {
+      async get(id: string) { return records.get(id); },
+      async list() { return [...records.values()]; },
+      async compareAndSet(id: string, expectedRevision: number | null, next: any) {
+        if (expectedRevision === null ? records.has(id) : records.get(id)?.revision !== expectedRevision) return false;
+        records.set(id, next);
+        return true;
+      },
+    };
+    const service = new BusinessStartDateCostAllocationService(
+      { async get() { return { id: "feature:business-settings:business", revision: 7,
+        data: { schemaVersion: 1, businessStartDate: "2026-02-15" } }; } } as never,
+      {
+        async getAllocationOverview() {
+          records.set(complianceRecord.id, {
+            ...complianceRecord, revision: complianceRecord.revision + 1,
+            updatedAt: "2026-11-13T00:00:01.000Z",
+          });
+          return { records: [complianceRecord], reviews: [], gaps: [], overlaps: [] };
+        },
+        async listCorrectionReferences() { return []; },
+      } as never,
+      { async list() { return []; } } as never,
+      { async getScheduleHistory() { throw new Error("unexpected_loan_schedule_read"); } } as never,
+      { async list() { return []; } } as never,
+      () => "2026-11-13T00:00:00.000Z",
+      repository as never,
+    );
+
+    await expect(service.getReport()).rejects.toThrow(
+      "business_start_date_cost_allocation_source_snapshot_changed_during_calculation",
+    );
+    expect([...records.keys()]).toEqual([complianceRecord.id]);
+    expect(records.get(complianceRecord.id)?.revision).toBe(complianceRecord.revision + 1);
+  });
+
+
   it("rebuilds current Compliance and effective prepayment EMI schedule allocations from owner services", async () => {
     const report = await createService().getReport();
     expect(report.businessStartDate).toBe("2026-02-15");

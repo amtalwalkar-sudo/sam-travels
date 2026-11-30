@@ -16,7 +16,7 @@ const gpsAt = (fixAt: string) => ({
   latitude: 19.076, longitude: 72.8777, horizontalAccuracyM: 8,
   fixAt, provider: "trip-financial-backup-test",
 });
-function event(id: string, revision: number, eventType: "trip_create" | "start_ride" | "end_ride") {
+function event(id: string, revision: number, eventType: "trip_create" | "start_ride" | "end_ride" | "cancel_ride") {
   const transitionAt = at(9 + revision);
   return {
     eventId: id,
@@ -24,7 +24,7 @@ function event(id: string, revision: number, eventType: "trip_create" | "start_r
       schemaVersion: 1 as const, workflowVersion: 2 as const,
       commandId: id, eventId: id, eventType, originSurface: "pwa" as const,
       transitionAt, expectedPriorState: eventType === "trip_create" ? "shift_active" as const
-        : eventType === "start_ride" ? "going_to_pickup" as const : "trip_active" as const,
+        : eventType === "end_ride" ? "trip_active" as const : "going_to_pickup" as const,
       expectedRevision: revision - 1, idempotencyKey: id,
       ...(eventType === "trip_create" ? { tripContext } : {}),
     },
@@ -62,6 +62,26 @@ describe("trip financial backup source reconciliation", () => {
     await seed("end-a");
     const snapshot = await exportBrowserSnapshot("0.1.0");
     expect(snapshot.data.driverEvents).toHaveLength(3);
+  });
+
+  it("reconciles separate completed and cancelled trips in one monotonically revisioned event stream", async () => {
+    await seed("end-a");
+    await browserDatabase.driverEvents.bulkPut([
+      event("trip-b", 4, "trip_create"),
+      event("cancel-b", 5, "cancel_ride"),
+    ]);
+    const createdAt = at(15);
+    await browserDatabase.records.put({
+      id: "work:trip-financial-obligation:trip-b", schemaVersion: 1,
+      createdAt, updatedAt: createdAt, source: "web", revision: 1,
+      data: {
+        schemaVersion: 1, tripId: "trip-b", kind: "cancellation_fee",
+        status: "submitted", cancellationEventId: "cancel-b", createdAt, tripContext,
+      },
+    });
+
+    const snapshot = await exportBrowserSnapshot("0.1.0");
+    expect(snapshot.data.driverEvents).toHaveLength(5);
   });
 
   it("rejects a financial obligation linked to the wrong lifecycle event", async () => {

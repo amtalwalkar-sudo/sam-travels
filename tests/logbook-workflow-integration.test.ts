@@ -18,6 +18,10 @@ function event(eventType: string, expectedPriorState: string, workflowVersion?: 
       ...(eventType === "shift_start" && workflowVersion === 2 ? {
         driverContext: { schemaVersion: 1, driverId: "driver-1", assignmentId: "assignment-1", vehicleId: "feature:vehicle:MH01AB1234" },
       } : {}),
+      ...(eventType === "shift_rotate" && workflowVersion === 2 ? {
+        rotation: { schemaVersion: 1, outgoingShiftId: "shift-1", outgoingShiftStartedAt: "2026-11-09T20:00:00.000Z",
+          outgoingStartOdometerKm: 45000, boundaryAt: "2026-11-10T04:00:00.000Z" },
+      } : {}),
     },
     gps, committedAt: "2026-11-10T04:00:01.000Z", revision: 3,
   };
@@ -25,6 +29,7 @@ function event(eventType: string, expectedPriorState: string, workflowVersion?: 
 
 describe("Work to Log Book event integration", () => {
   it.each([
+    ["shift_rotate", "shift_active"],
     ["trip_create", "shift_active"],
     ["start_ride", "going_to_pickup"],
     ["end_ride", "trip_active"],
@@ -45,5 +50,15 @@ describe("Work to Log Book event integration", () => {
 
   it("rejects a v2 event without the v2 workflow version", () => {
     expect(LOGBOOK_WORK_EVENT_INTEGRATION.validatePayload(event("start_ride", "going_to_pickup"))).toBe(false);
+  });
+
+  it("rejects a v2 shift rotation without its immutable rotation snapshot", () => {
+    const value = event("shift_rotate", "shift_active", 2);
+    delete (value.command as { rotation?: unknown }).rotation;
+    expect(LOGBOOK_WORK_EVENT_INTEGRATION.validatePayload(value)).toBe(false);
+  });
+
+  it("rejects shift rotation under the legacy v1 event contract", () => {
+    expect(LOGBOOK_WORK_EVENT_INTEGRATION.validatePayload(event("shift_rotate", "shift_active"))).toBe(false);
   });
 });

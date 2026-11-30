@@ -17,21 +17,33 @@ import com.getcapacitor.annotation.PermissionCallback
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 
 @CapacitorPlugin(name="DriverWorkflow", permissions=[Permission(alias="location", strings=[Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION])])
 class DriverWorkflowPlugin:Plugin(){
  private val executor=Executors.newSingleThreadExecutor()
+ @Volatile private var destroyed=false
  private val main=Handler(Looper.getMainLooper())
+ private fun execute(call:PluginCall, task:()->Unit){
+  if(destroyed||executor.isShutdown){runCatching{call.reject("Driver workflow plugin is no longer active","PLUGIN_DESTROYED")};return}
+  try{executor.execute(task)}catch(error:RejectedExecutionException){
+   runCatching{call.reject("Driver workflow plugin is shutting down","PLUGIN_DESTROYED",error)}
+  }
+ }
+ private fun executeBackground(task:()->Unit){
+  if(destroyed||executor.isShutdown)return
+  try{executor.execute(task)}catch(_:RejectedExecutionException){}
+ }
  private val db by lazy{DriverOverlayDatabaseFactory.open(context)}
  @Volatile private var recordObserver:androidx.room.InvalidationTracker.Observer?=null
  override fun load(){
   super.load()
-  executor.execute{
+  executeBackground {
    try{
     if(recordObserver==null){
      recordObserver=object:androidx.room.InvalidationTracker.Observer("records"){
       override fun onInvalidated(tables:Set<String>){
-       executor.execute{
+       executeBackground {
         runCatching{
          val data=JSObject();data.put("snapshot",state())
          notifyListeners("driverStateChanged",data)
@@ -45,6 +57,7 @@ class DriverWorkflowPlugin:Plugin(){
   }
  }
  override fun handleOnDestroy(){
+  destroyed=true
   recordObserver?.let{runCatching{db.invalidationTracker.removeObserver(it)}}
   recordObserver=null
   executor.shutdown()
@@ -74,13 +87,13 @@ class DriverWorkflowPlugin:Plugin(){
   }
  }
  @PluginMethod fun disableOverlay(call:PluginCall){try{context.getSharedPreferences("sam_travels_driver_overlay",Context.MODE_PRIVATE).edit().putBoolean("overlay_enabled",false).putBoolean("boot_resume_deferred",false).commit();context.stopService(Intent(context,DriverOverlayService::class.java));call.resolve()}catch(e:Exception){call.reject("Unable to stop native driver overlay",e)}}
- @PluginMethod fun getSnapshot(call:PluginCall){executor.execute{try{val snapshot=state();if(snapshot.optString("state")=="shift_active"&&context.getSharedPreferences("sam_travels_driver_overlay",Context.MODE_PRIVATE).getBoolean("overlay_activation_pending",false)){reconcileOverlayForCommittedState("shift_start",snapshot)};val out=JSObject();out.put("snapshot",snapshot);call.resolve(out)}catch(e:Exception){call.reject("Driver state read failed",e)}}}
+ @PluginMethod fun getSnapshot(call:PluginCall){execute(call) {try{val snapshot=state();if(snapshot.optString("state")=="shift_active"&&context.getSharedPreferences("sam_travels_driver_overlay",Context.MODE_PRIVATE).getBoolean("overlay_activation_pending",false)){reconcileOverlayForCommittedState("shift_start",snapshot)};val out=JSObject();out.put("snapshot",snapshot);call.resolve(out)}catch(e:Exception){call.reject("Driver state read failed",e)}}}
  @PluginMethod fun queueIntent(call:PluginCall){
   val command=call.getObject("command");if(command==null){call.reject("Command required");return}
-  executor.execute{try{ensureStartupRecovery();val intent=DriverWorkflowStore.queue(db,command);val out=JSObject();out.put("intent",intent);call.resolve(out)}
+  execute(call) {try{ensureStartupRecovery();val intent=DriverWorkflowStore.queue(db,command);val out=JSObject();out.put("intent",intent);call.resolve(out)}
    catch(e:Exception){LocalDiagnostics.record(context,"workflow","queue_intent","workflow","operation_failed");call.reject("Driver intent enqueue failed: "+(e.message?:"unknown failure"),"INTENT_ENQUEUE_FAILED",e)}}
  }
- @PluginMethod fun listPending(call:PluginCall){executor.execute{try{ensureStartupRecovery();val arr=JSONArray();DriverWorkflowStore.listPending(db).forEach{arr.put(it)};val out=JSObject();out.put("intents",arr);call.resolve(out)}catch(e:Exception){call.reject("Pending intent read failed",e)}}}
+ @PluginMethod fun listPending(call:PluginCall){execute(call) {try{ensureStartupRecovery();val arr=JSONArray();DriverWorkflowStore.listPending(db).forEach{arr.put(it)};val out=JSObject();out.put("intents",arr);call.resolve(out)}catch(e:Exception){call.reject("Pending intent read failed",e)}}}
  @PluginMethod fun captureLocation(call:PluginCall){
   val transitionAt=call.getString("transitionAt")
   if(transitionAt.isNullOrBlank()){call.reject("Original transition timestamp required","INVALID_TRANSITION_TIME");return}
@@ -168,7 +181,7 @@ class DriverWorkflowPlugin:Plugin(){
  @PluginMethod fun completeIntent(call:PluginCall){
   val eventId=call.getString("eventId");val gps=call.getObject("gps")
   if(eventId.isNullOrBlank()||gps==null){call.reject("Event id and GPS evidence required");return}
-  executor.execute{try{
+  execute(call) {try{
    ensureStartupRecovery()
    val committed=DriverWorkflowStore.complete(db,eventId,gps)
    val eventType=DriverWorkflowStore.eventTypeForIntent(db,eventId)
@@ -179,20 +192,20 @@ class DriverWorkflowPlugin:Plugin(){
  }
  @PluginMethod fun retryIntent(call:PluginCall){
   val id=call.getString("eventId");if(id.isNullOrBlank()){call.reject("Event id required");return}
-  executor.execute{try{ensureStartupRecovery();val intent=DriverWorkflowStore.reactivate(db,id);val out=JSObject();out.put("intent",intent);call.resolve(out)}
+  execute(call) {try{ensureStartupRecovery();val intent=DriverWorkflowStore.reactivate(db,id);val out=JSObject();out.put("intent",intent);call.resolve(out)}
    catch(e:Exception){LocalDiagnostics.record(context,"recovery","retry_intent","recovery","retry_failed");call.reject("Unable to resume pending intent: "+(e.message?:"unknown failure"),"INTENT_RECOVERY_FAILED",e)}}
  }
- @PluginMethod fun listEvents(call:PluginCall){executor.execute{try{ensureStartupRecovery();val arr=JSONArray();DriverWorkflowStore.listEvents(db).forEach{arr.put(it)};val out=JSObject();out.put("events",arr);call.resolve(out)}catch(e:Exception){call.reject("Driver event history read failed",e)}}}
- @PluginMethod fun listUndeliveredEvents(call:PluginCall){executor.execute{try{ensureStartupRecovery();val arr=JSONArray();DriverWorkflowOutbox.listUndeliveredEvents(db).forEach{arr.put(it)};val out=JSObject();out.put("events",arr);call.resolve(out)}catch(e:Exception){call.reject("Pending integration event read failed",e)}}}
+ @PluginMethod fun listEvents(call:PluginCall){execute(call) {try{ensureStartupRecovery();val arr=JSONArray();DriverWorkflowStore.listEvents(db).forEach{arr.put(it)};val out=JSObject();out.put("events",arr);call.resolve(out)}catch(e:Exception){call.reject("Driver event history read failed",e)}}}
+ @PluginMethod fun listUndeliveredEvents(call:PluginCall){execute(call) {try{ensureStartupRecovery();val arr=JSONArray();DriverWorkflowOutbox.listUndeliveredEvents(db).forEach{arr.put(it)};val out=JSObject();out.put("events",arr);call.resolve(out)}catch(e:Exception){call.reject("Pending integration event read failed",e)}}}
  @PluginMethod fun markEventDelivered(call:PluginCall){
   val id=call.getString("eventId");if(id.isNullOrBlank()){call.reject("Event id required");return}
-  executor.execute{try{ensureStartupRecovery();DriverWorkflowOutbox.markEventDelivered(db,id);call.resolve()}
+  execute(call) {try{ensureStartupRecovery();DriverWorkflowOutbox.markEventDelivered(db,id);call.resolve()}
    catch(e:Exception){call.reject("Unable to acknowledge integration event",e)}}
  }
  @PluginMethod fun markNeedsAttention(call:PluginCall){
   val id=call.getString("eventId");val reason=call.getString("reason")?:"location_unavailable"
   if(id.isNullOrBlank()){call.reject("Event id required");return}
-  executor.execute{try{ensureStartupRecovery();DriverWorkflowStore.markNeedsAttention(db,id,reason);call.resolve()}
+  execute(call) {try{ensureStartupRecovery();DriverWorkflowStore.markNeedsAttention(db,id,reason);call.resolve()}
    catch(e:Exception){call.reject("Unable to preserve pending intent",e)}}
  }
 
