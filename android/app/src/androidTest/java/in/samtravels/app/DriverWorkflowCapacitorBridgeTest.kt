@@ -332,17 +332,23 @@ class DriverWorkflowCapacitorBridgeTest {
             val deadline = SystemClock.uptimeMillis() + 60_000
             var accrualRow: StoredRecord? = null
             var receiptRow: StoredRecord? = null
+            var outboxRow: StoredRecord? = null
             var outboxDelivered = false
             while (SystemClock.uptimeMillis() < deadline) {
                 accrualRow = database.records().get(accrualId)
                 receiptRow = database.records().get(receiptId)
-                val outbox = database.records().get("driver-outbox:4")
-                outboxDelivered = outbox != null && JSONObject(outbox.json).optBoolean("delivered")
+                outboxRow = database.records().get("driver-outbox:4")
+                outboxDelivered = outboxRow != null && JSONObject(outboxRow!!.json).optBoolean("delivered")
                 if (accrualRow != null && receiptRow != null && outboxDelivered) break
                 SystemClock.sleep(100)
             }
             assertTrue("Work runtime should report ready after WebView restart: $workspaceStatus", !workspaceStatus.isNullOrBlank())
-            assertTrue("The replayed rotation outbox must be acknowledged after both consumers succeed; status=$workspaceStatus", outboxDelivered)
+            assertTrue(
+                "The replayed rotation outbox must be acknowledged after both consumers succeed; " +
+                    "workspaceStatus=$workspaceStatus, outbox=${outboxRow?.json}, " +
+                    "receipt=${receiptRow?.json}, accrual=${accrualRow?.json}",
+                outboxDelivered,
+            )
             assertNotNull("Shared Work coordinator must commit the Log Book consumer receipt; status=$workspaceStatus", receiptRow)
             assertNotNull("Shared Work coordinator must create the real Maintenance daily accrual; status=$workspaceStatus, receipt=${receiptRow?.json}, daily=${dailyRow.json}", accrualRow)
             val accrual = JSONObject(accrualRow!!.json).getJSONObject("data")
