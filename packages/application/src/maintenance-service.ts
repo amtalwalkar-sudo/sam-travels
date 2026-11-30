@@ -236,19 +236,11 @@ export class MaintenanceService {
   }
 
   async accrueDailyBusinessKilometres(input: { vehicleId: string; operationalDate: string; source: FeatureRecordSource }): Promise<RecordEnvelope<MaintenanceDailyAccrualV1>> {
-    // A completed 04:00 rotation can be replayed while the driver is already
-    // locked into the next active shift. Maintenance needs only the configured
-    // vehicle, not an unlocked driver/assignment command context.
-    const operatingVehicle = this.operatingConfiguration?.getVehicleForReadOnly
-      ? await this.operatingConfiguration.getVehicleForReadOnly()
-      : undefined;
+    // The next shift may already hold the driver lock; accrual is vehicle-scoped.
+    const operatingVehicle = await this.operatingConfiguration?.getVehicleForReadOnly?.();
     const operating = operatingVehicle ? undefined : await this.operatingConfiguration?.get();
-    if (operatingVehicle) {
-      if (operatingVehicle.vehicleId !== input.vehicleId) throw new Error("maintenance_operating_vehicle_mismatch");
-      if (!await this.vehicles.getById(input.vehicleId)) throw new Error("maintenance_vehicle_not_found");
-    } else {
-      await this.requireVehicle(input.vehicleId, operating);
-    }
+    if (operatingVehicle) await this.requireVehicleReadOnly(input.vehicleId);
+    else await this.requireVehicle(input.vehicleId, operating);
     if (!isValidDate(input.operationalDate)) throw new Error("maintenance_business_date_invalid");
     const dailyBusinessKmRecordId = "work:daily-business-km:" + encodeURIComponent(input.vehicleId) + ":" + input.operationalDate;
     const daily = await this.repository.get<{
