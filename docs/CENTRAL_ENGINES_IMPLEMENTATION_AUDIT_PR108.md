@@ -558,8 +558,8 @@ Exact existing test bodies now mapped to the remaining backup contract:
 ### Final PR identity and CI evidence
 
 - Repository: `amtalwalkar-sudo/sam-travels`; PR #108; branch `feat/central-engines-contract-and-integration`; base `main`.
-- Exact final PR head: `8b4e9d54c405dbcc04fff3b9e8da5aae525c4d9e`.
-- Workflow run: [`46353449115`](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/46353449115).
+- Exact final PR head: `f101c2afb35e5abbfb2e11670645596c35b9c4ee`.
+- Workflow run: [`46355631837`](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/46355631837). This run revalidated the final documentation-reconciled PR head; the preceding implementation baseline `8b4e9d54c405dbcc04fff3b9e8da5aae525c4d9e` had also passed the complete required gate set.
 - Web: **success** — complete regression suite, TypeScript build, dependency/documentation/architecture-adjacent gates, rendered PWA workflows including Work shift transitions, Maintenance correction, Compliance, Fuel draft recovery, BackupPanel encrypted backup/restore and Performance calculations.
 - Architecture: **success** — architecture boundaries and Stage 5 privacy/trace/platform/impact contracts.
 - Android: **success** — compile/unit assembly, focused lifecycle test, complete Room/workflow/backup reliability instrumentation, headless participant registration and Android-produced populated semantic backup artifact.
@@ -592,5 +592,5 @@ Exact existing test bodies now mapped to the remaining backup contract:
 - Phase A — guardrails and baseline: complete.
 - Phase B — contract-driven audit and gap register: complete for the agreed scope.
 - Phase C — bounded gap implementation and regression coverage: complete.
-- Phase D — exact-head integrated verification: complete on `8b4e9d54c405dbcc04fff3b9e8da5aae525c4d9e`.
+- Phase D — exact-head integrated verification: complete on `f101c2afb35e5abbfb2e11670645596c35b9c4ee` (run `46355631837`).
 - Phase E — final scope/documentation review: final audit and PR description reconciliation recorded; external manual acceptance remains explicitly listed above.
