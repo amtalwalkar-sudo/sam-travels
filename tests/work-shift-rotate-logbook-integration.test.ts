@@ -10,6 +10,7 @@ import { DexieDriverWorkflowRepository } from "../packages/storage-browser/src/d
 import { DexieRecordRepository } from "../packages/storage-browser/src";
 import { WorkDriverSelectionService } from "../packages/application/src/work-driver-selection-service";
 import { MaintenanceService } from "../packages/application/src/maintenance-service";
+import { accrueMaintenanceForCompletedWorkDay } from "../packages/application/src/maintenance-daily-accrual-integration";
 import { VehicleService } from "../packages/application/src/vehicle-service";
 import {
   assertMaintenanceRecordV1,
@@ -226,10 +227,35 @@ describe("production Work shift-rotation integration", () => {
           startOdometerKm: 45_000, endOdometerKm: 45_100, businessKm: 100, personalKm: 0, allocationStatus: "allocated",
         })],
       });
+      const committedEvents = await baseRepository.listEvents();
+      const rotationEvent = committedEvents.find(event => event.eventId === rotationEventId);
+      expect(rotationEvent?.command).toMatchObject({
+        workflowVersion: 2, eventType: "shift_rotate",
+        rotation: { outgoingShiftId: shiftId, outgoingShiftStartedAt: startedAt, boundaryAt },
+        odometer: { readingKm: 45_100, businessKm: 100 },
+      });
+      let maintenancePreflightReached = false;
+      await accrueMaintenanceForCompletedWorkDay({
+        event: rotationEvent!,
+        records,
+        maintenance: {
+          accrueDailyBusinessKilometres: async () => {
+            maintenancePreflightReached = true;
+            return undefined as never;
+          },
+        },
+        source: "web",
+      });
+      expect(maintenancePreflightReached).toBe(true);
       const service = coordinator.createWorkflow(repository, { capture: async () => gpsAt(at(181)) });
       const undeliveredBeforeReplay = await baseRepository.listUndeliveredEvents();
-      expect(undeliveredBeforeReplay.map(item => [item.command.workflowVersion, item.command.eventType]))
-        .toEqual([[2, "trip_create"], [2, "start_ride"], [2, "end_ride"], [2, "shift_rotate"]]);
+      expect(undeliveredBeforeReplay.map(item => [item.eventId, item.command.workflowVersion, item.command.eventType]))
+        .toEqual([
+          ["dexie-trip-create", 2, "trip_create"],
+          ["dexie-ride-start", 2, "start_ride"],
+          ["dexie-ride-end", 2, "end_ride"],
+          [rotationEventId, 2, "shift_rotate"],
+        ]);
       expect(await records.get(`integration-receipt:logbook.work-driver-events.v1:${rotationEventId}`)).toBeUndefined();
       expect(await service.replayCommittedEvents()).toEqual({ delivered: 3, pending: 1 });
       expect((await baseRepository.getSnapshot()).state).toBe("shift_active");
