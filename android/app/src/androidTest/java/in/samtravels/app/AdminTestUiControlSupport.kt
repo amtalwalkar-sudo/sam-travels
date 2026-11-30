@@ -74,6 +74,19 @@ internal object AdminTestUiControlSupport {
         check(javascriptValue(js) == "true") { "Missing Admin field: " + label + "; page=" + javascriptValue("document.body.innerText") }
     }
 
+    fun clickDriverWorkConfiguration(
+        activity: MainActivity,
+        driverName: String,
+        await: (String, Long) -> Boolean,
+        javascriptValue: (String) -> String?,
+    ) {
+        val name = driverName.replace("'", "\\'")
+        val card = """(()=>{const c=[...document.querySelectorAll('#admin-section-panel-driver .admin-capability-record')].find(n=>n.textContent.includes('$name'));return !!c&&[...c.querySelectorAll('button')].some(b=>b.getClientRects().length>0&&b.textContent.trim()==='Configure for Work')})()"""
+        assertTrue("Driver configuration action is visible", await(card, 10000))
+        val click = """(()=>{const c=[...document.querySelectorAll('#admin-section-panel-driver .admin-capability-record')].find(n=>n.textContent.includes('$name'));const b=[...c?.querySelectorAll('button')??[]].find(x=>x.getClientRects().length>0&&x.textContent.trim()==='Configure for Work');b?.click();return !!b})()"""
+        check(javascriptValue(click) == "true") { "Missing driver Work configuration action" }
+    }
+
     private fun assertTrue(message: String, condition: Boolean) {
         if (!condition) throw AssertionError(message)
     }
