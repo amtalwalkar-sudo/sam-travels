@@ -7,7 +7,7 @@ Scope: the Sam Travels single-driver PWA and Android application surfaces. This 
 
 The UI/UX and application shell form a replaceable, independently testable presentation system. They may evolve without changing business logic, calculations, persistence, recovery, platform ownership, or feature contracts.
 
-The application may use any visual language. Consistency is optional and must never constrain a feature's custom presentation.
+The current product baseline is a coherent shared visual and interaction language across existing screens. Feature-owned compositions may remain task-specific and custom; consistency is achieved through shared tokens and interaction contracts, not a forced screen template.
 
 ## Authority, precedence, and conflict resolution
 
@@ -45,15 +45,15 @@ If a UI requirement appears to conflict with one of these authorities, preserve 
 
 ## 3. Design system
 
-- Design systems, themes, tokens, component libraries and styling conventions are optional implementation choices, not platform requirements.
-- A feature may bring its own complete visual system or use no shared system.
+- The product uses shared presentation tokens and interaction conventions as its common baseline; these are replaceable presentation choices, not platform requirements.
+- A feature may extend the baseline for task-specific needs without changing its ownership or application contracts.
 - Any shared presentation primitives are conveniences only and cannot constrain custom screens.
 
 ## 4. Screen and component standards
 
-- Screens may be fully custom compositions, including bespoke components, layouts, interaction models and styling.
-- No standard screen template, common component vocabulary or visual convention is required.
-- Shared components may be used when useful but are never mandatory.
+- Screens may be custom compositions, including bespoke components, layouts, interaction models and styling.
+- No standard screen template is imposed; shared tokens and interaction conventions provide consistency without constraining feature-owned composition.
+- Shared components should be reused where they provide genuine consistency or behaviour, without becoming mandatory dependencies for every screen.
 
 ## 5. Interaction standards
 
