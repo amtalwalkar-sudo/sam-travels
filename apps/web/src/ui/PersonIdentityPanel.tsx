@@ -13,7 +13,9 @@ export function PersonIdentityPanel({ adapter }: { adapter: AdminIdentityPresent
   const [selectedRole, setSelectedRole] = useState<BusinessRoleV1>("driver");
   const [active, setActive] = useState("");
   const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [enrolling, setEnrolling] = useState(false);
+  const [activating, setActivating] = useState(false);
+  const [linkingDriverId, setLinkingDriverId] = useState("");
   const refreshRevision = useRef(0);
 
   const refresh = useCallback(async () => {
@@ -31,7 +33,7 @@ export function PersonIdentityPanel({ adapter }: { adapter: AdminIdentityPresent
   }, [refresh]);
 
   async function enroll(event: FormEvent) {
-    event.preventDefault(); setBusy(true); setMessage("");
+    event.preventDefault(); setEnrolling(true); setMessage("");
     try {
       await adapter.enroll({
         displayName: name.trim(), roles,
@@ -41,22 +43,22 @@ export function PersonIdentityPanel({ adapter }: { adapter: AdminIdentityPresent
       setMessage("Person enrolled.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Person enrollment failed.");
-    } finally { setBusy(false); }
+    } finally { setEnrolling(false); }
   }
 
   async function link(driverId: string, personId: string) {
-    setBusy(true); setMessage("");
+    setLinkingDriverId(driverId); setMessage("");
     try {
       await adapter.linkDriver({ driverId, personId });
       setSnapshot(current => ({ ...current, links: { ...current.links, [driverId]: personId } }));
       setMessage(personId ? "Driver profile link saved." : "Driver profile unlinked.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Driver link failed.");
-    } finally { setBusy(false); }
+    } finally { setLinkingDriverId(""); }
   }
 
   async function activate(event: FormEvent) {
-    event.preventDefault(); setBusy(true); setMessage("");
+    event.preventDefault(); setActivating(true); setMessage("");
     try {
       const values = new FormData(event.currentTarget as HTMLFormElement);
       const personId = String(values.get("personId") ?? selectedPerson);
@@ -67,7 +69,7 @@ export function PersonIdentityPanel({ adapter }: { adapter: AdminIdentityPresent
       setMessage("Role activated.");
     } catch (error) {
       setActive(""); setMessage(error instanceof Error ? error.message : "Role activation failed.");
-    } finally { setBusy(false); }
+    } finally { setActivating(false); }
   }
 
   return <section className="admin-capability-panel" aria-label="People and roles">
@@ -81,26 +83,26 @@ export function PersonIdentityPanel({ adapter }: { adapter: AdminIdentityPresent
         <label><input type="checkbox" checked={roles.includes("admin")} onChange={event =>
           setRoles(current => event.target.checked ? [...current.filter(role => role !== "admin"), "admin"] : current.filter(role => role !== "admin"))} /> Admin role</label>
       </div>
-      <button className="admin-primary" disabled={busy || !name.trim() || !roles.length}>Enroll person</button>
+      <button className="admin-primary" disabled={enrolling || !name.trim() || !roles.length}>Enroll person</button>
     </form>
     {snapshot.drivers.map(driver => <label key={driver.driverId}>Link {driver.name} to person
-      <select disabled={busy} value={snapshot.links[driver.driverId] ?? ""} onChange={event => void link(driver.driverId, event.target.value)}>
+      <select disabled={linkingDriverId === driver.driverId} value={snapshot.links[driver.driverId] ?? ""} onChange={event => void link(driver.driverId, event.target.value)}>
         <option value="">Not linked</option>
         {snapshot.people.filter(person => person.roles.includes("driver") && person.status === "active")
           .map(person => <option key={person.personId} value={person.personId}>{person.displayName}</option>)}
       </select>
     </label>)}
     <form className="admin-capability-form" onSubmit={activate}>
-      <label>Select person<select name="personId" required value={selectedPerson} onInput={event => setSelectedPerson(event.currentTarget.value)} onChange={event => setSelectedPerson(event.currentTarget.value)}>
+      <label>Select person<select name="personId" required disabled={activating} value={selectedPerson} onInput={event => setSelectedPerson(event.currentTarget.value)} onChange={event => setSelectedPerson(event.currentTarget.value)}>
         <option value="">Select person</option>
         {snapshot.people.filter(person => person.status === "active")
           .map(person => <option key={person.personId} value={person.personId}>{person.displayName}</option>)}
       </select></label>
-      <label>Active role<select name="role" value={selectedRole} onInput={event => setSelectedRole(event.currentTarget.value as BusinessRoleV1)} onChange={event => setSelectedRole(event.currentTarget.value as BusinessRoleV1)}>
+      <label>Active role<select name="role" disabled={activating} value={selectedRole} onInput={event => setSelectedRole(event.currentTarget.value as BusinessRoleV1)} onChange={event => setSelectedRole(event.currentTarget.value as BusinessRoleV1)}>
         <option value="driver">Driver</option><option value="admin">Admin</option>
       </select></label>
-      <button className="admin-primary" disabled={busy}>Activate role</button>
-      <button className="admin-secondary" type="button" disabled={busy} onClick={() => {
+      <button className="admin-primary" disabled={activating}>Activate role</button>
+      <button className="admin-secondary" type="button" disabled={activating} onClick={() => {
         adapter.clear(); setActive(""); setMessage("Role deactivated.");
       }}>Deactivate</button>
     </form>
