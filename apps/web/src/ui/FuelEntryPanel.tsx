@@ -124,9 +124,9 @@ export function FuelEntryPanel() {
       await queue.current;
       const current = copyRef.current;
       if (!current) throw new Error("fuel_entry_form_not_ready");
-      const commandSnapshot = await services.operatingConfiguration.get();
-      if (commandSnapshot.vehicleId !== current.values.vehicleId) throw new Error("operating_configuration_stale");
-      await services.operatingConfiguration.assertCurrent(commandSnapshot);
+      const vehicleSnapshot = await services.operatingConfiguration.getVehicleForReadOnly();
+      if (vehicleSnapshot.vehicleId !== current.values.vehicleId) throw new Error("operating_configuration_stale");
+      await services.operatingConfiguration.assertVehicleCurrentForReadOnly(vehicleSnapshot);
       await services.formRuntime.submit(FUEL_ENTRY_FORM_V1, current);
       if (typeof current.values.vehicleId === "string" && typeof current.values.odometerKm === "number") {
         const vehicleId = current.values.vehicleId;
@@ -137,7 +137,6 @@ export function FuelEntryPanel() {
       await refreshFuelReadModels();
       setMessage("Fuel purchase saved.");
       copyRef.current = undefined; setCopy(undefined); setValues({});
-      await services.operatingConfiguration.assertCurrent(commandSnapshot);
       const opened = await services.formRuntime.open(FUEL_ENTRY_FORM_V1, crypto.randomUUID());
       const withVehicle = await services.formRuntime.update(FUEL_ENTRY_FORM_V1, opened, "vehicleId", vehicles[0]?.id);
       const next = await services.formRuntime.update(FUEL_ENTRY_FORM_V1, withVehicle, "partialRefill", false);
