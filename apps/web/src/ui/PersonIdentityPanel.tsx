@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { AdminIdentityPresentationAdapter, AdminIdentitySnapshot } from "../admin-identity-presentation-adapter";
 import type { BusinessRoleV1 } from "../../../../packages/domain/src/person-identity";
 import "./AdminFormControls.css";
@@ -14,9 +14,13 @@ export function PersonIdentityPanel({ adapter }: { adapter: AdminIdentityPresent
   const [active, setActive] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const refreshRevision = useRef(0);
 
   const refresh = useCallback(async () => {
-    setSnapshot(await adapter.load());
+    const revision = ++refreshRevision.current;
+    const next = await adapter.load();
+    // A slower initial read must never overwrite a newer post-save snapshot.
+    if (revision === refreshRevision.current) setSnapshot(next);
   }, [adapter]);
 
   useEffect(() => {
