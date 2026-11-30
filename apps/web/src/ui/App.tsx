@@ -15,7 +15,8 @@ import { WorkApplicationRuntimeV1 } from "../work-application-runtime";
 import { WorkApplicationRuntimeProvider } from "./work-application-runtime-context";
 import { useAdminMaintenanceServices } from "./admin-services-context";
 import { FuelEntryPanel } from "./FuelEntryPanel";
-import { ApplicationShell, primaryShellDefinition, type ApplicationShellProps, type PrimaryScreen } from "./ApplicationShell";
+import { ApplicationShell, type ApplicationShellProps } from "./ApplicationShell";
+import { primaryShellDefinition, type PrimaryScreen } from "./primary-shell-definition";
 import { PrimaryScreenComposition } from "./PrimaryScreenComposition";
 
 export type AppProps = Readonly<{
