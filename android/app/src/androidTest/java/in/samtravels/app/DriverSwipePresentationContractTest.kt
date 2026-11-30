@@ -33,7 +33,6 @@ class DriverSwipePresentationContractTest {
         assertEquals(null, contract.action("idle"))
         assertEquals(null, contract.action("needs_attention"))
     }
-}
 
     @Test
     fun nativeAccessibleAlternativeInvokesTheSameActionOnceAndLocks() {
@@ -62,3 +61,4 @@ class DriverSwipePresentationContractTest {
             assertEquals(View.GONE, alternative.view.visibility)
         }
     }
+}
