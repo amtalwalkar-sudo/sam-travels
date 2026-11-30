@@ -15,6 +15,8 @@ import org.junit.Assert.assertTrue
 internal class DriverSetupWebViewRoomAcceptance : DriverOverlayServicePresentationTestSupport() {
     fun verifyFreshSetupRoute(activity: MainActivity, support: AdminFormsCapacitorAcceptanceTest) {
         support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Drive')n.click()})")
+        assertTrue("Start shift explains the missing driver blocker", support.await(activity,
+            "document.body.innerText.includes('Start shift unavailable:')&&document.body.innerText.includes('No driver is selected for Work.')", 15000))
         assertTrue("Fresh Drive state with no selected driver exposes the setup action", support.await(activity,
             "!!document.querySelector('.driver-setup-guidance')&&[...document.querySelectorAll('.driver-setup-guidance button')].some(b=>b.textContent.includes('Configure driver and vehicle'))", 15000))
         support.click(activity, "Configure driver and vehicle")
