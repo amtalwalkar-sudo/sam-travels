@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { NetworkGateway } from "../../../../packages/core/src";
 import type { AtomicRecordRepository, PolicyRepository, RecordRepository } from "../../../../packages/core/src";
 import type { RuntimeRegistry } from "../../../../packages/core/src";
-import type { WorkDriverSelectionService } from "../../../../packages/application/src";
 import type { DriverStateProjection, DriverTransitionCommand } from "../../../../packages/features/work-shift";
 import { createDriverCommand, createDriverCommandV2, DriverWorkflowService, isOperationalBoundaryPending, nextOperationalBoundaryAt } from "../../../../packages/features/work";
 import { useWorkApplicationRuntime } from "./work-application-runtime-context";
@@ -40,6 +39,16 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
     return () => window.clearInterval(timer);
   }, []);
 
+  useEffect(() => {
+    const refreshSelectionFromAuthoritativeRecord = () => {
+      void platformRepository.get<{ schemaVersion: number; driverId: string }>("work:selected-driver")
+        .then(record => setHasWorkDriverSelection(!!record && !record.deletedAt && !!record.data.driverId))
+        .catch(() => setHasWorkDriverSelection(false));
+    };
+    window.addEventListener("work-operating-configuration-updated", refreshSelectionFromAuthoritativeRecord);
+    return () => window.removeEventListener("work-operating-configuration-updated", refreshSelectionFromAuthoritativeRecord);
+  }, [platformRepository]);
+
   const gateway = useMemo(() => repo ? new NetworkGateway(repo) : null, [repo]);
 
 
@@ -67,15 +76,13 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
     let unsubscribe: (() => void) | undefined;
 
     workRuntime.initialize()
-      .then(async ({ repository, service, selection, selectedDriver: selected, restored }) => {
+      .then(async ({ repository, service, selectedDriver: selected, restored }) => {
         if (!live) {
           workRuntime.dispose(repository);
           return;
         }
 
         setHasWorkDriverSelection(!!selected?.driverId);
-        const refreshWorkSelection = () => refreshWorkDriverSelection(selection, setHasWorkDriverSelection, () => live);
-        window.addEventListener("work-operating-configuration-updated", refreshWorkSelection);
         setWorkflow(service);
         const refreshTripHistory = async () => {
           const [events, records] = await Promise.all([
@@ -148,7 +155,6 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
           unsubscribeState();
           unsubscribeStatus();
           window.removeEventListener("historical-trip-backfill-updated", refreshBackfills);
-          window.removeEventListener("work-operating-configuration-updated", refreshWorkSelection);
           window.removeEventListener("focus", resumeWorkflow);
           document.removeEventListener("visibilitychange", resumeWorkflow);
           workRuntime.dispose(repository);
@@ -371,12 +377,3 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
   };
 }
 
-function refreshWorkDriverSelection(
-  selection: Pick<WorkDriverSelectionService, "getSelectedDriver">,
-  setConfigured: (configured: boolean) => void,
-  isLive: () => boolean,
-): void {
-  void selection.getSelectedDriver().then(value => {
-    if (isLive()) setConfigured(!!value?.driverId);
-  });
-}
