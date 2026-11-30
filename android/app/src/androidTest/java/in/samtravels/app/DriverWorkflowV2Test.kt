@@ -149,6 +149,28 @@ class DriverWorkflowV2Test {
         assertEquals("cancel_ride",events.first { it.optString("eventId")=="ride-cancel-v2" }.getJSONObject("command").getString("eventType"))
     }
 
+    @Test fun rejectsRotationWhenBoundaryIsNotTheNextExactFourAmInstant() {
+        val id = "wrong-four-am-boundary"
+        val startedAt = "2026-11-08T20:00:00Z"
+        val transitionAt = "2026-11-08T22:33:00Z"
+        val command = JSONObject().put("schemaVersion", 1).put("workflowVersion", 2)
+            .put("commandId", id).put("eventId", id).put("eventType", "shift_rotate")
+            .put("originSurface", "native_overlay").put("transitionAt", transitionAt)
+            .put("expectedPriorState", "shift_active").put("expectedRevision", 0).put("idempotencyKey", id)
+            .put("odometer", JSONObject().put("schemaVersion", 1).put("readingKm", 12050).put("businessKm", 50))
+            .put("rotation", JSONObject().put("schemaVersion", 1).put("outgoingShiftId", "outgoing-shift")
+                .put("outgoingShiftStartedAt", startedAt).put("outgoingStartOdometerKm", 12000)
+                .put("boundaryAt", "2026-11-08T22:31:00Z"))
+
+        val failure = runCatching {
+            DriverWorkflowStore.queue(db, command, java.time.Instant.parse(transitionAt))
+        }.exceptionOrNull()
+        assertEquals("shift_rotation_boundary_mismatch", failure?.message)
+        assertNull(db.records().get("driver-intent:$id"))
+        assertTrue(DriverWorkflowStore.listEvents(db).isEmpty())
+        assertTrue(db.records().list().none { it.id.startsWith("driver-outbox:") })
+    }
+
     @Test fun defersFourAmRotationDuringActiveTripAndCommitsItOnceAfterTripCloses() {
         val startedAt="2026-11-08T20:00:00Z"
         val boundaryAt="2026-11-08T22:30:00Z"
