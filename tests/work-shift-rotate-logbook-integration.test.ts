@@ -226,7 +226,6 @@ describe("production Work shift-rotation integration", () => {
         })],
       });
       const committedEvents = await baseRepository.listEvents();
-      const committedEvents = await baseRepository.listEvents();
       expect(committedEvents.map(event => [event.eventId, event.command.workflowVersion, event.command.eventType]))
         .toEqual([
           ["dexie-trip-create", 2, "trip_create"],
