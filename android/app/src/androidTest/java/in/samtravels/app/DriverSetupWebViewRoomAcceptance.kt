@@ -1,0 +1,99 @@
+package `in`.samtravels.app
+
+import android.content.Intent
+import android.location.Location
+import android.os.Build
+import android.os.SystemClock
+import android.accessibilityservice.AccessibilityServiceInfo
+import androidx.test.platform.app.InstrumentationRegistry
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+
+/** End-to-end Android WebView → native GPS → Room → native overlay acceptance. */
+internal class DriverSetupWebViewRoomAcceptance : DriverOverlayServicePresentationTestSupport() {
+    fun configureStartAndVerifyOverlay(
+        activity: MainActivity,
+        support: AdminFormsCapacitorAcceptanceTest,
+        db: LocalDatabase,
+        setupGps: OverlayFakeLocationSource,
+        marker: String,
+        driverData: JSONObject,
+        vehicleRecordId: String,
+    ) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val app = instrumentation.targetContext.applicationContext
+
+        // Activate the configured Driver identity before invoking Work actions.
+        support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Admin')n.click()})")
+        assertTrue("Admin opens for driver identity activation", support.await(activity, "!!document.querySelector('.admin-replacement-shell')", 15000))
+        support.eval(activity, "(()=>{const b=document.getElementById('admin-section-trigger-driver');if(b&&b.getAttribute('aria-expanded')!=='true')b.click()})()")
+        support.set(activity, "Person name", marker + " Driver")
+        support.eval(activity, "[...document.querySelectorAll('label')].find(n=>n.textContent.includes('Driver role'))?.querySelector('input[type=checkbox]')?.click()")
+        support.click(activity, "Enroll person")
+        assertTrue("Driver person identity enrolled", support.await(activity, "document.body.innerText.includes('Person enrolled.')", 15000))
+        support.set(activity, "Link " + marker + " Driver to person", marker + " Driver")
+        assertTrue("Driver profile linked to person identity", support.await(activity, "document.body.innerText.includes('Driver profile link saved.')", 15000))
+        support.set(activity, "Select person", marker + " Driver")
+        support.set(activity, "Active role", "driver")
+        support.click(activity, "Activate role")
+        assertTrue("Driver role activated", support.await(activity, "document.body.innerText.includes('Role activated.')", 15000))
+
+        support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Drive')n.click()})")
+        assertTrue("Drive shows the configured Work selection", support.await(activity,
+            "!!document.querySelector('.driver-card')&&!document.querySelector('.driver-setup-guidance')", 15000))
+        support.set(activity, "Shift-start odometer (km)", "50000")
+        support.click(activity, "Start shift")
+        assertTrue("Rendered Work action requests native GPS", waitUntil(15000) { setupGps.listener != null })
+        val queuedShiftStart = DriverWorkflowStore.listIntents(db).last {
+            it.optJSONObject("command")?.optString("eventType") == "shift_start"
+        }
+        val shiftTransitionAt = java.time.Instant.parse(queuedShiftStart.getJSONObject("command").getString("transitionAt"))
+        val shiftFix = Location("gps").apply {
+            latitude = 19.0761
+            longitude = 72.8778
+            accuracy = 8f
+            time = shiftTransitionAt.toEpochMilli()
+            elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+        }
+        instrumentation.runOnMainSync { setupGps.deliver(shiftFix) }
+        assertTrue("Shift start commits to Room after GPS verification", waitUntil(15000) {
+            DriverWorkflowStore.snapshot(db).optString("state") == "shift_active"
+        })
+        val committedShiftStart = DriverWorkflowStore.listEvents(db).last {
+            it.getJSONObject("command").optString("eventType") == "shift_start"
+        }
+        assertEquals("Shift uses the selected Driver", driverData.getString("driverId"),
+            committedShiftStart.getJSONObject("command").getJSONObject("driverContext").getString("driverId"))
+        assertEquals("Shift uses the assigned Vehicle", vehicleRecordId,
+            committedShiftStart.getJSONObject("command").getJSONObject("driverContext").getString("vehicleId"))
+
+        val overlayUi = instrumentation.uiAutomation
+        overlayUi.setServiceInfo(overlayUi.serviceInfo.apply {
+            flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        })
+        val overlayIntent = Intent(app, DriverOverlayService::class.java)
+        instrumentation.runOnMainSync {
+            if (Build.VERSION.SDK_INT >= 26) app.startForegroundService(overlayIntent) else app.startService(overlayIntent)
+        }
+        assertTrue("Native overlay reads the same Room-backed active shift", waitUntil(15000) {
+            findOverlayNode(overlayUi) {
+                it.text?.toString()?.startsWith("Sam Travels · Shift active · r") == true
+            } != null
+        })
+        assertNotNull("Native overlay displays the committed shift revision", findOverlayNode(overlayUi) {
+            it.text?.toString()?.startsWith("Sam Travels · Shift active · r") == true
+        })
+        instrumentation.runOnMainSync { app.stopService(overlayIntent) }
+
+        // Return to the Admin actor for the rest of the Admin-entry acceptance suite.
+        support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Admin')n.click()})")
+        assertTrue("Admin returns after native overlay synchronization", support.await(activity,
+            "!!document.querySelector('.admin-replacement-shell')", 15000))
+        support.set(activity, "Select person", marker + " Admin")
+        support.set(activity, "Active role", "admin")
+        support.click(activity, "Activate role")
+        assertTrue("Admin role restored", support.await(activity, "document.body.innerText.includes('Role activated.')", 15000))
+    }
+}
