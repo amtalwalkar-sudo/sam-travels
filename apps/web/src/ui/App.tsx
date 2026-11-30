@@ -1,4 +1,4 @@
-import { useMemo, useState, type ComponentType } from "react";
+import { useEffect, useMemo, useState, type ComponentType } from "react";
 import type { FullCostBreakevenService, PerformanceCalculationServiceV1 } from "../../../../packages/application/src";
 import type { AtomicRecordBatchRepository, RuntimeRegistry, PolicyRepository, RecordRepository } from "../../../../packages/core/src";
 import { BackupPanel } from "./BackupPanel";
@@ -70,6 +70,16 @@ function AppWorkspaceContent({
   fullCostBreakeven, performanceCalculation,
 }: AppProps) {
   const [activeScreen, setActiveScreen] = useState<PrimaryScreen>(primaryShellDefinition.initialScreen);
+  const [adminInitialExpandedSection, setAdminInitialExpandedSection] = useState("finance");
+  const openDriverSetup = () => {
+    setAdminInitialExpandedSection("driver");
+    setActiveScreen("Admin");
+  };
+  useEffect(() => {
+    const returnToDriveAfterConfiguration = () => setActiveScreen("Drive");
+    window.addEventListener("work-operating-configuration-updated", returnToDriveAfterConfiguration);
+    return () => window.removeEventListener("work-operating-configuration-updated", returnToDriveAfterConfiguration);
+  }, []);
   const workspace = useDriverWorkspace(runtimeRegistry, platformRepository);
   const { repo, enabled } = workspace;
   const { toggleNetwork } = workspace.actions;
@@ -85,6 +95,7 @@ function AppWorkspaceContent({
           <BackupPanel />
         </>}>
         <PrimaryScreenComposition activeScreen={activeScreen} runtimeRegistry={runtimeRegistry} workspace={workspace}
+          onConfigureOperatingPair={openDriverSetup} adminInitialExpandedSection={adminInitialExpandedSection}
           fullCostBreakeven={fullCostBreakeven}
           performanceCalculation={performanceCalculation} />
         <FuelEntryPanel />
