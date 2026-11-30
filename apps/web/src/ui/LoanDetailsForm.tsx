@@ -34,7 +34,7 @@ export function LoanDetailsForm({ vehicleId, vehicleActive, onChanged }: Props) 
   const services = useAdminFormRuntime();
   const [drafts, setDrafts] = useState<readonly FormWorkingCopy[]>([]);
   const [copy, setCopy] = useState<FormWorkingCopy | null>(null);
-  const [operatingSnapshot, setOperatingSnapshot] = useState<Awaited<ReturnType<typeof services.operatingConfiguration.get>>>();
+  const [operatingSnapshot, setOperatingSnapshot] = useState<Awaited<ReturnType<typeof services.operatingConfiguration.getVehicleForReadOnly>>>();
   const copyRef = useRef<FormWorkingCopy | null>(null);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const updateError = useRef<unknown>(null);
@@ -73,7 +73,7 @@ export function LoanDetailsForm({ vehicleId, vehicleActive, onChanged }: Props) 
     if (!vehicleId || !vehicleActive) return;
     setBusy(true);
     try {
-      const configuration = await services.operatingConfiguration.get();
+      const configuration = await services.operatingConfiguration.getVehicleForReadOnly();
       if (configuration.vehicleId !== vehicleId) throw new Error("operating_configuration_stale");
       setOperatingSnapshot(configuration);
       let next = await services.formRuntime.open(LOAN_DETAILS_FORM_V1, crypto.randomUUID());
@@ -151,7 +151,7 @@ export function LoanDetailsForm({ vehicleId, vehicleActive, onChanged }: Props) 
       const current = copyRef.current;
       if (!current) throw new Error("loan_details_form_not_ready");
       if (!operatingSnapshot) throw new Error("operating_configuration_unavailable");
-      await services.operatingConfiguration.assertCurrent(operatingSnapshot);
+      await services.operatingConfiguration.assertVehicleCurrentForReadOnly(operatingSnapshot);
       await services.formRuntime.save(LOAN_DETAILS_FORM_V1, current);
       copyRef.current = null;
       setCopy(null);
