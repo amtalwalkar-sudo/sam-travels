@@ -112,7 +112,16 @@ export class BusinessExpensesService {
     operation?: FeatureRecordOperationIdentityV1;
     now?: string;
   }): Promise<RecordEnvelope<FuelPurchaseV1>> {
-    const operating = await this.requireVehicle(input.data.vehicleId);
+    const operating = this.operatingConfiguration?.getVehicleForReadOnly
+      ? await this.operatingConfiguration.getVehicleForReadOnly()
+      : await this.requireVehicle(input.data.vehicleId);
+    if (operating && operating.vehicleId !== input.data.vehicleId) throw new Error("business_expense_operating_vehicle_mismatch");
+    if (this.operatingConfiguration?.getVehicleForReadOnly && operating) {
+      await this.vehicles.getById(input.data.vehicleId).then(vehicle => {
+        if (!vehicle) throw new Error("business_expense_vehicle_not_found");
+      });
+      await this.operatingConfiguration.assertVehicleCurrentForReadOnly?.(operating as Awaited<ReturnType<NonNullable<OperatingConfigurationServiceV1["getVehicleForReadOnly"]>>>);
+    }
     const id = sourceId(FUEL_PREFIX, input.uuid);
     const data: FuelPurchaseV1 = { ...input.data, schemaVersion: 1, kind: "fuel_purchase", id, revision: 1 };
     this.domain.validateFuelPurchase(data);
