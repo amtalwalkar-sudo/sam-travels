@@ -28,7 +28,7 @@ try {
     { id: "finance", label: "Finance", marker: "Platform Fees", extraMarkers: [{ text: "Monthly Driver Target" }, { text: "Pre-business costs", role: "heading" }] },
     { id: "maintenance", label: "Maintenance", marker: "Record actual service visits and itemised costs" },
   ];
-  const sectionButtons = page.getByRole("navigation", { name: "Admin sections" }).getByRole("button");
+  const sectionButtons = page.locator('nav[aria-label="Admin sections"] .admin-replacement-section-trigger');
   if (await sectionButtons.count() !== sections.length) throw new Error("admin_workspace_section_count_mismatch");
   for (const section of sections) {
     const trigger = page.getByRole("button", { name: section.label, exact: true });
