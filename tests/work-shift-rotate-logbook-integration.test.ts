@@ -118,7 +118,7 @@ describe("production Work shift-rotation integration", () => {
       await records.put({
         ...selected!,
         revision: selected!.revision + 1,
-        updatedAt: sourceCreatedAt,
+        updatedAt: new Date().toISOString(),
         data: { ...(selected!.data as Record<string, unknown>), lockedShiftId: shiftId },
       });
       await browserDatabase.driverState.put({
