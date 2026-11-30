@@ -116,11 +116,12 @@ describe("Admin presentation contribution", () => {
     const admin = runtime.features.get("admin");
     const screen = runtime.presentationScreens.get("admin.workspace.v1")!;
     const suppliedScreen = { kind: "admin-workspace" };
+    const contextValue = { content: suppliedScreen };
 
     expect(admin?.dataPolicy).toBe("non-persistent");
     expect(screen.ownerFeatureId).toBe("admin");
     expect(screen.render(createFeaturePresentationContext(
-      { id: "admin.workspace", version: 1 }, suppliedScreen,
+      { id: "admin.workspace", version: 1 }, contextValue,
     ))).toBe(suppliedScreen);
     expect(runtime.extensions.has("admin.presentation.v1")).toBe(true);
   });
