@@ -77,7 +77,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
     let unsubscribe: (() => void) | undefined;
 
     workRuntime.initialize()
-      .then(async ({ repository, service, selectedDriver: selected, restored }) => {
+      .then(async ({ repository, service, selection, selectedDriver: selected, restored }) => {
         if (!live) {
           workRuntime.dispose(repository);
           return;
