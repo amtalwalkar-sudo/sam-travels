@@ -103,11 +103,12 @@ internal class DriverSetupWebViewRoomAcceptance : DriverOverlayServicePresentati
             "[...document.querySelectorAll('form.admin-capability-form select')].some(s=>[...s.options].some(o=>o.textContent.trim()==='" + marker + " Admin'))", 15000))
         val adminPersonOptionValue = support.javascriptValue(activity,
             "(()=>{const f=[...document.querySelectorAll('form.admin-capability-form')].find(n=>[...n.querySelectorAll('select')].some(s=>s.closest('label')?.textContent.includes('Select person')));const s=[...(f?.querySelectorAll('select')||[])].find(n=>n.closest('label')?.textContent.includes('Select person'));return [...(s?.options||[])].find(o=>o.textContent.trim()==='" + marker + " Admin')?.value||''})()")
-        assertTrue("Admin identity option has a persisted person ID", !adminPersonOptionValue.isNullOrBlank() && adminPersonOptionValue != "\\\"\\\"")
-        support.set(activity, "Select person", adminPersonOptionValue!!.removeSurrounding("\\\""))
+        val adminPersonId = adminPersonOptionValue?.removeSurrounding("\"")
+        assertTrue("Admin identity option has a persisted person ID", !adminPersonId.isNullOrBlank())
+        support.set(activity, "Select person", adminPersonId!!)
         support.set(activity, "Active role", "admin")
         assertTrue("Admin identity is reflected in the controlled form state",
-            support.await(activity, "(()=>{const f=[...document.querySelectorAll('form.admin-capability-form')].find(n=>[...n.querySelectorAll('select')].some(s=>s.closest('label')?.textContent.includes('Select person')));const s=f?.querySelectorAll('select');return s?.[0]?.value==='" + adminPersonOptionValue!!.removeSurrounding("\\\"") + "'&&s?.[1]?.value==='admin'})()", 15000))
+            support.await(activity, """(()=>{const f=[...document.querySelectorAll('form.admin-capability-form')].find(n=>[...n.querySelectorAll('select')].some(s=>s.closest('label')?.textContent.includes('Select person')));const s=f?.querySelectorAll('select');return s?.[0]?.value==='$adminPersonId'&&s?.[1]?.value==='admin'})()""", 15000))
         assertTrue("Admin actor selection enables role activation after Work returns to Admin",
             support.await(activity, "(()=>{const f=[...document.querySelectorAll('form.admin-capability-form')].find(n=>[...n.querySelectorAll('select')].some(s=>s.closest('label')?.textContent.includes('Active role')));const s=f?.querySelectorAll('select'),b=f?.querySelector('button[type=submit]');return s?.[0]?.selectedOptions[0]?.textContent.trim()==='" + marker + " Admin'&&s?.[1]?.value==='admin'&&!!b&&!b.disabled})()", 15000))
         support.click(activity, "Activate role")
