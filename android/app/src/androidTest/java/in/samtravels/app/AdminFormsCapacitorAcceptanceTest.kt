@@ -273,7 +273,7 @@ class AdminFormsCapacitorAcceptanceTest {
         val jsLabels = alternatives.joinToString(",") { label ->
             "'" + label.replace("\\", "\\\\").replace("'", "\\'") + "'"
         }
-        val js = """(()=>{const labels=[$jsLabels];const norm=s=>(s||'').replace(/\\s+/g,' ').trim().toLocaleLowerCase();const b=[...document.querySelectorAll('button')].find(n=>!n.disabled&&labels.some(label=>norm(n.innerText||n.textContent).includes(norm(label))));if(!b)return false;b.click();return true})()"""
+        val js = """(()=>{const labels=[$jsLabels];const norm=s=>(s||'').replace(/\\s+/g,' ').trim().toLocaleLowerCase();const b=[...document.querySelectorAll('button')].find(n=>n.getClientRects().length>0&&!n.disabled&&labels.some(label=>norm(n.innerText||n.textContent).includes(norm(label))));if(!b)return false;b.click();return true})()"""
         val readyJs = js.replace("if(!b)return false;b.click();return true", "return !!b")
         val ready = await(activity, readyJs, 45000)
         val clicked = ready && javascriptValue(activity, js) == "true"
