@@ -58,10 +58,11 @@ export function PersonIdentityPanel({ adapter }: { adapter: AdminIdentityPresent
   async function activate(event: FormEvent) {
     event.preventDefault(); setBusy(true); setMessage("");
     try {
-      const actor = await adapter.activate({
-        personId: selectedPerson, role: selectedRole,
-
-      });
+      const values = new FormData(event.currentTarget);
+      const personId = String(values.get("personId") ?? selectedPerson);
+      const role = String(values.get("role") ?? selectedRole) as BusinessRoleV1;
+      if (!personId) throw new Error("Select a person before activating a role.");
+      const actor = await adapter.activate({ personId, role });
       setActive(actor.actorId + " · " + actor.role);
       setMessage("Role activated.");
     } catch (error) {
@@ -90,15 +91,15 @@ export function PersonIdentityPanel({ adapter }: { adapter: AdminIdentityPresent
       </select>
     </label>)}
     <form className="admin-capability-form" onSubmit={activate}>
-      <label>Select person<select required value={selectedPerson} onInput={event => setSelectedPerson(event.currentTarget.value)} onChange={event => setSelectedPerson(event.currentTarget.value)}>
+      <label>Select person<select name="personId" required value={selectedPerson} onInput={event => setSelectedPerson(event.currentTarget.value)} onChange={event => setSelectedPerson(event.currentTarget.value)}>
         <option value="">Select person</option>
         {snapshot.people.filter(person => person.status === "active")
           .map(person => <option key={person.personId} value={person.personId}>{person.displayName}</option>)}
       </select></label>
-      <label>Active role<select value={selectedRole} onInput={event => setSelectedRole(event.currentTarget.value as BusinessRoleV1)} onChange={event => setSelectedRole(event.currentTarget.value as BusinessRoleV1)}>
+      <label>Active role<select name="role" value={selectedRole} onInput={event => setSelectedRole(event.currentTarget.value as BusinessRoleV1)} onChange={event => setSelectedRole(event.currentTarget.value as BusinessRoleV1)}>
         <option value="driver">Driver</option><option value="admin">Admin</option>
       </select></label>
-      <button className="admin-primary" disabled={busy || !selectedPerson}>Activate role</button>
+      <button className="admin-primary" disabled={busy}>Activate role</button>
       <button className="admin-secondary" type="button" disabled={busy} onClick={() => {
         adapter.clear(); setActive(""); setMessage("Role deactivated.");
       }}>Deactivate</button>
