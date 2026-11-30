@@ -54,14 +54,20 @@ describe("application shell accessibility and responsive contract", () => {
   });
 
   it("loads the shared visual tokens and preserves expanded shell layouts", async () => {
-    const [shellCss, tokensCss] = await Promise.all([
+    const [shellCss, tokensCss, timelineCss] = await Promise.all([
       readFile("apps/web/src/ui/styles.css", "utf8"),
       readFile("apps/web/src/ui/presentation-tokens.css", "utf8"),
+      readFile("packages/features/timeline/presentation/timeline.css", "utf8"),
     ]);
     expect(shellCss.startsWith('@import "./presentation-tokens.css";')).toBe(true);
     expect(tokensCss).toContain("--st-brand:");
     expect(tokensCss).toContain("--st-control-height:");
     expect(tokensCss).toContain("--st-focus-ring:");
+    expect(tokensCss).toContain("--st-on-dark-canvas:");
+    expect(tokensCss).toContain("--st-focus-ring-on-dark:");
+    expect(timelineCss).toContain("var(--st-on-dark-");
+    expect(timelineCss).toContain("font-family:var(--st-font-sans)");
+    expect(timelineCss).toContain("min-height:var(--st-control-height)");
     expect(shellCss).toContain("@media(min-width:900px)");
     expect(shellCss).toContain(".screen-scroll{padding-right:clamp(24px,4vw,44px)");
   });
