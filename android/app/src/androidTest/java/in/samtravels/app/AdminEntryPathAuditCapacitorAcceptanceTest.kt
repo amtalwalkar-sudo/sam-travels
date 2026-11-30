@@ -293,7 +293,6 @@ class AdminEntryPathAuditCapacitorAcceptanceTest : DriverOverlayServicePresentat
           activity, support, db, vehicleRecordId!!, fuelRecordId!!, fuelRecordIds, adminFeeRecordId,
       )
   } finally {
-      // Roll back any unverified restore before fixture cleanup.
       runCatching { NativeBackupRecovery.recoverPending(db) }
       val recoveredExpenseRecordIds = fuelRecordIds + listOfNotNull(adminFeeRecordId)
       db.records().list().filter { row ->
