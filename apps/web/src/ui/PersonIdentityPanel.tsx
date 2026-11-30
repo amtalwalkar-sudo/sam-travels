@@ -90,12 +90,12 @@ export function PersonIdentityPanel({ adapter }: { adapter: AdminIdentityPresent
       </select>
     </label>)}
     <form className="admin-capability-form" onSubmit={activate}>
-      <label>Select person<select required value={selectedPerson} onChange={event => setSelectedPerson(event.target.value)}>
+      <label>Select person<select required value={selectedPerson} onInput={event => setSelectedPerson(event.currentTarget.value)} onChange={event => setSelectedPerson(event.currentTarget.value)}>
         <option value="">Select person</option>
         {snapshot.people.filter(person => person.status === "active")
           .map(person => <option key={person.personId} value={person.personId}>{person.displayName}</option>)}
       </select></label>
-      <label>Active role<select value={selectedRole} onChange={event => setSelectedRole(event.target.value as BusinessRoleV1)}>
+      <label>Active role<select value={selectedRole} onInput={event => setSelectedRole(event.currentTarget.value as BusinessRoleV1)} onChange={event => setSelectedRole(event.currentTarget.value as BusinessRoleV1)}>
         <option value="driver">Driver</option><option value="admin">Admin</option>
       </select></label>
       <button className="admin-primary" disabled={busy || !selectedPerson}>Activate role</button>
