@@ -91,7 +91,7 @@ export function DriverSection() {
         }
       }
       await services.formRuntime.save(DRIVER_FORM_V1, current);
-      closeForm(); await refresh(); window.dispatchEvent(new Event("admin-driver-records-updated")); setMessage(editing ? "Driver updated." : "Driver created.");
+      closeForm(); await refresh(); window.dispatchEvent(new Event("admin-driver-records-updated")); setBusy(false); setMessage(editing ? "Driver updated." : "Driver created.");
     } catch (e) { setMessage(e instanceof Error ? e.message : "Driver could not be saved."); }
     finally { setBusy(false); }
   }
@@ -130,6 +130,7 @@ export function DriverSection() {
       await services.workDriverSelection.selectDriver(driver.data.driverId, services.recordSource);
       await refresh();
       window.dispatchEvent(new Event("work-operating-configuration-updated"));
+      setBusy(false);
       setMessage(driver.data.name + " is configured with " + vehicle.data.registrationNumber + " for Work.");
     } catch (e) { setMessage(e instanceof Error ? e.message : "Operating configuration could not be saved."); }
     finally { setBusy(false); }
