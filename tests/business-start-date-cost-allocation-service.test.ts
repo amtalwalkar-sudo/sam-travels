@@ -109,6 +109,7 @@ describe("BusinessStartDateCostAllocationService", () => {
       "business_start_date_cost_allocation_source_snapshot_changed_during_calculation",
     );
     expect([...records.keys()]).toEqual([complianceRecord.id]);
+    expect(records.get(complianceRecord.id)?.revision).toBe(complianceRecord.revision + 1);
   });
 
 
