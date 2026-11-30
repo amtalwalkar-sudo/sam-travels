@@ -50,4 +50,16 @@ describe("application shell accessibility and responsive contract", () => {
     expect(css).toContain("min-height:var(--st-action-height,52px)");
     expect(css).toContain('.admin-capability-form>button[type="submit"]');
   });
+
+  it("provides one shared sticky action footer for driver and Admin forms", async () => {
+    const [tokensCss, fuelForm, driverForms] = await Promise.all([
+      readFile("apps/web/src/ui/presentation-tokens.css", "utf8"),
+      readFile("apps/web/src/ui/FuelEntryPanel.tsx", "utf8"),
+      readFile("packages/features/work/presentation/DriverWorkflowPanel.tsx", "utf8"),
+    ]);
+    expect(tokensCss).toContain(".form-action-footer{");
+    expect(tokensCss).toContain("bottom:calc(8px + env(safe-area-inset-bottom))");
+    expect(fuelForm).toContain('className="form-action-footer"');
+    expect(driverForms).toContain('className="form-action-footer"');
+  });
 });
