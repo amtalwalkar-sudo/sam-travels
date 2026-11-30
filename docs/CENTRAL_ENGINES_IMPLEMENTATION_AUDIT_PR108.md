@@ -16,7 +16,7 @@ No new engine or architecture layer is proposed by this pass. No implementation 
 
 ### CE-001 — Shared source-revision fence for Performance and Full-Cost Breakeven
 
-**Status: Incomplete — Performance and Full-Cost paths were fenced; a direct Admin Business Start Date allocation read was found unprotected and is now corrected in `27f024e2a791fbdc29c61528dd5be50df0f86170`. Exact-head verification is pending.**
+**Status: Incomplete — Performance and Full-Cost paths were fenced; the direct Admin Business Start Date allocation read is now fenced in the restored PR tree. Its source/test changes are preserved by restoration commit `ef10fe2264d54cc9887ae508504c9ce989c3444b`; the earlier `27f024e` commit is not a valid tree baseline. Exact-head verification is pending.**
 
 **Contract basis:** Central Engines contract sections 2, 3 and 4; implementation control sections 5 and 8.
 
@@ -51,7 +51,7 @@ No new engine or architecture layer is proposed by this pass. No implementation 
 
 ### CE-002 — Work/Shift command, daily-distance and 04:00 boundary transaction parity
 
-**Status: Incomplete — matching production mechanisms inspected; full Android/browser parity and active-trip acceptance matrix still requires test-to-code trace.**
+**Status: Incomplete — active-trip deferral, post-trip rotation, exact 04:00 validation and the Room/WebView coordinator replay path now have focused regression coverage; exact-head CI and remaining rollback/personal-distance acceptance remain.**
 
 **Contract basis:** Central Engines contract section 4.1 and the Work/Shift Odometer and Daily Business-Kilometre owner contract.
 
@@ -93,7 +93,7 @@ No new engine or architecture layer is proposed by this pass. No implementation 
 
 ### CE-003 — Maintenance daily accrual consumes only fully allocated Work distance
 
-**Status: Incomplete — owner and integration validation inspected; full runtime wiring and Room parity not yet established.**
+**Status: Incomplete — immutable source-mutation and shared coordinator-to-Maintenance/Log Book Room replay coverage are now present; exact-head CI and remaining restore/re-entry proof remain.**
 
 **Contract basis:** Central Engines contract section 4.1; Maintenance and Work/Shift owner contracts.
 
@@ -487,10 +487,11 @@ Exact existing test bodies now mapped to the remaining backup contract:
 - Resolved the integration wording by aligning Central Engines section 4.2 with the Fuel owner contract (commit `36e80261e278c546d621806b5ba465f482d511e2`). No fuel formula, purchase recognition or cost-allocation policy was changed. The partial-refill discrepancy is closed; it was a contract wording defect, not a missing engine.
 - CE-004 remains Incomplete for the remaining Finance/Compliance/Fuel/expense/Performance source-to-contract audit and exact-head execution.
 
-## Latest source-fence correction commit
+## Direct Business Start Date source-fence correction
 
-- Direct Business Start Date allocation fence, mixed-revision regression, and audit update are committed together in `27f024e2a791fbdc29c61528dd5be50df0f86170`.
-- Exact-head CI has not yet reported a run for this commit. Do not count the new allocation test as passed until the workflow executes on the resulting PR head.
+- The direct Business Start Date allocation fence and mixed-revision regression were introduced in commit `27f024e2a791fbdc29c61528dd5be50df0f86170`; that commit also accidentally replaced the full repository tree and is not a valid branch baseline.
+- Restoration commit `ef10fe2264d54cc9887ae508504c9ce989c3444b` restored the complete preceding repository tree while retaining the allocation service and test blobs. The source/test correction remains in the current PR tree.
+- Exact-head CI must execute on the final restored branch and subsequent test/contract changes before the allocation regression is counted as passed.
 
 
 ## 16. PR branch tree integrity recovery
@@ -499,3 +500,42 @@ Exact existing test bodies now mapped to the remaining backup contract:
 - Restored the complete 887-entry repository tree from the preceding intact PR commit `96063e827cbd042ac07e8068f4e1c82b6e524744`, while retaining the current audit, Business Start Date allocation service and its regression test blobs. The restoration commit is `ef10fe2264d54cc9887ae508504c9ce989c3444b`.
 - Verified that the branch again contains the application, Android, web, packages, scripts, fixtures, workflows and documentation trees. The PR changed-file set returned to a focused set rather than the accidental mass deletion. Subsequent changes are committed on top of this restored full tree.
 - The deletion commit is not a valid implementation baseline. Continue from the restored branch and inspect the complete diff before final acceptance.
+
+
+## 17. Progress update — exact 04:00 enforcement, Room coordinator replay and final source-to-contract closure
+
+### CE-002 — exact next-boundary validation
+
+- A further production-path review found that the TypeScript domain validator and native Room command validator checked rotation timestamp syntax and that the command occurred after the supplied boundary, but did not require the supplied instant to equal the exact next 04:00 Asia/Kolkata boundary derived from the outgoing shift start. A caller could otherwise supply an arbitrary earlier timestamp and influence operational-date allocation.
+- Added the exact-boundary invariant to `packages/domain/src/driver-workflow.ts`: command validation and completion validation compare `boundaryAt` with `nextOperationalBoundaryAt(outgoingShiftStartedAt)`.
+- Added the native equivalent to `DriverWorkflowContract`, deriving the strict next 04:00 instant with `ZoneId.of("Asia/Kolkata")` and rejecting a mismatch with `shift_rotation_boundary_mismatch`. The existing Dexie and Room intent/command validation paths invoke these validators on enqueue and completion; no new coordinator or persistence layer was added.
+- Added negative regression cases in `tests/driver-workflow-v2.test.ts` and `DriverWorkflowV2Test.rejectsRotationWhenBoundaryIsNotTheNextExactFourAmInstant`. Both assert a wrong boundary is rejected without creating an intent, event or outbox item.
+- Updated the normative Central Engines contract to require exact-boundary validation in both adapters.
+
+### CE-002 / CE-003 — production Room → WebView coordinator integration
+
+- Added `DriverWorkflowCapacitorBridgeTest.roomOutboxReplayRunsSharedWorkCoordinatorMaintenanceAndLogBookIntegrationAfterWebViewRestart`.
+- The Android instrumentation test uses the real Room-backed Capacitor Work plugin to commit a v2 trip lifecycle, proves rotation is rejected while the trip is active, closes the trip and commits the exact boundary rotation.
+- It then reloads the real WebView so the production `WorkApplicationRuntimeV1` startup path reconstructs the native repository and replays the durable Room outbox through `WorkApplicationCoordinatorV1`.
+- The test asserts the authoritative daily-distance record is fully allocated, the actual Maintenance service creates exactly the expected immutable daily accrual, the Log Book consumer receipt is committed, and the Work outbox is acknowledged only after both consumer effects succeed.
+- This closes the previously identified missing production Room → shared TypeScript coordinator → Maintenance/Log Book integration proof at source/test level. Existing browser/Dexie tests continue to cover acknowledgement-loss replay and idempotent consumer receipt behaviour.
+
+### CE-004 — financial source-to-consumer trace
+
+- Re-inspected `BusinessStartDateCostAllocationService.getReport`: the direct Admin read captures the shared authoritative record revision vector before owner reads, includes Compliance correction references and Finance schedule history, composes the approved 18-month pre-business pool and complete EMI schedule, applies the prepayment version splice and settlement cutoff, then asserts the same source vector before persisting provenance.
+- Re-inspected `FullCostBreakevenService`: daily fuel cost is derived from confirmed business km and the effective weighted cost/km; raw pump purchase spend is not added a second time. Dated expense outputs include eligible platform fees, paid challans and miscellaneous expenses. Maintenance is reconciled to the canonical Work daily record and effective rate; trip-linked toll/parking and revenue use Trip Financial source facts and provenance.
+- Re-inspected the source snapshot regressions: direct allocation mixed-revision rejection in `tests/business-start-date-cost-allocation-service.test.ts`, direct Full-Cost mixed-revision rejection in `tests/full-cost-breakeven-service.test.ts`, and prepared/per-source/global revision rejection in `tests/performance-calculation-service.test.ts`.
+- The partial-refill wording conflict is resolved by aligning the Central Engines contract to Fuel owner contract v1.2: partial refills are not checkpoints, but their quantity and spend contribute between the opening and closing full checkpoints. The owner contract, Central Financial aggregation contract, `calculateFuelIntervals` and its tests agree. No formula or cost-allocation policy changed.
+- CE-004's source-to-contract trace is complete for the audited financial flow; final status remains Incomplete until the exact final CI head passes and no new evidence contradicts the mapping.
+
+### CE-005 / CE-006 — backup/restore execution chain
+
+- Inspected the required CI workflow chain in `.github/workflows/ci.yml`: Android instrumentation creates the populated semantic backup artifact `android-populated-semantic-backup-v2`; the `cross-platform-backup` job depends on both Web and Android, downloads that exact Android-produced artifact, and executes `tests/android-produced-backup-restore.test.ts` through the production Browser/Dexie restore path.
+- The restore test is intentionally skipped only when its generated artifact is absent; the CI job downloads the artifact before running it. The integrated regression gate requires the cross-platform restore job to succeed on PRs.
+- The headless native snapshot registration test and shared eight-owner export boundary remain the required proof for fresh-process WorkManager export; the Android workflow runs the full instrumentation suite and process-restart recovery cases before producing the artifact.
+- Live Dropbox account behaviour, physical phone/OEM process termination and production data acceptance remain external acceptance gates and are not inferred from emulator CI.
+
+### Exact-head verification
+
+- The current code, contract and regression changes are committed on the restored PR #108 branch. Architecture, Web, Android instrumentation, Android-produced backup restore and Integrated regression must all pass on the same final head before any finding is marked Complete.
+- At this audit update, the exact final run has not yet completed. CE-001 through CE-006 remain Incomplete for acceptance purposes until the required final-head evidence is recorded. PR #108 remains draft and unmerged.
