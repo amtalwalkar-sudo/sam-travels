@@ -1,9 +1,9 @@
 .admin-vehicle-context{display:grid;gap:7px;margin-bottom:13px}
 .admin-vehicle-context label{font-size:10px;color:#687984;font-weight:700}
 .admin-vehicle-context select,.loan-form input{width:100%;min-width:0;padding:11px 10px;border:1px solid #dce4e8;border-radius:9px;background:#fbfcfd;color:#253b48;font:inherit;font-size:12px}
-.admin-primary,.admin-secondary{border:0;border-radius:9px;padding:10px 13px;font-size:11px;font-weight:750;cursor:pointer}
-.admin-primary{background:#234d63;color:#fff}
-.admin-secondary{background:#edf2f5;color:#35566a}
+.admin-primary,.admin-secondary{min-height:var(--st-control-height,48px);border:0;border-radius:var(--st-radius-sm,10px);padding:11px 15px;font-size:12px;font-weight:750;cursor:pointer;transition:background-color .12s ease,box-shadow .12s ease}
+.admin-primary{background:var(--st-brand,#176b59);color:#fff}
+.admin-secondary{background:var(--st-surface-soft,#f6f9fa);color:var(--st-ink-soft,#294b5e);border:1px solid var(--st-border,#dfe8eb)}
 .admin-primary:disabled,.admin-secondary:disabled{opacity:.55;cursor:wait}
 .loan-form{margin:14px 0;padding:14px;background:#f7f9fa;border:1px solid #e7ecef;border-radius:12px}
 .loan-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
@@ -46,3 +46,14 @@
 .admin-performance-cost-list strong{font-size:12px;color:#294b5e}
 .admin-performance-cost-list span{font-size:11px;color:#4d626f;overflow-wrap:anywhere}
 .admin-performance-cost-list small{font-size:9px;color:#81909a}
+
+/* Direct-submit forms use the same reachable action position as wrapped form footers. */
+.admin-capability-form>button[type="submit"],.loan-form>button[type="submit"]{
+  position:sticky;bottom:calc(8px + env(safe-area-inset-bottom));z-index:2;
+  width:100%;min-height:var(--st-action-height,52px);margin-top:4px;
+  border-radius:var(--st-radius-md,14px);box-shadow:0 8px 22px rgba(23,49,65,.08);
+}
+.admin-capability-form input,.admin-capability-form select,.admin-capability-form textarea,
+.loan-form input,.loan-form select,.loan-form textarea{
+  min-height:var(--st-control-height,48px);border-radius:var(--st-radius-sm,10px);
+}
