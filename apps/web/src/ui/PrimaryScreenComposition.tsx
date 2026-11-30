@@ -9,7 +9,7 @@ import { FeatureScreenHost } from "./FeatureScreenHost";
 import { AdminWorkspace } from "./AdminWorkspace";
 import { TripHistory } from "../../../../packages/features/logbook";
 import type { TripHistoryRecord } from "../../../../packages/domain/src/trip-history";
-import type { PrimaryScreen } from "./ApplicationShell";
+import type { PrimaryScreen } from "./primary-shell-definition";
 
 const WORK_SCREEN_CONTRACT = Object.freeze({
   mountPoint: "WorkScreen",
