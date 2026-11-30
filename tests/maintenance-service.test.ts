@@ -258,6 +258,47 @@ describe("MaintenanceService", () => {
     expect((await service.listVehicleRecords(vehicleId)).accruals[0].data.ratePaisePerKm).toBe(300);
   });
 
+  it("accrues the completed day through vehicle-only context while the next shift holds the driver lock", async () => {
+    const { repository } = setup();
+    const dailyId = "work:daily-business-km:" + encodeURIComponent(vehicleId) + ":2026-11-02";
+    await repository.put({
+      id: dailyId, schemaVersion: 1, createdAt: "2026-11-02T00:00:00.000Z", updatedAt: "2026-11-03T00:00:00.000Z",
+      source: "integration", revision: 1,
+      data: { schemaVersion: 1, kind: "daily_business_kilometres", vehicleId, operationalDate: "2026-11-02",
+        entries: [{ shiftId: "shift-outgoing", shiftEndEventId: "rotation-04-00",
+          businessKm: 100, personalKm: 25, allocationStatus: "allocated" }],
+        totalBusinessKm: 100, unallocatedBusinessKm: 0 },
+    });
+    const operatingVehicle = { schemaVersion: 1 as const, vehicleId, vehicleRevision: vehicle.revision };
+    let vehicleSnapshotChecks = 0;
+    const operatingConfiguration = {
+      async get() { throw new Error("work_driver_selection_locked_during_next_shift"); },
+      async assertCurrent() { throw new Error("maintenance_must_not_require_unlocked_driver_context"); },
+      async getVehicleForReadOnly() { return operatingVehicle; },
+      async assertVehicleCurrentForReadOnly(snapshot: typeof operatingVehicle) {
+        vehicleSnapshotChecks += 1;
+        expect(snapshot).toEqual(operatingVehicle);
+        return snapshot;
+      },
+    };
+    const vehicles = { async getById(id: string) { return id === vehicleId ? vehicle : undefined; } };
+    const service = new MaintenanceService(
+      repository, assertMaintenanceRecordV1, vehicles,
+      calculateMaintenanceVisitTotal, maintenanceBusinessDateFromInstant,
+      () => "2026-11-03T08:00:00.000Z", operatingConfiguration,
+    );
+
+    const accrual = await service.accrueDailyBusinessKilometres({
+      vehicleId, operationalDate: "2026-11-02", source: "integration",
+    });
+
+    expect(accrual.data).toMatchObject({
+      businessKm: 100, personalKm: 25, ratePaisePerKm: 250,
+      amountPaise: 25000, personalAmountPaise: 6250,
+    });
+    expect(vehicleSnapshotChecks).toBe(1);
+  });
+
   it("automatically accrues only a completed 04:00 Work day and replays the immutable rate snapshot", async () => {
     const { service, repository, setNow } = setup();
     const dailyId = "work:daily-business-km:" + encodeURIComponent(vehicleId) + ":2026-11-02";
