@@ -167,7 +167,7 @@ export async function assertBrowserFuelPerformanceAndBackupJourney(page, purchas
   await page.getByLabel("Active role").selectOption("admin");
   await page.getByRole("button", { name: "Activate role", exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Role activated." }).waitFor({ state: "visible" });
-  await page.locator("#admin-section-trigger-performance").click();
+  await page.locator("#admin-section-trigger-finance").click();
   await page.getByLabel("Monthly Driver Target (₹)").fill("1000");
   await page.getByRole("button", { name: "Save monthly target", exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Monthly Driver Target saved." }).waitFor({ state: "visible" });
