@@ -203,9 +203,11 @@ Before the foundation is considered implemented, automated and reviewed evidence
 First reconcile this contract with existing architecture, feature, form, lifecycle, recovery, security, and platform contracts. Then implement enforcement and shell/presentation foundations in small, reviewable slices. Do not begin feature-specific visual redesign or add business rules and calculations as part of this documentation change. The shell implementation must preserve authoritative startup/recovery gates and platform-specific ownership.
 
 
-## Clean-slate presentation decision — Stage 4 (authoritative)
+## Clean-slate presentation decision — Stage 4 (superseded 30 November 2026)
 
-The product owner has explicitly approved discarding the existing presentation implementation and its visual design. The former shell, layouts, navigation controls, component styling, and UI abstractions are not preservation constraints. They may be replaced rather than migrated. This decision does **not** authorize removal or semantic redesign of application workflows, feature contracts, business rules, durable data, lifecycle gates, persistence, backup/restore, recovery, migrations, upgrades, security, or native platform ownership.
+> Historical decision retained for audit context only. It is superseded for presentation direction by `UI_UX_MODERNISATION_PROGRAMME_CONTRACT.md`. Do not apply the former clean-slate or optional-consistency direction to current work. Existing shell architecture is retained and improved, with a coherent shared visual/interaction baseline across the existing feature-owned screens. The remaining platform, feature-ownership, lifecycle, persistence, recovery, and security boundaries in this contract remain authoritative.
+
+The product owner had previously approved discarding the existing presentation implementation and its visual design. The former shell, layouts, navigation controls, component styling, and UI abstractions are not preservation constraints. They may be replaced rather than migrated. This decision does **not** authorize removal or semantic redesign of application workflows, feature contracts, business rules, durable data, lifecycle gates, persistence, backup/restore, recovery, migrations, upgrades, security, or native platform ownership.
 
 The replacement primary navigation is fixed at exactly four bottom destinations, in this order: **Drive, Timeline, Performance, Admin**. An expandable **Settings (gear) control** belongs in the upper corner and is not a fifth bottom destination. The four destinations are product-owned shell navigation; feature-owned custom screens may be mounted within approved destinations but may not silently add or replace primary destinations.
 
