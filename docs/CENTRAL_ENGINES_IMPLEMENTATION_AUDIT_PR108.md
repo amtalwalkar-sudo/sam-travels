@@ -471,8 +471,9 @@ Exact existing test bodies now mapped to the remaining backup contract:
 
 - Added a browser/Dexie regression in `tests/driver-workflow-v2.test.ts`: start a real v2 shift, create and start a trip, reject the boundary rotation without a durable intent/event, close the trip, commit the rotation, and assert exactly one allocated daily-distance contribution and one event/outbox record.
 - Added an Android Room instrumentation regression in `DriverWorkflowV2Test.kt` for the same lifecycle and one-time allocation. The new Kotlin test compiled in CI run `46326038230`; the Android instrumentation job stopped earlier at the existing Compliance correction WebView acceptance, before the remaining Room suite could execute. Do not count the new Android test as passed.
-- Run `46326038230`: Architecture and Web/PWA passed. Android instrumentation failed at `ComplianceCorrectionCapacitorAcceptanceTest` because the corrected-cost input was not rendered after the field selection (diagnostic: editor/select/input absent). Cross-platform restore was skipped as a dependent gate. This run does not supersede the fully passing prior run `46322763223`; the new Room regression still needs execution.
-- The acceptance failure will be investigated without removing or weakening its UI assertions. CE-002 remains Incomplete pending a green exact-head run and the remaining native coordinator/outbox integration proof.
+- Run `46326038230` (workflow run 5577) passed Architecture and Web/PWA, but Android instrumentation reported one failure in `DriverWorkflowV2Test.defersFourAmRotationDuringActiveTripAndCommitsItOnceAfterTripCloses`: `invalid_driver_intent_timestamp` from `DriverWorkflowContract.validateIntent`. The test queued its simulated historical command using the default wall-clock `Instant.now()`, then completed it using an earlier simulated instant, making the intent's updatedAt precede createdAt. The production invariant is correct; the test setup was inconsistent.
+- Corrected the Android test helper to pass `Instant.parse(at)` as the explicit queue creation time, keeping the test's simulated command, creation and completion timeline monotonic (commit `4de2774fba9e1c3dc8b0ff13360c9ce7159938fa`). No production validator was weakened. A new exact-head CI run is required before counting the Android assertion as passed.
+- Cross-platform restore was skipped as a dependent gate in run 5577. CE-002 remains Incomplete pending exact-head CI and the remaining native coordinator/outbox integration proof.
 
 ## CE-003 follow-up — source mutation regression execution
 
@@ -482,11 +483,19 @@ Exact existing test bodies now mapped to the remaining backup contract:
 ## CE-004 follow-up — Trip Financial source-owner trace and fuel rule discrepancy
 
 - Extended source/test inspection through `TripFinancialService`, `TripFinancialCorrectionServiceV1`, their daily revenue and Full-Cost read models, and the existing owner tests. Evidence covers idempotent cancellation-fee and completed-trip submissions, immutable Work/trip context, concurrent same-operation replay, competing operation rejection, append-only correction lineage, gross fare revenue and driver-paid toll/parking cost attribution.
-- Identified a material contract/code discrepancy in Fuel: the normative contract says partial refills are excluded from full-to-full mileage and cost/km interval calculations, while `calculateFuelIntervals` and its tests explicitly include intervening partial refill quantity/spend. Full-Cost consumes the resulting interval rate and does not separately add partial-refill spend as a dated fuel cost.
-- No fuel formula or cost-allocation policy was changed. The interpretation must be confirmed before implementation because excluding partials from the interval rate requires a separate path to preserve the rule that every fuel purchase remains a recognized business expense. This is a financial policy question, not a reason to add an engine.
-- CE-004 remains Incomplete pending the owner's clarification, completion of the source-to-contract audit and exact-head execution.
+- Found a cross-contract wording conflict: the Central Engines contract had said partial refills were excluded from full-to-full interval calculations. The authoritative Fuel Entry and Business Expense contract v1.2 says partial refills are not checkpoints, but each partial purchase after the opening baseline and through the closing full refill contributes its quantity and spend to that interval. The Central Financial Aggregation contract, `calculateFuelIntervals` and `tests/business-expenses-calculations.test.ts` agree with the owner contract.
+- Resolved the integration wording by aligning Central Engines section 4.2 with the Fuel owner contract (commit `36e80261e278c546d621806b5ba465f482d511e2`). No fuel formula, purchase recognition or cost-allocation policy was changed. The partial-refill discrepancy is closed; it was a contract wording defect, not a missing engine.
+- CE-004 remains Incomplete for the remaining Finance/Compliance/Fuel/expense/Performance source-to-contract audit and exact-head execution.
 
 ## Latest source-fence correction commit
 
 - Direct Business Start Date allocation fence, mixed-revision regression, and audit update are committed together in `27f024e2a791fbdc29c61528dd5be50df0f86170`.
 - Exact-head CI has not yet reported a run for this commit. Do not count the new allocation test as passed until the workflow executes on the resulting PR head.
+
+
+## 16. PR branch tree integrity recovery
+
+- Review of the current PR branch found that commit `27f024e2a791fbdc29c61528dd5be50df0f86170` had replaced the full repository tree with a three-file tree, removing 103,656 lines across the application, Android project, workflows, documentation and tests. This was not an approved scope change and made the branch unsuitable for further implementation.
+- Restored the complete 887-entry repository tree from the preceding intact PR commit `96063e827cbd042ac07e8068f4e1c82b6e524744`, while retaining the current audit, Business Start Date allocation service and its regression test blobs. The restoration commit is `ef10fe2264d54cc9887ae508504c9ce989c3444b`.
+- Verified that the branch again contains the application, Android, web, packages, scripts, fixtures, workflows and documentation trees. The PR changed-file set returned to a focused set rather than the accidental mass deletion. Subsequent changes are committed on top of this restored full tree.
+- The deletion commit is not a valid implementation baseline. Continue from the restored branch and inspect the complete diff before final acceptance.
