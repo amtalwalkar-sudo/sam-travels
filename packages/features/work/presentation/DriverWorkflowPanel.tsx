@@ -45,9 +45,10 @@ export type DriverWorkflowWorkspace = Readonly<{
 
 export type DriverWorkflowPanelProps = Readonly<{
   workspace: DriverWorkflowWorkspace;
+  onConfigureOperatingPair: () => void;
 }>;
 
-export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
+export function DriverWorkflowPanel({ workspace, onConfigureOperatingPair }: DriverWorkflowPanelProps) {
   const [shiftStartOdometer, setShiftStartOdometer] = useState("");
   const [shiftEndOdometer, setShiftEndOdometer] = useState("");
   const [boundaryOdometer, setBoundaryOdometer] = useState("");
@@ -76,7 +77,7 @@ export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
           <small>LATEST CONFIRMED ODOMETER</small>
           <strong>{driver?.lastConfirmedOdometerKm === undefined ? "Not available yet" : driver.lastConfirmedOdometerKm.toLocaleString("en-IN") + " km"}</strong>
         </div>
-        {!shiftOn && !hasWorkDriverSelection && <p className="driver-note" role="alert">Operating configuration is incomplete. Configure the single active Driver and Vehicle in Admin before starting a shift.</p>}
+        {!shiftOn && !hasWorkDriverSelection && <section className="driver-setup-guidance" aria-label="Shift start readiness"><strong>Start shift unavailable</strong><p>No Work driver is selected. Configure the one active Driver with the one active Vehicle in Admin. The app will return here and reload the saved selection.</p><button type="button" className="secondary-action" onClick={onConfigureOperatingPair}>Configure driver and vehicle</button></section>}
         <div className="driver-actions driver-actions-stateful">
           {!shiftOn && <>
             <label className="driver-selection">Shift-start odometer (km)
