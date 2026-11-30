@@ -1,18 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { defineApplicationShell, type ApplicationShellDefinition } from "../../../../packages/presentation/src/shell-contracts";
-
-export const primaryShellDefinition = defineApplicationShell({
-  id: "sam-travels.primary-shell",
-  version: 2,
-  initialScreen: "Drive",
-  navigation: [
-    { screen: "Drive", label: "Drive", icon: "drive" },
-    { screen: "Timeline", label: "Timeline", icon: "timeline" },
-    { screen: "Performance", label: "Performance", icon: "performance" },
-    { screen: "Admin", label: "Admin", icon: "admin" },
-  ] as const,
-});
-export type PrimaryScreen = typeof primaryShellDefinition.navigation[number]["screen"];
+import type { ApplicationShellDefinition } from "../../../../packages/presentation/src/shell-contracts";
 export function NavigationIcon({ name }: { name: string }) {
   const shared = {
     width: 22, height: 22, viewBox: "0 0 24 24", fill: "none",
@@ -33,16 +20,16 @@ export function NavigationIcon({ name }: { name: string }) {
   }
 }
 
-export type ApplicationShellProps = Readonly<{
-  shellDefinition: ApplicationShellDefinition<PrimaryScreen, string>;
-  activeScreen: PrimaryScreen;
-  onNavigate: (screen: PrimaryScreen) => void;
+export type ApplicationShellProps<Screen extends string = string> = Readonly<{
+  shellDefinition: ApplicationShellDefinition<Screen, string>;
+  activeScreen: Screen;
+  onNavigate: (screen: Screen) => void;
   settingsContent: ReactNode;
   children: ReactNode;
 }>;
 
 /** Replaceable shell renderer; navigation identity is supplied by the application. */
-export function ApplicationShell({ shellDefinition, activeScreen, onNavigate, settingsContent, children }: ApplicationShellProps) {
+export function ApplicationShell<Screen extends string>({ shellDefinition, activeScreen, onNavigate, settingsContent, children }: ApplicationShellProps<Screen>) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   return <main className="shell">
     <header className="topbar">
