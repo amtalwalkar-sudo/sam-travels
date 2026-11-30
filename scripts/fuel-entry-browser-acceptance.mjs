@@ -56,9 +56,8 @@ try {
   const configure = driverCard.getByRole("button", { name: "Configure for Work", exact: true });
   if (await configure.count()) await configure.click();
   else await driverCard.getByRole("button", { name: "Verify operating configuration", exact: true }).click();
-  await page.getByRole("status").filter({
-    hasText: driverName + " is configured with " + registration + " for Work.",
-  }).waitFor({ state: "visible" });
+  await page.locator(".driver-card").waitFor({ state: "visible" });
+  await page.locator(".driver-setup-guidance").waitFor({ state: "hidden" });
   const configuredPair = await readBrowserRecords(page);
   const selectedWorkDriver = configuredPair.find(row => row.id === "work:selected-driver");
   assert.equal(selectedWorkDriver?.data?.driverId, driver.data.driverId,
@@ -70,6 +69,7 @@ try {
   const currentAssignments = assignmentHistory.data?.assignments?.filter(item => !item.unassignedAt) ?? [];
   assert.equal(currentAssignments.length, 1, "the configured Driver must have one current assignment");
   assert.equal(currentAssignments[0].vehicleId, vehicleId, "the configured Driver must be paired with the sole active Vehicle");
+  await page.getByRole("button", { name: "Admin", exact: true }).click();
   await page.getByLabel("Person name").fill(driverName);
   await page.getByLabel("Driver role").check();
   await page.getByRole("button", { name: "Enroll person", exact: true }).click();
