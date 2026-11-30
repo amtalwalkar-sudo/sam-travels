@@ -78,12 +78,7 @@ class AdminEntryPathAuditCapacitorAcceptanceTest : DriverOverlayServicePresentat
       support.click(activity, "Set business start date")
       assertTrue("Start date saved",
           support.await(activity, "document.body.innerText.includes('Business start date saved.')", 15000))
-      support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Drive')n.click()})")
-      assertTrue("Fresh Drive state with no selected driver exposes the setup action", support.await(activity,
-          "!!document.querySelector('.driver-setup-guidance')&&[...document.querySelectorAll('.driver-setup-guidance button')].some(b=>b.textContent.includes('Configure driver and vehicle'))", 15000))
-      support.click(activity, "Configure driver and vehicle")
-      assertTrue("Setup action opens Admin with Driver expanded", support.await(activity,
-          "!!document.querySelector('.admin-replacement-shell')&&document.getElementById('admin-section-trigger-driver')?.getAttribute('aria-expanded')==='true'", 15000))
+      DriverSetupWebViewRoomAcceptance().verifyFreshSetupRoute(activity, support)
       support.click(activity, "Add driver")
       support.set(activity, "Driver name", marker + " Driver")
       support.set(activity, "Driving licence number", "LIC-" + marker)
