@@ -70,7 +70,7 @@ A new central engine may be added only when the audit identifies a distinct resp
 ### 4.2 Fuel → weighted cost rate → Full-Cost → Performance
 
 - Fuel entry persists amount paid, price per kg and derived quantity, refill classification, captured entry time and supported source metadata.
-- Every fuel purchase is a recognized expense. Partial refills are excluded from full-to-full mileage and cost/km interval calculations.
+- Every fuel purchase is retained as an immutable measurement/source record. A partial refill is not a full-tank checkpoint, but every partial purchase after the opening baseline full refill and through (including) the closing full refill contributes its quantity and spend to that full-to-full interval. The opening baseline refill is excluded from the interval it opens. The completed interval supplies km/kg and weighted cost/km.
 - A full-to-full interval is eligible only when its endpoint full refills and odometer chronology are valid. The resulting weighted rate becomes effective according to the Fuel owner contract; do not retroactively apply a later interval to earlier days.
 - Full-Cost Breakeven applies the effective fuel cost/km to confirmed business kilometres. It must not add pump purchase spend again as a second fuel cost.
 - Performance consumes the canonical daily fuel contribution and source references.
