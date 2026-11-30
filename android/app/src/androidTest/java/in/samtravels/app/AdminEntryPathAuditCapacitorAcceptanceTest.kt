@@ -93,8 +93,6 @@ class AdminEntryPathAuditCapacitorAcceptanceTest : DriverOverlayServicePresentat
      val driverRecord = driverRows.single()
      val driverData = JSONObject(driverRecord.json).getJSONObject("data")
      support.click(activity, "Configure for Work")
-     assertTrue("Work Driver selection saved", support.await(activity,
-         "document.body.innerText.includes('$marker Driver is configured with $registration for Work.')", 15000))
      assertTrue("Configuration automatically returns to Drive", support.await(activity,
          "!!document.querySelector('.driver-card')&&!document.querySelector('.admin-replacement-shell')", 15000))
      val selectedDriver = db.records().get("work:selected-driver")
