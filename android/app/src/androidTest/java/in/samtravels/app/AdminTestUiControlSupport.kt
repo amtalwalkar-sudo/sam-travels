@@ -32,7 +32,7 @@ internal object AdminTestUiControlSupport {
                 return (clone.textContent || '').replace(/\s+/g, ' ').trim();
             };
             const labels = [...document.querySelectorAll('label')]
-                .filter(n => labelText(n).includes('$name'));
+                .filter(n => n.getClientRects().length > 0 && labelText(n).includes('$name'));
             return labels.some(n => {
                 const c = n.querySelector('select,input,textarea');
                 return c instanceof HTMLSelectElement
@@ -48,9 +48,9 @@ internal object AdminTestUiControlSupport {
                 return (clone.textContent || '').replace(/\s+/g, ' ').trim();
             };
             let labels = [...document.querySelectorAll('label')]
-                .filter(n => labelText(n).trim() === '$name');
+                .filter(n => n.getClientRects().length > 0 && labelText(n).trim() === '$name');
             if (!labels.length) labels = [...document.querySelectorAll('label')]
-                .filter(n => labelText(n).includes('$name'));
+                .filter(n => n.getClientRects().length > 0 && labelText(n).includes('$name'));
             labels = labels.filter(n => {
                 const c = n.querySelector('select,input,textarea');
                 return c instanceof HTMLSelectElement
