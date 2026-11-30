@@ -102,7 +102,7 @@ export function PersonIdentityPanel({ adapter }: { adapter: AdminIdentityPresent
       <label>Active role<select name="role" disabled={activating} value={selectedRole} onInput={event => setSelectedRole(event.currentTarget.value as BusinessRoleV1)} onChange={event => setSelectedRole(event.currentTarget.value as BusinessRoleV1)}>
         <option value="driver">Driver</option><option value="admin">Admin</option>
       </select></label>
-      <button className="admin-primary" disabled={activating}>Activate role</button>
+      <button className="admin-primary" type="submit" disabled={activating}>Activate role</button>
       <button className="admin-secondary" type="button" disabled={activating} onClick={() => {
         adapter.clear(); setActive(""); setMessage("Role deactivated.");
       }}>Deactivate</button>
