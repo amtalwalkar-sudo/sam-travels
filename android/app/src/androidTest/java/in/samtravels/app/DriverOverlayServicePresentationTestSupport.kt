@@ -14,7 +14,6 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.app.UiAutomation
 import android.accessibilityservice.AccessibilityServiceInfo
 import androidx.room.Room
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -23,8 +22,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /** Starts the real foreground service and operates its attached WindowManager form window. */
-@RunWith(AndroidJUnit4::class)
-
 abstract class DriverOverlayServicePresentationTestSupport {
     protected fun isOverlayServiceRunning(context: Context): Boolean =
         (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager)
