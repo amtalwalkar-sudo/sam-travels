@@ -284,14 +284,16 @@ const driveScreen = await readFile(path.join(root, "packages/features/work/prese
 const workScreenRuntime = await readFile(path.join(root, "packages/features/work/runtime.ts"), "utf8");
 const shellPresentation = await readFile(path.join(root, "apps/web/src/ui/ApplicationShell.tsx"), "utf8");
 const featureCatalogue = await readFile(path.join(root, "apps/web/src/generated-feature-catalog.ts"), "utf8");
-if (!appPresentation.includes("ShellRenderer?: ComponentType<ApplicationShellProps>") ||
+if (!appPresentation.includes("ShellRenderer?: ComponentType<ApplicationShellProps<PrimaryScreen>>") ||
     !appPresentation.includes("<ShellRenderer shellDefinition={primaryShellDefinition}") ||
     !appPresentation.includes("<PrimaryScreenComposition") ||
     appPresentation.includes("FeatureScreenHost") || appPresentation.includes("AdminWorkspace")) {
   failures.push("apps/web/src/ui/App.tsx: keep App as a thin replaceable-shell composition root; screen internals belong in screen composition modules");
 }
-if (!shellPresentation.includes("ApplicationShellDefinition<PrimaryScreen, string>") ||
+if (!shellPresentation.includes("ApplicationShellDefinition<Screen, string>") ||
     !shellPresentation.includes("shellDefinition.navigation.map") ||
+    shellPresentation.includes("primaryShellDefinition") ||
+    shellPresentation.includes("packages/features/") ||
     shellPresentation.includes("DeviceReadinessPrompt") ||
     !appPresentation.includes("DeviceReadinessPrompt")) {
   failures.push("The replaceable shell must consume a stable shell contract while global readiness overlays remain application-owned");
