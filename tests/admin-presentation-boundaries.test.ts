@@ -22,6 +22,8 @@ describe("Admin presentation dependency boundaries", () => {
       "AdminComplianceSection", "AdminFinanceSection", "AdminMaintenance"]) {
       expect(workspace).toContain(section);
     }
+    expect(workspace).toContain('id: "finance", label: "Finance", content: <><AdminFinanceSection /><AdminPerformanceSettingsSection /></>');
+    expect(workspace).not.toContain('id: "performance"');
   });
 
   it("keeps independently owned Admin section modules and expense forms separate", () => {
