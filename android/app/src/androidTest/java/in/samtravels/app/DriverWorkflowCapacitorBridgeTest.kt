@@ -307,11 +307,13 @@ class DriverWorkflowCapacitorBridgeTest {
             // reconstructs WorkApplicationRuntimeV1 and exercises its startup replay
             // through NativeDriverWorkflowRepository and WorkApplicationCoordinatorV1.
             instrumentation.runOnMainSync { activity!!.getBridge().getWebView().reload() }
-            assertTrue(
-                "The restarted WebView should complete its Work startup recovery",
-                awaitJavascript(activity!!, "document.querySelector('.work-local-status.is-ready') !== null", 60_000),
+            val workspaceReady = awaitJavascript(
+                activity!!,
+                "document.querySelector('.work-local-status.is-ready') !== null",
+                60_000,
             )
             val workspaceStatus = javascriptValue(activity!!, "document.querySelector('.work-local-status')?.textContent || 'missing'")
+            assertTrue("The restarted WebView should complete its Work startup recovery; status=$workspaceStatus", workspaceReady)
 
             val accrualId = "feature:maintenance:daily-accrual:$encodedVehicle:$operationalDate"
             val receiptId = "integration-receipt:logbook.work-driver-events.v1:$rotationEventId"
