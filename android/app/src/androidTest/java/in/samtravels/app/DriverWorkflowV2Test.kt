@@ -180,7 +180,7 @@ class DriverWorkflowV2Test {
             .apply { if(odometer!=null)put("odometer",odometer);if(rotation!=null)put("rotation",rotation) }
         fun complete(id:String,event:String,state:String,revision:Int,at:String,
             odometer:JSONObject?=null,rotation:JSONObject?=null):JSONObject {
-            DriverWorkflowStore.queue(db,command(id,event,state,revision,at,odometer,rotation))
+            DriverWorkflowStore.queue(db,command(id,event,state,revision,at,odometer,rotation),java.time.Instant.parse(at))
             return DriverWorkflowStore.complete(db,id,
                 JSONObject().put("latitude",19.076).put("longitude",72.8777).put("horizontalAccuracyM",8)
                     .put("fixAt",at).put("provider","deferred-boundary-test"),
