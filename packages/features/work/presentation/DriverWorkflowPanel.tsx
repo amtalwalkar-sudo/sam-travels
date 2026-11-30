@@ -144,11 +144,11 @@ export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
             aria-label="Cancellation fee in rupees"
                 />
               </label>
-              <button
+              <div className="form-action-footer"><button
                 className="primary-action"
                 disabled={cancellationFeeBusy || (cancellationFeeDrafts[tripId] ?? "") === ""}
                 onClick={() => void submitCancellationFee(tripId)}
-              >Save cancellation fee</button>
+              >Save cancellation fee</button></div>
             </div>;
           })}
         </div>}
@@ -194,8 +194,8 @@ export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
                 </label>
               </details>
               {summary && <small>Customer charge ₹{(summary.customerChargePaise/100).toFixed(2)} · Driver expenses ₹{(summary.driverExpensesPaise/100).toFixed(2)} · Net trip earnings before fuel ₹{(summary.netTripEarningsBeforeFuelPaise/100).toFixed(2)}</small>}
-              <button className="primary-action" disabled={completedTripFinancialBusy||draft.fare===""}
-                onClick={()=>void submitCompletedTripFinancials(tripId)}>Submit trip financials</button>
+              <div className="form-action-footer"><button className="primary-action" disabled={completedTripFinancialBusy||draft.fare===""}
+                onClick={()=>void submitCompletedTripFinancials(tripId)}>Submit trip financials</button></div>
             </div>;
           })}
         </div>}
