@@ -9,6 +9,7 @@ import { browserDatabase } from "../packages/storage-browser/src/database";
 import { DexieDriverWorkflowRepository } from "../packages/storage-browser/src/driver-workflow";
 import { DexieRecordRepository } from "../packages/storage-browser/src";
 import { WorkDriverSelectionService } from "../packages/application/src/work-driver-selection-service";
+import { OperatingConfigurationServiceV1 } from "../packages/application/src/operating-configuration-service";
 import { MaintenanceService } from "../packages/application/src/maintenance-service";
 import { VehicleService } from "../packages/application/src/vehicle-service";
 import {
@@ -158,9 +159,11 @@ describe("production Work shift-rotation integration", () => {
       }) as DexieDriverWorkflowRepository;
 
       const vehicles = new VehicleService(records, assertVehicleRecordV1);
+      const operatingConfiguration = new OperatingConfigurationServiceV1(records);
       const maintenanceService = new MaintenanceService(
         records, assertMaintenanceRecordV1, vehicles,
         calculateMaintenanceVisitTotal, maintenanceBusinessDateFromInstant,
+        undefined, operatingConfiguration,
       );
       let maintenanceCalls = 0;
       const maintenance = {
