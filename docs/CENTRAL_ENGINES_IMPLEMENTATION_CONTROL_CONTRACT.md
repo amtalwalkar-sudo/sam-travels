@@ -139,7 +139,7 @@ Implementation must preserve:
 - Confirmed versus pending/unallocated operational data; never coerce unknown or incomplete data into confirmed zero.
 - 04:00 Asia/Kolkata operational-day semantics and active-trip boundary deferral.
 - Personal/business distance separation and corresponding cost allocation.
-- Maintenance rate-effective-date snapshots and idempotent accrual behaviour.
+- Maintenance rate-effective-date snapshots and idempotent accrual behaviour; completed-day accrual must use vehicle-only read context and must not require unlocking the next active Work shift.
 - Fuel full/partial refill semantics and no double counting.
 - Finance schedule/prepayment/settlement semantics and Compliance validity/renewal rules.
 - One authoritative local store per runtime: IndexedDB for browser-only PWA and Room for installed Android.
