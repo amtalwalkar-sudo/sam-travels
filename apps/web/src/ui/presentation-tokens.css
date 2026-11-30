@@ -50,3 +50,14 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* Shared action footer: one predictable, safe-area-aware action location for forms. */
+.form-action-footer{
+  position:sticky;bottom:calc(8px + env(safe-area-inset-bottom));z-index:4;
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;
+  margin-top:14px;padding:10px;border:1px solid var(--st-border);
+  border-radius:var(--st-radius-md);background:rgba(255,255,255,.96);
+  box-shadow:0 8px 22px rgba(23,49,65,.08);backdrop-filter:blur(12px);
+}
+.form-action-footer>button{flex:1 1 160px;min-height:var(--st-action-height);border-radius:var(--st-radius-md)}
+@media(max-width:420px){.form-action-footer{flex-direction:column;align-items:stretch}.form-action-footer>button{width:100%;flex-basis:auto}}
