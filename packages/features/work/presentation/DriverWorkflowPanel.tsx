@@ -98,6 +98,7 @@ export function DriverWorkflowPanel({ workspace, onConfigureOperatingPair }: Dri
                 pendingBlocksWorkflow ? "A pending action, recovery, or 04:00 boundary must be resolved first." : "",
                 rawReading === "" ? "Enter a shift-start odometer; there is no previous confirmed reading." : "",
                 rawReading !== "" && !Number.isSafeInteger(reading) ? "The odometer must be a whole number." : "",
+                rawReading !== "" && Number.isSafeInteger(reading) && reading < 0 ? "The odometer cannot be negative." : "",
                 rawReading !== "" && Number.isSafeInteger(reading) && reading < (driver?.lastConfirmedOdometerKm ?? 0)
                   ? "The reading is below the latest confirmed odometer (" + driver?.lastConfirmedOdometerKm + " km)." : "",
               ].filter(Boolean);
