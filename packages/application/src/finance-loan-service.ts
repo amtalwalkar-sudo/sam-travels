@@ -88,7 +88,7 @@ export class FinanceLoanService {
     private readonly buildScheduleVersion: FinanceLoanScheduleBuilder,
     _calculationInputsChanged: FinanceLoanInputsChanged,
     private readonly now: () => string = () => new Date().toISOString(),
-    private readonly operatingConfiguration?: Pick<OperatingConfigurationServiceV1, "get" | "assertCurrent"> & Partial<Pick<OperatingConfigurationServiceV1, "getForReadOnly" | "getVehicleForReadOnly">>,
+    private readonly operatingConfiguration?: Pick<OperatingConfigurationServiceV1, "get" | "assertCurrent"> & Partial<Pick<OperatingConfigurationServiceV1, "getForReadOnly" | "getVehicleForReadOnly" | "assertVehicleCurrentForReadOnly">>,
   ) {
     this.records = new FeatureRecordService(repository, {
       featureId: "finance",
@@ -119,7 +119,22 @@ export class FinanceLoanService {
     operation?: FeatureRecordOperationIdentityV1;
     now?: string;
   }): Promise<RecordEnvelope<FinanceLoanRecordV1>> {
-    const operating = await this.requireVehicle(input.details.vehicleId, undefined, input.source === "import");
+    const readOnlyVehicle = input.source === "import"
+      ? undefined
+      : await this.operatingConfiguration?.getVehicleForReadOnly?.();
+    const operating = readOnlyVehicle
+      ? undefined
+      : await this.requireVehicle(input.details.vehicleId, undefined, input.source === "import");
+    if (readOnlyVehicle && readOnlyVehicle.vehicleId !== input.details.vehicleId) {
+      throw new Error("finance_loan_operating_vehicle_mismatch");
+    }
+    if (readOnlyVehicle) {
+      const vehicle = await this.vehicles.getById(input.details.vehicleId);
+      if (!vehicle) throw new Error("finance_loan_vehicle_not_found");
+      if (vehicle.id !== input.details.vehicleId || !input.details.vehicleId.startsWith("feature:vehicle:")) {
+        throw new Error("finance_loan_vehicle_identity_invalid");
+      }
+    }
     const createdAt = input.now ?? this.now();
     const data: FinanceLoanRecordV1 = {
       schemaVersion: 1,
@@ -129,7 +144,7 @@ export class FinanceLoanService {
       scheduleVersions: [this.buildScheduleVersion(1, input.details, createdAt)],
       lifecycleState: "active",
     };
-    if (operating) await this.operatingConfiguration?.assertCurrent(operating);
+    if (readOnlyVehicle) await this.operatingConfiguration?.assertVehicleCurrentForReadOnly?.(readOnlyVehicle);\n    else if (operating) await this.operatingConfiguration?.assertCurrent(operating);
     return this.records.create({
       id: recordId(input.uuid),
       data,
