@@ -24,19 +24,7 @@ internal class DriverSetupWebViewRoomAcceptance : DriverOverlayServicePresentati
             "!!document.querySelector('.admin-replacement-shell')&&document.getElementById('admin-section-trigger-driver')?.getAttribute('aria-expanded')==='true'", 15000))
     }
 
-    fun configureStartAndVerifyOverlay(
-        activity: MainActivity,
-        support: AdminFormsCapacitorAcceptanceTest,
-        db: LocalDatabase,
-        setupGps: OverlayFakeLocationSource,
-        marker: String,
-        driverData: JSONObject,
-        vehicleRecordId: String,
-    ) {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val app = instrumentation.targetContext.applicationContext
-
-        // Activate the configured Driver identity before invoking Work actions.
+    fun activateDriverIdentity(activity: MainActivity, support: AdminFormsCapacitorAcceptanceTest, marker: String) {
         support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Admin')n.click()})")
         assertTrue("Admin opens for driver identity activation", support.await(activity, "!!document.querySelector('.admin-replacement-shell')", 15000))
         support.eval(activity, "(()=>{const b=document.getElementById('admin-section-trigger-driver');if(b&&b.getAttribute('aria-expanded')!=='true')b.click()})()")
@@ -49,6 +37,19 @@ internal class DriverSetupWebViewRoomAcceptance : DriverOverlayServicePresentati
         support.set(activity, "Active role", "driver")
         support.click(activity, "Activate role")
         assertTrue("Driver role activated", support.await(activity, "document.body.innerText.includes('Role activated.')", 15000))
+    }
+
+    fun configureStartAndVerifyOverlay(
+        activity: MainActivity,
+        support: AdminFormsCapacitorAcceptanceTest,
+        db: LocalDatabase,
+        setupGps: OverlayFakeLocationSource,
+        marker: String,
+        driverData: JSONObject,
+        vehicleRecordId: String,
+    ) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val app = instrumentation.targetContext.applicationContext
 
         support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Drive')n.click()})")
         assertTrue("Drive shows the configured Work selection", support.await(activity,
