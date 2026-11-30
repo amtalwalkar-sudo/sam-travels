@@ -1,5 +1,4 @@
 package `in`.samtravels.app
-
 import android.content.Intent
 import android.os.SystemClock
 import android.webkit.WebView
@@ -17,7 +16,6 @@ import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
-
 /**
  * Exercises the actual Capacitor plugin -> WebView listener -> React workspace
  * refresh path. The second Room client represents the native overlay writer;
@@ -47,7 +45,6 @@ class DriverWorkflowCapacitorBridgeTest {
         val activity = instrumentation.startActivitySync(
             Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         ) as MainActivity
-
         try {
             assertTrue(
                 "Capacitor WebView should render the Drive workspace; page=" + javascriptValue(activity, "document.body.innerText"),
