@@ -98,6 +98,7 @@ class AdminEntryPathAuditCapacitorAcceptanceTest : DriverOverlayServicePresentat
      assertEquals("One Driver profile", 1, driverRows.size)
      val driverRecord = driverRows.single()
      val driverData = JSONObject(driverRecord.json).getJSONObject("data")
+     DriverSetupWebViewRoomAcceptance().activateDriverIdentity(activity, support, marker)
      support.click(activity, "Configure for Work")
      assertTrue("Configuration automatically returns to Drive", support.await(activity,
          "!!document.querySelector('.driver-card')&&!document.querySelector('.admin-replacement-shell')", 15000))
