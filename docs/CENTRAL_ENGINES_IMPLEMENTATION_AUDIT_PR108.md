@@ -457,3 +457,31 @@ Exact existing test bodies now mapped to the remaining backup contract:
 - Added `tests/maintenance-service.test.ts` regression: create a valid daily Work record and accrual, mutate the authoritative daily record's revision and kilometre values, then assert replay rejects with `maintenance_daily_accrual_immutable_conflict` and the committed accrual remains unchanged.
 - Test commit: `f2ad761910bff62513a9b80ca9eaaeaaa7893987`. This is a focused regression test for the existing Maintenance owner; no production formula, persistence model or engine changed.
 - The audit and this test are now on the updated PR branch. The new exact-head CI run must execute before the test is counted as passed. CE-003 remains Incomplete until exact-head tests, runtime re-entry and the remaining cross-platform integration proof are closed.
+
+
+## CE-001 follow-up — direct Business Start Date allocation read path
+
+- The production Admin Compliance/Business Start Date allocation panel calls `BusinessStartDateCostAllocationService.getReport()` directly. Full-Cost and Performance already wrapped this service in their own repository revision fences, but the direct panel read did not have an internal fence and could persist provenance for a mixed Compliance/Finance snapshot.
+- Added the existing `AuthoritativeRecordSnapshotBoundaryV1` to the allocation service when its production authoritative repository is supplied. It captures before owner reads and rejects source revision drift after all owner projections are built but before allocation provenance is persisted. The existing boundary deliberately excludes allocation provenance rows, so the service's own audit record does not invalidate its calculation.
+- Added `tests/business-start-date-cost-allocation-service.test.ts` coverage that mutates the authoritative Compliance record during the direct report read, expects `business_start_date_cost_allocation_source_snapshot_changed_during_calculation`, and verifies no provenance row was persisted.
+- This extends the existing source-revision fence to the direct production consumer; it does not add a new engine or database-wide transaction. The fence remains an optimistic drift detector, not MVCC.
+- Exact-head CI is pending for this correction. CE-001 remains Incomplete until Architecture, Web and required integration gates pass on the final head.
+
+## CE-002 follow-up — active-trip 04:00 deferral parity assertions
+
+- Added a browser/Dexie regression in `tests/driver-workflow-v2.test.ts`: start a real v2 shift, create and start a trip, reject the boundary rotation without a durable intent/event, close the trip, commit the rotation, and assert exactly one allocated daily-distance contribution and one event/outbox record.
+- Added an Android Room instrumentation regression in `DriverWorkflowV2Test.kt` for the same lifecycle and one-time allocation. The new Kotlin test compiled in CI run `46326038230`; the Android instrumentation job stopped earlier at the existing Compliance correction WebView acceptance, before the remaining Room suite could execute. Do not count the new Android test as passed.
+- Run `46326038230`: Architecture and Web/PWA passed. Android instrumentation failed at `ComplianceCorrectionCapacitorAcceptanceTest` because the corrected-cost input was not rendered after the field selection (diagnostic: editor/select/input absent). Cross-platform restore was skipped as a dependent gate. This run does not supersede the fully passing prior run `46322763223`; the new Room regression still needs execution.
+- The acceptance failure will be investigated without removing or weakening its UI assertions. CE-002 remains Incomplete pending a green exact-head run and the remaining native coordinator/outbox integration proof.
+
+## CE-003 follow-up — source mutation regression execution
+
+- The new immutable source-mutation replay test in `tests/maintenance-service.test.ts` passed as part of the Web regression job in run `46326038230`. It confirms that changing the authoritative daily Work record after accrual makes replay fail with `maintenance_daily_accrual_immutable_conflict` and leaves the committed accrual unchanged.
+- Android instrumentation did not reach the remaining Room suite in that run; CE-003 remains Incomplete pending exact-head CI and the outstanding native coordinator/Room integration proof.
+
+## CE-004 follow-up — Trip Financial source-owner trace and fuel rule discrepancy
+
+- Extended source/test inspection through `TripFinancialService`, `TripFinancialCorrectionServiceV1`, their daily revenue and Full-Cost read models, and the existing owner tests. Evidence covers idempotent cancellation-fee and completed-trip submissions, immutable Work/trip context, concurrent same-operation replay, competing operation rejection, append-only correction lineage, gross fare revenue and driver-paid toll/parking cost attribution.
+- Identified a material contract/code discrepancy in Fuel: the normative contract says partial refills are excluded from full-to-full mileage and cost/km interval calculations, while `calculateFuelIntervals` and its tests explicitly include intervening partial refill quantity/spend. Full-Cost consumes the resulting interval rate and does not separately add partial-refill spend as a dated fuel cost.
+- No fuel formula or cost-allocation policy was changed. The interpretation must be confirmed before implementation because excluding partials from the interval rate requires a separate path to preserve the rule that every fuel purchase remains a recognized business expense. This is a financial policy question, not a reason to add an engine.
+- CE-004 remains Incomplete pending the owner's clarification, completion of the source-to-contract audit and exact-head execution.

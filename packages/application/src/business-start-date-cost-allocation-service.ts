@@ -14,6 +14,7 @@ import type { FinanceLoanPrepaymentService } from "./finance-loan-prepayment-ser
 import type { FinanceLoanPaymentService, FinancePaymentEntryV1 } from "./finance-loan-payment-service";
 import type { AtomicRecordRepository } from "../../core/src/repositories";
 import type { RecordEnvelope } from "../../core/src/types";
+import { AuthoritativeRecordSnapshotBoundaryV1 } from "./authoritative-record-snapshot-boundary";
 
 const PROVENANCE_PREFIX = "reporting:business-start-date-cost-allocation:provenance:";
 type AllocationProvenanceV1 = Readonly<{
@@ -57,6 +58,8 @@ export type BusinessStartDateCostAllocationReportV1 = Readonly<{
  * cannot leave a stale persisted allocation cache behind.
  */
 export class BusinessStartDateCostAllocationService {
+  private readonly snapshotBoundary?: AuthoritativeRecordSnapshotBoundaryV1;
+
   constructor(
     private readonly settings: Pick<BusinessSettingsService, "get">,
     private readonly complianceAnalysis: Pick<ComplianceAnalysisService, "getAllocationOverview"> &
@@ -67,7 +70,11 @@ export class BusinessStartDateCostAllocationService {
     private readonly now: () => string = () => new Date().toISOString(),
     private readonly provenanceRepository?: AtomicRecordRepository,
     private readonly recordSource: RecordEnvelope<unknown>["source"] = "web",
-  ) {}
+  ) {
+    this.snapshotBoundary = provenanceRepository
+      ? new AuthoritativeRecordSnapshotBoundaryV1(provenanceRepository)
+      : undefined;
+  }
 
   private async retainProvenance(
     businessStartDate: string,
@@ -135,6 +142,7 @@ export class BusinessStartDateCostAllocationService {
   }
 
   async getReport(): Promise<BusinessStartDateCostAllocationReportV1> {
+    const repositorySnapshotBefore = await this.snapshotBoundary?.capture();
     const [settings, overview, loans] = await Promise.all([
       this.settings.get(), this.complianceAnalysis.getAllocationOverview(), this.loans.list(),
     ]);
@@ -251,6 +259,10 @@ export class BusinessStartDateCostAllocationService {
     const generatedAt = this.now();
     const pooledSources = allocatePreBusinessCostPoolV1(businessStartDate, sources);
     const result = buildBusinessStartDateAllocationResultV1(businessStartDate, pooledSources);
+    await this.snapshotBoundary?.assertUnchanged(
+      repositorySnapshotBefore,
+      "business_start_date_cost_allocation_source_snapshot_changed_during_calculation",
+    );
     const provenance = await this.retainProvenance(
       businessStartDate, settings.revision, result, generatedAt, sourceCorrectionRefs,
     );
