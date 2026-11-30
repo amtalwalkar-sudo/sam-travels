@@ -173,6 +173,19 @@ describe("production Work shift-rotation integration", () => {
       };
       const runtime = createApplicationRuntimeRegistry({ extensions: [LOGBOOK_FEATURE_EXTENSION] });
       const coordinator = new WorkApplicationCoordinatorV1({ runtime, records, maintenance, source: "web" });
+      const coordinatorErrors: string[] = [];
+      const coordinatorInternals = coordinator as unknown as {
+        publishCommittedEvent: (event: unknown, repository: unknown) => Promise<void>;
+      };
+      const originalPublishCommittedEvent = coordinatorInternals.publishCommittedEvent.bind(coordinator);
+      coordinatorInternals.publishCommittedEvent = async (event, workflowRepository) => {
+        try {
+          await originalPublishCommittedEvent(event, workflowRepository);
+        } catch (error) {
+          coordinatorErrors.push(error instanceof Error ? error.message : String(error));
+          throw error;
+        }
+      };
 
       const at = (seconds: number) => new Date(Date.parse(boundaryAt) + seconds * 1_000).toISOString();
       const gpsAt = (fixAt: string) => ({
@@ -259,6 +272,7 @@ describe("production Work shift-rotation integration", () => {
       expect(await records.get(`integration-receipt:logbook.work-driver-events.v1:${rotationEventId}`)).toBeUndefined();
       expect(await service.replayCommittedEvents()).toEqual({ delivered: 3, pending: 1 });
       expect((await baseRepository.getSnapshot()).state).toBe("shift_active");
+      expect(coordinatorErrors).toEqual([]);
       expect(rotationAcknowledgementAttempted).toBe(true);
       expect(maintenanceCalls).toBe(1);
       const accrualId = `feature:maintenance:daily-accrual:${encodedVehicleId}:${operationalDate}`;
