@@ -61,7 +61,7 @@ export function PrimaryScreenComposition({
   const performanceContext: PerformanceScreenContextV1 = {
     loadPeriod: (from, to) => performanceController.loadPeriod(from, to),
   };
-  const adminContext: AdminPresentationContextV1 = <AdminWorkspace />;
+  const adminContext: AdminPresentationContextV1 = { content: <AdminWorkspace /> };
 
   switch (activeScreen) {
     case "Drive":
