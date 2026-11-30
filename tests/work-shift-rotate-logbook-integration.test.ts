@@ -133,7 +133,6 @@ describe("production Work shift-rotation integration", () => {
             schemaVersion: 1, driverId, assignmentId, vehicleId,
             selectionRevision: selected!.revision + 1, driverRevision: 1, vehicleRevision: 1, assignmentRevision: 1,
           },
-          shiftAuthor: { personId: "dexie-coordinator-person", role: "driver" },
         },
       });
 
