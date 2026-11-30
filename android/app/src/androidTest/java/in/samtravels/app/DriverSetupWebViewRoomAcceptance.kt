@@ -99,8 +99,10 @@ internal class DriverSetupWebViewRoomAcceptance : DriverOverlayServicePresentati
         support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Admin')n.click()})")
         assertTrue("Admin returns after native overlay synchronization", support.await(activity,
             "!!document.querySelector('.admin-replacement-shell')", 15000))
-        support.eval(activity, "(()=>{const l=[...document.querySelectorAll('label')].find(n=>n.textContent.includes('Select person'));const s=l?.querySelector('select');const o=[...(s?.options||[])].find(o=>o.textContent.trim()==='" + marker + " Admin');if(!s||!o)return false;Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,o.value);s.dispatchEvent(new Event('change',{bubbles:true}));return true})()")
+        support.eval(activity, "(()=>{const l=[...document.querySelectorAll('label')].find(n=>{const c=n.cloneNode(true);c.querySelectorAll('input,select,textarea').forEach(x=>x.remove());return c.textContent.includes('Select person')});const s=l?.querySelector('select');const o=[...(s?.options||[])].find(o=>o.textContent.trim()==='" + marker + " Admin');if(!s||!o)return false;Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,o.value);['input','change'].forEach(t=>s.dispatchEvent(new Event(t,{bubbles:true})));return true})()")
         support.set(activity, "Active role", "admin")
+        assertTrue("Admin actor selection enables role activation after Work returns to Admin",
+            support.await(activity, "(()=>{const f=[...document.querySelectorAll('form.admin-capability-form')].find(n=>[...n.querySelectorAll('select')].some(s=>s.closest('label')?.textContent.includes('Active role')));const s=f?.querySelectorAll('select'),b=f?.querySelector('button[type=submit]');return s?.[0]?.selectedOptions[0]?.textContent.trim()==='" + marker + " Admin'&&s?.[1]?.value==='admin'&&!!b&&!b.disabled})()", 15000))
         support.click(activity, "Activate role")
         assertTrue("Admin role restored", support.await(activity, "document.body.innerText.includes('Role activated.')", 15000))
     }
