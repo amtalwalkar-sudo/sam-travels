@@ -32,6 +32,7 @@ export function SwipeActionBar({ label, disabled = false, onConfirm }: SwipeActi
     if (progressRef.current >= swipePresentation.gesture.completionPercent) {
       firedRef.current = true;
       updateProgress(0);
+      if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") navigator.vibrate(18);
       onConfirm();
     } else {
       reset();
