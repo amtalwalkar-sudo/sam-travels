@@ -71,7 +71,7 @@ export class MaintenanceService {
     private readonly calculateVisitTotal: MaintenanceVisitTotalCalculator,
     private readonly businessDateFromInstant: MaintenanceBusinessDateResolver,
     private readonly now: () => string = () => new Date().toISOString(),
-    private readonly operatingConfiguration?: Pick<OperatingConfigurationServiceV1, "get" | "assertCurrent"> & Partial<Pick<OperatingConfigurationServiceV1, "getForReadOnly" | "getVehicleForReadOnly">>,
+    private readonly operatingConfiguration?: Pick<OperatingConfigurationServiceV1, "get" | "assertCurrent"> & Partial<Pick<OperatingConfigurationServiceV1, "getForReadOnly" | "getVehicleForReadOnly" | "assertVehicleCurrentForReadOnly">>,
   ) {
     this.repository = repository;
     this.records = new FeatureRecordService(repository, {
@@ -236,8 +236,19 @@ export class MaintenanceService {
   }
 
   async accrueDailyBusinessKilometres(input: { vehicleId: string; operationalDate: string; source: FeatureRecordSource }): Promise<RecordEnvelope<MaintenanceDailyAccrualV1>> {
-    const operating = await this.operatingConfiguration?.get();
-    await this.requireVehicle(input.vehicleId, operating);
+    // A completed 04:00 rotation can be replayed while the driver is already
+    // locked into the next active shift. Maintenance needs only the configured
+    // vehicle, not an unlocked driver/assignment command context.
+    const operatingVehicle = this.operatingConfiguration?.getVehicleForReadOnly
+      ? await this.operatingConfiguration.getVehicleForReadOnly()
+      : undefined;
+    const operating = operatingVehicle ? undefined : await this.operatingConfiguration?.get();
+    if (operatingVehicle) {
+      if (operatingVehicle.vehicleId !== input.vehicleId) throw new Error("maintenance_operating_vehicle_mismatch");
+      if (!await this.vehicles.getById(input.vehicleId)) throw new Error("maintenance_vehicle_not_found");
+    } else {
+      await this.requireVehicle(input.vehicleId, operating);
+    }
     if (!isValidDate(input.operationalDate)) throw new Error("maintenance_business_date_invalid");
     const dailyBusinessKmRecordId = "work:daily-business-km:" + encodeURIComponent(input.vehicleId) + ":" + input.operationalDate;
     const daily = await this.repository.get<{
@@ -296,7 +307,8 @@ export class MaintenanceService {
       throw new Error("maintenance_daily_accrual_amount_out_of_range");
     }
     try {
-      if (operating) await this.operatingConfiguration?.assertCurrent(operating);
+      if (operatingVehicle) await this.operatingConfiguration?.assertVehicleCurrentForReadOnly?.(operatingVehicle);
+      else if (operating) await this.operatingConfiguration?.assertCurrent(operating);
       return await this.records.create({ id, data, source: input.source, businessDate: input.operationalDate }) as RecordEnvelope<MaintenanceDailyAccrualV1>;
     } catch (error) {
       const raced = await this.records.get(id);
