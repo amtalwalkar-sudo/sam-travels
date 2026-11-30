@@ -227,13 +227,14 @@ await identityPanel.getByRole("button", { name: "Activate role", exact: true }).
   await page.getByRole("button", { name: /Set business start date|Save changes/, exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Business start date saved." }).waitFor();
 
-  await adminSections.getByRole("button", { name: "Performance", exact: true }).click();
+  await adminSections.getByRole("button", { name: "Finance", exact: true }).click();
   await page.getByLabel("Monthly Driver Target (₹)").fill(targetRupees);
   await page.getByRole("button", { name: "Save monthly target", exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Monthly Driver Target saved." }).waitFor();
-  await page.getByLabel("Amount (₹)").fill(preBusinessAmount);
-  await page.getByLabel("What was this cost for?").fill(note);
-  await page.getByRole("button", { name: "Add pre-business cost", exact: true }).click();
+  const preBusinessCostForm = page.locator("form").filter({ hasText: "What was this cost for?" });
+  await preBusinessCostForm.getByLabel("Amount (₹)", { exact: true }).fill(preBusinessAmount);
+  await preBusinessCostForm.getByLabel("What was this cost for?").fill(note);
+  await preBusinessCostForm.getByRole("button", { name: "Add pre-business cost", exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Pre-business cost entry saved." }).waitFor();
   await page.getByText(note, { exact: true }).waitFor();
   const acceptanceRecords = buildPerformanceBackfillCorrectionFixtureV1(
