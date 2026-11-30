@@ -263,7 +263,7 @@ class AdminFormsCapacitorAcceptanceTest {
         val name = label.replace("'", "\\'")
         assertTrue("Loads: " + label, await(activity,
             "[...document.querySelectorAll('button')].some(n=>n.textContent.trim()==='$name'&&!n.disabled)", 15000))
-        val js = """(()=>{const a=[...document.querySelectorAll('button')].filter(n=>n.textContent.trim()==='$name');if(!a[$index])return false;a[$index].click();return true})()"""
+        val js = """(()=>{const a=[...document.querySelectorAll('button')].filter(n=>n.textContent.trim()==='$name'&&!n.disabled);if(!a[$index])return false;a[$index].click();return true})()"""
         check(javascriptValue(activity, js) == "true") { "Missing Admin action: " + label }
     }
     internal fun clickMatching(activity: MainActivity, pattern: String) {
