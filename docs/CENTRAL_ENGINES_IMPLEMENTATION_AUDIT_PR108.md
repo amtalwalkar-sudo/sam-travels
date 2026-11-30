@@ -51,7 +51,7 @@ No new engine or architecture layer is proposed by this pass. No implementation 
 
 ### CE-002 — Work/Shift command, daily-distance and 04:00 boundary transaction parity
 
-**Status: Incomplete — active-trip deferral, post-trip rotation, exact 04:00 validation and the Room/WebView coordinator replay path now have focused regression coverage; exact-head CI and remaining rollback/personal-distance acceptance remain.**
+**Status: Incomplete — active-trip deferral, post-trip rotation, exact 04:00 validation, personal-distance allocation, atomic rejection and both Dexie and Room/WebView coordinator replay now have focused regression coverage; exact-head CI remains.**
 
 **Contract basis:** Central Engines contract section 4.1 and the Work/Shift Odometer and Daily Business-Kilometre owner contract.
 
@@ -93,7 +93,7 @@ No new engine or architecture layer is proposed by this pass. No implementation 
 
 ### CE-003 — Maintenance daily accrual consumes only fully allocated Work distance
 
-**Status: Incomplete — immutable source-mutation and shared coordinator-to-Maintenance/Log Book Room replay coverage are now present; exact-head CI and remaining restore/re-entry proof remain.**
+**Status: Incomplete — immutable source-mutation plus real Dexie and Room/WebView coordinator-to-Maintenance/Log Book replay coverage are now present; exact-head CI and restore/re-entry proof remain.**
 
 **Contract basis:** Central Engines contract section 4.1; Maintenance and Work/Shift owner contracts.
 
@@ -518,7 +518,9 @@ Exact existing test bodies now mapped to the remaining backup contract:
 - The Android instrumentation test uses the real Room-backed Capacitor Work plugin to commit a v2 trip lifecycle, proves rotation is rejected while the trip is active, closes the trip and commits the exact boundary rotation.
 - It then reloads the real WebView so the production `WorkApplicationRuntimeV1` startup path reconstructs the native repository and replays the durable Room outbox through `WorkApplicationCoordinatorV1`.
 - The test asserts the authoritative daily-distance record is fully allocated, the actual Maintenance service creates exactly the expected immutable daily accrual, the Log Book consumer receipt is committed, and the Work outbox is acknowledged only after both consumer effects succeed.
-- This closes the previously identified missing production Room → shared TypeScript coordinator → Maintenance/Log Book integration proof at source/test level. Existing browser/Dexie tests continue to cover acknowledgement-loss replay and idempotent consumer receipt behaviour.
+- Added `DriverWorkflowV2Test.allocatesTheGapBetweenConfirmedShiftsToPersonalKilometres`: a confirmed end reading of 600 followed by a next-shift start at 650 is recorded as 50 personal km, while the following 100 km of shift distance remains business. The daily Room projection reports 200 business km and keeps the 50 km personal gap outside that total. The shared `WorkDistanceRulesParityTest` fixture also exercises personal-gap classification on both platforms.
+- Added a production Dexie coordinator test in `tests/work-shift-rotate-logbook-integration.test.ts`. It uses `DexieDriverWorkflowRepository`, `DexieRecordRepository`, the real `MaintenanceService` and `LOGBOOK_FEATURE_EXTENSION`; it initializes the coordinator over a committed trip/rotation outbox, simulates acknowledgement loss after the consumer receipt and effects commit, then replays and proves the receipt/accrual revisions do not change while the outbox is finally acknowledged.
+- Together these tests cover the real browser/Dexie and Android Room/WebView coordinator paths, active-trip deferral, personal odometer allocation, consumer idempotency and durable outbox recovery.
 
 ### CE-004 — financial source-to-consumer trace
 
