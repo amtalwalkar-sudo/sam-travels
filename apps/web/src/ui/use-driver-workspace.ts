@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { NetworkGateway } from "../../../../packages/core/src";
 import type { AtomicRecordRepository, PolicyRepository, RecordRepository } from "../../../../packages/core/src";
 import type { RuntimeRegistry } from "../../../../packages/core/src";
+import type { WorkDriverSelectionService } from "../../../../packages/application/src";
 import type { DriverStateProjection, DriverTransitionCommand } from "../../../../packages/features/work-shift";
 import { createDriverCommand, createDriverCommandV2, DriverWorkflowService, isOperationalBoundaryPending, nextOperationalBoundaryAt } from "../../../../packages/features/work";
 import { useWorkApplicationRuntime } from "./work-application-runtime-context";
@@ -83,6 +84,8 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
         }
 
         setHasWorkDriverSelection(!!selected?.driverId);
+        const refreshWorkSelection = () => refreshWorkDriverSelection(selection, setHasWorkDriverSelection, () => live);
+        window.addEventListener("work-operating-configuration-updated", refreshWorkSelection);
         setWorkflow(service);
         const refreshTripHistory = async () => {
           const [events, records] = await Promise.all([
@@ -155,6 +158,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
           unsubscribeState();
           unsubscribeStatus();
           window.removeEventListener("historical-trip-backfill-updated", refreshBackfills);
+          window.removeEventListener("work-operating-configuration-updated", refreshWorkSelection);
           window.removeEventListener("focus", resumeWorkflow);
           document.removeEventListener("visibilitychange", resumeWorkflow);
           workRuntime.dispose(repository);
@@ -377,3 +381,12 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
   };
 }
 
+function refreshWorkDriverSelection(
+  selection: Pick<WorkDriverSelectionService, "getSelectedDriver">,
+  setConfigured: (configured: boolean) => void,
+  isLive: () => boolean,
+): void {
+  void selection.getSelectedDriver().then(value => {
+    if (isLive()) setConfigured(!!value?.driverId);
+  });
+}
