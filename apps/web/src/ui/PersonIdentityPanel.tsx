@@ -36,8 +36,9 @@ export function PersonIdentityPanel({ adapter }: { adapter: AdminIdentityPresent
       await adapter.enroll({
         displayName: name.trim(), roles,
       });
-      setName(""); setRoles(["driver"]); setMessage("Person enrolled.");
+      setName(""); setRoles(["driver"]);
       await refresh();
+      setMessage("Person enrolled.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Person enrollment failed.");
     } finally { setBusy(false); }
