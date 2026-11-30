@@ -37,6 +37,33 @@
   --st-focus-ring: 3px solid #72aeb8;
   --st-shadow-card: 0 8px 28px rgba(23, 49, 65, .06);
   --st-shadow-floating: 0 16px 42px rgba(18, 38, 50, .16);
+  /* Dark-surface semantic palette for feature-owned compositions such as Timeline. */
+  --st-on-dark-canvas: #101d27;
+  --st-on-dark-surface: #17232d;
+  --st-on-dark-surface-raised: #1b2a36;
+  --st-on-dark-surface-selected: #263746;
+  --st-on-dark-selected: #30485a;
+  --st-on-dark-border: #344452;
+  --st-on-dark-border-strong: #405363;
+  --st-on-dark-border-accent: #4a7088;
+  --st-on-dark-text: #ffffff;
+  --st-on-dark-text-soft: #dce6ee;
+  --st-on-dark-muted: #aab8c4;
+  --st-on-dark-subtle: #8295a3;
+  --st-on-dark-accent: #79cbb5;
+  --st-on-dark-accent-muted: #52758b;
+  --st-on-dark-focus: #65b9e8;
+  --st-on-dark-info: #8ed0f2;
+  --st-on-dark-info-soft: #a9c9db;
+  --st-on-dark-success: #91e0bd;
+  --st-on-dark-warning: #f0c79a;
+  --st-on-dark-warning-border: #75604a;
+  --st-on-dark-warning-surface: #302a25;
+  --st-on-dark-warning-soft: #d6b99a;
+  --st-on-dark-danger: #c69b70;
+  --st-overlay-backdrop: rgba(5, 11, 16, .8);
+  --st-shadow-overlay: 0 16px 50px rgba(0, 0, 0, .6);
+  --st-focus-ring-on-dark: 3px solid #65b9e8;
 }
 html { font-family: var(--st-font-sans); }
 button, input, select, textarea { font-family: inherit; }
