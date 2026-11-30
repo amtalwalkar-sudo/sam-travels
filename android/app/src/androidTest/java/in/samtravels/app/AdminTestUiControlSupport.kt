@@ -64,6 +64,7 @@ internal object AdminTestUiControlSupport {
                 : c instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype
                 : HTMLInputElement.prototype;
             Object.getOwnPropertyDescriptor(p, 'value').set.call(c, '$text');
+            if (c instanceof HTMLSelectElement) c.dispatchEvent(new Event('input', { bubbles: true }));
             c.dispatchEvent(new Event(c instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }));
             return true;
         })()"""
