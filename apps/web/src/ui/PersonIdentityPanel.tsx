@@ -58,7 +58,7 @@ export function PersonIdentityPanel({ adapter }: { adapter: AdminIdentityPresent
   async function activate(event: FormEvent) {
     event.preventDefault(); setBusy(true); setMessage("");
     try {
-      const values = new FormData(event.currentTarget);
+      const values = new FormData(event.currentTarget as HTMLFormElement);
       const personId = String(values.get("personId") ?? selectedPerson);
       const role = String(values.get("role") ?? selectedRole) as BusinessRoleV1;
       if (!personId) throw new Error("Select a person before activating a role.");
