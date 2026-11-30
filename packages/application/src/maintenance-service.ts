@@ -226,7 +226,6 @@ export class MaintenanceService {
       id, expectedRevision: current.revision, data, now: timestamp, operation: input.operation,
     }) as Promise<RecordEnvelope<MaintenanceRateHistoryV1>>;
   }
-
   async getRateForDate(vehicleId: string, businessDate: string): Promise<MaintenanceRateHistoryEntry> {
     if (!isValidDate(businessDate)) throw new Error("maintenance_business_date_invalid");
     const { entries } = await this.getRateHistory(vehicleId);
@@ -234,7 +233,6 @@ export class MaintenanceService {
     if (!eligible.length) throw new Error("maintenance_rate_not_effective");
     return eligible[eligible.length - 1];
   }
-
   async accrueDailyBusinessKilometres(input: { vehicleId: string; operationalDate: string; source: FeatureRecordSource }): Promise<RecordEnvelope<MaintenanceDailyAccrualV1>> {
     // The next shift may already hold the driver lock; accrual is vehicle-scoped.
     const operatingVehicle = await this.operatingConfiguration?.getVehicleForReadOnly?.();
@@ -308,7 +306,6 @@ export class MaintenanceService {
       throw error;
     }
   }
-
   async listVehicleRecords(vehicleId: string): Promise<{
     accruals: readonly RecordEnvelope<MaintenanceDailyAccrualV1>[];
     visits: readonly RecordEnvelope<MaintenanceVisitV1>[];
@@ -335,7 +332,6 @@ export class MaintenanceService {
       ...(rate.record ? { rateHistoryRecord: rate.record } : {}),
     };
   }
-
   async getActualExpenseTotal(vehicleId: string): Promise<number> {
     await this.requireVehicle(vehicleId);
     const records = await this.records.list();
@@ -391,7 +387,6 @@ export class MaintenanceService {
       });
     return Object.freeze(states);
   }
-
   async getDateReminders(vehicleId: string, asOf: string): Promise<readonly RecordEnvelope<MaintenanceVisitV1>[]> {
     await this.requireVehicle(vehicleId);
     if (!isValidDate(asOf)) throw new Error("maintenance_business_date_invalid");
