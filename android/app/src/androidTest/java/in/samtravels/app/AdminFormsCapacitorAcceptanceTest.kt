@@ -98,8 +98,8 @@ class AdminFormsCapacitorAcceptanceTest {
             assertEquals("One active driver", 1, configuredDriverRows.size)
             val driverRecordId = configuredDriverRows.single().id
             assertRoomOperationReceiptExists(db, driverRecordId)
-            assertTrue("Driver configuration action is visible", await(activity, """(()=>{const card=[...document.querySelectorAll('#admin-section-panel-driver .admin-capability-record')].find(n=>n.textContent.includes('$marker Driver'));return !!card&&[...card.querySelectorAll('button')].some(b=>b.getClientRects().length>0&&b.textContent.trim()==='Configure for Work')})()""", 10000))
-            eval(activity, """(()=>{const card=[...document.querySelectorAll('#admin-section-panel-driver .admin-capability-record')].find(n=>n.textContent.includes('$marker Driver'));const button=[...card?.querySelectorAll('button')??[]].find(b=>b.getClientRects().length>0&&b.textContent.trim()==='Configure for Work');button?.click();return !!button})()""")
+            AdminTestUiControlSupport.clickDriverWorkConfiguration(activity, marker + " Driver",
+                { script, timeout -> await(activity, script, timeout) }, { script -> javascriptValue(activity, script) })
             assertTrue("Work configured: " + javascriptValue(activity, "Array.from(document.querySelectorAll('#admin-section-panel-driver .admin-message')).map(n=>n.innerText).join(' | ')"),
                 await(activity, "document.body.innerText.includes('$marker Driver is configured with $registration for Work.')", 15000))
             val configuredDriverData = org.json.JSONObject(configuredDriverRows.single().json).getJSONObject("data")
