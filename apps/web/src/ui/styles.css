@@ -85,6 +85,18 @@ button{font:inherit}
 .empty-screen>span{margin-top:15px;color:#96a1a8;font-size:10px}
 @media(max-width:380px){.screen-scroll{padding-right:13px;padding-left:13px}.topbar{padding-right:13px;padding-left:13px}.bottom-navigation{padding-right:5px;padding-left:5px}.bottom-navigation-item span{font-size:9px}.driver-timers{gap:5px}.driver-timers>div{padding:9px 6px}.driver-timers strong{font-size:12px}}
 @media(min-width:561px){.shell{border-right:1px solid #e4e9ec;border-left:1px solid #e4e9ec}.bottom-navigation{border-right:1px solid #e4e9ec;border-left:1px solid #e4e9ec}}
+/* Expanded layouts use the available canvas while keeping the familiar compact navigation. */
+@media(min-width:900px){
+  .shell{max-width:1180px;border-right:1px solid var(--st-border);border-left:1px solid var(--st-border)}
+  .topbar{padding-right:clamp(24px,4vw,44px);padding-left:clamp(24px,4vw,44px)}
+  .screen-scroll{padding-right:clamp(24px,4vw,44px);padding-left:clamp(24px,4vw,44px)}
+  .bottom-navigation{width:min(100%,680px)}
+}
+@media(min-width:561px) and (max-width:899px){
+  .shell{max-width:900px}
+  .screen-scroll{padding-right:24px;padding-left:24px}
+}
+
 
 .trip-history{margin-top:18px;background:#fff;border:1px solid #dfe7ec;border-radius:18px;padding:20px;box-shadow:0 8px 28px rgba(23,49,65,.04)}
 .trip-history-heading,.trip-history-item-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
