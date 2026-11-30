@@ -57,3 +57,8 @@
 .loan-form input,.loan-form select,.loan-form textarea{
   min-height:var(--st-control-height,48px);border-radius:var(--st-radius-sm,10px);
 }
+
+@media(max-width:420px){
+  .loan-form-actions{flex-direction:column;align-items:stretch}
+  .loan-form-actions>.admin-primary,.loan-form-actions>.admin-secondary{width:100%;flex:1 1 auto}
+}
