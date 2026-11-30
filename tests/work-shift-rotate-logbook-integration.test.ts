@@ -138,13 +138,17 @@ describe("production Work shift-rotation integration", () => {
       });
 
       let failFirstRotationAcknowledgement = true;
+      let rotationAcknowledgementAttempted = false;
       const repository = new Proxy(baseRepository, {
         get(target, property) {
           if (property === "markEventDelivered") {
             return async (eventId: string) => {
-              if (eventId === rotationEventId && failFirstRotationAcknowledgement) {
-                failFirstRotationAcknowledgement = false;
-                throw new Error("simulated_process_interruption_before_outbox_ack");
+              if (eventId === rotationEventId) {
+                rotationAcknowledgementAttempted = true;
+                if (failFirstRotationAcknowledgement) {
+                  failFirstRotationAcknowledgement = false;
+                  throw new Error("simulated_process_interruption_before_outbox_ack");
+                }
               }
               return target.markEventDelivered(eventId);
             };
@@ -212,6 +216,16 @@ describe("production Work shift-rotation integration", () => {
           outgoingStartOdometerKm: 45_000, boundaryAt },
       );
 
+      const dailyId = `work:daily-business-km:${encodedVehicleId}:${operationalDate}`;
+      const dailyBeforeReplay = await records.get<Record<string, unknown>>(dailyId);
+      expect(dailyBeforeReplay?.data).toMatchObject({
+        kind: "daily_business_kilometres", sourceEventContractVersion: 1, vehicleId, operationalDate,
+        totalBusinessKm: 100, unallocatedBusinessKm: 0,
+        entries: [expect.objectContaining({
+          shiftId, shiftEndEventId: rotationEventId, shiftStartedAt: startedAt, shiftEndedAt: boundaryAt,
+          startOdometerKm: 45_000, endOdometerKm: 45_100, businessKm: 100, personalKm: 0, allocationStatus: "allocated",
+        })],
+      });
       const service = coordinator.createWorkflow(repository, { capture: async () => gpsAt(at(181)) });
       const undeliveredBeforeReplay = await baseRepository.listUndeliveredEvents();
       expect(undeliveredBeforeReplay.map(item => [item.command.workflowVersion, item.command.eventType]))
@@ -219,8 +233,8 @@ describe("production Work shift-rotation integration", () => {
       expect(await records.get(`integration-receipt:logbook.work-driver-events.v1:${rotationEventId}`)).toBeUndefined();
       expect(await service.replayCommittedEvents()).toEqual({ delivered: 3, pending: 1 });
       expect((await baseRepository.getSnapshot()).state).toBe("shift_active");
+      expect(rotationAcknowledgementAttempted).toBe(true);
       expect(maintenanceCalls).toBe(1);
-      const dailyId = `work:daily-business-km:${encodedVehicleId}:${operationalDate}`;
       const accrualId = `feature:maintenance:daily-accrual:${encodedVehicleId}:${operationalDate}`;
       const receiptId = `integration-receipt:logbook.work-driver-events.v1:${rotationEventId}`;
       const firstAccrual = await records.get<Record<string, unknown>>(accrualId);
