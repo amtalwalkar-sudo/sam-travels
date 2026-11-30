@@ -20,7 +20,7 @@ import { primaryShellDefinition, type PrimaryScreen } from "./primary-shell-defi
 import { PrimaryScreenComposition } from "./PrimaryScreenComposition";
 
 export type AppProps = Readonly<{
-  ShellRenderer?: ComponentType<ApplicationShellProps>;
+  ShellRenderer?: ComponentType<ApplicationShellProps<PrimaryScreen>>;
   runtimeRegistry: RuntimeRegistry;
   platformRepository: RecordRepository & PolicyRepository & AtomicRecordBatchRepository;
   fullCostBreakeven: Pick<FullCostBreakevenService, "calculate">;
