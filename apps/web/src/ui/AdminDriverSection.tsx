@@ -135,8 +135,16 @@ export function DriverSection() {
     } catch (e) { setMessage(e instanceof Error ? e.message : "Operating configuration could not be saved."); }
     finally { setBusy(false); }
   }
+  const activeDriverCount = drivers.filter(row => row.data.lifecycleState === "active").length;
+  const activeVehicleCount = vehicles.filter(row => row.data.lifecycleState === "active").length;
+  const operatingPairReady = activeDriverCount === 1 && activeVehicleCount === 1;
   return <div className="admin-capability-panel">
     <p className="admin-hint">Configure one active Driver with the single active Vehicle. Assignment history is retained for reference; routine driver and vehicle reassignment is not part of daily operations.</p>
+    <p className="admin-message" role="status">
+      Work setup {operatingPairReady ? "is ready to configure" : "is blocked"}: {activeDriverCount} active Driver record(s), {activeVehicleCount} active Vehicle record(s). Exactly one of each is required.
+      {activeDriverCount === 0 ? " Add or activate a Driver in this section." : activeDriverCount > 1 ? " Deactivate the extra active Driver records." : ""}
+      {activeVehicleCount === 0 ? " Open the Vehicle section and add or activate the operating Vehicle." : activeVehicleCount > 1 ? " Deactivate the extra active Vehicle records in the Vehicle section." : ""}
+    </p>
     {!formOpen && <button className="admin-primary" type="button" onClick={() => { void startEdit(); }}>Add driver</button>}
     {formOpen && <form className="admin-capability-form" onSubmit={save}>
       <div className="loan-form-grid">
