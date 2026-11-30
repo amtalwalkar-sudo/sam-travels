@@ -211,7 +211,8 @@ describe("production Work shift-rotation integration", () => {
       );
 
       const service = coordinator.createWorkflow(repository, { capture: async () => gpsAt(at(181)) });
-      expect(await service.replayCommittedEvents()).toEqual({ delivered: 3, pending: 1 });
+      const initialized = await coordinator.initialize(service);
+      expect(initialized.snapshot.state).toBe("shift_active");
       expect(maintenanceCalls).toBe(1);
       const dailyId = `work:daily-business-km:${encodedVehicleId}:${operationalDate}`;
       const accrualId = `feature:maintenance:daily-accrual:${encodedVehicleId}:${operationalDate}`;
