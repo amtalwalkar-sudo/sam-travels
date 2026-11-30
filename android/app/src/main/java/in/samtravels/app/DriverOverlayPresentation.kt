@@ -9,6 +9,7 @@ import android.os.Handler
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.HapticFeedbackConstants
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.Button
@@ -201,7 +202,10 @@ internal class DriverOverlayPresentation(
                     android.util.Log.i("DriverOverlayService", "swipe_touch_up moved=$swipeMoved completionMet=${completionPercent >= swipePresentation.completionPercent} confirmed=$confirmed")
                     swipeStartX = null
                     swipeMoved = false
-                    if (confirmed) onSwipeTransition()
+                    if (confirmed) {
+                        slider.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                        onSwipeTransition()
+                    }
                     slider.progress = 0
                 }
                 MotionEvent.ACTION_CANCEL -> {
