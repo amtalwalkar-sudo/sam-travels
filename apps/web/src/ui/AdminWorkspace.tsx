@@ -20,9 +20,8 @@ export function AdminWorkspace() {
     { id: "vehicle", label: "Vehicle", content: <VehicleSection /> },
     { id: "driver", label: "Driver", content: <><DriverSection /><AdminHistoricalTripBackfillSection /><TripFinancialCorrectionSection /></> },
     { id: "compliance", label: "Compliance", content: <><ComplianceSection /><TrafficChallanSection /></> },
-    { id: "finance", label: "Finance", content: <AdminFinanceSection /> },
+    { id: "finance", label: "Finance", content: <><AdminFinanceSection /><AdminPerformanceSettingsSection /></> },
     { id: "maintenance", label: "Maintenance", content: <MaintenanceSection /> },
-    { id: "performance", label: "Performance", content: <AdminPerformanceSettingsSection /> },
   ];
   return <AdminWorkspaceShell identityPanel={<PersonIdentityPanel adapter={identityAdapter} />}
     sections={sections} initialExpandedSection="finance" />;
