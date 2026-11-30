@@ -128,10 +128,14 @@ export function DriverSection() {
         });
       }
       await services.workDriverSelection.selectDriver(driver.data.driverId, services.recordSource);
-      await refresh();
+      // The assignment and selected-driver record are already committed. Reflect
+      // that successful command immediately instead of making its completion
+      // depend on a second, read-only refresh of every driver's history.
+      setSelectedWorkDriverId(driver.data.driverId);
       window.dispatchEvent(new Event("work-operating-configuration-updated"));
-      setBusy(false);
       setMessage(driver.data.name + " is configured with " + vehicle.data.registrationNumber + " for Work.");
+      setBusy(false);
+      void refresh();
     } catch (e) { setMessage(e instanceof Error ? e.message : "Operating configuration could not be saved."); }
     finally { setBusy(false); }
   }
