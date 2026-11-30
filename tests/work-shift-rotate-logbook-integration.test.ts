@@ -8,6 +8,7 @@ import { createDriverCommandV2, WorkApplicationCoordinatorV1 } from "../packages
 import { browserDatabase } from "../packages/storage-browser/src/database";
 import { DexieDriverWorkflowRepository } from "../packages/storage-browser/src/driver-workflow";
 import { DexieRecordRepository } from "../packages/storage-browser/src";
+import { assertRecordEnvelope } from "../packages/core/src/persistence-contract";
 import { WorkDriverSelectionService } from "../packages/application/src/work-driver-selection-service";
 import { MaintenanceService } from "../packages/application/src/maintenance-service";
 import { accrueMaintenanceForCompletedWorkDay } from "../packages/application/src/maintenance-daily-accrual-integration";
@@ -247,6 +248,18 @@ describe("production Work shift-rotation integration", () => {
         rotation: { outgoingShiftId: shiftId, outgoingShiftStartedAt: startedAt, boundaryAt },
         odometer: { readingKm: 45_100, businessKm: 100 },
       });
+      const rawRecords = await browserDatabase.records.toArray();
+      const invalidRecords = rawRecords.filter(record => {
+        try {
+          assertRecordEnvelope(record);
+          return false;
+        } catch {
+          return true;
+        }
+      });
+      expect(invalidRecords.map(record => ({
+        id: record.id, createdAt: record.createdAt, updatedAt: record.updatedAt, source: record.source, revision: record.revision,
+      }))).toEqual([]);
       let maintenancePreflightReached = false;
       await accrueMaintenanceForCompletedWorkDay({
         event: rotationEvent!,
