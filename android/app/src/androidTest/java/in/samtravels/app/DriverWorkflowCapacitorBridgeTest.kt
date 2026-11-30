@@ -137,6 +137,10 @@ class DriverWorkflowCapacitorBridgeTest {
             .enableMultiInstanceInvalidation()
             .allowMainThreadQueries()
             .build()
+        // This instrumentation test shares the app database with earlier test classes.
+        // Start from an isolated Room state so stale receipts/outbox/backup transactions
+        // cannot make startup replay appear to have succeeded or failed spuriously.
+        database.clearAllTables()
         val vehicleId = "feature:vehicle:MH01AB1234"
         val shiftId = "coordinator-shift"
         val shiftStartOdometerKm = 45_000L
