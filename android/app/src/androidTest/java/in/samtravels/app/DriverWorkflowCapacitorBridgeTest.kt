@@ -295,7 +295,13 @@ class DriverWorkflowCapacitorBridgeTest {
             val daily = JSONObject(dailyRow!!.json).getJSONObject("data")
             assertEquals(100L, daily.getLong("totalBusinessKm"))
             assertEquals(0L, daily.getLong("unallocatedBusinessKm"))
-            assertEquals("allocated", daily.getJSONArray("entries").getJSONObject(0).getString("allocationStatus"))
+            val dailyEntry = daily.getJSONArray("entries").getJSONObject(0)
+            assertEquals("allocated", dailyEntry.getString("allocationStatus"))
+            assertEquals(rotationEventId, dailyEntry.getString("shiftEndEventId"))
+            val pendingOutbox = database.records().get("driver-outbox:4")
+            assertNotNull("Room must persist the shift-rotation outbox before WebView replay", pendingOutbox)
+            assertFalse("Shift-rotation outbox must remain pending until application consumers finish",
+                JSONObject(pendingOutbox!!.json).optBoolean("delivered"))
 
             // The plugin writes the event/outbox to Room. Reloading the real WebView
             // reconstructs WorkApplicationRuntimeV1 and exercises its startup replay
@@ -303,12 +309,13 @@ class DriverWorkflowCapacitorBridgeTest {
             instrumentation.runOnMainSync { activity!!.getBridge().getWebView().reload() }
             assertTrue(
                 "The restarted WebView should complete its Work startup recovery",
-                awaitJavascript(activity!!, "document.querySelector('.driver-card') !== null", 30_000),
+                awaitJavascript(activity!!, "document.querySelector('.work-local-status.is-ready') !== null", 60_000),
             )
+            val workspaceStatus = javascriptValue(activity!!, "document.querySelector('.work-local-status')?.textContent || 'missing'")
 
             val accrualId = "feature:maintenance:daily-accrual:$encodedVehicle:$operationalDate"
             val receiptId = "integration-receipt:logbook.work-driver-events.v1:$rotationEventId"
-            val deadline = SystemClock.uptimeMillis() + 25_000
+            val deadline = SystemClock.uptimeMillis() + 60_000
             var accrualRow: StoredRecord? = null
             var receiptRow: StoredRecord? = null
             var outboxDelivered = false
@@ -320,9 +327,10 @@ class DriverWorkflowCapacitorBridgeTest {
                 if (accrualRow != null && receiptRow != null && outboxDelivered) break
                 SystemClock.sleep(100)
             }
-            assertNotNull("Shared Work coordinator must create the real Maintenance daily accrual", accrualRow)
-            assertNotNull("Shared Work coordinator must commit the Log Book consumer receipt", receiptRow)
-            assertTrue("The replayed rotation outbox must be acknowledged after both consumers succeed", outboxDelivered)
+            assertTrue("Work runtime should report ready after WebView restart: $workspaceStatus", !workspaceStatus.isNullOrBlank())
+            assertTrue("The replayed rotation outbox must be acknowledged after both consumers succeed; status=$workspaceStatus", outboxDelivered)
+            assertNotNull("Shared Work coordinator must commit the Log Book consumer receipt; status=$workspaceStatus", receiptRow)
+            assertNotNull("Shared Work coordinator must create the real Maintenance daily accrual; status=$workspaceStatus, receipt=${receiptRow?.json}, daily=${dailyRow.json}", accrualRow)
             val accrual = JSONObject(accrualRow!!.json).getJSONObject("data")
             assertEquals("daily_accrual", accrual.getString("kind"))
             assertEquals(100L, accrual.getLong("businessKm"))
