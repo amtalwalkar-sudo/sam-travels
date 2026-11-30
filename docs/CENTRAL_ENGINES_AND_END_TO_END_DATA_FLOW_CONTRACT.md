@@ -61,6 +61,7 @@ A new central engine may be added only when the audit identifies a distinct resp
 
 - Work/Shift is the sole authority for confirmed odometer facts and daily distance allocation.
 - The operational day is 04:00 to 03:59:59 Asia/Kolkata. A boundary does not interrupt an active trip or force a shift rotation.
+- A rotation command must carry the exact next 04:00 Asia/Kolkata instant derived from the outgoing shift's start timestamp. Both Dexie and Room reject arbitrary, early, late or stale boundary timestamps; a timestamp that is merely earlier than the command is not sufficient.
 - The outgoing shift's confirmed distance is allocated once to its operational date when the authoritative rotation commits. Pending/unallocated boundary distance is excluded from complete business distance and accruals.
 - The odometer gap from the prior confirmed shift end to the next shift start is personal distance, never business distance. Fuel and Maintenance cost shares attributable to personal kilometres must not be silently charged to business.
 - Maintenance accrues only from a fully allocated daily Work record. It snapshots the effective per-kilometre rate for that operational date and binds the exact daily-distance record ID/revision. Replays are idempotent; a rate change does not rewrite historical accruals.
