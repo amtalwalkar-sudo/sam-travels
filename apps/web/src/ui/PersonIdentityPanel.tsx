@@ -66,6 +66,7 @@ export function PersonIdentityPanel({ adapter }: { adapter: AdminIdentityPresent
       if (!personId) throw new Error("Select a person before activating a role.");
       const actor = await adapter.activate({ personId, role });
       setActive(actor.actorId + " · " + actor.role);
+      setActivating(false);
       setMessage("Role activated.");
     } catch (error) {
       setActive(""); setMessage(error instanceof Error ? error.message : "Role activation failed.");
