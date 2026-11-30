@@ -196,3 +196,16 @@ button{font:inherit}
 .fuel-entry-panel .fuel-partial-choice input{width:20px;height:20px}
 .fuel-entry-panel .fuel-derived-preview{margin:0;padding:10px 12px;border-radius:10px;background:var(--surface-raised,#f1f4f6);font-size:.94rem}
 .fuel-entry-panel .fuel-odometer-warning{margin:0;padding:10px 12px;border-radius:10px;border:1px solid #c88b31;background:#fff7e8;color:#68420c;font-size:.88rem}
+
+/* Driver form actions follow the same full-width, reachable action convention as Admin forms. */
+.work-driver-card .driver-form-list .pending-row>button,
+.fuel-entry-panel form>.primary-action{
+  width:100%;min-height:var(--st-action-height,52px);border-radius:var(--st-radius-md,14px);
+}
+.fuel-entry-panel form>.primary-action{
+  position:sticky;bottom:0;z-index:2;box-shadow:0 8px 22px rgba(23,49,65,.1);
+}
+.work-driver-card .primary-action,.work-driver-card .secondary-action{
+  min-height:var(--st-action-height,52px);border-radius:var(--st-radius-md,14px);
+}
+.work-driver-card .primary-action{background:var(--st-brand,#176b59)}
