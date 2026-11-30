@@ -233,7 +233,7 @@ export class MaintenanceService {
     if (!eligible.length) throw new Error("maintenance_rate_not_effective");
     return eligible[eligible.length - 1];
   }
-  async accrueDailyBusinessKilometres(input: { vehicleId: string; operationalDate: string; source: FeatureRecordSource }): Promise<RecordEnvelope<MaintenanceDailyAccrualV1>> {
+  async accrueDailyBusinessKilometres(input: { vehicleId: string; operationalDate: string; source: FeatureRecordSource; createdBy?: { personId: string; role: "driver" | "admin" } }): Promise<RecordEnvelope<MaintenanceDailyAccrualV1>> {
     // The next shift may already hold the driver lock; accrual is vehicle-scoped.
     const operatingVehicle = await this.operatingConfiguration?.getVehicleForReadOnly?.();
     const operating = operatingVehicle ? undefined : await this.operatingConfiguration?.get();
@@ -299,7 +299,7 @@ export class MaintenanceService {
     try {
       if (operatingVehicle) await this.operatingConfiguration?.assertVehicleCurrentForReadOnly?.(operatingVehicle);
       else if (operating) await this.operatingConfiguration?.assertCurrent(operating);
-      return await this.records.create({ id, data, source: input.source, businessDate: input.operationalDate }) as RecordEnvelope<MaintenanceDailyAccrualV1>;
+      return await this.records.create({ id, data, source: input.source, businessDate: input.operationalDate, createdBy: input.createdBy }) as RecordEnvelope<MaintenanceDailyAccrualV1>;
     } catch (error) {
       const raced = await this.records.get(id);
       if (matchesSourceSnapshot(raced)) return raced as RecordEnvelope<MaintenanceDailyAccrualV1>;
