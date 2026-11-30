@@ -98,7 +98,7 @@ export function TripFinancialCorrectionSection() {
           <textarea maxLength={1000} required value={reason} onChange={event => setReason(event.target.value)} />
         </label>
       </div>
-      <button className="admin-primary" type="button" disabled={busy || !selected || !after.trim() || !reason.trim()} onClick={() => void submit()}>{busy ? "Recording…" : "Record correction"}</button>
+      <div className="form-action-footer"><button className="admin-primary" type="button" disabled={busy || !selected || !after.trim() || !reason.trim()} onClick={() => void submit()}>{busy ? "Recording…" : "Record correction"}</button></div>
     </>}
     {message && <p className="admin-message" role="status">{message}</p>}
   </section>;
