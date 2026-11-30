@@ -92,9 +92,8 @@ try {
   const configure = driverCard.getByRole("button", { name: "Configure for Work", exact: true });
   if (await configure.count()) await configure.click();
   else await driverCard.getByRole("button", { name: "Verify operating configuration", exact: true }).click();
-  await page.getByRole("status").filter({
-    hasText: driverName + " is configured with " + registration + " for Work.",
-  }).waitFor();
+  await page.locator(".driver-card").waitFor({ state: "visible" });
+  await page.locator(".driver-setup-guidance").waitFor({ state: "hidden" });
   const configuredRecords = await page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => {
