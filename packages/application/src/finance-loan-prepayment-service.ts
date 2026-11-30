@@ -36,14 +36,14 @@ export type FinanceLoanPrepaymentRevisionBuilder = (input: {
 export type FinanceLoanPrepaymentStateValidator = (value: unknown, loan: FinanceLoanRecordV1, loanId: string) => void;
 type Snapshot = { loan: RecordEnvelope<FinanceLoanRecordV1>; ledger?: RecordEnvelope<FinancePaymentLedgerV1>;
   state?: RecordEnvelope<FinanceLoanPrepaymentStateV1>;
-  operating?: Awaited<ReturnType<OperatingConfigurationServiceV1["get"]>> };
+  operating?: Awaited<ReturnType<OperatingConfigurationServiceV1["getForReadOnly"]>> };
 export type FinanceLoanPrepaymentPreviewV1 = Readonly<{
   loanId: string; commandId: string; businessDate: string; source: string; mode: FinanceLoanPrepaymentModeV1;
   amountPaise: number; principalBeforePaise: number; principalAfterPaise: number;
   currentScheduleVersion: number; nextScheduleVersion: number; remainingInstallmentCount: number;
   regularEmiPaise: number; finalDueDate: string; interestSavedPaise: number;
   loanRevision: number; paymentLedgerRevision: number | null; prepaymentStateRevision: number | null;
-  operatingConfiguration?: Awaited<ReturnType<OperatingConfigurationServiceV1["get"]>>;
+  operatingConfiguration?: Awaited<ReturnType<OperatingConfigurationServiceV1["getForReadOnly"]>>;
   revision: FinanceLoanPrepaymentRevisionV1;
 }>;
 function validDate(value: string): boolean {
@@ -85,12 +85,14 @@ export class FinanceLoanPrepaymentService {
     private readonly buildRevision: FinanceLoanPrepaymentRevisionBuilder,
     private readonly now: () => string = () => new Date().toISOString(),
     private readonly currentAuthor?: () => Promise<RecordAuthorV1>,
-    private readonly operatingConfiguration?: Pick<OperatingConfigurationServiceV1, "get" | "assertCurrent">) {}
+    private readonly operatingConfiguration?: Pick<OperatingConfigurationServiceV1, "get" | "assertCurrent"> & Partial<Pick<OperatingConfigurationServiceV1, "getForReadOnly" | "assertCurrentForReadOnly">>) {}
 
   private async load(loanId: string): Promise<Snapshot> {
-    const loan = await this.loans.get(loanId);
+    const loan = await (this.loans.getForReadOnly ? this.loans.getForReadOnly(loanId) : this.loans.get(loanId));
     if (!loan) throw new Error("finance_loan_not_found");
-    const operating = await this.operatingConfiguration?.get();
+    const operating = this.operatingConfiguration?.getForReadOnly
+      ? await this.operatingConfiguration.getForReadOnly()
+      : await this.operatingConfiguration?.get();
     if (operating && operating.vehicleId !== loan.data.details.vehicleId) throw new Error("finance_loan_prepayment_operating_vehicle_mismatch");
     const [rawLedger, rawState] = await Promise.all([
       this.repository.get<unknown>(paymentRecordId(loanId)),
@@ -297,7 +299,13 @@ export class FinanceLoanPrepaymentService {
         updatedAt: createdAt, businessDate: requested.businessDate, source: input.source,
         revision: (snapshot.ledger?.revision ?? 0) + 1, data: ledgerData,
       };
-      if (snapshot.operating) await this.operatingConfiguration?.assertCurrent(snapshot.operating);
+      if (snapshot.operating) {
+        if (this.operatingConfiguration?.assertCurrentForReadOnly) {
+          await this.operatingConfiguration.assertCurrentForReadOnly(snapshot.operating);
+        } else {
+          await this.operatingConfiguration?.assertCurrent(snapshot.operating);
+        }
+      }
       if (await this.repository.compareAndSetMany([
         { id: snapshot.loan.id, expectedRevision: snapshot.loan.revision, next: loanNext },
         { id: ledgerId, expectedRevision: snapshot.ledger?.revision ?? null, next: ledgerNext },
