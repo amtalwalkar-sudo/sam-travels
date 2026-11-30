@@ -151,7 +151,7 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
   await page.getByRole("button", { name: "Start shift", exact: true }).click();
   await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
 
-  await completeWorkSwipe(page, "Going to pickup");
+  await page.getByRole("button", { name: "Confirm Going to pickup", exact: true }).click();
   await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
   await completeWorkSwipe(page, "Start trip");
   await page.getByRole("heading", { name: "Trip Active", exact: true }).waitFor({ state: "visible" });

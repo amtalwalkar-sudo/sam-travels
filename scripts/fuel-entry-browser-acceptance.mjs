@@ -346,6 +346,7 @@ try {
   }
   await context.setOffline(false);
   console.log("Fuel Entry acceptance passed: real Admin-created Vehicle, partial draft visibly resumed after reload, three purchases including a completed full-tank interval, offline submission committed once, derived quantity preview verified, Fuel submission requested no GPS, and next-day Work distance was confirmed through GPS-backed shift events.");
+  await page.getByRole("button", { name: "Close fuel entry", exact: true }).click();
   await assertBrowserFuelPerformanceAndBackupJourney(page, purchases);
 } finally {
   await browser?.close();
