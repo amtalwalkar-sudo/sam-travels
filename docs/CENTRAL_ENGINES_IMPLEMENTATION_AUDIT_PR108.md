@@ -541,3 +541,12 @@ Exact existing test bodies now mapped to the remaining backup contract:
 
 - The current code, contract and regression changes are committed on the restored PR #108 branch. Architecture, Web, Android instrumentation, Android-produced backup restore and Integrated regression must all pass on the same final head before any finding is marked Complete.
 - At this audit update, the exact final run has not yet completed. CE-001 through CE-006 remain Incomplete for acceptance purposes until the required final-head evidence is recorded. PR #108 remains draft and unmerged.
+
+
+### CI failure triage and bounded corrections — 30 November 2026
+
+- Exact failing PR run inspected: workflow run `46335720728`, on the PR merge ref containing head `8848d0193235e6e4500e460caae3a596b6f2d878`. Web passed (complete regression suite, build and rendered-PWA acceptance). Architecture and Android failed; Integrated regression failed only because required upstream gates failed. Production geocoder and cross-platform restore were skipped as designed after the Android artifact was not produced.
+- Architecture failure was the repository's strict source-size guard, not a behavioural test: `packages/application/src/maintenance-service.ts` was 404/400 lines and `tests/maintenance-service.test.ts` was 419/400 lines. The bounded correction removed excess blank-only lines without changing executable statements or weakening the guard. Current source counts: 399 and 395 lines respectively.
+- Android build failure was a Kotlin test compilation error: `DriverWorkflowCapacitorBridgeTest.kt` used `assertFalse` at the Room outbox assertion but did not import `org.junit.Assert.assertFalse`. Added the missing import only; current file is 396 lines, below the same 400-line guard.
+- Corrections committed on the existing PR branch: `c7f2a9a` (Maintenance service size), `a05731e` (Maintenance test size), `923bb51` (Android assertion import). No production calculation, persistence, schema, or runtime behaviour was changed by these CI fixes.
+- The new head requires a fresh complete CI run. These corrections are not marked verified until Architecture, Android instrumentation, cross-platform backup restore and Integrated regression pass on that exact head. PR #108 remains draft and unmerged.
