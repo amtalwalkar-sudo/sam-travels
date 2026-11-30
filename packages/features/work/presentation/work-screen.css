@@ -18,7 +18,7 @@
 .work-driver-card .driver-odometer-summary small{font-size:9px;font-weight:800;letter-spacing:.08em;color:#72838b}
 .work-driver-card .driver-odometer-summary strong{color:#183847;font-size:20px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .work-driver-card .driver-selection{display:grid;gap:7px;width:100%;margin:12px 0;color:#435964;font-size:12px;font-weight:700}
-.work-driver-card .driver-selection input,.work-driver-card .driver-selection select,.work-driver-card .pending-row input,.work-driver-card .pending-row select{width:100%;min-width:0;min-height:52px;padding:12px 14px;border:1px solid #d5e0e5;border-radius:13px;background:#fbfcfd;color:#18313d;font:inherit;font-size:16px}
+.work-driver-card .driver-selection input,.work-driver-card .driver-selection select,.work-driver-card .pending-row input,.work-driver-card .pending-row select{width:100%;min-width:0;min-height:52px;padding:12px 14px;border:1px solid var(--st-border-strong);border-radius:var(--st-radius-md);background:var(--st-surface-soft);color:#18313d;font:inherit;font-size:16px}
 .work-driver-card input:focus-visible,.work-driver-card select:focus-visible,.work-driver-card button:focus-visible{outline:3px solid #72aeb8;outline-offset:2px}
 .work-driver-card .driver-actions-stateful{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:14px}
 .work-driver-card .primary-action,.work-driver-card .secondary-action,.work-driver-card .cancel-trip-action{width:100%;min-height:56px;border-radius:14px;font-size:15px;font-weight:800}
