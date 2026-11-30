@@ -192,6 +192,10 @@ class DriverWorkflowCapacitorBridgeTest {
                 "Room-backed Work workspace should initialize before the integration events",
                 awaitJavascript(launchedActivity, "document.querySelector('.driver-card') !== null", 30_000),
             )
+            assertTrue(
+                "The Room replay integration must run on the Android Capacitor platform",
+                awaitJavascript(launchedActivity, "window.Capacitor?.isNativePlatform?.() === true", 5_000),
+            )
 
             fun command(eventId: String, eventType: String, priorState: String, revision: Int,
                 odometer: JSONObject? = null, rotation: JSONObject? = null): JSONObject {
