@@ -62,7 +62,7 @@ class AdminEntryPathAuditCapacitorAcceptanceTest : DriverOverlayServicePresentat
    support.eval(activity, "document.getElementById('admin-section-trigger-business-setup')?.click()")
    support.set(activity, "Business start date", "2026-11-15")
    support.click(activity, "Set business start date")
-   assertTrue("Start date saved",
+   assertTrue("Start date stored",
        support.await(activity, "document.body.innerText.includes('Business start date saved.')", 15000))
    DriverSetupWebViewRoomAcceptance().verifyFreshSetupRoute(activity, support)
    support.eval(activity, "document.getElementById('admin-section-trigger-vehicle')?.click()")
@@ -86,6 +86,7 @@ class AdminEntryPathAuditCapacitorAcceptanceTest : DriverOverlayServicePresentat
    vehicleRecordId = "feature:vehicle:" + registration
    assertNotNull("Vehicle in Room", db.records().get(vehicleRecordId!!))
    support.eval(activity, "document.getElementById('admin-section-trigger-driver')?.click()")
+   DriverSetupWebViewRoomAcceptance().assertVehicleReadinessRefresh(activity, support)
    support.click(activity, "Add driver")
    support.set(activity, "Driver name", marker + " Driver")
    support.set(activity, "Driving licence number", "LIC-" + marker)
@@ -96,19 +97,19 @@ class AdminEntryPathAuditCapacitorAcceptanceTest : DriverOverlayServicePresentat
        row.id.startsWith("feature:driver-records:driver:") &&
            JSONObject(row.json).getJSONObject("data").optString("name") == marker + " Driver"
    }
-   assertEquals("One Driver profile", 1, driverRows.size)
+   assertEquals("Driver row", 1, driverRows.size)
    val driverRecord = driverRows.single()
    val driverData = JSONObject(driverRecord.json).getJSONObject("data")
    DriverSetupWebViewRoomAcceptance().activateDriverIdentity(activity, support, marker)
    support.click(activity, "Configure for Work")
-   assertTrue("Configuration automatically returns to Drive", support.await(activity,
+   assertTrue("Returns to Drive", support.await(activity,
        "!!document.querySelector('.driver-card')&&!document.querySelector('.admin-replacement-shell')", 15000))
    val selectedDriver = db.records().get("work:selected-driver")
    assertNotNull("D",selectedDriver)
-   assertEquals("Selected Driver identity is the saved Driver",
+   assertEquals("Selected driver ID matches",
        driverData.getString("driverId"), JSONObject(selectedDriver!!.json).getJSONObject("data").getString("driverId"))
    assignmentRecordId = "feature:driver-records:assignment:" + driverData.getString("driverId")
-   assertNotNull("Driver–Vehicle assignment persisted", db.records().get(assignmentRecordId!!))
+   assertNotNull("Assignment in Room", db.records().get(assignmentRecordId!!))
    DriverSetupWebViewRoomAcceptance().configureStartAndVerifyOverlay(
        activity, support, db, setupGps, marker, driverData, vehicleRecordId!!,
    )
