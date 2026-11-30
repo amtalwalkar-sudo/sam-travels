@@ -86,7 +86,19 @@
 | Maintenance corrections | Correction expanders, corrected values, reason, append action | Append attributable correction and verify projected history | Maintenance correction components/tests | Not verified |
 | Trip financial corrections | Record selector, field selector, corrected value, reason, Record correction | Append through correction service with expected revisions; preserve original event and financial record | `TripFinancialCorrectionSection.tsx`; trip correction tests | Not verified |
 
-## 6. Cross-surface and global failure paths
+## 6. Native Android overlay controls
+
+| Overlay component | Control inventory | Expected behaviour to verify | Existing evidence reference | Status |
+|---|---|---|---|---|
+| Overlay lifecycle | Show/restore panel, minimize panel, bubble tap to restore, bubble drag/dock | Preserve native permission and service lifecycle; restore the same authoritative state; do not create a second workflow | `DriverOverlayService.kt`; `DriverOverlayPresentation.kt`; overlay lifecycle tests | Not verified |
+| Overlay trip action | State-aware SeekBar swipe and explicit Confirm {action} button | Use the shared JSON action mapping; same 95% completion and intent threshold; both paths invoke the same guarded transition; reset and disable during pending/recovery | `DriverOverlayPresentation.kt`; `DriverSwipePresentationContract.kt`; overlay tests | Not verified |
+| Overlay trip cancellation | Cancel ride button | Visible only for going-to-pickup; dispatch cancel_ride once; disable while pending/financial obligation blocks | `DriverOverlayPresentation.kt`; overlay workflow tests | Not verified |
+| Overlay cancellation fee | Fee input and Save fee action | Accept explicit zero; save through Room-owned form path once; preserve pending and retry semantics | `DriverCancellationFeePanel.kt`; Android form acceptance | Not verified |
+| Overlay trip financials | Fare, Toll, Parking and payer controls; Submit action | Preserve required Fare and optional values/payers; save through the authoritative shared workflow and reconcile to PWA | `DriverTripFinancialPanel.kt`; Android workflow parity tests | Not verified |
+| Overlay recovery | Retry pending action | Retry only eligible pending GPS action; preserve original event identity and idempotency | `DriverOverlayPresentation.kt`; `DriverOverlayService.kt`; recovery tests | Not verified |
+| Overlay feedback | Pending, error, success and accessibility announcements; haptic confirmation where supported | Announce truthful operation state; haptics are supplemental; do not imply success before durable commit | Overlay presentation and recovery tests | Not verified |
+
+## 7. Cross-surface and global failure paths
 
 | Area | Required verification | Status |
 |---|---|---|
@@ -100,7 +112,7 @@
 | Accessibility | Label association, logical focus, visible focus, keyboard use, screen-reader state announcements, text scaling, contrast and reduced motion | Not verified |
 | Backup/restore | Snapshot, interruption, restore, checkpoint validation and post-restore UI readback | Not verified |
 
-## 7. Evidence policy
+## 8. Evidence policy
 
 For each row, record:
 - Exact PR head SHA.

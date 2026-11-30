@@ -62,4 +62,8 @@ describe("application shell accessibility and responsive contract", () => {
     expect(fuelForm).toContain('className="form-action-footer"');
     expect(driverForms).toContain('className="form-action-footer"');
   });
+  it("does not clip sticky Admin form footers inside expandable sections", async () => {
+    const css = await readFile("apps/web/src/ui/AdminWorkspaceShell.css", "utf8");
+    expect(css).toContain(".admin-replacement-section{min-width:0;overflow:visible");
+  });
 });

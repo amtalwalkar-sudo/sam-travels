@@ -220,6 +220,72 @@ try {
   assert.equal(await page.evaluate(() => Number(localStorage.getItem("__workflow_geo_calls") || "0")), 7,
     "each Work transition must acquire fresh event-scoped GPS evidence");
 
+
+  // Exercise shell settings/navigation and the complete Timeline navigation/detail surface
+  // using the seven real Work events created above.
+  const primaryNavigation = page.getByRole("navigation", { name: "Primary navigation" });
+  const settingsButton = page.getByRole("button", { name: "Settings", exact: true });
+  await settingsButton.click();
+  assert.equal(await settingsButton.getAttribute("aria-expanded"), "true");
+  await page.getByRole("button", { name: "Close settings", exact: true }).click();
+  assert.equal(await settingsButton.getAttribute("aria-expanded"), "false");
+
+  await primaryNavigation.getByRole("button", { name: "Timeline", exact: true }).click();
+  await page.getByRole("heading", { name: "Timeline", exact: true }).waitFor({ state: "visible" });
+  const periodView = page.getByRole("group", { name: "Period view" });
+  const timelineDate = page.getByLabel("Choose date");
+  await periodView.getByRole("button", { name: "Week", exact: true }).click();
+  await page.locator(".timeline-week-grid").waitFor({ state: "visible" });
+  assert.equal(await page.locator(".timeline-week-day").count(), 7, "week view must render all seven day controls");
+  const originalWeekDate = await timelineDate.inputValue();
+  await page.getByRole("button", { name: "Next week", exact: true }).click();
+  assert.notEqual(await timelineDate.inputValue(), originalWeekDate, "Next week must move the selected period");
+  await page.getByRole("button", { name: "Previous week", exact: true }).click();
+  assert.equal(await timelineDate.inputValue(), originalWeekDate, "Previous week must restore the prior period");
+  await page.locator(".timeline-week-day.selected").click();
+  await page.locator(".timeline-week-grid").waitFor({ state: "hidden" });
+  const todayDate = await timelineDate.inputValue();
+  const previousDate = new Date(todayDate + "T00:00:00Z");
+  previousDate.setUTCDate(previousDate.getUTCDate() - 1);
+  await timelineDate.fill(previousDate.toISOString().slice(0, 10));
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  assert.equal(await timelineDate.inputValue(), todayDate, "Today must restore the current selected date");
+  await page.getByRole("button", { name: "Previous day", exact: true }).click();
+  await page.getByRole("button", { name: "Next day", exact: true }).click();
+  assert.equal(await timelineDate.inputValue(), todayDate, "day navigation must move exactly one day");
+
+  await page.getByRole("button", { name: "Allow location names", exact: true }).click();
+  await page.getByRole("button", { name: "Turn off location names", exact: true }).waitFor({ state: "visible" });
+  await page.getByRole("button", { name: "Turn off location names", exact: true }).click();
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await page.waitForFunction(() => {
+    const button = document.querySelector(".timeline-refresh");
+    return button instanceof HTMLButtonElement && !button.disabled;
+  }, undefined, { timeout: 15000 });
+
+  const timelineEvents = page.locator(".timeline-event-card");
+  assert.ok(await timelineEvents.count() > 0, "completed Work journey must produce Timeline event cards");
+  await timelineEvents.first().click();
+  const eventDialog = page.getByRole("dialog");
+  await eventDialog.waitFor({ state: "visible" });
+  await page.keyboard.press("Escape");
+  await eventDialog.waitFor({ state: "hidden" });
+  const shiftDetails = page.getByRole("button", { name: /VIEW DETAILS/ }).first();
+  await shiftDetails.click();
+  const shiftDialog = page.getByRole("dialog");
+  await shiftDialog.waitFor({ state: "visible" });
+  await shiftDialog.getByRole("button", { name: "Back to activity", exact: true }).click();
+  await shiftDialog.waitFor({ state: "hidden" });
+
+  await primaryNavigation.getByRole("button", { name: "Performance", exact: true }).click();
+  await page.locator(".performance-dashboard").waitFor({ state: "visible" });
+  await primaryNavigation.getByRole("button", { name: "Admin", exact: true }).click();
+  await page.locator(".admin-replacement-shell").waitFor({ state: "visible" });
+  await primaryNavigation.getByRole("button", { name: "Drive", exact: true }).click();
+  await page.locator(".work-screen-shell").waitFor({ state: "visible" });
+  assert.equal(await settingsButton.getAttribute("aria-expanded"), "false",
+    "navigating between primary destinations must leave Settings closed");
+
   console.log("Rendered Work acceptance passed: full shift/trip/fare/cancellation journey, Admin fare correction, immutable Work/GPS events, actor provenance and seven independent GPS acquisitions verified.");
 } finally {
   await browser?.close();

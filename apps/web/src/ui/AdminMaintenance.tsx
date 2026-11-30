@@ -340,7 +340,7 @@ export function MaintenanceSection() {
           queueFieldUpdate("ratePaisePerKm", e.target.value.trim() ? Math.round(Number(e.target.value) * 100) : undefined);
         }} /></label>
         <div className="loan-form-actions">
-          <button className="admin-secondary" disabled={busy || !copy}>Save rate</button>
+          <button className="admin-primary" disabled={busy || !copy}>Save rate</button>
           <button className="admin-secondary" type="button" disabled={busy} onClick={() => void closeActiveForm()}>Close and keep draft</button>
         </div>
         {copy && <small className="admin-hint">Draft status · {copy.status.replaceAll("_", " ")} · revision {copy.revision}</small>}

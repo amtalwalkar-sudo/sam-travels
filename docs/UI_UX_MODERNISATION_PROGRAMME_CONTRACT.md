@@ -39,7 +39,7 @@ Apply the baseline to all existing destinations:
 
 ## 5. Work swipe bar and native overlay
 
-The Work screen and native Android overlay must use the existing versioned swipe interaction contract and authoritative driver workflow. Keep the same action meaning, label, valid-state availability, direction, completion threshold, progress/reset behaviour, one-action-per-gesture protection, pending/result semantics and accessibility alternative. Platform-specific rendering and touch handling are permitted. Preserve native overlay lifecycle, permission, minimize/restore, Room and bridge ownership.
+The Work screen and native Android overlay must use the existing versioned swipe interaction contract and authoritative driver workflow. Keep the same action meaning, label, valid-state availability, direction, completion threshold, progress/reset behaviour, one-action-per-gesture protection, pending/result semantics and an explicit accessible button alternative. Provide haptic confirmation where supported without making it the only feedback. Platform-specific rendering and touch handling are permitted. Preserve native overlay lifecycle, permission, minimize/restore, Room and bridge ownership.
 
 ## 6. Consistent form action placement
 

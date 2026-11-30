@@ -6,13 +6,16 @@
 .admin-replacement-local{flex:0 0 auto;border:1px solid #dce7e4;border-radius:999px;padding:6px 9px;color:#55756a;background:#f4f8f6;font-size:9px;font-weight:750;letter-spacing:.04em}
 .admin-replacement-identity{margin:0 0 16px;min-width:0}
 .admin-replacement-sections{display:grid;gap:8px}
-.admin-replacement-section{min-width:0;overflow:hidden;border:1px solid var(--st-border);border-radius:var(--st-radius-md);background:var(--st-surface)}
+.admin-replacement-section{min-width:0;overflow:visible;border:1px solid var(--st-border);border-radius:var(--st-radius-md);background:var(--st-surface)}
 .admin-replacement-section.is-expanded{border-color:var(--st-border-strong);box-shadow:var(--st-shadow-card)}
 .admin-replacement-section-heading{margin:0}
-.admin-replacement-section-trigger{width:100%;min-height:54px;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 15px;border:0;background:var(--st-surface);color:#294454;text-align:left;font:inherit;font-size:13px;font-weight:750;cursor:pointer}
+.admin-replacement-section-trigger{width:100%;min-height:54px;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 15px;border:0;background:var(--st-surface);color:#294454;text-align:left;font:inherit;font-size:13px;font-weight:750;cursor:pointer;border-radius:12px}
 .admin-replacement-section.is-expanded .admin-replacement-section-trigger{background:var(--st-surface-soft);color:var(--st-ink)}
 .admin-replacement-chevron{display:grid;place-items:center;width:25px;height:25px;border:1px solid var(--st-border);border-radius:50%;color:#718793;font-size:17px;font-weight:400;line-height:1}
 .admin-replacement-section-trigger:focus-visible{outline:3px solid #7ca9bd;outline-offset:-3px}
 .admin-replacement-section-content{min-width:0;padding:14px;border-top:1px solid #e9eff1}
 @media(min-width:720px){.admin-replacement-shell{padding-top:24px}.admin-replacement-header{margin-bottom:22px}.admin-replacement-section-content{padding:18px}}
 @media(prefers-reduced-motion:no-preference){.admin-replacement-section{transition:border-color .15s ease,box-shadow .15s ease}}
+
+.admin-replacement-section.is-expanded .admin-replacement-section-trigger{border-radius:12px 12px 0 0}
+.admin-replacement-section-content{border-radius:0 0 12px 12px}

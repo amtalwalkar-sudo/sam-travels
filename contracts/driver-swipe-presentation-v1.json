@@ -22,6 +22,7 @@
     "labelTemplate": "Swipe to {label}",
     "valueTemplate": "{label}, {progress}%",
     "keyboardCompletion": true,
+    "buttonAlternativeLabelTemplate": "Confirm {label}",
     "announcePendingAndResult": true
   },
   "actions": {

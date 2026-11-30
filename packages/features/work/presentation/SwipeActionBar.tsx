@@ -24,19 +24,19 @@ export function SwipeActionBar({ label, disabled = false, onConfirm }: SwipeActi
     firedRef.current = false;
     updateProgress(0);
   };
-  const complete = () => {
+  const confirmAction = () => {
     if (disabled || firedRef.current) {
-      reset();
+      updateProgress(0);
       return;
     }
-    if (progressRef.current >= swipePresentation.gesture.completionPercent) {
-      firedRef.current = true;
-      updateProgress(0);
-      if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") navigator.vibrate(18);
-      onConfirm();
-    } else {
-      reset();
-    }
+    firedRef.current = true;
+    updateProgress(0);
+    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") navigator.vibrate(18);
+    onConfirm();
+  };
+  const complete = () => {
+    if (progressRef.current >= swipePresentation.gesture.completionPercent) confirmAction();
+    else reset();
   };
 
   useEffect(() => { reset(); }, [label, disabled]);
@@ -75,6 +75,11 @@ export function SwipeActionBar({ label, disabled = false, onConfirm }: SwipeActi
         onBlur={reset}
       />
       <span className="swipe-action-hint">Drag the handle fully to the right</span>
+      <button type="button" className="swipe-action-alternative" disabled={disabled}
+        aria-label={swipePresentation.accessibility.buttonAlternativeLabelTemplate.replace("{label}", label)}
+        onClick={confirmAction}>
+        {swipePresentation.accessibility.buttonAlternativeLabelTemplate.replace("{label}", label)}
+      </button>
     </div>
   );
 }

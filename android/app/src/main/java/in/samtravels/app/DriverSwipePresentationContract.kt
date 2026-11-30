@@ -9,11 +9,13 @@ internal class DriverSwipePresentationContract private constructor(
     private val secondaryActions: Map<String, Action>,
     val completionPercent: Int,
     val minimumIntentTravelDp: Int,
+    private val buttonAlternativeLabelTemplate: String,
 ) {
     data class Action(val label: String, val eventType: String)
 
     fun action(state: String): Action? = actions[state]
     fun secondaryAction(state: String): Action? = secondaryActions[state]
+    fun buttonAlternativeLabel(label: String): String = buttonAlternativeLabelTemplate.replace("{label}", label)
 
     companion object {
         private const val ASSET = "driver-swipe-presentation-v1.json"
@@ -37,13 +39,16 @@ internal class DriverSwipePresentationContract private constructor(
             val completion = gesture.getInt("completionPercent")
             val travel = gesture.getJSONObject("minimumIntentTravel").getInt("nativeDp")
             require(completion in 1..100 && travel > 0)
+            val accessibility = json.getJSONObject("accessibility")
+            val buttonAlternativeLabelTemplate = accessibility.getString("buttonAlternativeLabelTemplate").trim()
+            require(buttonAlternativeLabelTemplate.contains("{label}"))
             val actions = readActions(json.getJSONObject("actions"))
             val secondary = readActions(json.getJSONObject("secondaryActions"))
             require(actions.keys == setOf("shift_active", "going_to_pickup", "trip_active"))
             require(actions.values.map { it.eventType }.toSet() == setOf("trip_create", "start_ride", "end_ride"))
             require(secondary.keys == setOf("going_to_pickup"))
             require(secondary.getValue("going_to_pickup").eventType == "cancel_ride")
-            return DriverSwipePresentationContract(actions, secondary, completion, travel)
+            return DriverSwipePresentationContract(actions, secondary, completion, travel, buttonAlternativeLabelTemplate)
         }
 
         private fun readActions(source: JSONObject): Map<String, Action> {

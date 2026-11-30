@@ -16,6 +16,7 @@ class DriverSwipePresentationContractTest {
 
         assertEquals(95, contract.completionPercent)
         assertEquals(24, contract.minimumIntentTravelDp)
+        assertEquals("Confirm Start trip", contract.buttonAlternativeLabel("Start trip"))
         assertEquals("Going to pickup", contract.action("shift_active")?.label)
         assertEquals("trip_create", contract.action("shift_active")?.eventType)
         assertEquals("Start trip", contract.action("going_to_pickup")?.label)

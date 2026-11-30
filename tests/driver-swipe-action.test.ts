@@ -1,4 +1,7 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { SwipeActionBar } from "../packages/features/work/presentation/SwipeActionBar";
 import { driverSwipePresentationContract, getDriverSwipeAction } from "../packages/features/work";
 
 describe("state-aware trip swipe action", () => {
@@ -36,6 +39,7 @@ describe("versioned cross-surface swipe presentation contract", () => {
     expect(driverSwipePresentationContract.contractId).toBe("sam-travels.driver-swipe-presentation");
     expect(driverSwipePresentationContract.version).toBe(1);
     expect(driverSwipePresentationContract.gesture.completionPercent).toBe(95);
+    expect(driverSwipePresentationContract.accessibility.buttonAlternativeLabelTemplate).toBe("Confirm {label}");
     expect(driverSwipePresentationContract.gesture.minimumIntentTravel.nativeDp).toBe(24);
     expect(driverSwipePresentationContract.gesture.minimumIntentTravel.webCssPx).toBe(24);
     expect(driverSwipePresentationContract.actions).toEqual({
@@ -60,5 +64,13 @@ describe("shared driver presentation contract", () => {
     expect(presentation.default.principles.sharedVisualLanguage).toBe(true);
     expect(presentation.default.principles.identicalLayoutsRequired).toBe(false);
     expect(presentation.default.principles.overlayUsesCompactLayout).toBe(true);
+  });
+});
+
+describe("accessible swipe alternative", () => {
+  it("renders a labelled button that confirms the same state-aware action", () => {
+    const markup = renderToStaticMarkup(createElement(SwipeActionBar, { label: "End trip", onConfirm: () => undefined }));
+    expect(markup).toContain('aria-label="Confirm End trip"');
+    expect(markup).toContain(">Confirm End trip</button>");
   });
 });
