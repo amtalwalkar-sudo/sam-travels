@@ -20,7 +20,10 @@ export function PersonIdentityPanel({ adapter }: { adapter: AdminIdentityPresent
   }, [adapter]);
 
   useEffect(() => {
-    void refresh().catch(error => setMessage(error instanceof Error ? error.message : "Identity records unavailable."));
+    const reload = () => { void refresh().catch(error => setMessage(error instanceof Error ? error.message : "Identity records unavailable.")); };
+    window.addEventListener("admin-driver-records-updated", reload);
+    reload();
+    return () => window.removeEventListener("admin-driver-records-updated", reload);
   }, [refresh]);
 
   async function enroll(event: FormEvent) {
