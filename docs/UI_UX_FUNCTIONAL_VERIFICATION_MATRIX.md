@@ -113,7 +113,17 @@
 | Accessibility | Label association, logical focus, visible focus, keyboard use, screen-reader state announcements, text scaling, contrast and reduced motion | Not verified |
 | Backup/restore | Snapshot, interruption, restore, checkpoint validation and post-restore UI readback | Not verified |
 
-## 8. Evidence policy
+## 8. Shell, feature composition and uncoupling verification
+
+| Boundary | Required end-to-end property | Evidence to execute on this PR head | Status |
+|---|---|---|---|
+| Navigation identity vs renderer | Product destination registration is separate from the generic, replaceable shell renderer; renderer contains no feature implementation imports | `primary-shell-definition.ts`; `ApplicationShell.tsx`; alternate-destination and shell-independence tests in `presentation-accessibility-responsive.test.tsx` | Not verified |
+| Application-to-feature screen wiring | Application composition selects the correct registered screen, supplies the exact context identity/version, and mounts through the shared host | `main.tsx` → `App.tsx` → `PrimaryScreenComposition.tsx` → `FeatureScreenHost.tsx`; `feature-screen-host.test.tsx`; rendered Work/Timeline/Performance/Admin browser journey | Not verified |
+| Feature ownership and imports | External consumers use public feature entry points; feature renderers own their presentation; no reverse dependency or cycle is introduced | `npm run check:architecture`; `npm run features:check`; feature presentation registration/context tests | Not verified |
+| Admin presentation boundary | Admin remains a non-persistent access/composition surface with an explicit typed screen context; capability records and services remain owned by their respective features; exactly six Admin sections remain | `packages/features/admin/runtime.ts`; `AdminWorkspace.tsx`; `feature-presentation.test.ts`; `admin-presentation-boundaries.test.ts`; rendered Admin browser acceptance | Not verified |
+| Work and native overlay | Both presentation surfaces use the same versioned action map and authoritative workflow transitions; Room/bridge ownership remains native | `driver-swipe-presentation-v1.json`; Android swipe/overlay/workflow parity instrumentation; Android emulator gate | Not verified |
+
+## 9. Evidence policy
 
 For each row, record:
 - Exact PR head SHA.
