@@ -351,6 +351,7 @@ class DriverWorkflowCapacitorBridgeTest {
             assertEquals(1L, JSONObject(receiptRow!!.json).getJSONObject("data").getLong("schemaVersion"))
         } finally {
             if (activity != null) instrumentation.runOnMainSync { activity!!.finish() }
+            runCatching { database.clearAllTables() }
             database.close()
         }
     }
