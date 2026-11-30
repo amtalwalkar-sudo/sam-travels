@@ -3,7 +3,17 @@ import type { RecordEnvelope } from "../packages/core/src/types";
 import type { DriverEvent } from "../packages/domain/src/driver-workflow";
 import { createApplicationRuntimeRegistry } from "../packages/application/src/runtime-registry";
 import { LOGBOOK_FEATURE_EXTENSION } from "../packages/features/logbook";
-import { WorkApplicationCoordinatorV1 } from "../packages/features/work";
+import { createDriverCommandV2, WorkApplicationCoordinatorV1 } from "../packages/features/work";
+import { browserDatabase } from "../packages/storage-browser/src/database";
+import { DexieDriverWorkflowRepository } from "../packages/storage-browser/src/driver-workflow";
+import { DexieRecordRepository } from "../packages/storage-browser/src";
+import { WorkDriverSelectionService } from "../packages/application/src/work-driver-selection-service";
+import { MaintenanceService } from "../packages/application/src/maintenance-service";
+import {
+  assertMaintenanceRecordV1,
+  calculateMaintenanceVisitTotal,
+  maintenanceBusinessDateFromInstant,
+} from "../packages/features/maintenance";
 
 const at = "2026-11-10T04:05:00.000Z";
 const event: DriverEvent = {
@@ -62,6 +72,170 @@ const dailyDistance: RecordEnvelope<unknown> = {
 };
 
 describe("production Work shift-rotation integration", () => {
+
+
+  it("replays the real Dexie outbox through Maintenance and Log Book once after an acknowledgement loss", async () => {
+    await browserDatabase.delete();
+    await browserDatabase.open();
+    const vehicleId = "feature:vehicle:MH01AB1234";
+    const driverId = "dexie-coordinator-driver";
+    const assignmentId = "dexie-coordinator-assignment";
+    const shiftId = "dexie-coordinator-shift";
+    const rotationEventId = "dexie-coordinator-shift-rotate";
+    const startedAt = "2026-11-08T20:00:00.000Z";
+    const boundaryAt = "2026-11-08T22:30:00.000Z";
+    const sourceCreatedAt = "2026-11-08T19:00:00.000Z";
+    const operationalDate = "2026-11-08";
+    const encodedVehicleId = encodeURIComponent(vehicleId);
+
+    try {
+      await browserDatabase.records.bulkPut([
+        {
+          id: `feature:driver-records:driver:${driverId}`, schemaVersion: 1,
+          createdAt: sourceCreatedAt, updatedAt: sourceCreatedAt, source: "web", revision: 1,
+          data: { schemaVersion: 1, driverId, name: "Coordinator Driver", lifecycleState: "active" },
+        },
+        {
+          id: `feature:driver-records:assignment:${driverId}`, schemaVersion: 1,
+          createdAt: sourceCreatedAt, updatedAt: sourceCreatedAt, source: "web", revision: 1,
+          data: { schemaVersion: 1, driverId, assignments: [{ assignmentId, vehicleId, assignedAt: sourceCreatedAt }] },
+        },
+        {
+          id: vehicleId, schemaVersion: 1, createdAt: sourceCreatedAt, updatedAt: sourceCreatedAt,
+          source: "web", revision: 1,
+          data: {
+            schemaVersion: 1, registrationNumber: "MH01AB1234", make: "Make", model: "Model",
+            vehicleType: "Sedan", fuelType: "Petrol", yearOfManufacture: 2024,
+            ownership: "Owned", lifecycleState: "active",
+          },
+        },
+      ]);
+      const records = new DexieRecordRepository();
+      const baseRepository = new DexieDriverWorkflowRepository();
+      await new WorkDriverSelectionService(records, baseRepository).selectDriver(driverId);
+      const selected = await records.get<Record<string, unknown>>("work:selected-driver");
+      expect(selected).toBeDefined();
+      await records.put({
+        ...selected!,
+        revision: selected!.revision + 1,
+        updatedAt: sourceCreatedAt,
+        data: { ...(selected!.data as Record<string, unknown>), lockedShiftId: shiftId },
+      });
+      await browserDatabase.driverState.put({
+        id: "driver-state",
+        value: {
+          schemaVersion: 1, revision: 0, state: "shift_active", shiftId, shiftStartedAt: startedAt,
+          shiftStartOdometerKm: 45_000, lastConfirmedOdometerKm: 45_000, shiftStartPersonalKm: 0,
+          shiftContext: {
+            schemaVersion: 1, driverId, assignmentId, vehicleId,
+            selectionRevision: selected!.revision + 1, driverRevision: 1, vehicleRevision: 1, assignmentRevision: 1,
+          },
+          shiftAuthor: { personId: "dexie-coordinator-person", role: "driver" },
+        },
+      });
+
+      let failFirstRotationAcknowledgement = true;
+      const repository = new Proxy(baseRepository, {
+        get(target, property) {
+          if (property === "markEventDelivered") {
+            return async (eventId: string) => {
+              if (eventId === rotationEventId && failFirstRotationAcknowledgement) {
+                failFirstRotationAcknowledgement = false;
+                throw new Error("simulated_process_interruption_before_outbox_ack");
+              }
+              return target.markEventDelivered(eventId);
+            };
+          }
+          const value = Reflect.get(target, property, target);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      }) as DexieDriverWorkflowRepository;
+
+      const vehicleDirectory = { getById: async (id: string) => records.get<{ lifecycleState: string }>(id) };
+      const maintenanceService = new MaintenanceService(
+        records, assertMaintenanceRecordV1, vehicleDirectory,
+        calculateMaintenanceVisitTotal, maintenanceBusinessDateFromInstant,
+      );
+      let maintenanceCalls = 0;
+      const maintenance = {
+        accrueDailyBusinessKilometres: async (input: { vehicleId: string; operationalDate: string; source: string }) => {
+          maintenanceCalls += 1;
+          return maintenanceService.accrueDailyBusinessKilometres(input);
+        },
+      };
+      const runtime = createApplicationRuntimeRegistry({ extensions: [LOGBOOK_FEATURE_EXTENSION] });
+      const coordinator = new WorkApplicationCoordinatorV1({ runtime, records, maintenance, source: "web" });
+
+      const at = (seconds: number) => new Date(Date.parse(boundaryAt) + seconds * 1_000).toISOString();
+      const gpsAt = (fixAt: string) => ({
+        latitude: 19.076, longitude: 72.8777, horizontalAccuracyM: 8, fixAt, provider: "dexie-coordinator-test",
+      });
+      const commit = async (
+        eventType: "trip_create" | "start_ride" | "end_ride" | "shift_rotate",
+        eventId: string,
+        transitionAt: string,
+        odometer?: { schemaVersion: 1; readingKm: number; businessKm?: number },
+        rotation?: { schemaVersion: 1; outgoingShiftId: string; outgoingShiftStartedAt: string; outgoingStartOdometerKm: number; boundaryAt: string },
+      ) => {
+        const snapshot = await baseRepository.getSnapshot();
+        const command = createDriverCommandV2(snapshot, eventType, "pwa", eventId, transitionAt, odometer, rotation);
+        await baseRepository.queueIntent({
+          command, status: "pending_location", createdAt: transitionAt, updatedAt: transitionAt,
+        });
+        await baseRepository.completeIntent(
+          eventId, gpsAt(transitionAt), new Date(Date.parse(transitionAt) + 1_000).toISOString(),
+        );
+      };
+
+      await commit("trip_create", "dexie-trip-create", at(60));
+      await commit("start_ride", "dexie-ride-start", at(90));
+      const active = await baseRepository.getSnapshot();
+      const blockedRotation = createDriverCommandV2(
+        active, "shift_rotate", "pwa", "dexie-rotation-blocked", at(120),
+        { schemaVersion: 1, readingKm: 45_100, businessKm: 100 },
+        { schemaVersion: 1, outgoingShiftId: shiftId, outgoingShiftStartedAt: startedAt,
+          outgoingStartOdometerKm: 45_000, boundaryAt },
+      );
+      await expect(baseRepository.queueIntent({
+        command: blockedRotation, status: "pending_location", createdAt: at(120), updatedAt: at(120),
+      })).rejects.toThrow("shift_rotation_during_active_trip");
+      expect(await baseRepository.getIntent("dexie-rotation-blocked")).toBeUndefined();
+
+      await commit("end_ride", "dexie-ride-end", at(150));
+      await commit(
+        "shift_rotate", rotationEventId, at(180),
+        { schemaVersion: 1, readingKm: 45_100, businessKm: 100 },
+        { schemaVersion: 1, outgoingShiftId: shiftId, outgoingShiftStartedAt: startedAt,
+          outgoingStartOdometerKm: 45_000, boundaryAt },
+      );
+
+      const service = coordinator.createWorkflow(repository, { capture: async () => gpsAt(at(181)) });
+      expect(await service.replayCommittedEvents()).toEqual({ delivered: 3, pending: 1 });
+      expect(maintenanceCalls).toBe(1);
+      const dailyId = `work:daily-business-km:${encodedVehicleId}:${operationalDate}`;
+      const accrualId = `feature:maintenance:daily-accrual:${encodedVehicleId}:${operationalDate}`;
+      const receiptId = `integration-receipt:logbook.work-driver-events.v1:${rotationEventId}`;
+      const firstAccrual = await records.get<Record<string, unknown>>(accrualId);
+      const firstReceipt = await records.get<Record<string, unknown>>(receiptId);
+      expect(firstAccrual?.data).toMatchObject({
+        kind: "daily_accrual", businessKm: 100, personalKm: 0,
+        ratePaisePerKm: 250, amountPaise: 25_000, dailyBusinessKmRecordId: dailyId,
+      });
+      expect(firstReceipt).toBeDefined();
+      expect((await browserDatabase.driverOutbox.get("driver-state:4"))?.delivered).toBe(false);
+
+      // Simulate the producer acknowledgement being lost after the durable consumer
+      // receipt and both consumer effects have committed.
+      expect(await service.replayCommittedEvents()).toEqual({ delivered: 1, pending: 0 });
+      expect(maintenanceCalls).toBe(1);
+      expect((await records.get<Record<string, unknown>>(accrualId))?.revision).toBe(firstAccrual?.revision);
+      expect((await records.get<Record<string, unknown>>(receiptId))?.revision).toBe(firstReceipt?.revision);
+      expect((await browserDatabase.driverOutbox.get("driver-state:4"))?.delivered).toBe(true);
+    } finally {
+      await browserDatabase.delete();
+    }
+  });
+
   it("accrues Maintenance once, dispatches Log Book, and recovers a lost outbox acknowledgement", async () => {
     const receipts = new Map<string, RecordEnvelope<unknown>>();
     const records = {
