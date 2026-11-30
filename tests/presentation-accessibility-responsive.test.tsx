@@ -2,7 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
-import { ApplicationShell, primaryShellDefinition } from "../apps/web/src/ui/ApplicationShell";
+import { ApplicationShell } from "../apps/web/src/ui/ApplicationShell";
+import { primaryShellDefinition } from "../apps/web/src/ui/primary-shell-definition";
 
 describe("application shell accessibility and responsive contract", () => {
   it("exposes named navigation, current destination, and an expandable settings control", () => {
