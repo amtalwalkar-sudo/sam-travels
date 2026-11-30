@@ -95,13 +95,11 @@ internal class DriverSetupWebViewRoomAcceptance : DriverOverlayServicePresentati
         instrumentation.runOnMainSync {
             if (Build.VERSION.SDK_INT >= 26) app.startForegroundService(overlayIntent) else app.startService(overlayIntent)
         }
-        assertTrue("Native overlay reads the same Room-backed active shift", waitUntil(15000) {
+        val roomRevision = DriverWorkflowStore.snapshot(db).optInt("revision")
+        assertTrue("Native overlay synchronizes the exact Room shift revision", waitUntil(15000) {
             findOverlayNode(overlayUi) {
-                it.text?.toString()?.startsWith("Sam Travels · Shift active · r") == true
+                it.text?.toString() == "Sam Travels · Shift active · r$roomRevision"
             } != null
-        })
-        assertNotNull("Native overlay displays the committed shift revision", findOverlayNode(overlayUi) {
-            it.text?.toString()?.startsWith("Sam Travels · Shift active · r") == true
         })
         instrumentation.runOnMainSync { app.stopService(overlayIntent) }
 
