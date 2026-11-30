@@ -70,8 +70,15 @@ class DeviceReadinessWebViewAcceptanceTest {
             assertTrue("Native resume observer must be registered before opening Settings",
                 evaluate(view, "document.querySelector('.device-readiness-trigger')?.dataset.nativeResumeReady === 'true'") == "true")
             val resumeEventsBeforeSettings = evaluate(view, "Number(document.querySelector('.device-readiness-trigger')?.dataset.nativeResumeEvents || 0)").toInt()
-            assertTrue("Location settings action must be rendered",
-                evaluate(view, "[...document.querySelectorAll('.device-readiness-item')].some(n => n.innerText.includes('Precise location access'))") == "true")
+            val locationItemDeadline = System.currentTimeMillis() + 10_000
+            var locationItemRendered = false
+            while (System.currentTimeMillis() < locationItemDeadline && !locationItemRendered) {
+                locationItemRendered = evaluate(view,
+                    "[...document.querySelectorAll('.device-readiness-item')].some(n => n.innerText.includes('Precise location access'))") == "true"
+                if (!locationItemRendered) Thread.sleep(100)
+            }
+            assertTrue("Location settings action must be rendered after readiness refresh",
+                locationItemRendered)
             evaluate(view, "[...document.querySelectorAll('.device-readiness-item')].find(n => n.innerText.includes('Precise location access'))?.click()")
             val settingsDeadline = System.currentTimeMillis() + 10_000
             while (System.currentTimeMillis() < settingsDeadline && activity.hasWindowFocus()) Thread.sleep(100)
