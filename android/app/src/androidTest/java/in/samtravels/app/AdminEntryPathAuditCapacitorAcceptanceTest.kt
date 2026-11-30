@@ -1,5 +1,9 @@
 package `in`.samtravels.app
 import android.content.Intent
+import android.location.Location
+import android.os.Build
+import android.os.SystemClock
+import android.accessibilityservice.AccessibilityServiceInfo
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -11,7 +15,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.UUID
 @RunWith(AndroidJUnit4::class)
-class AdminEntryPathAuditCapacitorAcceptanceTest {
+class AdminEntryPathAuditCapacitorAcceptanceTest : DriverOverlayServicePresentationTestSupport() {
 @Test fun calculationAndExpenseEntryPathsCommitThroughRoomBackedWebView() {
   val instrumentation = InstrumentationRegistry.getInstrumentation()
   val app = instrumentation.targetContext.applicationContext
@@ -30,6 +34,12 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
   var assignmentRecordId: String? = null
   val previousWorkSelection = db.records().get("work:selected-driver")
   val previousDriverState = db.records().get("driver-state")
+  db.records().remove("work:selected-driver")
+  val setupGps = OverlayFakeLocationSource()
+  DriverLocationSourceFactory.overrideForTests = setupGps
+  shell(instrumentation.uiAutomation, "pm grant ${app.packageName} android.permission.ACCESS_FINE_LOCATION")
+  shell(instrumentation.uiAutomation, "pm grant ${app.packageName} android.permission.ACCESS_COARSE_LOCATION")
+  shell(instrumentation.uiAutomation, "appops set ${app.packageName} SYSTEM_ALERT_WINDOW allow")
   AdminTestUiControlSupport.resetDriverStateToIdle(db, java.time.Instant.now().toString())
   var activity = instrumentation.startActivitySync(
       Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -72,7 +82,12 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
       support.click(activity, "Set business start date")
       assertTrue("Start date saved",
           support.await(activity, "document.body.innerText.includes('Business start date saved.')", 15000))
-      support.eval(activity, "(()=>{const b=document.getElementById('admin-section-trigger-driver');if(b&&b.getAttribute('aria-expanded')!=='true')b.click()})()")
+      support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Drive')n.click()})")
+      assertTrue("Fresh Drive state with no selected driver exposes the setup action", support.await(activity,
+          "!!document.querySelector('.driver-setup-guidance')&&[...document.querySelectorAll('.driver-setup-guidance button')].some(b=>b.textContent.includes('Configure driver and vehicle'))", 15000))
+      support.click(activity, "Configure driver and vehicle")
+      assertTrue("Setup action opens Admin with Driver expanded", support.await(activity,
+          "!!document.querySelector('.admin-replacement-shell')&&document.getElementById('admin-section-trigger-driver')?.getAttribute('aria-expanded')==='true'", 15000))
       support.click(activity, "Add driver")
       support.set(activity, "Driver name", marker + " Driver")
       support.set(activity, "Driving licence number", "LIC-" + marker)
@@ -89,6 +104,8 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
       support.click(activity, "Configure for Work")
       assertTrue("Work Driver selection saved", support.await(activity,
           "document.body.innerText.includes('$marker Driver is configured with $registration for Work.')", 15000))
+      assertTrue("Configuration automatically returns to Drive", support.await(activity,
+          "!!document.querySelector('.driver-card')&&!document.querySelector('.admin-replacement-shell')", 15000))
       val selectedDriver = db.records().get("work:selected-driver")
       assertNotNull("D",selectedDriver)
       assertEquals("Selected Driver identity is the saved Driver",
