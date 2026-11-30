@@ -25,7 +25,7 @@ try {
     { id: "vehicle", label: "Vehicle", marker: "Vehicle owns canonical registration identity and lifecycle" },
     { id: "driver", label: "Driver", marker: "Configure one active Driver with the single active Vehicle", extraMarker: "Correct submitted fare, toll and parking values" },
     { id: "compliance", label: "Compliance", marker: "Expiry warning is 15 calendar days" },
-    { id: "finance", label: "Finance", marker: "Platform Fees" },
+    { id: "finance", label: "Finance", marker: "Platform Fees", extraMarker: "Monthly Driver Target" },
     { id: "maintenance", label: "Maintenance", marker: "Record actual service visits and itemised costs" },
   ];
   for (const section of sections) {
