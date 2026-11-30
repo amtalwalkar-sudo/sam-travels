@@ -127,7 +127,12 @@ export class BusinessExpensesService {
     operation?: FeatureRecordOperationIdentityV1; now?: string;
   }): Promise<RecordEnvelope<BusinessExpenseEntryV1>> {
     const id = sourceId(ENTRY_PREFIX, input.uuid);
-    const operating = await this.operatingConfiguration?.get();
+    // Admin expense recording is independent of Work transitions. Resolve the
+    // configured pair through the read-only path so an active shift's selection
+    // lock cannot block a challan/expense entry.
+    const operating = await (this.operatingConfiguration?.getForReadOnly
+      ? this.operatingConfiguration.getForReadOnly()
+      : this.operatingConfiguration?.get());
     const driverId = input.data.driverId ?? (
       operating && input.data.effect === "charge" &&
       (input.data.sourceKind === "traffic_challan" || input.data.sourceKind === "miscellaneous")
@@ -225,8 +230,14 @@ export class BusinessExpensesService {
         throw new Error("business_expense_source_already_reversed");
       }
     }
-    if (operating) await this.operatingConfiguration?.assertCurrent(operating);
-return this.records.create({ id, data, source: input.source, businessDate: data.businessDate,
+    if (operating) {
+      if (this.operatingConfiguration?.assertCurrentForReadOnly) {
+        await this.operatingConfiguration.assertCurrentForReadOnly(operating);
+      } else {
+        await this.operatingConfiguration?.assertCurrent(operating);
+      }
+    }
+    return this.records.create({ id, data, source: input.source, businessDate: data.businessDate,
       operation: input.operation, now: input.now }) as
       Promise<RecordEnvelope<BusinessExpenseEntryV1>>;
   }
