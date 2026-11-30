@@ -36,7 +36,7 @@ internal object AdminTestUiControlSupport {
             return labels.some(n => {
                 const c = n.querySelector('select,input,textarea');
                 return c instanceof HTMLSelectElement
-                    ? [...c.options].some(o => o.value === '$text')
+                    ? [...c.options].some(o => o.value === '$text' || o.textContent.trim() === '$text')
                     : Boolean(c);
             });
         })()"""
@@ -54,7 +54,7 @@ internal object AdminTestUiControlSupport {
             labels = labels.filter(n => {
                 const c = n.querySelector('select,input,textarea');
                 return c instanceof HTMLSelectElement
-                    ? [...c.options].some(o => o.value === '$text')
+                    ? [...c.options].some(o => o.value === '$text' || o.textContent.trim() === '$text')
                     : Boolean(c);
             });
             const n = labels[$index];
