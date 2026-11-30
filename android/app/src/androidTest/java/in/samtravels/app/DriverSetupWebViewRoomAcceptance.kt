@@ -22,6 +22,8 @@ internal class DriverSetupWebViewRoomAcceptance : DriverOverlayServicePresentati
         support.click(activity, "Configure driver and vehicle")
         assertTrue("Setup action opens Admin with Driver expanded", support.await(activity,
             "!!document.querySelector('.admin-replacement-shell')&&document.getElementById('admin-section-trigger-driver')?.getAttribute('aria-expanded')==='true'", 15000))
+        assertTrue("Admin explains both missing operating records", support.await(activity,
+            "document.body.innerText.includes('0 active Driver record(s), 0 active Vehicle record(s)')&&document.body.innerText.includes('Open the Vehicle section')", 15000))
     }
 
     fun assertVehicleReadinessRefresh(activity: MainActivity, support: AdminFormsCapacitorAcceptanceTest) {
