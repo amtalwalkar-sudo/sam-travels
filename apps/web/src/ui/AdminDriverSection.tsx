@@ -91,7 +91,7 @@ export function DriverSection() {
         }
       }
       await services.formRuntime.save(DRIVER_FORM_V1, current);
-      closeForm(); setMessage(editing ? "Driver updated." : "Driver created."); await refresh(); window.dispatchEvent(new Event("admin-driver-records-updated"));
+      closeForm(); await refresh(); window.dispatchEvent(new Event("admin-driver-records-updated")); setMessage(editing ? "Driver updated." : "Driver created.");
     } catch (e) { setMessage(e instanceof Error ? e.message : "Driver could not be saved."); }
     finally { setBusy(false); }
   }
