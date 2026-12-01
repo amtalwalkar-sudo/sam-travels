@@ -221,9 +221,6 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
                 }.map { it.id }.sorted()
                 assertEquals("Web bootstrap must preserve the restored single active vehicle", listOf(vehicleId), activeAfterBootstrap)
             } finally { afterBootstrap.close() }
-            // Compliance's production overview is Admin-authorized. Establish
-            // the first Admin and activate its role through the same PIN-free
-            // identity UI used by the real application, not a test bypass.
             stage = "open Admin identity"
             evaluate(webView, """
                 document.querySelectorAll(".bottom-navigation-item").forEach(item => {
