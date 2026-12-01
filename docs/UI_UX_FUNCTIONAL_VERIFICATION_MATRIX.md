@@ -3,7 +3,14 @@
 **Baseline:** `main` at `94ef81ba646608918b94c67504eed896a95b1042`  
 **PR:** #110 — `feat/ui-ux-shell-functional-modernisation`  
 **Status vocabulary:** Passed / Failed / Blocked / Not verified / Out of scope  
-**Initial status:** All entries below are **Not verified on the modernisation PR head** until executed and evidenced. Existing source/tests are inventory references, not pass claims.
+**Initial status:** All entries below began as **Not verified**; source/tests are inventory references, not pass claims.
+
+## Latest executed evidence
+
+- Workflow: [Sam Travels CI run 46705336955](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/46705336955), tested commit `17e7b04de1bb221fd670e27a42fe901b2e6760c6` (not the later Room read-queue commits).
+- Architecture and web jobs: **Passed**.
+- Android job: **Failed**. `AdminEntryPathAuditCapacitorAcceptanceTest.calculationAndExpenseEntryPathsCommitThroughRoomBackedWebView` timed out waiting for the settlement preview to render `Settlement amount:`; the UI remained at `Calculating settlement balance…`. `AdminFormsCapacitorAcceptanceTest.replacementAdminFormsUseRoomBackedWebView` timed out while Work configuration remained at `Checking Work shift state…`.
+- These failures are release-blocking. The subsequent Room read/write executor separation is a candidate correction and remains **Not verified** until a new Android run completes.
 
 ## 1. Global shell and application controls
 
@@ -72,13 +79,13 @@
 | People and roles | Driver-to-vehicle selector/link | Invoke canonical assignment capability and display authoritative selection | `PersonIdentityPanel.tsx`; driver assignment tests | Not verified |
 | Business setup | Business start date and Save/Set date | Persist approved setting and display source/effective date; no duplicate writes | `AdminBusinessSetupSection.tsx`; Admin browser acceptance | Not verified |
 | Vehicle | Add vehicle, form fields, Create/Save vehicle, Cancel, Edit | Validate and persist through Vehicle owner; preserve identity/lifecycle policy | `AdminVehicleSection.tsx`; Admin browser acceptance | Not verified |
-| Driver | Add driver, fields, Save driver, Cancel, Edit, Configure for Work/Verify configuration | Persist driver records and assignment through owning services; show exact result | `AdminDriverSection.tsx`; Admin browser acceptance | Not verified |
+| Driver | Add driver, fields, Save driver, Cancel, Edit, Configure for Work/Verify configuration | Persist driver records and assignment through owning services; show exact result | `AdminDriverSection.tsx`; `AdminFormsCapacitorAcceptanceTest` | Failed — Work state check remained pending in run 46705336955; later Room queue fix not yet verified |
 | Compliance | Add compliance/renewal, validity/cost/document/renewal selectors, Save record, Cancel | Preserve validity and renewal rules; reject invalid dates; verify durable record | `AdminComplianceSection.tsx`; Compliance browser acceptance | Not verified |
 | Compliance corrections | Correct details/history toggle, field selector, corrected value, reason, Append correction | Append immutable correction with reason and expected revisions; preserve original | `ComplianceHistoricalCorrection.tsx`; correction tests | Not verified |
 | Compliance overlap/review | All review actions, selectors and confirmations | Verify source pair, review status and action eligibility; no silent resolution | Compliance review components/tests | Not verified |
 | Finance — loan | Add loan, Resume draft, loan fields, Save loan details, Close and keep draft | Preserve create/view-only loan policy; retain working copy and save once | `LoanDetailsForm.tsx`; Finance form tests | Not verified |
 | Finance — payments | Open/close payment, prepayment and settlement forms; date/amount/method/reference/schedule/allocation inputs | Open correct draft, persist working copy, calculate preview through owner services | `LoanPaymentsPanel.tsx`; loan payment/prepayment tests | Not verified |
-| Finance — payments | Preview settlement/prepayment, confirm settlement/prepayment, discard preview, suggest allocation, Save payment, Reverse | Enforce preview freshness, schedule rules, settlement cutoff, duplicate protection and reversal policy | `LoanPaymentsPanel.tsx`; Finance service tests | Not verified |
+| Finance — payments | Preview settlement/prepayment, confirm settlement/prepayment, discard preview, suggest allocation, Save payment, Reverse | Enforce preview freshness, schedule rules, settlement cutoff, duplicate protection and reversal policy | `LoanPaymentsPanel.tsx`; `AdminEntryPathAuditCapacitorAcceptanceTest` | Failed — settlement preview remained at calculating state in run 46705336955; later Room queue fix not yet verified |
 | Finance — expenses | Platform Fee and Miscellaneous Business Expense form fields and Save expense | Use correct form definition/owner; persist once; preserve in-progress copy | `AdminExpenseEntryForm.tsx`; expense form tests | Not verified |
 | Finance — Performance settings | Monthly Driver Target form; pre-business cost amount/note fields; Save/Add actions; saved-entry list | Keep financial settings within the approved Finance section; persist through the existing form runtime and Performance settings owner | `AdminPerformanceSettingsSection.tsx`; Admin browser acceptance | Not verified |
 | Compliance — challans | Traffic challan create/entry fields and save actions | Preserve challan ownership and full-cost/normal-cost inclusion rules | Challan section/form tests | Not verified |
