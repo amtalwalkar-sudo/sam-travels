@@ -22,6 +22,8 @@ import java.util.concurrent.RejectedExecutionException
 @CapacitorPlugin(name="DriverWorkflow", permissions=[Permission(alias="location", strings=[Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION])])
 class DriverWorkflowPlugin:Plugin(){
  private val executor=Executors.newSingleThreadExecutor()
+ // Keep read-only state probes responsive when the serialized command queue is busy.
+ private val snapshotExecutor=Executors.newSingleThreadExecutor()
  @Volatile private var destroyed=false
  private val main=Handler(Looper.getMainLooper())
  private fun execute(call:PluginCall, task:()->Unit){
@@ -61,6 +63,7 @@ class DriverWorkflowPlugin:Plugin(){
   recordObserver?.let{runCatching{db.invalidationTracker.removeObserver(it)}}
   recordObserver=null
   executor.shutdown()
+  snapshotExecutor.shutdown()
   runCatching{db.close()}
   super.handleOnDestroy()
  }
@@ -87,7 +90,15 @@ class DriverWorkflowPlugin:Plugin(){
   }
  }
  @PluginMethod fun disableOverlay(call:PluginCall){try{context.getSharedPreferences("sam_travels_driver_overlay",Context.MODE_PRIVATE).edit().putBoolean("overlay_enabled",false).putBoolean("boot_resume_deferred",false).commit();context.stopService(Intent(context,DriverOverlayService::class.java));call.resolve()}catch(e:Exception){call.reject("Unable to stop native driver overlay",e)}}
- @PluginMethod fun getSnapshot(call:PluginCall){execute(call) {try{val snapshot=state();if(snapshot.optString("state")=="shift_active"&&context.getSharedPreferences("sam_travels_driver_overlay",Context.MODE_PRIVATE).getBoolean("overlay_activation_pending",false)){reconcileOverlayForCommittedState("shift_start",snapshot)};val out=JSObject();out.put("snapshot",snapshot);call.resolve(out)}catch(e:Exception){call.reject("Driver state read failed",e)}}}
+ @PluginMethod fun getSnapshot(call:PluginCall){
+  if(destroyed||snapshotExecutor.isShutdown){call.reject("Driver workflow plugin is no longer active","PLUGIN_DESTROYED");return}
+  try{snapshotExecutor.execute {try{
+   val snapshot=state()
+   if(snapshot.optString("state")=="shift_active"&&context.getSharedPreferences("sam_travels_driver_overlay",Context.MODE_PRIVATE).getBoolean("overlay_activation_pending",false))reconcileOverlayForCommittedState("shift_start",snapshot)
+   val out=JSObject();out.put("snapshot",snapshot);call.resolve(out)
+  }catch(e:Exception){call.reject("Driver state read failed",e)}}}
+  catch(error:RejectedExecutionException){call.reject("Driver workflow snapshot reader is shutting down","PLUGIN_DESTROYED",error)}
+ }
  @PluginMethod fun queueIntent(call:PluginCall){
   val command=call.getObject("command");if(command==null){call.reject("Command required");return}
   execute(call) {try{ensureStartupRecovery();val intent=DriverWorkflowStore.queue(db,command);val out=JSObject();out.put("intent",intent);call.resolve(out)}
