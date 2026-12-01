@@ -19,6 +19,7 @@ export function DriverSection() {
   const [copy, setCopy] = useState<Awaited<ReturnType<typeof services.formRuntime.open>>>();
   const copyRef = useRef<Awaited<ReturnType<typeof services.formRuntime.open>> | undefined>(undefined);
   const updateQueue = useRef<Promise<void>>(Promise.resolve());
+  const draftWriteSequence = useRef(0);
   const [selectedWorkDriverId, setSelectedWorkDriverId] = useState("");
   const [busy, setBusy] = useState(false);
   const [saveStage, setSaveStage] = useState("idle");
@@ -61,12 +62,16 @@ export function DriverSection() {
 
   function updateField(field: keyof typeof form, value: string) {
     setForm(previous => ({ ...previous, [field]: value }));
+    const sequence = ++draftWriteSequence.current;
+    document.documentElement.dataset.driverDraftQueued = String(sequence);
     updateQueue.current = updateQueue.current.then(async () => {
+      document.documentElement.dataset.driverDraftActive = String(sequence);
       const current = copyRef.current;
-      if (!current) return;
+      if (!current) { document.documentElement.dataset.driverDraftCompleted = String(sequence); return; }
       const next = await services.formRuntime.update(DRIVER_FORM_V1, current, field, value);
       copyRef.current = next; setCopy(next);
-    }).catch(error => setMessage(error instanceof Error ? error.message : "Driver draft could not be saved."));
+      document.documentElement.dataset.driverDraftCompleted = String(sequence);
+    }).catch(error => { document.documentElement.dataset.driverDraftFailed = String(sequence); setMessage(error instanceof Error ? error.message : "Driver draft could not be saved."); });
   }
 
   function closeForm() {
@@ -75,10 +80,11 @@ export function DriverSection() {
   }
 
   async function save(e: FormEvent) {
-    e.preventDefault(); setBusy(true); setSaveStage("waiting_for_draft_writes"); setMessage("");
+    e.preventDefault(); const formElement = e.currentTarget; setBusy(true); setSaveStage("waiting_for_draft_writes"); formElement.dataset.saveStage = "waiting_for_draft_writes"; setMessage("");
     try {
       await updateQueue.current;
-      setSaveStage("checking_operating_state");
+      formElement.dataset.saveStage = "draft_writes_complete";
+      setSaveStage("checking_operating_state"); formElement.dataset.saveStage = "checking_operating_state";
       if (editing && form.lifecycleState !== editing.data.lifecycleState && (await workRuntime.snapshot()).state !== "idle") {
         throw new Error("operating_configuration_locked_during_shift");
       }
@@ -96,11 +102,11 @@ export function DriverSection() {
           await services.driverAssignments.unassign({ driverId: editing.data.driverId, expectedRevision: history.revision, unassignedAt: new Date().toISOString() });
         }
       }
-      setSaveStage("shared_form_submission");
+      setSaveStage("shared_form_submission"); formElement.dataset.saveStage = "shared_form_submission";
       await services.formRuntime.save(DRIVER_FORM_V1, current);
-      setSaveStage("shared_form_completed");
+      setSaveStage("shared_form_completed"); formElement.dataset.saveStage = "shared_form_completed";
       closeForm(); await refresh(); window.dispatchEvent(new Event("admin-driver-records-updated")); setBusy(false); setMessage(editing ? "Driver updated." : "Driver created.");
-    } catch (e) { setSaveStage("failed"); setMessage(e instanceof Error ? e.message : "Driver could not be saved."); }
+    } catch (e) { setSaveStage("failed"); formElement.dataset.saveStage = "failed"; setMessage(e instanceof Error ? e.message : "Driver could not be saved."); }
     finally { setBusy(false); }
   }
 
