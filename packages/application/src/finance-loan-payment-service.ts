@@ -233,7 +233,7 @@ export class FinanceLoanPaymentService {
     return ledger?.data.entries ?? [];
   }
   async propose(input: { loanId: string; scheduleVersion: number; businessDate: string; amountPaise: number }) {
-    const { loan, ledger } = await this.load(input.loanId);
+    const { loan, ledger } = await this.loadForReadOnly(input.loanId);
     if (loan.data.lifecycleState === "closed") throw new Error("finance_loan_closed");
     await this.assertScheduleVersionForDate(input.loanId, input.scheduleVersion, input.businessDate);
     const rows = await this.resolveScheduleRows(input.loanId, loan.data, input.scheduleVersion);
