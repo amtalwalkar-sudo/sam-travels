@@ -1,6 +1,8 @@
 package `in`.samtravels.app
 
 import androidx.room.Room
+import android.os.SystemClock
+import android.util.Log
 import androidx.room.withTransaction
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
@@ -304,7 +306,11 @@ class RoomStorePlugin : Plugin() {
 
     @PluginMethod
     fun list(call: PluginCall) {
+        val queuedAt = SystemClock.elapsedRealtime()
+        if (BuildConfig.DEBUG) Log.d("RoomStorePlugin", "list queued")
         enqueueRead(call) {
+            val startedAt = SystemClock.elapsedRealtime()
+            if (BuildConfig.DEBUG) Log.d("RoomStorePlugin", "list started after ${startedAt - queuedAt}ms on ${Thread.currentThread().name}")
             try {
                 NativeStartupRecovery.ensure(db)
                 val rows = db.records().list()
@@ -313,7 +319,9 @@ class RoomStorePlugin : Plugin() {
                 val out = JSObject()
                 out.put("records", arr)
                 call.resolve(out)
+                if (BuildConfig.DEBUG) Log.d("RoomStorePlugin", "list resolved rows=${rows.size} duration=${SystemClock.elapsedRealtime() - startedAt}ms")
             } catch (error: Exception) {
+                if (BuildConfig.DEBUG) Log.e("RoomStorePlugin", "list failed after ${SystemClock.elapsedRealtime() - startedAt}ms", error)
                 // Preserve the stable production error while exposing the native
                 // cause in debug acceptance builds so WebView startup failures
                 // identify the failing Room/recovery operation.
