@@ -26,6 +26,16 @@ class AdminFormsCapacitorAcceptanceTest {
             .addMigrations(LocalDatabase.MIGRATION_1_2, LocalDatabase.MIGRATION_2_3)
             .enableMultiInstanceInvalidation().allowMainThreadQueries().build()
         AdminTestUiControlSupport.resetDriverStateToIdle(db, java.time.Instant.now().toString())
+        // This acceptance verifies the Work operating-pair workflow, not the
+        // first-run Android permission prompt. Grant the emulator permissions
+        // required to reach the configured Work state, matching the dedicated
+        // Device Readiness acceptance's explicit permission setup.
+        shell(InstrumentationRegistry.getInstrumentation().uiAutomation,
+            "pm grant ${app.packageName} android.permission.ACCESS_FINE_LOCATION")
+        shell(InstrumentationRegistry.getInstrumentation().uiAutomation,
+            "pm grant ${app.packageName} android.permission.ACCESS_COARSE_LOCATION")
+        shell(InstrumentationRegistry.getInstrumentation().uiAutomation,
+            "appops set ${app.packageName} SYSTEM_ALERT_WINDOW allow")
         val marker = "Admin Android " + UUID.randomUUID().toString().take(8)
         var activity = instrumentation.startActivitySync(
             Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
