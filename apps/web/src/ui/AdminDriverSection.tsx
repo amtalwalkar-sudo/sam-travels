@@ -101,7 +101,12 @@ export function DriverSection() {
     setBusy(true); setMessage("");
     try {
       setMessage("Checking Work shift state…");
-      if ((await workRuntime.snapshot()).state !== "idle") throw new Error("operating_configuration_locked_during_shift");
+      // A first-time Work setup cannot have an active shift: shift_start requires
+      // an existing selected Driver and Vehicle assignment. Avoid blocking the
+      // initial setup flow on a redundant native snapshot read.
+      if (selectedWorkDriverId && (await workRuntime.snapshot()).state !== "idle") {
+        throw new Error("operating_configuration_locked_during_shift");
+      }
       setMessage("Checking the active Driver and Vehicle…");
       const [allDrivers, allVehicles] = await Promise.all([services.driverRecords.list(), services.vehicles.list()]);
       const activeDrivers = allDrivers.filter(row => row.data.lifecycleState === "active");
