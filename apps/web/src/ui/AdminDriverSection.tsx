@@ -100,7 +100,9 @@ export function DriverSection() {
     if (driver.data.lifecycleState !== "active") return;
     setBusy(true); setMessage("");
     try {
+      setMessage("Checking Work shift state…");
       if ((await workRuntime.snapshot()).state !== "idle") throw new Error("operating_configuration_locked_during_shift");
+      setMessage("Checking the active Driver and Vehicle…");
       const [allDrivers, allVehicles] = await Promise.all([services.driverRecords.list(), services.vehicles.list()]);
       const activeDrivers = allDrivers.filter(row => row.data.lifecycleState === "active");
       const activeVehicles = allVehicles.filter(row => row.data.lifecycleState === "active");
@@ -110,6 +112,7 @@ export function DriverSection() {
       if (activeVehicles.length !== 1) throw new Error("operating_vehicle_missing_or_ambiguous");
       const vehicle = activeVehicles[0];
       const configuredAt = new Date().toISOString();
+      setMessage("Checking existing vehicle assignments…");
       const histories = await services.driverAssignments.list();
       for (const history of histories) {
         const current = history.data.assignments.find(item => !item.unassignedAt);
@@ -119,6 +122,7 @@ export function DriverSection() {
           });
         }
       }
+      setMessage("Saving the Driver–Vehicle assignment…");
       const history = await services.driverAssignments.getHistory(driver.data.driverId);
       const current = history?.data.assignments.find(item => !item.unassignedAt);
       if (!current || current.vehicleId !== vehicle.id) {
@@ -127,6 +131,7 @@ export function DriverSection() {
           assignedAt: configuredAt, source: services.recordSource,
         });
       }
+      setMessage("Selecting the Driver for Work…");
       await services.workDriverSelection.selectDriver(driver.data.driverId, services.recordSource);
       // The assignment and selected-driver record are already committed. Reflect
       // that successful command immediately instead of making its completion
