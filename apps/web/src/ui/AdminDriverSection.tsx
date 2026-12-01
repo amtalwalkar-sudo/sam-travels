@@ -30,7 +30,11 @@ export function DriverSection() {
       setDrivers(d); setVehicles(v); setHistories(Object.fromEntries(hs)); setSelectedWorkDriverId(selected?.driverId ?? "");
     } catch (e) { setMessage(e instanceof Error ? e.message : "Could not load drivers."); }
   }, [services]);
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    void refresh();
+    window.addEventListener("admin-vehicle-records-updated", refresh);
+    return () => window.removeEventListener("admin-vehicle-records-updated", refresh);
+  }, [refresh]);
 
   async function startEdit(driver?: Driver) {
     updateQueue.current = Promise.resolve();
