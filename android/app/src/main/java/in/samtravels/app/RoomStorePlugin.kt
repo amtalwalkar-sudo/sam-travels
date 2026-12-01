@@ -262,7 +262,10 @@ class RoomStorePlugin : Plugin() {
             call.reject("Invalid record envelope", error)
             return
         }
+        if (BuildConfig.DEBUG) Log.d("RoomStorePlugin", "compareAndSet queued id=$id expected=$expected")
         enqueue(call) {
+            val startedAt = SystemClock.elapsedRealtime()
+            if (BuildConfig.DEBUG) Log.d("RoomStorePlugin", "compareAndSet started id=$id")
             try {
                 val workingCopyStatus = record.optJSONObject("data")?.optString("status")
                 val simulateFailure = BuildConfig.DEBUG && failNextWorkingCopyCompletion &&
@@ -272,13 +275,17 @@ class RoomStorePlugin : Plugin() {
                     failNextWorkingCopyCompletion = false
                     call.reject("simulated_process_death_after_domain_commit")
                 } else {
+                    if (BuildConfig.DEBUG) Log.d("RoomStorePlugin", "compareAndSet recovery begin id=$id")
                     NativeStartupRecovery.ensure(db)
+                    if (BuildConfig.DEBUG) Log.d("RoomStorePlugin", "compareAndSet transaction begin id=$id")
                     val committed = runBlocking { compareAndSetStoredRecord(db, id, expected, record) }
+                    if (BuildConfig.DEBUG) Log.d("RoomStorePlugin", "compareAndSet transaction end id=$id committed=$committed duration=${SystemClock.elapsedRealtime() - startedAt}ms")
                     val out = JSObject()
                     out.put("committed", committed)
                     call.resolve(out)
                 }
             } catch (error: Exception) {
+                if (BuildConfig.DEBUG) Log.e("RoomStorePlugin", "compareAndSet failed id=$id duration=${SystemClock.elapsedRealtime() - startedAt}ms", error)
                 call.reject("Room compare-and-set failed", error)
             }
         }
