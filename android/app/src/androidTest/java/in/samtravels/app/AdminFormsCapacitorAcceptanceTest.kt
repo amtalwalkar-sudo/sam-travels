@@ -101,11 +101,7 @@ class AdminFormsCapacitorAcceptanceTest {
             AdminTestUiControlSupport.clickDriverWorkConfiguration(activity, marker + " Driver",
                 { script, timeout -> await(activity, script, timeout) }, { script -> javascriptValue(activity, script) })
             val workConfigured = await(activity, "document.body.innerText.includes('$marker Driver is configured with $registration for Work.')", 30000)
-            assertTrue("Work configured: ui=" + javascriptValue(activity, "document.body.innerText") +
-                "; driver=" + db.records().list().filter { it.id.startsWith("feature:driver-records:driver:") }.joinToString { it.id } +
-                "; vehicle=" + db.records().get(vehicleRecordId)?.json +
-                "; assignment=" + db.records().get("feature:driver-records:assignment:" + org.json.JSONObject(db.records().get(driverRecordId)!!.json).getJSONObject("data").getString("driverId"))?.json,
-                workConfigured)
+            assertTrue(AdminTestUiControlSupport.workConfigurationFailure(db, driverRecordId, vehicleRecordId, javascriptValue(activity, "document.body.innerText") ?: ""), workConfigured)
             val configuredDriverData = org.json.JSONObject(configuredDriverRows.single().json).getJSONObject("data")
             val selectedWorkDriver = db.records().get("work:selected-driver")
             assertNotNull("Selection exists", selectedWorkDriver)
