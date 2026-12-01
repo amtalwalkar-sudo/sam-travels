@@ -31,9 +31,9 @@ class AdminFormsCapacitorAcceptanceTest : DriverOverlayServicePresentationTestSu
             Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         ) as MainActivity
         try {
-            assertTrue("Drive loads", await(activity, "!!document.querySelector('.driver-card')", 30000))
+            assertTrue("Drive", await(activity, "!!document.querySelector('.driver-card')", 30000))
             eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Admin')n.click()})")
-            assertTrue("Admin loads", await(activity, "!!document.querySelector('.admin-replacement-shell')", 15000))
+            assertTrue("Admin", await(activity, "!!document.querySelector('.admin-replacement-shell')", 15000))
             check(javascriptValue(activity, """(()=>{const set=(labelText,value)=>{const l=[...document.querySelectorAll('label')].find(n=>n.textContent.includes(labelText));const i=l?.querySelector('input');if(!i)return false;Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,value);i.dispatchEvent(new Event('input',{bubbles:true}));return true};const l=[...document.querySelectorAll('label')].find(n=>n.textContent.includes('Admin role'));const i=l?.querySelector('input[type=checkbox]');if(!i)return false;i.click();return set('Person name','$marker Admin')})()""")=="true") { "Admin fields unavailable" }
             eval(activity, "document.querySelector('form button')?.click()")
             assertTrue("Admin enrollment", await(activity, "document.querySelector('[role=status]')?.textContent.includes('Person enrolled')", 15000))
@@ -51,10 +51,10 @@ class AdminFormsCapacitorAcceptanceTest : DriverOverlayServicePresentationTestSu
                     "(()=>{const p=document.getElementById('admin-section-panel-$id');return !!p&&!p.hidden&&p.textContent.includes('$expected')})()", 10000))
             }
             eval(activity, "document.getElementById('admin-section-trigger-business-setup')?.click()")
-            assertTrue("Settings form", await(activity, "document.body.innerText.includes('Business start date')", 15000))
+            assertTrue("Settings", await(activity, "document.body.innerText.includes('Business start date')", 15000))
             set(activity, "Business start date", "2024-01-01")
             clickMatching(activity, "Set business start date|Save changes")
-            assertTrue("Setting saved", await(activity, "document.body.innerText.includes('Business start date saved')", 15000))
+            assertTrue("Saved", await(activity, "document.body.innerText.includes('Business start date saved')", 15000))
             assertRoomOperationReceiptExists(db, "feature:business-settings:business", setOf("create", "update"))
             eval(activity, "document.getElementById('admin-section-trigger-vehicle')?.click()")
             AdminTestUiControlSupport.retireProfileVehicle(
@@ -83,7 +83,7 @@ class AdminFormsCapacitorAcceptanceTest : DriverOverlayServicePresentationTestSu
             set(activity, "Driving licence number", "LIC-" + marker)
             set(activity, "Mobile number", "9990001111")
             click(activity, "Save driver")
-            assertTrue("Driver saved", await(activity, "document.body.innerText.includes('Driver saved')", 15000))
+            assertTrue("Saved", await(activity, "document.body.innerText.includes('Driver saved')", 15000))
             val configuredVehicleRows = db.records().list().filter { row ->
                 if (row.id != vehicleRecordId) return@filter false
                 val data = org.json.JSONObject(row.json).optJSONObject("data") ?: return@filter false
@@ -133,7 +133,7 @@ class AdminFormsCapacitorAcceptanceTest : DriverOverlayServicePresentationTestSu
             set(activity, "Total cost (₹)", "12000")
             set(activity, "Document reference (optional)", "INS-" + marker)
             click(activity, "Save record")
-            assertTrue("Compliance saved", await(activity, "document.body.innerText.includes('Compliance record saved')", 15000))
+            assertTrue("Saved", await(activity, "document.body.innerText.includes('Compliance record saved')", 15000))
             val savedCompliance = db.records().list().singleOrNull { row ->
                 val data = org.json.JSONObject(row.json).optJSONObject("data") ?: return@singleOrNull false
                 row.id.startsWith("feature:compliance:") && data.optString("complianceName") == marker + " Insurance"
@@ -157,7 +157,7 @@ class AdminFormsCapacitorAcceptanceTest : DriverOverlayServicePresentationTestSu
             set(activity, "Loan start date", "2026-01-01")
             set(activity, "First EMI date (first day of month)", "2026-02-01")
             click(activity, "Save loan details")
-            assertTrue("Loan saved", await(activity, "document.body.innerText.includes('$marker Loan')", 15000))
+            assertTrue("Saved", await(activity, "document.body.innerText.includes('$marker Loan')", 15000))
             val loanRecord = db.records().list().singleOrNull { row ->
                 val data = org.json.JSONObject(row.json).optJSONObject("data") ?: return@singleOrNull false
                 row.id.startsWith("feature:finance:loan:") &&
