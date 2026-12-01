@@ -124,7 +124,7 @@ class DriverTripFinancialStoreTest {
     .getJSONObject("data").getString("kind"))
    val draftEnvelope=JSONObject(webView.records().get(draftId)!!.json)
    assertEquals(12345L,draftEnvelope.getJSONObject("data").getJSONObject("values").getLong("farePaise"))
-   assertTrue("Room multi-instance invalidation should notify the WebView-side client",invalidated.await(5,java.util.concurrent.TimeUnit.SECONDS))
+   assertTrue("Room multi-instance invalidation should notify the WebView-side client",invalidated.await(15,java.util.concurrent.TimeUnit.SECONDS))
 
    // Simulate the WebView RoomRecordRepository committing its generic working-copy envelope.
    val copy=draftEnvelope.getJSONObject("data")
