@@ -65,15 +65,14 @@ class AdminEntryPathAuditCapacitorAcceptanceTest : DriverOverlayServicePresentat
    support.click(activity, "Set business start date")
    assertTrue("Start date stored",
        support.await(activity, "document.body.innerText.includes('Business start date saved.')", 15000))
-   DriverSetupWebViewRoomAcceptance().verifyFreshSetupRoute(activity, support)
-   support.eval(activity, "document.getElementById('admin-section-trigger-vehicle')?.click()")
    AdminTestUiControlSupport.retireProfileVehicle(
        { label, value -> support.set(activity, label, value) },
        { label -> support.click(activity, label) },
        { script -> support.eval(activity, script) },
        { script, timeout -> support.await(activity, script, timeout) },
    )
-   support.click(activity, "Add vehicle")
+   DriverSetupWebViewRoomAcceptance().verifyFreshSetupRoute(activity, support)
+   support.eval(activity, "document.getElementById('admin-section-trigger-vehicle')?.click()")   support.click(activity, "Add vehicle")
    val registration = "MH" + UUID.randomUUID().toString().replace("-", "").take(8).uppercase()
    support.set(activity, "Registration number", registration)
    support.set(activity, "Make", "Acceptance")
