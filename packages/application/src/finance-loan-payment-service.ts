@@ -196,7 +196,7 @@ export class FinanceLoanPaymentService {
     private readonly now: () => string = () => new Date().toISOString(),
     private readonly scheduleResolver?: FinanceLoanScheduleResolver,
     private readonly currentAuthor?: () => Promise<RecordAuthorV1>,
-    private readonly operatingConfiguration?: Pick<OperatingConfigurationServiceV1, "get" | "assertCurrent">) {}
+    private readonly operatingConfiguration?: Pick<OperatingConfigurationServiceV1, "get" | "assertCurrent"> & Partial<Pick<OperatingConfigurationServiceV1, "getForReadOnly" | "assertCurrentForReadOnly">>) {}
 
   private async assertScheduleVersionForDate(loanId: string, version: number, businessDate: string): Promise<void> {
     const expected = await this.scheduleResolver?.getScheduleVersionForDate(loanId, businessDate);
@@ -220,7 +220,7 @@ export class FinanceLoanPaymentService {
     if (raw) assertLedger(raw.data, loanId);
     return { loan, ledger: raw as RecordEnvelope<FinancePaymentLedgerV1> | undefined, operating };
   }
-  private async loadForReadOnly(loanId: string): Promise<{ loan: RecordEnvelope<FinanceLoanRecordV1>; ledger?: RecordEnvelope<FinancePaymentLedgerV1> }> {
+  private async loadForReadOnly(loanId: string): Promise<{ loan: RecordEnvelope<FinanceLoanRecordV1>; ledger?: RecordEnvelope<FinancePaymentLedgerV1>; operating?: Awaited<ReturnType<OperatingConfigurationServiceV1["get"]>> }> {
     const loan = await (this.loans.getForReadOnly ? this.loans.getForReadOnly(loanId) : this.loans.get(loanId));
     if (!loan) throw new Error("finance_payment_loan_not_found");
     const id = ledgerId(loanId), raw = await this.repository.get<unknown>(id);
@@ -248,7 +248,7 @@ export class FinanceLoanPaymentService {
     }
     if (!Array.isArray(input.allocations)) throw new Error("finance_payment_allocations_invalid");
     for (let attempt = 0; attempt < 12; attempt++) {
-      const { loan, ledger } = await this.loadForReadOnly(input.loanId);
+      const { loan, ledger, operating } = await this.loadForReadOnly(input.loanId);
       await this.assertScheduleVersionForDate(input.loanId, input.scheduleVersion, input.businessDate);
       const rows = await this.resolveScheduleRows(input.loanId, loan.data, input.scheduleVersion);
       const entries = ledger?.data.entries ?? [];
