@@ -21,6 +21,7 @@ export function DriverSection() {
   const updateQueue = useRef<Promise<void>>(Promise.resolve());
   const [selectedWorkDriverId, setSelectedWorkDriverId] = useState("");
   const [busy, setBusy] = useState(false);
+  const [saveStage, setSaveStage] = useState("idle");
   const [message, setMessage] = useState("");
   const refresh = useCallback(async () => {
     try {
@@ -74,9 +75,10 @@ export function DriverSection() {
   }
 
   async function save(e: FormEvent) {
-    e.preventDefault(); setBusy(true); setMessage("");
+    e.preventDefault(); setBusy(true); setSaveStage("waiting_for_draft_writes"); setMessage("");
     try {
       await updateQueue.current;
+      setSaveStage("checking_operating_state");
       if (editing && form.lifecycleState !== editing.data.lifecycleState && (await workRuntime.snapshot()).state !== "idle") {
         throw new Error("operating_configuration_locked_during_shift");
       }
@@ -94,9 +96,11 @@ export function DriverSection() {
           await services.driverAssignments.unassign({ driverId: editing.data.driverId, expectedRevision: history.revision, unassignedAt: new Date().toISOString() });
         }
       }
+      setSaveStage("shared_form_submission");
       await services.formRuntime.save(DRIVER_FORM_V1, current);
+      setSaveStage("shared_form_completed");
       closeForm(); await refresh(); window.dispatchEvent(new Event("admin-driver-records-updated")); setBusy(false); setMessage(editing ? "Driver updated." : "Driver created.");
-    } catch (e) { setMessage(e instanceof Error ? e.message : "Driver could not be saved."); }
+    } catch (e) { setSaveStage("failed"); setMessage(e instanceof Error ? e.message : "Driver could not be saved."); }
     finally { setBusy(false); }
   }
 
@@ -164,7 +168,7 @@ export function DriverSection() {
       {activeVehicleCount === 0 ? " Open the Vehicle section and add or activate the operating Vehicle." : activeVehicleCount > 1 ? " Deactivate the extra active Vehicle records in the Vehicle section." : ""}
     </p>
     {!formOpen && <button className="admin-primary" type="button" onClick={() => { void startEdit(); }}>Add driver</button>}
-    {formOpen && <form className="admin-capability-form" onSubmit={save}>
+    {formOpen && <form className="admin-capability-form" data-save-stage={saveStage} onSubmit={save}>
       <div className="loan-form-grid">
         <label>Driver name<input required maxLength={120} value={form.name} onChange={e=>updateField("name",e.target.value)} /></label>
         <label>Driving licence number<input maxLength={64} value={form.licenceNumber} onChange={e=>updateField("licenceNumber",e.target.value)} /></label>
