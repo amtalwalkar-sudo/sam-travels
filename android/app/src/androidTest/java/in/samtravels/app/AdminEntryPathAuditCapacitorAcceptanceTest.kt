@@ -83,7 +83,7 @@ class AdminEntryPathAuditCapacitorAcceptanceTest : DriverOverlayServicePresentat
    support.set(activity, "Year of manufacture", "2024")
    support.set(activity, "Ownership", "Owned")
    support.click(activity, "Create vehicle")
-   assertTrue("Vehicle saved; current Admin state: " + support.javascriptValue(activity, "document.body.innerText"), support.await(activity, "document.body.innerText.includes('$registration')", 15000))
+   assertTrue("Vehicle saved", support.await(activity, "document.body.innerText.includes('$registration')", 15000))
    vehicleRecordId = "feature:vehicle:" + registration
    assertNotNull("Vehicle in Room", db.records().get(vehicleRecordId!!))
    support.eval(activity, "document.getElementById('admin-section-trigger-driver')?.click()")
