@@ -266,7 +266,7 @@ class AdminFormsCapacitorAcceptanceTest : DriverOverlayServicePresentationTestSu
         assertTrue("Loads: " + label, await(activity,
             "[...document.querySelectorAll('button')].some(n=>n.textContent.trim()==='$name'&&!n.disabled&&$visible)", 15000))
         val js = """(()=>{const a=[...document.querySelectorAll('button')].filter(n=>n.textContent.trim()==='$name'&&!n.disabled&&n.getClientRects().length>0);if(!a[$index])return false;a[$index].click();return true})()"""
-        check(javascriptValue(activity, js) == "true") { "Missing Admin action: " + label }
+        check(javascriptValue(activity, js) == "true") { "Missing action: " + label }
     }
     internal fun clickMatching(activity: MainActivity, pattern: String) {
         val alternatives = pattern.split('|').map(String::trim).filter(String::isNotEmpty)
@@ -281,7 +281,7 @@ class AdminFormsCapacitorAcceptanceTest : DriverOverlayServicePresentationTestSu
         if (!clicked) {
             val diagnostic = javascriptValue(activity,
                 """JSON.stringify([...document.querySelectorAll('button')].map(n=>({text:(n.innerText||n.textContent||'').trim(),disabled:n.disabled,aria:n.getAttribute('aria-label')})))""")
-            error("Missing Admin action: " + alternatives.joinToString(", ") + "; buttons=" + diagnostic)
+            error("Missing action: " + alternatives.joinToString(", ") + "; buttons=" + diagnostic)
         }
     }
     internal fun eval(activity: MainActivity, script: String) {
