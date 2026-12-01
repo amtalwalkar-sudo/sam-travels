@@ -72,7 +72,8 @@ class AdminEntryPathAuditCapacitorAcceptanceTest : DriverOverlayServicePresentat
        { script, timeout -> support.await(activity, script, timeout) },
    )
    DriverSetupWebViewRoomAcceptance().verifyFreshSetupRoute(activity, support)
-   support.eval(activity, "document.getElementById('admin-section-trigger-vehicle')?.click()")   support.click(activity, "Add vehicle")
+   support.eval(activity, "document.getElementById('admin-section-trigger-vehicle')?.click()")
+   support.click(activity, "Add vehicle")
    val registration = "MH" + UUID.randomUUID().toString().replace("-", "").take(8).uppercase()
    support.set(activity, "Registration number", registration)
    support.set(activity, "Make", "Acceptance")
