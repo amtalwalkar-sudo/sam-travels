@@ -104,7 +104,7 @@ internal suspend fun commitFeatureUpgradeBatch(
 @CapacitorPlugin(name = "RoomStore")
 class RoomStorePlugin : Plugin() {
     // Keep read-only repository traffic independent from the serialized mutation queue.
-    private val readExecutor = Executors.newSingleThreadExecutor()
+    private val readExecutor = Executors.newFixedThreadPool(4)
     private val executor = Executors.newSingleThreadExecutor()
     @Volatile private var failNextWorkingCopyCompletion = false
 
