@@ -41,8 +41,6 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
         val adminMarker = "Performance Restore " + UUID.randomUUID().toString().take(8)
         val databaseName = "sam-travels.db"
 
-        // Register the same production participants MainActivity uses before
-        // building either the source export or the restored application DB.
         NativeBusinessSettingsBackup.ensureRegistered()
         NativeVehicleBackup.ensureRegistered()
         NativeDriverRecordsBackup.ensureRegistered()
@@ -147,7 +145,6 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
             ))
             val exported = snapshot(sourceDb)
             expectedGraph = recordGraph(exported)
-            // Restore through the production coordinator into MainActivity's DB.
             val destination = Room.databaseBuilder(context, LocalDatabase::class.java, databaseName)
                 .addMigrations(LocalDatabase.MIGRATION_1_2, LocalDatabase.MIGRATION_2_3)
                 .allowMainThreadQueries().build()
@@ -167,7 +164,6 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
         } finally {
             sourceDb.close()
         }
-        // Reopen the real DB through production startup recovery.
         val reopened = Room.databaseBuilder(context, LocalDatabase::class.java, databaseName)
             .addMigrations(LocalDatabase.MIGRATION_1_2, LocalDatabase.MIGRATION_2_3)
             .allowMainThreadQueries().build()
