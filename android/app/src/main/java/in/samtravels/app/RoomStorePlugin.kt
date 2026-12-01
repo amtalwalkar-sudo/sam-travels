@@ -103,6 +103,8 @@ internal suspend fun commitFeatureUpgradeBatch(
 
 @CapacitorPlugin(name = "RoomStore")
 class RoomStorePlugin : Plugin() {
+    // Keep read-only repository traffic independent from the serialized mutation queue.
+    private val readExecutor = Executors.newSingleThreadExecutor()
     private val executor = Executors.newSingleThreadExecutor()
     @Volatile private var failNextWorkingCopyCompletion = false
 
@@ -125,6 +127,15 @@ class RoomStorePlugin : Plugin() {
         }
     }
 
+    /** Read operations must not queue behind unrelated writes or multi-record commits. */
+    private fun enqueueRead(call: PluginCall, task: () -> Unit) {
+        try {
+            readExecutor.execute(task)
+        } catch (error: RejectedExecutionException) {
+            call.reject("Room store read queue is shutting down; retry after the Activity is ready", error)
+        }
+    }
+
     private val database = lazy {
         Room.databaseBuilder(context, LocalDatabase::class.java, "sam-travels.db")
             .addMigrations(LocalDatabase.MIGRATION_1_2, LocalDatabase.MIGRATION_2_3)
@@ -142,23 +153,27 @@ class RoomStorePlugin : Plugin() {
      * generation from the one its direct Room repository has opened.
      */
     override fun handleOnDestroy() {
-        if (database.isInitialized()) {
-            // The single-thread executor preserves operation order: close runs after
-            // every accepted repository operation, and shutdown prevents new work.
-            try {
-                executor.execute { runCatching { db.close() } }
-            } catch (_: RejectedExecutionException) {
-                // Teardown is already underway; there is no live Room task to drain.
-            }
-        }
+        // Stop accepting work on both queues, then drain both before closing their
+        // shared Room instance. Closing from the writer queue alone races active reads.
+        readExecutor.shutdown()
         executor.shutdown()
         try {
-            if (!executor.awaitTermination(10, TimeUnit.SECONDS)) {
-                executor.shutdownNow()
-                executor.awaitTermination(2, TimeUnit.SECONDS)
-            }
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+            val writesDrained = executor.awaitTermination(
+                (deadline - System.nanoTime()).coerceAtLeast(0), TimeUnit.NANOSECONDS,
+            )
+            val readsDrained = readExecutor.awaitTermination(
+                (deadline - System.nanoTime()).coerceAtLeast(0), TimeUnit.NANOSECONDS,
+            )
+            if (!writesDrained) executor.shutdownNow()
+            if (!readsDrained) readExecutor.shutdownNow()
+            if (!writesDrained) executor.awaitTermination(2, TimeUnit.SECONDS)
+            if (!readsDrained) readExecutor.awaitTermination(2, TimeUnit.SECONDS)
+            if (database.isInitialized()) runCatching { db.close() }
         } catch (interrupted: InterruptedException) {
             executor.shutdownNow()
+            readExecutor.shutdownNow()
+            if (database.isInitialized()) runCatching { db.close() }
             Thread.currentThread().interrupt()
         } finally {
             super.handleOnDestroy()
@@ -183,7 +198,7 @@ class RoomStorePlugin : Plugin() {
             call.reject("Record id required")
             return
         }
-        enqueue(call) {
+        enqueueRead(call) {
             try {
                 NativeStartupRecovery.ensure(db)
                 val row = db.records().get(id)
@@ -287,7 +302,7 @@ class RoomStorePlugin : Plugin() {
 
     @PluginMethod
     fun list(call: PluginCall) {
-        enqueue(call) {
+        enqueueRead(call) {
             try {
                 NativeStartupRecovery.ensure(db)
                 val rows = db.records().list()
