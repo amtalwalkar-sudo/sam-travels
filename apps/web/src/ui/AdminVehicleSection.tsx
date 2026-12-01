@@ -23,6 +23,7 @@ export function VehicleSection() {
   const [formOpen, setFormOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [saveStage, setSaveStage] = useState("idle");
   const [message, setMessage] = useState("");
   const [copy, setCopy] = useState<Awaited<ReturnType<typeof services.formRuntime.open>>>();
   const copyRef = useRef<Awaited<ReturnType<typeof services.formRuntime.open>> | undefined>(undefined);
@@ -103,11 +104,12 @@ export function VehicleSection() {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setSaving(true); setMessage("");
+    setSaving(true); setSaveStage("waiting_for_draft_writes"); setMessage("");
     try {
       console.info("[VehicleSave] waiting for queued draft writes");
       await updateQueue.current;
       console.info("[VehicleSave] draft writes complete", copyRef.current?.revision, copyRef.current?.status);
+      setSaveStage("checking_operating_state");
       if (editing && form.lifecycleState !== editing.data.lifecycleState && (await workRuntime.snapshot()).state !== "idle") {
         throw new Error("operating_configuration_locked_during_shift");
       }
@@ -122,7 +124,9 @@ export function VehicleSection() {
         }
       }
       console.info("[VehicleSave] submitting canonical vehicle", current.revision, current.operationId);
+      setSaveStage("shared_form_submission");
       await services.formRuntime.save(VEHICLE_FORM_V1, current);
+      setSaveStage("shared_form_completed");
       console.info("[VehicleSave] canonical vehicle submission completed");
       closeForm();
       setMessage(editing ? "Vehicle details updated." : "Vehicle record created.");
@@ -131,6 +135,7 @@ export function VehicleSection() {
       // independently-owned Driver section after the canonical Vehicle commit.
       window.dispatchEvent(new Event("admin-vehicle-records-updated"));
     } catch (error) {
+      setSaveStage("failed");
       setMessage(error instanceof Error ? error.message : "Vehicle could not be saved.");
     } finally { setSaving(false); }
   }
@@ -138,7 +143,7 @@ export function VehicleSection() {
   return <div className="admin-capability-panel">
     <p className="admin-hint">Vehicle owns canonical registration identity and lifecycle. Registration number cannot be changed after creation.</p>
     {!formOpen && <button className="admin-primary" type="button" onClick={() => { void beginForm(); }}>Add vehicle</button>}
-    {formOpen && <form className="admin-capability-form" onSubmit={save}>
+    {formOpen && <form className="admin-capability-form" data-save-stage={saveStage} onSubmit={save}>
       <div className="loan-form-grid">
         <label>Registration number<input required disabled={!!editing || copy?.status === "pending"} value={form.registrationNumber} onChange={event => updateField("registrationNumber", event.target.value)} /></label>
         <label>Make<input required disabled={copy?.status === "pending"} value={form.make} onChange={event => updateField("make", event.target.value)} /></label>
