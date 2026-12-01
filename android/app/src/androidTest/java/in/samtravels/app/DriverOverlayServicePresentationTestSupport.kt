@@ -95,6 +95,12 @@ abstract class DriverOverlayServicePresentationTestSupport {
     protected fun shell(ui: UiAutomation, command: String): String =
         ParcelFileDescriptor.AutoCloseInputStream(ui.executeShellCommand(command)).bufferedReader().use { it.readText() }
 
+    protected fun grantLocationPermissions(ui: UiAutomation, packageName: String) {
+        shell(ui, "pm grant $packageName android.permission.ACCESS_FINE_LOCATION")
+        shell(ui, "pm grant $packageName android.permission.ACCESS_COARSE_LOCATION")
+        shell(ui, "appops set $packageName SYSTEM_ALERT_WINDOW allow")
+    }
+
     private fun latestOverlayServiceInstance(ui: UiAutomation): String? {
         val logs = shell(ui, "logcat -d -s DriverOverlayService:I | grep 'service_created' | tail -n 1")
         return Regex("instance=([0-9]+)").find(logs)?.groupValues?.get(1)
