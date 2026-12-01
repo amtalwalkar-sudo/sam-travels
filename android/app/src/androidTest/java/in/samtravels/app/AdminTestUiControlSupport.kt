@@ -119,10 +119,14 @@ internal object AdminTestUiControlSupport {
         }
         evaluate("document.getElementById('admin-section-trigger-vehicle')?.click()")
     }
-    fun vehicleSaveFailure(db: LocalDatabase, registration: String, activity: MainActivity, support: AdminFormsCapacitorAcceptanceTest) = "Vehicle saved; room=" + db.records().get("feature:vehicle:" + registration)?.json + "; ui=" + support.javascriptValue(activity, "document.body.innerText")
+    fun vehicleSaveFailure(db: LocalDatabase, registration: String, activity: MainActivity, support: AdminFormsCapacitorAcceptanceTest) = "Vehicle saved; room=" + db.records().get("feature:vehicle:" + registration)?.json + "; ui=" + support.javascriptValue(activity, "document.body.innerText") + "; " + formStage(activity, support, "Registration number")
     
-    fun formStage(activity: MainActivity, support: AdminFormsCapacitorAcceptanceTest, field: String) =
-        support.javascriptValue(activity, "Array.from(document.querySelectorAll('form.admin-capability-form')).find(f=>Array.from(f.querySelectorAll('label')).some(l=>l.textContent.includes('"+field+"')))?.dataset.saveStage || 'missing'")
+    fun formStage(activity: MainActivity, support: AdminFormsCapacitorAcceptanceTest, field: String): String {
+        val prefix = if (field == "Driver name") "driver" else "vehicle"
+        val stage = support.javascriptValue(activity, "Array.from(document.querySelectorAll('form.admin-capability-form')).find(f=>Array.from(f.querySelectorAll('label')).some(l=>l.textContent.includes('"+field+"')))?.dataset.saveStage || 'missing'")
+        val writes = support.javascriptValue(activity, "JSON.stringify({queued:document.documentElement.dataset."+prefix+"DraftQueued,active:document.documentElement.dataset."+prefix+"DraftActive,completed:document.documentElement.dataset."+prefix+"DraftCompleted,failed:document.documentElement.dataset."+prefix+"DraftFailed})")
+        return "stage=" + stage + " writes=" + writes
+    }
 
     fun workConfigurationFailure(db: LocalDatabase, driverRecordId: String, vehicleRecordId: String, ui: String): String {
         val driverId = JSONObject(db.records().get(driverRecordId)?.json ?: "{}")
