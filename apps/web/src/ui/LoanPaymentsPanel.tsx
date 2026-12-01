@@ -118,13 +118,17 @@ export function LoanPaymentsPanel({ loan, onChanged }: { loan: LoanEnvelope; onC
     event.preventDefault(); setBusy(true); setMessage(""); setSettlementPreview(null);
     try {
       setMessage("Preparing settlement preview…");
-      await waitFor("settlement");
-      const current = getCopy("settlement");
-      if (!current) throw new Error("finance_payment_settlement_form_not_ready");
+      // The displayed date/method fields are already controlled by React. Do not
+      // block the financial preview on the recoverable-draft write queue: on slow
+      // Room-backed WebViews that queue can remain pending even though the
+      // read-only calculation is available. Persist the preview behind any
+      // outstanding field updates, but let the user see the calculated amount.
+      if (!getCopy("settlement")) throw new Error("finance_payment_settlement_form_not_ready");
       setMessage("Calculating settlement balance…");
       const preview = await services.financeLoanSettlements.preview({ loanId: loan.id, businessDate: settlementDate });
       setSettlementPreview(preview);
-      await updateDraftField("settlement", "previewJson", JSON.stringify(preview));
+      void updateDraftField("settlement", "previewJson", JSON.stringify(preview))
+        .catch(error => setMessage(error instanceof Error ? error.message : "Settlement preview could not be saved to its recoverable draft."));
     } catch (error) { setMessage(error instanceof Error ? error.message : "Settlement preview failed."); }
     finally { setBusy(false); }
   }
