@@ -223,9 +223,13 @@ export class FinanceLoanPaymentService {
   private async loadForReadOnly(loanId: string): Promise<{ loan: RecordEnvelope<FinanceLoanRecordV1>; ledger?: RecordEnvelope<FinancePaymentLedgerV1>; operating?: Awaited<ReturnType<OperatingConfigurationServiceV1["get"]>> }> {
     const loan = await (this.loans.getForReadOnly ? this.loans.getForReadOnly(loanId) : this.loans.get(loanId));
     if (!loan) throw new Error("finance_payment_loan_not_found");
+    const operating = this.operatingConfiguration?.getForReadOnly
+      ? await this.operatingConfiguration.getForReadOnly()
+      : await this.operatingConfiguration?.get();
+    if (operating && operating.vehicleId !== loan.data.details.vehicleId) throw new Error("finance_payment_operating_vehicle_mismatch");
     const id = ledgerId(loanId), raw = await this.repository.get<unknown>(id);
     if (raw) assertLedger(raw.data, loanId);
-    return { loan, ledger: raw as RecordEnvelope<FinancePaymentLedgerV1> | undefined };
+    return { loan, ledger: raw as RecordEnvelope<FinancePaymentLedgerV1> | undefined, operating };
   }
 
   async list(loanId: string): Promise<readonly FinancePaymentEntryV1[]> {
@@ -303,6 +307,13 @@ export class FinanceLoanPaymentService {
       const nextLoan: RecordEnvelope<FinanceLoanRecordV1> = {
         ...loan, updatedAt: createdAt, revision: loan.revision + 1,
       };
+      if (operating) {
+        if (this.operatingConfiguration?.assertCurrentForReadOnly) {
+          await this.operatingConfiguration.assertCurrentForReadOnly(operating);
+        } else {
+          await this.operatingConfiguration?.assertCurrent(operating);
+        }
+      }
       if (await this.repository.compareAndSetMany([
         { id: loan.id, expectedRevision: loan.revision, next: nextLoan },
         { id, expectedRevision: ledger?.revision ?? null, next },
