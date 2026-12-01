@@ -248,7 +248,7 @@ export class FinanceLoanPaymentService {
     }
     if (!Array.isArray(input.allocations)) throw new Error("finance_payment_allocations_invalid");
     for (let attempt = 0; attempt < 12; attempt++) {
-      const { loan, ledger, operating } = await this.load(input.loanId);
+      const { loan, ledger } = await this.loadForReadOnly(input.loanId);
       await this.assertScheduleVersionForDate(input.loanId, input.scheduleVersion, input.businessDate);
       const rows = await this.resolveScheduleRows(input.loanId, loan.data, input.scheduleVersion);
       const entries = ledger?.data.entries ?? [];
@@ -303,7 +303,6 @@ export class FinanceLoanPaymentService {
       const nextLoan: RecordEnvelope<FinanceLoanRecordV1> = {
         ...loan, updatedAt: createdAt, revision: loan.revision + 1,
       };
-      if (operating) await this.operatingConfiguration?.assertCurrent(operating);
       if (await this.repository.compareAndSetMany([
         { id: loan.id, expectedRevision: loan.revision, next: nextLoan },
         { id, expectedRevision: ledger?.revision ?? null, next },
