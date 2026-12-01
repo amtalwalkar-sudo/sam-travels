@@ -83,7 +83,7 @@ class AdminFormsCapacitorAcceptanceTest : DriverOverlayServicePresentationTestSu
             set(activity, "Driving licence number", "LIC-" + marker)
             set(activity, "Mobile number", "9990001111")
             click(activity, "Save driver")
-            assertTrue("Saved; stage=" + javascriptValue(activity, "document.querySelector('.admin-capability-form')?.dataset.saveStage") + "; ui=" + javascriptValue(activity, "document.body.innerText"), await(activity, "document.body.innerText.includes('Driver saved')", 15000))
+            assertTrue("Driver save stage=" + AdminTestUiControlSupport.formStage(activity, this, "Driver name"), await(activity, "document.body.innerText.includes('Driver saved')", 15000))
             val configuredVehicleRows = db.records().list().filter { row ->
                 if (row.id != vehicleRecordId) return@filter false
                 val data = org.json.JSONObject(row.json).optJSONObject("data") ?: return@filter false
