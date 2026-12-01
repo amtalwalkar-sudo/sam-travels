@@ -119,4 +119,14 @@ internal object AdminTestUiControlSupport {
         }
         evaluate("document.getElementById('admin-section-trigger-vehicle')?.click()")
     }
+    fun vehicleSaveFailure(db: LocalDatabase, registration: String, ui: String) =
+        "Vehicle saved; room=" + db.records().get("feature:vehicle:" + registration)?.json + "; ui=" + ui
+
+    fun workConfigurationFailure(db: LocalDatabase, driverRecordId: String, vehicleRecordId: String, ui: String): String {
+        val driverId = JSONObject(db.records().get(driverRecordId)?.json ?: "{}")
+            .optJSONObject("data")?.optString("driverId").orEmpty()
+        return "Work configured; ui=" + ui + "; selected=" + db.records().get("work:selected-driver")?.json +
+            "; vehicle=" + db.records().get(vehicleRecordId)?.json +
+            "; assignment=" + db.records().get("feature:driver-records:assignment:" + driverId)?.json
+    }
 }
