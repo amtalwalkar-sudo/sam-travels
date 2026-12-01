@@ -84,7 +84,7 @@ class AdminEntryPathAuditCapacitorAcceptanceTest : DriverOverlayServicePresentat
    support.set(activity, "Ownership", "Owned")
    support.click(activity, "Create vehicle")
    val vehicleVisible = support.await(activity, "document.body.innerText.includes('$registration')", 15000)
-   assertTrue("Vehicle saved; room=" + db.records().get("feature:vehicle:" + registration)?.json + "; ui=" + support.javascriptValue(activity, "document.body.innerText"), vehicleVisible)
+   assertTrue(AdminTestUiControlSupport.vehicleSaveFailure(db, registration, support.javascriptValue(activity, "document.body.innerText") ?: ""), vehicleVisible)
    vehicleRecordId = "feature:vehicle:" + registration
    assertNotNull("Vehicle in Room", db.records().get(vehicleRecordId!!))
    support.eval(activity, "document.getElementById('admin-section-trigger-driver')?.click()")
