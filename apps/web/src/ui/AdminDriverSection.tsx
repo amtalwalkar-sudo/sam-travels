@@ -80,7 +80,7 @@ export function DriverSection() {
   }
 
   async function save(e: FormEvent) {
-    e.preventDefault(); const formElement = e.currentTarget; setBusy(true); setSaveStage("waiting_for_draft_writes"); formElement.dataset.saveStage = "waiting_for_draft_writes"; setMessage("");
+    e.preventDefault(); const formElement = e.currentTarget as HTMLFormElement; setBusy(true); setSaveStage("waiting_for_draft_writes"); formElement.dataset.saveStage = "waiting_for_draft_writes"; setMessage("");
     try {
       await updateQueue.current;
       formElement.dataset.saveStage = "draft_writes_complete";
