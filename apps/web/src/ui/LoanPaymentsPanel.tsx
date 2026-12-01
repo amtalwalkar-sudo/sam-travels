@@ -117,9 +117,11 @@ export function LoanPaymentsPanel({ loan, onChanged }: { loan: LoanEnvelope; onC
   async function previewSettlement(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setMessage(""); setSettlementPreview(null);
     try {
+      setMessage("Preparing settlement preview…");
       await waitFor("settlement");
       const current = getCopy("settlement");
       if (!current) throw new Error("finance_payment_settlement_form_not_ready");
+      setMessage("Calculating settlement balance…");
       const preview = await services.financeLoanSettlements.preview({ loanId: loan.id, businessDate: settlementDate });
       setSettlementPreview(preview);
       await updateDraftField("settlement", "previewJson", JSON.stringify(preview));
