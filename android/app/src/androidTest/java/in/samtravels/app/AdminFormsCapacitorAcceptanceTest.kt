@@ -17,7 +17,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 @RunWith(AndroidJUnit4::class)
-class AdminFormsCapacitorAcceptanceTest {
+class AdminFormsCapacitorAcceptanceTest : DriverOverlayServicePresentationTestSupport() {
     @Test fun replacementAdminFormsUseRoomBackedWebView() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val app = instrumentation.targetContext.applicationContext
