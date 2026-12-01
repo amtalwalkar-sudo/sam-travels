@@ -71,9 +71,7 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
             sourceDb.records().put(StoredRecord(
                 settings.getString("id"), settings.toString(), 1, settings.getString("updatedAt"),
             ))
-            // Restore the same single Driver–Vehicle operating pair referenced
-            // by the fixture's completed Work trips. Performance resolves this
-            // authoritative context from Room and must not infer it from trips.
+            // Seed the authoritative single Driver–Vehicle Work context.
             val driverId = "driver-1"
             val assignmentId = "assignment-1"
             val driverAt = "2026-01-01T00:00:00.000Z"
@@ -149,8 +147,7 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
             ))
             val exported = snapshot(sourceDb)
             expectedGraph = recordGraph(exported)
-            // Restore through the same production coordinator used by BackupPlugin
-            // into the exact database name opened by RoomStorePlugin in MainActivity.
+            // Restore through the production coordinator into MainActivity's DB.
             val destination = Room.databaseBuilder(context, LocalDatabase::class.java, databaseName)
                 .addMigrations(LocalDatabase.MIGRATION_1_2, LocalDatabase.MIGRATION_2_3)
                 .allowMainThreadQueries().build()
@@ -167,8 +164,7 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
         } finally {
             sourceDb.close()
         }
-        // Reopen the real app DB and pass its production startup-recovery gate
-        // before the Activity/WebView is allowed to read it.
+        // Reopen the real DB through production startup recovery.
         val reopened = Room.databaseBuilder(context, LocalDatabase::class.java, databaseName)
             .addMigrations(LocalDatabase.MIGRATION_1_2, LocalDatabase.MIGRATION_2_3)
             .allowMainThreadQueries().build()
@@ -214,7 +210,7 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
             val webView = webViewRef.get() ?: throw AssertionError("MainActivity did not attach its Capacitor WebView")
             stage = "wait for local workspace"
             waitFor(webView, 90) { it.getString("body").contains("Local workspace ready") }
-            // Bootstrap must not add a demo vehicle beside the restored Room vehicle.
+            // Bootstrap must not add a demo vehicle.
             val afterBootstrap = Room.databaseBuilder(context, LocalDatabase::class.java, databaseName)
                 .addMigrations(LocalDatabase.MIGRATION_1_2, LocalDatabase.MIGRATION_2_3)
                 .allowMainThreadQueries().build()
