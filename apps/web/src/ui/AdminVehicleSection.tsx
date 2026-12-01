@@ -121,6 +121,9 @@ export function VehicleSection() {
       closeForm();
       setMessage(editing ? "Vehicle details updated." : "Vehicle record created.");
       await refresh();
+      // Driver setup readiness depends on the active Vehicle count. Notify the
+      // independently-owned Driver section after the canonical Vehicle commit.
+      window.dispatchEvent(new Event("admin-vehicle-records-updated"));
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Vehicle could not be saved.");
     } finally { setSaving(false); }
