@@ -7,10 +7,16 @@
 
 ## Latest executed evidence
 
-- Workflow: [Sam Travels CI run 46705336955](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/46705336955), tested commit `17e7b04de1bb221fd670e27a42fe901b2e6760c6` (not the later Room read-queue commits).
-- Architecture and web jobs: **Passed**.
-- Android job: **Failed**. `AdminEntryPathAuditCapacitorAcceptanceTest.calculationAndExpenseEntryPathsCommitThroughRoomBackedWebView` timed out waiting for the settlement preview to render `Settlement amount:`; the UI remained at `Calculating settlement balance…`. `AdminFormsCapacitorAcceptanceTest.replacementAdminFormsUseRoomBackedWebView` timed out while Work configuration remained at `Checking Work shift state…`.
-- These failures are release-blocking. The subsequent Room read/write executor separation is a candidate correction and remains **Not verified** until a new Android run completes.
+- Workflow: [Sam Travels CI run 46727865987](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/46727865987), tested PR head `67f2e79f1b465b43b6c19c39ddecabc3f481ee83`.
+- Architecture and Web jobs: **Passed**.
+- Android job: **Failed** in the required Android Room/workflow/backup reliability gate. Two acceptance failures were reported:
+  - `AdminEntryPathAuditCapacitorAcceptanceTest.calculationAndExpenseEntryPathsCommitThroughRoomBackedWebView`: assertion `Vehicle saved` failed.
+  - `AdminFormsCapacitorAcceptanceTest.replacementAdminFormsUseRoomBackedWebView`: assertion `Work configured` failed; the rendered Admin/Work view remained at `Checking the active Driver and Vehicle…`.
+- The integrated regression gate failed because Android concluded `failure`; the cross-platform backup and production geocoder jobs were skipped under this PR run's conditions.
+- The Android log also contains a Room parity test stack location at `DriverTripFinancialStoreTest.kt:123`, but the reported test summary lists only the two acceptance failures above. Treat that log line as diagnostic evidence to inspect, not as a separately confirmed failing test.
+- Previous run `46705336955` recorded earlier settlement-preview and Work-state timeouts on an older commit. Do not carry those forward as the latest failure without reproducing them.
+- These failures remain release-blocking. No affected verification row is marked Passed based on the current run.
+
 
 ## 1. Global shell and application controls
 
@@ -78,8 +84,8 @@
 | People and roles | Person selector, active role selector, Activate role | Activate only permitted identity/role and preserve stable attribution | `PersonIdentityPanel.tsx` | Not verified |
 | People and roles | Driver-to-vehicle selector/link | Invoke canonical assignment capability and display authoritative selection | `PersonIdentityPanel.tsx`; driver assignment tests | Not verified |
 | Business setup | Business start date and Save/Set date | Persist approved setting and display source/effective date; no duplicate writes | `AdminBusinessSetupSection.tsx`; Admin browser acceptance | Not verified |
-| Vehicle | Add vehicle, form fields, Create/Save vehicle, Cancel, Edit | Validate and persist through Vehicle owner; preserve identity/lifecycle policy | `AdminVehicleSection.tsx`; Admin browser acceptance | Not verified |
-| Driver | Add driver, fields, Save driver, Cancel, Edit, Configure for Work/Verify configuration | Persist driver records and assignment through owning services; show exact result | `AdminDriverSection.tsx`; `AdminFormsCapacitorAcceptanceTest` | Failed — Work state check remained pending in run 46705336955; later Room queue fix not yet verified |
+| Vehicle | Add vehicle, form fields, Create/Save vehicle, Cancel, Edit | Validate and persist through Vehicle owner; preserve identity/lifecycle policy | `AdminVehicleSection.tsx`; `AdminEntryPathAuditCapacitorAcceptanceTest` | Failed — `Vehicle saved` assertion in run 46727865987 |
+| Driver | Add driver, fields, Save driver, Cancel, Edit, Configure for Work/Verify configuration | Persist driver records and assignment through owning services; show exact result | `AdminDriverSection.tsx`; `AdminFormsCapacitorAcceptanceTest` | Failed — `Work configured` assertion; view remained at active Driver/Vehicle check in run 46727865987 |
 | Compliance | Add compliance/renewal, validity/cost/document/renewal selectors, Save record, Cancel | Preserve validity and renewal rules; reject invalid dates; verify durable record | `AdminComplianceSection.tsx`; Compliance browser acceptance | Not verified |
 | Compliance corrections | Correct details/history toggle, field selector, corrected value, reason, Append correction | Append immutable correction with reason and expected revisions; preserve original | `ComplianceHistoricalCorrection.tsx`; correction tests | Not verified |
 | Compliance overlap/review | All review actions, selectors and confirmations | Verify source pair, review status and action eligibility; no silent resolution | Compliance review components/tests | Not verified |
