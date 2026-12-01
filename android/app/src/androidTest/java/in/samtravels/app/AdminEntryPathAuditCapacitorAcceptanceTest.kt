@@ -20,7 +20,7 @@ class AdminEntryPathAuditCapacitorAcceptanceTest : DriverOverlayServicePresentat
    .addMigrations(LocalDatabase.MIGRATION_1_2, LocalDatabase.MIGRATION_2_3)
    .enableMultiInstanceInvalidation().allowMainThreadQueries().build()
  val support = AdminFormsCapacitorAcceptanceTest()
- val marker="Entry audit "+UUID.randomUUID().toString().take(8)
+ val marker="Audit "+UUID.randomUUID().toString().take(8)
  var fuelRecordId: String? = null
  var adminFeeRecordId: String? = null
  val fuelRecordIds = mutableListOf<String>()
