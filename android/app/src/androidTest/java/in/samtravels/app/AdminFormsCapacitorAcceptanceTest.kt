@@ -6,7 +6,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -112,7 +111,7 @@ class AdminFormsCapacitorAcceptanceTest : DriverOverlayServicePresentationTestSu
             assertNotNull("Assignment", assignmentHistory)
             val assignment = org.json.JSONObject(assignmentHistory!!.json).getJSONObject("data").getJSONArray("assignments").getJSONObject(0)
             assertEquals("Vehicle link", vehicleRecordId, assignment.getString("vehicleId"))
-            assertFalse("Assignment open", assignment.has("unassignedAt"))
+            assertTrue(!assignment.has("unassignedAt"))
             val fuelRecovery = AdminEntryPathAuditTestSupport.assertFuelDraftAndPostCommitRecovery(
                 activity, this, db, vehicleRecordId, marker + " Admin",
             )
