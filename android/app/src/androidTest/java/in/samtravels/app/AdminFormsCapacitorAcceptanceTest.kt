@@ -100,8 +100,12 @@ class AdminFormsCapacitorAcceptanceTest {
             assertRoomOperationReceiptExists(db, driverRecordId)
             AdminTestUiControlSupport.clickDriverWorkConfiguration(activity, marker + " Driver",
                 { script, timeout -> await(activity, script, timeout) }, { script -> javascriptValue(activity, script) })
-            assertTrue("Work configured: " + javascriptValue(activity, "document.body.innerText"),
-                await(activity, "document.body.innerText.includes('$marker Driver is configured with $registration for Work.')", 30000))
+            val workConfigured = await(activity, "document.body.innerText.includes('$marker Driver is configured with $registration for Work.')", 30000)
+            assertTrue("Work configured: ui=" + javascriptValue(activity, "document.body.innerText") +
+                "; driver=" + db.records().list().filter { it.id.startsWith("feature:driver-records:driver:") }.joinToString { it.id } +
+                "; vehicle=" + db.records().get(vehicleRecordId)?.json +
+                "; assignment=" + db.records().get("feature:driver-records:assignment:" + org.json.JSONObject(db.records().get(driverRecordId)!!.json).getJSONObject("data").getString("driverId"))?.json,
+                workConfigured)
             val configuredDriverData = org.json.JSONObject(configuredDriverRows.single().json).getJSONObject("data")
             val selectedWorkDriver = db.records().get("work:selected-driver")
             assertNotNull("Selection exists", selectedWorkDriver)
