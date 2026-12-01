@@ -213,7 +213,6 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
             val webView = webViewRef.get() ?: throw AssertionError("MainActivity did not attach its Capacitor WebView")
             stage = "wait for local workspace"
             waitFor(webView, 90) { it.getString("body").contains("Local workspace ready") }
-            // Bootstrap must not add a demo vehicle.
             val afterBootstrap = Room.databaseBuilder(context, LocalDatabase::class.java, databaseName)
                 .addMigrations(LocalDatabase.MIGRATION_1_2, LocalDatabase.MIGRATION_2_3)
                 .allowMainThreadQueries().build()
