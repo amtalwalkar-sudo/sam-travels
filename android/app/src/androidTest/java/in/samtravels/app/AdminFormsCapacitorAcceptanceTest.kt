@@ -73,9 +73,9 @@ class AdminFormsCapacitorAcceptanceTest : DriverOverlayServicePresentationTestSu
             set(activity, "Year of manufacture", "2024")
             set(activity, "Ownership", "Owned")
             click(activity, "Create vehicle")
-            assertTrue("Vehicle saved", await(activity, "document.body.innerText.includes('$registration')", 15000))
+            assertTrue("Vehicle save", await(activity, "document.body.innerText.includes('$registration')", 15000))
             val vehicleRecordId = "feature:vehicle:" + registration
-            assertTrue("Vehicle persisted", db.records().get(vehicleRecordId) != null)
+            assertTrue("Vehicle Room row", db.records().get(vehicleRecordId) != null)
             assertRoomOperationReceiptExists(db, vehicleRecordId)
             eval(activity, "document.getElementById('admin-section-trigger-driver')?.click()")
             click(activity, "Add driver")
@@ -83,19 +83,19 @@ class AdminFormsCapacitorAcceptanceTest : DriverOverlayServicePresentationTestSu
             set(activity, "Driving licence number", "LIC-" + marker)
             set(activity, "Mobile number", "9990001111")
             click(activity, "Save driver")
-            assertTrue("Driver saved", await(activity, "document.body.innerText.includes('Driver created')", 15000))
+            assertTrue("Driver saved", await(activity, "document.body.innerText.includes('Driver saved')", 15000))
             val configuredVehicleRows = db.records().list().filter { row ->
                 if (row.id != vehicleRecordId) return@filter false
                 val data = org.json.JSONObject(row.json).optJSONObject("data") ?: return@filter false
                 data.optString("lifecycleState") == "active"
             }
-            assertEquals("One active vehicle", 1, configuredVehicleRows.size)
+            assertEquals("One active Vehicle", 1, configuredVehicleRows.size)
             val configuredDriverRows = db.records().list().filter { row ->
                 val data = org.json.JSONObject(row.json).optJSONObject("data") ?: return@filter false
                 data.optString("name") == marker + " Driver" &&
                     data.optString("lifecycleState") == "active"
             }
-            assertEquals("One active driver", 1, configuredDriverRows.size)
+            assertEquals("One active Driver", 1, configuredDriverRows.size)
             val driverRecordId = configuredDriverRows.single().id
             assertRoomOperationReceiptExists(db, driverRecordId)
             AdminTestUiControlSupport.clickDriverWorkConfiguration(activity, marker + " Driver",
@@ -106,12 +106,12 @@ class AdminFormsCapacitorAcceptanceTest : DriverOverlayServicePresentationTestSu
             val selectedWorkDriver = db.records().get("work:selected-driver")
             assertNotNull("Selection exists", selectedWorkDriver)
             val selectedWorkDriverData = org.json.JSONObject(selectedWorkDriver!!.json).getJSONObject("data")
-            assertEquals("Selection matches",
+            assertEquals("Selection",
                 configuredDriverData.getString("driverId"), selectedWorkDriverData.getString("driverId"))
             val assignmentHistory = db.records().get("feature:driver-records:assignment:" + configuredDriverData.getString("driverId"))
-            assertNotNull("Assignment exists", assignmentHistory)
+            assertNotNull("Assignment", assignmentHistory)
             val assignment = org.json.JSONObject(assignmentHistory!!.json).getJSONObject("data").getJSONArray("assignments").getJSONObject(0)
-            assertEquals("Vehicle assigned", vehicleRecordId, assignment.getString("vehicleId"))
+            assertEquals("Vehicle link", vehicleRecordId, assignment.getString("vehicleId"))
             assertFalse("Assignment open", assignment.has("unassignedAt"))
             val fuelRecovery = AdminEntryPathAuditTestSupport.assertFuelDraftAndPostCommitRecovery(
                 activity, this, db, vehicleRecordId, marker + " Admin",
@@ -140,7 +140,7 @@ class AdminFormsCapacitorAcceptanceTest : DriverOverlayServicePresentationTestSu
             }
             assertNotNull("Compliance saved", savedCompliance)
             val savedComplianceData = org.json.JSONObject(savedCompliance!!.json).getJSONObject("data")
-            assertEquals("Compliance vehicle link", vehicleRecordId,
+            assertEquals("Compliance Vehicle", vehicleRecordId,
                 savedComplianceData.getString("vehicleId"))
             assertRoomOperationReceiptExists(db, savedCompliance!!.id)
             assertTrue("Challan form", await(activity,
