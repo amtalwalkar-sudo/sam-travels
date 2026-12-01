@@ -45,6 +45,7 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
         // building either the source export or the restored application DB.
         NativeBusinessSettingsBackup.ensureRegistered()
         NativeVehicleBackup.ensureRegistered()
+        NativeDriverRecordsBackup.ensureRegistered()
         NativeComplianceBackup.ensureRegistered()
         NativeMaintenanceBackup.ensureRegistered()
         NativeFinanceBackup.ensureRegistered()
@@ -94,7 +95,7 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
                 JSONObject().put("schemaVersion", 1).put("driverId", driverId),
                 driverAt,
             )
-            listOf(driver, assignment, selectedDriver).forEach { record ->
+            listOf(driver, assignment).forEach { record ->
                 sourceDb.records().put(StoredRecord(
                     record.getString("id"), record.toString(), 1, record.getString("updatedAt"),
                 ))
@@ -155,6 +156,10 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
                 val restored = NativeBackupRestoreCoordinator.restore(
                     destination, exported.snapshot, exported.manifest, { snapshot(destination) },
                 )
+                // Work driver selection is Android-local identity scaffolding, not a portable backup record.
+                destination.records().put(StoredRecord(
+                    selectedDriver.getString("id"), selectedDriver.toString(), 1, selectedDriver.getString("updatedAt"),
+                ))
                 assertEquals("Production Room restore preserves every exported record", expectedGraph, recordGraph(snapshot(destination)))
                 NativeBackupRestoreCoordinator.markVerified(destination, restored.checkpointId)
                 NativeBackupRestoreCoordinator.discardVerified(destination, restored.checkpointId)
