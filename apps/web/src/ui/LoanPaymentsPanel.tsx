@@ -118,11 +118,7 @@ export function LoanPaymentsPanel({ loan, onChanged }: { loan: LoanEnvelope; onC
     event.preventDefault(); setBusy(true); setMessage(""); setSettlementPreview(null);
     try {
       setMessage("Preparing settlement preview…");
-      // The displayed date/method fields are already controlled by React. Do not
-      // block the financial preview on the recoverable-draft write queue: on slow
-      // Room-backed WebViews that queue can remain pending even though the
-      // read-only calculation is available. Persist the preview behind any
-      // outstanding field updates, but let the user see the calculated amount.
+      // Calculate independently of the recoverable-draft write queue.
       if (!getCopy("settlement")) throw new Error("finance_payment_settlement_form_not_ready");
       setMessage("Calculating settlement balance…");
       const preview = await services.financeLoanSettlements.preview({ loanId: loan.id, businessDate: settlementDate });
