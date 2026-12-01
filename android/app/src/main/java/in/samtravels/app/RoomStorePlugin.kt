@@ -202,14 +202,21 @@ class RoomStorePlugin : Plugin() {
             call.reject("Record id required")
             return
         }
+        val queuedAt = SystemClock.elapsedRealtime()
+        if (BuildConfig.DEBUG) Log.d("RoomStorePlugin", "get queued id=$id")
         enqueueRead(call) {
+            val startedAt = SystemClock.elapsedRealtime()
+            if (BuildConfig.DEBUG) Log.d("RoomStorePlugin", "get started id=$id after=\${startedAt - queuedAt}ms")
             try {
                 NativeStartupRecovery.ensure(db)
+                if (BuildConfig.DEBUG) Log.d("RoomStorePlugin", "get recovery ready id=$id")
                 val row = db.records().get(id)
                 val out = JSObject()
                 if (row != null) out.put("record", decodeStoredRow(row))
                 call.resolve(out)
+                if (BuildConfig.DEBUG) Log.d("RoomStorePlugin", "get resolved id=$id found=\${row != null} duration=\${SystemClock.elapsedRealtime() - startedAt}ms")
             } catch (error: Exception) {
+                if (BuildConfig.DEBUG) Log.e("RoomStorePlugin", "get failed id=$id duration=\${SystemClock.elapsedRealtime() - startedAt}ms", error)
                 call.reject("Room read failed", error)
             }
         }
