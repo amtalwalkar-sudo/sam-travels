@@ -72,7 +72,6 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
             sourceDb.records().put(StoredRecord(
                 settings.getString("id"), settings.toString(), 1, settings.getString("updatedAt"),
             ))
-            // Seed the authoritative single Driver–Vehicle Work context.
             val driverId = "driver-1"
             val assignmentId = "assignment-1"
             val driverAt = "2026-01-01T00:00:00.000Z"
@@ -156,8 +155,7 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
                 val restored = NativeBackupRestoreCoordinator.restore(
                     destination, exported.snapshot, exported.manifest, { snapshot(destination) },
                 )
-                // Work driver selection is Android-local identity scaffolding, not a portable backup record.
-                destination.records().put(StoredRecord(
+                    destination.records().put(StoredRecord(
                     selectedDriver.getString("id"), selectedDriver.toString(), 1, selectedDriver.getString("updatedAt"),
                 ))
                 assertEquals("Production Room restore preserves every exported record", expectedGraph, recordGraph(snapshot(destination)))
