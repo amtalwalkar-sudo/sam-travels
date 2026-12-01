@@ -44,7 +44,7 @@ class AdminEntryPathAuditCapacitorAcceptanceTest : DriverOverlayServicePresentat
    assertTrue("Drive loads", support.await(activity, "!!document.querySelector('.driver-card')", 30000))
    assertTrue("No Work driver selected", support.await(activity,
        "document.body.innerText.includes('No driver is selected for Work.')", 15000))
-   assertTrue("Start shift blocker shown", support.await(activity,
+   assertTrue("Shift blocker", support.await(activity,
        "document.body.innerText.includes('Start shift unavailable:')", 15000))
    assertTrue("Start shift disabled", support.await(activity,
        "[...document.querySelectorAll('.driver-card button')].some(b=>b.textContent.trim()==='Start shift'&&b.disabled)", 15000))
@@ -54,7 +54,7 @@ class AdminEntryPathAuditCapacitorAcceptanceTest : DriverOverlayServicePresentat
    support.set(activity, "Person name", "$marker Admin")
    support.eval(activity, "document.querySelector('form button')?.click()")
    assertTrue("Enroll", support.await(activity, "document.querySelector('[role=status]')?.textContent.includes('Person enrolled')", 15000))
-   assertTrue("Activation controls", support.await(activity,
+   assertTrue("Activation", support.await(activity,
        "(()=>{const l=[...document.querySelectorAll('label')].find(n=>n.textContent.includes('Select person'));return !!l?.querySelector('select')&&[...l.querySelectorAll('option')].some(o=>o.textContent.trim()==='$marker Admin')})()", 15000))
    support.set(activity, "Select person", "$marker Admin")
    support.set(activity, "Active role", "admin")
@@ -63,7 +63,7 @@ class AdminEntryPathAuditCapacitorAcceptanceTest : DriverOverlayServicePresentat
    support.eval(activity, "document.getElementById('admin-section-trigger-business-setup')?.click()")
    support.set(activity, "Business start date", "2026-11-15")
    support.click(activity, "Set business start date")
-   assertTrue("Start date stored",
+   assertTrue("Start date",
        support.await(activity, "document.body.innerText.includes('Business start date saved.')", 15000))
    AdminTestUiControlSupport.retireProfileVehicle(
        { label, value -> support.set(activity, label, value) },
