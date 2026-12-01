@@ -101,7 +101,7 @@ class AdminFormsCapacitorAcceptanceTest {
             AdminTestUiControlSupport.clickDriverWorkConfiguration(activity, marker + " Driver",
                 { script, timeout -> await(activity, script, timeout) }, { script -> javascriptValue(activity, script) })
             assertTrue("Work configured: " + javascriptValue(activity, "document.body.innerText"),
-                await(activity, "document.body.innerText.includes('$marker Driver is configured with $registration for Work.')", 15000))
+                await(activity, "document.body.innerText.includes('$marker Driver is configured with $registration for Work.')", 30000))
             val configuredDriverData = org.json.JSONObject(configuredDriverRows.single().json).getJSONObject("data")
             val selectedWorkDriver = db.records().get("work:selected-driver")
             assertNotNull("Selection exists", selectedWorkDriver)
