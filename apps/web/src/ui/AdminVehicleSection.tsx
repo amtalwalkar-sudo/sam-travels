@@ -28,6 +28,7 @@ export function VehicleSection() {
   const [copy, setCopy] = useState<Awaited<ReturnType<typeof services.formRuntime.open>>>();
   const copyRef = useRef<Awaited<ReturnType<typeof services.formRuntime.open>> | undefined>(undefined);
   const updateQueue = useRef<Promise<void>>(Promise.resolve());
+  const draftWriteSequence = useRef(0);
   const instanceIdRef = useRef("");
 
   const refresh = useCallback(async () => {
@@ -85,14 +86,19 @@ export function VehicleSection() {
 
   function updateField<K extends keyof VehicleForm>(field: K, value: VehicleForm[K]) {
     setForm(previous => ({ ...previous, [field]: value }));
+    const sequence = ++draftWriteSequence.current;
+    document.documentElement.dataset.vehicleDraftQueued = String(sequence);
     updateQueue.current = updateQueue.current.then(async () => {
+      document.documentElement.dataset.vehicleDraftActive = String(sequence);
       const current = copyRef.current;
-      if (!current) return;
+      if (!current) { document.documentElement.dataset.vehicleDraftCompleted = String(sequence); return; }
       const storedValue = field === "yearOfManufacture" ? (value === "" ? undefined : Number(value)) : value;
       const next = await services.formRuntime.update(VEHICLE_FORM_V1, current, field, storedValue);
       copyRef.current = next;
       setCopy(next);
+      document.documentElement.dataset.vehicleDraftCompleted = String(sequence);
     }).catch(error => {
+      document.documentElement.dataset.vehicleDraftFailed = String(sequence);
       setMessage(error instanceof Error ? error.message : "Vehicle draft could not be saved.");
     });
   }
@@ -104,12 +110,14 @@ export function VehicleSection() {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setSaving(true); setSaveStage("waiting_for_draft_writes"); setMessage("");
+    const formElement = event.currentTarget;
+    setSaving(true); setSaveStage("waiting_for_draft_writes"); formElement.dataset.saveStage = "waiting_for_draft_writes"; setMessage("");
     try {
       console.info("[VehicleSave] waiting for queued draft writes");
       await updateQueue.current;
+      formElement.dataset.saveStage = "draft_writes_complete";
       console.info("[VehicleSave] draft writes complete", copyRef.current?.revision, copyRef.current?.status);
-      setSaveStage("checking_operating_state");
+      setSaveStage("checking_operating_state"); formElement.dataset.saveStage = "checking_operating_state";
       if (editing && form.lifecycleState !== editing.data.lifecycleState && (await workRuntime.snapshot()).state !== "idle") {
         throw new Error("operating_configuration_locked_during_shift");
       }
@@ -124,9 +132,9 @@ export function VehicleSection() {
         }
       }
       console.info("[VehicleSave] submitting canonical vehicle", current.revision, current.operationId);
-      setSaveStage("shared_form_submission");
+      setSaveStage("shared_form_submission"); formElement.dataset.saveStage = "shared_form_submission";
       await services.formRuntime.save(VEHICLE_FORM_V1, current);
-      setSaveStage("shared_form_completed");
+      setSaveStage("shared_form_completed"); formElement.dataset.saveStage = "shared_form_completed";
       console.info("[VehicleSave] canonical vehicle submission completed");
       closeForm();
       setMessage(editing ? "Vehicle details updated." : "Vehicle record created.");
@@ -135,7 +143,7 @@ export function VehicleSection() {
       // independently-owned Driver section after the canonical Vehicle commit.
       window.dispatchEvent(new Event("admin-vehicle-records-updated"));
     } catch (error) {
-      setSaveStage("failed");
+      setSaveStage("failed"); formElement.dataset.saveStage = "failed";
       setMessage(error instanceof Error ? error.message : "Vehicle could not be saved.");
     } finally { setSaving(false); }
   }
