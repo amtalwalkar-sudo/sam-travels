@@ -42,11 +42,11 @@ class AdminEntryPathAuditCapacitorAcceptanceTest : DriverOverlayServicePresentat
  ) as MainActivity
  try {
    assertTrue("Drive loads", support.await(activity, "!!document.querySelector('.driver-card')", 30000))
-   assertTrue("No Work driver selected", support.await(activity,
+   assertTrue("No driver", support.await(activity,
        "document.body.innerText.includes('No driver is selected for Work.')", 15000))
    assertTrue("Shift blocker", support.await(activity,
        "document.body.innerText.includes('Start shift unavailable:')", 15000))
-   assertTrue("Start shift disabled", support.await(activity,
+   assertTrue("Shift disabled", support.await(activity,
        "[...document.querySelectorAll('.driver-card button')].some(b=>b.textContent.trim()==='Start shift'&&b.disabled)", 15000))
    support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Admin')n.click()})")
    assertTrue("Admin shell", support.await(activity, "!!document.querySelector('.admin-replacement-shell')", 15000))
@@ -93,7 +93,7 @@ class AdminEntryPathAuditCapacitorAcceptanceTest : DriverOverlayServicePresentat
    support.set(activity, "Driving licence number", "LIC-" + marker)
    support.set(activity, "Mobile number", "9990001111")
    support.click(activity, "Save driver")
-   assertTrue("Driver saved", support.await(activity, "document.body.innerText.includes('Driver created')", 15000))
+   assertTrue("Driver", support.await(activity, "document.body.innerText.includes('Driver created')", 15000))
    val driverRows = db.records().list().filter { row ->
        row.id.startsWith("feature:driver-records:driver:") &&
            JSONObject(row.json).getJSONObject("data").optString("name") == marker + " Driver"
@@ -104,7 +104,7 @@ class AdminEntryPathAuditCapacitorAcceptanceTest : DriverOverlayServicePresentat
    DriverSetupWebViewRoomAcceptance().activateDriverIdentity(activity, support, marker)
    AdminTestUiControlSupport.clickDriverWorkConfiguration(activity, marker + " Driver",
        { script, timeout -> support.await(activity, script, timeout) }, { script -> support.javascriptValue(activity, script) })
-   assertTrue("Returns to Drive", support.await(activity,
+   assertTrue("Drive return", support.await(activity,
        "!!document.querySelector('.driver-card')&&!document.querySelector('.admin-replacement-shell')", 15000))
    val selectedDriver = db.records().get("work:selected-driver")
    assertNotNull("D",selectedDriver)
@@ -133,7 +133,7 @@ class AdminEntryPathAuditCapacitorAcceptanceTest : DriverOverlayServicePresentat
    support.set(activity, "Valid until", "2027-11-15")
    support.set(activity, "Total cost (₹)", "12000")
    support.click(activity, "Save record")
-   assertTrue("Compliance saved", support.await(activity, "document.body.innerText.includes('Compliance record saved')", 15000))
+   assertTrue("Compliance", support.await(activity, "document.body.innerText.includes('Compliance record saved')", 15000))
    val initialComplianceRows = db.records().list().filter { row ->
        row.id.startsWith("feature:compliance:") &&
            JSONObject(row.json).getJSONObject("data").optString("complianceName") == marker + " Insurance"
