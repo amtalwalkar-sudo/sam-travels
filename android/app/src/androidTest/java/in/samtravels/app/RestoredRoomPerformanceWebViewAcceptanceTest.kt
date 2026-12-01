@@ -71,6 +71,36 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
             sourceDb.records().put(StoredRecord(
                 settings.getString("id"), settings.toString(), 1, settings.getString("updatedAt"),
             ))
+            // Restore the same single Driver–Vehicle operating pair referenced
+            // by the fixture's completed Work trips. Performance resolves this
+            // authoritative context from Room and must not infer it from trips.
+            val driverId = "driver-1"
+            val assignmentId = "assignment-1"
+            val driverAt = "2026-01-01T00:00:00.000Z"
+            val driver = envelope(
+                "feature:driver-records:driver:" + driverId,
+                JSONObject().put("schemaVersion", 1).put("driverId", driverId)
+                    .put("name", "Performance Fixture Driver").put("lifecycleState", "active"),
+                driverAt,
+            )
+            val assignment = envelope(
+                "feature:driver-records:assignment:" + driverId,
+                JSONObject().put("schemaVersion", 1).put("driverId", driverId)
+                    .put("assignments", JSONArray().put(JSONObject()
+                        .put("assignmentId", assignmentId).put("vehicleId", vehicleId)
+                        .put("assignedAt", driverAt))),
+                driverAt,
+            )
+            val selectedDriver = envelope(
+                "work:selected-driver",
+                JSONObject().put("schemaVersion", 1).put("driverId", driverId),
+                driverAt,
+            )
+            listOf(driver, assignment, selectedDriver).forEach { record ->
+                sourceDb.records().put(StoredRecord(
+                    record.getString("id"), record.toString(), 1, record.getString("updatedAt"),
+                ))
+            }
             val secondTripId = "work:trip-financial-obligation:parity-trip-2"
             val secondTripAt = targetDate + "T05:00:00.000Z"
             val secondTrip = envelope(
