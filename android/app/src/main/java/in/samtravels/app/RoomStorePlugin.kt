@@ -306,13 +306,18 @@ class RoomStorePlugin : Plugin() {
         val expected = call.getObject("expectedRevisions") ?: JSONObject()
         val deleteNamespacePrefix = call.getString("deleteNamespacePrefix")
         enqueue(call) {
+            val startedAt = SystemClock.elapsedRealtime()
+            if (BuildConfig.DEBUG) Log.d("RoomStorePlugin", "commitFeatureUpgradeBatch started records=${records.length()} deletes=${deletes.length()}")
             try {
                 NativeStartupRecovery.ensure(db)
+                if (BuildConfig.DEBUG) Log.d("RoomStorePlugin", "commitFeatureUpgradeBatch recovery ready")
                 val committed = runBlocking { commitFeatureUpgradeBatch(db, records, deletes, expected, deleteNamespacePrefix) }
+                if (BuildConfig.DEBUG) Log.d("RoomStorePlugin", "commitFeatureUpgradeBatch resolved committed=$committed duration=${SystemClock.elapsedRealtime() - startedAt}ms")
                 val out = JSObject()
                 out.put("committed", committed)
                 call.resolve(out)
             } catch (error: Exception) {
+                if (BuildConfig.DEBUG) Log.e("RoomStorePlugin", "commitFeatureUpgradeBatch failed duration=${SystemClock.elapsedRealtime() - startedAt}ms", error)
                 call.reject("Feature extension upgrade transaction failed", error)
             }
         }
