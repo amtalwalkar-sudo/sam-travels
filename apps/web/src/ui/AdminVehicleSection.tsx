@@ -105,19 +105,25 @@ export function VehicleSection() {
     event.preventDefault();
     setSaving(true); setMessage("");
     try {
+      console.info("[VehicleSave] waiting for queued draft writes");
       await updateQueue.current;
+      console.info("[VehicleSave] draft writes complete", copyRef.current?.revision, copyRef.current?.status);
       if (editing && form.lifecycleState !== editing.data.lifecycleState && (await workRuntime.snapshot()).state !== "idle") {
         throw new Error("operating_configuration_locked_during_shift");
       }
       const current = copyRef.current;
       if (!current) throw new Error("vehicle_form_not_ready");
       if (form.lifecycleState === "active") {
+        console.info("[VehicleSave] checking active vehicle configuration");
         const existing = await services.vehicles.list();
+        console.info("[VehicleSave] vehicle list returned", existing.map(row => ({ id: row.id, state: row.data.lifecycleState })));
         if (existing.some(row => row.data.lifecycleState === "active" && row.id !== editing?.id)) {
           throw new Error("operating_vehicle_already_configured");
         }
       }
+      console.info("[VehicleSave] submitting canonical vehicle", current.revision, current.operationId);
       await services.formRuntime.save(VEHICLE_FORM_V1, current);
+      console.info("[VehicleSave] canonical vehicle submission completed");
       closeForm();
       setMessage(editing ? "Vehicle details updated." : "Vehicle record created.");
       await refresh();
