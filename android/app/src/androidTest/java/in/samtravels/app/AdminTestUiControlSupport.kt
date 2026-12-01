@@ -119,7 +119,7 @@ internal object AdminTestUiControlSupport {
         }
         evaluate("document.getElementById('admin-section-trigger-vehicle')?.click()")
     }
-    fun vehicleSaveFailure(db: LocalDatabase, registration: String) = "Vehicle saved; room=" + db.records().get("feature:vehicle:" + registration)?.json
+    fun vehicleSaveFailure(db: LocalDatabase, registration: String, activity: MainActivity, support: AdminFormsCapacitorAcceptanceTest) = "Vehicle saved; room=" + db.records().get("feature:vehicle:" + registration)?.json + "; ui=" + support.javascriptValue(activity, "document.body.innerText")
 
     fun workConfigurationFailure(db: LocalDatabase, driverRecordId: String, vehicleRecordId: String, ui: String): String {
         val driverId = JSONObject(db.records().get(driverRecordId)?.json ?: "{}")
