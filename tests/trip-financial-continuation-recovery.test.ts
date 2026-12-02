@@ -72,6 +72,29 @@ describe("trip-financial continuation recovery",()=>{
     });
   });
 
+  it("acknowledges an already-committed trip_create after interruption before continuation acknowledgement",async()=>{
+    const eventId="committed-before-ack";
+    const records=await seed("shift_active","attempting",eventId,at);
+    const repository=new DexieDriverWorkflowRepository();
+    const workflow=new DriverWorkflowService(repository,{capture:async transitionAt=>gps(transitionAt)});
+    const snapshot=await repository.getSnapshot();
+    const command={...createDriverCommandV2(snapshot,"trip_create","pwa",eventId,at),tripContext:{
+      schemaVersion:1 as const,shiftId:"shift-1",driverId:"driver-1",assignmentId:"assignment-1",
+      vehicleId:"feature:vehicle:MH01AB1234",operationalDate:"2026-12-02",
+    }};
+    await browserDatabase.driverEvents.put({eventId,command,gps:gps(at),committedAt:at,revision:6});
+    await browserDatabase.driverState.put({id:"driver-state",value:{
+      ...snapshot,revision:6,state:"going_to_pickup",activeTripId:eventId,tripContext:command.tripContext,
+    }});
+    const recovery=new TripFinancialContinuationRecoveryV1(records,workflow,"pwa",()=>at,()=>"must-not-create-duplicate");
+    await recovery.recover();
+    expect((await records.get<TripFinancialContinuationV1>(continuationId))?.data).toMatchObject({
+      status:"completed",attemptEventId:eventId,completedEventId:eventId,
+    });
+    expect((await repository.listEvents()).map(event=>event.eventId)).toEqual([eventId]);
+    expect((await repository.getSnapshot()).state).toBe("going_to_pickup");
+  });
+
   it("recovers a crash after the continuation attempt was persisted but before Work queued it",async()=>{
     const records=await seed("shift_active","attempting","lost-attempt","2026-12-02T02:59:00.000Z");
     const {repository,recovery}=createHarness(records,async transitionAt=>gps(transitionAt),["recovered-trip"]);
