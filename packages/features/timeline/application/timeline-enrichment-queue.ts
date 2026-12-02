@@ -3,6 +3,7 @@ import type { RecordRepository } from "../../../core/src/repositories";
 import type { RecordEnvelope } from "../../../core/src/types";
 import type { DriverEvent } from "../../../domain/src/driver-workflow";
 import type { ReverseGeocoderAdapter, TimelineLocationEnrichment, TimelineLocationMap } from "./timeline-reverse-geocoding";
+import type { TimelineEnrichmentRecord } from "./timeline-enrichment-record";
 import { reconcileTimelineEnrichment } from "./timeline-enrichment-reconciliation";
 export const TIMELINE_ENRICHMENT_RECORD_PREFIX = "timeline-enrichment:";
 export const FUEL_LOCATION_CAPTURE_POLICY_V1 = Object.freeze({
@@ -13,29 +14,7 @@ export const FUEL_LOCATION_CAPTURE_POLICY_V1 = Object.freeze({
 const MAX_BATCH_SIZE = 5;
 const SUCCESS_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const NEGATIVE_CACHE_TTL_MS = 60 * 60 * 1000;
-export type TimelineEnrichmentRecord = Readonly<{
-  eventId: string;
-  latitude?: number;
-  longitude?: number;
-  accuracyMeters?: number;
-  fixAt?: string;
-  gpsProvider?: string;
-  captureStatus?: "pending" | "captured" | "permission_denied" | "timeout" | "unavailable";
-  captureTiming?: "submission_event" | "late";
-  captureReason?: string;
-  capturePolicyVersion?: typeof FUEL_LOCATION_CAPTURE_POLICY_V1.version;
-  captureRetryCount?: number;
-  previousCaptureStatus?: "permission_denied" | "timeout" | "unavailable";
-  previousCaptureReason?: string;
-  status: "capture_pending" | "pending" | "retry_wait" | "resolved" | "not_found" | "capture_unavailable";
-  label?: string;
-  provider: "geoapify";
-  lookedUpAt?: string;
-  createdAt: string;
-  attempts: number;
-  nextAttemptAt?: string;
-  lastFailure?: string;
-}>;
+
 const eligibleEvents = new Set([
   "shift_start", "shift_end", "shift_rotate", "trip_create", "start_ride", "end_ride",
   "cancel_ride", "trip_start", "trip_end", "ride_cancel", "trip_completed",
