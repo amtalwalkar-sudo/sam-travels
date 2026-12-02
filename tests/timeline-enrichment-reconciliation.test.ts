@@ -47,6 +47,8 @@ describe("Timeline enrichment source reconciliation", () => {
         latitude: source.gps.latitude,
         longitude: source.gps.longitude,
         fixAt: source.gps.fixAt,
+        accuracyMeters: source.gps.horizontalAccuracyM,
+        gpsProvider: source.gps.provider,
         createdAt: source.committedAt,
         captureStatus: "captured",
       },
