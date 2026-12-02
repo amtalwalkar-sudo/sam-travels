@@ -107,6 +107,30 @@ export function beginFuelLocationCapture(geolocation: Geolocation | undefined =
   return Object.freeze({ promise, completedAt: () => completedAt });
 }
 
+/** Retry GPS evidence for an already-saved purchase; this path never submits a Fuel form. */
+export async function retryFuelLocationCaptureForPurchase(
+  purchaseId: string,
+  locationEnrichment: TimelineEnrichmentQueue,
+): Promise<boolean> {
+  const eventId = "fuel:" + purchaseId;
+  if (!await locationEnrichment.prepareFuelLocationCaptureRetry(eventId)) return false;
+  const capture = beginFuelLocationCapture();
+  const outcome = await capture.promise;
+  await locationEnrichment.recordFuelLocationCapture({ eventId, outcome, captureTiming: "late" });
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("timeline-enrichment-queue-updated"));
+  }
+  await scheduleNativeTimelineEnrichment();
+  return true;
+}
+
+export function getFuelLocationCaptureStatusForPurchase(
+  purchaseId: string,
+  locationEnrichment: TimelineEnrichmentQueue,
+): Promise<"pending" | "captured" | "permission_denied" | "timeout" | "unavailable" | "missing"> {
+  return locationEnrichment.fuelLocationCaptureStatus("fuel:" + purchaseId);
+}
+
 /** Creates a feature-owned form adapter with explicit application dependencies. */
 export function createBusinessExpenseFormSubmissionHandler(
   service: AdminPresentationServices["businessExpenses"],
