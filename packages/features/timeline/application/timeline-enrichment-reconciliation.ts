@@ -1,7 +1,7 @@
 import type { RecordRepository } from "../../../core/src/repositories";
 import type { RecordEnvelope } from "../../../core/src/types";
 import type { DriverEvent } from "../../../domain/src/driver-workflow";
-import type { TimelineEnrichmentRecord } from "./timeline-enrichment-queue";
+import type { TimelineEnrichmentRecord } from "./timeline-enrichment-record";
 
 export async function reconcileTimelineEnrichment(
   records: RecordRepository,
