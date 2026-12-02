@@ -51,7 +51,18 @@ internal object SharedBackupFixtureAssertions {
                     updatedAt = epochMillis(updatedAt)
                 }
                 "platform-records" -> {
-                    if (id.startsWith("work:trip-financial-obligation:")) {
+                    if (id.startsWith("work:trip-financial-continuation:")) {
+                        // Creation/update clocks and envelope source are runtime-local
+                        // provenance; retain all continuation business and event links.
+                        payload.put("source", "integration")
+                        normalizeRuntimeTimestamp(payload, "createdAt")
+                        normalizeRuntimeTimestamp(payload, "updatedAt")
+                        payload.optJSONObject("data")?.let { data ->
+                            normalizeRuntimeTimestamp(data, "createdAt")
+                            normalizeRuntimeTimestamp(data, "updatedAt")
+                        }
+                        updatedAt = "<runtime-local>"
+                    } else if (id.startsWith("work:trip-financial-obligation:")) {
                         // Browser and Room may serialize the same ISO instant with
                         // different fractional-second precision. Normalize those
                         // semantic timestamps; submission/update clocks remain local.
