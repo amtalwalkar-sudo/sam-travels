@@ -80,7 +80,7 @@ internal object DriverFinancialContinuationStore {
                 val completed=DriverWorkflowStore.listEvents(db).firstOrNull { it.optString("eventId")==completedId }
                 require(completedId.isNotBlank()&&data.optString("attemptEventId")==completedId&&
                     completed?.optJSONObject("command")?.optString("eventType")=="trip_create"&&
-                    completed.optJSONObject("command")?.optInt("workflowVersion",1)==2) {
+                    completed?.optJSONObject("command")?.optInt("workflowVersion",1)==2) {
                     "trip_financial_continuation_completion_invalid"
                 }
                 continue
