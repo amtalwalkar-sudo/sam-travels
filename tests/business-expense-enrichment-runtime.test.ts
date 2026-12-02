@@ -82,8 +82,8 @@ describe("PWA Timeline enrichment scheduling contract", () => {
     ];
     const sources = runtimePaths.map(path => readFileSync(new URL(path, import.meta.url), "utf8"));
     for (const source of sources) {
-      expect(source).not.toMatch(/\\bsetInterval\\s*\\(/);
-      expect(source).not.toMatch(/\\bfetch\\s*\\(/);
+      expect(source).not.toMatch(/\bsetInterval\s*\(/);
+      expect(source).not.toMatch(/\bfetch\s*\(/);
       expect(source).not.toMatch(/XMLHttpRequest/);
     }
     const enrichmentRuntime = sources[7];
