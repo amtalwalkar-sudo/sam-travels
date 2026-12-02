@@ -171,16 +171,19 @@ export function startAutomaticFuelLocationRetries(
     }
   };
   const wake = () => { void attempt(); };
+  const resume = () => { if (document.visibilityState === "visible") wake(); };
   window.addEventListener("online", wake);
   window.addEventListener("focus", wake);
-  document.addEventListener("visibilitychange", wake);
-  const interval = window.setInterval(wake, 60_000);
+  window.addEventListener("pageshow", wake);
+  document.addEventListener("visibilitychange", resume);
+  window.addEventListener("device-readiness-updated", wake);
   void attempt();
   return () => {
     window.removeEventListener("online", wake);
     window.removeEventListener("focus", wake);
-    document.removeEventListener("visibilitychange", wake);
-    window.clearInterval(interval);
+    window.removeEventListener("pageshow", wake);
+    document.removeEventListener("visibilitychange", resume);
+    window.removeEventListener("device-readiness-updated", wake);
   };
 }
 
