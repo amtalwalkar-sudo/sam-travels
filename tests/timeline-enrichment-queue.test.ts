@@ -56,7 +56,7 @@ describe("durable Timeline enrichment queue", () => {
     const nativeSource = readFileSync(new URL(
       "../android/app/src/main/java/in/samtravels/app/TimelineEnrichmentStore.kt", import.meta.url,
     ), "utf8");
-    const nativeEligible = nativeSource.match(/val eligible = setOf\\(([\\s\\S]*?)\\)/)?.[1] ?? "";
+    const nativeEligible = nativeSource.match(/val eligible = setOf\(([\s\S]*?)\)/)?.[1] ?? "";
     const nativeTypes = [...nativeEligible.matchAll(/"([^"]+)"/g)].map(match => match[1]).sort();
     expect(nativeTypes).toEqual([...eventTypes].sort());
     const events = eventTypes.map(type => event("location-source-" + type, type));
