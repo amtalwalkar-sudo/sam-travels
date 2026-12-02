@@ -35,6 +35,17 @@ export async function readBrowserRecords(page) {
 
 export async function installFuelGeolocationStub(page) {
   await page.addInitScript(() => {
+    // Keep the permission-state signal deterministic in browser acceptance; the
+    // production scheduler still uses the real Permissions API on devices.
+    const nativePermissions = navigator.permissions;
+    Object.defineProperty(navigator, "permissions", {
+      configurable: true,
+      value: {
+        query: async descriptor => descriptor?.name === "geolocation"
+          ? { state: window.__fuel_permission_state ?? (await nativePermissions.query(descriptor)).state }
+          : nativePermissions.query(descriptor),
+      },
+    });
     Object.defineProperty(navigator, "geolocation", {
       configurable: true,
       value: {
@@ -166,6 +177,7 @@ export async function assertFuelGpsFailureRetry(page, panel, purchaseId, vehicle
     return permission.state === "granted";
   }, { timeout: 5000 });
   await page.evaluate(() => {
+    window.__fuel_permission_state = "granted";
     window.__fuel_geo_mode = "success";
     // Wake the production recovery scheduler exactly as foregrounding does.
     window.dispatchEvent(new Event("focus"));
@@ -197,4 +209,19 @@ export async function assertFuelGpsFailureRetry(page, panel, purchaseId, vehicle
   assert.equal(restoredEvidence.data.latitude, 19.076);
   assert.equal(restoredEvidence.data.longitude, 72.8777);
   assert.equal(typeof restoredEvidence.data.fixAt, "string");
+  await page.waitForFunction(async id => {
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const evidence = await new Promise((resolve, reject) => {
+      const read = db.transaction("records", "readonly").objectStore("records")
+        .get("timeline-enrichment:fuel:" + id);
+      read.onsuccess = () => resolve(read.result);
+      read.onerror = () => reject(read.error);
+    });
+    db.close();
+    return evidence?.data?.status === "resolved" && evidence.data.label === "Andheri, Mumbai";
+  }, purchaseId, { timeout: 15000 });
 }
