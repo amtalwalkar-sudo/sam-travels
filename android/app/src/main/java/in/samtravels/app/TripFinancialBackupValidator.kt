@@ -139,7 +139,7 @@ internal object TripFinancialBackupValidator {
                 val tripCreate=events.firstOrNull { it.optString("eventId")==eventId }
                 require(eventId.matches(Regex("[A-Za-z0-9_-]{1,128}"))&&
                     tripCreate?.optJSONObject("command")?.optString("eventType")=="trip_create"&&
-                    tripCreate.optJSONObject("command")?.optInt("workflowVersion",1)==2&&
+                    tripCreate?.optJSONObject("command")?.optInt("workflowVersion",1)==2&&
                     data.optString("attemptEventId")==eventId&&
                     runCatching { java.time.Instant.parse(data.getString("completedAt")) }.isSuccess) {
                     "backup_trip_financial_continuation_completion_invalid:"+id
