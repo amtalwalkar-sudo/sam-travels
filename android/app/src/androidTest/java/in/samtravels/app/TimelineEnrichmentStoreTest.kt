@@ -42,6 +42,31 @@ class TimelineEnrichmentStoreTest {
         }
     }
 
+    @Test fun committedRoomDriverGpsEventsAreReconciledIdempotently() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val database = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java)
+            .allowMainThreadQueries().build()
+        try {
+            val event = JSONObject()
+                .put("eventId", "room-event-1")
+                .put("command", JSONObject().put("eventType", "trip_create"))
+                .put("gps", JSONObject().put("latitude", 19.076).put("longitude", 72.8777)
+                    .put("horizontalAccuracyM", 8.0).put("fixAt", timestamp).put("provider", "gps"))
+                .put("committedAt", timestamp)
+            database.logBookEvents().put(LogBookEventRecord("room-event-1", event.toString(), 1, timestamp))
+            val store = TimelineEnrichmentStore(database)
+            assertEquals(1, store.enqueueDriverEventLocations())
+            assertEquals(0, store.enqueueDriverEventLocations())
+            val queued = JSONObject(store.getRecord("timeline-enrichment:room-event-1")!!.json).getJSONObject("data")
+            assertEquals("pending", queued.getString("status"))
+            assertEquals("captured", queued.getString("captureStatus"))
+            assertEquals(19.076, queued.getDouble("latitude"), 0.000001)
+            assertEquals(timestamp, queued.getString("fixAt"))
+        } finally {
+            database.close()
+        }
+    }
+
     @Test fun dueWorkIsReturnedInBoundedBatches() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val database = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java)
