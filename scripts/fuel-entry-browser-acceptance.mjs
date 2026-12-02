@@ -170,7 +170,7 @@ try {
     statuses: [...(document.querySelector(".fuel-entry-panel")?.querySelectorAll('[role="status"]') ?? [])]
       .map(element => element.textContent?.trim()).filter(Boolean),
     submitLabel: document.querySelector(".fuel-entry-panel button[type=submit]")?.textContent?.trim(),
-    submitDisabled: (document.querySelector(".fuel-entry-panel button[type=submit]") as HTMLButtonElement | null)?.disabled,
+    submitDisabled: document.querySelector(".fuel-entry-panel button[type=submit]")?.disabled,
   }));
   const firstSubmitStatuses = submitDiagnostics.statuses;
   const firstSubmitStatus = firstSubmitStatuses.join(" | ");
