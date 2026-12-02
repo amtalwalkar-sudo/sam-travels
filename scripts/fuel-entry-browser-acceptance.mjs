@@ -164,8 +164,9 @@ try {
   }, undefined, { timeout: 30000 });
   firstSubmitEvent = await page.evaluate(() => window.__fuelFirstSubmitObserved === true);
   assert.equal(firstSubmitEvent, true, "Fuel submit button must dispatch the form submit event");
-  const firstSubmitStatus = (await panel.getByText("Fuel purchase saved.", { exact: true }).textContent())?.trim() ?? "";
-  assert.equal(firstSubmitStatus, "Fuel purchase saved.", "production Fuel submit failed: " + firstSubmitStatus);
+  const firstSubmitStatuses = (await panel.locator('[role="status"]').allTextContents()).map(value => value.trim()).filter(Boolean);
+  const firstSubmitStatus = firstSubmitStatuses.join(" | ");
+  assert(firstSubmitStatuses.includes("Fuel purchase saved."), "production Fuel submit failed; rendered status: " + (firstSubmitStatus || "<none>"));
   assert.equal(await page.evaluate(() => Number(localStorage.getItem("__fuel_geo_calls") || "0")), fuelGeoCallsBeforeFirstSubmit + 1,
     "Fuel submission must request one GPS snapshot without blocking the save");
   let committedRows = await readBrowserRecords(page);
