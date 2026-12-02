@@ -27,8 +27,7 @@ class DriverOverlayService:Service(){
   )
  }
  private val main=Handler(Looper.getMainLooper())
- // Room invalidation is the fast path. A low-frequency refresh pulse is the
- // cross-process safety net for OEM/Room invalidation delivery gaps.
+
  private val roomRefreshPulse=object:Runnable{
   override fun run(){
    if(serviceDestroyed)return
@@ -38,22 +37,19 @@ class DriverOverlayService:Service(){
  }
  @Volatile private var intervalStartedAt:String?=null
  private var activeLocationEventId:String?=null
- // Main-thread idempotency guard prevents stale recovery reacquiring an event after its first fix.
+
  private val locationRequestEventIds=mutableSetOf<String>()
- // Main-thread gate: one overlay transition may be queued, awaiting GPS, or committing at a time.
+
  private var transitionInFlight=false
- // Reserve swipe dispatch before Room lookup so duplicate ACTION_UP events cannot queue two commands.
+
  private var swipeDispatchInFlight=false
- // These request fields are read and written only on the main thread.
- private var activeLocationListener:LocationListener?=null
- private var activeLocationTimeout:Runnable?=null
+
+ private var activeLocationListener:LocationListener?=null; private var activeLocationTimeout:Runnable?=null
  @Volatile private var serviceDestroyed=false
- private var gpsWakeLock:PowerManager.WakeLock?=null
- private var databaseObserver:androidx.room.InvalidationTracker.Observer?=null
- @Volatile private var startupRecoveryReady=false
- @Volatile private var startupRecoveryFailed=false
+ private var gpsWakeLock:PowerManager.WakeLock?=null; private var databaseObserver:androidx.room.InvalidationTracker.Observer?=null
+ @Volatile private var startupRecoveryReady=false; @Volatile private var startupRecoveryFailed=false
  @Volatile private var pendingIntentRecoveryChecked=false
- // Keep fresh actions disabled until the startup pending-intent scan settles.
+
  @Volatile private var startupPendingRecoverySettled=false
  @Volatile private var financialContinuationRecoveryInFlight=false
  private val notificationChannelId="sam_travels_driver_controls"
@@ -74,7 +70,7 @@ class DriverOverlayService:Service(){
    startForeground(notificationId,notification)
   }
  }
- // Snapshot test-factory overrides so a retiring service cannot observe later test globals.
+
  private var databaseNameForService:String?=null
  private lateinit var locationSource:DriverLocationSource
  private val db by lazy{DriverOverlayDatabaseFactory.open(applicationContext,databaseNameForService)}
@@ -112,11 +108,7 @@ class DriverOverlayService:Service(){
   }
   return START_STICKY
  }
- /**
-  * START_STICKY can recreate this service after process death. Resume only an
-  * intent whose original event-time GPS evidence window is still open. Older
-  * intents remain durable and visible for review; they are never backdated.
-  */
+
  private fun recoverPendingAfterServiceStart(){
   if(!startupRecoveryReady||pendingIntentRecoveryChecked)return
   pendingIntentRecoveryChecked=true
@@ -145,7 +137,7 @@ class DriverOverlayService:Service(){
     }
     val resumed=DriverWorkflowStore.reactivate(db,id)
     main.post{
-     // Do not reacquire a stale snapshot if another surface or transition won the race.
+
      if(transitionInFlight||activeLocationEventId!=null){
       startupPendingRecoverySettled=true
       refresh()
@@ -218,8 +210,7 @@ class DriverOverlayService:Service(){
   }.getOrNull()
   main.post{
    if(state=="idle"){main.post{presentation.removePanel();stopSelf()};return@post}
-   // Location-request state is owned by the main thread. Read it only here,
-   // alongside presentation updates, rather than from the database executor.
+
    val canSwipe=startupPendingRecoverySettled&&!pending&&!financialPending&&
     activeLocationEventId==null&&!transitionInFlight&&
     swipePresentation.action(state)!=null&&(state!="shift_active"||s.has("shiftContext"))
@@ -312,11 +303,7 @@ class DriverOverlayService:Service(){
    val intent=DriverWorkflowStore.queue(db,command);acquireLocation(id,command,intent)
   }catch(e:Exception){main.post{transitionInFlight=false;refresh("Action not queued · "+(e.message?:"storage error"))}}}
  }
- /**
-  * All location-request state and LocationManager lifecycle operations are main-thread
-  * confined. Callers may be on the database executor; marshal them before touching
-  * activeLocationEventId, listener/timeout references, or the wake lock.
-  */
+
  private fun acquireLocation(id:String,command:JSONObject,intent:JSONObject){
   if(Looper.myLooper()!=Looper.getMainLooper()){
    main.post{if(!serviceDestroyed)acquireLocationOnMain(id,command,intent)}
