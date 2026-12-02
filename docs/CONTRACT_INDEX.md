@@ -59,7 +59,7 @@ Start with the [Sam Travels System Blueprint](SAM_TRAVELS_SYSTEM_BLUEPRINT.md) f
 | Shared startup/resume/shutdown | [Application Lifecycle](APPLICATION_LIFECYCLE_CONTRACT.md) | Cross-runtime lifecycle orchestration |
 | Runtime capabilities and native bridge | [Runtime Capability and Bridge](RUNTIME_CAPABILITY_AND_BRIDGE_CONTRACT.md) | Runtime identification, capability registry and bridge compatibility |
 | GPS evidence and state timing | [Location and State Timing](LOCATION_AND_STATE_TIMING_CONTRACT.md) | Event-scoped location evidence and time semantics |
-| User-controlled network access | [Network Access](NETWORK_ACCESS_CONTRACT.md) | Network policy gateway and offline behaviour |
+| Offline-first connectivity and network capability | [Network Access](NETWORK_ACCESS_CONTRACT.md) | Event-driven connectivity, OS/browser constraints, automatic deferred enrichment and offline behaviour |
 | Shared security and compatibility | [Security and Compatibility](SECURITY_AND_COMPATIBILITY_CONTRACT.md) | Cross-cutting privacy, security and data compatibility |
 | WebView-specific security/release compatibility | [WebView Security and Release Compatibility](WEBVIEW_SECURITY_AND_RELEASE_COMPATIBILITY_CONTRACT.md) | WebView/native trust boundary and version compatibility |
 | Backup, restore and reset behaviour | [Dropbox Backup](DROPBOX_BACKUP_CONTRACT.md) | User-facing backup destinations, package and restore/reset safeguards |
