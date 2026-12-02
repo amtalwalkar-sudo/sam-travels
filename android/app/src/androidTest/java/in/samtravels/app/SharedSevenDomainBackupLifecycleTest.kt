@@ -130,10 +130,8 @@ class SharedSevenDomainBackupLifecycleTest {
                 { NativeSnapshotBuilder.build(database, NativeBackupRecovery::isInternalRecord, "read-back-ts") },
             )
             assertEquals(source.snapshot.getJSONArray("records").length(), typescriptRestore.restoredCount)
-            // Room's selected-driver pointer and person-link records are local
-            // runtime identity bindings, not portable business records. They
-            // must survive replacement while the canonical business graph is
-            // restored exactly from the TypeScript package.
+            // Local selected-driver/person-link bindings survive replacement;
+            // portable business records are restored from the TypeScript package.
             assertTrue(database.records().get("work:selected-driver") != null)
             assertTrue(database.records().get("identity:driver-person-link:driver-001") != null)
             val restoredEnrichment = JSONObject(database.records().get("timeline-enrichment:event-shift-start-001")!!.json).getJSONObject("data")
