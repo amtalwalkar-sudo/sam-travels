@@ -102,15 +102,17 @@ Statuses use only the contract vocabulary: **Passed, Failed, Blocked, Not verifi
 
 ## 6. Confirmed findings and priority
 
-### F-001 — Fuel GPS violates the current Fuel owner contract
+### F-001 — Fuel GPS and timestamp behaviour requires end-to-end proof
 
-**Severity:** High; functional/contract correctness.
+**Severity:** High; correctness of required location evidence and source-record integrity.
 
-The current Fuel owner contract says Fuel must not request geolocation, persist Fuel-scoped location evidence or initiate reverse geocoding. Current production composition in `apps/web/src/main.tsx` passes `businessExpenseEnrichmentQueue` to `createBusinessExpenseFormSubmissionHandler`. The handler in `apps/web/src/business-expense-form-submission.ts` calls `beginFuelLocationCapture()`, creates a Fuel location-capture placeholder and records the result in the Timeline enrichment queue. Bootstrap also calls `recoverInterruptedFuelLocationCaptures()`.
+The owner has clarified that Fuel must capture GPS location and timestamp. The Fuel owner contract is amended to v1.3: preserve the original purchase submission timestamp; capture a separate Fuel-scoped GPS snapshot with its actual fix timestamp when available; keep acquisition non-blocking; allow offline purchase submission to complete when location is unavailable; and retain an explicit recoverable location status. Live reverse geocoding remains deferred.
 
-The browser Fuel acceptance script asserts that each Fuel submission increments the GPS request counter, despite its final success message claiming Fuel requested no GPS. The unit test that asserts no GPS constructs the handler without the production enrichment queue, so it does not exercise production composition. Android golden-journey backup acceptance also waits for a durable Fuel location-capture record. These sources contradict the current owner contract and each other.
+Current production composition in `apps/web/src/main.tsx` passes `businessExpenseEnrichmentQueue` to `createBusinessExpenseFormSubmissionHandler`. The handler in `apps/web/src/business-expense-form-submission.ts` calls `beginFuelLocationCapture()`, creates a Fuel location-capture placeholder and records the result in the Timeline enrichment queue. Bootstrap also calls `recoverInterruptedFuelLocationCaptures()`. The browser Fuel acceptance script asserts that each Fuel submission increments the GPS request counter. The unit test that asserts no GPS constructs the handler without the production enrichment queue, so it does not exercise production composition. Android golden-journey backup acceptance also waits for a durable Fuel location-capture record.
 
-**Disposition:** confirmed Failed. No code was changed during Phase A. The smallest in-scope correction is to align production Fuel submission, recovery and acceptance tests with the current no-Fuel-GPS owner contract, while leaving Work's separately required event-scoped GPS behaviour unchanged.
+These source paths establish that location capture has been wired, but do not by themselves prove the corrected contract end to end. Phase B must verify that the GPS snapshot is associated with the correct Fuel purchase, the purchase timestamp and GPS fix timestamp remain distinct, local submission is not blocked by GPS or network, unavailable/denied/stale location is represented honestly and recoverably, retries are idempotent, and evidence survives persistence, backup/restore and browser/Android parity. The conditional no-GPS unit test must be understood in its actual composition context rather than treated as production behaviour.
+
+**Disposition:** Not verified. The former no-Fuel-GPS prohibition is superseded by the owner's clarification and Fuel contract v1.3. No production code or test assertion was changed in Phase A. Do not remove Fuel GPS; prove and correct its implementation only where the targeted tests demonstrate a gap.
 
 ### F-002 — Timeline rendered interaction coverage is missing
 
@@ -163,8 +165,8 @@ Completed levels:
 - A3 — source, form, test, runtime and rendered-acceptance inventory.
 - A4 — application-wide requirement/evidence matrix and sanity review.
 
-**Phase A outcome:** the current application has substantial automated functional coverage, but it is not yet eligible for an application-wide assurance-complete claim. The baseline matrix records 10 Passed rows, 2 Failed rows, 3 Not verified rows and 3 Out of scope rows. The Failed rows are Fuel GPS contract non-conformance and the current PR dependency-advisory gate. The Not verified rows are Timeline rendered acceptance, exhaustive 19-form conformance and exhaustive visible-control coverage.
+**Phase A outcome:** the current application has substantial automated functional coverage, but it is not yet eligible for an application-wide assurance-complete claim. The baseline matrix records 10 Passed rows, 1 Failed row, 4 Not verified rows and 3 Out of scope rows under the owner's corrected Fuel requirement. The Failed row is the current PR dependency-advisory gate. The Not verified rows are Fuel GPS/timestamp end-to-end proof, Timeline rendered acceptance, exhaustive 19-form conformance and exhaustive visible-control coverage.
 
 **No production code, test assertion, business rule, persistence architecture or UI design was changed during Phase A.** The only deliverable from this phase is this baseline audit and matrix.
 
-Next phase: targeted test foundation and defect closure, prioritising F-001 (Fuel GPS contract alignment), F-002 (Timeline rendered acceptance), F-003 (form conformance coverage) and F-005 (dependency resolution). Any required product-policy or architecture change remains subject to the owner approval rule in the governing contract.
+Next phase: targeted test foundation and defect closure, prioritising F-001 (Fuel GPS/timestamp end-to-end proof), F-002 (Timeline rendered acceptance), F-003 (form conformance coverage) and F-005 (dependency resolution). Any required product-policy or architecture change remains subject to the owner approval rule in the governing contract.
