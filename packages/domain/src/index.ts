@@ -4,6 +4,7 @@ export {GPS_EVENT_FIX_POLICY,validateGpsFix} from "../../core/src/gps";
 
 export * from "./driver-workflow";
 export * from "./trip-financial-continuation";
+export * from "./trip-financial-continuation-backup-validation";
 
 export * from "./historical-correction";
 export * from "./person-identity";
