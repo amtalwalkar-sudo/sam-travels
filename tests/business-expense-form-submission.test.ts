@@ -12,6 +12,8 @@ afterEach(() => {
 
 describe("Fuel Entry submit-time GPS acquisition", () => {
   it("requests a fresh device fix and resolves with its actual timestamp and accuracy", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-14T20:00:02.000Z"));
     let success: ((position: GeolocationPosition) => void) | undefined;
     let options: PositionOptions | undefined;
     const geolocation = {

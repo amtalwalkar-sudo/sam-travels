@@ -133,7 +133,7 @@ export class TimelineEnrichmentQueue {
     );
     const enrichmentRows = new Map(rows
       .filter(row => row.id.startsWith(TIMELINE_ENRICHMENT_RECORD_PREFIX + "fuel:"))
-      .map(row => [row.id, row]));
+      .map(row => [row.id, row] as const));
     let recovered = 0;
 
     // A process can die after the purchase commits but before its separate GPS
