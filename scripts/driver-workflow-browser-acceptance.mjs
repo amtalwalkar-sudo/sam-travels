@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { chromium } from "playwright";
-import { assertVisibleControlsAccessible } from "./assert-visible-controls.mjs";
+import { assertVisibleControlsAccessible, exerciseVisibleDisclosureControls } from "./assert-visible-controls.mjs";
 import { exerciseWorkTripEntryPaths } from "./admin-entry-path-audit.mjs";
 
 const baseUrl = "http://127.0.0.1:4175";
@@ -293,6 +293,7 @@ try {
   await page.getByRole("button", { name: /Ride completed/ }).first().click();
   await page.getByRole("dialog").waitFor({ state: "visible" });
   await assertVisibleControlsAccessible(page, "Timeline event details");
+  await exerciseVisibleDisclosureControls(page, "Timeline event details");
   await page.getByText("GPS evidence is attached to this event", { exact: true }).waitFor({ state: "visible" });
   await page.getByRole("button", { name: "Close event details", exact: true }).click();
   await page.getByRole("button", { name: "Previous day", exact: true }).click();
