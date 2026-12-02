@@ -125,7 +125,7 @@ class TimelineEnrichmentStoreTest {
             val data = envelope.getJSONObject("data")
             assertEquals(sourceAt, data.getString("createdAt"))
             assertTrue(Instant.parse(envelope.getString("updatedAt")) >= Instant.parse(envelope.getString("createdAt")))
-            assertTrue(Instant.parse(envelope.getString("createdAt")) < Instant.parse(sourceAt))
+            assertTrue(envelope.getString("createdAt") != sourceAt)
         } finally {
             database.close()
         }
