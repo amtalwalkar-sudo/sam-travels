@@ -6,6 +6,7 @@ import android.location.Criteria
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.os.Build
 import android.os.Looper
 import androidx.work.BackoffPolicy
 import androidx.work.ExistingWorkPolicy
@@ -61,8 +62,11 @@ class FuelLocationCaptureWorker(context: Context, parameters: WorkerParameters) 
                 android.content.pm.PackageManager.PERMISSION_GRANTED
             val hasCoarse = applicationContext.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==
                 android.content.pm.PackageManager.PERMISSION_GRANTED
-            if (!hasFine && !hasCoarse) {
-                persistFailure(row, "permission_denied", "permission_denied")
+            val hasBackground = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+                applicationContext.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (!hasFine && !hasCoarse || !hasBackground) {
+                persistFailure(row, "permission_denied", if (hasBackground) "permission_denied" else "background_location_permission_required")
                 notifyChanged()
                 return Result.success()
             }
