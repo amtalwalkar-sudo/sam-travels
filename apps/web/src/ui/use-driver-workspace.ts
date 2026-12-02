@@ -267,7 +267,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
     const locations = (async () => {
       if (!enrichmentQueue) return {};
       const enqueued = await enrichmentQueue.enqueue(visibleEvents);
-      if (isNativeTimelineEnrichmentPlatform()) await scheduleNativeTimelineEnrichment().catch(() => undefined);
+      if (isNativeTimelineEnrichmentPlatform() && enqueued > 0) await scheduleNativeTimelineEnrichment(true).catch(() => undefined);
       else if (enqueued > 0) window.dispatchEvent(new Event("timeline-enrichment-queue-updated"));
       return enrichmentQueue.locations(visibleEvents.map(event => event.eventId));
     })();
