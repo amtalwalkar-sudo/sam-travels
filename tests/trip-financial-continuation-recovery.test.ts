@@ -6,6 +6,7 @@ import {DexieRecordRepository} from "../packages/storage-browser/src";
 import {DriverWorkflowService} from "../packages/application/src/driver-workflow-service";
 import {TripFinancialContinuationRecoveryV1} from "../packages/application/src/trip-financial-continuation-recovery";
 import {createTripFinancialContinuationV1,tripFinancialContinuationId} from "../packages/domain/src/trip-financial-continuation";
+import {createDriverCommandV2} from "../packages/domain/src/driver-workflow";
 import type {RecordEnvelope,GpsFix} from "../packages/core/src/types";
 import type {TripFinancialContinuationV1} from "../packages/domain/src/trip-financial-continuation";
 
@@ -72,9 +73,8 @@ describe("trip-financial continuation recovery",()=>{
     const records=await seed("shift_active","attempting","expired-attempt",stale);
     const repository=new DexieDriverWorkflowRepository();
     const workflow=new DriverWorkflowService(repository,{capture:async transitionAt=>gps(transitionAt)});
-    const oldCommand=(await import("../packages/application/src/driver-workflow-service")).createDriverCommandV2;
     const snapshot=await repository.getSnapshot();
-    const command=oldCommand(snapshot,"trip_create","pwa","expired-attempt",stale);
+    const command=createDriverCommandV2(snapshot,"trip_create","pwa","expired-attempt",stale);
     await repository.queueIntent({command,status:"pending_location",createdAt:stale,updatedAt:stale});
     const recovery=new TripFinancialContinuationRecoveryV1(records,workflow,"pwa",()=>new Date().toISOString(),()=>"fresh-attempt");
     await recovery.recover();
