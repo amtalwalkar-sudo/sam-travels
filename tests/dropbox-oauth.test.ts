@@ -68,8 +68,6 @@ describe("Dropbox OAuth gateway boundary", () => {
   });
 
   it("refreshes expired access tokens before listing and paginates history", async () => {
-    const policy = new MemoryPolicy();
-    policy.enabled = true;
     const vault = new MemoryVault();
     vault.values.set("dropbox.oauth.tokens.v1", JSON.stringify({
       accessToken: "expired",
@@ -112,7 +110,7 @@ describe("Dropbox OAuth gateway boundary", () => {
         cursor: "done",
       }), { status: 200 }))
       .mockResolvedValueOnce(new Response("{}", { status: 200 }));
-    const client = new DropboxBackupClient(policy, vault, "test-client", "samtravels://oauth", fetcher);
+    const client = new DropboxBackupClient(vault, "test-client", "samtravels://oauth", fetcher);
     const deleted = await client.applyRetention(1, ["/SamTravelsBackups/keep.stbackup"]);
     expect(deleted).toEqual(["/SamTravelsBackups/old.stbackup"]);
     expect(fetcher).toHaveBeenCalledTimes(4);
