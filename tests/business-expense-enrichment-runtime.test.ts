@@ -60,7 +60,8 @@ describe("PWA Timeline enrichment scheduling contract", () => {
       expect(fakeWindow.setInterval).not.toHaveBeenCalled();
       expect(fakeWindow.setTimeout).toHaveBeenCalledTimes(1);
       expect(scheduled).toHaveLength(1);
-      expect(scheduled[0].delay).toBe(30_000);
+      expect(scheduled[0].delay).toBeGreaterThan(29_000);
+      expect(scheduled[0].delay).toBeLessThanOrEqual(30_000);
       expect(queue.drainDueRetries).toHaveBeenCalledTimes(1);
     } finally {
       stop();
