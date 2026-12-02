@@ -10,6 +10,7 @@ const server = spawn("npm", ["run", "dev", "--", "--host", "127.0.0.1", "--port"
 let browser;
 let uploadedBytes;
 let uploadedPath;
+let failNextUpload = true;
 const corsHeaders = {
   "access-control-allow-origin": baseUrl,
   "access-control-allow-methods": "POST, OPTIONS",
@@ -103,6 +104,11 @@ try {
       return;
     }
     if (url.pathname === "/2/files/upload") {
+      if (failNextUpload) {
+        failNextUpload = false;
+        await route.fulfill({ status: 503, headers: corsHeaders, contentType: "application/json", body: JSON.stringify({ error_summary: "mock_upload_temporarily_unavailable" }) });
+        return;
+      }
       const args = JSON.parse(request.headers()["dropbox-api-arg"]);
       uploadedPath = args.path;
       uploadedBytes = request.postDataBuffer();
@@ -152,9 +158,20 @@ try {
   );
   await page.getByRole("button", { name: "Refresh history", exact: true }).click();
   await page.getByText("Dropbox is connected; no backup files exist yet.", { exact: true }).waitFor();
-  await page.getByRole("button", { name: "Back up now", exact: true }).click();
+  const backupButton = page.getByRole("button", { name: "Back up now", exact: true });
+  const priorBackupMessage = await page.locator(".backup-message").innerText();
+  await backupButton.click();
+  await page.waitForFunction((previous) => {
+    const message = document.querySelector(".backup-message")?.textContent?.trim() ?? "";
+    return message.length > 0 && message !== previous;
+  }, priorBackupMessage);
+  assert.equal(uploadedBytes, undefined, "failed upload must not be reported as a completed backup");
+  assert.equal(await backupButton.isEnabled(), true, "backup action must recover from a failed upload");
+  const failedUploadMessage = await page.locator(".backup-message").innerText();
+  assert.ok(failedUploadMessage.length > 0, "failed upload must surface feedback");
+  await backupButton.click();
   await page.locator(".backup-select option").first().waitFor({ state: "attached" });
-  assert.ok(uploadedBytes && uploadedBytes.length > 0, "encrypted backup bytes must be uploaded");
+  assert.ok(uploadedBytes && uploadedBytes.length > 0, "retry must upload encrypted backup bytes");
   await page.getByLabel("Keep newest backups").fill("0");
   await page.getByRole("button", { name: "Apply retention", exact: true }).click();
   await page.getByText("Keep at least one backup.", { exact: true }).waitFor();
