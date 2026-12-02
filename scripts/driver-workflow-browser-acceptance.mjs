@@ -180,6 +180,8 @@ try {
   await insertedTrip.getByText("TOLL · DRIVER", { exact: true }).waitFor({ state: "visible" });
   await insertedTrip.getByText("PARKING · CUSTOMER", { exact: true }).waitFor({ state: "visible" });
   await exerciseWorkTripEntryPaths(page, { adminName: "Workflow Browser Admin" });
+  await page.getByRole("button", { name: "Drive", exact: true }).click();
+  await page.locator(".driver-card").waitFor({ state: "visible" });
 
   await page.addStyleTag({ content: ":root { --app-safe-area-inset-bottom: 24px !important; }" });
   const workLayout = await page.evaluate(async () => {
