@@ -35,8 +35,7 @@ class DriverOverlayService:Service(){
    main.postDelayed(this,1_000L)
   }
  }
- @Volatile private var intervalStartedAt:String?=null
- private var activeLocationEventId:String?=null
+ @Volatile private var intervalStartedAt:String?=null; private var activeLocationEventId:String?=null
 
  private val locationRequestEventIds=mutableSetOf<String>()
 
@@ -51,18 +50,13 @@ class DriverOverlayService:Service(){
  @Volatile private var pendingIntentRecoveryChecked=false
 
  @Volatile private var startupPendingRecoverySettled=false
- @Volatile private var financialContinuationRecoveryInFlight=false
- private val notificationChannelId="sam_travels_driver_controls"
+ @Volatile private var financialContinuationRecoveryInFlight=false; private val notificationChannelId="sam_travels_driver_controls"
  private val notificationId=7301
  private fun enterForeground(){
   if(Build.VERSION.SDK_INT>=26){
    val manager=getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
    manager.createNotificationChannel(NotificationChannel(notificationChannelId,"Driver controls",NotificationManager.IMPORTANCE_LOW))
-   val notification=Notification.Builder(this,notificationChannelId)
-    .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-    .setContentTitle("Sam Travels driver controls")
-    .setContentText("Floating controls active · GPS only when you start an action")
-    .setCategory(Notification.CATEGORY_SERVICE).setOngoing(true).build()
+   val notification=Notification.Builder(this,notificationChannelId).setSmallIcon(android.R.drawable.ic_menu_mylocation).setContentTitle("Sam Travels driver controls").setContentText("Floating controls active · GPS only when you start an action").setCategory(Notification.CATEGORY_SERVICE).setOngoing(true).build()
    if(Build.VERSION.SDK_INT>=34)startForeground(notificationId,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)else if(Build.VERSION.SDK_INT>=29)startForeground(notificationId,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)else startForeground(notificationId,notification)
   }else{
    @Suppress("DEPRECATION")
@@ -71,13 +65,10 @@ class DriverOverlayService:Service(){
   }
  }
 
- private var databaseNameForService:String?=null
- private lateinit var locationSource:DriverLocationSource
+ private var databaseNameForService:String?=null; private lateinit var locationSource:DriverLocationSource
  private val db by lazy{DriverOverlayDatabaseFactory.open(applicationContext,databaseNameForService)}
  override fun onCreate(){
-  super.onCreate()
-  databaseNameForService=DriverOverlayDatabaseFactory.databaseNameOverrideForTests
-  locationSource=DriverLocationSourceFactory.create(this)
+  super.onCreate(); databaseNameForService=DriverOverlayDatabaseFactory.databaseNameOverrideForTests; locationSource=DriverLocationSourceFactory.create(this)
   android.util.Log.i("DriverOverlayService", "service_created instance=${System.identityHashCode(this)} source=${System.identityHashCode(locationSource)} isolatedDatabaseOverridePresent=${databaseNameForService != null} testLocationSource=${DriverLocationSourceFactory.overrideForTests != null}")
  }
  override fun onBind(intent:Intent?):IBinder?=null
@@ -88,8 +79,7 @@ class DriverOverlayService:Service(){
    try{
     android.util.Log.i("DriverOverlayService", "service_database_opened isolatedPath=${databaseNameForService != null} pendingIntents=${DriverWorkflowStore.listIntents(db).count { it.optString("status") == "pending_location" }}")
     NativeStartupRecovery.ensure(db)
-    startupRecoveryReady=true
-    startupRecoveryFailed=false
+    startupRecoveryReady=true; startupRecoveryFailed=false
     if(databaseObserver==null){
      databaseObserver=object:androidx.room.InvalidationTracker.Observer("records"){override fun onInvalidated(tables:Set<String>){refresh()}}
      db.invalidationTracker.addObserver(databaseObserver!!)
@@ -119,8 +109,7 @@ class DriverOverlayService:Service(){
     val intent=DriverWorkflowStore.firstPendingLocation(db, "native_overlay")?:run{
      android.util.Log.i("DriverOverlayService", "startup_recovery_no_pending_intent")
      main.post{
-      startupPendingRecoverySettled=true
-      refresh()
+      startupPendingRecoverySettled=true; refresh()
      }
      return@execute
     }
