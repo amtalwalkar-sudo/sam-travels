@@ -236,6 +236,7 @@ try {
   await page.getByRole("button", { name: "Close event details", exact: true }).click();
   await page.getByRole("button", { name: "Previous day", exact: true }).click();
   await page.getByRole("button", { name: "Next day", exact: true }).click();
+  await page.getByRole("button", { name: "Previous day", exact: true }).click();
   await page.getByRole("button", { name: "Today", exact: true }).click();
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
   await page.getByText("Shift started", { exact: true }).first().waitFor({ state: "visible" });
