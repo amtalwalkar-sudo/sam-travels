@@ -59,6 +59,8 @@ try {
   await page.getByRole("status").filter({ hasText: "Role activated." }).waitFor({ state: "visible" });
   console.log("Admin identity enrolled and actor activated without a PIN.");
   await page.getByRole("button", { name: "Business setup", exact: true }).click();
+  await page.getByLabel("Business start date").waitFor({ state: "visible" });
+  await assertVisibleControlsAccessible(page, "Business Setup form");
   await page.getByLabel("Business start date").fill("2024-01-01");
   await page.getByRole("button", { name: /Set business start date|Save changes/, exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Business start date saved." }).waitFor({ state: "visible" });
