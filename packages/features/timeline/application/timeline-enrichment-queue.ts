@@ -77,8 +77,6 @@ export class TimelineEnrichmentQueue {
           gps.latitude < -90 || gps.latitude > 90 || gps.longitude < -180 || gps.longitude > 180) continue;
       const id = recordId(event.eventId);
       if (await this.records.get<TimelineEnrichmentRecord>(id)) continue;
-      // Match the Room worker's source-event timestamp exactly. Enrichment is
-      // derived from this committed event, not from the later queue-drain time.
       const createdAt = Number.isFinite(Date.parse(event.committedAt)) ? event.committedAt : now;
       const next: RecordEnvelope<TimelineEnrichmentRecord> = {
         id, schemaVersion: 1, createdAt, updatedAt: createdAt, source: "integration", revision: 1,
@@ -178,7 +176,6 @@ export class TimelineEnrichmentQueue {
     }
     return recovered;
   }
-
   // Read capture status from the separate evidence record.
   async fuelLocationCaptureStatus(eventId: string): Promise<"pending" | "captured" | "permission_denied" | "timeout" | "unavailable" | "missing"> {
     if (!eventId.startsWith("fuel:feature:business-expenses:fuel:")) {
