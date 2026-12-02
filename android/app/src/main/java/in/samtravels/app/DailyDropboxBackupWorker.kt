@@ -214,7 +214,6 @@ class DailyDropboxBackupWorker(context: Context, parameters: WorkerParameters) :
     }
 
     private fun request(url: String, method: String, body: ByteArray, headers: Map<String, String>): Pair<Int, ByteArray> {
-        BackupWorkerResilience.requireInternetAccess(::internetAllowed)
         val connection = URL(url).openConnection() as HttpURLConnection
         try {
             connection.requestMethod = method
