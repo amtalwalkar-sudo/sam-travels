@@ -76,8 +76,40 @@ export class TimelineEnrichmentQueue {
           !Number.isFinite(gps.latitude) || !Number.isFinite(gps.longitude) ||
           gps.latitude < -90 || gps.latitude > 90 || gps.longitude < -180 || gps.longitude > 180) continue;
       const id = recordId(event.eventId);
-      if (await this.records.get<TimelineEnrichmentRecord>(id)) continue;
       const createdAt = Number.isFinite(Date.parse(event.committedAt)) ? event.committedAt : now;
+      const current = await this.records.get<TimelineEnrichmentRecord>(id);
+      if (current) {
+        const prior = current.data;
+        const sourceIsCurrent = prior.eventId === event.eventId &&
+          prior.latitude === gps.latitude && prior.longitude === gps.longitude &&
+          prior.fixAt === gps.fixAt && prior.createdAt === createdAt;
+        if (sourceIsCurrent) continue;
+
+        // A previous session may have persisted the enrichment identity before
+        // all source-event fields were available. Reconcile that durable row
+        // from the authoritative committed event instead of treating its
+        // existence as proof that GPS/timestamp evidence is complete.
+        const sameCoordinates = prior.latitude === gps.latitude && prior.longitude === gps.longitude;
+        const repaired: TimelineEnrichmentRecord = {
+          ...prior,
+          eventId: event.eventId,
+          latitude: gps.latitude,
+          longitude: gps.longitude,
+          accuracyMeters: gps.horizontalAccuracyM,
+          fixAt: gps.fixAt,
+          gpsProvider: gps.provider,
+          captureStatus: "captured",
+          createdAt,
+          provider: "geoapify",
+          attempts: Number.isSafeInteger(prior.attempts) ? prior.attempts : 0,
+          status: sameCoordinates && (prior.status === "resolved" || prior.status === "not_found")
+            ? prior.status : "pending",
+          ...(sameCoordinates ? {} : { label: undefined, lookedUpAt: undefined }),
+        };
+        await this.writeNext(current, repaired, now);
+        enqueued += 1;
+        continue;
+      }
       const next: RecordEnvelope<TimelineEnrichmentRecord> = {
         id, schemaVersion: 1, createdAt, updatedAt: createdAt, source: "integration", revision: 1,
         data: (() => {
