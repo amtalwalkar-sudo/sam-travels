@@ -97,7 +97,6 @@ class DailyDropboxBackupWorker(context: Context, parameters: WorkerParameters) :
             if (BackupWorkerResilience.shouldForceTokenRefresh(upload.first)) {
                 uploadToken = accessToken(clientId, forceRefresh = true)
                     ?: return defer("dropbox_reauthentication_required")
-                if (!internetAllowed()) return defer("internet_access_disabled")
                 upload = request(
                     "https://content.dropboxapi.com/2/files/upload",
                     "POST",
@@ -115,7 +114,6 @@ class DailyDropboxBackupWorker(context: Context, parameters: WorkerParameters) :
                 if (upload.first == 429 || upload.first >= 500) throw TransientBackupException("dropbox_upload_http_${upload.first}")
                 throw PermanentBackupException("dropbox_upload_http_${upload.first}")
             }
-            if (!internetAllowed()) return defer("internet_access_disabled")
             val metadata = request(
                 "https://api.dropboxapi.com/2/files/get_metadata",
                 "POST",
@@ -198,7 +196,6 @@ class DailyDropboxBackupWorker(context: Context, parameters: WorkerParameters) :
     }
 
     private fun ensureFolder(token: String, clientId: String): String {
-        BackupWorkerResilience.requireInternetAccess(::internetAllowed)
         val body = JSONObject().put("path", "/SamTravelsBackups").put("autorename", false)
             .toString().toByteArray(Charsets.UTF_8)
         fun create(accessToken: String) = request(
