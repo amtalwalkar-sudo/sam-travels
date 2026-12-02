@@ -170,3 +170,59 @@ Completed levels:
 **No production code, test assertion, business rule, persistence architecture or UI design was changed during Phase A.** The only deliverable from this phase is this baseline audit and matrix.
 
 Next phase: targeted test foundation and defect closure, prioritising F-001 (Fuel GPS/timestamp end-to-end proof), F-002 (Timeline rendered acceptance), F-003 (form conformance coverage) and F-005 (dependency resolution). Any required product-policy or architecture change remains subject to the owner approval rule in the governing contract.
+
+## 9. Phase B implementation and verification update — 2026-12-02
+
+This section is additive to the Phase A read-only baseline above. The Phase A counts and findings remain an accurate historical snapshot of the baseline; they are not silently rewritten.
+
+### 9.1 Owner-approved single-PR execution
+
+The owner approved completing the remaining Fuel/business-expense source foundation and Full-Cost Breakeven integration within PR #111. The PR 1/PR 2 labels in the Fuel contract are internal phases only. No intermediate merge or follow-up PR is permitted. The delivery amendment is recorded in `docs/PR_111_SINGLE_PR_EXPENSE_FOUNDATION_EXECUTION_ADDENDUM.md`.
+
+PR #110 remains untouched, open, draft and unmerged at its preserved head. PR #111 remains open, draft and unmerged.
+
+### 9.2 Corrections and additional coverage
+
+- Fuel purchase business date now follows the Asia/Kolkata calendar date derived from the actual purchase timestamp, distinct from Work's 04:00 operational day. The calculation, service validation, backup/read-model fixtures and tests were reconciled.
+- Added tests for India-local midnight, the distinction from the 04:00 boundary, and prospective fuel-rate effectiveness from the day after interval completion.
+- Added rendered Timeline acceptance to the existing Work browser journey: Day/Week navigation, seven-day selection, persisted Work event readback, event detail, GPS evidence and refresh.
+- Added shared field/lifecycle conformance across all 19 canonical form definitions: valid and invalid field values, requiredness, type/date/time/select/checkbox and maximum-length rules, retained draft recovery, and Save/Submit completion.
+- Existing Admin rendered acceptance covers the separate Traffic Challan, Platform Fee and Miscellaneous Business Expense paths. Existing source/service and Full-Cost tests cover their dated recognition and attribution.
+- Fuel GPS evidence remains separate from the original purchase timestamp and is recovered asynchronously. Once saved, Fuel locality enrichment uses the existing durable Timeline queue; deterministic mocked/local geocoder tests are in scope, while live provider verification is not.
+- Added a Full-Cost integration regression proving that a paid challan is included, an unpaid challan is excluded, and raw Fuel purchase spend is not double-counted on top of consumption-based fuel cost.
+
+### 9.3 Verification evidence
+
+The complete CI run [#46804847561](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/46804847561) passed on head `7525aa40fda0140e8f46e2882f50fe248beb138a` before the final paid-challan/no-double-count assertion was added. Its exact outcomes:
+
+| Gate | Result | Evidence |
+|---|---|---|
+| Architecture | **Passed** | Architecture and privacy/platform contract gates |
+| Web | **Passed** | 156 test files passed, 1 skipped; 875 tests passed, 1 skipped; dependency audit reported zero vulnerabilities |
+| Rendered Timeline | **Passed** | Timeline acceptance passed within the rendered Work browser journey |
+| Fuel rendered acceptance | **Passed** | Fuel draft recovery, non-blocking location capture and deterministic locality enrichment |
+| Admin forms | **Passed** | Six Admin sections and rendered form workflows, including Platform Fees, Traffic Challans and Miscellaneous Expenses |
+| Android | **Passed** | Debug/release builds, GPS lifecycle test, Room/WebView tests, OS reboot recovery, remaining instrumentation suite and populated Room backup |
+| Cross-platform encrypted backup restore | **Passed** | Android-produced populated package restored through production Browser/Dexie path |
+| Integrated regression | **Passed** | Final workflow gate |
+| Production geocoder verification | **Skipped** | Live external provider verification remains deferred |
+
+The final paid-challan/no-double-count integration assertion is on the newer PR head and requires a fresh full CI run before it can be treated as passed.
+
+### 9.4 Updated assurance disposition
+
+| ID | Updated status | Scope of the claim |
+|---|---|---|
+| A04 Fuel form, interval and GPS | **Passed** | Automated browser, service, backup/restore, local enrichment and Android parity evidence; live geocoder and physical phone remain separate |
+| A07 Platform Fees, Challans and Miscellaneous Expenses | **Passed** | Rendered Admin paths, service/calculation evidence and paid/unpaid source-date rules |
+| A11 Timeline rendered controls and read behaviour | **Passed** | Rendered Day/Week navigation, event readback/detail, GPS evidence and refresh |
+| A12 All 19 form definitions | **Passed** | Shared generic field validation and working-copy lifecycle across all 19; feature-specific business validation remains covered by owning service tests |
+| A14 Dependency security and reproducible install | **Passed** | CI dependency audit reported zero vulnerabilities and deterministic install succeeded |
+| A15 Exhaustive visible-control inventory and feedback/failure semantics | **Not verified** | Existing screen/form acceptance is broad, but a complete control-by-control inventory and every failure-feedback combination has not been demonstrated |
+| A16 Physical phone/OEM acceptance | **Out of scope** | Deferred to the owner's final physical-device test stage |
+| A17 Live Dropbox account integration | **Out of scope** | Deterministic/mock backup acceptance is not live account acceptance |
+| A18 Live geocoding provider/network acceptance | **Out of scope** | Production provider verification was skipped |
+
+### 9.5 Final gate
+
+Do not describe the newer PR head as green until a full CI run completes successfully on that exact SHA. Do not describe the application as assurance-complete while A15 remains Not verified or the owner-deferred physical/live-service gates remain outstanding.
