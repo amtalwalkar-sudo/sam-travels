@@ -40,6 +40,17 @@ class TimelineEnrichmentPlugin : Plugin() {
     }
 
     @PluginMethod
+    fun captureFuelLocation(call: PluginCall) {
+        val eventId = call.getString("eventId")?.takeIf { it.startsWith("fuel:feature:business-expenses:fuel:") }
+        if (eventId == null) {
+            call.reject("fuel_location_event_identity_invalid")
+            return
+        }
+        FuelLocationCaptureScheduler.schedule(context, eventId)
+        call.resolve()
+    }
+
+    @PluginMethod
     fun schedule(call: PluginCall) {
         TimelineEnrichmentScheduler.schedule(context)
         call.resolve()
