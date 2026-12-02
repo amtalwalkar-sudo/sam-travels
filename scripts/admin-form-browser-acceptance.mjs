@@ -1,5 +1,6 @@
 import { chromium } from "playwright";
 import { spawn } from "node:child_process";
+import { assertVisibleControlsAccessible } from "./assert-visible-controls.mjs";
 const baseUrl = "http://127.0.0.1:4173";
 let vehicleId = "";
 let registration;
@@ -47,6 +48,7 @@ try {
   await page.getByText("Local workspace ready", { exact: true }).waitFor({ timeout: 30000 });
   await page.getByRole("button", { name: "Admin", exact: true }).click();
   await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
+  await assertVisibleControlsAccessible(page, "Admin forms workspace");
   await page.getByLabel("Person name").fill("Admin Form Browser Admin");
   await page.getByLabel("Admin role").check();
   await page.getByRole("button", { name: "Enroll person", exact: true }).click();
