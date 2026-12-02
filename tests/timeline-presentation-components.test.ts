@@ -91,6 +91,8 @@ describe("Timeline presentation component contracts", () => {
     expect(html).toContain("12 Nov 2026");
     expect(html).toContain("No activity recorded for this day.");
     expect(html).toContain("Timeline is read-only");
+    expect(html).not.toContain("Allow location names");
+    expect(html).not.toContain("location-consent");
   });
 
   it("renders shift metric detail without changing or normalizing source value states", () => {
