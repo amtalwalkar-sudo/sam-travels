@@ -65,12 +65,14 @@ class DeviceReadinessWebViewAcceptanceTest {
             assertTrue("Rendered readiness dialog must expose settings and a continue action",
                 evaluate(view, "!!document.querySelector('[role=dialog]') && !!document.querySelector('.device-readiness-footer button')") == "true")
             if (evaluate(view, "!!document.querySelector('.device-readiness-more')") == "true") {
-                evaluate(view, "document.querySelector('.device-readiness-more')?.click()")
-                assertTrue("Recommended settings toggle must reveal its inverse action",
+                assertTrue("Recommended settings must initially be included when the prompt is opened from its trigger",
                     evaluate(view, "document.querySelector('.device-readiness-more')?.innerText?.includes('Show essential settings only') === true") == "true")
                 evaluate(view, "document.querySelector('.device-readiness-more')?.click()")
-                assertTrue("Recommended settings toggle must return to essential settings",
+                assertTrue("Recommended settings toggle must hide optional rows",
                     evaluate(view, "document.querySelector('.device-readiness-more')?.innerText?.includes('Also show') === true") == "true")
+                evaluate(view, "document.querySelector('.device-readiness-more')?.click()")
+                assertTrue("Recommended settings toggle must restore optional rows",
+                    evaluate(view, "document.querySelector('.device-readiness-more')?.innerText?.includes('Show essential settings only') === true") == "true")
             }
             evaluate(view, "document.querySelector('.device-readiness-close')?.click()")
             assertTrue("Close must dismiss the readiness dialog without leaving Work",
