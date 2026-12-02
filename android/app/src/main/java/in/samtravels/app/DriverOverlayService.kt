@@ -78,7 +78,7 @@ class DriverOverlayService:Service(){
     NativeStartupRecovery.ensure(db)
     startupRecoveryReady=true; startupRecoveryFailed=false
     if(databaseObserver==null){
-     databaseObserver=object:androidx.room.InvalidationTracker.Observer("records"){override fun onInvalidated(tables:Set<String>){refresh()}}
+     databaseObserver=object:androidx.room.InvalidationTracker.Observer("records"){override fun onInvalidated(tables:Set<String>){refresh();recoverPendingFinancialContinuation()}}
      db.invalidationTracker.addObserver(databaseObserver!!)
      main.removeCallbacks(roomRefreshPulse)
      main.postDelayed(roomRefreshPulse,1_000L)
@@ -378,7 +378,7 @@ class DriverOverlayService:Service(){
      .put("provider",location.provider?:"android")
     NativeStartupRecovery.ensure(db)
     DriverWorkflowStore.complete(db,id,gps)
-    main.post{transitionInFlight=false;refresh("Recorded · "+command.optString("eventType").replace("_"," "))}
+    main.post{transitionInFlight=false;refresh("Recorded · "+command.optString("eventType").replace("_"," "));recoverPendingFinancialContinuation()}
    }catch(e:Exception){markAttention(id,intent,e.message?:"commit_failed")}
   }
  }
