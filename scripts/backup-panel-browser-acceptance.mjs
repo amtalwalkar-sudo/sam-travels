@@ -151,6 +151,9 @@ try {
   await page.getByRole("button", { name: "Back up now", exact: true }).click();
   await page.locator(".backup-select option").first().waitFor({ state: "attached" });
   assert.ok(uploadedBytes && uploadedBytes.length > 0, "encrypted backup bytes must be uploaded");
+  await page.getByLabel("Keep newest backups").fill("0");
+  await page.getByRole("button", { name: "Apply retention", exact: true }).click();
+  await page.getByText("Keep at least one backup.", { exact: true }).waitFor();
   await page.getByLabel("Keep newest backups").fill("1");
   await page.getByRole("button", { name: "Apply retention", exact: true }).click();
   await page.getByText(/Retention applied\./).waitFor();
