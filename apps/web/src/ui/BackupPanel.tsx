@@ -280,7 +280,7 @@ export function BackupPanel() {
         <span className={session ? "pill good" : "pill"}>{session ? "CONNECTED" : "NOT CONNECTED"}</span>
       </div>
       <p className="backup-intro">Connect Dropbox once. Sam Travels handles secure sign-in and encrypted backups. Restore creates a local recovery checkpoint before replacing data.</p>
-      <p className="backup-empty">Android uses best-effort daily background backup when Internet Access is enabled, Dropbox is connected, and a recovery key has been saved by the first successful backup. Android may defer work because of battery, connectivity, or device policy. In the PWA, create backups while the app is open; browser background scheduling is not reliable.</p>
+      <p className="backup-empty">Android uses best-effort daily background backup when Dropbox is connected and a recovery key has been saved by the first successful backup. Android may defer work because of battery, connectivity, or device policy. In the PWA, create backups while the app is open; browser background scheduling is not reliable.</p>
 
 
       {callback ? (
