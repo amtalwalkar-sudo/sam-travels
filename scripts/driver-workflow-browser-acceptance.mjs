@@ -330,7 +330,7 @@ try {
   });
   assert.ok(shiftEndEvent?.gps?.fixAt, "End Shift must commit its own event-scoped GPS evidence");
   assert.equal(shiftEndEvent.command.odometer.readingKm, 1010, "End Shift must persist the submitted authoritative odometer");
-  await page.waitForFunction(async eventId => {
+  await page.waitForFunction(async expected => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => {
       request.onsuccess = () => resolve(request.result);
@@ -342,8 +342,13 @@ try {
       read.onerror = () => reject(read.error);
     });
     db.close();
-    return rows.some(row => row.id === "timeline-enrichment:" + eventId);
-  }, shiftEndEvent.eventId, { timeout: 15000 });
+    const row = rows.find(item => item.id === "timeline-enrichment:" + expected.eventId);
+    return row?.data?.fixAt === expected.fixAt && row?.data?.createdAt === expected.createdAt;
+  }, {
+    eventId: shiftEndEvent.eventId,
+    fixAt: shiftEndEvent.gps.fixAt,
+    createdAt: shiftEndEvent.committedAt,
+  }, { timeout: 15000 });
   const shiftEndEnrichment = (await readBrowserRecords(page)).find(
     row => row.id === "timeline-enrichment:" + shiftEndEvent.eventId,
   );
