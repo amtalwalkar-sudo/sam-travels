@@ -115,7 +115,7 @@ describe("trip financial backup source reconciliation", () => {
     const invalid=await browserDatabase.records.get(continuationId);
     if(!invalid)throw new Error("trip_financial_continuation_missing");
     await browserDatabase.records.put({...invalid,revision:3,updatedAt:at(15),data:{
-      ...(invalid.data as Record<string,unknown>),completedEventId:"missing-trip",updatedAt:at(15),completedAt:at(15),
+      ...(invalid.data as Record<string,unknown>),attemptEventId:"missing-trip",completedEventId:"missing-trip",updatedAt:at(15),completedAt:at(15),
     }});
     await expect(exportBrowserSnapshot("0.1.0"))
       .rejects.toThrow("backup_trip_financial_continuation_completion_invalid:"+continuationId);
