@@ -68,8 +68,10 @@ class TimelineEnrichmentWorker(context: Context, parameters: WorkerParameters) :
                     data.remove("nextAttemptAt")
                     data.remove("lastFailure")
                     if (label.isNullOrBlank()) data.remove("label") else data.put("label", label)
-                    envelope.put("revision", envelope.optInt("revision") + 1).put("updatedAt", lookedUpAt)
-                    store.putRecord(StoredRecord(row.id, envelope.toString(), row.schemaVersion, lookedUpAt))
+                    val updatedAt = monotonicTimelineEnvelopeUpdatedAt(envelope, lookedUpAt)
+                    val monotonicUpdatedAt = monotonicTimelineEnvelopeUpdatedAt(envelope, updatedAt)
+                    envelope.put("revision", envelope.optInt("revision") + 1).put("updatedAt", monotonicUpdatedAt)
+                    store.putRecord(StoredRecord(row.id, envelope.toString(), row.schemaVersion, monotonicUpdatedAt))
                     notifyEnrichmentChanged()
                 } catch (error: Exception) {
                     val envelope = JSONObject(row.json)
