@@ -1,5 +1,6 @@
 import { chromium } from "playwright";
 import { spawn } from "node:child_process";
+import { assertVisibleControlsAccessible } from "./assert-visible-controls.mjs";
 
 const baseUrl = "http://127.0.0.1:4173";
 const primaryVehicleId = "feature:vehicle:MH01AB1234";
@@ -119,6 +120,7 @@ try {
   await complianceSection.locator(".admin-replacement-section-trigger").click();
   const overview = complianceSection.locator(".compliance-fleet-overview");
   await overview.waitFor();
+  await assertVisibleControlsAccessible(page, "Admin Compliance fleet overview");
   await overview.getByRole("heading", { name: "Coverage gaps", exact: true }).waitFor();
   await overview.getByRole("heading", { name: "Overlapping records", exact: true }).waitFor();
   const counts = async () => ({
@@ -145,6 +147,7 @@ try {
   if (secondaryCounts.records !== "4" || secondaryCounts.gaps !== "1" || secondaryCounts.overlaps !== "1") {
     throw new Error("vehicle_filter_counts_invalid:" + JSON.stringify(secondaryCounts));
   }
+  await assertVisibleControlsAccessible(page, "Admin Compliance filtered overlap review");
   const fitnessCard = overview.locator(".compliance-overlap-card").filter({ hasText: "Fitness" });
   await fitnessCard.waitFor();
   const fitnessRationale = "Fitness dates verified against the source documents; retain the overlap without combining costs.";
@@ -221,6 +224,7 @@ try {
   }
   const pucCard = overview.locator("article.admin-capability-record").filter({ hasText: "PUC · Expired" }).first();
   await pucCard.getByRole("button", { name: "Correct details / history" }).click();
+  await assertVisibleControlsAccessible(page, "Admin Compliance append-only correction");
   const correctedValidTo = seededDateOffset(seeded.today, -25);
   await pucCard.getByLabel("Field to correct").selectOption("validTo");
   await pucCard.getByLabel("Corrected valid-until date").fill(correctedValidTo);
