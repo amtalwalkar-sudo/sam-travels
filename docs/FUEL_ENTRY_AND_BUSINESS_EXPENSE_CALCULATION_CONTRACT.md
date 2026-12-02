@@ -60,6 +60,7 @@ Validation must follow the shared form contract:
 ### 2.3 Entry timestamp and location boundary
 
 - Capture the authoritative entry timestamp when the Fuel purchase is submitted, storing the UTC instant and Asia/Kolkata business-date context under the existing time contract. Preserve this original instant through retry, recovery, export and restore.
+- Opening or reopening the Fuel form must not call the device geolocation API, prompt for location permission, or create a Fuel GPS evidence record. Start the one-shot device GPS request only in response to the driver's explicit Submit action, tied to that submission's stable purchase identity.
 - Capture a Fuel-scoped device GPS snapshot associated with the submitted purchase, including coordinates and the actual GPS fix timestamp. Keep the purchase submission timestamp distinct from the GPS fix timestamp.
 - GPS acquisition and persistence must be asynchronous/non-blocking. The offline-first local purchase submission must not wait for a GPS fix, location permission prompt, network, or geocoding. If a fix is unavailable, denied, stale, or fails, persist the purchase and an explicit recoverable location status; never invent coordinates, silently substitute an unrelated last-known fix, or falsely mark location captured.
 - Store available accuracy/provider metadata under the existing location/time semantics where applicable. Keep Fuel location evidence scoped to the Fuel purchase; do not reuse Work transition GPS evidence or attach a Fuel fix to a Work event.
