@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { type CancellationFeeObligation } from "../../../../packages/application/src/trip-financial-service";
 import type { TripFinancialFormRuntimeV1 } from "../../../../packages/application/src/trip-financial-form-runtime";
+import { TRIP_FINANCIAL_CONTINUATION_CREATED_EVENT } from "../../../../packages/application/src/trip-financial-continuation-recovery";
 
 export function useCancellationFeeWorkspace(
   tripFinancialForms: TripFinancialFormRuntimeV1,
@@ -69,6 +70,7 @@ export function useCancellationFeeWorkspace(
     try {
       await draftQueue.current.get(tripId);
       await tripFinancialForms.submitCancellationFeeDraft(tripId, amount);
+      window.dispatchEvent(new Event(TRIP_FINANCIAL_CONTINUATION_CREATED_EVENT));
       await refresh();
       setDriverMessage("Cancellation fee saved securely");
     } catch (cause) {
