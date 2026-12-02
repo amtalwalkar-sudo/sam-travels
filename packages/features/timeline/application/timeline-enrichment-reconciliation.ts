@@ -3,6 +3,12 @@ import type { RecordEnvelope } from "../../../core/src/types";
 import type { DriverEvent } from "../../../domain/src/driver-workflow";
 import type { TimelineEnrichmentRecord } from "./timeline-enrichment-record";
 
+export function monotonicTimelineEnvelopeUpdatedAt(createdAt: string, updatedAt: string): string {
+  const created = Date.parse(createdAt);
+  const updated = Date.parse(updatedAt);
+  return Number.isFinite(created) && Number.isFinite(updated) && updated < created ? createdAt : updatedAt;
+}
+
 export async function reconcileTimelineEnrichment(
   records: RecordRepository,
   current: RecordEnvelope<TimelineEnrichmentRecord>,
@@ -37,7 +43,8 @@ export async function reconcileTimelineEnrichment(
     ...(sameCoordinates ? {} : { label: undefined, lookedUpAt: undefined }),
   };
   const next: RecordEnvelope<TimelineEnrichmentRecord> = {
-    ...current, updatedAt, revision: current.revision + 1, data: repaired,
+    ...current, updatedAt: monotonicTimelineEnvelopeUpdatedAt(current.createdAt, updatedAt),
+    revision: current.revision + 1, data: repaired,
   };
   const repository = records as RecordRepository & {
     compareAndSet?: (id: string, expectedRevision: number | null, next: RecordEnvelope<unknown>) => Promise<boolean>;
