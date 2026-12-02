@@ -123,6 +123,10 @@ describe("Android-produced populated encrypted package through production Browse
       },
     });
     expect(reverse).toHaveBeenCalledTimes(1);
+    const completedEnrichment = await records.get(enrichmentId);
+    await queue.drain();
+    expect(reverse).toHaveBeenCalledTimes(1);
+    expect(await records.get(enrichmentId)).toEqual(completedEnrichment);
     expect(await browserDatabase.driverEvents.get(eventId)).toEqual(originalWorkEvent);
   });
 });
