@@ -24,6 +24,9 @@ export type TimelineEnrichmentRecord = Readonly<{
   captureTiming?: "submission_event" | "late";
   captureReason?: string;
   capturePolicyVersion?: typeof FUEL_LOCATION_CAPTURE_POLICY_V1.version;
+  captureRetryCount?: number;
+  previousCaptureStatus?: "permission_denied" | "timeout" | "unavailable";
+  previousCaptureReason?: string;
   status: "capture_pending" | "pending" | "retry_wait" | "resolved" | "not_found" | "network_disabled" | "capture_unavailable";
   label?: string;
   provider: "geoapify";
@@ -177,6 +180,46 @@ export class TimelineEnrichmentQueue {
       recovered += 1;
     }
     return recovered;
+  }
+
+  /** Read the last device-capture outcome without touching the purchase record. */
+  async fuelLocationCaptureStatus(eventId: string): Promise<"pending" | "captured" | "permission_denied" | "timeout" | "unavailable" | "missing"> {
+    if (!eventId.startsWith("fuel:feature:business-expenses:fuel:")) {
+      throw new Error("fuel_location_event_identity_invalid");
+    }
+    const row = await this.records.get<TimelineEnrichmentRecord>(recordId(eventId));
+    return row?.data.captureStatus ?? "missing";
+  }
+
+  /**
+   * Re-open only a failed GPS evidence capture for the same committed Fuel purchase.
+   * Stable identity and revision checks make repeated taps harmless; this never
+   * creates or mutates the authoritative purchase record.
+   */
+  async prepareFuelLocationCaptureRetry(eventId: string): Promise<boolean> {
+    if (!eventId.startsWith("fuel:feature:business-expenses:fuel:")) {
+      throw new Error("fuel_location_event_identity_invalid");
+    }
+    const id = recordId(eventId);
+    const current = await this.records.get<TimelineEnrichmentRecord>(id);
+    if (!current || !["permission_denied", "timeout", "unavailable"].includes(current.data.captureStatus ?? "")) {
+      return false;
+    }
+    const now = new Date(this.now()).toISOString();
+    const data: TimelineEnrichmentRecord = {
+      eventId,
+      status: "capture_pending",
+      provider: "geoapify",
+      createdAt: current.data.createdAt,
+      attempts: current.data.attempts,
+      captureStatus: "pending",
+      capturePolicyVersion: FUEL_LOCATION_CAPTURE_POLICY_V1.version,
+      captureRetryCount: (current.data.captureRetryCount ?? 0) + 1,
+      previousCaptureStatus: current.data.captureStatus as "permission_denied" | "timeout" | "unavailable",
+      ...(current.data.captureReason ? { previousCaptureReason: current.data.captureReason } : {}),
+    };
+    await this.writeNext(current, data, now);
+    return true;
   }
 
   /**
