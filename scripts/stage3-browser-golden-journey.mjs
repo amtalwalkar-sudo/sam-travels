@@ -42,7 +42,8 @@ export async function assertBrowserStage3GoldenJourney(page) {
       row.id.startsWith("historical-correction:") ||
       row.id.startsWith("historical-correction-chain:") ||
       row.id.startsWith("feature:vehicle:") ||
-      row.id.startsWith("feature:driver-records:");
+      row.id.startsWith("feature:driver-records:") ||
+      row.id.startsWith("timeline-enrichment:fuel:");
     const before = canonicalRows((await readRecords()).filter(isUiSource));
     const uiSourceIds = before.map(row => row.id);
     if (uiSourceIds.length < 5) throw new Error("stage3_golden_journey_missing_ui_source_records");

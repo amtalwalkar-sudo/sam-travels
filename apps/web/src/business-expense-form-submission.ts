@@ -10,6 +10,7 @@ import {
 import { maintenanceBusinessDateFromInstant } from "../../../packages/features/maintenance";
 import { driverRecordId } from "../../../packages/domain/src/driver-record-identity";
 import type { TimelineEnrichmentQueue } from "../../../packages/features/timeline";
+import { FUEL_LOCATION_CAPTURE_POLICY_V1 } from "../../../packages/features/timeline/application/timeline-enrichment-queue";
 import { scheduleNativeTimelineEnrichment } from "./timeline-enrichment-native";
 
 function positiveRupeesToPaise(value: unknown, code: string): number {
@@ -82,6 +83,12 @@ export function beginFuelLocationCapture(geolocation: Geolocation | undefined =
             !Number.isFinite(accuracyMeters) || accuracyMeters <= 0 ||
             !Number.isFinite(capturedAt.getTime())) {
           finish({ status: "unavailable", reason: "invalid_device_fix" });
+          return;
+        }
+        // maximumAge: 0 requests a fresh fix; also validate the provider's
+        // timestamp so a stale cached callback is never presented as capture.
+        if (Date.now() - capturedAt.getTime() > FUEL_LOCATION_CAPTURE_POLICY_V1.maxFixAgeMs) {
+          finish({ status: "unavailable", reason: "stale_device_fix" });
           return;
         }
         finish({ status: "captured", latitude, longitude, accuracyMeters,

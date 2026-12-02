@@ -64,6 +64,38 @@ describe("Fuel Entry submit-time GPS acquisition", () => {
       status: "unavailable", reason: "geolocation_unsupported",
     });
   });
+
+  it("closes a GPS request as timed out when the provider never calls back", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-18T00:00:00.000Z"));
+    const geolocation = { getCurrentPosition: vi.fn() } as unknown as Geolocation;
+    const capture = beginFuelLocationCapture(geolocation);
+    await vi.advanceTimersByTimeAsync(7_000);
+    await expect(capture.promise).resolves.toEqual({
+      status: "timeout", reason: "location_timeout",
+    });
+    expect(capture.completedAt()).toEqual(Date.now());
+  });
+
+  it("rejects a stale device fix instead of persisting it as captured", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-18T00:00:00.000Z"));
+    let success: ((position: GeolocationPosition) => void) | undefined;
+    const geolocation = {
+      getCurrentPosition(callback: (position: GeolocationPosition) => void) { success = callback; },
+    } as unknown as Geolocation;
+    const capture = beginFuelLocationCapture(geolocation);
+    success!({
+      coords: {
+        latitude: 19.076, longitude: 72.8777, accuracy: 12.5,
+        altitude: null, altitudeAccuracy: null, heading: null, speed: null,
+      },
+      timestamp: Date.now() - 30_001,
+    } as GeolocationPosition);
+    await expect(capture.promise).resolves.toEqual({
+      status: "unavailable", reason: "stale_device_fix",
+    });
+  });
 });
 
 

@@ -5,6 +5,10 @@ import type { DriverEvent } from "../../../domain/src/driver-workflow";
 import type { ReverseGeocoderAdapter, TimelineLocationEnrichment, TimelineLocationMap } from "./timeline-reverse-geocoding";
 
 export const TIMELINE_ENRICHMENT_RECORD_PREFIX = "timeline-enrichment:";
+export const FUEL_LOCATION_CAPTURE_POLICY_V1 = Object.freeze({
+  version: "fuel-submit-fix-v1" as const,
+  maxFixAgeMs: 30_000,
+});
 const MAX_BATCH_SIZE = 5;
 const SUCCESS_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const NEGATIVE_CACHE_TTL_MS = 60 * 60 * 1000;
@@ -19,6 +23,7 @@ export type TimelineEnrichmentRecord = Readonly<{
   captureStatus?: "pending" | "captured" | "permission_denied" | "timeout" | "unavailable";
   captureTiming?: "submission_event" | "late";
   captureReason?: string;
+  capturePolicyVersion?: typeof FUEL_LOCATION_CAPTURE_POLICY_V1.version;
   status: "capture_pending" | "pending" | "retry_wait" | "resolved" | "not_found" | "network_disabled" | "capture_unavailable";
   label?: string;
   provider: "geoapify";
@@ -108,6 +113,7 @@ export class TimelineEnrichmentQueue {
     const data: TimelineEnrichmentRecord = {
       eventId, status: "capture_pending", provider: "geoapify",
       createdAt: now, attempts: 0, captureStatus: "pending",
+      capturePolicyVersion: FUEL_LOCATION_CAPTURE_POLICY_V1.version,
     };
     await this.records.put({
       id, schemaVersion: 1, createdAt: now, updatedAt: now,
@@ -121,17 +127,51 @@ export class TimelineEnrichmentQueue {
    * leaving a permanent pending row or silently losing the purchase evidence.
    */
   async recoverInterruptedFuelLocationCaptures(): Promise<number> {
-    const rows = (await this.records.list<TimelineEnrichmentRecord>())
+    const rows = await this.records.list<TimelineEnrichmentRecord>();
+    const fuelPurchases = rows.filter(row =>
+      row.id.startsWith("feature:business-expenses:fuel:"),
+    );
+    const enrichmentRows = new Map(rows
       .filter(row => row.id.startsWith(TIMELINE_ENRICHMENT_RECORD_PREFIX + "fuel:"))
-      .filter(row => row.data.captureStatus === "pending");
+      .map(row => [row.id, row]));
     let recovered = 0;
-    for (const row of rows) {
+
+    // A process can die after the purchase commits but before its separate GPS
+    // placeholder is written. Reconcile from authoritative purchases so that
+    // this narrow crash window cannot silently erase the required evidence state.
+    for (const purchase of fuelPurchases) {
+      const eventId = "fuel:" + purchase.id;
+      const id = recordId(eventId);
+      if (enrichmentRows.has(id)) continue;
+      const now = new Date(this.now()).toISOString();
+      const data: TimelineEnrichmentRecord = {
+        eventId, status: "capture_unavailable", provider: "geoapify",
+        createdAt: purchase.createdAt, attempts: 0, captureStatus: "unavailable",
+        captureReason: "capture_interrupted_before_placeholder",
+        capturePolicyVersion: FUEL_LOCATION_CAPTURE_POLICY_V1.version,
+      };
+      await this.records.put({
+        id, schemaVersion: 1, createdAt: purchase.createdAt, updatedAt: now,
+        source: "integration", revision: 1, data,
+      });
+      enrichmentRows.set(id, {
+        id, schemaVersion: 1, createdAt: purchase.createdAt, updatedAt: now,
+        source: "integration", revision: 1, data,
+      } as RecordEnvelope<TimelineEnrichmentRecord>);
+      recovered += 1;
+    }
+
+    // A durable pending placeholder means the process ended while the device
+    // callback was outstanding. Close it explicitly; never fabricate a fix.
+    for (const row of enrichmentRows.values()) {
+      if (row.data.captureStatus !== "pending") continue;
       const updatedAt = new Date(this.now()).toISOString();
       const data: TimelineEnrichmentRecord = {
         ...row.data,
         status: "capture_unavailable",
         captureStatus: "unavailable",
         captureReason: "capture_interrupted",
+        capturePolicyVersion: FUEL_LOCATION_CAPTURE_POLICY_V1.version,
       };
       await this.writeNext(row, data, updatedAt);
       recovered += 1;
@@ -174,6 +214,7 @@ export class TimelineEnrichmentQueue {
       attempts: current?.data.attempts ?? 0,
       captureStatus: input.outcome.status,
       captureTiming: input.captureTiming,
+      capturePolicyVersion: FUEL_LOCATION_CAPTURE_POLICY_V1.version,
       ...(captured ? {
         latitude: input.outcome.latitude,
         longitude: input.outcome.longitude,

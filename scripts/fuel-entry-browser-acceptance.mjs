@@ -345,6 +345,33 @@ try {
     row.id.startsWith("feature:business-expenses:fuel:") && row.data?.vehicleId === vehicleId
   ).sort((a, b) => a.data.odometerKm - b.data.odometerKm);
   assert.equal(purchases.length, 3, "opening full, partial, and closing full purchases must commit before correction");
+  for (const purchase of purchases) {
+    await page.waitForFunction(async purchaseId => {
+      const request = indexedDB.open("sam-travels-browser");
+      const db = await new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const evidence = await new Promise((resolve, reject) => {
+        const read = db.transaction("records", "readonly").objectStore("records")
+          .get("timeline-enrichment:fuel:" + purchaseId);
+        read.onsuccess = () => resolve(read.result);
+        read.onerror = () => reject(read.error);
+      });
+      db.close();
+      return evidence?.data?.captureStatus === "captured" &&
+        typeof evidence.data.fixAt === "string" && Number.isFinite(Date.parse(evidence.data.fixAt));
+    }, purchase.id, { timeout: 15000 });
+    const evidence = (await readBrowserRecords(page)).find(row =>
+      row.id === "timeline-enrichment:fuel:" + purchase.id
+    );
+    assert.equal(evidence.data.capturePolicyVersion, "fuel-submit-fix-v1");
+    assert.equal(evidence.data.gpsProvider, "device");
+    assert.equal(evidence.data.accuracyMeters, 8);
+    assert.equal(typeof evidence.data.fixAt, "string");
+    assert.equal(typeof purchase.data.occurredAt, "string");
+    assert.equal(Object.hasOwn(purchase.data, "locationEvidence"), false);
+  }
   assert.equal(purchases[1].data.odometerKm, 12346);
   assert.equal(purchases[1].data.partialRefill, true);
   const correctedRows = await correctFuelPurchaseThroughUi(page, purchases[1].id);
