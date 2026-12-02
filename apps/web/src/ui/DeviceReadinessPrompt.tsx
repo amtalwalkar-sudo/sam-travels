@@ -24,7 +24,7 @@ export function DeviceReadinessPrompt() {
       (status) => {
         setItems(status.items);
         setDeviceLabel([status.manufacturer, status.model].filter(Boolean).join(" "));
-        setMessage("");
+        setMessage((current) => current.startsWith("Phone settings could not be checked.") ? "" : current);
         const missingRequired = status.items.some((item) => item.required && !item.granted);
         if (missingRequired && !dismissed.current) {
           autoOpened.current = true;
