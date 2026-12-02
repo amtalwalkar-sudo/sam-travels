@@ -99,7 +99,13 @@ describe("shared semantic backup fixture inventory", () => {
       expect(Date.parse(record.createdAt)).not.toBeNaN();
       expect(Date.parse(record.updatedAt)).not.toBeNaN();
       expect(record.updatedAt >= record.createdAt).toBe(true);
-      expect(record.data.schemaVersion).toBe(1);
+      if (record.id.startsWith("timeline-enrichment:")) {
+        expect(record.data).toMatchObject({
+          eventId: "event-shift-start-001", status: "pending", captureStatus: "captured",
+        });
+      } else {
+        expect(record.data.schemaVersion).toBe(1);
+      }
     }
 
     const vehicleId = fixture.operatingConfiguration.vehicle.recordId;
