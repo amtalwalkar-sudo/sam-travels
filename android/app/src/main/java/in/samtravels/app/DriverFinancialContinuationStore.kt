@@ -76,16 +76,6 @@ internal object DriverFinancialContinuationStore {
     fun prepareNextAttempt(db: LocalDatabase): JSONObject? {
         for (envelope in list(db)) {
             val data = envelope.optJSONObject("data") ?: error("trip_financial_continuation_invalid")
-            if (data.optString("status") == "completed") {
-                val completedId=data.optString("completedEventId")
-                val completed=DriverWorkflowStore.listEvents(db).firstOrNull { it.optString("eventId")==completedId }
-                require(completedId.isNotBlank()&&data.optString("attemptEventId")==completedId&&
-                    completed?.optJSONObject("command")?.optString("eventType")=="trip_create"&&
-                    completed?.optJSONObject("command")?.optInt("workflowVersion",1)==2) {
-                    "trip_financial_continuation_completion_invalid"
-                }
-                continue
-            }
             val continuationId = envelope.optString("id")
             val tripId = data.optString("tripId")
             require(data.optInt("schemaVersion",-1)==1&&data.optString("kind")=="trip_financial_continuation"&&
@@ -106,8 +96,24 @@ internal object DriverFinancialContinuationStore {
                 "trip_financial_continuation_source_invalid"
             }
             require(data.optString("status") in setOf("pending","attempting","completed")) { "trip_financial_continuation_invalid" }
-            if(data.optString("status")=="pending") require(!data.has("attemptEventId")&&!data.has("attemptTransitionAt")) { "trip_financial_continuation_pending_invalid" }
+            if(data.optString("status")=="pending") require(!data.has("attemptEventId")&&!data.has("attemptTransitionAt")&&
+                !data.has("completedEventId")&&!data.has("completedAt")) { "trip_financial_continuation_pending_invalid" }
             val attemptId = data.optString("attemptEventId")
+            if(data.optString("status")=="completed") {
+                val completed=DriverWorkflowStore.listEvents(db).firstOrNull { it.optString("eventId")==data.optString("completedEventId") }
+                require(attemptId.isNotBlank()&&attemptId==data.optString("completedEventId")&&
+                    runCatching { Instant.parse(data.getString("attemptTransitionAt")) }.isSuccess&&
+                    runCatching { Instant.parse(data.getString("completedAt")) }.isSuccess&&
+                    completed?.optJSONObject("command")?.optString("eventType")=="trip_create"&&
+                    completed?.optJSONObject("command")?.optInt("workflowVersion",1)==2) {
+                    "trip_financial_continuation_completion_invalid"
+                }
+                continue
+            }
+            if(data.optString("status")=="attempting") require(attemptId.matches(Regex("[A-Za-z0-9_-]{1,128}"))&&
+                runCatching { Instant.parse(data.getString("attemptTransitionAt")) }.isSuccess) {
+                "trip_financial_continuation_attempt_invalid"
+            }
             if (data.optString("status") == "attempting" && attemptId.isNotBlank()) {
                 val event = DriverWorkflowStore.listEvents(db).firstOrNull { it.optString("eventId") == attemptId }
                 if (event != null) {
