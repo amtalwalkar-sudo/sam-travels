@@ -277,7 +277,10 @@ describe("Fuel Entry form submission mapping", () => {
       },
       timestamp: Date.parse("2026-11-18T00:00:02.000Z"),
     } as GeolocationPosition);
-    await vi.waitFor(() => expect(recordFuelLocationCapture).toHaveBeenCalledTimes(1));
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(recordFuelLocationCapture).toHaveBeenCalledTimes(1);
     expect(recordFuelLocationCapture).toHaveBeenCalledWith({
       eventId: "fuel:purchase-gps-1", captureTiming: "late",
       outcome: {
