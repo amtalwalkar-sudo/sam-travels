@@ -60,7 +60,7 @@ export class TimelineEnrichmentQueue {
   ) {}
   private draining = false;
 
-  async enqueue(events: readonly DriverEvent[]): Promise<void> {
+  async enqueue(events: readonly DriverEvent[]): Promise<number> {
     const nowMs = this.now();
     const now = new Date(nowMs).toISOString();
     const resolvedCoordinates = new Map<string, TimelineEnrichmentRecord>();
@@ -75,6 +75,7 @@ export class TimelineEnrichmentQueue {
       if (!Number.isFinite(age) || age < 0 || age > ttl) continue;
       resolvedCoordinates.set(this.coordinateKey(data.latitude, data.longitude), data);
     }
+    let enqueued = 0;
     for (const event of events) {
       const gps = event.gps;
       if (!eligibleEvents.has(event.command.eventType) || !gps ||
@@ -98,7 +99,9 @@ export class TimelineEnrichmentQueue {
         })(),
       };
       await this.records.put(next);
+      enqueued += 1;
     }
+    return enqueued;
   }
 
   /**
