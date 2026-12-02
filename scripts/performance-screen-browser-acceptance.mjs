@@ -84,7 +84,7 @@ try {
   });
   const { vehicleId, registration, driverId, driverName } = operatingFixture;
   await page.getByText(registration, { exact: true }).waitFor();
-  console.log("Initial-profile single active vehicle and driver loaded for Performance acceptance.");
+  console.log("Performance vehicle/driver ready.");
 
   await adminSections.getByRole("button", { name: "Driver", exact: true }).click();
   const driverCard = page.locator(".admin-capability-record").filter({ hasText: driverName });
@@ -199,10 +199,9 @@ await identityPanel.getByRole("button", { name: "Activate role", exact: true }).
     db.close();
     const row = rows.find(item => item.data?.kind === "completed_ride_financials" &&
       item.data.status === "submitted" && item.data.farePaise === 252000);
-    const endRevision = events.find(event => event.eventId === row?.data?.endRideEventId)?.revision ?? Infinity;
-    const nextTripCreate = events.filter(event => event.command?.eventType === "trip_create" && event.revision > endRevision).sort((a,b) => b.revision-a.revision)[0];
-    const nextEventRevision = Math.max(0, ...events.map(event => Number(event.revision) || 0)) + 1;
-    return row ? { id: row.id, revision: row.revision, data: row.data, nextEventRevision, nextTripCreateEventId: nextTripCreate?.eventId, nextTripCreateRevision: nextTripCreate?.revision } : null;
+    const endRevision=events.find(event=>event.eventId===row?.data?.endRideEventId)?.revision??Infinity;
+    const nextTripCreate=events.filter(event=>event.command?.eventType==="trip_create"&&event.revision>endRevision).sort((a,b)=>b.revision-a.revision)[0];
+    const nextEventRevision=Math.max(0,...events.map(event=>Number(event.revision)||0))+1; return row?{id:row.id,revision:row.revision,data:row.data,nextEventRevision,nextTripCreateEventId:nextTripCreate?.eventId,nextTripCreateRevision:nextTripCreate?.revision}:null;
   });
   if (!committedTripFinancials || committedTripFinancials.revision !== 2 ||
       committedTripFinancials.data.tollPaise !== 32000 ||
@@ -213,7 +212,7 @@ await identityPanel.getByRole("button", { name: "Activate role", exact: true }).
       committedTripFinancials.data.tripContext?.operationalDate !== today ||
       !committedTripFinancials.nextTripCreateEventId ||
       committedTripFinancials.nextTripCreateRevision <= 0) {
-    throw new Error("rendered_work_trip_fare_action_did_not_commit_expected_authoritative_record");
+    throw new Error("fare_or_next_trip_not_committed");
   }
 
   await page.getByRole("navigation", { name: "Primary navigation" })
