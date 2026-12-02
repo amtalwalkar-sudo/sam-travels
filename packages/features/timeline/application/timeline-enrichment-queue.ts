@@ -258,6 +258,12 @@ export class TimelineEnrichmentQueue {
       captureStatus: input.outcome.status,
       captureTiming: input.captureTiming,
       capturePolicyVersion: FUEL_LOCATION_CAPTURE_POLICY_V1.version,
+      ...(current?.data.captureRetryCount !== undefined
+        ? { captureRetryCount: current.data.captureRetryCount } : {}),
+      ...(current?.data.previousCaptureStatus
+        ? { previousCaptureStatus: current.data.previousCaptureStatus } : {}),
+      ...(current?.data.previousCaptureReason
+        ? { previousCaptureReason: current.data.previousCaptureReason } : {}),
       ...(captured ? {
         latitude: input.outcome.latitude,
         longitude: input.outcome.longitude,
