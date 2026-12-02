@@ -6,8 +6,7 @@ import {
   tripFinancialContinuationId,
   type TripFinancialContinuationV1,
 } from "../../domain/src/trip-financial-continuation";
-import { isWithinGpsRecoveryWindow } from "../../domain/src/driver-workflow";
-import { createDriverCommandV2, type DriverWorkflowService } from "./driver-workflow-service";
+import type { DriverWorkflowService } from "./driver-workflow-service";
 
 export const TRIP_FINANCIAL_CONTINUATION_CREATED_EVENT = "sam-travels:trip-financial-continuation-created";
 
@@ -87,76 +86,27 @@ export class TripFinancialContinuationRecoveryV1 {
     const sourceEventId = continuation.sourceKind === "cancellation_fee"
       ? source.data.cancellationEventId : source.data.endRideEventId;
     if (sourceEventId !== continuation.sourceEventId) throw new Error("trip_financial_continuation_source_invalid");
-    const [events, pending] = await Promise.all([this.workflow.events(), this.workflow.pending()]);
-    const attemptId = continuation.attemptEventId;
-    if (attemptId) {
-      const committed = events.find(event => event.eventId === attemptId);
-      if (committed) {
-        if (committed.command.eventType !== "trip_create" || committed.command.workflowVersion !== 2) {
-          throw new Error("trip_financial_continuation_event_conflict");
-        }
-        await this.acknowledge(row, attemptId);
-        return;
+
+    const events = await this.workflow.events();
+    if (continuation.status === "completed") {
+      const event = events.find(item => item.eventId === continuation.completedEventId);
+      if (!event || event.command.eventType !== "trip_create" || event.command.workflowVersion !== 2) {
+        throw new Error("trip_financial_continuation_completion_invalid");
       }
-      const intent = pending.find(item => item.command.eventId === attemptId);
-      if (intent) {
-        if (intent.command.originSurface === "native_overlay") return;
-        if (intent.status === "needs_attention" && intent.reason !== "gps_recovery_window_expired") {
-          // Permission/provider failures remain durable and user-retryable. Do
-          // not spin on a permanently unavailable location source.
-          return;
-        }
-        if (isWithinGpsRecoveryWindow(intent.command.transitionAt)) {
-          await this.workflow.resumePendingBackground(attemptId);
-          return;
-        }
-        await this.workflow.retryBackground(attemptId);
-        row = await this.resetAttempt(row, "gps_recovery_window_expired");
-      } else {
-        // A crash may occur after the continuation write but before Work queues
-        // the intent. It is safe to start a fresh, newly timestamped attempt.
-        row = await this.resetAttempt(row, "previous_attempt_not_queued");
-      }
+      return;
     }
 
-    const snapshot = await this.workflow.snapshot();
-    if (snapshot.state !== "shift_active" || !snapshot.shiftId || !snapshot.shiftContext) return;
-    const at = this.now();
-    const eventId = this.createId();
-    const command = createDriverCommandV2(snapshot, "trip_create", this.originSurface, eventId, at);
-    if (row.data.status !== "pending") return;
-    // queueIntent reserves the continuation and Work intent in one platform
-    // transaction before dispatchBackground requests fresh GPS evidence.
-    await this.workflow.dispatchBackground(command, row.id);
-  }
-
-  private async resetAttempt(
-    row: RecordEnvelope<TripFinancialContinuationV1>,
-    reason: string,
-  ): Promise<RecordEnvelope<TripFinancialContinuationV1>> {
-    const at = this.now();
-    const data: TripFinancialContinuationV1 = {
-      schemaVersion: 1,
-      kind: "trip_financial_continuation",
-      continuationId: tripFinancialContinuationId(row.data.tripId),
-      tripId: row.data.tripId,
-      sourceKind: row.data.sourceKind,
-      sourceObligationId: row.data.sourceObligationId,
-      sourceEventId: row.data.sourceEventId,
-      status: "pending",
-      createdAt: row.data.createdAt,
-      updatedAt: at,
-      reason,
-    };
-    assertTripFinancialContinuationV1(data);
-    const next = { ...row, revision: row.revision + 1, updatedAt: at, data };
-    if (!await this.records.compareAndSet(row.id, row.revision, next)) {
-      const latest = await this.records.get<TripFinancialContinuationV1>(row.id);
-      if (!latest) throw new Error("trip_financial_continuation_missing");
-      assertTripFinancialContinuationV1(latest.data);
-      return latest;
+    // Compatibility only: acknowledge a trip already committed by an older app
+    // version. Never queue or resume an uncommitted attempt; the next trip is
+    // created only by the driver's explicit "Going to pickup" swipe.
+    if (continuation.status === "attempting" && continuation.attemptEventId) {
+      const committed = events.find(event => event.eventId === continuation.attemptEventId);
+      if (!committed) return;
+      if (committed.command.eventType !== "trip_create" || committed.command.workflowVersion !== 2) {
+        throw new Error("trip_financial_continuation_event_conflict");
+      }
+      await this.acknowledge(row, continuation.attemptEventId);
     }
-    return next;
   }
 
   private async acknowledge(row: RecordEnvelope<TripFinancialContinuationV1>, eventId: string): Promise<void> {
