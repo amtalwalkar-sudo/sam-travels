@@ -38,12 +38,40 @@ class DriverTripFinancialStoreTest {
    assertEquals("submitted",submitted.getJSONObject("data").getString("status"))
    assertEquals("person-fare-2",submitted.getJSONObject("createdBy").getString("personId"))
    assertEquals("person-fare-2",submitted.getJSONObject("updatedBy").getString("personId"))
+   val continuation=JSONObject(db.records().get("work:trip-financial-continuation:trip-fare-2")!!.json).getJSONObject("data")
+   assertEquals("pending",continuation.getString("status"))
+   assertEquals("completed_ride_financials",continuation.getString("sourceKind"))
+   assertEquals("end-ride-2",continuation.getString("sourceEventId"))
    assertTrue(runCatching {
     DriverTripFinancialStore.updateDraft(db,"trip-fare-2",JSONObject().put("farePaise",100L).put("tollPayer","driver"))
    }.isFailure)
   } finally { db.close() }
  }
 
+
+ @Test fun completedFareAndContinuationAreOneRoomTransaction() {
+  val db=Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(),LocalDatabase::class.java).allowMainThreadQueries().build()
+  try {
+   val now=java.time.Instant.now().toString()
+   DriverWorkflowIdentityTestFixtures.seed(db,"atomic-fare-driver","atomic-fare-person")
+   DriverTripFinancialStore.createPendingObligation(db,"atomic-fare-trip","atomic-end-event",now,null)
+   DriverTripFinancialStore.ensureDraft(db,"atomic-fare-trip")
+   val values=JSONObject().put("farePaise",7500L)
+   DriverTripFinancialStore.updateDraft(db,"atomic-fare-trip",values)
+   val continuationId="work:trip-financial-continuation:atomic-fare-trip"
+   val conflicting=JSONObject().put("id",continuationId).put("schemaVersion",1).put("createdAt",now)
+    .put("updatedAt",now).put("source","android").put("revision",1)
+    .put("data",JSONObject().put("schemaVersion",1).put("kind","trip_financial_continuation")
+     .put("continuationId",continuationId).put("tripId","atomic-fare-trip"))
+   db.records().put(StoredRecord(continuationId,conflicting.toString(),1,now))
+   assertTrue(runCatching { DriverTripFinancialStore.submit(db,"atomic-fare-trip",values) }.isFailure)
+   val obligation=JSONObject(db.records().get("work:trip-financial-obligation:atomic-fare-trip")!!.json).getJSONObject("data")
+   val draft=JSONObject(db.records().get("__sam_travels_form_working_copy__:work.trip-completed-financials:atomic-fare-trip")!!.json).getJSONObject("data")
+   assertEquals("pending",obligation.getString("status"))
+   assertEquals("in_progress",draft.getString("status"))
+   assertFalse(obligation.has("farePaise"))
+  } finally { db.close() }
+ }
 
  @Test fun completedSubmissionPreservesOriginalCreatorAndRecordsDriverUpdater() {
   val db=Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(),LocalDatabase::class.java).allowMainThreadQueries().build()
