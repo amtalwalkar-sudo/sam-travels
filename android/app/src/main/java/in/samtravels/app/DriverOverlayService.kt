@@ -142,30 +142,10 @@ class DriverOverlayService:Service(){
   }
  }
  private fun recoverPendingFinancialContinuation(){
-  if(!startupRecoveryReady||serviceDestroyed)return
-  executor.execute{
-   if(financialContinuationRecoveryInFlight)return@execute
-   financialContinuationRecoveryInFlight=true
-   try{
-    NativeStartupRecovery.ensure(db)
-    val prepared=DriverFinancialContinuationStore.prepareNextAttempt(db)?:return@execute
-    val command=prepared.getJSONObject("command")
-    val intent=prepared.getJSONObject("intent")
-    val id=command.optString("eventId")
-    main.post{
-     if(!serviceDestroyed&&activeLocationEventId==null&&!transitionInFlight){
-      transitionInFlight=true
-      acquireLocation(id,command,intent)
-     }
-     startupPendingRecoverySettled=true
-     refresh()
-    }
-   }catch(error:Exception){
-    android.util.Log.e("DriverOverlayService","Financial continuation recovery deferred",error)
-    main.post{refresh("Next trip is pending · "+(error.message?:"recovery deferred"))}
-   }finally{financialContinuationRecoveryInFlight=false}
-  }
+  // Saving Fare/Cancellation Fee returns to shift_active. The driver must
+  // explicitly swipe "Going to pickup"; form submission never creates a trip.
  }
+
  private fun refresh(message:String?=null){executor.execute{try{
   NativeStartupRecovery.ensure(db)
   startupRecoveryReady=true
