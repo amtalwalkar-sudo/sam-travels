@@ -58,8 +58,7 @@ describe("Timeline enrichment source reconciliation", () => {
   it("keeps future source-event time separate from persisted envelope lifecycle time", async () => {
     const records = new DexieRecordRepository();
     const now = Date.parse("2026-12-02T16:41:08.000Z");
-    const source = event("event-future-source");
-    source.committedAt = "2026-12-03T05:00:00+05:30";
+    const source = { ...event("event-future-source"), committedAt: "2026-12-03T05:00:00+05:30" } as DriverEvent;
     const queue = new TimelineEnrichmentQueue(records, { run: operation => operation() },
       { provider: "geoapify", reverse: vi.fn(async () => "Mumbai") }, () => now);
 
@@ -70,6 +69,28 @@ describe("Timeline enrichment source reconciliation", () => {
     expect(row?.createdAt).toBe(new Date(now).toISOString());
     expect(Date.parse(row!.updatedAt)).toBeGreaterThanOrEqual(Date.parse(row!.createdAt));
     expect(row?.data.createdAt).toBe(source.committedAt);
+    expect(row?.data.status).toBe("resolved");
+  });
+
+  it("clamps updates to the creation time of a legacy future-dated envelope", async () => {
+    const records = new DexieRecordRepository();
+    const source = { ...event("event-legacy-future"), committedAt: "2026-12-03T05:00:00+05:30" } as DriverEvent;
+    const envelopeAt = source.committedAt;
+    await records.put({
+      id: "timeline-enrichment:event-legacy-future", schemaVersion: 1,
+      createdAt: envelopeAt, updatedAt: envelopeAt, source: "integration", revision: 1,
+      data: { eventId: source.eventId, status: "pending", provider: "geoapify", createdAt: "", attempts: 0 }
+        as unknown as import("../packages/features/timeline").TimelineEnrichmentRecord,
+    });
+    const queue = new TimelineEnrichmentQueue(records, { run: operation => operation() },
+      { provider: "geoapify", reverse: vi.fn(async () => "Mumbai") },
+      () => Date.parse("2026-12-02T16:41:08.000Z"));
+
+    await expect(queue.enqueue([source])).resolves.toBe(1);
+    await queue.drain();
+    const row = await records.get("timeline-enrichment:event-legacy-future");
+    expect(row?.createdAt).toBe(envelopeAt);
+    expect(row?.updatedAt).toBe(envelopeAt);
     expect(row?.data.status).toBe("resolved");
   });
 
