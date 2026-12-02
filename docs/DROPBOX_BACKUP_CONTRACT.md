@@ -63,7 +63,7 @@ Data reset is a separate, clearly labeled destructive workflow. Require confirma
 - Version cipher/KDF parameters and support migration. Validate authentication tags before accepting any decrypted content. Do not claim encryption is implemented until cryptographic implementation and recovery tests pass.
 - Validate remote download size, manifest, checksums, supported schema, and attachment completeness before restore staging.
 - Retention must never delete the only known-good backup or the current recovery checkpoint. Retention policy and minimum protected versions must be explicit.
-- Backup scheduling is best effort and depends on the app-level Internet Access policy, OAuth, connectivity, and OS scheduler. A missed schedule is reported and retried at the next eligible opportunity, not promised at an exact time.
+- Backup scheduling is best effort and depends on Dropbox OAuth, connectivity and the OS scheduler. A missed schedule is reported and retried at the next eligible opportunity, not promised at an exact time; no app-level Internet Access toggle is required.
 
 
 ## Supported encrypted backup formats and compatibility
