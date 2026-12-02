@@ -137,7 +137,8 @@ export function startAutomaticFuelLocationRetries(
   let running = false;
   let rerunRequested = false;
   const attempt = async () => {
-    if (!navigator.geolocation) return;
+    const nativeCapture = isNativeTimelineEnrichmentPlatform();
+    if (!navigator.geolocation && !nativeCapture) return;
     if (running) {
       // A permission/foreground wake-up can arrive while a startup pass is
       // listing purchases. Preserve that signal instead of dropping it.
@@ -155,7 +156,8 @@ export function startAutomaticFuelLocationRetries(
       }
       // Never cause a permission prompt from background recovery. A denied
       // permission is retried only after the driver changes it in OS/browser settings.
-      if (permissionState === "denied" || permissionState === "prompt") return;
+      if (!nativeCapture && (permissionState === "denied" || permissionState === "prompt")) return;
+      if (nativeCapture && permissionState === "denied") return;
       const purchases = await service.listFuelPurchases();
       for (const purchase of purchases) {
         const status = await locationEnrichment.fuelLocationCaptureStatus("fuel:" + purchase.id);
