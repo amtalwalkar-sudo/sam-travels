@@ -23,8 +23,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
   if (!workRuntime.usesRegistry(runtime)) throw new Error("work_application_runtime_registry_mismatch");
   const tripFinancialForms = useTripFinancialFormRuntime();
   const [now, setNow] = useState(Date.now());
-  const [repo, setRepo] = useState<RecordRepository | null>(null);
-  const [error, setError] = useState("");
+  const repo = platformRepository;
   const [ready, setReady] = useState(false);
   const [driver, setDriver] = useState<DriverStateProjection | null>(null);
   const [workflow, setWorkflow] = useState<DriverWorkflowService | null>(null);
@@ -39,15 +38,13 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
     return () => window.clearInterval(timer);
   }, []);
 
-  const gateway = useMemo(() => repo ? new NetworkGateway() : null, [repo]);
+  const gateway = useMemo(() => new NetworkGateway(), []);
+  const enrichmentQueue = useMemo(
+    () => new TimelineEnrichmentQueue(repo, gateway, new GeoapifyProxyReverseGeocoder()),
+    [repo, gateway],
+  );
 
-
-  useEffect(() => {
-    let live = true;
-    setRepo(platformRepository);
-    setReady(true);
-    return () => { live = false; };
-  }, [platformRepository]);
+  useEffect(() => { setReady(true); }, []);
 
   useEffect(() => {
     let live = true;
@@ -254,11 +251,6 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
   const pendingBlocksWorkflow = pendingBoundary || pending.some((item) => item.reason !== "gps_recovery_window_expired") ||
     cancellationFees.pendingCancellationFees.length > 0 || cancellationFees.cancellationFeeBusy;
 
-  const enrichmentQueue = useMemo(
-    () => repo && gateway ? new TimelineEnrichmentQueue(repo, gateway, new GeoapifyProxyReverseGeocoder()) : undefined,
-    [repo, gateway],
-  );
-
 
   const loadTimeline = useCallback(async (fromDate: string, toDate: string, signal?: AbortSignal) => {
     if (!workflow) throw new Error("Work history is still loading");
@@ -281,7 +273,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
 
 
   return {
-    repo, error, ready, driver, tripHistory, pending, pendingBlocksWorkflow, pendingBoundary, boundaryAt, driverBusy, driverMessage,
+    repo, ready, driver, tripHistory, pending, pendingBlocksWorkflow, pendingBoundary, boundaryAt, driverBusy, driverMessage,
     ...cancellationFees,
     ...completedTripFinancials,
     shiftOn, tripOn, localClock, elapsed,
