@@ -52,19 +52,20 @@ jobs:
           set -euo pipefail
           cp package-lock.json "$RUNNER_TEMP/package-lock.json"
           git fetch origin "$PR_BRANCH"
-          git switch --detach "origin/$PR_BRANCH"
-          if [ ! -f package-lock.json ]; then
-            cp "$RUNNER_TEMP/package-lock.json" package-lock.json
+          lock_worktree="$RUNNER_TEMP/lockfile-commit"
+          git worktree add --detach "$lock_worktree" "origin/$PR_BRANCH"
+          if [ ! -f "$lock_worktree/package-lock.json" ]; then
+            cp "$RUNNER_TEMP/package-lock.json" "$lock_worktree/package-lock.json"
           fi
-          git add package-lock.json
-          if git diff --cached --quiet; then
+          git -C "$lock_worktree" add package-lock.json
+          if git -C "$lock_worktree" diff --cached --quiet; then
             echo "The pull request branch already contains the generated lockfile"
             exit 0
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "build: lock npm dependency resolution"
-          git push origin "HEAD:refs/heads/$PR_BRANCH"
+          git -C "$lock_worktree" config user.name "github-actions[bot]"
+          git -C "$lock_worktree" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$lock_worktree" commit -m "build: lock npm dependency resolution"
+          git -C "$lock_worktree" push origin "HEAD:refs/heads/$PR_BRANCH"
       - name: Capture and classify dependency advisories
         run: |
           echo "Installed dependency ancestry for the tar advisory (diagnostic only)"
