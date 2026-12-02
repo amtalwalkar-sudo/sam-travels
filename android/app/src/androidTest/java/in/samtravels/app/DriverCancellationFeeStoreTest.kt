@@ -101,10 +101,38 @@ class DriverCancellationFeeStoreTest {
         assertEquals("submitted",JSONObject(db.records().get(
             "__sam_travels_form_working_copy__:work.trip-cancellation-fee:trip-1")!!.json)
             .getJSONObject("data").getString("status"))
+        val continuation=JSONObject(db.records().get("work:trip-financial-continuation:trip-1")!!.json)
+            .getJSONObject("data")
+        assertEquals("pending",continuation.getString("status"))
+        assertEquals("cancellation_fee",continuation.getString("sourceKind"))
+        assertEquals("cancel-1",continuation.getString("sourceEventId"))
 
         DriverWorkflowStore.queue(db,end)
         val ended=DriverWorkflowStore.complete(db,"shift-end-1",gps())
         assertEquals("idle",ended.getString("state"))
+    }
+
+    @Test fun cancellationFeeAndContinuationAreOneRoomTransaction() {
+        val now=java.time.Instant.now().toString()
+        DriverWorkflowIdentityTestFixtures.seed(db,"atomic-fee-driver","atomic-fee-person")
+        DriverCancellationFeeStore.createPendingObligation(db,"atomic-fee-trip","atomic-cancel-event",now,
+            JSONObject().put("schemaVersion",1).put("shiftId","shift-1").put("driverId","atomic-fee-driver")
+                .put("assignmentId","assignment-1").put("vehicleId","feature:vehicle:vehicle-1").put("operationalDate","2026-12-02"))
+        DriverCancellationFeeStore.ensureCancellationFeeDraft(db,"atomic-fee-trip")
+        DriverCancellationFeeStore.updateCancellationFeeDraft(db,"atomic-fee-trip",500L)
+        val continuationId="work:trip-financial-continuation:atomic-fee-trip"
+        val conflicting=JSONObject().put("id",continuationId).put("schemaVersion",1).put("createdAt",now)
+            .put("updatedAt",now).put("source","android").put("revision",1)
+            .put("data",JSONObject().put("schemaVersion",1).put("kind","trip_financial_continuation")
+                .put("continuationId",continuationId).put("tripId","atomic-fee-trip"))
+        db.records().put(StoredRecord(continuationId,conflicting.toString(),1,now))
+        assertEquals("trip_financial_continuation_already_exists",
+            runCatching { DriverCancellationFeeStore.submitCancellationFee(db,"atomic-fee-trip",500L) }.exceptionOrNull()?.message)
+        val obligation=JSONObject(db.records().get("work:trip-financial-obligation:atomic-fee-trip")!!.json).getJSONObject("data")
+        val draft=JSONObject(db.records().get("__sam_travels_form_working_copy__:work.trip-cancellation-fee:atomic-fee-trip")!!.json).getJSONObject("data")
+        assertEquals("pending",obligation.getString("status"))
+        assertEquals("in_progress",draft.getString("status"))
+        assertFalse(obligation.has("feePaise"))
     }
 
     @Test fun endRideCreatesCompletedTripFinancialObligation() {
