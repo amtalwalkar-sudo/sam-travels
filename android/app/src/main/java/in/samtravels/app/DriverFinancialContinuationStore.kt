@@ -75,7 +75,16 @@ internal object DriverFinancialContinuationStore {
     fun prepareNextAttempt(db: LocalDatabase): JSONObject? {
         for (envelope in list(db)) {
             val data = envelope.optJSONObject("data") ?: error("trip_financial_continuation_invalid")
-            if (data.optString("status") == "completed") continue
+            if (data.optString("status") == "completed") {
+                val completedId=data.optString("completedEventId")
+                val completed=DriverWorkflowStore.listEvents(db).firstOrNull { it.optString("eventId")==completedId }
+                require(completedId.isNotBlank()&&data.optString("attemptEventId")==completedId&&
+                    completed?.optJSONObject("command")?.optString("eventType")=="trip_create"&&
+                    completed.optJSONObject("command")?.optInt("workflowVersion",1)==2) {
+                    "trip_financial_continuation_completion_invalid"
+                }
+                continue
+            }
             val continuationId = envelope.optString("id")
             val tripId = data.optString("tripId")
             require(data.optInt("schemaVersion",-1)==1&&data.optString("kind")=="trip_financial_continuation"&&
