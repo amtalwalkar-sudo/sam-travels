@@ -59,9 +59,10 @@ export class DriverWorkflowService {
   }
 
   /** Resume only already-persisted in-window intents after a PWA process restart. */
-  async resumePendingBackground() {
+  async resumePendingBackground(eventId?: string) {
     const pending = await this.repository.listPending();
     for (const intent of pending) {
+      if (eventId && intent.command.eventId !== eventId) continue;
       // Native overlay events are completed by DriverOverlayService. A PWA
       // startup/focus recovery must never race that service for the same GPS fix.
       if (intent.command.originSurface === "native_overlay") continue;
