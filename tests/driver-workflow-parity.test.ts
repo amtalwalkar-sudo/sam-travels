@@ -121,13 +121,12 @@ describe("shared driver workflow parity and interruption contract", () => {
     expect(await repository.getIntent(parity.interruptedEventId)).toMatchObject({ status: "recorded" });
   });
 
-  it("commits Work locally while explicit network access is disabled", async () => {
+  it("commits Work locally while the network provider is unavailable", async () => {
     const records = new DexieRecordRepository();
-    await records.setNetworkEnabled(false);
-    const gateway = new NetworkGateway(records);
-    const remoteOperation = vi.fn(async () => "should-not-run");
-    await expect(gateway.run(remoteOperation)).rejects.toBeInstanceOf(NetworkAccessDisabledError);
-    expect(remoteOperation).not.toHaveBeenCalled();
+    const gateway = new NetworkGateway();
+    const remoteOperation = vi.fn(async () => { throw new TypeError("Failed to fetch"); });
+    await expect(gateway.run(remoteOperation)).rejects.toThrow("Failed to fetch");
+    expect(remoteOperation).toHaveBeenCalledOnce();
 
     const repository = new DexieDriverWorkflowRepository();
     const at = new Date().toISOString();
