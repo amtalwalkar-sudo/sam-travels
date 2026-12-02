@@ -83,7 +83,7 @@ object DriverWorkflowStore {
         return fields.all { field -> (left.opt(field)?.toString() ?: "null") == (right.opt(field)?.toString() ?: "null") }
     }
 
-    fun queue(db: LocalDatabase, command: JSONObject, createdAt: Instant = Instant.now()): JSONObject {
+    fun queue(db: LocalDatabase, command: JSONObject, createdAt: Instant = Instant.now(), continuationId: String? = null): JSONObject {
         var result: JSONObject? = null
         var rejection: String? = null
         db.runInTransaction {
@@ -153,6 +153,25 @@ object DriverWorkflowStore {
                 .put("createdAt", now)
                 .put("updatedAt", now)
             DriverWorkflowContract.validateIntent(intent)
+            if(continuationId!=null) {
+                require(command.optString("eventType")=="trip_create"&&command.optInt("workflowVersion",1)==2) {
+                    "trip_financial_continuation_command_invalid"
+                }
+                val continuationRow=db.records().get(continuationId)?:error("trip_financial_continuation_missing")
+                val continuationEnvelope=JSONObject(continuationRow.json)
+                val continuationData=continuationEnvelope.optJSONObject("data")?:error("trip_financial_continuation_invalid")
+                require(continuationData.optString("continuationId")==continuationId&&
+                    continuationData.optString("status")=="pending"&&
+                    continuationId=="work:trip-financial-continuation:"+continuationData.optString("tripId")) {
+                    "trip_financial_continuation_not_pending"
+                }
+                continuationData.put("status","attempting").put("attemptEventId",eventId)
+                    .put("attemptTransitionAt",command.getString("transitionAt"))
+                    .put("updatedAt",now).remove("reason")
+                continuationEnvelope.put("revision",continuationEnvelope.optInt("revision",0)+1)
+                    .put("updatedAt",now).put("data",continuationData)
+                save(db,continuationId,continuationEnvelope,now)
+            }
             save(db, key, intent, now)
             result = intent
         }
