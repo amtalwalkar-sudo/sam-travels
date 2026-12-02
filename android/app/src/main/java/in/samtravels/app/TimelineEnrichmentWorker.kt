@@ -45,6 +45,7 @@ class TimelineEnrichmentWorker(context: Context, parameters: WorkerParameters) :
 
     override fun doWork(): Result {
         try {
+            store.enqueueDriverEventLocations()
             val now = System.currentTimeMillis()
             val (due, _) = store.dueEnrichmentRows(now, BATCH_LIMIT)
 
