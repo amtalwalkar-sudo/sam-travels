@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { indiaDateOffsetDays, proratedTargetPaise, moneyFromPaise, monthTargetPaise, previousMonthDate } from "./performance-acceptance-helpers.mjs";
 import { assertBrowserStage3GoldenJourney } from "./stage3-browser-golden-journey.mjs";
 import { buildPerformanceBackfillCorrectionEventsV1, buildPerformanceBackfillCorrectionFixtureV1 } from "./performance-backfill-correction-fixture.mjs";
+import { assertNoTripCreatedAfterFareSubmission } from "./assert-no-automatic-trip-after-fare.mjs";
 
 const baseUrl = "http://127.0.0.1:4173";
 const indiaHour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).find(part => part.type === "hour")?.value ?? "0");
@@ -175,30 +176,8 @@ await identityPanel.getByRole("button", { name: "Activate role", exact: true }).
   await page.getByRole("button", { name: "Submit trip financials", exact: true }).click();
   await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ timeout: 30000 });
 
-  // Financial submission must not synthesize the next trip. Verify the
-  // committed event journal before the driver performs the next swipe.
-  const eventsBeforeNextSwipe = await page.evaluate(async () => {
-    const request = indexedDB.open("sam-travels-browser");
-    const db = await new Promise((resolve, reject) => {
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    const events = await new Promise((resolve, reject) => {
-      const read = db.transaction("driverEvents", "readonly").objectStore("driverEvents").getAll();
-      read.onsuccess = () => resolve(read.result);
-      read.onerror = () => reject(read.error);
-    });
-    db.close();
-    return events;
-  });
-  const endRideRevisionBeforeSwipe = Math.max(0, ...eventsBeforeNextSwipe
-    .filter(event => event.command?.eventType === "end_ride")
-    .map(event => Number(event.revision) || 0));
-  if (eventsBeforeNextSwipe.some(event => event.command?.eventType === "trip_create" &&
-      Number(event.revision) > endRideRevisionBeforeSwipe)) {
-    throw new Error("fare_submission_created_trip_without_manual_swipe");
-  }
-
+  // A saved Fare leaves trip creation to the driver's next explicit swipe.
+  await assertNoTripCreatedAfterFareSubmission(page);
   await completeSwipe("Going to pickup", "Going To Pickup");
 
   const committedTripFinancials = await page.evaluate(async () => {
