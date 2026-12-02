@@ -11,6 +11,9 @@ let browser;
 let uploadedBytes;
 let uploadedPath;
 let failedUploadAttemptsRemaining = 3;
+let releaseFirstUpload;
+let signalFirstUploadStarted;
+const firstUploadStarted = new Promise(resolve => { signalFirstUploadStarted = resolve; });
 const corsHeaders = {
   "access-control-allow-origin": baseUrl,
   "access-control-allow-methods": "POST, OPTIONS",
@@ -106,6 +109,10 @@ try {
     if (url.pathname === "/2/files/upload") {
       if (failedUploadAttemptsRemaining > 0) {
         failedUploadAttemptsRemaining -= 1;
+        if (!releaseFirstUpload) {
+          signalFirstUploadStarted();
+          await new Promise(resolve => { releaseFirstUpload = resolve; });
+        }
         await route.fulfill({ status: 503, headers: corsHeaders, contentType: "application/json", body: JSON.stringify({ error_summary: "mock_upload_temporarily_unavailable" }) });
         return;
       }
@@ -161,6 +168,11 @@ try {
   const backupButton = page.getByRole("button", { name: "Back up now", exact: true });
   const priorBackupMessage = await page.locator(".backup-message").innerText();
   await backupButton.click();
+  await firstUploadStarted;
+  assert.equal(await backupButton.isDisabled(), true, "backup action must enter a disabled pending state while the upload request is unresolved");
+  assert.equal(await page.getByRole("button", { name: "Refresh history", exact: true }).isDisabled(), true,
+    "other backup mutations must remain disabled while an upload is pending");
+  releaseFirstUpload();
   await page.waitForFunction((previous) => {
     const message = document.querySelector(".backup-message")?.textContent?.trim() ?? "";
     return message.length > 0 && message !== previous;
