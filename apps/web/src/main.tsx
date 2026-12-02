@@ -30,7 +30,7 @@ import {
 import { DISCOVERED_FEATURE_EXTENSIONS } from "./generated-feature-catalog";
 import { createPlatformRepository, getPlatformRecordSource } from "./native-store";
 import { registerBrowserBackupParticipants } from "./register-browser-backup-participants";
-import { createBusinessExpenseFormSubmissionHandler } from "./business-expense-form-submission";
+import { createBusinessExpenseFormSubmissionHandler, getFuelLocationCaptureStatusForPurchase, retryFuelLocationCaptureForPurchase } from "./business-expense-form-submission";
 import { createBusinessExpenseEnrichmentQueue } from "./business-expense-enrichment-runtime";
 import { createBusinessExpenseHistoricalCorrections } from "./business-expense-corrections";
 import { initializePersonIdentityRuntime, getPersonIdentityService } from "./person-identity-runtime";
@@ -170,6 +170,8 @@ async function bootstrap(): Promise<void> {
     businessExpenses: getApplicationBusinessExpensesService(),
     performanceSettings: performanceAdminSettings,
     performanceCalculation,
+    retryFuelLocationCapture: (purchaseId: string) => retryFuelLocationCaptureForPurchase(purchaseId, businessExpenseEnrichmentQueue),
+    getFuelLocationCaptureStatus: (purchaseId: string) => getFuelLocationCaptureStatusForPurchase(purchaseId, businessExpenseEnrichmentQueue),
     recordSource: getApplicationRecordSource(),
   });
   createRoot(document.getElementById("root")!).render(
