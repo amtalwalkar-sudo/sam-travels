@@ -92,6 +92,8 @@ internal object DriverFinancialContinuationStore {
                 }
                 if (intent != null) {
                     val command = intent.getJSONObject("command")
+                    if (intent.optString("status") == "needs_attention" &&
+                        intent.optString("reason") != "gps_recovery_window_expired") return null
                     if (DriverRecoveryPolicy.isWithinGpsWindow(command.getString("transitionAt"))) {
                         val resumed = if (intent.optString("status") == "needs_attention") {
                             DriverWorkflowStore.reactivate(db, attemptId)
