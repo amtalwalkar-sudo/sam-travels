@@ -45,12 +45,14 @@ object DriverCancellationFeeStore {
         db.records().put(StoredRecord(id,envelope.toString(),1,now))
     }
 
-    private fun requireFinancialContinuation(db:LocalDatabase,tripId:String,sourceEventId:String) {
+    private fun requireFinancialContinuation(db:LocalDatabase,tripId:String,sourceKind:String,sourceEventId:String) {
         val id="work:trip-financial-continuation:$tripId"
         val row=db.records().get(id)?:error("trip_financial_continuation_missing")
         val data=JSONObject(row.json).optJSONObject("data")?:error("trip_financial_continuation_invalid")
         require(data.optString("continuationId")==id&&data.optString("tripId")==tripId&&
-            data.optString("sourceEventId")==sourceEventId&&data.optString("status") in setOf("pending","attempting","completed")) {
+            data.optString("sourceObligationId")=="work:trip-financial-obligation:$tripId"&&
+            data.optString("sourceKind")==sourceKind&&data.optString("sourceEventId")==sourceEventId&&
+            data.optString("status") in setOf("pending","attempting","completed")) {
             "trip_financial_continuation_invalid"
         }
     }
@@ -120,7 +122,7 @@ object DriverCancellationFeeStore {
             val operationId=copy.optString("operationId")
             if(data.optString("status")=="submitted") {
                 require(data.optLong("feePaise",-1L)==feePaise&&data.optString("operationId")==operationId) { "cancellation_fee_already_submitted" }
-                requireFinancialContinuation(db,tripId,data.optString("cancellationEventId"))
+                requireFinancialContinuation(db,tripId,"cancellation_fee",data.optString("cancellationEventId"))
                 result=envelope
                 return@runInTransaction
             }
@@ -223,7 +225,7 @@ object DriverCancellationFeeStore {
             val operationId=copy.optString("operationId")
             if(data.optString("status")=="submitted") {
                 require(data.optString("operationId")==operationId&&sameCompletedTripFinancialValues(data,values)) { "completed_trip_financials_already_submitted" }
-                requireFinancialContinuation(db,tripId,data.optString("endRideEventId"))
+                requireFinancialContinuation(db,tripId,"completed_ride_financials",data.optString("endRideEventId"))
                 result=envelope
                 return@runInTransaction
             }
