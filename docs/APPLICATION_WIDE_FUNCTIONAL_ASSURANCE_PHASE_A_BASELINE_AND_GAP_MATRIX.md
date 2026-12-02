@@ -304,7 +304,7 @@ Do not describe the newer PR head as green until a full CI run completes success
 ### 10.5 Current exact-head verification snapshot
 
 - PR #111: open, draft, unmerged; branch `assurance/application-wide-functional-verification`.
-- Current source head: `866f602d6526ca2c7a1b6853b7d36730746462a0`; base SHA: `94ef81ba646608918b94c67504eed896a95b1042`.
+- Current source head: `67e6cb906530d0249cf450da2b82d82948313ca8`; base SHA: `94ef81ba646608918b94c67504eed896a95b1042`.
 - Last executed CI run: [#46925959456](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/46925959456), on older source head `d19d384c5cf09176abda564674efa633081429cd`; overall conclusion **failure**.
 - On that older head: Architecture **failed** (400-line file guard); Web **passed** (including rendered Work/Timeline journey); Android Gradle build, APK publication and focused GPS lifecycle test **passed**, but the broad Android Room/workflow/backup gate **failed** in `AdminFormsCapacitorAcceptanceTest` due the Timeline envelope timestamp ordering recorded above; cross-platform encrypted backup restore and integrated regression were therefore **skipped/failed by dependency**.
 - Latest head contains the file-size refactor, future-source timestamp fix, Android Room parity/recovery fix, expanded no-polling and source-inventory tests, and duplicate-drain assertion. No workflow run is attached to this latest head. The GitHub connection available here did not start a new workflow after the branch commits or PR metadata edit; latest-head CI is therefore **not verified**.
