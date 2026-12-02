@@ -250,7 +250,12 @@ describe("durable Timeline enrichment queue", () => {
       outcome: { status: "permission_denied", reason: "permission_denied" },
     });
     expect(await queue.fuelLocationCaptureStatus(eventId)).toBe("permission_denied");
-    await expect(queue.prepareFuelLocationCaptureRetry(eventId)).resolves.toBe(true);
+    const retryClaims = await Promise.all([
+      queue.prepareFuelLocationCaptureRetry(eventId),
+      queue.prepareFuelLocationCaptureRetry(eventId),
+    ]);
+    expect(retryClaims.sort()).toEqual([false, true],
+      "concurrent retry taps must claim the same GPS evidence row only once");
     expect(await records.get("timeline-enrichment:" + eventId)).toMatchObject({
       revision: 2,
       data: {
