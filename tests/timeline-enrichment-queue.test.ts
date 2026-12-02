@@ -5,10 +5,10 @@ import { browserDatabase } from "../packages/storage-browser/src/database";
 import { DexieRecordRepository } from "../packages/storage-browser/src";
 import type { DriverEvent } from "../packages/domain/src/driver-workflow";
 
-function event(eventId: string): DriverEvent {
+function event(eventId: string, eventType: string = "trip_create"): DriverEvent {
   return {
     eventId,
-    command: { eventType: "trip_create", transitionAt: "2026-11-08T03:00:00.000Z" },
+    command: { eventType, transitionAt: "2026-11-08T03:00:00.000Z" },
     gps: { latitude: 19.076, longitude: 72.8777, horizontalAccuracyM: 8, fixAt: "2026-11-08T03:00:00.000Z", provider: "gps" },
     committedAt: "2026-11-08T03:00:00.000Z",
     revision: 1,
@@ -41,6 +41,26 @@ describe("durable Timeline enrichment queue", () => {
       data: { eventId: "event-1", status: "pending", latitude: 19.076, longitude: 72.8777 },
     });
     expect(reverse).not.toHaveBeenCalled();
+  });
+
+  it("enqueues every current Work location-event type with its own GPS evidence", async () => {
+    const records = new DexieRecordRepository();
+    const reverse = vi.fn(async () => "Mumbai");
+    const queue = new TimelineEnrichmentQueue(records, { run: operation => operation() },
+      { provider: "geoapify", reverse });
+    const eventTypes = [
+      "shift_start", "shift_end", "trip_create", "start_ride", "end_ride", "cancel_ride",
+      "trip_start", "trip_end", "ride_cancel",
+    ];
+    const events = eventTypes.map(type => event("location-source-" + type, type));
+    await expect(queue.enqueue(events)).resolves.toBe(eventTypes.length);
+    for (const type of eventTypes) {
+      expect(await records.get("timeline-enrichment:location-source-" + type)).toMatchObject({
+        data: { eventId: "location-source-" + type, status: "pending", captureStatus: "captured" },
+      });
+    }
+    expect(reverse).not.toHaveBeenCalled();
+    await expect(queue.enqueue(events)).resolves.toBe(0);
   });
 
   it("queues Fuel Entry GPS evidence under a durable fuel-scoped enrichment identity", async () => {
