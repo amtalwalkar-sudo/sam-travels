@@ -160,10 +160,16 @@ export async function assertFuelGpsFailureRetry(page, panel, purchaseId, vehicle
   // to model the driver enabling location in OS settings, then wake app recovery.
   assert.equal(await panel.getByRole("button", { name: /Retry GPS capture/i }).count(), 0,
     "Fuel GPS recovery must not expose a manual retry button");
-  await page.context().grantPermissions(["geolocation"]);
+  await page.context().grantPermissions(["geolocation"], { origin: "http://127.0.0.1:4175" });
+  await page.waitForFunction(async () => {
+    const permission = await navigator.permissions.query({ name: "geolocation" });
+    return permission.state === "granted";
+  }, { timeout: 5000 });
   await page.evaluate(() => {
     window.__fuel_geo_mode = "success";
+    // Wake the production recovery scheduler exactly as foregrounding does.
     window.dispatchEvent(new Event("focus"));
+    window.dispatchEvent(new Event("online"));
   });
   await page.waitForFunction(async id => {
     const request = indexedDB.open("sam-travels-browser");
