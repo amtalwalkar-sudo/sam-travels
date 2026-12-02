@@ -162,6 +162,31 @@ try {
   assert.equal(purchases[0].data.partialRefill, false);
   assert.equal(purchases[0].createdBy?.role, "driver", "Fuel purchase must retain the active Driver actor");
   assert.equal(typeof purchases[0].createdBy?.personId, "string", "Fuel purchase must retain the linked Driver person identity");
+  await page.waitForFunction(async purchaseId => {
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const rows = await new Promise((resolve, reject) => {
+      const read = db.transaction("records", "readonly").objectStore("records").getAll();
+      read.onsuccess = () => resolve(read.result);
+      read.onerror = () => reject(read.error);
+    });
+    db.close();
+    const evidence = rows.find(row => row.id === "timeline-enrichment:fuel:" + purchaseId);
+    return evidence?.data?.captureStatus === "captured" &&
+      evidence.data.latitude === 19.076 && evidence.data.longitude === 72.8777 &&
+      typeof evidence.data.fixAt === "string" && Number.isFinite(Date.parse(evidence.data.fixAt));
+  }, purchases[0].id, { timeout: 10000 });
+  const fuelLocationEvidence = (await readBrowserRecords(page)).find(row =>
+    row.id === "timeline-enrichment:fuel:" + purchases[0].id
+  );
+  assert.equal(fuelLocationEvidence.data.captureStatus, "captured");
+  assert.equal(fuelLocationEvidence.data.latitude, 19.076);
+  assert.equal(fuelLocationEvidence.data.longitude, 72.8777);
+  assert.equal(typeof fuelLocationEvidence.data.fixAt, "string");
+
   await context.setOffline(false);
   await page.clock.fastForward("00:01");
    await panel.getByLabel("Odometer (km)").fill("12346");
@@ -216,7 +241,7 @@ try {
   assert.equal(typeof reloadedPurchase.data.occurredAt, "string");
   assert.equal(typeof reloadedPurchase.data.businessDate, "string");
   assert.equal(Object.hasOwn(reloadedPurchase.data, "locationEvidence"), false,
-    "new Fuel purchases do not capture or persist GPS evidence");
+    "Fuel GPS evidence is stored separately from the immutable purchase source record");
   await page.waitForTimeout(500);
   await page.getByRole("button", { name: "Admin", exact: true }).click();
   await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
@@ -345,7 +370,7 @@ try {
     assert.equal(Object.hasOwn(purchase.data, "locationEvidence"), false);
   }
   await context.setOffline(false);
-  console.log("Fuel Entry acceptance passed: real Admin-created Vehicle, partial draft visibly resumed after reload, three purchases including a completed full-tank interval, offline submission committed once, derived quantity preview verified, Fuel submission requested no GPS, and next-day Work distance was confirmed through GPS-backed shift events.");
+  console.log("Fuel Entry acceptance passed: real Admin-created Vehicle, partial draft visibly resumed after reload, three purchases including a completed full-tank interval, offline submission committed once, derived quantity preview verified, Fuel GPS coordinates and fix timestamp persisted in a separate durable evidence record, and next-day Work distance was confirmed through GPS-backed shift events.");
   await assertBrowserFuelPerformanceAndBackupJourney(page, purchases);
 } finally {
   await browser?.close();
