@@ -63,20 +63,20 @@ describe("BusinessExpensesService", () => {
     const purchase = await service.createFuelPurchase({
       uuid: "123e4567-e89b-42d3-a456-426614174000", source: "web",
       data: {
-        businessDate: "2026-11-14", occurredAt: "2026-11-14T20:00:00.000Z",
+        businessDate: "2026-11-15", occurredAt: "2026-11-14T20:00:00.000Z",
         vehicleId, odometerKm: 45000, pricePaisePerKg: 9000, amountPaise: 18000,
         partialRefill: true,
       },
     });
     expect(purchase.id).toBe("feature:business-expenses:fuel:123e4567-e89b-42d3-a456-426614174000");
-    expect(purchase.businessDate).toBe("2026-11-14");
+    expect(purchase.businessDate).toBe("2026-11-15");
     expect((await service.listDailyExpenseOutputs())[0]).toMatchObject({
-      businessDate: "2026-11-14", fuelPaise: 18000, normalOperatingExpensePaise: 18000,
+      businessDate: "2026-11-15", fuelPaise: 18000, normalOperatingExpensePaise: 18000,
     });
     await expect(service.createFuelPurchase({
       uuid: "123e4567-e89b-42d3-a456-426614174000", source: "web",
       data: {
-        businessDate: "2026-11-14", occurredAt: "2026-11-14T20:00:00.000Z",
+        businessDate: "2026-11-15", occurredAt: "2026-11-14T20:00:00.000Z",
         vehicleId, odometerKm: 45000, pricePaisePerKg: 9000, amountPaise: 18000,
         partialRefill: true,
       },
@@ -164,7 +164,7 @@ describe("BusinessExpensesService", () => {
     await service.createFuelPurchase({
       uuid: "123e4567-e89b-42d3-a456-426614174030", source: "web",
       data: {
-        businessDate: "2026-11-14", occurredAt: "2026-11-14T20:00:00.000Z",
+        businessDate: "2026-11-15", occurredAt: "2026-11-14T20:00:00.000Z",
         vehicleId, odometerKm: 45000, pricePaisePerKg: 9000, amountPaise: 18000,
         partialRefill: true,
       },
