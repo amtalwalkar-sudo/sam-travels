@@ -276,7 +276,36 @@ try {
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
   await page.getByText("Shift started", { exact: true }).first().waitFor({ state: "visible" });
 
+  await page.getByRole("button", { name: "Drive", exact: true }).click();
+  await page.locator('input[type="range"][aria-label="Swipe to Start trip"]').press("End");
+  await page.getByRole("heading", { name: "Trip Active", exact: true }).waitFor({ state: "visible" });
+  await page.locator('input[type="range"][aria-label="Swipe to End trip"]').press("End");
+  await page.getByText("Fare and trip financials required", { exact: true }).waitFor({ state: "visible" });
+  await page.getByLabel("Fare in rupees").fill("0");
+  await page.getByRole("button", { name: "Submit trip financials", exact: true }).click();
+  await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
+  await page.getByLabel("Shift-end odometer (km)").fill("1010");
+  await page.getByRole("button", { name: "End shift", exact: true }).click();
+  await page.getByRole("button", { name: "Start shift", exact: true }).waitFor({ state: "visible" });
+  const shiftEndEvent = await page.evaluate(async () => {
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const rows = await new Promise((resolve, reject) => {
+      const read = db.transaction("driverEvents", "readonly").objectStore("driverEvents").getAll();
+      read.onsuccess = () => resolve(read.result);
+      read.onerror = () => reject(read.error);
+    });
+    db.close();
+    return rows.find(event => event.command.eventType === "shift_end") ?? null;
+  });
+  assert.ok(shiftEndEvent?.gps?.fixAt, "End Shift must commit its own event-scoped GPS evidence");
+  assert.equal(shiftEndEvent.command.odometerKm, 1010, "End Shift must persist the submitted authoritative odometer");
+
   console.log("Rendered Timeline acceptance passed: day/week navigation, seven-day selection, persisted Work event readback, event details, GPS evidence and refresh verified.");
+  console.log("Rendered End Shift acceptance passed: trip financial completion, shift-end odometer, event-scoped GPS and persisted return to idle verified.");
   console.log("Rendered Work acceptance passed: Fare and cancellation submissions return to shift_active, manual swipes alone create subsequent trips, Admin fare correction, immutable Work/GPS events, actor provenance and seven independent GPS acquisitions verified.");
 } finally {
   await browser?.close();
