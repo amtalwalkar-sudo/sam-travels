@@ -68,7 +68,10 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
           ]);
           if (!live) return;
           const enqueued = await enrichmentQueue.enqueue(events);
-          if (enqueued > 0) window.dispatchEvent(new Event("timeline-enrichment-queue-updated"));
+          if (enqueued > 0) {
+            window.dispatchEvent(new Event("timeline-enrichment-queue-updated"));
+            window.dispatchEvent(new Event("timeline-enrichment-updated"));
+          }
           const backfills = records.filter(record =>
             record.id.startsWith(HISTORICAL_TRIP_BACKFILL_PREFIX) && !record.deletedAt,
           ).map(record => {
