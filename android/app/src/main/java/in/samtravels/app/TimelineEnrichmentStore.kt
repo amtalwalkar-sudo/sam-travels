@@ -69,13 +69,30 @@ internal class TimelineEnrichmentStore(private val database: LocalDatabase) {
     private fun coordinateKey(latitude: Double, longitude: Double): String =
         String.format(java.util.Locale.US, "%.4f,%.4f", latitude, longitude)
 
+    /** Normalize rows written by the retired user-controlled network gate. */
+    fun normalizeLegacyNetworkDisabledRows(): Int {
+        var recovered = 0
+        for (row in listRecords()) {
+            if (!row.id.startsWith(RECORD_PREFIX)) continue
+            val envelope = runCatching { JSONObject(row.json) }.getOrNull() ?: continue
+            val data = envelope.optJSONObject("data") ?: continue
+            if (data.optString("status") != "network_disabled") continue
+            val now = Instant.now().toString()
+            data.put("status", "pending").remove("nextAttemptAt").remove("lastFailure")
+            envelope.put("revision", envelope.optInt("revision") + 1).put("updatedAt", now)
+            putRecord(StoredRecord(row.id, envelope.toString(), row.schemaVersion, now))
+            recovered += 1
+        }
+        return recovered
+    }
+
     fun dueEnrichmentRows(nowMs: Long, limit: Int): Pair<List<StoredRecord>, Boolean> {
         val due = listRecords().filter { row ->
             if (!row.id.startsWith(RECORD_PREFIX)) return@filter false
             runCatching {
                 val data = JSONObject(row.json).getJSONObject("data")
                 val status = data.optString("status")
-                status == "pending" || status == "network_disabled" ||
+                status == "pending" ||
                     (status == "retry_wait" && (data.optString("nextAttemptAt").isBlank() ||
                         Instant.parse(data.getString("nextAttemptAt")).toEpochMilli() <= nowMs))
             }.getOrDefault(false)
@@ -90,7 +107,7 @@ internal class TimelineEnrichmentStore(private val database: LocalDatabase) {
             runCatching {
                 val data = JSONObject(row.json).getJSONObject("data")
                 when (data.optString("status")) {
-                    "pending", "network_disabled" -> nowMs
+                    "pending" -> nowMs
                     "retry_wait" -> data.optString("nextAttemptAt").takeIf { it.isNotBlank() }
                         ?.let { Instant.parse(it).toEpochMilli() }
                     else -> null

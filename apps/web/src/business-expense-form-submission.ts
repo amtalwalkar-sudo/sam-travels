@@ -160,7 +160,14 @@ export function startAutomaticFuelLocationRetries(
       if (nativeCapture && permissionState === "denied") return;
       const purchases = await service.listFuelPurchases();
       for (const purchase of purchases) {
-        const status = await locationEnrichment.fuelLocationCaptureStatus("fuel:" + purchase.id);
+        const eventId = "fuel:" + purchase.id;
+        const status = await locationEnrichment.fuelLocationCaptureStatus(eventId);
+        if (nativeCapture && status === "pending") {
+          // Re-enqueue with KEEP after bootstrap, including a crash between
+          // writing the durable placeholder and scheduling the WorkManager job.
+          await captureNativeFuelLocation(eventId);
+          continue;
+        }
         if (status === "permission_denied" && permissionState !== "granted") continue;
         if (status === "permission_denied" || status === "timeout" || status === "unavailable") {
           await retryFuelLocationCaptureForPurchase(purchase.id, locationEnrichment);

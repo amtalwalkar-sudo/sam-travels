@@ -32,6 +32,7 @@ import { createPlatformRepository, getPlatformRecordSource } from "./native-stor
 import { registerBrowserBackupParticipants } from "./register-browser-backup-participants";
 import { createBusinessExpenseFormSubmissionHandler, getFuelLocationCaptureStatusForPurchase, retryFuelLocationCaptureForPurchase, startAutomaticFuelLocationRetries } from "./business-expense-form-submission";
 import { createBusinessExpenseEnrichmentQueue, startAutomaticBusinessExpenseLocationEnrichment } from "./business-expense-enrichment-runtime";
+import { isNativeTimelineEnrichmentPlatform } from "./timeline-enrichment-native";
 import { createBusinessExpenseHistoricalCorrections } from "./business-expense-corrections";
 import { initializePersonIdentityRuntime, getPersonIdentityService } from "./person-identity-runtime";
 import { createAdminPresentationAdapters } from "./admin-presentation-adapters";
@@ -50,7 +51,7 @@ async function bootstrap(): Promise<void> {
   const operatingConfiguration = new OperatingConfigurationServiceV1(repository);
   const performanceAdminSettings = new PerformanceAdminSettingsServiceV1(repository);
   const businessExpenseEnrichmentQueue = createBusinessExpenseEnrichmentQueue(repository);
-  await businessExpenseEnrichmentQueue.recoverInterruptedFuelLocationCaptures();
+  await businessExpenseEnrichmentQueue.recoverInterruptedFuelLocationCaptures(isNativeTimelineEnrichmentPlatform());
   const identityService = await initializePersonIdentityRuntime(repository, getPlatformRecordSource());
   const currentAuthor = async () => {
     const actor = await getPersonIdentityService().currentActor();

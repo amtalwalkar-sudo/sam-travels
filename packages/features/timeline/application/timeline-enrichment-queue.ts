@@ -26,7 +26,7 @@ export type TimelineEnrichmentRecord = Readonly<{
   captureRetryCount?: number;
   previousCaptureStatus?: "permission_denied" | "timeout" | "unavailable";
   previousCaptureReason?: string;
-  status: "capture_pending" | "pending" | "retry_wait" | "resolved" | "not_found" | "network_disabled" | "capture_unavailable";
+  status: "capture_pending" | "pending" | "retry_wait" | "resolved" | "not_found" | "capture_unavailable";
   label?: string;
   provider: "geoapify";
   lookedUpAt?: string;
@@ -127,7 +127,7 @@ export class TimelineEnrichmentQueue {
    * next application bootstrap, close that capture as unavailable rather than
    * leaving a permanent pending row or silently losing the purchase evidence.
    */
-  async recoverInterruptedFuelLocationCaptures(): Promise<number> {
+  async recoverInterruptedFuelLocationCaptures(preservePendingForNativeWorker = false): Promise<number> {
     const rows = await this.records.list<TimelineEnrichmentRecord>();
     const fuelPurchases = rows.filter(row =>
       row.id.startsWith("feature:business-expenses:fuel:"),
@@ -146,9 +146,10 @@ export class TimelineEnrichmentQueue {
       if (enrichmentRows.has(id)) continue;
       const now = new Date(this.now()).toISOString();
       const data: TimelineEnrichmentRecord = {
-        eventId, status: "capture_unavailable", provider: "geoapify",
-        createdAt: purchase.createdAt, attempts: 0, captureStatus: "unavailable",
-        captureReason: "capture_interrupted_before_placeholder",
+        eventId, status: preservePendingForNativeWorker ? "capture_pending" : "capture_unavailable",
+        provider: "geoapify", createdAt: purchase.createdAt, attempts: 0,
+        captureStatus: preservePendingForNativeWorker ? "pending" : "unavailable",
+        ...(preservePendingForNativeWorker ? {} : { captureReason: "capture_interrupted_before_placeholder" }),
         capturePolicyVersion: FUEL_LOCATION_CAPTURE_POLICY_V1.version,
       };
       await this.records.put({
@@ -162,10 +163,10 @@ export class TimelineEnrichmentQueue {
       recovered += 1;
     }
 
-    // A durable pending placeholder means the process ended while the device
-    // callback was outstanding. Close it explicitly; never fabricate a fix.
+    // Browser callbacks die with their WebView. Native WorkManager requests do
+    // not: retain their durable pending marker so the worker can finish or resume.
     for (const row of enrichmentRows.values()) {
-      if (row.data.captureStatus !== "pending") continue;
+      if (row.data.captureStatus !== "pending" || preservePendingForNativeWorker) continue;
       const updatedAt = new Date(this.now()).toISOString();
       const data: TimelineEnrichmentRecord = {
         ...row.data,
@@ -293,11 +294,12 @@ export class TimelineEnrichmentQueue {
     if (this.draining) return Object.freeze({});
     this.draining = true;
     try {
+    await this.recoverLegacyNetworkDisabledRecords();
     const nowMs = this.now();
     const all = (await this.records.list<TimelineEnrichmentRecord>())
       .filter(row => row.id.startsWith(TIMELINE_ENRICHMENT_RECORD_PREFIX))
       .filter(row => typeof row.data.latitude === "number" && typeof row.data.longitude === "number")
-      .filter(row => (row.data.status === "pending" || row.data.status === "network_disabled") ||
+      .filter(row => row.data.status === "pending" ||
         (row.data.status === "retry_wait" && (!row.data.nextAttemptAt || Date.parse(row.data.nextAttemptAt) <= nowMs)))
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
       .slice(0, Math.max(1, Math.min(limit, MAX_BATCH_SIZE)));
@@ -323,16 +325,15 @@ export class TimelineEnrichmentQueue {
           : { status: "not_found", provider: "geoapify", lookedUpAt };
       } catch (cause) {
         if (signal?.aborted || (cause instanceof Error && cause.name === "AbortError")) break;
-        const disabled = cause instanceof Error && cause.name === "NetworkAccessDisabledError";
         const attempts = row.data.attempts + 1;
         const delayMs = Math.min(6 * 60 * 60 * 1000, 30_000 * (2 ** Math.min(attempts - 1, 10)));
         const data: TimelineEnrichmentRecord = {
-          ...row.data, status: disabled ? "network_disabled" : "retry_wait",
-          attempts, lastFailure: disabled ? "network_disabled" : "provider_unavailable",
-          nextAttemptAt: disabled ? undefined : new Date(this.now() + delayMs).toISOString(),
+          ...row.data, status: "retry_wait",
+          attempts, lastFailure: cause instanceof TypeError ? "network_unavailable" : "provider_unavailable",
+          nextAttemptAt: new Date(this.now() + delayMs).toISOString(),
         };
         await this.writeNext(row, data, new Date(this.now()).toISOString());
-        result[row.data.eventId] = { status: disabled ? "network_disabled" : "unavailable", provider: "geoapify" };
+        result[row.data.eventId] = { status: "unavailable", provider: "geoapify" };
       }
     }
     return Object.freeze(result);
@@ -347,8 +348,9 @@ export class TimelineEnrichmentQueue {
       const row = await this.records.get<TimelineEnrichmentRecord>(recordId(eventId));
       if (!row) continue;
       const data = row.data;
+      const status: string = data.status;
       result[eventId] = {
-        status: data.status === "retry_wait" || data.status === "capture_unavailable" || data.status === "capture_pending" ? "unavailable" : data.status,
+        status: status === "resolved" || status === "not_found" || status === "pending" ? status : "unavailable",
         ...(data.label ? { label: data.label } : {}),
         provider: data.provider,
         ...(data.lookedUpAt ? { lookedUpAt: data.lookedUpAt } : {}),
@@ -367,6 +369,21 @@ export class TimelineEnrichmentQueue {
       ? Date.parse(row.data.nextAttemptAt) : this.now());
     const valid = times.filter(Number.isFinite);
     return valid.length ? Math.min(...valid) : this.now();
+  }
+
+  /** Reopen old records persisted while the retired Internet Access gate was active. */
+  private async recoverLegacyNetworkDisabledRecords(): Promise<number> {
+    const rows = (await this.records.list<TimelineEnrichmentRecord>())
+      .filter(row => row.id.startsWith(TIMELINE_ENRICHMENT_RECORD_PREFIX));
+    let recovered = 0;
+    for (const row of rows) {
+      const status: string = row.data.status;
+      if (status !== "network_disabled") continue;
+      await this.writeNext(row, { ...row.data, status: "pending", nextAttemptAt: undefined, lastFailure: undefined },
+        new Date(this.now()).toISOString());
+      recovered += 1;
+    }
+    return recovered;
   }
 
   async drainDueRetries(limit = MAX_BATCH_SIZE, signal?: AbortSignal) {

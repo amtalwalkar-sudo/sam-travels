@@ -228,6 +228,41 @@ describe("durable Timeline enrichment queue", () => {
     await expect(queue.recoverInterruptedFuelLocationCaptures()).resolves.toBe(0);
   });
 
+
+  it("preserves pending native Fuel GPS work across WebView restart", async () => {
+    const records = new DexieRecordRepository();
+    const eventId = "fuel:feature:business-expenses:fuel:123e4567-e89b-42d3-a456-426614174060";
+    const first = new TimelineEnrichmentQueue(records, { run: operation => operation() },
+      { provider: "geoapify", reverse: vi.fn(async () => undefined) });
+    await first.beginFuelLocationCapture(eventId);
+    const restarted = new TimelineEnrichmentQueue(new DexieRecordRepository(), { run: operation => operation() },
+      { provider: "geoapify", reverse: vi.fn(async () => undefined) });
+    await expect(restarted.recoverInterruptedFuelLocationCaptures(true)).resolves.toBe(0);
+    expect(await records.get("timeline-enrichment:" + eventId)).toMatchObject({
+      revision: 1, data: { status: "capture_pending", captureStatus: "pending" },
+    });
+  });
+
+  it("reconciles a purchase without a placeholder into resumable native GPS work", async () => {
+    const records = new DexieRecordRepository();
+    const purchaseId = "feature:business-expenses:fuel:123e4567-e89b-42d3-a456-426614174061";
+    await records.put({
+      id: purchaseId, schemaVersion: 1, createdAt: "2026-11-14T20:00:00.000Z",
+      updatedAt: "2026-11-14T20:00:00.000Z", source: "web", revision: 1,
+      data: { schemaVersion: 1, kind: "fuel_purchase", id: purchaseId, revision: 1,
+        businessDate: "2026-11-15", occurredAt: "2026-11-14T20:00:00.000Z",
+        vehicleId: "vehicle-1", odometerKm: 12345, pricePaisePerKg: 8250,
+        amountPaise: 82500, partialRefill: false },
+    });
+    const queue = new TimelineEnrichmentQueue(records, { run: operation => operation() },
+      { provider: "geoapify", reverse: vi.fn(async () => undefined) });
+    const eventId = "fuel:" + purchaseId;
+    await expect(queue.recoverInterruptedFuelLocationCaptures(true)).resolves.toBe(1);
+    expect(await records.get("timeline-enrichment:" + eventId)).toMatchObject({
+      revision: 1, data: { status: "capture_pending", captureStatus: "pending" },
+    });
+  });
+
   it("retries a failed Fuel GPS capture under the same evidence identity without duplicating the purchase", async () => {
     const records = new DexieRecordRepository();
     const purchaseId = "feature:business-expenses:fuel:123e4567-e89b-42d3-a456-426614174054";

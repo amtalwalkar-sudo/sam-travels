@@ -67,6 +67,29 @@ class TimelineEnrichmentStoreTest {
         }
     }
 
+
+    @Test fun retiredNetworkDisabledRowsAreReopenedAsOrdinaryPendingWork() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val database = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java)
+            .allowMainThreadQueries().build()
+        try {
+            val id = "timeline-enrichment:legacy"
+            database.records().put(envelope(id, JSONObject()
+                .put("eventId", "legacy").put("latitude", 19.076).put("longitude", 72.8777)
+                .put("status", "network_disabled").put("provider", "geoapify").put("attempts", 1)))
+            val store = TimelineEnrichmentStore(database)
+            assertEquals(1, store.normalizeLegacyNetworkDisabledRows())
+            val data = JSONObject(store.getRecord(id)!!.json).getJSONObject("data")
+            assertEquals("pending", data.getString("status"))
+            val (due, more) = store.dueEnrichmentRows(System.currentTimeMillis(), 5)
+            assertEquals(1, due.size)
+            assertFalse(more)
+            assertEquals(0, store.normalizeLegacyNetworkDisabledRows())
+        } finally {
+            database.close()
+        }
+    }
+
     @Test fun dueWorkIsReturnedInBoundedBatches() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val database = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java)
