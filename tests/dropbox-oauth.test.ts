@@ -48,8 +48,6 @@ describe("Dropbox OAuth gateway boundary", () => {
   });
 
   it("uses the browser fetch global with its required receiver when no adapter is injected", async () => {
-    const policy = new MemoryPolicy();
-    policy.enabled = true;
     const vault = new MemoryVault();
     const fetcher = vi.fn(async () => new Response(JSON.stringify({
       access_token: "browser-access",
@@ -83,7 +81,7 @@ describe("Dropbox OAuth gateway boundary", () => {
       .mockResolvedValueOnce(new Response("{}", { status: 409 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ entries: [], has_more: true, cursor: "next" }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ entries: [{ ".tag": "file", name: "backup.stbackup", path_display: "/SamTravelsBackups/backup.stbackup", server_modified: "2026-11-04T00:00:00Z", size: 100 }], has_more: false, cursor: "done" }), { status: 200 }));
-    const client = new DropboxBackupClient(policy, vault, "test-client", "samtravels://oauth", fetcher);
+    const client = new DropboxBackupClient(vault, "test-client", "samtravels://oauth", fetcher);
     const backups = await client.listBackups();
     expect(backups).toHaveLength(1);
     expect(backups[0].name).toBe("backup.stbackup");
