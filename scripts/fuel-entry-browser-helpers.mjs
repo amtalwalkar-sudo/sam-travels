@@ -156,6 +156,10 @@ export async function assertFuelGpsFailureRetry(page, panel, purchaseId, vehicle
   assert.equal(deniedEvidence.data.captureStatus, "permission_denied");
   assert.equal(Object.hasOwn(deniedEvidence.data, "latitude"), false,
     "permission denial must not invent or retain coordinates");
+  // The durable evidence write and React's asynchronous status refresh are
+  // separate operations. Wait for the rendered retry action, not just IndexedDB.
+  await panel.getByText("GPS evidence: permission denied", { exact: true }).waitFor({ timeout: 10000 });
+  await panel.getByRole("button", { name: "Retry GPS capture", exact: true }).waitFor({ state: "visible", timeout: 10000 });
   await page.evaluate(() => { window.__fuel_geo_mode = "success"; });
   await panel.getByRole("button", { name: "Retry GPS capture", exact: true }).click();
   await page.waitForFunction(async id => {
