@@ -7,7 +7,7 @@ export type { TimelineLocationStatus, TimelineLocationEnrichment, TimelineLocati
 export {
   TimelineEnrichmentQueue, TIMELINE_ENRICHMENT_RECORD_PREFIX, FUEL_LOCATION_CAPTURE_POLICY_V1,
 } from "./application/timeline-enrichment-queue";
-export type { TimelineEnrichmentRecord } from "./application/timeline-enrichment-queue";
+export type { TimelineEnrichmentRecord } from "./application/timeline-enrichment-record";
 
 export { PeriodNavigation } from "./presentation/PeriodNavigation";
 export type { TimelinePeriodMode, TimelinePeriodNavigationProps } from "./presentation/PeriodNavigation";
