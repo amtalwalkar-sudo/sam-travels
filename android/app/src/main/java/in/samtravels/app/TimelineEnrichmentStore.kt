@@ -16,7 +16,7 @@ internal class TimelineEnrichmentStore(private val database: LocalDatabase) {
 
     /** Reconcile every committed Room driver event into the shared derived enrichment queue. */
     fun enqueueDriverEventLocations(): Int {
-        val eligible = setOf("shift_start", "shift_end", "trip_create", "start_ride", "end_ride", "cancel_ride", "trip_start", "trip_end", "ride_cancel", "trip_completed")
+        val eligible = setOf("shift_start", "shift_end", "shift_rotate", "trip_create", "start_ride", "end_ride", "cancel_ride", "trip_start", "trip_end", "ride_cancel", "trip_completed")
         var inserted = 0
         for (stored in database.logBookEvents().list()) {
             val event = runCatching { JSONObject(stored.json) }.getOrNull() ?: continue
