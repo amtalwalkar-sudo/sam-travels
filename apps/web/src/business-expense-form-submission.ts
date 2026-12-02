@@ -79,14 +79,15 @@ export function beginFuelLocationCapture(geolocation: Geolocation | undefined =
         const capturedAt = new Date(position.timestamp);
         if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
             !Number.isFinite(longitude) || longitude < -180 || longitude > 180 ||
-            !Number.isFinite(accuracyMeters) || accuracyMeters <= 0 ||
+            !Number.isFinite(accuracyMeters) || accuracyMeters <= 0 || accuracyMeters > FUEL_LOCATION_CAPTURE_POLICY_V1.maxAccuracyMeters ||
             !Number.isFinite(capturedAt.getTime())) {
           finish({ status: "unavailable", reason: "invalid_device_fix" });
           return;
         }
         // maximumAge: 0 requests a fresh fix; also validate the provider's
         // timestamp so a stale cached callback is never presented as capture.
-        if (Date.now() - capturedAt.getTime() > FUEL_LOCATION_CAPTURE_POLICY_V1.maxFixAgeMs) {
+        const fixAgeMs = Date.now() - capturedAt.getTime();
+        if (fixAgeMs < 0 || fixAgeMs > FUEL_LOCATION_CAPTURE_POLICY_V1.maxFixAgeMs) {
           finish({ status: "unavailable", reason: "stale_device_fix" });
           return;
         }
