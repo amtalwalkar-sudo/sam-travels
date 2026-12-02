@@ -88,6 +88,10 @@ try {
       await route.fulfill({ status: 200, headers: corsHeaders, contentType: "application/json", body: "{}" });
       return;
     }
+    if (url.pathname === "/2/auth/token/revoke") {
+      await route.fulfill({ status: 200, headers: corsHeaders, contentType: "application/json", body: "{}" });
+      return;
+    }
     await route.fulfill({ status: 404, headers: corsHeaders, body: "unmocked_dropbox_api" });
   });
 
