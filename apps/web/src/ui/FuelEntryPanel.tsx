@@ -31,12 +31,19 @@ export function FuelEntryPanel() {
   const [fuelPurchases, setFuelPurchases] = useState<Awaited<ReturnType<typeof services.businessExpenses.listFuelPurchases>>>([]);
   const [fuelCostRates, setFuelCostRates] = useState<Awaited<ReturnType<typeof services.businessExpenses.listFuelCostRateHistory>>>([]);
   const [dailyExpenseOutputs, setDailyExpenseOutputs] = useState<Awaited<ReturnType<typeof services.businessExpenses.listDailyExpenseOutputs>>>([]);
+  const [fuelLocationStatuses, setFuelLocationStatuses] = useState<Record<string, string>>({});
+  const [retryingFuelPurchaseId, setRetryingFuelPurchaseId] = useState<string>();
 
   const refreshFuelReadModels = useCallback(async () => {
     const readModels = await services.businessExpenses.listFuelReadModels();
     setFuelPurchases(readModels.fuelPurchases);
     setFuelCostRates(readModels.fuelCostRates);
     setDailyExpenseOutputs(readModels.dailyExpenseOutputs);
+    if (services.getFuelLocationCaptureStatus) {
+      const statuses = await Promise.all(readModels.fuelPurchases.map(async purchase =>
+        [purchase.id, await services.getFuelLocationCaptureStatus!(purchase.id)] as const));
+      setFuelLocationStatuses(Object.fromEntries(statuses));
+    }
   }, [services]);
 
   const start = useCallback(async () => {
@@ -104,6 +111,12 @@ export function FuelEntryPanel() {
     if (open) void start().catch(error => setMessage(error instanceof Error ? error.message : "Fuel entry could not be opened."));
   }, [open, start]);
 
+  useEffect(() => {
+    const refreshEvidence = () => { void refreshFuelReadModels().catch(() => undefined); };
+    window.addEventListener("timeline-enrichment-queue-updated", refreshEvidence);
+    return () => window.removeEventListener("timeline-enrichment-queue-updated", refreshEvidence);
+  }, [refreshFuelReadModels]);
+
   function change(field: string, value: unknown) {
     if (copyRef.current?.status === "pending") {
       setMessage("A previous submission is pending. Retry it without changing its saved values.");
@@ -145,6 +158,24 @@ export function FuelEntryPanel() {
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Fuel purchase could not be saved.");
     } finally { setBusy(false); }
+  }
+
+  async function retryFuelLocation(purchaseId: string) {
+    if (!services.retryFuelLocationCapture) return;
+    setRetryingFuelPurchaseId(purchaseId);
+    try {
+      const retried = await services.retryFuelLocationCapture(purchaseId);
+      if (!retried) {
+        setMessage("GPS capture is already pending or has already been captured.");
+      } else {
+        setMessage("GPS capture retry completed for the saved Fuel purchase.");
+      }
+      await refreshFuelReadModels();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "GPS capture retry could not be completed.");
+    } finally {
+      setRetryingFuelPurchaseId(undefined);
+    }
   }
 
   const calculatedQuantityMilliKg = useMemo(() => {
@@ -207,6 +238,12 @@ export function FuelEntryPanel() {
         {fuelPurchases.map(purchase => <article key={purchase.id} className="admin-capability-panel">
           <strong>{purchase.data.businessDate} · {purchase.data.odometerKm.toLocaleString("en-IN")} km</strong>
           <small>Amount {new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(purchase.data.amountPaise / 100)} · Price {new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(purchase.data.pricePaisePerKg / 100)}/kg · {purchase.data.partialRefill ? "Partial refill" : "Full-tank checkpoint"}</small>
+          <small>GPS evidence: {(fuelLocationStatuses[purchase.id] ?? "unknown").replaceAll("_", " ")}</small>
+          {services.retryFuelLocationCapture && ["permission_denied", "timeout", "unavailable"].includes(fuelLocationStatuses[purchase.id] ?? "") &&
+            <button type="button" disabled={retryingFuelPurchaseId === purchase.id}
+              onClick={() => void retryFuelLocation(purchase.id)}>
+              {retryingFuelPurchaseId === purchase.id ? "Retrying GPS…" : "Retry GPS capture"}
+            </button>}
           <FuelPurchaseCorrection purchase={purchase} service={services.businessExpenses} onCorrected={refreshFuelReadModels} />
         </article>)}
       </section>
