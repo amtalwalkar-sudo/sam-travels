@@ -57,7 +57,10 @@ export function AdminServicesProvider({ services, identityAdapter, maintenanceCo
     workspace: { vehicles: services.vehicles, financeLoans: services.financeLoans,
       financeLoanPrepayments: services.financeLoanPrepayments, operatingConfiguration: services.operatingConfiguration },
     forms: { formRuntime: services.formRuntime, operatingConfiguration: services.operatingConfiguration, vehicles: services.vehicles },
-    fuelEntry: { formRuntime: services.formRuntime, vehicles: services.vehicles, businessExpenses: services.businessExpenses, operatingConfiguration: services.operatingConfiguration },
+    fuelEntry: { formRuntime: services.formRuntime, vehicles: services.vehicles, businessExpenses: services.businessExpenses,
+      operatingConfiguration: services.operatingConfiguration,
+      retryFuelLocationCapture: services.retryFuelLocationCapture,
+      getFuelLocationCaptureStatus: services.getFuelLocationCaptureStatus },
     performance: { formRuntime: services.formRuntime, performanceSettings: services.performanceSettings,
       performanceCalculation: services.performanceCalculation, operatingConfiguration: services.operatingConfiguration },
   }), [services]);
