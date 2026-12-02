@@ -26,11 +26,11 @@ describe("browser IndexedDB repository", () => {
     expect(await repo.get(workingCopy.id)).toBeUndefined();
   });
 
-  it("defaults internet access to disabled and persists the choice", async () => {
+  it("does not persist an app-level network enablement policy", async () => {
     const repo = new DexieRecordRepository();
-    expect(await repo.getNetworkEnabled()).toBe(false);
-    await repo.setNetworkEnabled(true);
-    expect(await repo.getNetworkEnabled()).toBe(true);
+    expect("getNetworkEnabled" in repo).toBe(false);
+    expect("setNetworkEnabled" in repo).toBe(false);
+    expect(await repo.get("network-policy")).toBeUndefined();
   });
 
   it("performs atomic revision compare-and-set in IndexedDB", async () => {
