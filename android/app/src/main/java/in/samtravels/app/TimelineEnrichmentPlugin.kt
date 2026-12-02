@@ -52,7 +52,7 @@ class TimelineEnrichmentPlugin : Plugin() {
 
     @PluginMethod
     fun schedule(call: PluginCall) {
-        TimelineEnrichmentScheduler.schedule(context)
+        TimelineEnrichmentScheduler.schedule(context, appendAfterCurrent = true)
         call.resolve()
     }
 
