@@ -63,11 +63,11 @@ internal object DriverFinancialContinuationStore {
         db.records().put(StoredRecord(row.id, envelope.toString(), row.schemaVersion, now))
     }
 
-    fun resetAttempt(db: LocalDatabase, continuationId: String, reason: String, now: String) {
+    fun resetAttempt(db: LocalDatabase, continuationId: String, expectedAttemptId: String, reason: String, now: String) {
         val row = db.records().get(continuationId) ?: error("trip_financial_continuation_missing")
         val envelope = JSONObject(row.json)
         val data = envelope.optJSONObject("data") ?: error("trip_financial_continuation_invalid")
-        if (data.optString("status") == "completed") return
+        if (data.optString("status") != "attempting" || data.optString("attemptEventId") != expectedAttemptId) return
         data.remove("attemptEventId")
         data.remove("attemptTransitionAt")
         data.put("status", "pending").put("reason", reason).put("updatedAt", now)
@@ -132,6 +132,7 @@ internal object DriverFinancialContinuationStore {
                 }
                 if (intent != null) {
                     val command = intent.getJSONObject("command")
+                    if(command.optString("originSurface")=="pwa")return null
                     if (intent.optString("status") == "needs_attention" &&
                         intent.optString("reason") != "gps_recovery_window_expired") return null
                     if (DriverRecoveryPolicy.isWithinGpsWindow(command.getString("transitionAt"))) {
@@ -142,7 +143,7 @@ internal object DriverFinancialContinuationStore {
                     }
                     DriverWorkflowStore.markNeedsAttention(db, attemptId, "gps_recovery_window_expired")
                 }
-                resetAttempt(db, continuationId, "previous_attempt_expired", Instant.now().toString())
+                resetAttempt(db, continuationId, attemptId, "previous_attempt_expired", Instant.now().toString())
             }
 
             val current = DriverWorkflowStore.snapshot(db)
