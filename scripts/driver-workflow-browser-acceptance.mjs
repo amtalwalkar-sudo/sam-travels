@@ -302,7 +302,7 @@ try {
     return rows.find(event => event.command.eventType === "shift_end") ?? null;
   });
   assert.ok(shiftEndEvent?.gps?.fixAt, "End Shift must commit its own event-scoped GPS evidence");
-  assert.equal(shiftEndEvent.command.odometerKm, 1010, "End Shift must persist the submitted authoritative odometer");
+  assert.equal(shiftEndEvent.command.odometer.readingKm, 1010, "End Shift must persist the submitted authoritative odometer");
 
   console.log("Rendered Timeline acceptance passed: day/week navigation, seven-day selection, persisted Work event readback, event details, GPS evidence and refresh verified.");
   console.log("Rendered End Shift acceptance passed: trip financial completion, shift-end odometer, event-scoped GPS and persisted return to idle verified.");
