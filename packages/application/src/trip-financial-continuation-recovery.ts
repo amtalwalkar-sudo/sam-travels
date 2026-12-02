@@ -98,6 +98,7 @@ export class TripFinancialContinuationRecoveryV1 {
       }
       const intent = pending.find(item => item.command.eventId === attemptId);
       if (intent) {
+        if (intent.command.originSurface === "native_overlay") return;
         if (intent.status === "needs_attention" && intent.reason !== "gps_recovery_window_expired") {
           // Permission/provider failures remain durable and user-retryable. Do
           // not spin on a permanently unavailable location source.
