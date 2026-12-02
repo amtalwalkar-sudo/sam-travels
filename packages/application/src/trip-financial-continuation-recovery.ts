@@ -6,8 +6,8 @@ import {
   tripFinancialContinuationId,
   type TripFinancialContinuationV1,
 } from "../../domain/src/trip-financial-continuation";
-import { createDriverCommandV2, isWithinGpsRecoveryWindow } from "../../domain/src/driver-workflow";
-import type { DriverWorkflowService } from "./driver-workflow-service";
+import { isWithinGpsRecoveryWindow } from "../../domain/src/driver-workflow";
+import { createDriverCommandV2, type DriverWorkflowService } from "./driver-workflow-service";
 
 /**
  * Reconciles submitted financial obligations with the next genuine Work trip.
