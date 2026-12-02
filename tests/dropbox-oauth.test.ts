@@ -89,8 +89,6 @@ describe("Dropbox OAuth gateway boundary", () => {
   });
 
   it("retries transient Dropbox failures and preserves the selected known-good backup during retention", async () => {
-    const policy = new MemoryPolicy();
-    policy.enabled = true;
     const vault = new MemoryVault();
     vault.values.set("dropbox.oauth.tokens.v1", JSON.stringify({
       accessToken: "access",
