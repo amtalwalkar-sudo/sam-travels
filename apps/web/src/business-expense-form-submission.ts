@@ -124,6 +124,48 @@ export async function retryFuelLocationCaptureForPurchase(
   return true;
 }
 
+/** Automatically retries failed Fuel GPS evidence without exposing a driver action. */
+export function startAutomaticFuelLocationRetries(
+  service: AdminPresentationServices["businessExpenses"],
+  locationEnrichment: TimelineEnrichmentQueue,
+): () => void {
+  if (typeof window === "undefined" || typeof navigator === "undefined") return () => undefined;
+  let running = false;
+  const attempt = async () => {
+    if (running || !navigator.geolocation || !navigator.permissions) return;
+    running = true;
+    try {
+      const permission = await navigator.permissions.query({ name: "geolocation" } as PermissionDescriptor);
+      // Never cause a permission prompt from background recovery. A denied
+      // permission is retried only after the driver changes it in OS/browser settings.
+      if (permission.state !== "granted") return;
+      const purchases = await service.listFuelPurchases();
+      for (const purchase of purchases) {
+        const status = await locationEnrichment.fuelLocationCaptureStatus("fuel:" + purchase.id);
+        if (status === "permission_denied" || status === "timeout" || status === "unavailable") {
+          await retryFuelLocationCaptureForPurchase(purchase.id, locationEnrichment);
+        }
+      }
+    } catch {
+      // Recovery is best-effort and must never affect Fuel entry or driver workflow.
+    } finally {
+      running = false;
+    }
+  };
+  const wake = () => { void attempt(); };
+  window.addEventListener("online", wake);
+  window.addEventListener("focus", wake);
+  document.addEventListener("visibilitychange", wake);
+  const interval = window.setInterval(wake, 60_000);
+  void attempt();
+  return () => {
+    window.removeEventListener("online", wake);
+    window.removeEventListener("focus", wake);
+    document.removeEventListener("visibilitychange", wake);
+    window.clearInterval(interval);
+  };
+}
+
 export function getFuelLocationCaptureStatusForPurchase(
   purchaseId: string,
   locationEnrichment: TimelineEnrichmentQueue,
