@@ -176,7 +176,7 @@
   },
   "populatedGraph": {
     "status": "populated_fixture_ready_for_all_domain_validation",
-    "recordCount": 46,
+    "recordCount": 47,
     "records": [
       {
         "id": "feature:vehicle:SYNTHETICVEHICLE001",
@@ -1474,6 +1474,27 @@
           "tripExpenseTreatment": "already-in-trip-closeout",
           "tripFinancialSourceId": "work:trip-financial-obligation:event-trip-create-repair-001",
           "tripFinancialComponent": "parking"
+        }
+      },
+      {
+        "id": "timeline-enrichment:event-shift-start-001",
+        "schemaVersion": 1,
+        "createdAt": "2026-11-01T04:45:00.000Z",
+        "updatedAt": "2026-11-01T04:45:00.000Z",
+        "source": "integration",
+        "revision": 1,
+        "data": {
+          "eventId": "event-shift-start-001",
+          "latitude": 19.076,
+          "longitude": 72.8777,
+          "accuracyMeters": 8,
+          "fixAt": "2026-11-01T04:45:00.000Z",
+          "gpsProvider": "browser-geolocation",
+          "captureStatus": "captured",
+          "status": "pending",
+          "provider": "geoapify",
+          "createdAt": "2026-11-01T04:45:00.000Z",
+          "attempts": 0
         }
       }
     ],
