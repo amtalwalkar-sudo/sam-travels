@@ -107,6 +107,8 @@ try {
   const panel = page.locator(".fuel-entry-panel");
   await panel.getByRole("heading", { name: "Fuel Entry", exact: true }).waitFor({ state: "visible" });
   await panel.getByText(/^Draft · /).waitFor({ state: "visible", timeout: 15000 });
+  assert.equal(await page.evaluate(() => Number(localStorage.getItem("__fuel_geo_calls") || "0")), fuelGeoCallsBefore,
+    "opening Fuel Entry must not request GPS or trigger a location permission prompt");
   assert.equal(await panel.getByLabel("Partial refill").isChecked(), false, "full tank is the default");
   await panel.getByLabel("Odometer (km)").fill("12345");
   await panel.getByLabel("Price per kg (₹)").fill("82.50");
@@ -140,6 +142,7 @@ try {
       row.data?.values?.amountRupees === 825);
   }, { vehicleId }, { timeout: 10000 });
   const fuelGeoCallsBeforeFirstSubmit = await page.evaluate(() => Number(localStorage.getItem("__fuel_geo_calls") || "0"));
+  await page.evaluate(() => { window.__fuel_geo_mode = "permission_denied"; });
   let firstSubmitEvent = false;
   await panel.locator("form").evaluate(form => form.addEventListener("submit", () => {
     window.__fuelFirstSubmitObserved = true;
@@ -178,17 +181,49 @@ try {
     });
     db.close();
     const evidence = rows.find(row => row.id === "timeline-enrichment:fuel:" + purchaseId);
+    return evidence?.data?.captureStatus === "permission_denied" &&
+      evidence.data.captureReason === "permission_denied";
+  }, purchases[0].id, { timeout: 10000 });
+  assert.equal(purchases.length, 1, "GPS denial must not roll back or duplicate the Fuel purchase");
+  const deniedEvidence = (await readBrowserRecords(page)).find(row =>
+    row.id === "timeline-enrichment:fuel:" + purchases[0].id
+  );
+  assert.equal(deniedEvidence.data.captureStatus, "permission_denied");
+  assert.equal(Object.hasOwn(deniedEvidence.data, "latitude"), false,
+    "permission denial must not invent or retain coordinates");
+  await page.evaluate(() => { window.__fuel_geo_mode = "success"; });
+  await panel.getByRole("button", { name: "Retry GPS capture", exact: true }).click();
+  await page.waitForFunction(async purchaseId => {
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const evidence = await new Promise((resolve, reject) => {
+      const read = db.transaction("records", "readonly").objectStore("records")
+        .get("timeline-enrichment:fuel:" + purchaseId);
+      read.onsuccess = () => resolve(read.result);
+      read.onerror = () => reject(read.error);
+    });
+    db.close();
     return evidence?.data?.captureStatus === "captured" &&
       evidence.data.latitude === 19.076 && evidence.data.longitude === 72.8777 &&
       typeof evidence.data.fixAt === "string" && Number.isFinite(Date.parse(evidence.data.fixAt));
-  }, purchases[0].id, { timeout: 10000 });
+  }, purchases[0].id, { timeout: 15000 });
   const fuelLocationEvidence = (await readBrowserRecords(page)).find(row =>
     row.id === "timeline-enrichment:fuel:" + purchases[0].id
   );
   assert.equal(fuelLocationEvidence.data.captureStatus, "captured");
+  assert.equal(fuelLocationEvidence.data.captureRetryCount, 1);
+  assert.equal(fuelLocationEvidence.data.previousCaptureStatus, "permission_denied");
   assert.equal(fuelLocationEvidence.data.latitude, 19.076);
   assert.equal(fuelLocationEvidence.data.longitude, 72.8777);
   assert.equal(typeof fuelLocationEvidence.data.fixAt, "string");
+  committedRows = await readBrowserRecords(page);
+  purchases = committedRows.filter(row =>
+    row.id.startsWith("feature:business-expenses:fuel:") && row.data?.vehicleId === vehicleId
+  );
+  assert.equal(purchases.length, 1, "retrying GPS evidence must not create another Fuel purchase");
 
   await context.setOffline(false);
   await page.clock.fastForward("00:01");
