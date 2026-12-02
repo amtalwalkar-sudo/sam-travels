@@ -54,7 +54,6 @@ export class TimelineEnrichmentQueue {
     private readonly now: () => number = Date.now,
   ) {}
   private draining = false;
-
   async enqueue(events: readonly DriverEvent[]): Promise<number> {
     const nowMs = this.now();
     const now = new Date(nowMs).toISOString();
@@ -98,7 +97,6 @@ export class TimelineEnrichmentQueue {
     }
     return enqueued;
   }
-
   /**
    * Persist the capture intent immediately after the Fuel purchase commits.
    * This placeholder survives WebView/process recreation while the asynchronous
@@ -121,7 +119,6 @@ export class TimelineEnrichmentQueue {
       source: "integration", revision: 1, data,
     });
   }
-
   /**
    * Browser callbacks cannot survive WebView destruction; native WorkManager jobs can.
    */
