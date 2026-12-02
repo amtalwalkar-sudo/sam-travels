@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { chromium } from "playwright";
+import { assertVisibleControlsAccessible } from "./assert-visible-controls.mjs";
 import { exerciseWorkTripEntryPaths } from "./admin-entry-path-audit.mjs";
 
 const baseUrl = "http://127.0.0.1:4175";
@@ -173,6 +174,7 @@ try {
 
   await page.getByRole("button", { name: "Drive", exact: true }).click();
   await page.locator(".driver-card").waitFor({ state: "visible", timeout: 15000 });
+  await assertVisibleControlsAccessible(page, "Work screen");
   const tripHistory = page.getByRole("region", { name: "Trip history" });
   const insertedTrip = tripHistory.locator(".trip-history-item").filter({ hasText: backfillReference });
   await insertedTrip.getByText("TOLL · DRIVER", { exact: true }).waitFor({ state: "visible" });
@@ -223,6 +225,7 @@ try {
   await page.getByRole("button", { name: "Timeline", exact: true }).click();
   const timeline = page.getByRole("region", { name: "Timeline history" });
   await timeline.waitFor({ state: "visible" });
+  await assertVisibleControlsAccessible(page, "Timeline screen");
   await page.getByText("Shift started", { exact: true }).first().waitFor({ state: "visible" });
   await page.getByRole("button", { name: "Week", exact: true }).click();
   await page.getByRole("region", { name: "Week activity summary" }).waitFor({ state: "visible" });
