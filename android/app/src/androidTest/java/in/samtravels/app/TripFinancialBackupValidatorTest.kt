@@ -10,7 +10,7 @@ class TripFinancialBackupValidatorTest {
         .put("vehicleId", "feature:vehicle:MH01AB1234").put("operationalDate", "2026-11-08")
 
     private fun event(id: String, revision: Int, type: String, tripContext: JSONObject? = null): JSONObject {
-        val command = JSONObject().put("eventId", id).put("eventType", type)
+        val command = JSONObject().put("eventId", id).put("eventType", type).put("workflowVersion", 2)
         if (tripContext != null) command.put("tripContext", JSONObject(tripContext.toString()))
         return JSONObject().put("eventId", id).put("revision", revision).put("command", command)
     }
