@@ -252,7 +252,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
     cancellationFees.pendingCancellationFees.length > 0 || cancellationFees.cancellationFeeBusy;
 
 
-  const loadTimeline = useCallback(async (fromDate: string, toDate: string, signal?: AbortSignal) => {
+  const loadTimeline = useCallback(async (fromDate: string, toDate: string, _signal?: AbortSignal) => {
     if (!workflow) throw new Error("Work history is still loading");
     const readModel = await new TimelineProjectionService({ listEvents: () => workflow.events() })
       .read(new Date().toISOString());
