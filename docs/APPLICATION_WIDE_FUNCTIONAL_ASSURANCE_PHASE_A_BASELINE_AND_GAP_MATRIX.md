@@ -301,7 +301,7 @@ Do not describe the newer PR head as green until a full CI run completes success
 8. **No-auto-trip-after-financial-submit remains a bounded rendered journey proof.** The browser acceptance sequence checks the committed event list and state after fare/cancellation submission, with the next trip created only after the driver's explicit subsequent swipe. This does not prove every possible interruption/race.
 9. These remaining A15 gaps are evidence/coverage gaps within the approved assurance contract. They do not authorise a product redesign or new architecture. Close them with focused rendered acceptance tests against existing controls and behaviour. Do not change product rules to make tests pass.
 
-### 10.5 Current exact-head verification snapshot
+### 10.5 Previous exact-head verification snapshot (historical)
 
 - PR #111: open, draft, unmerged; branch `assurance/application-wide-functional-verification`.
 - Exact PR head: `1fb6991f6fb19a060262656b9f66bc29268ea80e`; base SHA: `94ef81ba646608918b94c67504eed896a95b1042`.
@@ -313,4 +313,24 @@ Do not describe the newer PR head as green until a full CI run completes success
 - Physical-device/OEM acceptance, live Dropbox account integration and live production geocoder/provider verification remain separately deferred. Emulator/browser and mocked/local provider tests do not prove those external acceptance gates.
 - PR #110 remains untouched; no changes to PR #110 are included in this audit.
 
-**Overall disposition: INCOMPLETE — CI green on exact PR head; A15 remains open.** The previous CI and backup/restore blockers are now resolved by run #46985332740 on the exact PR head. Do not mark the application-wide assurance contract complete until the residual A15 control-by-control evidence is added and passes. Separately deferred physical-device/OEM, live Dropbox and live geocoder acceptance remain explicitly unpassed.
+**Historical disposition at `1fb6991f6fb19a060262656b9f66bc29268ea80e`: INCOMPLETE — CI green; A15 remained open.** This snapshot is superseded by §10.6 for current verification. The historical record and run references are retained.
+
+
+### 10.6 Latest exact-head verification — 2026-12-03
+
+- PR #111 remains **open, draft and unmerged** on branch `assurance/application-wide-functional-verification`.
+- Exact PR head: `2cd9f58c994d6fa8d45b457026e7e2bd6c308a15`.
+- Latest full CI run: [#46989448738](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/46989448738), run head exactly matches `2cd9f58c994d6fa8d45b457026e7e2bd6c308a15`; overall conclusion **success**.
+- Architecture: **success**.
+- Web: **success**, including the rendered Work/Timeline journey and BackupPanel acceptance with a held-open upload request, disabled mutation controls while pending, simulated upload failure, visible failure/retry and successful recovery.
+- Android: **success**, including Gradle debug/release and instrumentation builds, focused GPS lifecycle test, required Room/workflow/backup reliability gate, and publication of the Android-produced populated semantic backup package.
+- Cross-platform encrypted backup restore: **success**; the Android-produced package was restored through the production Browser/Dexie path.
+- Integrated regression gate: **success**.
+- Production geocoder verification: **skipped** by the pull-request workflow condition; this is not a live-provider pass.
+- The Work/Timeline rendered acceptance previously failed because the test waited for enrichment-row existence before the GPS/timestamp fields had finished persisting. The test now waits for the expected `fixAt` and source `createdAt` values before asserting them. The rendered journey passes on this exact head; expected GPS/timestamp assertions were retained.
+- The additional BackupPanel assertion proves the primary backup action and history-refresh mutation are disabled while the upload is pending. The test then releases a simulated 503 response and verifies recovery/retry. This closes that specific pending-state evidence gap only.
+- **A15 remains partially evidenced and open.** The exact-head rendered tests do not yet establish exhaustive per-instance effects and preconditions, loading/disabled/pending/success/error feedback, and failure/recovery behaviour for every visible non-form control across all surfaces. The new BackupPanel case is not a substitute for that inventory.
+- Physical-device/OEM acceptance, live Dropbox account integration and live production geocoder/provider verification remain separately deferred and unpassed.
+- PR #110 remains untouched.
+
+**Current overall disposition: INCOMPLETE — full automated CI passed on the exact PR head; A15 remains open.** Do not close the application-wide assurance contract or merge PR #111 until the remaining A15 control-by-control evidence is implemented and passes. The owner-deferred physical-device/OEM, live Dropbox and live geocoder gates remain explicitly unpassed.
