@@ -1,6 +1,6 @@
 # Application-Wide Visible Control Inventory and Feedback Map
 
-**Status:** rendered control inventory and primary action/failure evidence are automated in the required browser gate.
+**Status:** control families are inventoried and accessible-name checks are automated in rendered browser gates. The inventory is not a complete per-control proof of action effects, durable outcomes, feedback and failure/recovery semantics; see A15 and §10.4 in the assurance gap matrix.
 
 This inventory groups repeated field instances by control family. Each family is checked in the rendered states listed below; repeated records and table rows use the same component/action contract. The Playwright helper `scripts/assert-visible-controls.mjs` enumerates every visible button, link, input, select, textarea, tab and button-role element in each audited state and fails if it has no accessible name.
 
