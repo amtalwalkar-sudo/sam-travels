@@ -52,7 +52,13 @@ export class TripFinancialContinuationRecoveryV1 {
     const continuations = rows.filter(row => row.id.startsWith(TRIP_FINANCIAL_CONTINUATION_PREFIX) && !row.deletedAt);
     for (const row of continuations) {
       assertTripFinancialContinuationV1(row.data);
-      if (row.data.status === "completed") continue;
+      if (row.data.status === "completed") {
+        const event = (await this.workflow.events()).find(item => item.eventId === row.data.completedEventId);
+        if (!event || event.command.eventType !== "trip_create" || event.command.workflowVersion !== 2) {
+          throw new Error("trip_financial_continuation_completion_invalid");
+        }
+        continue;
+      }
       await this.reconcileOne(row);
     }
   }
