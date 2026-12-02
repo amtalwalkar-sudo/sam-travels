@@ -254,8 +254,7 @@ describe("durable Timeline enrichment queue", () => {
       queue.prepareFuelLocationCaptureRetry(eventId),
       queue.prepareFuelLocationCaptureRetry(eventId),
     ]);
-    expect(retryClaims.sort()).toEqual([false, true],
-      "concurrent retry taps must claim the same GPS evidence row only once");
+    expect(retryClaims.sort()).toEqual([false, true]);
     expect(await records.get("timeline-enrichment:" + eventId)).toMatchObject({
       revision: 2,
       data: {
