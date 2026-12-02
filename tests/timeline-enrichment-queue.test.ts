@@ -50,7 +50,7 @@ describe("durable Timeline enrichment queue", () => {
     const queue = new TimelineEnrichmentQueue(records, { run: operation => operation() },
       { provider: "geoapify", reverse });
     const eventTypes = [
-      "shift_start", "shift_end", "trip_create", "start_ride", "end_ride", "cancel_ride",
+      "shift_start", "shift_end", "shift_rotate", "trip_create", "start_ride", "end_ride", "cancel_ride",
       "trip_start", "trip_end", "ride_cancel", "trip_completed",
     ];
     const nativeSource = readFileSync(new URL(
