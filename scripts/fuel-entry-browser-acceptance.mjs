@@ -19,6 +19,10 @@ try {
   await page.clock.install({ time: new Date(Date.now() - 86_400_000) });
   page.on("pageerror", error => console.error("BROWSER PAGE ERROR", error.stack ?? error.message));
   await installFuelGeolocationStub(page);
+  await page.route("**/reverse-geocode", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({ label: "Andheri, Mumbai" }),
+  }));
   await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
   await page.getByText("Local workspace ready", { exact: true }).waitFor({ timeout: 30000 });
   await page.getByRole("button", { name: "Admin", exact: true }).click();
