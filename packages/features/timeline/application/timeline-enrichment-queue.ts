@@ -8,6 +8,7 @@ export const TIMELINE_ENRICHMENT_RECORD_PREFIX = "timeline-enrichment:";
 export const FUEL_LOCATION_CAPTURE_POLICY_V1 = Object.freeze({
   version: "fuel-submit-fix-v1" as const,
   maxFixAgeMs: 30_000,
+  maxAccuracyMeters: 50,
 });
 const MAX_BATCH_SIZE = 5;
 const SUCCESS_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -255,6 +256,7 @@ export class TimelineEnrichmentQueue {
         input.outcome.latitude > 90 || !Number.isFinite(input.outcome.longitude) ||
         input.outcome.longitude < -180 || input.outcome.longitude > 180 ||
         !Number.isFinite(input.outcome.accuracyMeters) || input.outcome.accuracyMeters <= 0 ||
+        input.outcome.accuracyMeters > FUEL_LOCATION_CAPTURE_POLICY_V1.maxAccuracyMeters ||
         !Number.isFinite(Date.parse(input.outcome.fixAt)))) {
       throw new Error("fuel_location_evidence_invalid");
     }
