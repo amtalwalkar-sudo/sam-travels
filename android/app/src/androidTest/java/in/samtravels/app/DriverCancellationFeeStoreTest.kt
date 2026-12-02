@@ -160,6 +160,9 @@ class DriverCancellationFeeStoreTest {
         assertEquals("pending_location",intent.getString("status"))
         assertEquals("attempting",JSONObject(db.records().get(continuationId)!!.json)
             .getJSONObject("data").getString("status"))
+        val resumed=DriverFinancialContinuationStore.prepareNextAttempt(db)!!
+        assertEquals(eventId,resumed.getJSONObject("command").getString("eventId"))
+        assertEquals(1,DriverWorkflowStore.listIntents(db).count{it.optJSONObject("command")?.optString("eventId")==eventId})
         val gps=JSONObject().put("latitude",19.076).put("longitude",72.8777)
             .put("horizontalAccuracyM",8.0).put("fixAt",transitionAt).put("provider","continuation-room-test")
         val committed=DriverWorkflowStore.complete(db,eventId,gps,java.time.Instant.parse(transitionAt).plusSeconds(1))
