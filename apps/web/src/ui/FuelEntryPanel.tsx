@@ -126,6 +126,7 @@ export function FuelEntryPanel() {
 
   async function submit(event: FormEvent) {
     event.preventDefault(); setBusy(true); setMessage("");
+    let purchaseCommitted = false;
     try {
       await queue.current;
       const current = copyRef.current;
@@ -134,6 +135,11 @@ export function FuelEntryPanel() {
       if (commandSnapshot.vehicleId !== current.values.vehicleId) throw new Error("operating_configuration_stale");
       await services.operatingConfiguration.assertCurrent(commandSnapshot);
       await services.formRuntime.submit(FUEL_ENTRY_FORM_V1, current);
+      // From this point onward the purchase is durable. A read-model refresh or
+      // configuration recheck must not misreport the committed purchase as a
+      // failed submission.
+      purchaseCommitted = true;
+      setMessage("Fuel purchase saved.");
       if (typeof current.values.vehicleId === "string" && typeof current.values.odometerKm === "number") {
         const vehicleId = current.values.vehicleId;
         setLatestOdometerByVehicle(previous => ({
@@ -141,7 +147,6 @@ export function FuelEntryPanel() {
         }));
       }
       await refreshFuelReadModels();
-      setMessage("Fuel purchase saved.");
       copyRef.current = undefined; setCopy(undefined); setValues({});
       await services.operatingConfiguration.assertCurrent(commandSnapshot);
       const opened = await services.formRuntime.open(FUEL_ENTRY_FORM_V1, crypto.randomUUID());
@@ -149,7 +154,10 @@ export function FuelEntryPanel() {
       const next = await services.formRuntime.update(FUEL_ENTRY_FORM_V1, withVehicle, "partialRefill", false);
       copyRef.current = next; setCopy(next); setValues({ vehicleId: vehicles[0]?.id, partialRefill: false });
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Fuel purchase could not be saved.");
+      const detail = error instanceof Error ? error.message : "Unknown follow-up error.";
+      setMessage(purchaseCommitted
+        ? "Fuel purchase saved. Follow-up refresh needs retry: " + detail
+        : detail || "Fuel purchase could not be saved.");
     } finally { setBusy(false); }
   }
 
