@@ -109,7 +109,8 @@ internal object TripFinancialBackupValidator {
             require(data.optInt("schemaVersion",-1)==1&&data.optString("kind")=="trip_financial_continuation"&&
                 id=="work:trip-financial-continuation:"+tripId&&data.optString("continuationId")==id&&
                 data.optString("sourceObligationId")=="work:trip-financial-obligation:"+tripId&&
-                data.optString("status") in setOf("pending","attempting","completed")) {
+                data.optString("status") in setOf("pending","attempting","completed")&&
+                data.optString("sourceKind") in setOf("cancellation_fee","completed_ride_financials")) {
                 "backup_trip_financial_continuation_identity_mismatch:"+id
             }
             val sourceEnvelope=platformById[data.optString("sourceObligationId")]
@@ -141,6 +142,7 @@ internal object TripFinancialBackupValidator {
                     tripCreate?.optJSONObject("command")?.optString("eventType")=="trip_create"&&
                     tripCreate?.optJSONObject("command")?.optInt("workflowVersion",1)==2&&
                     data.optString("attemptEventId")==eventId&&
+                    runCatching { java.time.Instant.parse(data.getString("attemptTransitionAt")) }.isSuccess&&
                     runCatching { java.time.Instant.parse(data.getString("completedAt")) }.isSuccess) {
                     "backup_trip_financial_continuation_completion_invalid:"+id
                 }
