@@ -32,7 +32,7 @@ internal object TimelineEnrichmentScheduler {
 
 /**
  * Background worker owns only derived Timeline enrichment records. It never reads or updates
- * driver event rows, and it exits without network traffic while the user's policy is disabled.
+ * driver event rows. WorkManager's CONNECTED constraint owns network availability.
  */
 class TimelineEnrichmentWorker(context: Context, parameters: WorkerParameters) : Worker(context, parameters) {
     private val db by lazy {
@@ -45,13 +45,11 @@ class TimelineEnrichmentWorker(context: Context, parameters: WorkerParameters) :
 
     override fun doWork(): Result {
         try {
-            if (!store.internetAllowed()) { store.markPendingAsNetworkDisabled(); notifyEnrichmentChanged(); return Result.success() }
             val now = System.currentTimeMillis()
             val (due, _) = store.dueEnrichmentRows(now, BATCH_LIMIT)
 
             
             for (row in due) {
-                if (!store.internetAllowed()) { store.markPendingAsNetworkDisabled(); notifyEnrichmentChanged(); return Result.success() }
                 try {
                     val envelope = JSONObject(row.json)
                     val data = envelope.getJSONObject("data")
@@ -60,11 +58,6 @@ class TimelineEnrichmentWorker(context: Context, parameters: WorkerParameters) :
                     )
                     val label = if (cached != null) cached.optString("label").takeIf { it.isNotBlank() }
                         else reverse(data.getDouble("latitude"), data.getDouble("longitude"))
-                    if (!store.internetAllowed()) {
-                        store.markPendingAsNetworkDisabled()
-                        notifyEnrichmentChanged()
-                        return Result.success()
-                    }
                     val lookedUpAt = cached?.optString("lookedUpAt")?.takeIf { it.isNotBlank() }
                         ?: Instant.now().toString()
                     data.put("status", if (label.isNullOrBlank()) "not_found" else "resolved")
