@@ -291,8 +291,7 @@ export class TimelineEnrichmentQueue {
     try {
     const nowMs = this.now();
     const legacyRows = (await this.records.list<TimelineEnrichmentRecord>())
-      .filter(row => row.id.startsWith(TIMELINE_ENRICHMENT_RECORD_PREFIX) &&
-        (row.data.status as string) === "network_disabled");
+      .filter(row => row.id.startsWith(TIMELINE_ENRICHMENT_RECORD_PREFIX) && (row.data.status as string) === "network_disabled");
     for (const row of legacyRows) await this.writeNext(row,
       { ...row.data, status: "pending", nextAttemptAt: undefined, lastFailure: undefined },
       new Date(nowMs).toISOString());
