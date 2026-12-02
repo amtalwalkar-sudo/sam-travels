@@ -115,8 +115,6 @@ describe("Dropbox OAuth gateway boundary", () => {
   });
 
   it("creates a PKCE authorization request without an app-level policy", async () => {
-    const policy = new MemoryPolicy();
-    policy.enabled = true;
     const client = new DropboxBackupClient(new MemoryVault(), "test-client", "samtravels://oauth", vi.fn());
     const authorization = new URL(await client.beginAuthorization());
     expect(authorization.origin).toBe("https://www.dropbox.com");
