@@ -24,34 +24,19 @@ class TimelineEnrichmentStoreTest {
         return StoredRecord(id, value.toString(), 1, timestamp)
     }
 
-    @Test fun policyDisabledMarksOnlyDerivedQueueRowsAndEnabledPolicyMakesThemDue() {
+    @Test fun pendingEnrichmentIsEligibleWithoutAnAppLevelNetworkPolicyRecord() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val database = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java)
             .allowMainThreadQueries().build()
         try {
-            database.records().put(envelope("network-policy", JSONObject().put("enabled", false)))
             database.records().put(envelope("timeline-enrichment:event-1", JSONObject()
                 .put("eventId", "event-1").put("latitude", 19.076).put("longitude", 72.8777)
                 .put("status", "pending").put("provider", "geoapify").put("attempts", 0)))
             val store = TimelineEnrichmentStore(database)
-
-            assertFalse(store.internetAllowed())
-            store.markPendingAsNetworkDisabled()
-            val deferred = JSONObject(store.getRecord("timeline-enrichment:event-1")!!.json).getJSONObject("data")
-            assertEquals("network_disabled", deferred.getString("status"))
-            assertFalse(JSONObject(store.getRecord("network-policy")!!.json)
-                .getJSONObject("data").getBoolean("enabled")) // Queue status never changes the user's network policy.
-
-            val policy = JSONObject(store.getRecord("network-policy")!!.json)
-            policy.put("revision", policy.getInt("revision") + 1)
-                .put("updatedAt", "2026-11-08T03:01:00.000Z")
-                .getJSONObject("data").put("enabled", true)
-            database.records().put(StoredRecord("network-policy", policy.toString(), 1, "2026-11-08T03:01:00.000Z"))
-
-            assertTrue(store.internetAllowed())
             val (due, more) = store.dueEnrichmentRows(System.currentTimeMillis(), 5)
             assertEquals(1, due.size)
             assertFalse(more)
+            assertTrue(store.getRecord("network-policy") == null)
         } finally {
             database.close()
         }
