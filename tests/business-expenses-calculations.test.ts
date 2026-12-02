@@ -41,10 +41,13 @@ describe("Business expense source contracts", () => {
     })).toThrow("fuel_purchase_invalid");
   });
 
-  it("assigns Fuel purchases to the Asia/Kolkata 04:00 operational date", () => {
-    expect(fuelBusinessDateFromInstant("2026-11-14T22:29:59.000Z")).toBe("2026-11-14");
+  it("assigns Fuel purchases to the Asia/Kolkata calendar date, independently of Work's 04:00 boundary", () => {
+    expect(fuelBusinessDateFromInstant("2026-11-14T18:29:59.000Z")).toBe("2026-11-14");
+    expect(fuelBusinessDateFromInstant("2026-11-14T18:30:00.000Z")).toBe("2026-11-15");
+    // 01:30 IST is still the same calendar date for Fuel, not the prior Work operational date.
+    expect(fuelBusinessDateFromInstant("2026-11-14T20:00:00.000Z")).toBe("2026-11-15");
+    expect(fuelBusinessDateFromInstant("2026-11-14T22:29:59.000Z")).toBe("2026-11-15");
     expect(fuelBusinessDateFromInstant("2026-11-14T22:30:00.000Z")).toBe("2026-11-15");
-    expect(fuelBusinessDateFromInstant("2026-11-14T20:00:00.000Z")).toBe("2026-11-14");
     expect(() => fuelBusinessDateFromInstant("not-an-instant")).toThrow("fuel_timestamp_invalid");
   });
 
