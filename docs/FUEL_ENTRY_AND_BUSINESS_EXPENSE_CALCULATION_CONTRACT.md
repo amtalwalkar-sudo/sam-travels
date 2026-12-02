@@ -239,3 +239,13 @@ The owner decisions recorded in this contract are resolved. No further clarifica
 
 The older PR 1/PR 2 language in this document that describes fuel purchases as direct daily breakeven expenses, challans as an operating/full-cost split, or net-payout/contribution-margin treatment is superseded by this amendment and Breakeven and Driver Target Contract v2.0 Addendum H.
 
+## Single-PR delivery clarification — PR #111
+
+**Owner approval:** 2026-12-02.  
+**Delivery vehicle:** Existing draft PR #111, branch `assurance/application-wide-functional-verification`.
+
+The PR 1 and PR 2 headings in Section 6 describe internal implementation phases, not separate pull requests for this delivery. The owner has approved completing both the Fuel/business-expense source foundation and the Full-Cost Breakeven source integration within PR #111. Do not merge between phases and do not create a follow-up PR.
+
+The approved product rules and scope in this contract remain unchanged. Driver Target remains deferred until after reliable breakeven; the Performance screen remains unchanged; the initial scope remains one vehicle and one driver. The single-PR execution, evidence and acceptance requirements are recorded in [PR #111 Single-PR Assurance and Expense-Foundation Execution Addendum](PR_111_SINGLE_PR_EXPENSE_FOUNDATION_EXECUTION_ADDENDUM.md).
+
+This clarification changes delivery sequencing only. It does not change any expense recognition date, fuel measurement formula, inclusion rule, accounting treatment, source attribution or calculation policy.
