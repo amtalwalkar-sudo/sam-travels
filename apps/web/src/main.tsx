@@ -30,7 +30,7 @@ import {
 import { DISCOVERED_FEATURE_EXTENSIONS } from "./generated-feature-catalog";
 import { createPlatformRepository, getPlatformRecordSource } from "./native-store";
 import { registerBrowserBackupParticipants } from "./register-browser-backup-participants";
-import { createBusinessExpenseFormSubmissionHandler, getFuelLocationCaptureStatusForPurchase, retryFuelLocationCaptureForPurchase } from "./business-expense-form-submission";
+import { createBusinessExpenseFormSubmissionHandler, getFuelLocationCaptureStatusForPurchase, retryFuelLocationCaptureForPurchase, startAutomaticFuelLocationRetries } from "./business-expense-form-submission";
 import { createBusinessExpenseEnrichmentQueue } from "./business-expense-enrichment-runtime";
 import { createBusinessExpenseHistoricalCorrections } from "./business-expense-corrections";
 import { initializePersonIdentityRuntime, getPersonIdentityService } from "./person-identity-runtime";
@@ -73,6 +73,7 @@ async function bootstrap(): Promise<void> {
     calculateFuelIntervals,
     calculateFuelCostRateHistory,
   }, vehicles, undefined, historicalCorrections, operatingConfiguration);
+  startAutomaticFuelLocationRetries(getApplicationBusinessExpensesService(), businessExpenseEnrichmentQueue);
   initializeApplicationDriverAssignmentService(repository, driverRecords, vehicles);
   const handleBusinessExpenseSubmission = createBusinessExpenseFormSubmissionHandler(
     getApplicationBusinessExpensesService(), getApplicationRecordSource(), businessExpenseEnrichmentQueue,
