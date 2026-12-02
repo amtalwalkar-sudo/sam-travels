@@ -66,8 +66,8 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
             service.events(), platformRepository.list<HistoricalTripBackfillV1>(),
           ]);
           if (!live) return;
-          await enrichmentQueue?.enqueue(events);
-          window.dispatchEvent(new Event("timeline-enrichment-queue-updated"));
+          const enqueued = await enrichmentQueue.enqueue(events);
+          if (enqueued > 0) window.dispatchEvent(new Event("timeline-enrichment-queue-updated"));
           const backfills = records.filter(record =>
             record.id.startsWith(HISTORICAL_TRIP_BACKFILL_PREFIX) && !record.deletedAt,
           ).map(record => {
@@ -262,10 +262,9 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
     const visibleEvents = readModel.events.filter(event => visibleEventIds.has(event.eventId));
     const locations = (async () => {
       if (!enrichmentQueue) return {};
-      await enrichmentQueue.enqueue(visibleEvents);
+      const enqueued = await enrichmentQueue.enqueue(visibleEvents);
       if (isNativeTimelineEnrichmentPlatform()) await scheduleNativeTimelineEnrichment().catch(() => undefined);
-      else if (navigator.onLine) await enrichmentQueue.drain(5, signal);
-      window.dispatchEvent(new Event("timeline-enrichment-queue-updated"));
+      else if (enqueued > 0) window.dispatchEvent(new Event("timeline-enrichment-queue-updated"));
       return enrichmentQueue.locations(visibleEvents.map(event => event.eventId));
     })();
     return { model: readModel, locations };
