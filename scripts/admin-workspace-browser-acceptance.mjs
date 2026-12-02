@@ -1,5 +1,6 @@
 import { chromium } from "playwright";
 import { spawn } from "node:child_process";
+import { assertVisibleControlsAccessible } from "./assert-visible-controls.mjs";
 
 const baseUrl = "http://127.0.0.1:4173";
 const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", "4173", "--strictPort"], {
@@ -34,6 +35,7 @@ try {
     if (await trigger.getAttribute("aria-expanded") !== "true") throw new Error(section.label + "_section_did_not_expand");
     const panel = page.locator("#admin-section-panel-" + section.id);
     await panel.waitFor({ state: "visible" });
+    await assertVisibleControlsAccessible(page, "Admin " + section.label);
     await panel.getByText(section.marker, { exact: false }).waitFor({ state: "visible", timeout: 10000 });
     if (section.extraMarker) await panel.getByText(section.extraMarker, { exact: false }).waitFor({ state: "visible", timeout: 10000 });
     const expandedCount = await page.locator('[aria-expanded="true"]').count();
