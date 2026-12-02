@@ -28,7 +28,7 @@ export function startAutomaticBusinessExpenseLocationEnrichment(
   };
   const scheduleNextRetry = async () => {
     clearRetry();
-    if (stopped || document.visibilityState === "hidden") return;
+    if (stopped || document.visibilityState === "hidden" || !navigator.onLine) return;
     const nextWakeAt = await queue.nextWakeAt();
     if (stopped || nextWakeAt === undefined) return;
     retryTimer = window.setTimeout(() => {
@@ -51,13 +51,15 @@ export function startAutomaticBusinessExpenseLocationEnrichment(
     }
   };
   const wake = () => {
-    if (document.visibilityState === "hidden" || !navigator.onLine) { clearRetry(); return; }
+    if (stopped) return;
     if (isNativeTimelineEnrichmentPlatform()) {
       void scheduleNativeTimelineEnrichment().catch(() => undefined);
       return;
     }
+    if (document.visibilityState === "hidden" || !navigator.onLine) { clearRetry(); return; }
     void drain();
   };
+  const onOffline = () => clearRetry();
   const nativeListener = listenForNativeTimelineEnrichment(() => {
     window.dispatchEvent(new Event("timeline-enrichment-updated"));
   });
@@ -66,6 +68,7 @@ export function startAutomaticBusinessExpenseLocationEnrichment(
     else clearRetry();
   };
   window.addEventListener("online", wake);
+  window.addEventListener("offline", onOffline);
   window.addEventListener("focus", wake);
   window.addEventListener("pageshow", wake);
   document.addEventListener("visibilitychange", onVisibilityChange);
@@ -75,6 +78,7 @@ export function startAutomaticBusinessExpenseLocationEnrichment(
     stopped = true; clearRetry();
     void nativeListener.then(handle => handle?.remove());
     window.removeEventListener("online", wake);
+    window.removeEventListener("offline", onOffline);
     window.removeEventListener("focus", wake);
     window.removeEventListener("pageshow", wake);
     document.removeEventListener("visibilitychange", onVisibilityChange);
