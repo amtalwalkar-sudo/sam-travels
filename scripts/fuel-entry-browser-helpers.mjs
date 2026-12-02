@@ -41,7 +41,8 @@ export async function installFuelGeolocationStub(page) {
         getCurrentPosition(success) {
           const calls = Number(localStorage.getItem("__fuel_geo_calls") || "0") + 1;
           localStorage.setItem("__fuel_geo_calls", String(calls));
-          if (window.__fuel_allow_work_gps) success({
+          // Fuel uses one-shot getCurrentPosition; return a deterministic fresh fix.
+          success({
             coords: { latitude: 19.076, longitude: 72.8777, accuracy: 8 }, timestamp: Date.now(),
           });
         },
