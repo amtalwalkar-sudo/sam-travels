@@ -3,7 +3,6 @@ import type { RecordRepository } from "../../../core/src/repositories";
 import type { RecordEnvelope } from "../../../core/src/types";
 import type { DriverEvent } from "../../../domain/src/driver-workflow";
 import type { ReverseGeocoderAdapter, TimelineLocationEnrichment, TimelineLocationMap } from "./timeline-reverse-geocoding";
-
 export const TIMELINE_ENRICHMENT_RECORD_PREFIX = "timeline-enrichment:";
 export const FUEL_LOCATION_CAPTURE_POLICY_V1 = Object.freeze({
   version: "fuel-submit-fix-v1" as const,
@@ -13,7 +12,6 @@ export const FUEL_LOCATION_CAPTURE_POLICY_V1 = Object.freeze({
 const MAX_BATCH_SIZE = 5;
 const SUCCESS_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const NEGATIVE_CACHE_TTL_MS = 60 * 60 * 1000;
-
 export type TimelineEnrichmentRecord = Readonly<{
   eventId: string;
   latitude?: number;
@@ -37,16 +35,13 @@ export type TimelineEnrichmentRecord = Readonly<{
   nextAttemptAt?: string;
   lastFailure?: string;
 }>;
-
 const eligibleEvents = new Set([
   "shift_start", "shift_end", "trip_create", "start_ride", "end_ride",
   "cancel_ride", "trip_start", "trip_end", "ride_cancel", "trip_completed",
 ]);
-
 function recordId(eventId: string) {
   return TIMELINE_ENRICHMENT_RECORD_PREFIX + eventId;
 }
-
 /**
  * Durable, separately-owned derived data. Source DriverEvent rows are only read;
  * every status/result is stored in a platform RecordRepository record of its own.
