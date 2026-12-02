@@ -228,6 +228,65 @@ describe("durable Timeline enrichment queue", () => {
     await expect(queue.recoverInterruptedFuelLocationCaptures()).resolves.toBe(0);
   });
 
+  it("retries a failed Fuel GPS capture under the same evidence identity without duplicating the purchase", async () => {
+    const records = new DexieRecordRepository();
+    const purchaseId = "feature:business-expenses:fuel:123e4567-e89b-42d3-a456-426614174054";
+    const eventId = "fuel:" + purchaseId;
+    await records.put({
+      id: purchaseId, schemaVersion: 1,
+      createdAt: "2026-11-14T20:00:00.000Z", updatedAt: "2026-11-14T20:00:00.000Z",
+      source: "web", revision: 1,
+      data: {
+        schemaVersion: 1, kind: "fuel_purchase", id: purchaseId, revision: 1,
+        businessDate: "2026-11-15", occurredAt: "2026-11-14T20:00:00.000Z",
+        vehicleId: "vehicle-1", odometerKm: 12345, pricePaisePerKg: 8250,
+        amountPaise: 82500, partialRefill: false,
+      },
+    });
+    const reverse = vi.fn(async () => "must not run");
+    const queue = new TimelineEnrichmentQueue(records, { run: operation => operation() }, { provider: "geoapify", reverse });
+    await queue.recordFuelLocationCapture({
+      eventId, captureTiming: "submission_event",
+      outcome: { status: "permission_denied", reason: "permission_denied" },
+    });
+    expect(await queue.fuelLocationCaptureStatus(eventId)).toBe("permission_denied");
+    await expect(queue.prepareFuelLocationCaptureRetry(eventId)).resolves.toBe(true);
+    expect(await records.get("timeline-enrichment:" + eventId)).toMatchObject({
+      revision: 2,
+      data: {
+        status: "capture_pending", captureStatus: "pending", captureRetryCount: 1,
+        previousCaptureStatus: "permission_denied", previousCaptureReason: "permission_denied",
+      },
+    });
+    await expect(queue.prepareFuelLocationCaptureRetry(eventId)).resolves.toBe(false);
+    await queue.recordFuelLocationCapture({
+      eventId, captureTiming: "late",
+      outcome: {
+        status: "captured", latitude: 19.076, longitude: 72.8777,
+        accuracyMeters: 8, fixAt: "2026-11-14T20:00:20.000Z", gpsProvider: "device",
+      },
+    });
+    const evidence = await records.get("timeline-enrichment:" + eventId);
+    expect(evidence).toMatchObject({
+      revision: 3,
+      data: {
+        status: "pending", captureStatus: "captured", captureRetryCount: 1,
+        previousCaptureStatus: "permission_denied",
+        latitude: 19.076, longitude: 72.8777, fixAt: "2026-11-14T20:00:20.000Z",
+      },
+    });
+    await queue.recordFuelLocationCapture({
+      eventId, captureTiming: "late",
+      outcome: { status: "timeout", reason: "late_duplicate_callback" },
+    });
+    expect(await records.get("timeline-enrichment:" + eventId)).toEqual(evidence);
+    expect(await records.get(purchaseId)).toMatchObject({
+      revision: 1,
+      data: { kind: "fuel_purchase", amountPaise: 82500, odometerKm: 12345 },
+    });
+    expect(reverse).not.toHaveBeenCalled();
+  });
+
   it("records denied or timed-out Fuel GPS capture without creating geocoder work", async () => {
     const records = new DexieRecordRepository();
     const reverse = vi.fn(async () => "must not run");
