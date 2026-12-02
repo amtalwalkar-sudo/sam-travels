@@ -8,7 +8,7 @@ export type TimelineEnrichmentRecord = Readonly<{
   captureStatus?: "pending" | "captured" | "permission_denied" | "timeout" | "unavailable";
   captureTiming?: "submission_event" | "late";
   captureReason?: string;
-  capturePolicyVersion?: typeof FUEL_LOCATION_CAPTURE_POLICY_V1.version;
+  capturePolicyVersion?: "fuel-submit-fix-v1";
   captureRetryCount?: number;
   previousCaptureStatus?: "permission_denied" | "timeout" | "unavailable";
   previousCaptureReason?: string;
