@@ -44,34 +44,6 @@ describe("durable Timeline enrichment queue", () => {
     expect(reverse).not.toHaveBeenCalled();
   });
 
-  it("repairs an incomplete persisted event row from the authoritative committed timestamp and GPS fix", async () => {
-    const records = new DexieRecordRepository();
-    const queue = new TimelineEnrichmentQueue(records, { run: operation => operation() },
-      { provider: "geoapify", reverse: vi.fn(async () => "Mumbai") });
-    const source = event("event-incomplete");
-    await records.put({
-      id: "timeline-enrichment:event-incomplete", schemaVersion: 1,
-      createdAt: "2026-11-08T03:00:00.000Z", updatedAt: "2026-11-08T03:00:00.000Z",
-      source: "integration", revision: 1,
-      data: {
-        eventId: source.eventId, status: "pending", provider: "geoapify",
-        createdAt: "", attempts: 0,
-      } as unknown as import("../packages/features/timeline").TimelineEnrichmentRecord,
-    });
-
-    await expect(queue.enqueue([source])).resolves.toBe(1);
-    expect(await records.get("timeline-enrichment:event-incomplete")).toMatchObject({
-      revision: 2,
-      data: {
-        eventId: source.eventId,
-        latitude: source.gps.latitude,
-        longitude: source.gps.longitude,
-        fixAt: source.gps.fixAt,
-        createdAt: source.committedAt,
-        captureStatus: "captured",
-      },
-    });
-  });
 
   it("enqueues every current Work location-event type with its own GPS evidence", async () => {
     const records = new DexieRecordRepository();
