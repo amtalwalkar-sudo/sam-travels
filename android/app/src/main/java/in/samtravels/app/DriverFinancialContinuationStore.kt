@@ -93,11 +93,14 @@ internal object DriverFinancialContinuationStore {
                 source.optString("kind")==sourceKind&&sourceEventId==data.optString("sourceEventId")) {
                 "trip_financial_continuation_source_invalid"
             }
+            require(data.optString("status") in setOf("pending","attempting","completed")) { "trip_financial_continuation_invalid" }
+            if(data.optString("status")=="pending") require(!data.has("attemptEventId")&&!data.has("attemptTransitionAt")) { "trip_financial_continuation_pending_invalid" }
             val attemptId = data.optString("attemptEventId")
             if (data.optString("status") == "attempting" && attemptId.isNotBlank()) {
                 val event = DriverWorkflowStore.listEvents(db).firstOrNull { it.optString("eventId") == attemptId }
                 if (event != null) {
-                    require(event.optJSONObject("command")?.optString("eventType") == "trip_create") {
+                    require(event.optJSONObject("command")?.optString("eventType") == "trip_create" &&
+                        event.optJSONObject("command")?.optInt("workflowVersion",1) == 2) {
                         "trip_financial_continuation_event_conflict"
                     }
                     markCompleted(db, continuationId, attemptId, Instant.now().toString())
