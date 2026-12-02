@@ -104,6 +104,72 @@ class TimelineEnrichmentStoreTest {
         }
     }
 
+    @Test fun futureCommittedEventUsesPersistenceTimeForEnvelopeCreation() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val database = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java)
+            .allowMainThreadQueries().build()
+        try {
+            val sourceAt = "2026-12-03T05:00:00+05:30"
+            val event = JSONObject()
+                .put("eventId", "future-room-event")
+                .put("command", JSONObject().put("eventType", "shift_start"))
+                .put("gps", JSONObject().put("latitude", 19.076).put("longitude", 72.8777)
+                    .put("horizontalAccuracyM", 8.0).put("fixAt", sourceAt).put("provider", "gps"))
+                .put("committedAt", sourceAt)
+            database.logBookEvents().put(LogBookEventRecord("future-room-event", event.toString(), 1, sourceAt))
+
+            val store = TimelineEnrichmentStore(database)
+            assertEquals(1, store.enqueueDriverEventLocations())
+            val row = store.getRecord("timeline-enrichment:future-room-event")!!
+            val envelope = JSONObject(row.json)
+            val data = envelope.getJSONObject("data")
+            assertEquals(sourceAt, data.getString("createdAt"))
+            assertTrue(Instant.parse(envelope.getString("updatedAt")) >= Instant.parse(envelope.getString("createdAt")))
+            assertTrue(Instant.parse(envelope.getString("createdAt")) < Instant.parse(sourceAt))
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test fun incompleteRoomEvidenceIsReconciledWithoutRegressingEnvelopeTimestamps() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val database = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java)
+            .allowMainThreadQueries().build()
+        try {
+            val sourceAt = "2026-12-03T05:00:00+05:30"
+            val id = "timeline-enrichment:future-room-recovery"
+            database.records().put(envelope(id, JSONObject()
+                .put("eventId", "future-room-recovery").put("status", "pending")
+                .put("provider", "geoapify").put("createdAt", "").put("attempts", 0)))
+            val event = JSONObject()
+                .put("eventId", "future-room-recovery")
+                .put("command", JSONObject().put("eventType", "shift_end"))
+                .put("gps", JSONObject().put("latitude", 19.076).put("longitude", 72.8777)
+                    .put("horizontalAccuracyM", 8.0).put("fixAt", sourceAt).put("provider", "gps"))
+                .put("committedAt", sourceAt)
+            database.logBookEvents().put(LogBookEventRecord("future-room-recovery", event.toString(), 1, sourceAt))
+
+            val store = TimelineEnrichmentStore(database)
+            assertEquals(1, store.enqueueDriverEventLocations())
+            val row = store.getRecord(id)!!
+            val envelope = JSONObject(row.json)
+            val data = envelope.getJSONObject("data")
+            assertEquals(2, envelope.getInt("revision"))
+            assertEquals(sourceAt, data.getString("createdAt"))
+            assertEquals(19.076, data.getDouble("latitude"), 0.000001)
+            assertEquals(8.0, data.getDouble("accuracyMeters"), 0.000001)
+            assertEquals(sourceAt, data.getString("fixAt"))
+            assertEquals("gps", data.getString("gpsProvider"))
+            assertEquals("captured", data.getString("captureStatus"))
+            assertTrue(Instant.parse(envelope.getString("updatedAt")) >= Instant.parse(envelope.getString("createdAt")))
+            assertEquals(sourceAt, monotonicTimelineEnvelopeUpdatedAt(
+                JSONObject().put("createdAt", sourceAt), timestamp,
+            ))
+        } finally {
+            database.close()
+        }
+    }
+
     @Test fun retiredNetworkDisabledRowsAreReopenedAsOrdinaryPendingWork() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val database = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java)
