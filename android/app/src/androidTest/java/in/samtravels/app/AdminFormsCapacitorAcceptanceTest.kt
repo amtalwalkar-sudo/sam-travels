@@ -223,7 +223,7 @@ class AdminFormsCapacitorAcceptanceTest {
                     },
                 )
             } catch (failure: Throwable) {
-                android.util.Log.e("Stage3Acceptance", "Rendered Admin-to-Performance/backup proof failed: ${failure.javaClass.name}: ${failure.message}", failure)
+                android.util.Log.e("Stage3", failure.toString(), failure)
                 throw failure
             }
             db = Room.databaseBuilder(app, LocalDatabase::class.java, "sam-travels.db")
