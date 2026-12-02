@@ -47,7 +47,7 @@ async function readBrowserRecords(page) {
 try {
   await waitForServer();
   browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
-  const context = await browser.newContext();
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
   const page = await context.newPage();
   page.on("pageerror", error => console.error("BROWSER PAGE ERROR", error.stack ?? error.message));
   await page.addInitScript(() => {
@@ -180,6 +180,37 @@ try {
   await insertedTrip.getByText("TOLL · DRIVER", { exact: true }).waitFor({ state: "visible" });
   await insertedTrip.getByText("PARKING · CUSTOMER", { exact: true }).waitFor({ state: "visible" });
   await exerciseWorkTripEntryPaths(page, { adminName: "Workflow Browser Admin" });
+
+  await page.addStyleTag({ content: ":root { --app-safe-area-inset-bottom: 24px !important; }" });
+  const workLayout = await page.evaluate(async () => {
+    const scroller = document.querySelector(".screen-scroll");
+    const action = document.querySelector(".work-driver-card .swipe-action-bar");
+    const navigation = document.querySelector(".bottom-navigation");
+    const history = document.querySelector(".trip-history");
+    if (!(scroller instanceof HTMLElement) || !(action instanceof HTMLElement) ||
+        !(navigation instanceof HTMLElement) || !(history instanceof HTMLElement)) {
+      throw new Error("work_safe_area_acceptance_elements_missing");
+    }
+    scroller.scrollTop = scroller.scrollHeight;
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const rect = (element) => {
+      const value = element.getBoundingClientRect();
+      return { top: value.top, bottom: value.bottom, height: value.height };
+    };
+    return {
+      action: rect(action), navigation: rect(navigation), history: rect(history),
+      viewportHeight: window.innerHeight, scrollTop: scroller.scrollTop,
+      scrollHeight: scroller.scrollHeight, clientHeight: scroller.clientHeight,
+    };
+  });
+  assert.ok(workLayout.action.bottom <= workLayout.navigation.top + 1,
+    "the fixed Work swipe bar must sit above bottom navigation with the configured safe-area inset");
+  assert.ok(workLayout.navigation.bottom <= workLayout.viewportHeight + 1,
+    "bottom navigation must remain within the viewport including the safe-area inset");
+  assert.ok(workLayout.history.bottom <= workLayout.action.top + 1,
+    "scrolling to the end of Work history must not leave content obscured behind the fixed swipe bar");
+  assert.ok(workLayout.scrollTop > 0 && workLayout.scrollHeight > workLayout.clientHeight,
+    "Work content must remain independently scrollable beneath the fixed controls");
 
   const persistedState = await page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");
