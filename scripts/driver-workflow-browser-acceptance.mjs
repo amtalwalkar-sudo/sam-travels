@@ -235,6 +235,7 @@ try {
   await dayWithActivity.click();
   await page.getByRole("button", { name: /Ride completed/ }).first().click();
   await page.getByRole("dialog").waitFor({ state: "visible" });
+  await assertVisibleControlsAccessible(page, "Timeline event details");
   await page.getByText("GPS evidence is attached to this event", { exact: true }).waitFor({ state: "visible" });
   await page.getByRole("button", { name: "Close event details", exact: true }).click();
   await page.getByRole("button", { name: "Previous day", exact: true }).click();
