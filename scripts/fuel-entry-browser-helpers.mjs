@@ -38,9 +38,18 @@ export async function installFuelGeolocationStub(page) {
     Object.defineProperty(navigator, "geolocation", {
       configurable: true,
       value: {
-        getCurrentPosition(success) {
+        getCurrentPosition(success, failure) {
           const calls = Number(localStorage.getItem("__fuel_geo_calls") || "0") + 1;
           localStorage.setItem("__fuel_geo_calls", String(calls));
+          const mode = window.__fuel_geo_mode || "success";
+          if (mode === "permission_denied") {
+            failure?.({ code: 1, message: "permission denied", PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 });
+            return;
+          }
+          if (mode === "timeout") {
+            failure?.({ code: 3, message: "location timeout", PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 });
+            return;
+          }
           // Fuel uses one-shot getCurrentPosition; return a deterministic fresh fix.
           success({
             coords: { latitude: 19.076, longitude: 72.8777, accuracy: 8 }, timestamp: Date.now(),
