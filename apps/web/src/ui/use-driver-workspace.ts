@@ -25,6 +25,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
   const [now, setNow] = useState(Date.now());
   const repo = platformRepository;
   const [ready, setReady] = useState(false);
+  const [error] = useState("");
   const [driver, setDriver] = useState<DriverStateProjection | null>(null);
   const [workflow, setWorkflow] = useState<DriverWorkflowService | null>(null);
   const [pending, setPending] = useState<{ command: DriverTransitionCommand; status: string; reason?: string }[]>([]);
@@ -272,7 +273,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
 
 
   return {
-    repo, ready, driver, tripHistory, pending, pendingBlocksWorkflow, pendingBoundary, boundaryAt, driverBusy, driverMessage,
+    repo, error, ready, driver, tripHistory, pending, pendingBlocksWorkflow, pendingBoundary, boundaryAt, driverBusy, driverMessage,
     ...cancellationFees,
     ...completedTripFinancials,
     shiftOn, tripOn, localClock, elapsed,
