@@ -89,6 +89,7 @@ describe("PWA Timeline enrichment scheduling contract", () => {
       "../apps/web/src/admin-identity-presentation-adapter.ts",
       "../apps/web/src/person-identity-adapters.ts",
       "../apps/web/src/register-browser-backup-participants.ts",
+      "../apps/web/src/platform/device-readiness.ts",
     ];
     const sources = runtimePaths.map(path => readFileSync(new URL(path, import.meta.url), "utf8"));
     for (const source of sources) {
