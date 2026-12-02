@@ -340,7 +340,6 @@ await identityPanel.getByRole("button", { name: "Activate role", exact: true }).
   if ((await dailyDistance.innerText()).includes("49 km")) {
     throw new Error("personal_kilometres_were_included_in_business_distance");
   }
-  console.log("Daily, weekly and monthly confirmed business distance, active-day averages and personal-km exclusion rendered.");
 
   await page.getByRole("tab", { name: "Pre-business recovery", exact: true }).click();
   const recovery = page.locator(".performance-recovery");
@@ -354,7 +353,6 @@ await identityPanel.getByRole("button", { name: "Activate role", exact: true }).
   if (recoveryDates.some(date => date > today)) {
     throw new Error("recovery_table_includes_future_dates_outside_selected_period");
   }
-  console.log("Pre-business recovery shows its source note, selected-period allocations, and exact 18-month end date.");
 
   await page.getByRole("tab", { name: "Monthly roll-up", exact: true }).click();
   await page.getByText("Monthly target", { exact: true }).waitFor();
