@@ -1,4 +1,5 @@
 import "fake-indexeddb/auto";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TimelineEnrichmentQueue } from "../packages/features/timeline";
 import { browserDatabase } from "../packages/storage-browser/src/database";
@@ -52,6 +53,12 @@ describe("durable Timeline enrichment queue", () => {
       "shift_start", "shift_end", "trip_create", "start_ride", "end_ride", "cancel_ride",
       "trip_start", "trip_end", "ride_cancel", "trip_completed",
     ];
+    const nativeSource = readFileSync(new URL(
+      "../android/app/src/main/java/in/samtravels/app/TimelineEnrichmentStore.kt", import.meta.url,
+    ), "utf8");
+    const nativeEligible = nativeSource.match(/val eligible = setOf\\(([\\s\\S]*?)\\)/)?.[1] ?? "";
+    const nativeTypes = [...nativeEligible.matchAll(/"([^"]+)"/g)].map(match => match[1]).sort();
+    expect(nativeTypes).toEqual([...eventTypes].sort());
     const events = eventTypes.map(type => event("location-source-" + type, type));
     await expect(queue.enqueue(events)).resolves.toBe(eventTypes.length);
     for (const type of eventTypes) {
