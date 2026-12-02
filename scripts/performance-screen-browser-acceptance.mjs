@@ -1,4 +1,5 @@
 import { chromium } from "playwright";
+import { assertVisibleControlsAccessible } from "./assert-visible-controls.mjs";
 import { spawn } from "node:child_process";
 import { indiaDateOffsetDays, proratedTargetPaise, moneyFromPaise, monthTargetPaise, previousMonthDate } from "./performance-acceptance-helpers.mjs";
 import { assertBrowserStage3GoldenJourney } from "./stage3-browser-golden-journey.mjs";
@@ -264,6 +265,7 @@ await identityPanel.getByRole("button", { name: "Activate role", exact: true }).
   await page.getByRole("navigation", { name: "Primary navigation" })
     .getByRole("button", { name: "Performance", exact: true }).click();
   await page.getByRole("heading", { name: "Performance overview", exact: true }).waitFor();
+  await assertVisibleControlsAccessible(page, "Performance dashboard");
 
   const period = page.locator(".performance-period-form");
   await period.getByLabel("Period from").fill(businessStartDate);
