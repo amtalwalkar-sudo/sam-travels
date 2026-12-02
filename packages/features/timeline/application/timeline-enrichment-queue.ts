@@ -101,7 +101,6 @@ export class TimelineEnrichmentQueue {
     }
   }
 
-
   /**
    * Persist the capture intent immediately after the Fuel purchase commits.
    * This placeholder survives WebView/process recreation while the asynchronous
