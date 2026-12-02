@@ -39,7 +39,10 @@ internal class TimelineEnrichmentStore(private val database: LocalDatabase) {
                 val prior = envelope.optJSONObject("data") ?: JSONObject()
                 val sameCoordinates = prior.optDouble("latitude", Double.NaN) == latitude &&
                     prior.optDouble("longitude", Double.NaN) == longitude
-                val sourceIsCurrent = prior.optString("eventId") == eventId && sameCoordinates &&
+                val envelopeIsCurrent = runCatching {
+                    !Instant.parse(envelope.getString("updatedAt")).isBefore(Instant.parse(envelope.getString("createdAt")))
+                }.getOrDefault(false)
+                val sourceIsCurrent = envelopeIsCurrent && prior.optString("eventId") == eventId && sameCoordinates &&
                     prior.optDouble("accuracyMeters", Double.NaN) == accuracy &&
                     prior.optString("fixAt") == fixAt && prior.optString("gpsProvider") == gpsProvider &&
                     prior.optString("captureStatus") == "captured" && prior.optString("createdAt") == createdAt &&
