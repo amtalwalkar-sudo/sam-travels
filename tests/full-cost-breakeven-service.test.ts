@@ -22,8 +22,12 @@ describe("FullCostBreakevenService source integration", () => {
           data: { sourceKind: "platform_fee", businessDate: "2026-11-01", amountPaise: 100,
             effect: "charge", alreadyNettedFromIncome: false },
         }, {
-          id: "unpaid-challan-1", revision: 1,
+          id: "paid-challan-1", revision: 1,
           data: { sourceKind: "traffic_challan", businessDate: "2026-11-01", amountPaise: 9000,
+            effect: "charge", paymentStatus: "paid" },
+        }, {
+          id: "unpaid-challan-1", revision: 1,
+          data: { sourceKind: "traffic_challan", businessDate: "2026-11-01", amountPaise: 7000,
             effect: "charge", paymentStatus: "unpaid" },
         }, {
           id: "manual-trip-toll-duplicate", revision: 1,
@@ -43,9 +47,9 @@ describe("FullCostBreakevenService source integration", () => {
             tripFinancialComponent: "toll" },
         }],
         listDailyExpenseOutputs: async () => [{ businessDate: "2026-11-01", platformFeesPaise: 100,
-          trafficChallansPaise: 0, miscellaneousPaise: 3050, sourceIds: [
-            "platform-fee-1", "manual-trip-toll-duplicate", "legacy-parking-unclear",
-          ], sourceRevisions: [1, 1, 1] }, {
+          fuelPaise: 25_000, trafficChallansPaise: 9000, miscellaneousPaise: 3050, sourceIds: [
+            "platform-fee-1", "paid-challan-1", "manual-trip-toll-duplicate", "legacy-parking-unclear",
+          ], sourceRevisions: [1, 1, 1, 1] }, {
           businessDate: "2026-11-02", platformFeesPaise: 0,
           trafficChallansPaise: 0, miscellaneousPaise: -50, sourceIds: [
             "manual-trip-toll-reversal",
@@ -96,10 +100,13 @@ describe("FullCostBreakevenService source integration", () => {
     expect(result.averageBusinessKmPerActiveDrivingDay).toBe(100);
     expect(result.daily[0].activeDrivingDay).toBe(true);
     expect(result.provenance.sourceIds).toContain(dailyId);
-    expect(result.totalCostPaise).toBe(17_650);
+    expect(result.totalCostPaise).toBe(26_650);
     expect(result.daily[0].costs).toMatchObject({
-      fuel: 15_000, maintenance: 2_000, "platform-fee": 100, emi: 500, miscellaneous: 50,
+      fuel: 15_000, maintenance: 2_000, "platform-fee": 100,
+      "traffic-challan": 9_000, emi: 500, miscellaneous: 50,
     });
+    expect(result.provenance.sourceIds).toContain("paid-challan-1");
+    expect(result.provenance.sourceIds).not.toContain("unpaid-challan-1");
     expect(result.provenance.sourceIds).toContain("fuel-purchase-1");
     expect(result.provenance.sourceIds).toContain("historical-correction:fuel-amount-correction");
     expect(result.provenance.sourceIds).toContain("maintenance-accrual-1");
