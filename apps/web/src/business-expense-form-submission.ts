@@ -10,7 +10,7 @@ import {
 import { maintenanceBusinessDateFromInstant } from "../../../packages/features/maintenance";
 import { driverRecordId } from "../../../packages/domain/src/driver-record-identity";
 import { FUEL_LOCATION_CAPTURE_POLICY_V1, type TimelineEnrichmentQueue } from "../../../packages/features/timeline";
-import { scheduleNativeTimelineEnrichment } from "./timeline-enrichment-native";
+import { captureNativeFuelLocation, isNativeTimelineEnrichmentPlatform, scheduleNativeTimelineEnrichment } from "./timeline-enrichment-native";
 
 function positiveRupeesToPaise(value: unknown, code: string): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) throw new Error(code);
@@ -114,6 +114,10 @@ export async function retryFuelLocationCaptureForPurchase(
 ): Promise<boolean> {
   const eventId = "fuel:" + purchaseId;
   if (!await locationEnrichment.prepareFuelLocationCaptureRetry(eventId)) return false;
+  if (isNativeTimelineEnrichmentPlatform()) {
+    await captureNativeFuelLocation(eventId);
+    return true;
+  }
   const capture = beginFuelLocationCapture();
   const outcome = await capture.promise;
   await locationEnrichment.recordFuelLocationCapture({ eventId, outcome, captureTiming: "late" });
@@ -206,13 +210,6 @@ export function createBusinessExpenseFormSubmissionHandler(
   if (command.formId === FUEL_ENTRY_FORM_V1.id) {
     if (command.action !== "submit") throw new Error("fuel_entry_requires_submit");
     const occurredAt = command.submittedAt;
-    // Capture GPS at Submit, but never let permission or timeout delay the offline-first save.
-    const locationCapture = locationEnrichment ? beginFuelLocationCapture() : undefined;
-    let sourceCommitted = false;
-    const captureOutcome = locationCapture?.promise.then(outcome => ({
-      outcome,
-      captureTiming: sourceCommitted ? "late" as const : "submission_event" as const,
-    }));
     const created = await service.createFuelPurchase({
       uuid: command.instanceId, source,
       operation: { operationId: command.operationId, payloadFingerprint: command.payloadFingerprint },
@@ -227,24 +224,26 @@ export function createBusinessExpenseFormSubmissionHandler(
         businessDate: maintenanceBusinessDateFromInstant(occurredAt),
       },
     });
-    sourceCommitted = true;
-    if (captureOutcome && locationEnrichment) {
-      // The purchase is already durable. Persist a capture placeholder before
-      // returning to the UI so a WebView/process restart cannot lose an
-      // outstanding geolocation callback.
+    if (locationEnrichment) {
+      // The purchase is committed first. GPS acquisition is then delegated to
+      // native WorkManager or the foreground PWA without delaying the form.
       const eventId = "fuel:" + created.id;
       await locationEnrichment.beginFuelLocationCapture(eventId);
-      void captureOutcome
-        .then(({ outcome, captureTiming }) => locationEnrichment.recordFuelLocationCapture({
-          eventId, outcome, captureTiming,
-        }))
-        .then(() => {
-          if (typeof window !== "undefined") {
-            window.dispatchEvent(new Event("timeline-enrichment-queue-updated"));
-          }
-          return scheduleNativeTimelineEnrichment();
-        })
-        .catch(() => undefined);
+      if (isNativeTimelineEnrichmentPlatform()) {
+        void captureNativeFuelLocation(eventId).catch(async () => {
+          const outcome = await beginFuelLocationCapture().promise;
+          await locationEnrichment.recordFuelLocationCapture({ eventId, outcome, captureTiming: "late" });
+        }).then(() => scheduleNativeTimelineEnrichment()).then(() => {
+          if (typeof window !== "undefined") window.dispatchEvent(new Event("timeline-enrichment-queue-updated"));
+        }).catch(() => undefined);
+      } else {
+        const outcome = beginFuelLocationCapture().promise;
+        void outcome.then(value => locationEnrichment.recordFuelLocationCapture({
+          eventId, outcome: value, captureTiming: "late",
+        })).then(() => {
+          if (typeof window !== "undefined") window.dispatchEvent(new Event("timeline-enrichment-queue-updated"));
+        }).catch(() => undefined);
+      }
     }
     return created;
   }
