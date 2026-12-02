@@ -1,5 +1,6 @@
 import { NetworkGateway, type RecordRepository } from "../../../packages/core/src";
 import { GeoapifyProxyReverseGeocoder, TimelineEnrichmentQueue } from "../../../packages/features/timeline";
+import { isNativeTimelineEnrichmentPlatform, listenForNativeTimelineEnrichment, scheduleNativeTimelineEnrichment } from "./timeline-enrichment-native";
 
 /** Shared durable queue for Fuel Entry locality enrichment, using the platform record store. */
 export function createBusinessExpenseEnrichmentQueue(repository: RecordRepository): TimelineEnrichmentQueue {
@@ -39,8 +40,10 @@ export function startAutomaticBusinessExpenseLocationEnrichment(
     if (stopped || document.visibilityState === "hidden" || !navigator.onLine) return;
     if (running) { rerunRequested = true; return; }
     running = true;
-    try { await queue.drainDueRetries(); }
-    catch { /* Durable queue state owns retry/recovery; never surface this to the driver. */ }
+    try {
+      await queue.drainDueRetries();
+      window.dispatchEvent(new Event("timeline-enrichment-updated"));
+    } catch { /* Durable queue state owns retry/recovery; never surface this to the driver. */ }
     finally {
       running = false;
       if (rerunRequested) { rerunRequested = false; queueMicrotask(() => { void drain(); }); }
@@ -49,8 +52,15 @@ export function startAutomaticBusinessExpenseLocationEnrichment(
   };
   const wake = () => {
     if (document.visibilityState === "hidden" || !navigator.onLine) { clearRetry(); return; }
+    if (isNativeTimelineEnrichmentPlatform()) {
+      void scheduleNativeTimelineEnrichment().catch(() => undefined);
+      return;
+    }
     void drain();
   };
+  const nativeListener = listenForNativeTimelineEnrichment(() => {
+    window.dispatchEvent(new Event("timeline-enrichment-updated"));
+  });
   const onVisibilityChange = () => {
     if (document.visibilityState === "visible") wake();
     else clearRetry();
@@ -63,6 +73,7 @@ export function startAutomaticBusinessExpenseLocationEnrichment(
   wake();
   return () => {
     stopped = true; clearRetry();
+    void nativeListener.then(handle => handle?.remove());
     window.removeEventListener("online", wake);
     window.removeEventListener("focus", wake);
     window.removeEventListener("pageshow", wake);
