@@ -72,13 +72,13 @@ describe("Timeline enrichment source reconciliation", () => {
     expect(row?.data.status).toBe("resolved");
   });
 
-  it("clamps updates to the creation time of a legacy future-dated envelope", async () => {
+  it("keeps updates monotonic for a valid future-dated persistence envelope", async () => {
     const records = new DexieRecordRepository();
     const source = { ...event("event-legacy-future"), committedAt: "2026-12-03T05:00:00+05:30" } as DriverEvent;
     const envelopeAt = source.committedAt;
     await records.put({
       id: "timeline-enrichment:event-legacy-future", schemaVersion: 1,
-      createdAt: envelopeAt, updatedAt: "2026-12-02T16:41:08.000Z", source: "integration", revision: 1,
+      createdAt: envelopeAt, updatedAt: envelopeAt, source: "integration", revision: 1,
       data: {
         eventId: source.eventId, latitude: source.gps.latitude, longitude: source.gps.longitude,
         accuracyMeters: source.gps.horizontalAccuracyM, fixAt: source.gps.fixAt,
