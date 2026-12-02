@@ -68,7 +68,7 @@ class FuelLocationCaptureWorker(context: Context, parameters: WorkerParameters) 
             }
 
             val fix = acquireFreshFix(hasFine)
-            if (fix == null || !isAcceptableFix(fix, System.currentTimeMillis())) {
+            if (fix == null || !FuelLocationCapturePolicy.accepts(fix.latitude, fix.longitude, fix.accuracy.toDouble(), fix.time, System.currentTimeMillis())) {
                 if (runAttemptCount < MAX_RETRIES) return Result.retry()
                 persistFailure(row, "timeout", if (fix == null) "location_timeout" else "fix_outside_policy")
                 notifyChanged()
@@ -83,7 +83,7 @@ class FuelLocationCaptureWorker(context: Context, parameters: WorkerParameters) 
                 .put("gpsProvider", fix.provider ?: "android")
                 .put("captureStatus", "captured")
                 .put("captureTiming", "late")
-                .put("capturePolicyVersion", "fuel-submit-fix-v1")
+                .put("capturePolicyVersion", FuelLocationCapturePolicy.VERSION)
                 .put("status", "pending")
             envelope.put("revision", envelope.optInt("revision") + 1).put("updatedAt", now)
             store.putRecord(StoredRecord(id, envelope.toString(), row.schemaVersion, now))
@@ -129,13 +129,6 @@ class FuelLocationCaptureWorker(context: Context, parameters: WorkerParameters) 
         }
     }
 
-    private fun isAcceptableFix(location: Location, nowMs: Long): Boolean {
-        val age = nowMs - location.time
-        return location.latitude.isFinite() && location.latitude in -90.0..90.0 &&
-            location.longitude.isFinite() && location.longitude in -180.0..180.0 &&
-            location.hasAccuracy() && location.accuracy <= MAX_ACCURACY_METERS &&
-            age in 0..MAX_FIX_AGE_MS
-    }
 
     private fun persistFailure(row: StoredRecord, status: String, reason: String) {
         val envelope = JSONObject(row.json)
@@ -145,7 +138,7 @@ class FuelLocationCaptureWorker(context: Context, parameters: WorkerParameters) 
             .put("captureStatus", status)
             .put("captureReason", reason)
             .put("captureTiming", "late")
-            .put("capturePolicyVersion", "fuel-submit-fix-v1")
+            .put("capturePolicyVersion", FuelLocationCapturePolicy.VERSION)
         envelope.put("revision", envelope.optInt("revision") + 1).put("updatedAt", now)
         store.putRecord(StoredRecord(row.id, envelope.toString(), row.schemaVersion, now))
     }
@@ -167,7 +160,5 @@ class FuelLocationCaptureWorker(context: Context, parameters: WorkerParameters) 
     companion object {
         private const val MAX_RETRIES = 3
         private const val LOCATION_TIMEOUT_MS = 8_000L
-        private const val MAX_ACCURACY_METERS = 50f
-        private const val MAX_FIX_AGE_MS = 30_000L
     }
 }
