@@ -14,6 +14,41 @@ internal class TimelineEnrichmentStore(private val database: LocalDatabase) {
 
     fun putRecord(row: StoredRecord) = database.records().put(row)
 
+    /** Reconcile every committed Room driver event into the shared derived enrichment queue. */
+    fun enqueueDriverEventLocations(): Int {
+        val eligible = setOf("shift_start", "shift_end", "trip_create", "start_ride", "end_ride", "cancel_ride", "trip_start", "trip_end", "ride_cancel", "trip_completed")
+        var inserted = 0
+        for (stored in database.logBookEvents().list()) {
+            val event = runCatching { JSONObject(stored.json) }.getOrNull() ?: continue
+            val eventId = event.optString("eventId").ifBlank { stored.eventId }
+            val command = event.optJSONObject("command") ?: continue
+            if (command.optString("eventType") !in eligible) continue
+            val gps = event.optJSONObject("gps") ?: continue
+            val latitude = gps.optDouble("latitude", Double.NaN)
+            val longitude = gps.optDouble("longitude", Double.NaN)
+            val accuracy = gps.optDouble("horizontalAccuracyM", Double.NaN)
+            val fixAt = gps.optString("fixAt")
+            if (!latitude.isFinite() || latitude !in -90.0..90.0 || !longitude.isFinite() || longitude !in -180.0..180.0 ||
+                !accuracy.isFinite() || accuracy <= 0.0 || fixAt.isBlank()) continue
+            val id = RECORD_PREFIX + eventId
+            if (getRecord(id) != null) continue
+            val createdAt = event.optString("committedAt").ifBlank { stored.updatedAt }
+            val data = JSONObject()
+                .put("eventId", eventId).put("latitude", latitude).put("longitude", longitude)
+                .put("accuracyMeters", accuracy).put("fixAt", fixAt)
+                .put("gpsProvider", gps.optString("provider", "android"))
+                .put("captureStatus", "captured").put("status", "pending")
+                .put("provider", "geoapify").put("createdAt", createdAt).put("attempts", 0)
+            val envelope = JSONObject()
+                .put("id", id).put("schemaVersion", 1).put("createdAt", createdAt)
+                .put("updatedAt", createdAt).put("source", "integration")
+                .put("revision", 1).put("data", data)
+            putRecord(StoredRecord(id, envelope.toString(), 1, createdAt))
+            inserted += 1
+        }
+        return inserted
+    }
+
     fun findCachedCoordinate(latitude: Double, longitude: Double, nowMs: Long): JSONObject? {
         val key = coordinateKey(latitude, longitude)
         return listRecords().asSequence()
