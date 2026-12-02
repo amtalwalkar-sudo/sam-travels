@@ -334,7 +334,7 @@ if (!presentationMountTest.includes("renderToStaticMarkup") ||
     !presentationA11yTest.includes("safe-area-inset-bottom")) {
   failures.push("Presentation architecture requires runtime screen-mount/replacement and accessibility/responsive regression tests");
 }
-if (!workspaceHook.includes("useDriverWorkspace(runtime: RuntimeRegistry, platformRepository: RecordRepository & PolicyRepository & AtomicRecordRepository)") ||
+if (!workspaceHook.includes("useDriverWorkspace(runtime: RuntimeRegistry, platformRepository: RecordRepository & AtomicRecordRepository)") ||
     workspaceHook.includes("createPlatformRepository") || workspaceHook.includes("getApplicationRuntimeRegistry")) {
   failures.push("apps/web/src/ui/use-driver-workspace.ts: workspace must reuse injected runtime and platform repository; no second global lookup or repository construction");
 }
