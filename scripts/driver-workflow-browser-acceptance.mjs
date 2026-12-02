@@ -252,6 +252,30 @@ try {
     "each persisted Work event must retain its own independently acquired coordinates");
   assert.equal(await page.evaluate(() => Number(localStorage.getItem("__workflow_geo_calls") || "0")), 7,
     "each Work transition must acquire fresh event-scoped GPS evidence");
+  await page.waitForFunction(async eventIds => {
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const rows = await new Promise((resolve, reject) => {
+      const read = db.transaction("records", "readonly").objectStore("records").getAll();
+      read.onsuccess = () => resolve(read.result);
+      read.onerror = () => reject(read.error);
+    });
+    db.close();
+    return eventIds.every(id => rows.some(row => row.id === "timeline-enrichment:" + id));
+  }, committedEvents.map(event => event.eventId), { timeout: 15000 });
+  const enrichmentRows = await readBrowserRecords(page);
+  for (const source of committedEvents) {
+    const row = enrichmentRows.find(item => item.id === "timeline-enrichment:" + source.eventId);
+    assert.ok(row, "every committed Work location source must enter Timeline enrichment: " + source.command.eventType);
+    assert.deepEqual(
+      [row.data.eventId, row.data.latitude, row.data.longitude, row.data.fixAt, row.data.createdAt],
+      [source.eventId, source.gps.latitude, source.gps.longitude, source.gps.fixAt, source.committedAt],
+      "Timeline enrichment must retain the exact source event and GPS evidence: " + source.command.eventType,
+    );
+  }
 
   await page.getByRole("button", { name: "Timeline", exact: true }).click();
   const timeline = page.getByRole("region", { name: "Timeline history" });
