@@ -44,14 +44,11 @@ class DriverOverlayService:Service(){
  private var swipeDispatchInFlight=false
 
  private var activeLocationListener:LocationListener?=null; private var activeLocationTimeout:Runnable?=null
- @Volatile private var serviceDestroyed=false
- private var gpsWakeLock:PowerManager.WakeLock?=null; private var databaseObserver:androidx.room.InvalidationTracker.Observer?=null
+ @Volatile private var serviceDestroyed=false; private var gpsWakeLock:PowerManager.WakeLock?=null; private var databaseObserver:androidx.room.InvalidationTracker.Observer?=null
  @Volatile private var startupRecoveryReady=false; @Volatile private var startupRecoveryFailed=false
  @Volatile private var pendingIntentRecoveryChecked=false
 
- @Volatile private var startupPendingRecoverySettled=false
- @Volatile private var financialContinuationRecoveryInFlight=false; private val notificationChannelId="sam_travels_driver_controls"
- private val notificationId=7301
+ @Volatile private var startupPendingRecoverySettled=false; @Volatile private var financialContinuationRecoveryInFlight=false; private val notificationChannelId="sam_travels_driver_controls"; private val notificationId=7301
  private fun enterForeground(){
   if(Build.VERSION.SDK_INT>=26){
    val manager=getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -86,8 +83,7 @@ class DriverOverlayService:Service(){
      main.removeCallbacks(roomRefreshPulse)
      main.postDelayed(roomRefreshPulse,1_000L)
     }
-    val active=DriverWorkflowStore.snapshot(db).optString("state")!="idle"
-    main.post{if(active){presentation.showPanel();recoverPendingAfterServiceStart();recoverPendingFinancialContinuation()}else stopSelf()}
+    val active=DriverWorkflowStore.snapshot(db).optString("state")!="idle"; main.post{if(active){presentation.showPanel();recoverPendingAfterServiceStart();recoverPendingFinancialContinuation()}else stopSelf()}
    }catch(error:Exception){
     android.util.Log.e("DriverOverlayService","Repository startup failed",error)
     startupRecoveryReady=false
