@@ -104,7 +104,13 @@ describe("shared semantic backup fixture inventory", () => {
           eventId: "event-shift-start-001", status: "pending", captureStatus: "captured",
         });
       } else {
+        if (record.id.startsWith("timeline-enrichment:")) {
+        expect(record.data).toMatchObject({
+          eventId: "event-shift-start-001", status: "pending", captureStatus: "captured",
+        });
+      } else {
         expect(record.data.schemaVersion).toBe(1);
+      }
       }
     }
 
