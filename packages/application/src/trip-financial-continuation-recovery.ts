@@ -11,8 +11,8 @@ import { createDriverCommandV2, type DriverWorkflowService } from "./driver-work
 
 /**
  * Reconciles submitted financial obligations with the next genuine Work trip.
- * The durable continuation is written before dispatch; the Work repository
- * acknowledges it in the same transaction that commits trip_create.
+ * The Work repository commits the continuation attempt and intent together,
+ * then acknowledges both the event and continuation in the completion transaction.
  */
 export class TripFinancialContinuationRecoveryV1 {
   private running?: Promise<void>;
@@ -30,10 +30,10 @@ export class TripFinancialContinuationRecoveryV1 {
 
   start(): () => void {
     if (!this.unsubscribeStatus) {
-      this.unsubscribeStatus = this.workflow.subscribeStatus(() => { void this.recover(false); });
-      this.unsubscribeSnapshot = this.workflow.subscribe(() => { void this.recover(); });
+      this.unsubscribeStatus = this.workflow.subscribeStatus(() => { void this.recover(false).catch(() => undefined); });
+      this.unsubscribeSnapshot = this.workflow.subscribe(() => { void this.recover().catch(() => undefined); });
     }
-    void this.recover();
+    void this.recover().catch(() => undefined);
     return () => {
       this.unsubscribeStatus?.();
       this.unsubscribeSnapshot?.();
@@ -104,7 +104,7 @@ export class TripFinancialContinuationRecoveryV1 {
           return;
         }
         if (isWithinGpsRecoveryWindow(intent.command.transitionAt)) {
-          await this.workflow.resumePendingBackground();
+          await this.workflow.resumePendingBackground(attemptId);
           return;
         }
         await this.workflow.retryBackground(attemptId);
@@ -121,22 +121,10 @@ export class TripFinancialContinuationRecoveryV1 {
     const at = this.now();
     const eventId = this.createId();
     const command = createDriverCommandV2(snapshot, "trip_create", this.originSurface, eventId, at);
-    const attempting: TripFinancialContinuationV1 = {
-      ...row.data,
-      status: "attempting",
-      attemptEventId: eventId,
-      attemptTransitionAt: at,
-      updatedAt: at,
-      reason: undefined,
-    };
-    assertTripFinancialContinuationV1(attempting);
-    const next: RecordEnvelope<TripFinancialContinuationV1> = {
-      ...row, revision: row.revision + 1, updatedAt: at, data: attempting,
-    };
-    if (!await this.records.compareAndSet(row.id, row.revision, next)) return;
-    // dispatchBackground persists the Work intent before requesting a fresh GPS
-    // fix. It returns pending until the immutable trip_create event is committed.
-    await this.workflow.dispatchBackground(command);
+    if (row.data.status !== "pending") return;
+    // queueIntent reserves the continuation and Work intent in one platform
+    // transaction before dispatchBackground requests fresh GPS evidence.
+    await this.workflow.dispatchBackground(command, row.id);
   }
 
   private async resetAttempt(
