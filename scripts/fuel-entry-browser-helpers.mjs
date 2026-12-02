@@ -37,14 +37,13 @@ export async function installFuelGeolocationStub(page) {
   await page.addInitScript(() => {
     // Keep the permission-state signal deterministic in browser acceptance; the
     // production scheduler still uses the real Permissions API on devices.
-    const nativePermissions = navigator.permissions;
-    Object.defineProperty(navigator, "permissions", {
+    const permissions = navigator.permissions;
+    const nativeQuery = permissions.query.bind(permissions);
+    Object.defineProperty(permissions, "query", {
       configurable: true,
-      value: {
-        query: async descriptor => descriptor?.name === "geolocation"
-          ? { state: window.__fuel_permission_state ?? (await nativePermissions.query(descriptor)).state }
-          : nativePermissions.query(descriptor),
-      },
+      value: async descriptor => descriptor?.name === "geolocation"
+        ? { state: window.__fuel_permission_state ?? (await nativeQuery(descriptor)).state }
+        : nativeQuery(descriptor),
     });
     Object.defineProperty(navigator, "geolocation", {
       configurable: true,
@@ -176,13 +175,15 @@ export async function assertFuelGpsFailureRetry(page, panel, purchaseId, vehicle
     const permission = await navigator.permissions.query({ name: "geolocation" });
     return permission.state === "granted";
   }, { timeout: 5000 });
+  const callsBeforeRetry = await page.evaluate(() => Number(localStorage.getItem("__fuel_geo_calls") || "0"));
   await page.evaluate(() => {
     window.__fuel_permission_state = "granted";
     window.__fuel_geo_mode = "success";
     // Wake the production recovery scheduler exactly as foregrounding does.
     window.dispatchEvent(new Event("focus"));
-    window.dispatchEvent(new Event("online"));
   });
+  await page.waitForFunction(expected => Number(localStorage.getItem("__fuel_geo_calls") || "0") > expected,
+    callsBeforeRetry, { timeout: 10000 });
   await page.waitForFunction(async id => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => {
