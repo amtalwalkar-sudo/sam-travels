@@ -124,14 +124,14 @@ export function BackupPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [callback]);
 
-  async function refreshHistory(current = session) {
+  async function refreshHistory(current = session, announce = true) {
     if (!current) return;
     setBusy(true);
     try {
       const entries = await current.client.listBackups();
       setBackups(entries);
       setSelectedPath(entries[0]?.path ?? "");
-      setMessage(entries.length ? "Backup history refreshed." : "Dropbox is connected; no backup files exist yet.");
+      if (announce) setMessage(entries.length ? "Backup history refreshed." : "Dropbox is connected; no backup files exist yet.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not load Dropbox backup history");
     } finally {
@@ -152,7 +152,7 @@ export function BackupPanel() {
         dropbox: session.client,
       });
       setMessage("Encrypted backup uploaded. This device securely retains its recovery key.");
-      await refreshHistory(session);
+      await refreshHistory(session, false);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Backup upload failed");
     } finally {
@@ -191,7 +191,7 @@ export function BackupPanel() {
     try {
       const deleted = await session.client.applyRetention(limit, selectedPath ? [selectedPath] : []);
       setMessage("Retention applied. " + deleted.length + " older backup(s) removed; the selected backup was protected.");
-      await refreshHistory(session);
+      await refreshHistory(session, false);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not apply backup retention");
     } finally {
