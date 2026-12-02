@@ -1,4 +1,4 @@
-import { assertVisibleControlsAccessible } from "./assert-visible-controls.mjs";
+import { assertVisibleControlsAccessible, exerciseVisibleDisclosureControls } from "./assert-visible-controls.mjs";
 
 export async function exercisePerformanceRangeAndInsightControls(page, period, businessStartDate, today) {
   const presets = page.getByRole("group", { name: "Performance date range presets" });
@@ -33,6 +33,7 @@ export async function exercisePerformanceRangeAndInsightControls(page, period, b
     }
   }
   await assertVisibleControlsAccessible(page, "Performance KPI insight open");
+  await exerciseVisibleDisclosureControls(page, "Performance KPI insight open");
 }
 
 export async function exercisePerformanceDailyTableControls(page) {
@@ -42,6 +43,7 @@ export async function exercisePerformanceDailyTableControls(page) {
     await page.locator(".performance-insight .performance-formula").waitFor();
   }
   await assertVisibleControlsAccessible(page, "Performance daily table drilldown");
+  await exerciseVisibleDisclosureControls(page, "Performance daily table drilldown");
 }
 
 export async function exercisePerformanceRecoveryTableControls(page) {
@@ -51,6 +53,7 @@ export async function exercisePerformanceRecoveryTableControls(page) {
     await page.locator(".performance-insight .performance-formula").waitFor();
   }
   await assertVisibleControlsAccessible(page, "Performance recovery table drilldown");
+  await exerciseVisibleDisclosureControls(page, "Performance recovery table drilldown");
 }
 
 export async function exercisePerformanceMonthlyTableControls(page) {
@@ -60,4 +63,5 @@ export async function exercisePerformanceMonthlyTableControls(page) {
     await page.locator(".performance-insight .performance-formula").waitFor();
   }
   await assertVisibleControlsAccessible(page, "Performance monthly table drilldown");
+  await exerciseVisibleDisclosureControls(page, "Performance monthly table drilldown");
 }
