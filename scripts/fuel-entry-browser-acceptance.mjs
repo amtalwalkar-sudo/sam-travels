@@ -109,6 +109,9 @@ try {
   await panel.getByText(/^Draft · /).waitFor({ state: "visible", timeout: 15000 });
   assert.equal(await page.evaluate(() => Number(localStorage.getItem("__fuel_geo_calls") || "0")), fuelGeoCallsBefore,
     "opening Fuel Entry must not request GPS or trigger a location permission prompt");
+  assert.equal((await readBrowserRecords(page)).filter(row =>
+    row.id.startsWith("timeline-enrichment:fuel:")
+  ).length, 0, "opening Fuel Entry must not create Fuel GPS evidence");
   assert.equal(await panel.getByLabel("Partial refill").isChecked(), false, "full tank is the default");
   await panel.getByLabel("Odometer (km)").fill("12345");
   await panel.getByLabel("Price per kg (₹)").fill("82.50");
