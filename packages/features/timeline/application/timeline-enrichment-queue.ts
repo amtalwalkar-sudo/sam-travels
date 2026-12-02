@@ -182,7 +182,7 @@ export class TimelineEnrichmentQueue {
     return recovered;
   }
 
-  /** Read the last device-capture outcome without touching the purchase record. */
+  // Read capture status from the separate evidence record.
   async fuelLocationCaptureStatus(eventId: string): Promise<"pending" | "captured" | "permission_denied" | "timeout" | "unavailable" | "missing"> {
     if (!eventId.startsWith("fuel:feature:business-expenses:fuel:")) {
       throw new Error("fuel_location_event_identity_invalid");
@@ -191,11 +191,7 @@ export class TimelineEnrichmentQueue {
     return row?.data.captureStatus ?? "missing";
   }
 
-  /**
-   * Re-open only a failed GPS evidence capture for the same committed Fuel purchase.
-   * Stable identity and revision checks make repeated taps harmless; this never
-   * creates or mutates the authoritative purchase record.
-   */
+  /** Re-open a failed GPS evidence capture without mutating its purchase. */
   async prepareFuelLocationCaptureRetry(eventId: string): Promise<boolean> {
     if (!eventId.startsWith("fuel:feature:business-expenses:fuel:")) {
       throw new Error("fuel_location_event_identity_invalid");
