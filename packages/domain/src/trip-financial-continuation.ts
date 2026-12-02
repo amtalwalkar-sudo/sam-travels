@@ -58,13 +58,15 @@ export function assertTripFinancialContinuationV1(value: unknown): asserts value
       (row.reason !== undefined && (typeof row.reason !== "string" || !row.reason.trim()))) {
     throw new Error("trip_financial_continuation_invalid");
   }
-  if (row.status === "pending" && (row.completedEventId !== undefined || row.completedAt !== undefined)) {
-    throw new Error("trip_financial_continuation_completion_invalid");
+  if (row.status === "pending" && (row.attemptEventId !== undefined || row.attemptTransitionAt !== undefined ||
+      row.completedEventId !== undefined || row.completedAt !== undefined)) {
+    throw new Error("trip_financial_continuation_pending_invalid");
   }
   if (row.status === "attempting" && (!row.attemptEventId || !row.attemptTransitionAt)) {
     throw new Error("trip_financial_continuation_attempt_invalid");
   }
-  if (row.status === "completed" && (!row.completedEventId || !row.completedAt)) {
+  if (row.status === "completed" && (!row.attemptEventId || !row.attemptTransitionAt ||
+      !row.completedEventId || row.completedEventId !== row.attemptEventId || !row.completedAt)) {
     throw new Error("trip_financial_continuation_completion_invalid");
   }
 }
