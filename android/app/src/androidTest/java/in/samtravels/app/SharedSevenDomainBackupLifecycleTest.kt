@@ -136,6 +136,12 @@ class SharedSevenDomainBackupLifecycleTest {
             // restored exactly from the TypeScript package.
             assertTrue(database.records().get("work:selected-driver") != null)
             assertTrue(database.records().get("identity:driver-person-link:driver-001") != null)
+            val restoredEnrichment = JSONObject(database.records().get(
+                "timeline-enrichment:event-shift-start-001")!!.json).getJSONObject("data")
+            assertEquals("event-shift-start-001", restoredEnrichment.getString("eventId"))
+            assertEquals("pending", restoredEnrichment.getString("status"))
+            assertEquals("captured", restoredEnrichment.getString("captureStatus"))
+            assertEquals("2026-11-01T04:45:00.000Z", restoredEnrichment.getString("fixAt"))
             val afterTypescriptRestore = NativeSnapshotBuilder.build(
                 database, NativeBackupRecovery::isInternalRecord, "after-typescript-restore",
             )
