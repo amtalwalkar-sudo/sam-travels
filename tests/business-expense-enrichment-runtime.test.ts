@@ -69,23 +69,26 @@ describe("PWA Timeline enrichment scheduling contract", () => {
   });
 
   it("guards the enrichment runtime against recurring timers and reachability polling", () => {
-    const source = readFileSync(
-      new URL("../apps/web/src/business-expense-enrichment-runtime.ts", import.meta.url),
-      "utf8",
-    );
-    expect(source).not.toMatch(/\bsetInterval\s*\(/);
-    expect(source).not.toMatch(/\bfetch\s*\(/);
-    expect(source).not.toMatch(/XMLHttpRequest/);
-    expect(source).toContain('window.addEventListener("online", wake)');
-    expect(source).toContain("queue.nextWakeAt()");
-    expect(source).toContain("window.setTimeout");
-
-    const fuelCaptureSource = readFileSync(
-      new URL("../apps/web/src/business-expense-form-submission.ts", import.meta.url),
-      "utf8",
-    );
-    expect(fuelCaptureSource).not.toMatch(/\bsetInterval\s*\(/);
-    expect(fuelCaptureSource).not.toMatch(/\bfetch\s*\(/);
-    expect(fuelCaptureSource).toContain('window.addEventListener("online", wake)');
+    const runtimePaths = [
+      "../apps/web/src/main.tsx",
+      "../apps/web/src/driver-workflow.ts",
+      "../apps/web/src/timeline-enrichment-native.ts",
+      "../apps/web/src/work-application-runtime.ts",
+      "../apps/web/src/backup-runtime.ts",
+      "../apps/web/src/maintenance-expense-correction-runtime.ts",
+      "../apps/web/src/person-identity-runtime.ts",
+      "../apps/web/src/business-expense-enrichment-runtime.ts",
+      "../apps/web/src/business-expense-form-submission.ts",
+    ];
+    const sources = runtimePaths.map(path => readFileSync(new URL(path, import.meta.url), "utf8"));
+    for (const source of sources) {
+      expect(source).not.toMatch(/\\bsetInterval\\s*\\(/);
+      expect(source).not.toMatch(/\\bfetch\\s*\\(/);
+      expect(source).not.toMatch(/XMLHttpRequest/);
+    }
+    const enrichmentRuntime = sources[7];
+    expect(enrichmentRuntime).toContain('window.addEventListener("online", wake)');
+    expect(enrichmentRuntime).toContain("queue.nextWakeAt()");
+    expect(enrichmentRuntime).toContain("window.setTimeout");
   });
 });
