@@ -4,7 +4,6 @@ import { indiaDateOffsetDays, proratedTargetPaise, moneyFromPaise, monthTargetPa
 import { assertBrowserStage3GoldenJourney } from "./stage3-browser-golden-journey.mjs";
 import { buildPerformanceBackfillCorrectionEventsV1, buildPerformanceBackfillCorrectionFixtureV1 } from "./performance-backfill-correction-fixture.mjs";
 import { assertNoTripCreatedAfterFareSubmission } from "./assert-no-automatic-trip-after-fare.mjs";
-
 const baseUrl = "http://127.0.0.1:4173";
 const indiaHour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).find(part => part.type === "hour")?.value ?? "0");
 const today = indiaDateOffsetDays(indiaHour < 4 ? -1 : 0);
@@ -41,7 +40,6 @@ try {
   page.on("console", message => { if (message.type() === "error") console.log("Browser console error observed."); });
   await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
   await page.getByText("Local workspace ready", { exact: true }).waitFor({ timeout: 30000 });
-
   await page.getByRole("navigation", { name: "Primary navigation" })
     .getByRole("button", { name: "Admin", exact: true }).click();
   await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
@@ -54,7 +52,6 @@ try {
   await page.getByLabel("Active role").selectOption("admin");
   await page.getByRole("button", { name: "Activate role", exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Role activated." }).waitFor();
-
   const adminSections = page.getByRole("navigation", { name: "Admin sections" });
   await adminSections.getByRole("button", { name: "Vehicle", exact: true }).click();
   const operatingFixture = await page.evaluate(async () => {
@@ -86,7 +83,6 @@ try {
   const { vehicleId, registration, driverId, driverName } = operatingFixture;
   await page.getByText(registration, { exact: true }).waitFor();
   console.log("Performance vehicle/driver ready.");
-
   await adminSections.getByRole("button", { name: "Driver", exact: true }).click();
   const driverCard = page.locator(".admin-capability-record").filter({ hasText: driverName });
   await driverCard.waitFor({ state: "visible" });
@@ -122,7 +118,6 @@ try {
   if (currentAssignments.length !== 1 || currentAssignments[0].vehicleId !== vehicleId) {
     throw new Error("current_assignment_mismatch");
   }
-
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.getByText("Local workspace ready", { exact: true }).waitFor({ timeout: 30000 });
   await page.getByRole("navigation", { name: "Primary navigation" })
@@ -176,7 +171,6 @@ await identityPanel.getByRole("button", { name: "Activate role", exact: true }).
   await page.getByRole("button", { name: "Submit trip financials", exact: true }).click();
   await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ timeout: 30000 });
 
-  // A saved Fare leaves trip creation to the driver's next explicit swipe.
   await assertNoTripCreatedAfterFareSubmission(page);
   await completeSwipe("Going to pickup", "Going To Pickup");
 
@@ -223,7 +217,6 @@ await identityPanel.getByRole("button", { name: "Activate role", exact: true }).
     .getByRole("button", { name: "Admin", exact: true }).click();
   await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
 
-  // Restore Admin authority after Work changes actor.
   await identityPersonSelect.selectOption({ label: "Performance Screen Acceptance Admin" });
   await identityPanel.getByLabel("Active role").selectOption("admin");
   await identityPanel.getByRole("button", { name: "Activate role", exact: true }).click();
@@ -265,8 +258,8 @@ await identityPanel.getByRole("button", { name: "Activate role", exact: true }).
     });
     db.close();
   }, { records: acceptanceRecords, events: acceptanceEvents });
-  console.log("Verified fare and cancellation-fee source records seeded for the selected operational date.");
-  console.log("Performance Admin inputs saved: actual business start date, fixed monthly target, and a separately noted pre-business cost.");
+  console.log("Verified fare and cancellation sources seeded.");
+  console.log("Performance Admin inputs saved.");
 
   await page.getByRole("navigation", { name: "Primary navigation" })
     .getByRole("button", { name: "Performance", exact: true }).click();
