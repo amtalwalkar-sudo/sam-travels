@@ -17,17 +17,19 @@ const continuationId=tripFinancialContinuationId(tripId);
 const shiftContext={schemaVersion:1 as const,driverId:"driver-1",assignmentId:"assignment-1",vehicleId:"feature:vehicle:MH01AB1234"};
 const gps=(fixAt:string):GpsFix=>({latitude:19.076,longitude:72.8777,horizontalAccuracyM:5,fixAt,provider:"browser-geolocation"});
 
-async function seed(state:"shift_active"|"going_to_pickup"="shift_active",status:"pending"|"attempting"="pending",attemptId?:string,attemptAt?:string){
+async function seed(state:"shift_active"|"going_to_pickup"="shift_active",status:"pending"|"attempting"="pending",attemptId?:string,attemptAt?:string,sourceKind:"completed_ride_financials"|"cancellation_fee"="completed_ride_financials"){
   await browserDatabase.driverState.put({id:"driver-state",value:{
     schemaVersion:1,revision:5,state,shiftId:"shift-1",shiftStartedAt:at,shiftContext,
     ...(state==="going_to_pickup"?{activeTripId:"already-created-trip"}:{}),
   }});
   const records=new DexieRecordRepository();
+  const sourceEventId=sourceKind==="cancellation_fee"?"cancel-ride-1":"end-ride-1";
   const source:RecordEnvelope<unknown>={id:sourceId,schemaVersion:1,createdAt:at,updatedAt:at,source:"web",revision:2,
-    data:{schemaVersion:1,tripId,kind:"completed_ride_financials",status:"submitted",endRideEventId:"end-ride-1",createdAt:at,tripContext:{
+    data:{schemaVersion:1,tripId,kind:sourceKind,status:"submitted",
+      ...(sourceKind==="cancellation_fee"?{cancellationEventId:sourceEventId}:{endRideEventId:sourceEventId}),createdAt:at,tripContext:{
       schemaVersion:1,shiftId:"shift-1",driverId:"driver-1",assignmentId:"assignment-1",vehicleId:"feature:vehicle:MH01AB1234",operationalDate:"2026-12-02",
     }}};
-  const data=createTripFinancialContinuationV1({tripId,sourceKind:"completed_ride_financials",sourceEventId:"end-ride-1",now:at});
+  const data=createTripFinancialContinuationV1({tripId,sourceKind,sourceEventId,now:at});
   const continuation:TripFinancialContinuationV1={...data,status,updatedAt:at,
     ...(attemptId?{attemptEventId:attemptId,attemptTransitionAt:attemptAt??at}:{})};
   const row:RecordEnvelope<TripFinancialContinuationV1>={id:continuationId,schemaVersion:1,createdAt:at,updatedAt:at,source:"web",revision:1,data:continuation};
@@ -56,6 +58,17 @@ describe("trip-financial continuation recovery",()=>{
     expect(events[0].command).toMatchObject({eventType:"trip_create",workflowVersion:2,tripContext:{shiftId:"shift-1",driverId:"driver-1"}});
     expect((await records.get<TripFinancialContinuationV1>(continuationId))?.data).toMatchObject({
       status:"completed",attemptEventId:"next-trip-1",completedEventId:"next-trip-1",
+    });
+  });
+
+  it("uses the same continuation contract after a Cancellation Fee submission",async()=>{
+    const records=await seed("shift_active","pending",undefined,undefined,"cancellation_fee");
+    const {repository,recovery}=createHarness(records,async transitionAt=>gps(transitionAt),["after-cancel-trip"]);
+    await recovery.recover();
+    await vi.waitFor(async()=>expect((await repository.getSnapshot()).state).toBe("going_to_pickup"));
+    expect((await repository.listEvents()).map(event=>event.eventId)).toEqual(["after-cancel-trip"]);
+    expect((await records.get<TripFinancialContinuationV1>(continuationId))?.data).toMatchObject({
+      sourceKind:"cancellation_fee",sourceEventId:"cancel-ride-1",status:"completed",
     });
   });
 
