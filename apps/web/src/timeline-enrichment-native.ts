@@ -1,7 +1,7 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
 
 type TimelineEnrichmentNativeApi = {
-  schedule(): Promise<void>;
+  schedule(options?: { appendAfterCurrent?: boolean }): Promise<void>;
   captureFuelLocation(options: { eventId: string }): Promise<void>;
   addListener(event: "enrichmentChanged", listener: () => void): Promise<{ remove(): Promise<void> }>;
 };
@@ -12,8 +12,10 @@ export function isNativeTimelineEnrichmentPlatform(): boolean {
   return Capacitor.isNativePlatform();
 }
 
-export function scheduleNativeTimelineEnrichment(): Promise<void> {
-  return isNativeTimelineEnrichmentPlatform() ? NativeTimelineEnrichment.schedule() : Promise.resolve();
+export function scheduleNativeTimelineEnrichment(appendAfterCurrent = false): Promise<void> {
+  return isNativeTimelineEnrichmentPlatform()
+    ? NativeTimelineEnrichment.schedule({ appendAfterCurrent })
+    : Promise.resolve();
 }
 
 export function listenForNativeTimelineEnrichment(listener: () => void) {
