@@ -9,8 +9,7 @@ import {
 } from "../../../packages/application/src";
 import { maintenanceBusinessDateFromInstant } from "../../../packages/features/maintenance";
 import { driverRecordId } from "../../../packages/domain/src/driver-record-identity";
-import type { TimelineEnrichmentQueue } from "../../../packages/features/timeline";
-import { FUEL_LOCATION_CAPTURE_POLICY_V1 } from "../../../packages/features/timeline/application/timeline-enrichment-queue";
+import { FUEL_LOCATION_CAPTURE_POLICY_V1, type TimelineEnrichmentQueue } from "../../../packages/features/timeline";
 import { scheduleNativeTimelineEnrichment } from "./timeline-enrichment-native";
 
 function positiveRupeesToPaise(value: unknown, code: string): number {

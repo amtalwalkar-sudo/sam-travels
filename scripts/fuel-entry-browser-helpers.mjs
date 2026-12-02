@@ -89,3 +89,33 @@ export async function correctFuelPurchaseThroughUi(page, purchaseId) {
     [["amountPaise", 90000], ["pricePaisePerKg", 9000]]);
   return rows;
 }
+
+export async function assertFuelLocationEvidenceForPurchases(page, purchases) {
+  for (const purchase of purchases) {
+    await page.waitForFunction(async purchaseId => {
+      const request = indexedDB.open("sam-travels-browser");
+      const db = await new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const evidence = await new Promise((resolve, reject) => {
+        const read = db.transaction("records", "readonly").objectStore("records")
+          .get("timeline-enrichment:fuel:" + purchaseId);
+        read.onsuccess = () => resolve(read.result);
+        read.onerror = () => reject(read.error);
+      });
+      db.close();
+      return evidence?.data?.captureStatus === "captured" &&
+        typeof evidence.data.fixAt === "string" && Number.isFinite(Date.parse(evidence.data.fixAt));
+    }, purchase.id, { timeout: 15000 });
+    const evidence = (await readBrowserRecords(page)).find(row =>
+      row.id === "timeline-enrichment:fuel:" + purchase.id
+    );
+    assert.equal(evidence.data.capturePolicyVersion, "fuel-submit-fix-v1");
+    assert.equal(evidence.data.gpsProvider, "device");
+    assert.equal(evidence.data.accuracyMeters, 8);
+    assert.equal(typeof evidence.data.fixAt, "string");
+    assert.equal(typeof purchase.data.occurredAt, "string");
+    assert.equal(Object.hasOwn(purchase.data, "locationEvidence"), false);
+  }
+}

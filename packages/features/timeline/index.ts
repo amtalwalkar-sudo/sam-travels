@@ -4,7 +4,9 @@ export { TimelineProjectionService } from "./application/timeline-projection-ser
 export type { TimelineReadModel, TimelineEventSource, TimelineEvidenceSource } from "./application/timeline-projection-service";
 export { GeoapifyProxyReverseGeocoder, TimelineReverseGeocodingService } from "./application/timeline-reverse-geocoding";
 export type { TimelineLocationStatus, TimelineLocationEnrichment, TimelineLocationMap, ReverseGeocoderAdapter } from "./application/timeline-reverse-geocoding";
-export { TimelineEnrichmentQueue, TIMELINE_ENRICHMENT_RECORD_PREFIX } from "./application/timeline-enrichment-queue";
+export {
+  TimelineEnrichmentQueue, TIMELINE_ENRICHMENT_RECORD_PREFIX, FUEL_LOCATION_CAPTURE_POLICY_V1,
+} from "./application/timeline-enrichment-queue";
 export type { TimelineEnrichmentRecord } from "./application/timeline-enrichment-queue";
 
 export { PeriodNavigation } from "./presentation/PeriodNavigation";
