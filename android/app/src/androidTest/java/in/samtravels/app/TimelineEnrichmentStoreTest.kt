@@ -68,6 +68,41 @@ class TimelineEnrichmentStoreTest {
     }
 
 
+    @Test fun everyCurrentWorkLocationEventTypeIsEnqueuedOnceWithItsOwnEvidence() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val database = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java)
+            .allowMainThreadQueries().build()
+        try {
+            val eventTypes = listOf(
+                "shift_start", "shift_end", "trip_create", "start_ride", "end_ride", "cancel_ride",
+                "trip_start", "trip_end", "ride_cancel",
+            )
+            for (type in eventTypes) {
+                val id = "room-location-" + type
+                val event = JSONObject()
+                    .put("eventId", id)
+                    .put("command", JSONObject().put("eventType", type))
+                    .put("gps", JSONObject().put("latitude", 19.076).put("longitude", 72.8777)
+                        .put("horizontalAccuracyM", 8.0).put("fixAt", timestamp).put("provider", "gps"))
+                    .put("committedAt", timestamp)
+                database.logBookEvents().put(LogBookEventRecord(id, event.toString(), 1, timestamp))
+            }
+            val store = TimelineEnrichmentStore(database)
+            assertEquals(eventTypes.size, store.enqueueDriverEventLocations())
+            assertEquals(0, store.enqueueDriverEventLocations())
+            for (type in eventTypes) {
+                val id = "room-location-" + type
+                val data = JSONObject(store.getRecord("timeline-enrichment:" + id)!!.json).getJSONObject("data")
+                assertEquals(id, data.getString("eventId"))
+                assertEquals("pending", data.getString("status"))
+                assertEquals("captured", data.getString("captureStatus"))
+                assertEquals(timestamp, data.getString("fixAt"))
+            }
+        } finally {
+            database.close()
+        }
+    }
+
     @Test fun retiredNetworkDisabledRowsAreReopenedAsOrdinaryPendingWork() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val database = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java)
