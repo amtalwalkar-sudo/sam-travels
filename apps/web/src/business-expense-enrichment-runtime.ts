@@ -60,6 +60,10 @@ export function startAutomaticBusinessExpenseLocationEnrichment(
     void drain();
   };
   const onOffline = () => clearRetry();
+  const onQueueUpdated = () => {
+    if (isNativeTimelineEnrichmentPlatform()) void scheduleNativeTimelineEnrichment(true).catch(() => undefined);
+    else wake();
+  };
   const nativeListener = listenForNativeTimelineEnrichment(() => {
     window.dispatchEvent(new Event("timeline-enrichment-updated"));
   });
@@ -72,7 +76,7 @@ export function startAutomaticBusinessExpenseLocationEnrichment(
   window.addEventListener("focus", wake);
   window.addEventListener("pageshow", wake);
   document.addEventListener("visibilitychange", onVisibilityChange);
-  window.addEventListener("timeline-enrichment-queue-updated", wake);
+  window.addEventListener("timeline-enrichment-queue-updated", onQueueUpdated);
   wake();
   return () => {
     stopped = true; clearRetry();
@@ -82,6 +86,6 @@ export function startAutomaticBusinessExpenseLocationEnrichment(
     window.removeEventListener("focus", wake);
     window.removeEventListener("pageshow", wake);
     document.removeEventListener("visibilitychange", onVisibilityChange);
-    window.removeEventListener("timeline-enrichment-queue-updated", wake);
+    window.removeEventListener("timeline-enrichment-queue-updated", onQueueUpdated);
   };
 }
