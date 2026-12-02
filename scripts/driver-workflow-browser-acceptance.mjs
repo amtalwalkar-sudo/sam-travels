@@ -193,7 +193,7 @@ try {
     db.close();
     return row?.value ?? null;
   });
-  assert.equal(persistedState?.state, "idle", "the complete rendered Work journey must finish with no active shift");
+  assert.equal(persistedState?.state, "going_to_pickup", "the final financial submission must resume Work into its next trip");
   assert.equal(persistedState?.revision, 7, "six event types plus the second trip creation must commit exactly seven transitions");
   const committedEvents = await page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");
@@ -212,7 +212,7 @@ try {
   committedEvents.sort((left, right) => left.revision - right.revision);
   assert.equal(committedEvents.length, 7, "the rendered journey must commit all seven Work events");
   assert.deepEqual(committedEvents.map(event => event.command.eventType),
-    ["shift_start", "trip_create", "start_ride", "end_ride", "trip_create", "cancel_ride", "shift_end"]);
+    ["shift_start", "trip_create", "start_ride", "end_ride", "trip_create", "cancel_ride", "trip_create"]);
   assert.equal(new Set(committedEvents.map(event => event.gps.fixAt)).size, 7,
     "each persisted Work event must retain its own GPS fix timestamp");
   assert.equal(new Set(committedEvents.map(event => event.gps.latitude)).size, 7,
@@ -242,7 +242,7 @@ try {
   await page.getByText("Shift started", { exact: true }).first().waitFor({ state: "visible" });
 
   console.log("Rendered Timeline acceptance passed: day/week navigation, seven-day selection, persisted Work event readback, event details, GPS evidence and refresh verified.");
-  console.log("Rendered Work acceptance passed: full shift/trip/fare/cancellation journey, Admin fare correction, immutable Work/GPS events, actor provenance and seven independent GPS acquisitions verified.");
+  console.log("Rendered Work acceptance passed: full shift/trip/Fare continuation/cancellation-fee continuation journey, Admin fare correction, immutable Work/GPS events, actor provenance and seven independent GPS acquisitions verified.");
 } finally {
   await browser?.close();
   try { process.kill(-server.pid, "SIGTERM"); } catch { server.kill("SIGTERM"); }
