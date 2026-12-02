@@ -182,7 +182,8 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
       JSON.stringify({id:completedSaved?.id,data:completedSaved?.data,createdBy:completedSaved?.createdBy}));
   }
 
-  await completeWorkSwipe(page, "Going to pickup");
+  // Submitting Fare atomically creates the next genuine trip; Work must
+  // already be in Going To Pickup without a second manual swipe.
   await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
   await page.getByRole("button", { name: "Cancel trip", exact: true }).click();
   await page.getByText("Cancellation fee required", { exact: true }).waitFor({ state: "visible" });
@@ -201,9 +202,10 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
     throw new Error("cancellation_fee_entry_readback_or_actor_provenance_mismatch");
   }
 
-  await page.getByLabel("Shift-end odometer (km)").fill("1060");
-  await page.getByRole("button", { name: "End shift", exact: true }).click();
-  await page.getByRole("button", { name: "Start shift", exact: true }).waitFor({ state: "visible" });
+  // Cancellation-fee submission also resumes Work with exactly one next trip.
+  await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
+  assert.equal(await page.getByLabel("Shift-end odometer (km)").count(), 0,
+    "shift end must not be offered while the recovered next trip is active");
 
   if (adminName) {
     const eventsBeforeCorrection = (await readBrowserDriverEvents(page))
