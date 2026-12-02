@@ -78,7 +78,9 @@ internal class TimelineEnrichmentStore(private val database: LocalDatabase) {
             val data = envelope.optJSONObject("data") ?: continue
             if (data.optString("status") != "network_disabled") continue
             val now = Instant.now().toString()
-            data.put("status", "pending").remove("nextAttemptAt").remove("lastFailure")
+            data.put("status", "pending")
+            data.remove("nextAttemptAt")
+            data.remove("lastFailure")
             envelope.put("revision", envelope.optInt("revision") + 1).put("updatedAt", now)
             putRecord(StoredRecord(row.id, envelope.toString(), row.schemaVersion, now))
             recovered += 1
