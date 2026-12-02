@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { AtomicRecordRepository } from "../packages/core/src/repositories";
+import type { AtomicRecordBatchRepository, AtomicRecordMutation } from "../packages/core/src/repositories";
+import { tripFinancialContinuationId } from "../packages/domain/src/trip-financial-continuation";
 import type { RecordEnvelope } from "../packages/core/src/types";
 import {
   cancellationFeeObligationId,
@@ -9,7 +10,7 @@ import {
   type CompletedTripFinancialObligation,
 } from "../packages/application/src/trip-financial-service";
 
-class MemoryRecords implements AtomicRecordRepository {
+class MemoryRecords implements AtomicRecordBatchRepository {
   private rows = new Map<string, RecordEnvelope<unknown>>();
   async get<T>(id: string) { return this.rows.get(id) as RecordEnvelope<T> | undefined; }
   async put<T>(row: RecordEnvelope<T>) { this.rows.set(row.id, row as RecordEnvelope<unknown>); }
@@ -19,6 +20,16 @@ class MemoryRecords implements AtomicRecordRepository {
     const current = this.rows.get(id);
     if ((current?.revision ?? null) !== expectedRevision) return false;
     this.rows.set(id, next as RecordEnvelope<unknown>);
+    return true;
+  }
+  async compareAndSetMany(mutations: readonly AtomicRecordMutation[]) {
+    if (new Set(mutations.map(item => item.id)).size !== mutations.length) throw new Error("atomic_record_batch_invalid");
+    for (const mutation of mutations) {
+      const current = this.rows.get(mutation.id);
+      if ((current?.revision ?? null) !== mutation.expectedRevision ||
+          mutation.next.revision !== (mutation.expectedRevision ?? 0) + 1) return false;
+    }
+    for (const mutation of mutations) this.rows.set(mutation.id, mutation.next);
     return true;
   }
 }
@@ -53,6 +64,9 @@ describe("TripFinancialService cancellation fee closeout", () => {
     expect(first.data).toMatchObject({ status: "submitted", feePaise: 0, operationId: "operation_123" });
     expect(replay.revision).toBe(first.revision);
     expect(await service.pendingCancellationFees()).toHaveLength(0);
+    expect((await records.get(tripFinancialContinuationId("trip_123")))?.data).toMatchObject({
+      kind: "trip_financial_continuation", sourceKind: "cancellation_fee", status: "pending", sourceEventId: "cancel_123",
+    });
   });
 
   it("exposes submitted trip financial sources with immutable vehicle and shift attribution", async () => {
@@ -68,6 +82,12 @@ describe("TripFinancialService cancellation fee closeout", () => {
     expect(rows.map(row => row.data.kind).sort()).toEqual(["cancellation_fee", "completed_ride_financials"]);
     expect(rows.every(row => row.data.tripContext?.vehicleId === "feature:vehicle:MH01AB1234")).toBe(true);
     expect(rows.every(row => row.data.tripContext?.operationalDate === "2026-11-10")).toBe(true);
+    expect((await records.get(tripFinancialContinuationId("trip_source_read")))?.data).toMatchObject({
+      status: "pending", sourceKind: "cancellation_fee", sourceEventId: "cancel_123",
+    });
+    expect((await records.get(tripFinancialContinuationId("trip_source_read_completed")))?.data).toMatchObject({
+      status: "pending", sourceKind: "completed_ride_financials", sourceEventId: "end_ride_123",
+    });
   });
 
   it("persists the active person as author on submitted cancellation fees", async () => {
