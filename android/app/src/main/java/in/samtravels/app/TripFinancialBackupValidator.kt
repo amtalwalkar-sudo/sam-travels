@@ -122,6 +122,12 @@ internal object TripFinancialBackupValidator {
                 expectedSourceEvent==data.optString("sourceEventId")) {
                 "backup_trip_financial_continuation_source_mismatch:"+id
             }
+            if(data.optString("status")=="pending") {
+                require(!data.has("attemptEventId")&&!data.has("attemptTransitionAt")&&
+                    !data.has("completedEventId")&&!data.has("completedAt")) {
+                    "backup_trip_financial_continuation_pending_invalid:"+id
+                }
+            }
             if(data.optString("status")=="attempting") {
                 require(data.optString("attemptEventId").matches(Regex("[A-Za-z0-9_-]{1,128}"))&&
                     runCatching { java.time.Instant.parse(data.getString("attemptTransitionAt")) }.isSuccess) {
@@ -133,6 +139,7 @@ internal object TripFinancialBackupValidator {
                 val tripCreate=events.firstOrNull { it.optString("eventId")==eventId }
                 require(eventId.matches(Regex("[A-Za-z0-9_-]{1,128}"))&&
                     tripCreate?.optJSONObject("command")?.optString("eventType")=="trip_create"&&
+                    tripCreate.optJSONObject("command")?.optInt("workflowVersion",1)==2&&
                     data.optString("attemptEventId")==eventId&&
                     runCatching { java.time.Instant.parse(data.getString("completedAt")) }.isSuccess) {
                     "backup_trip_financial_continuation_completion_invalid:"+id
