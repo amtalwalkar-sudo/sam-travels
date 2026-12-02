@@ -190,6 +190,14 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
 
 
   useEffect(() => {
+    const resume = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    window.addEventListener("timeline-enrichment-updated", resume);
+    return () => window.removeEventListener("timeline-enrichment-updated", resume);
+  }, [context.loadTimeline, fromDate, toDate]);
+
+  useEffect(() => {
     if (selectedEvent || selectedShift) detailWasOpen.current = true;
     else if (detailWasOpen.current) {
       detailReturnFocus.current?.focus();
