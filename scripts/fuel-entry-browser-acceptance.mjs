@@ -19,6 +19,7 @@ try {
   const page = await context.newPage();
   await page.clock.install({ time: new Date(Date.now() - 86_400_000) });
   page.on("pageerror", error => console.error("BROWSER PAGE ERROR", error.stack ?? error.message));
+  page.on("console", message => { if (message.type() === "error") console.error("BROWSER CONSOLE ERROR", message.text()); });
   await installFuelGeolocationStub(page);
   await page.route("**/reverse-geocode", route => route.fulfill({
     status: 200, contentType: "application/json",
@@ -160,13 +161,21 @@ try {
   await page.waitForFunction(() => {
     const panel = document.querySelector(".fuel-entry-panel");
     const status = panel?.querySelector('[role="status"]');
-    return Boolean(status?.textContent?.trim()) || window.__fuelFirstSubmitObserved === true;
+    const submit = panel?.querySelector('button[type="submit"]');
+    return Boolean(status?.textContent?.trim()) || (submit instanceof HTMLButtonElement && !submit.disabled);
   }, undefined, { timeout: 30000 });
   firstSubmitEvent = await page.evaluate(() => window.__fuelFirstSubmitObserved === true);
   assert.equal(firstSubmitEvent, true, "Fuel submit button must dispatch the form submit event");
-  const firstSubmitStatuses = (await panel.locator('[role="status"]').allTextContents()).map(value => value.trim()).filter(Boolean);
+  const submitDiagnostics = await page.evaluate(() => ({
+    statuses: [...(document.querySelector(".fuel-entry-panel")?.querySelectorAll('[role="status"]') ?? [])]
+      .map(element => element.textContent?.trim()).filter(Boolean),
+    submitLabel: document.querySelector(".fuel-entry-panel button[type=submit]")?.textContent?.trim(),
+    submitDisabled: (document.querySelector(".fuel-entry-panel button[type=submit]") as HTMLButtonElement | null)?.disabled,
+  }));
+  const firstSubmitStatuses = submitDiagnostics.statuses;
   const firstSubmitStatus = firstSubmitStatuses.join(" | ");
-  assert(firstSubmitStatuses.includes("Fuel purchase saved."), "production Fuel submit failed; rendered status: " + (firstSubmitStatus || "<none>"));
+  assert(firstSubmitStatuses.includes("Fuel purchase saved."),
+    "production Fuel submit did not report success; diagnostics: " + JSON.stringify(submitDiagnostics));
   assert.equal(await page.evaluate(() => Number(localStorage.getItem("__fuel_geo_calls") || "0")), fuelGeoCallsBeforeFirstSubmit + 1,
     "Fuel submission must request one GPS snapshot without blocking the save");
   let committedRows = await readBrowserRecords(page);
