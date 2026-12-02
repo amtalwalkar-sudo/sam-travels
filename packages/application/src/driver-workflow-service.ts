@@ -90,7 +90,7 @@ export class DriverWorkflowService {
   }
 
   /** Persist the intent, return promptly, and finish GPS acquisition/commit asynchronously. */
-  async dispatchBackground(command: DriverTransitionCommand): Promise<{
+  async dispatchBackground(command: DriverTransitionCommand, continuationId?: string): Promise<{
     status: "pending_location" | "recorded";
     snapshot: DriverStateProjection;
   }> {
@@ -102,7 +102,7 @@ export class DriverWorkflowService {
     }
     const now = new Date().toISOString();
     const intent: DriverIntent = { command, status: "pending_location", createdAt: now, updatedAt: now };
-    const queued = await this.repository.queueIntent(intent);
+    const queued = await this.repository.queueIntent(intent, continuationId);
     this.notifyStatus();
     if (queued.status === "recorded") {
       await this.publishById(command.eventId);
