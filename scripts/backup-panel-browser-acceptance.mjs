@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { chromium } from "playwright";
+import { assertVisibleControlsAccessible } from "./assert-visible-controls.mjs";
 
 const baseUrl = "http://127.0.0.1:4176";
 const server = spawn("npm", ["run", "dev", "--", "--host", "127.0.0.1", "--port", "4176"], {
@@ -118,6 +119,7 @@ try {
   await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.locator(".settings-panel").waitFor({ state: "visible" });
+  await assertVisibleControlsAccessible(page, "Settings and Backup panel");
   assert.equal(await page.locator("button.network").count(), 0, "Backup settings must not expose an app-level Internet Access toggle");
   const connect = page.getByRole("button", { name: "Connect Dropbox", exact: true });
   await connect.waitFor({ state: "visible" });
