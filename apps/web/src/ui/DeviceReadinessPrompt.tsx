@@ -44,7 +44,11 @@ export function DeviceReadinessPrompt() {
     document.addEventListener("visibilitychange", onResume);
     let active = true;
     let removeNativeResume: (() => Promise<void>) | undefined;
-    void addDeviceReadinessResumeListener(() => { setNativeResumeEvents((count) => count + 1); void refresh(); }).then((handle) => {
+    void addDeviceReadinessResumeListener(() => {
+      setNativeResumeEvents((count) => count + 1);
+      void refresh();
+      window.dispatchEvent(new Event("device-readiness-updated"));
+    }).then((handle) => {
       if (active) setNativeResumeReady(true);
       if (active) removeNativeResume = () => handle.remove();
       else void handle.remove();

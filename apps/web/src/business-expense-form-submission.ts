@@ -157,7 +157,6 @@ export function startAutomaticFuelLocationRetries(
       // Never cause a permission prompt from background recovery. A denied
       // permission is retried only after the driver changes it in OS/browser settings.
       if (!nativeCapture && (permissionState === "denied" || permissionState === "prompt")) return;
-      if (nativeCapture && permissionState === "denied") return;
       const purchases = await service.listFuelPurchases();
       for (const purchase of purchases) {
         const eventId = "fuel:" + purchase.id;
@@ -168,7 +167,7 @@ export function startAutomaticFuelLocationRetries(
           await captureNativeFuelLocation(eventId);
           continue;
         }
-        if (status === "permission_denied" && permissionState !== "granted") continue;
+        if (!nativeCapture && status === "permission_denied" && permissionState !== "granted") continue;
         if (status === "permission_denied" || status === "timeout" || status === "unavailable") {
           await retryFuelLocationCaptureForPurchase(purchase.id, locationEnrichment);
         }
