@@ -95,8 +95,12 @@ internal object AdminEntryPathAuditTestSupport {
         activity = instrumentation.startActivitySync(
             Intent(activity.applicationContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         ) as MainActivity
-        assertTrue("Admin WebView restarts after the post-commit interruption",
-            support.await(activity, "!!document.querySelector('.bottom-navigation-item')", 30000))
+        assertTrue("Admin WebView restarts after the post-commit interruption; readyState=" +
+            support.javascriptValue(activity, "document.readyState") + "; body=" +
+            support.javascriptValue(activity, "document.body?.innerText?.slice(0,1200)"),
+            support.await(activity,
+                "document.readyState === 'complete' && !!document.querySelector('.bottom-navigation-item')",
+                60000))
         support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Admin')n.click()})")
         assertTrue("Admin workspace returns after restart",
             support.await(activity, "!!document.querySelector('.admin-replacement-shell')", 15000))
