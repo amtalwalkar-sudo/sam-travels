@@ -51,7 +51,7 @@ The result is an evidence-backed application health report and a closed defect l
 
 1. **Physical phone and OEM testing:** defer to a separately planned final physical-device acceptance stage. Do not pause repository, browser, emulator or automated work waiting for a phone. Do not claim emulator results prove physical-device behaviour.
 2. **Live Dropbox service integration:** real account authentication, live upload/download, scheduled live backup and live-account restore acceptance remain a separate external-integration gate. Continue to run existing deterministic/mock-based backup, restore, package-integrity and recovery tests when they are part of the application's automated contract.
-3. **Live geocoding integration:** live provider/network verification, reverse-geocoding availability and external-service acceptance remain separate. Do not add or expand geocoding integration in this assurance effort. Test locally deterministic location handling and graceful offline/failure behaviour only where already required by existing contracts.
+3. **Live geocoding integration:** live provider/network verification and external-service acceptance remain separate. The owner-approved Fuel locality enrichment may use the existing durable Timeline enrichment queue after Fuel GPS evidence is saved; do not add a new provider, credentials path or geocoding architecture. Test the existing queue with deterministic mocked/local responses, offline/failure handling and retry. Do not claim live provider verification.
 4. No user-side setup, USB debugging, manual phone operation or external account credentials are prerequisites for the in-scope work.
 
 These exclusions are deferrals, not passes. Report them separately and never use them to conceal an in-scope failure.
