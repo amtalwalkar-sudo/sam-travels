@@ -1,6 +1,5 @@
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NetworkAccessDisabledError } from "../packages/core/src/network";
 import { TimelineEnrichmentQueue } from "../packages/features/timeline";
 import { browserDatabase } from "../packages/storage-browser/src/database";
 import { DexieRecordRepository } from "../packages/storage-browser/src";
@@ -62,27 +61,28 @@ describe("durable Timeline enrichment queue", () => {
     expect(reverse).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps offline work and drains it once network access returns", async () => {
+  it("keeps offline work after a transport failure and drains it on a later connectivity event", async () => {
     const records = new DexieRecordRepository();
-    let enabled = false;
-    const gateway = {
-      run: async <T>(operation: () => Promise<T>) => {
-        if (!enabled) throw new NetworkAccessDisabledError();
-        return operation();
-      },
-    };
-    const reverse = vi.fn(async () => "Andheri, Mumbai");
-    const queue = new TimelineEnrichmentQueue(records, gateway, { provider: "geoapify", reverse });
+    let now = Date.parse("2026-11-08T03:00:00.000Z");
+    let online = false;
+    const reverse = vi.fn(async () => {
+      if (!online) throw new TypeError("Failed to fetch");
+      return "Andheri, Mumbai";
+    });
+    const queue = new TimelineEnrichmentQueue(records, { run: operation => operation() }, { provider: "geoapify", reverse }, () => now);
     await queue.enqueue([event("event-2")]);
 
     await queue.drain();
-    expect(reverse).not.toHaveBeenCalled();
-    expect(await queue.locations(["event-2"])).toMatchObject({ "event-2": { status: "network_disabled" } });
-    expect(await queue.nextWakeAt()).toBeUndefined();
-
-    enabled = true;
-    await queue.drain();
     expect(reverse).toHaveBeenCalledTimes(1);
+    expect(await queue.locations(["event-2"])).toMatchObject({ "event-2": { status: "unavailable" } });
+    expect(await records.get("timeline-enrichment:event-2")).toMatchObject({
+      data: { status: "retry_wait", attempts: 1, nextAttemptAt: "2026-11-08T03:00:30.000Z" },
+    });
+
+    online = true;
+    now += 31_000;
+    await queue.drain();
+    expect(reverse).toHaveBeenCalledTimes(2);
     expect(await queue.locations(["event-2"])).toMatchObject({
       "event-2": { status: "resolved", label: "Andheri, Mumbai", provider: "geoapify" },
     });
