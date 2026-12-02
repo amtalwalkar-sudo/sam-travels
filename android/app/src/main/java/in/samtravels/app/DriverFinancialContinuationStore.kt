@@ -77,6 +77,22 @@ internal object DriverFinancialContinuationStore {
             val data = envelope.optJSONObject("data") ?: error("trip_financial_continuation_invalid")
             if (data.optString("status") == "completed") continue
             val continuationId = envelope.optString("id")
+            val tripId = data.optString("tripId")
+            require(data.optInt("schemaVersion",-1)==1&&data.optString("kind")=="trip_financial_continuation"&&
+                continuationId==PREFIX+tripId&&data.optString("continuationId")==continuationId) {
+                "trip_financial_continuation_invalid"
+            }
+            val sourceKind=data.optString("sourceKind")
+            require(sourceKind=="cancellation_fee"||sourceKind=="completed_ride_financials") {
+                "trip_financial_continuation_source_invalid"
+            }
+            val sourceRow=db.records().get(data.optString("sourceObligationId"))?:error("trip_financial_continuation_source_missing")
+            val source=JSONObject(sourceRow.json).optJSONObject("data")?:error("trip_financial_continuation_source_invalid")
+            val sourceEventId=if(sourceKind=="cancellation_fee")source.optString("cancellationEventId") else source.optString("endRideEventId")
+            require(source.optString("status")=="submitted"&&source.optString("tripId")==tripId&&
+                source.optString("kind")==sourceKind&&sourceEventId==data.optString("sourceEventId")) {
+                "trip_financial_continuation_source_invalid"
+            }
             val attemptId = data.optString("attemptEventId")
             if (data.optString("status") == "attempting" && attemptId.isNotBlank()) {
                 val event = DriverWorkflowStore.listEvents(db).firstOrNull { it.optString("eventId") == attemptId }
