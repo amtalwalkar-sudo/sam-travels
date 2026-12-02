@@ -32,7 +32,7 @@ async function waitForServer() {
 try {
   await waitForServer();
   browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
-  const context = await browser.newContext();
+  const context = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
   const page = await context.newPage();
 
   await page.route("https://www.dropbox.com/oauth2/authorize**", async (route) => {
@@ -121,6 +121,8 @@ try {
   await page.locator(".settings-panel").waitFor({ state: "visible" });
   await assertVisibleControlsAccessible(page, "Settings and Backup panel");
   assert.equal(await page.locator("button.network").count(), 0, "Backup settings must not expose an app-level Internet Access toggle");
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await page.getByText("Recovery checkpoints refreshed.", { exact: true }).waitFor();
   const connect = page.getByRole("button", { name: "Connect Dropbox", exact: true });
   await connect.waitFor({ state: "visible" });
 
@@ -144,16 +146,25 @@ try {
     1,
     "Dropbox OAuth callback must connect successfully; panel message: " + connectionMessage,
   );
+  await page.getByRole("button", { name: "Refresh history", exact: true }).click();
+  await page.getByText("Dropbox is connected; no backup files exist yet.", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Back up now", exact: true }).click();
   await page.locator(".backup-select option").first().waitFor({ state: "attached" });
   assert.ok(uploadedBytes && uploadedBytes.length > 0, "encrypted backup bytes must be uploaded");
+  await page.getByLabel("Keep newest backups").fill("1");
+  await page.getByRole("button", { name: "Apply retention", exact: true }).click();
+  await page.getByText(/Retention applied\./).waitFor();
 
   await page.getByRole("button", { name: "Show recovery key for another device", exact: true }).click();
   const recoveryKey = await page.locator(".backup-recovery-key textarea").inputValue();
   assert.ok(recoveryKey.length >= 24, "recovery key must be available for cross-device restore");
+  await page.getByRole("button", { name: "Copy recovery key", exact: true }).click();
+  await page.getByText("Recovery key copied.", { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), recoveryKey);
   await page.locator(".backup-config input").fill(recoveryKey);
-  await page.locator(".backup-confirm input").check();
   const restoreButton = page.getByRole("button", { name: "Restore selected backup", exact: true });
+  assert.equal(await restoreButton.isEnabled(), false, "restore must remain disabled until explicit confirmation");
+  await page.locator(".backup-confirm input").check();
   assert.equal(await restoreButton.isEnabled(), true);
   await restoreButton.click();
   await page.getByText("restored unverified", { exact: true }).waitFor({ state: "visible" });
@@ -161,7 +172,18 @@ try {
   await page.getByText("No pending recovery checkpoints.", { exact: true }).waitFor({ state: "visible" });
   await page.getByText("Restore checkpoint marked verified and discarded.", { exact: true }).waitFor({ state: "visible" });
 
-  console.log("BackupPanel acceptance passed: network gating, Dropbox OAuth, encrypted upload/download, restore confirmation and checkpoint verification.");
+  await page.locator(".backup-confirm input").check();
+  await restoreButton.click();
+  await page.getByText("restored unverified", { exact: true }).waitFor({ state: "visible" });
+  await page.getByRole("button", { name: "Roll back", exact: true }).click();
+  await page.getByText("Previous local data restored from the recovery checkpoint.", { exact: true }).waitFor();
+  await page.locator(".backup-checkpoint").filter({ hasText: "rollback complete" }).waitFor();
+
+  await page.getByRole("button", { name: "Disconnect", exact: true }).click();
+  await page.locator(".backup-heading .pill").getByText("NOT CONNECTED", { exact: true }).waitFor();
+  await page.getByText(/Dropbox disconnected|Local Dropbox credentials cleared/).waitFor();
+
+  console.log("BackupPanel acceptance passed: checkpoint refresh, Dropbox OAuth/connect/disconnect, encrypted upload/download, retention, recovery-key copy, explicit restore confirmation, verification and rollback.");
 } finally {
   await browser?.close();
   server.kill("SIGTERM");
