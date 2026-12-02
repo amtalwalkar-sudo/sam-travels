@@ -79,8 +79,13 @@ describe("Timeline enrichment source reconciliation", () => {
     await records.put({
       id: "timeline-enrichment:event-legacy-future", schemaVersion: 1,
       createdAt: envelopeAt, updatedAt: envelopeAt, source: "integration", revision: 1,
-      data: { eventId: source.eventId, status: "pending", provider: "geoapify", createdAt: "", attempts: 0 }
-        as unknown as import("../packages/features/timeline").TimelineEnrichmentRecord,
+      data: {
+        eventId: source.eventId, latitude: source.gps.latitude, longitude: source.gps.longitude,
+        accuracyMeters: source.gps.horizontalAccuracyM, fixAt: source.gps.fixAt,
+        gpsProvider: source.gps.provider, captureStatus: "captured", status: "resolved",
+        provider: "geoapify", label: "Mumbai", lookedUpAt: "2026-11-08T03:00:00.000Z",
+        createdAt: source.committedAt, attempts: 1,
+      } as unknown as import("../packages/features/timeline").TimelineEnrichmentRecord,
     });
     const queue = new TimelineEnrichmentQueue(records, { run: operation => operation() },
       { provider: "geoapify", reverse: vi.fn(async () => "Mumbai") },
@@ -92,6 +97,7 @@ describe("Timeline enrichment source reconciliation", () => {
     expect(row?.createdAt).toBe(envelopeAt);
     expect(row?.updatedAt).toBe(envelopeAt);
     expect(row?.data.status).toBe("resolved");
+    expect(row?.data.label).toBe("Mumbai");
   });
 
 });
