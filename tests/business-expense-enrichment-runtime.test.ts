@@ -79,5 +79,13 @@ describe("PWA Timeline enrichment scheduling contract", () => {
     expect(source).toContain('window.addEventListener("online", wake)');
     expect(source).toContain("queue.nextWakeAt()");
     expect(source).toContain("window.setTimeout");
+
+    const fuelCaptureSource = readFileSync(
+      new URL("../apps/web/src/business-expense-form-submission.ts", import.meta.url),
+      "utf8",
+    );
+    expect(fuelCaptureSource).not.toMatch(/\bsetInterval\s*\(/);
+    expect(fuelCaptureSource).not.toMatch(/\bfetch\s*\(/);
+    expect(fuelCaptureSource).toContain('window.addEventListener("online", wake)');
   });
 });
