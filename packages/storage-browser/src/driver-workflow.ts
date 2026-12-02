@@ -9,6 +9,7 @@ import { operationalDateAt, resolveWorkDriverContext } from "../../domain/src/wo
 import { resolveDriverContextV1 } from "../../domain/src/driver-workflow";
 import { calculateShiftBusinessKm, classifyDailyDistanceAllocation, isValidShiftStartOdometer, reconcileDailyDistanceEntries } from "../../domain/src/work-distance-rules";
 import { canonicalOperationalPayloadV1, classifyOperationalCommandV1 } from "../../domain/src/operational-truth";
+import { assertTripFinancialContinuationV1, TRIP_FINANCIAL_CONTINUATION_PREFIX, type TripFinancialContinuationV1 } from "../../domain/src/trip-financial-continuation";
 type SnapshotRow={id:"driver-state";value:DriverStateProjection};
 type OutboxRow={id:string;eventId:string;revision:number;integrationId:string;contractVersion:number;eventName:string;payloadVersion:number;delivered:boolean;createdAt:string};
 const states=()=>browserDatabase.table("driverState") as Table<SnapshotRow,string>;
@@ -172,7 +173,20 @@ export class DexieDriverWorkflowRepository implements DriverWorkflowRepository{
    intent.command=command;
    const event={eventId:id,command,gps,committedAt:now,revision:next.revision};assertDriverEventContract(event);
    await events().add(event);await states().put({id:"driver-state",value:next});
-   const completedIntent={...intent,status:"recorded" as const,updatedAt:now,reason:undefined};assertDriverIntentContract(completedIntent);await intents().put(completedIntent);const outboxRecord={id:"driver-state:"+next.revision,eventId:id,revision:next.revision,integrationId:"logbook.work-driver-events.v1",contractVersion:1,eventName:"work.driver-event-committed",payloadVersion:1,delivered:false,createdAt:now};assertDriverOutboxContract(outboxRecord);await outbox().put(outboxRecord);return next});
+   const completedIntent={...intent,status:"recorded" as const,updatedAt:now,reason:undefined};assertDriverIntentContract(completedIntent);await intents().put(completedIntent);const outboxRecord={id:"driver-state:"+next.revision,eventId:id,revision:next.revision,integrationId:"logbook.work-driver-events.v1",contractVersion:1,eventName:"work.driver-event-committed",payloadVersion:1,delivered:false,createdAt:now};assertDriverOutboxContract(outboxRecord);await outbox().put(outboxRecord);
+   if(command.eventType==="trip_create"){
+    const rows=await browserDatabase.records.where("id").startsWith(TRIP_FINANCIAL_CONTINUATION_PREFIX).toArray();
+    const matches=rows.filter(row=>(row.data as TripFinancialContinuationV1).attemptEventId===id);
+    if(matches.length>1)throw new Error("trip_financial_continuation_attempt_ambiguous");
+    if(matches.length===1){
+     const row=matches[0];const data=row.data as TripFinancialContinuationV1;assertTripFinancialContinuationV1(data);
+     if(data.status!=="attempting")throw new Error("trip_financial_continuation_attempt_invalid");
+     const updatedAt=now;const completed:TripFinancialContinuationV1={...data,status:"completed",completedEventId:id,completedAt:now,updatedAt,reason:undefined};
+     assertTripFinancialContinuationV1(completed);
+     await browserDatabase.records.put({...row,revision:row.revision+1,updatedAt,data:completed});
+    }
+   }
+   return next});
   this.listeners.forEach(fn=>fn(snapshot));return snapshot;
  }
  async markNeedsAttention(id:string,reason:string){await browserDatabase.transaction("rw",states(),intents(),async()=>{const i=await intents().get(id);if(i){assertDriverIntentContract(i);if(i.status!=="recorded"){const next={...i,status:"needs_attention" as const,reason,updatedAt:new Date().toISOString()};assertDriverIntentContract(next);await intents().put(next)}}})}
