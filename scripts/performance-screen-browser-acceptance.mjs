@@ -173,7 +173,7 @@ await identityPanel.getByRole("button", { name: "Activate role", exact: true }).
   await page.getByLabel("Parking in rupees").fill("250.00");
   await page.getByLabel("Parking paid by").selectOption("driver");
   await page.getByRole("button", { name: "Submit trip financials", exact: true }).click();
-  await page.locator(".driver-message").filter({ hasText: "Fare and trip financials submitted" }).waitFor({ timeout: 30000 });
+  await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ timeout: 30000 });
 
   const committedTripFinancials = await page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");
@@ -199,8 +199,13 @@ await identityPanel.getByRole("button", { name: "Activate role", exact: true }).
     db.close();
     const row = rows.find(item => item.data?.kind === "completed_ride_financials" &&
       item.data.status === "submitted" && item.data.farePaise === 252000);
+    const endRideEvent = row && events.find(event => event.eventId === row.data.endRideEventId);
+    const nextTripCreate = endRideEvent && events
+      .filter(event => event.command?.eventType === "trip_create" && event.revision > endRideEvent.revision)
+      .sort((left, right) => right.revision - left.revision)[0];
     const nextEventRevision = Math.max(0, ...events.map(event => Number(event.revision) || 0)) + 1;
-    return row ? { id: row.id, revision: row.revision, data: row.data, nextEventRevision } : null;
+    return row ? { id: row.id, revision: row.revision, data: row.data, nextEventRevision,
+      nextTripCreateEventId: nextTripCreate?.eventId, nextTripCreateRevision: nextTripCreate?.revision } : null;
   });
   if (!committedTripFinancials || committedTripFinancials.revision !== 2 ||
       committedTripFinancials.data.tollPaise !== 32000 ||
@@ -208,7 +213,9 @@ await identityPanel.getByRole("button", { name: "Activate role", exact: true }).
       committedTripFinancials.data.parkingPaise !== 25000 ||
       committedTripFinancials.data.parkingPayer !== "driver" ||
       committedTripFinancials.data.tripContext?.vehicleId !== vehicleId ||
-      committedTripFinancials.data.tripContext?.operationalDate !== today) {
+      committedTripFinancials.data.tripContext?.operationalDate !== today ||
+      !committedTripFinancials.nextTripCreateEventId ||
+      committedTripFinancials.nextTripCreateRevision <= 0) {
     throw new Error("rendered_work_trip_fare_action_did_not_commit_expected_authoritative_record");
   }
 
