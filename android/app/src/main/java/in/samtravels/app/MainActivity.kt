@@ -25,6 +25,7 @@ class MainActivity : BridgeActivity() {
         persistDropboxCallback(intent)
         super.onCreate(savedInstanceState)
         BackgroundBackupScheduler.schedule(this)
+        TimelineEnrichmentScheduler.schedule(this)
     }
 
     override fun onResume() {
