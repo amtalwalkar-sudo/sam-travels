@@ -88,7 +88,7 @@ internal object DriverFinancialContinuationStore {
             val continuationId = envelope.optString("id")
             val tripId = data.optString("tripId")
             require(data.optInt("schemaVersion",-1)==1&&data.optString("kind")=="trip_financial_continuation"&&
-                continuationId==PREFIX+tripId&&data.optString("continuationId")==continuationId) {
+                tripId.matches(Regex("[A-Za-z0-9_-]{1,128}"))&&continuationId==PREFIX+tripId&&data.optString("continuationId")==continuationId) {
                 "trip_financial_continuation_invalid"
             }
             val sourceKind=data.optString("sourceKind")
