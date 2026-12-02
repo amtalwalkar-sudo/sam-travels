@@ -282,6 +282,36 @@ await identityPanel.getByRole("button", { name: "Activate role", exact: true }).
     throw error;
   }
   await page.locator(".performance-meta").getByText(businessStartDate, { exact: true }).waitFor();
+
+  const presets = page.getByRole("group", { name: "Performance date range presets" });
+  for (const label of ["Today", "This week", "This month", "Custom", "Lifetime"]) {
+    const button = presets.getByRole("button", { name: label, exact: true });
+    await button.click();
+    if (!(await button.getAttribute("class") || "").split(" ").includes("active")) {
+      throw new Error("performance_range_preset_did_not_activate:" + label);
+    }
+  }
+  await period.getByLabel("Period from").fill(today);
+  await period.getByLabel("Period to").fill(businessStartDate);
+  if (await period.getByRole("button", { name: /Refresh performance|Calculating/, exact: false }).isEnabled()) {
+    throw new Error("invalid_performance_date_range_must_disable_refresh");
+  }
+  await period.getByLabel("Period from").fill(businessStartDate);
+  await period.getByLabel("Period to").fill(today);
+  await period.getByRole("button", { name: /Refresh performance|Calculating/, exact: false }).click();
+  await page.locator(".performance-meta").getByText(businessStartDate, { exact: true }).waitFor();
+
+  const allInsightButtons = page.locator(".performance-number-action");
+  const insightButtonCount = await allInsightButtons.count();
+  if (insightButtonCount < 10) throw new Error("performance_insight_control_inventory_incomplete");
+  for (let index = 0; index < insightButtonCount; index += 1) {
+    await allInsightButtons.nth(index).click();
+    const insight = page.locator(".performance-insight");
+    await insight.locator("h4").waitFor();
+    const heading = await insight.locator("h4").innerText();
+    const formula = await insight.locator(".performance-formula").innerText();
+    if (!heading.trim() || !formula.trim()) throw new Error("performance_insight_control_has_no_explanation:" + index);
+  }
   await page.getByRole("button", { name: "Explain Business distance", exact: true }).waitFor();
   await page.getByRole("button", { name: "Explain active driving days", exact: true }).waitFor();
   await page.getByRole("button", { name: "Explain average business kilometres per active driving day", exact: true }).waitFor();
@@ -314,6 +344,14 @@ await identityPanel.getByRole("button", { name: "Activate role", exact: true }).
   await page.getByText("Lifetime eligible costs", { exact: true }).waitFor();
   console.log("Performance period, lifetime breakeven and calendar-day prorated target rendered.");
 
+  await page.getByRole("tab", { name: "Daily details", exact: true }).click();
+  const dailyActionButtons = page.locator(".performance-table-number");
+  const dailyActionCount = await dailyActionButtons.count();
+  for (let index = 0; index < dailyActionCount; index += 1) {
+    await dailyActionButtons.nth(index).click();
+    await page.locator(".performance-insight .performance-formula").waitFor();
+  }
+
   await page.getByRole("tab", { name: "Distance history", exact: true }).click();
   const distanceHistory = page.locator(".performance-distance-history");
   await distanceHistory.getByText("Daily distance", { exact: true }).waitFor();
@@ -339,6 +377,19 @@ await identityPanel.getByRole("button", { name: "Activate role", exact: true }).
   }
   if ((await dailyDistance.innerText()).includes("49 km")) {
     throw new Error("personal_kilometres_were_included_in_business_distance");
+  }
+
+  const recoveryActions = page.locator(".performance-table-number");
+  for (let index = 0; index < await recoveryActions.count(); index += 1) {
+    await recoveryActions.nth(index).click();
+    await page.locator(".performance-insight .performance-formula").waitFor();
+  }
+
+  await page.getByRole("tab", { name: "Monthly roll-up", exact: true }).click();
+  const monthlyActions = page.locator(".performance-table-number");
+  for (let index = 0; index < await monthlyActions.count(); index += 1) {
+    await monthlyActions.nth(index).click();
+    await page.locator(".performance-insight .performance-formula").waitFor();
   }
 
   await page.getByRole("tab", { name: "Pre-business recovery", exact: true }).click();
