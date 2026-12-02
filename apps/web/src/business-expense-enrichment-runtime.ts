@@ -41,8 +41,8 @@ export function startAutomaticBusinessExpenseLocationEnrichment(
     if (running) { rerunRequested = true; return; }
     running = true;
     try {
-      await queue.drainDueRetries();
-      window.dispatchEvent(new Event("timeline-enrichment-updated"));
+      const updated = await queue.drainDueRetries();
+      if (Object.keys(updated).length > 0) window.dispatchEvent(new Event("timeline-enrichment-updated"));
     } catch { /* Durable queue state owns retry/recovery; never surface this to the driver. */ }
     finally {
       running = false;
