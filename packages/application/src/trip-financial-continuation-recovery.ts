@@ -30,7 +30,7 @@ export class TripFinancialContinuationRecoveryV1 {
 
   start(): () => void {
     if (!this.unsubscribeStatus) {
-      this.unsubscribeStatus = this.workflow.subscribeStatus(() => { void this.recover(); });
+      this.unsubscribeStatus = this.workflow.subscribeStatus(() => { void this.recover(false); });
       this.unsubscribeSnapshot = this.workflow.subscribe(() => { void this.recover(); });
     }
     void this.recover();
@@ -42,9 +42,9 @@ export class TripFinancialContinuationRecoveryV1 {
     };
   }
 
-  recover(): Promise<void> {
+  recover(rerunIfBusy = true): Promise<void> {
     if (this.running) {
-      this.rerunRequested = true;
+      if (rerunIfBusy) this.rerunRequested = true;
       return this.running;
     }
     const operation = this.recoverPending();
