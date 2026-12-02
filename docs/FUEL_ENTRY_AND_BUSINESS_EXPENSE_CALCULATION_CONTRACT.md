@@ -72,7 +72,7 @@ Validation must follow the shared form contract:
 - Fuel form opening, field editing, draft persistence, validation, derived quantity, submission, local record reads, and all local calculations work offline.
 - Fuel purchase submission writes the authoritative purchase source record through the existing shared form/application/repository path and independently schedules its non-blocking local GPS evidence capture. Automatic GPS recovery is app-managed and persistent; the driver is never asked to retry manually. No live geocoder or network side task is a prerequisite for submission.
 - A failed or unavailable network must not affect fuel record creation, form completion, navigation, or any driver workflow.
-- Do not add a GPS permission prompt, location status, reverse-geocoding state, or locality field to Fuel Entry.
+- Do not add an app-authored GPS prompt, retry control, location-status panel, reverse-geocoding state, or locality field to Fuel Entry. The platform permission request may occur only as a consequence of the explicit Submit action.
 
 ## 3. CNG full-tank measurement and fuel metrics
 
@@ -188,7 +188,7 @@ Driver Target is a later phase and remains last in sequence. Its approved produc
 
 Inspection of `main` after PR #77 found:
 - The shared form contract/runtime and record-backed working-copy repository already exist. The form contract requires restart recovery, so the Fuel form must conform rather than introduce a weaker draft lifecycle.
-- The shared location contract applies to Work/Trip events, not Fuel purchases. Fuel must not be wired to the reverse-geocoder adapter or Timeline enrichment queue.
+- The shared Work/Trip location contract does not make Fuel a Work/Trip event. Fuel has its own purchase-scoped GPS evidence identity and capture lifecycle. It must not be sent to the reverse-geocoder adapter; the existing durable record repository/queue implementation may be reused only for persistence, recovery and backup participation, never to attach Fuel evidence to a Work event.
 - Existing completed-trip financial records store fare, toll, and parking, but no platform-fee field or authoritative platform-settlement record was found; PR 1 therefore needs an Admin Platform Fees source form and record model.
 - Existing Maintenance records include vehicle-scoped visits and general expenses, but there is no dedicated traffic-challan source or general business-expense category model in the inspected source; PR 1 therefore needs dedicated Admin forms and typed record models for these categories.
 - These are approved Admin entry forms, not unapproved UI. They must be implemented using the shared form architecture; no separate Performance presentation is included.
