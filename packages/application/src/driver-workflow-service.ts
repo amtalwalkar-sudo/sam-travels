@@ -10,7 +10,7 @@ import {
 
 export interface DriverWorkflowRepository {
   getSnapshot(): Promise<DriverStateProjection>;
-  queueIntent(intent: DriverIntent): Promise<DriverIntent>;
+  queueIntent(intent: DriverIntent, continuationId?: string): Promise<DriverIntent>;
   getIntent(eventId: string): Promise<DriverIntent | undefined>;
   reactivateIntent(eventId: string): Promise<DriverIntent>;
   listPending(): Promise<DriverIntent[]>;
