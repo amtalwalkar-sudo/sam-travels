@@ -74,10 +74,12 @@ export class WorkApplicationRuntimeV1 {
       const onFinancialContinuationCreated = () => {
         void continuationRecovery.recover().catch(() => undefined);
       };
-      window.addEventListener(TRIP_FINANCIAL_CONTINUATION_CREATED_EVENT, onFinancialContinuationCreated);
-      this.removeContinuationListener = () => {
-        window.removeEventListener(TRIP_FINANCIAL_CONTINUATION_CREATED_EVENT, onFinancialContinuationCreated);
-      };
+      if (typeof window !== "undefined") {
+        window.addEventListener(TRIP_FINANCIAL_CONTINUATION_CREATED_EVENT, onFinancialContinuationCreated);
+        this.removeContinuationListener = () => {
+          window.removeEventListener(TRIP_FINANCIAL_CONTINUATION_CREATED_EVENT, onFinancialContinuationCreated);
+        };
+      }
       this.activeService = service;
       this.activeRepository = resources.repository;
       return Object.freeze({
