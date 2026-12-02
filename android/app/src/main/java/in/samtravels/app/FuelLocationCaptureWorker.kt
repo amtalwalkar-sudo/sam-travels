@@ -92,7 +92,7 @@ class FuelLocationCaptureWorker(context: Context, parameters: WorkerParameters) 
             envelope.put("revision", envelope.optInt("revision") + 1).put("updatedAt", now)
             store.putRecord(StoredRecord(id, envelope.toString(), row.schemaVersion, now))
             notifyChanged()
-            TimelineEnrichmentScheduler.schedule(applicationContext)
+            TimelineEnrichmentScheduler.schedule(applicationContext, appendAfterCurrent = true)
             return Result.success()
         } catch (_: SecurityException) {
             return finishFailureOrRetry("permission_denied", "permission_denied")
