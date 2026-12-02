@@ -231,7 +231,8 @@ export function createBusinessExpenseFormSubmissionHandler(
       // The purchase is committed first. GPS acquisition is then delegated to
       // native WorkManager or the foreground PWA without delaying the form.
       const eventId = "fuel:" + created.id;
-      await locationEnrichment.beginFuelLocationCapture(eventId);
+      try { await locationEnrichment.beginFuelLocationCapture(eventId); }
+      catch { return created; } // Purchase is authoritative; location recovery is best-effort.
       if (isNativeTimelineEnrichmentPlatform()) {
         void captureNativeFuelLocation(eventId).catch(async () => {
           const outcome = await beginFuelLocationCapture().promise;
