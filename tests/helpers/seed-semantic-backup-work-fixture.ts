@@ -1,7 +1,7 @@
 import { createDriverCommand, createDriverCommandV2 } from "../../packages/features/work-shift";
 import { createTripFinancialFormRuntimeV1 } from "../../packages/application/src/trip-financial-form-runtime";
 import { browserDatabase } from "../../packages/storage-browser/src/database";
-import type { AtomicRecordRepository, RecordRepository } from "../../packages/core/src/repositories";
+import type { AtomicRecordBatchRepository, AtomicRecordMutation, RecordRepository } from "../../packages/core/src/repositories";
 import type { RecordEnvelope } from "../../packages/core/src/types";
 import type { DexieDriverWorkflowRepository } from "../../packages/storage-browser/src/driver-workflow";
 
@@ -61,7 +61,7 @@ export async function seedSemanticBackupWorkFixture(workflow: DexieDriverWorkflo
   }
 
   const financial = work.tripFinancial;
-  const records: RecordRepository & AtomicRecordRepository = {
+  const records: RecordRepository & AtomicRecordBatchRepository = {
     get: async <T>(id: string) => await browserDatabase.records.get(id) as RecordEnvelope<T> | undefined,
     put: async <T>(row: RecordEnvelope<T>) => { await browserDatabase.records.put(row as RecordEnvelope<unknown>); },
     list: async <T>() => await browserDatabase.records.toArray() as RecordEnvelope<T>[],
@@ -71,6 +71,17 @@ export async function seedSemanticBackupWorkFixture(workflow: DexieDriverWorkflo
         const current = await browserDatabase.records.get(id);
         if ((current?.revision ?? null) !== expectedRevision) return false;
         await browserDatabase.records.put(next as RecordEnvelope<unknown>);
+        return true;
+      }),
+    compareAndSetMany: async (mutations: readonly AtomicRecordMutation[]) =>
+      browserDatabase.transaction("rw", browserDatabase.records, async () => {
+        if (new Set(mutations.map(item => item.id)).size !== mutations.length) throw new Error("atomic_record_batch_invalid");
+        for (const item of mutations) {
+          const current = await browserDatabase.records.get(item.id);
+          if ((current?.revision ?? null) !== item.expectedRevision ||
+              item.next.revision !== (item.expectedRevision ?? 0) + 1) return false;
+        }
+        for (const item of mutations) await browserDatabase.records.put(item.next);
         return true;
       }),
   };
