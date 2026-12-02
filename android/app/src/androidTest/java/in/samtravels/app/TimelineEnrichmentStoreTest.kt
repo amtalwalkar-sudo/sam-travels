@@ -75,7 +75,7 @@ class TimelineEnrichmentStoreTest {
         try {
             val eventTypes = listOf(
                 "shift_start", "shift_end", "trip_create", "start_ride", "end_ride", "cancel_ride",
-                "trip_start", "trip_end", "ride_cancel",
+                "trip_start", "trip_end", "ride_cancel", "trip_completed",
             )
             for (type in eventTypes) {
                 val id = "room-location-" + type
@@ -97,6 +97,7 @@ class TimelineEnrichmentStoreTest {
                 assertEquals("pending", data.getString("status"))
                 assertEquals("captured", data.getString("captureStatus"))
                 assertEquals(timestamp, data.getString("fixAt"))
+                assertEquals(timestamp, data.getString("createdAt"))
             }
         } finally {
             database.close()
