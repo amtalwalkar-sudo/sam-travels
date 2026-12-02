@@ -385,17 +385,7 @@ The enrichment may be refreshed or replaced under an explicit provider/cache pol
 - Batch lookups when the selected provider supports it and doing so reduces requests; do not send the full business database for a location lookup.
 - Stop scheduling work when no eligible pending enrichment remains.
 
-### 8.6 User-controlled network access
-
-- Reverse geocoding is optional and must use the shared network capability/policy gateway.
-- Reverse geocoding is optional and must use the shared network capability/policy gateway.
-- The master Internet Access policy defaults disabled and must be explicitly enabled by the user.
-- The reverse-geocoding capability must be registered/enabled under that policy and its purpose/data scope must be explained as required by the network contract.
-- Connectivity becoming available does not silently enable the user's network policy or the capability.
-- If policy is disabled, leave enrichment pending/deferred and make no request. If policy is enabled but connectivity is absent, defer safely.
-- Turning network access off stops eligible new requests and safely retains pending work.
-
-### 8.7 Battery- and data-conscious automatic processing
+### 8.6 Event-driven connectivity and automatic enrichment\n\n- Reverse geocoding is automatic deferred enrichment for eligible immutable event GPS evidence. It uses the approved network/security boundary and the server-side Geoapify proxy.\n- There is no app-level Internet Access master toggle and no Timeline session opt-in.\n- Browser online/focus/pageshow/visibility and queue-update events resume bounded PWA work while active. Android uses unique WorkManager work with a CONNECTED constraint and bounded backoff.\n- If the network or provider is unavailable, preserve pending work and retry after a persisted backoff or the next connectivity/lifecycle opportunity. Do not poll connectivity or repeatedly probe the provider.\n- Removing the toggle does not bypass browser/OS restrictions, Android permissions, proxy origin validation, rate limiting, provider authentication or explicit restore confirmation.\n### 8.7 Battery- and data-conscious automatic processing
 
 Automatic resolution must not mean continuous background activity:
 - Never start continuous GPS, a location listener, periodic coordinate sampling or GPS polling for geocoding.
