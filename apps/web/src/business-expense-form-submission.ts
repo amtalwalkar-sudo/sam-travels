@@ -7,7 +7,7 @@ import {
   MISC_BUSINESS_EXPENSE_FORM_V1,
   TRAFFIC_CHALLAN_FORM_V1,
 } from "../../../packages/application/src";
-import { maintenanceBusinessDateFromInstant } from "../../../packages/features/maintenance";
+import { fuelBusinessDateFromInstant } from "../../../packages/features/business-expenses";
 import { driverRecordId } from "../../../packages/domain/src/driver-record-identity";
 import { FUEL_LOCATION_CAPTURE_POLICY_V1, type TimelineEnrichmentQueue } from "../../../packages/features/timeline";
 import { captureNativeFuelLocation, isNativeTimelineEnrichmentPlatform } from "./timeline-enrichment-native";
@@ -229,7 +229,7 @@ export function createBusinessExpenseFormSubmissionHandler(
         amountPaise: positiveRupeesToPaise(values.amountRupees, "fuel_amount_invalid"),
         partialRefill: values.partialRefill === true,
         occurredAt,
-        businessDate: maintenanceBusinessDateFromInstant(occurredAt),
+        businessDate: fuelBusinessDateFromInstant(occurredAt),
       },
     });
     if (locationEnrichment) {
