@@ -218,8 +218,20 @@ export class TimelineEnrichmentQueue {
       previousCaptureStatus: current.data.captureStatus as "permission_denied" | "timeout" | "unavailable",
       ...(current.data.captureReason ? { previousCaptureReason: current.data.captureReason } : {}),
     };
-    await this.writeNext(current, data, now);
-    return true;
+    try {
+      await this.writeNext(current, data, now);
+      return true;
+    } catch (cause) {
+      // A second tap can race the first before React disables the button. If
+      // another request already reopened this exact evidence row, treat the
+      // loser as an idempotent no-op rather than surfacing a retry failure.
+      const latest = await this.records.get<TimelineEnrichmentRecord>(id);
+      if (latest && latest.revision > current.revision &&
+          (latest.data.captureStatus === "pending" || latest.data.captureStatus === "captured")) {
+        return false;
+      }
+      throw cause;
+    }
   }
 
   /**
