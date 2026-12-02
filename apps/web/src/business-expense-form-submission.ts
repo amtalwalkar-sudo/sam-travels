@@ -236,7 +236,8 @@ export function createBusinessExpenseFormSubmissionHandler(
         void captureNativeFuelLocation(eventId).catch(async () => {
           const outcome = await beginFuelLocationCapture().promise;
           await locationEnrichment.recordFuelLocationCapture({ eventId, outcome, captureTiming: "late" });
-        }).then(() => scheduleNativeTimelineEnrichment()).then(() => {
+          await scheduleNativeTimelineEnrichment(true);
+        }).then(() => {
           if (typeof window !== "undefined") window.dispatchEvent(new Event("timeline-enrichment-queue-updated"));
         }).catch(() => undefined);
       } else {
