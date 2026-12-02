@@ -1,3 +1,5 @@
+import { assertVisibleControlsAccessible } from "./assert-visible-controls.mjs";
+
 export async function exercisePerformanceRangeAndInsightControls(page, period, businessStartDate, today) {
   const presets = page.getByRole("group", { name: "Performance date range presets" });
   for (const label of ["Today", "This week", "This month", "Custom", "Lifetime"]) {
@@ -16,6 +18,7 @@ export async function exercisePerformanceRangeAndInsightControls(page, period, b
   await period.getByLabel("Period to").fill(today);
   await period.getByRole("button", { name: /Refresh performance|Calculating/, exact: false }).click();
   await page.locator(".performance-meta").getByText(businessStartDate, { exact: true }).waitFor();
+  await assertVisibleControlsAccessible(page, "Performance dashboard and range controls");
 
   const buttons = page.locator(".performance-number-action");
   const count = await buttons.count();
@@ -29,6 +32,7 @@ export async function exercisePerformanceRangeAndInsightControls(page, period, b
       throw new Error("performance_insight_control_has_no_explanation:" + index);
     }
   }
+  await assertVisibleControlsAccessible(page, "Performance KPI insight open");
 }
 
 export async function exercisePerformanceDailyTableControls(page) {
@@ -37,6 +41,7 @@ export async function exercisePerformanceDailyTableControls(page) {
     await buttons.nth(index).click();
     await page.locator(".performance-insight .performance-formula").waitFor();
   }
+  await assertVisibleControlsAccessible(page, "Performance daily table drilldown");
 }
 
 export async function exercisePerformanceRecoveryTableControls(page) {
@@ -45,6 +50,7 @@ export async function exercisePerformanceRecoveryTableControls(page) {
     await buttons.nth(index).click();
     await page.locator(".performance-insight .performance-formula").waitFor();
   }
+  await assertVisibleControlsAccessible(page, "Performance recovery table drilldown");
 }
 
 export async function exercisePerformanceMonthlyTableControls(page) {
@@ -53,4 +59,5 @@ export async function exercisePerformanceMonthlyTableControls(page) {
     await buttons.nth(index).click();
     await page.locator(".performance-insight .performance-formula").waitFor();
   }
+  await assertVisibleControlsAccessible(page, "Performance monthly table drilldown");
 }
