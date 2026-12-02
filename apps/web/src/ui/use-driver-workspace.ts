@@ -69,6 +69,8 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
             service.events(), platformRepository.list<HistoricalTripBackfillV1>(),
           ]);
           if (!live) return;
+          await enrichmentQueue?.enqueue(events);
+          window.dispatchEvent(new Event("timeline-enrichment-queue-updated"));
           const backfills = records.filter(record =>
             record.id.startsWith(HISTORICAL_TRIP_BACKFILL_PREFIX) && !record.deletedAt,
           ).map(record => {
@@ -257,54 +259,6 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
     [repo, gateway],
   );
 
-  // PWA work resumes on connectivity/lifecycle events. Android delegates
-  // durable execution to WorkManager; neither platform polls the network.
-  useEffect(() => {
-    if (!enrichmentQueue) return;
-    const notifyTimeline = () => window.dispatchEvent(new Event("timeline-enrichment-updated"));
-    const nativeListener = listenForNativeTimelineEnrichment(notifyTimeline);
-    let retryTimer: number | undefined;
-    let draining = false;
-    const drainAndSchedule = async () => {
-      if (retryTimer !== undefined) {
-        window.clearTimeout(retryTimer);
-        retryTimer = undefined;
-      }
-      if (draining || document.visibilityState === "hidden" || !navigator.onLine) return;
-      if (isNativeTimelineEnrichmentPlatform()) {
-        await scheduleNativeTimelineEnrichment().catch(() => undefined);
-        return;
-      }
-      draining = true;
-      try {
-        await enrichmentQueue.drainDueRetries(5);
-        notifyTimeline();
-        const nextWakeAt = await enrichmentQueue.nextWakeAt();
-        if (nextWakeAt !== undefined && document.visibilityState === "visible" && navigator.onLine) {
-          retryTimer = window.setTimeout(() => { void drainAndSchedule(); },
-            Math.max(1_000, nextWakeAt - Date.now()));
-        }
-      } catch {
-        // The durable queue remains intact; a later online/resume event retries it.
-      } finally {
-        draining = false;
-      }
-    };
-    const resume = () => { void drainAndSchedule(); };
-    window.addEventListener("online", resume);
-    window.addEventListener("focus", resume);
-    window.addEventListener("timeline-enrichment-queue-updated", resume);
-    document.addEventListener("visibilitychange", resume);
-    resume();
-    return () => {
-      if (retryTimer !== undefined) window.clearTimeout(retryTimer);
-      window.removeEventListener("online", resume);
-      window.removeEventListener("focus", resume);
-      window.removeEventListener("timeline-enrichment-queue-updated", resume);
-      document.removeEventListener("visibilitychange", resume);
-      void nativeListener.then(handle => handle?.remove());
-    };
-  }, [enrichmentQueue, repo]);
 
   const loadTimeline = useCallback(async (fromDate: string, toDate: string, signal?: AbortSignal) => {
     if (!workflow) throw new Error("Work history is still loading");
