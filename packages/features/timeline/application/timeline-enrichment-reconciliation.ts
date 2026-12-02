@@ -18,7 +18,8 @@ export async function reconcileTimelineEnrichment(
 ): Promise<boolean> {
   const gps = event.gps!;
   const prior = current.data;
-  const sourceIsCurrent = prior.eventId === event.eventId &&
+  const envelopeIsCurrent = Date.parse(current.updatedAt) >= Date.parse(current.createdAt);
+  const sourceIsCurrent = envelopeIsCurrent && prior.eventId === event.eventId &&
     prior.latitude === gps.latitude && prior.longitude === gps.longitude &&
     prior.accuracyMeters === gps.horizontalAccuracyM && prior.fixAt === gps.fixAt &&
     prior.gpsProvider === gps.provider && prior.captureStatus === "captured" &&
