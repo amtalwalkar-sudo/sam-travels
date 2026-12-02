@@ -59,6 +59,14 @@ export class TripFinancialContinuationRecoveryV1 {
 
   private async reconcileOne(row: RecordEnvelope<TripFinancialContinuationV1>): Promise<void> {
     const continuation = row.data;
+    const source = await this.records.get<Record<string, unknown>>(continuation.sourceObligationId);
+    if (!source || source.deletedAt || source.data.status !== "submitted" ||
+        source.data.tripId !== continuation.tripId || source.data.kind !== continuation.sourceKind) {
+      throw new Error("trip_financial_continuation_source_invalid");
+    }
+    const sourceEventId = continuation.sourceKind === "cancellation_fee"
+      ? source.data.cancellationEventId : source.data.endRideEventId;
+    if (sourceEventId !== continuation.sourceEventId) throw new Error("trip_financial_continuation_source_invalid");
     const [events, pending] = await Promise.all([this.workflow.events(), this.workflow.pending()]);
     const attemptId = continuation.attemptEventId;
     if (attemptId) {
