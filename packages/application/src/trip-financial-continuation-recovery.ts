@@ -3,7 +3,6 @@ import type { RecordEnvelope } from "../../core/src/types";
 import {
   assertTripFinancialContinuationV1,
   TRIP_FINANCIAL_CONTINUATION_PREFIX,
-  tripFinancialContinuationId,
   type TripFinancialContinuationV1,
 } from "../../domain/src/trip-financial-continuation";
 import type { DriverWorkflowService } from "./driver-workflow-service";
@@ -11,9 +10,9 @@ import type { DriverWorkflowService } from "./driver-workflow-service";
 export const TRIP_FINANCIAL_CONTINUATION_CREATED_EVENT = "sam-travels:trip-financial-continuation-created";
 
 /**
- * Reconciles submitted financial obligations with the next genuine Work trip.
- * The Work repository commits the continuation attempt and intent together,
- * then acknowledges both the event and continuation in the completion transaction.
+ * Reconciles financial continuation records without initiating driver actions.
+ * Only acknowledges a trip_create event that was already committed by a legacy
+ * app version; a new trip always requires the driver's explicit swipe.
  */
 export class TripFinancialContinuationRecoveryV1 {
   private running?: Promise<void>;
@@ -24,9 +23,9 @@ export class TripFinancialContinuationRecoveryV1 {
   constructor(
     private readonly records: AtomicRecordRepository,
     private readonly workflow: DriverWorkflowService,
-    private readonly originSurface: "pwa" | "native_overlay" = "pwa",
+    _originSurface: "pwa" | "native_overlay" = "pwa",
     private readonly now: () => string = () => new Date().toISOString(),
-    private readonly createId: () => string = () => crypto.randomUUID(),
+    _createId: () => string = () => crypto.randomUUID(),
   ) {}
 
   start(): () => void {
