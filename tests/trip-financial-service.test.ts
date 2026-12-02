@@ -113,6 +113,20 @@ describe("TripFinancialService cancellation fee closeout", () => {
     expect(submitted.updatedBy).toEqual({ personId: "person-driver-1", role: "driver" });
   });
 
+  it("rolls back the financial submission when the continuation identity is already occupied", async () => {
+    const records = new MemoryRecords();
+    await records.put(obligation("trip_atomic_collision"));
+    const continuationId=tripFinancialContinuationId("trip_atomic_collision");
+    await records.put({id:continuationId,schemaVersion:1,createdAt:"2026-11-10T00:00:00.000Z",
+      updatedAt:"2026-11-10T00:00:00.000Z",source:"web",revision:1,
+      data:{schemaVersion:1,kind:"trip_financial_continuation",continuationId,tripId:"trip_atomic_collision"}});
+    const service = new TripFinancialService(records, "web", () => "2026-11-10T01:00:00.000Z");
+    await expect(service.submitCancellationFee("trip_atomic_collision",500,"operation_atomic_collision"))
+      .rejects.toThrow("cancellation_fee_revision_conflict");
+    const stored=await records.get<CancellationFeeObligation>(cancellationFeeObligationId("trip_atomic_collision"));
+    expect(stored).toMatchObject({revision:1,data:{status:"pending"}});
+  });
+
   it("rejects a missing obligation, negative amounts and a conflicting replay", async () => {
     const records = new MemoryRecords();
     const service = new TripFinancialService(records, "web");
