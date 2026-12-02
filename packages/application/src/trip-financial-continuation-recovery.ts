@@ -72,9 +72,13 @@ export class TripFinancialContinuationRecoveryV1 {
       }
       const intent = pending.find(item => item.command.eventId === attemptId);
       if (intent) {
+        if (intent.status === "needs_attention" && intent.reason !== "gps_recovery_window_expired") {
+          // Permission/provider failures remain durable and user-retryable. Do
+          // not spin on a permanently unavailable location source.
+          return;
+        }
         if (isWithinGpsRecoveryWindow(intent.command.transitionAt)) {
-          if (intent.status === "needs_attention") await this.workflow.retryBackground(attemptId);
-          else await this.workflow.resumePendingBackground();
+          await this.workflow.resumePendingBackground();
           return;
         }
         await this.workflow.retryBackground(attemptId);
