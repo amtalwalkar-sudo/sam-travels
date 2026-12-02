@@ -50,13 +50,13 @@ describe("durable Timeline enrichment queue", () => {
       { provider: "geoapify", reverse });
     const eventTypes = [
       "shift_start", "shift_end", "trip_create", "start_ride", "end_ride", "cancel_ride",
-      "trip_start", "trip_end", "ride_cancel",
+      "trip_start", "trip_end", "ride_cancel", "trip_completed",
     ];
     const events = eventTypes.map(type => event("location-source-" + type, type));
     await expect(queue.enqueue(events)).resolves.toBe(eventTypes.length);
     for (const type of eventTypes) {
       expect(await records.get("timeline-enrichment:location-source-" + type)).toMatchObject({
-        data: { eventId: "location-source-" + type, status: "pending", captureStatus: "captured" },
+        data: { eventId: "location-source-" + type, status: "pending", captureStatus: "captured", createdAt: "2026-11-08T03:00:00.000Z" },
       });
     }
     expect(reverse).not.toHaveBeenCalled();
