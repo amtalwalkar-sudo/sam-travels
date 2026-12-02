@@ -38,7 +38,7 @@ export function validateTripFinancialContinuationsBackup(
     }
     if (continuation.status === "completed") {
       const event = eventsById.get(continuation.completedEventId!);
-      if (!event || event.command.eventType !== "trip_create" ||
+      if (!event || event.command.eventType !== "trip_create" || event.command.workflowVersion !== 2 ||
           continuation.attemptEventId !== continuation.completedEventId) {
         throw new Error("backup_trip_financial_continuation_completion_invalid:" + envelope.id);
       }
