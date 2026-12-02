@@ -19,7 +19,6 @@ try {
   const page = await context.newPage();
   await page.clock.install({ time: new Date(Date.now() - 86_400_000) });
   page.on("pageerror", error => console.error("BROWSER PAGE ERROR", error.stack ?? error.message));
-  page.on("console", message => { if (message.type() === "error") console.error("BROWSER CONSOLE ERROR", message.text()); });
   await installFuelGeolocationStub(page);
   await page.route("**/reverse-geocode", route => route.fulfill({
     status: 200, contentType: "application/json",
@@ -153,7 +152,6 @@ try {
   }, { vehicleId }, { timeout: 10000 });
   const fuelGeoCallsBeforeFirstSubmit = await page.evaluate(() => Number(localStorage.getItem("__fuel_geo_calls") || "0"));
   await page.evaluate(() => { window.__fuel_geo_mode = "permission_denied"; });
-  let firstSubmitEvent = false;
   await panel.locator("form").evaluate(form => form.addEventListener("submit", () => {
     window.__fuelFirstSubmitObserved = true;
   }, { once: true }));
@@ -164,7 +162,7 @@ try {
     const submit = panel?.querySelector('button[type="submit"]');
     return Boolean(status?.textContent?.trim()) || (submit instanceof HTMLButtonElement && !submit.disabled);
   }, undefined, { timeout: 30000 });
-  firstSubmitEvent = await page.evaluate(() => window.__fuelFirstSubmitObserved === true);
+  const firstSubmitEvent = await page.evaluate(() => window.__fuelFirstSubmitObserved === true);
   assert.equal(firstSubmitEvent, true, "Fuel submit button must dispatch the form submit event");
   const submitDiagnostics = await page.evaluate(() => ({
     statuses: [...(document.querySelector(".fuel-entry-panel")?.querySelectorAll('[role="status"]') ?? [])]
@@ -339,8 +337,7 @@ try {
     "closing full-tank checkpoint failed: " + closingCheckpointStatus + " " + JSON.stringify(closingFormDiagnostic));
   assert.equal(await page.evaluate(() => Number(localStorage.getItem("__fuel_geo_calls") || "0")), fuelGeoCallsBeforeClosingCheckpoint + 1,
     "closing full-tank purchase must capture its own GPS snapshot");
-  // A completed full-tank interval becomes effective on the following
-  // operational date; advance the browser clock before confirming Work km.
+  // Advance the browser clock before confirming Work km.
   await page.clock.fastForward(100800000);
   const workDistance = await assertBrowserWorkDistanceThroughUi(page);
   assert.equal(workDistance.businessKilometres, 42,
