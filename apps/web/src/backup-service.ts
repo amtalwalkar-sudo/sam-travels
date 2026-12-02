@@ -1,6 +1,5 @@
 import { Capacitor } from "@capacitor/core";
 import { DropboxBackupClient } from "../../../packages/features/backup";
-import { createPlatformRepository } from "./native-store";
 import { BrowserCredentialVault } from "./browser-secure-vault";
 import { createCredentialVault } from "./secure-vault";
 import type { CredentialVault } from "../../../packages/core/src/credentials";
@@ -24,13 +23,12 @@ export async function createDropboxBackupSession(configuration: {
   const redirectUri = configuration.redirectUri?.trim() || defaultDropboxRedirectUri();
   if (!clientId || !redirectUri) throw new Error("dropbox_oauth_configuration_required");
 
-  const repository = await createPlatformRepository();
   const vault = createCredentialVault();
   if (vault instanceof BrowserCredentialVault) {
     await vault.unlockAutomatically();
   }
   return {
-    client: new DropboxBackupClient(repository, vault, clientId, redirectUri),
+    client: new DropboxBackupClient(vault, clientId, redirectUri, undefined, () => typeof navigator !== "undefined" && navigator.onLine),
     native: Capacitor.isNativePlatform(),
     vault,
     lock: () => {
