@@ -131,7 +131,7 @@ export class DropboxBackupClient {
   }
 
   async disconnect(): Promise<{ revoked: boolean }> {
-    // Always remove local credentials, even offline or while Internet Access is disabled.
+    // Always remove local credentials, even when the device is offline.
     const stored = await this.vault.get(TOKEN_KEY);
     let revoked = false;
     if (stored && this.isOnline()) {
