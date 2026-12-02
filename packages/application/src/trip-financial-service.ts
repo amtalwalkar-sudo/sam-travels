@@ -1,5 +1,5 @@
 import type { AtomicRecordBatchRepository, RecordRepository } from "../../core/src/repositories";
-import { createTripFinancialContinuationV1, tripFinancialContinuationId, type TripFinancialContinuationV1 } from "../../domain/src/trip-financial-continuation";
+import { assertTripFinancialContinuationV1, createTripFinancialContinuationV1, tripFinancialContinuationId, type TripFinancialContinuationV1 } from "../../domain/src/trip-financial-continuation";
 import type { RecordAuthorV1, RecordEnvelope } from "../../core/src/types";
 import { validateCancellationFeeSubmission, validateCompletedTripFinancialSubmission } from "./driver-form-definitions";
 
@@ -98,7 +98,16 @@ export class TripFinancialService {
       throw new Error("cancellation_fee_obligation_missing");
     }
     if (current.data.status === "submitted") {
-      if (current.data.operationId === operationId && current.data.feePaise === feePaise) return current;
+      if (current.data.operationId === operationId && current.data.feePaise === feePaise) {
+        const continuation = await this.records.get<TripFinancialContinuationV1>(tripFinancialContinuationId(tripId));
+        if (!continuation) throw new Error("trip_financial_continuation_missing");
+        assertTripFinancialContinuationV1(continuation.data);
+        if (continuation.data.sourceKind !== "cancellation_fee" ||
+            continuation.data.sourceEventId !== current.data.cancellationEventId) {
+          throw new Error("trip_financial_continuation_source_invalid");
+        }
+        return current;
+      }
       throw new Error("cancellation_fee_already_submitted");
     }
     if (current.data.status !== "pending") throw new Error("cancellation_fee_obligation_invalid");
@@ -182,7 +191,16 @@ export async function submitCompletedTripFinancials(
     current.data.tollPayer === values.tollPayer && current.data.parkingPaise === values.parkingPaise &&
     current.data.parkingPayer === values.parkingPayer;
   if (current.data.status === "submitted") {
-    if (current.data.operationId === operationId && sameValues) return current;
+    if (current.data.operationId === operationId && sameValues) {
+      const continuation = await records.get<TripFinancialContinuationV1>(tripFinancialContinuationId(tripId));
+      if (!continuation) throw new Error("trip_financial_continuation_missing");
+      assertTripFinancialContinuationV1(continuation.data);
+      if (continuation.data.sourceKind !== "completed_ride_financials" ||
+          continuation.data.sourceEventId !== current.data.endRideEventId) {
+        throw new Error("trip_financial_continuation_source_invalid");
+      }
+      return current;
+    }
     throw new Error("completed_trip_financials_already_submitted");
   }
   if (current.data.status !== "pending") throw new Error("completed_trip_financial_obligation_invalid");
