@@ -256,3 +256,13 @@ Provide a concise, decision-useful report containing:
 ## 14. Change-control rule
 
 This contract is an execution and assurance contract only. If testing exposes a genuine need to change a product rule, calculation semantics, data meaning, persistence/state architecture, platform ownership or approved scope, stop that specific change, document the evidence and request owner approval before implementing it. Continue unrelated in-scope testing and fixes without unnecessary interruption.
+
+## 11. Owner-approved PR #111 scope amendment — 2026-12-02
+
+The owner has explicitly approved extending this existing assurance PR to complete the remaining already-approved Fuel, Business Expense and Full-Cost Breakeven foundation work. The delivery and acceptance rules are recorded in [PR #111 Single-PR Assurance and Expense-Foundation Execution Addendum](PR_111_SINGLE_PR_EXPENSE_FOUNDATION_EXECUTION_ADDENDUM.md).
+
+This is the specific owner-authorized exception to the original no-scope-expansion guardrail in Section 3.2. The amendment does not authorize unrelated product work, new product rules, a Performance redesign, Driver Target implementation, fleet/multi-driver support or a new architecture framework. Existing owner contracts remain authoritative.
+
+The Fuel contract's PR 1 and PR 2 are internal phases within PR #111 for this delivery. All implementation, tests, documentation and evidence remain on the existing branch. Do not create a follow-up PR or merge between phases. PR #111 remains draft/unmerged until explicit owner merge approval; PR #110 remains untouched.
+
+Physical phone/OEM acceptance and live external geocoding-provider verification remain deferred and must not be reported as passed.
