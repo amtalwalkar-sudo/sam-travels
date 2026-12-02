@@ -33,6 +33,13 @@ jobs:
         with:
           node-version: 22
       - run: npm install
+      - name: Publish generated npm lockfile for deterministic CI installs
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-lock-bootstrap
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Capture and classify dependency advisories
         run: |
           echo "Installed dependency ancestry for the tar advisory (diagnostic only)"
