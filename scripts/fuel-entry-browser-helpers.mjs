@@ -128,3 +128,60 @@ export async function assertFuelLocationEvidenceForPurchases(page, purchases) {
     assert.equal(Object.hasOwn(purchase.data, "locationEvidence"), false);
   }
 }
+
+
+export async function assertFuelGpsFailureRetry(page, panel, purchaseId, vehicleId) {
+  await page.waitForFunction(async id => {
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const rows = await new Promise((resolve, reject) => {
+      const read = db.transaction("records", "readonly").objectStore("records").getAll();
+      read.onsuccess = () => resolve(read.result);
+      read.onerror = () => reject(read.error);
+    });
+    db.close();
+    const evidence = rows.find(row => row.id === "timeline-enrichment:fuel:" + id);
+    return evidence?.data?.captureStatus === "permission_denied" &&
+      evidence.data.captureReason === "permission_denied";
+  }, purchaseId, { timeout: 10000 });
+  const deniedRows = await readBrowserRecords(page);
+  const deniedPurchaseRows = deniedRows.filter(row =>
+    row.id.startsWith("feature:business-expenses:fuel:") && row.data?.vehicleId === vehicleId
+  );
+  assert.equal(deniedPurchaseRows.length, 1, "GPS denial must not roll back or duplicate the Fuel purchase");
+  const deniedEvidence = deniedRows.find(row => row.id === "timeline-enrichment:fuel:" + purchaseId);
+  assert.equal(deniedEvidence.data.captureStatus, "permission_denied");
+  assert.equal(Object.hasOwn(deniedEvidence.data, "latitude"), false,
+    "permission denial must not invent or retain coordinates");
+  await page.evaluate(() => { window.__fuel_geo_mode = "success"; });
+  await panel.getByRole("button", { name: "Retry GPS capture", exact: true }).click();
+  await page.waitForFunction(async id => {
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const evidence = await new Promise((resolve, reject) => {
+      const read = db.transaction("records", "readonly").objectStore("records")
+        .get("timeline-enrichment:fuel:" + id);
+      read.onsuccess = () => resolve(read.result);
+      read.onerror = () => reject(read.error);
+    });
+    db.close();
+    return evidence?.data?.captureStatus === "captured" &&
+      evidence.data.latitude === 19.076 && evidence.data.longitude === 72.8777 &&
+      typeof evidence.data.fixAt === "string" && Number.isFinite(Date.parse(evidence.data.fixAt));
+  }, purchaseId, { timeout: 15000 });
+  const restoredEvidence = (await readBrowserRecords(page)).find(row =>
+    row.id === "timeline-enrichment:fuel:" + purchaseId
+  );
+  assert.equal(restoredEvidence.data.captureStatus, "captured");
+  assert.equal(restoredEvidence.data.captureRetryCount, 1);
+  assert.equal(restoredEvidence.data.previousCaptureStatus, "permission_denied");
+  assert.equal(restoredEvidence.data.latitude, 19.076);
+  assert.equal(restoredEvidence.data.longitude, 72.8777);
+  assert.equal(typeof restoredEvidence.data.fixAt, "string");
+}
