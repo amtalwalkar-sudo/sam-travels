@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createDeviceReadinessResumeHandler } from "./device-readiness-prompt-behavior";
+import { createDeviceReadinessResumeHandler, refreshDeviceReadiness } from "./device-readiness-prompt-behavior";
 import { addDeviceReadinessResumeListener, getDeviceReadinessStatus, isAndroidRuntime, openDeviceReadinessSetting, type ReadinessItem } from "../platform/device-readiness";
 
 export function DeviceReadinessPrompt() {
@@ -19,24 +19,24 @@ export function DeviceReadinessPrompt() {
   const refresh = useCallback(async () => {
     if (!isAndroidRuntime()) return;
     setChecking(true);
-    try {
-      const status = await getDeviceReadinessStatus();
-      setItems(status.items);
-      setDeviceLabel([status.manufacturer, status.model].filter(Boolean).join(" "));
-      setMessage("");
-      const missingRequired = status.items.some((item) => item.required && !item.granted);
-      if (missingRequired && !dismissed.current) {
-        autoOpened.current = true;
-        setOpen(true);
-      } else if (!missingRequired && autoOpened.current) {
-        autoOpened.current = false;
-        setOpen(false);
-      }
-      setChecking(false);
-    } catch {
-      setChecking(false);
-      setMessage("Phone settings could not be checked. Tap Phone settings to retry.");
-    }
+    await refreshDeviceReadiness(
+      getDeviceReadinessStatus,
+      (status) => {
+        setItems(status.items);
+        setDeviceLabel([status.manufacturer, status.model].filter(Boolean).join(" "));
+        setMessage("");
+        const missingRequired = status.items.some((item) => item.required && !item.granted);
+        if (missingRequired && !dismissed.current) {
+          autoOpened.current = true;
+          setOpen(true);
+        } else if (!missingRequired && autoOpened.current) {
+          autoOpened.current = false;
+          setOpen(false);
+        }
+      },
+      () => setMessage("Phone settings could not be checked. Tap Phone settings to retry."),
+      () => setChecking(false),
+    );
   }, []);
 
   useEffect(() => {
