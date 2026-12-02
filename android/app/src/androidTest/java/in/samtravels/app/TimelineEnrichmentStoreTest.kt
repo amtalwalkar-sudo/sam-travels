@@ -120,6 +120,7 @@ class TimelineEnrichmentStoreTest {
 
             val store = TimelineEnrichmentStore(database)
             assertEquals(1, store.enqueueDriverEventLocations())
+            assertEquals(0, store.enqueueDriverEventLocations())
             val row = store.getRecord("timeline-enrichment:future-room-event")!!
             val envelope = JSONObject(row.json)
             val data = envelope.getJSONObject("data")
@@ -154,6 +155,7 @@ class TimelineEnrichmentStoreTest {
 
             val store = TimelineEnrichmentStore(database)
             assertEquals(1, store.enqueueDriverEventLocations())
+            assertEquals(0, store.enqueueDriverEventLocations())
             val row = store.getRecord(id)!!
             val envelope = JSONObject(row.json)
             val data = envelope.getJSONObject("data")
