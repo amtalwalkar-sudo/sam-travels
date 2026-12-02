@@ -199,13 +199,10 @@ await identityPanel.getByRole("button", { name: "Activate role", exact: true }).
     db.close();
     const row = rows.find(item => item.data?.kind === "completed_ride_financials" &&
       item.data.status === "submitted" && item.data.farePaise === 252000);
-    const endRideEvent = row && events.find(event => event.eventId === row.data.endRideEventId);
-    const nextTripCreate = endRideEvent && events
-      .filter(event => event.command?.eventType === "trip_create" && event.revision > endRideEvent.revision)
-      .sort((left, right) => right.revision - left.revision)[0];
+    const endRevision = events.find(event => event.eventId === row?.data?.endRideEventId)?.revision ?? Infinity;
+    const nextTripCreate = events.filter(event => event.command?.eventType === "trip_create" && event.revision > endRevision).sort((a,b) => b.revision-a.revision)[0];
     const nextEventRevision = Math.max(0, ...events.map(event => Number(event.revision) || 0)) + 1;
-    return row ? { id: row.id, revision: row.revision, data: row.data, nextEventRevision,
-      nextTripCreateEventId: nextTripCreate?.eventId, nextTripCreateRevision: nextTripCreate?.revision } : null;
+    return row ? { id: row.id, revision: row.revision, data: row.data, nextEventRevision, nextTripCreateEventId: nextTripCreate?.eventId, nextTripCreateRevision: nextTripCreate?.revision } : null;
   });
   if (!committedTripFinancials || committedTripFinancials.revision !== 2 ||
       committedTripFinancials.data.tollPaise !== 32000 ||
