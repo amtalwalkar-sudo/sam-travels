@@ -9,6 +9,8 @@ import {
 import { isWithinGpsRecoveryWindow } from "../../domain/src/driver-workflow";
 import { createDriverCommandV2, type DriverWorkflowService } from "./driver-workflow-service";
 
+export const TRIP_FINANCIAL_CONTINUATION_CREATED_EVENT = "sam-travels:trip-financial-continuation-created";
+
 /**
  * Reconciles submitted financial obligations with the next genuine Work trip.
  * The Work repository commits the continuation attempt and intent together,
