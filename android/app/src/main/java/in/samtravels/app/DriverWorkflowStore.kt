@@ -115,14 +115,7 @@ object DriverWorkflowStore {
             )
             when (decision) {
                 "idempotent_replay" -> {
-                    if(continuationId!=null) {
-                        val continuationRow=db.records().get(continuationId)?:error("trip_financial_continuation_missing")
-                        val continuation=JSONObject(continuationRow.json).optJSONObject("data")?:error("trip_financial_continuation_invalid")
-                        require(continuation.optString("attemptEventId")==eventId&&
-                            continuation.optString("status") in setOf("attempting","completed")) {
-                            "trip_financial_continuation_attempt_invalid"
-                        }
-                    }
+                    if(continuationId!=null) DriverFinancialContinuationStore.assertAttemptReplay(db,continuationId,eventId)
                     result = oldRow?.let { JSONObject(it.json) } ?: error("duplicate_event_identity_missing")
                     return@runInTransaction
                 }
