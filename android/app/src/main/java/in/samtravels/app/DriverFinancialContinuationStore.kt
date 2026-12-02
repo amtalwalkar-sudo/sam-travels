@@ -100,7 +100,8 @@ internal object DriverFinancialContinuationStore {
             val source=JSONObject(sourceRow.json).optJSONObject("data")?:error("trip_financial_continuation_source_invalid")
             val sourceEventId=if(sourceKind=="cancellation_fee")source.optString("cancellationEventId") else source.optString("endRideEventId")
             require(source.optString("status")=="submitted"&&source.optString("tripId")==tripId&&
-                source.optString("kind")==sourceKind&&sourceEventId==data.optString("sourceEventId")) {
+                source.optString("kind")==sourceKind&&sourceEventId.matches(Regex("[A-Za-z0-9_-]{1,128}"))&&
+                sourceEventId==data.optString("sourceEventId")) {
                 "trip_financial_continuation_source_invalid"
             }
             require(data.optString("status") in setOf("pending","attempting","completed")) { "trip_financial_continuation_invalid" }
