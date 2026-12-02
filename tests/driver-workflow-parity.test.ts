@@ -7,7 +7,7 @@ import { DexieRecordRepository } from "../packages/storage-browser/src";
 import { WorkDriverSelectionService } from "../packages/application/src/work-driver-selection-service";
 import { createDriverCommandV2, DriverWorkflowService } from "../packages/features/work";
 import type { GpsFix } from "../packages/core/src/types";
-import { NetworkGateway, NetworkAccessDisabledError } from "../packages/core/src/network";
+import { NetworkGateway } from "../packages/core/src/network";
 
 const gpsAt = (fixAt: string): GpsFix => ({
   latitude: 19.076,
