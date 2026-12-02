@@ -61,6 +61,17 @@ describe("trip-financial continuation recovery",()=>{
     });
   });
 
+  it("does not mark a continuation attempting when its Work intent cannot be accepted",async()=>{
+    const records=await seed();
+    const repository=new DexieDriverWorkflowRepository();
+    const snapshot=await repository.getSnapshot();
+    const stale={...createDriverCommandV2(snapshot,"trip_create","pwa","stale-queue-attempt",at),expectedRevision:99};
+    await expect(repository.queueIntent({command:stale,status:"pending_location",createdAt:at,updatedAt:at},continuationId))
+      .rejects.toThrow("stale_revision");
+    expect((await records.get<TripFinancialContinuationV1>(continuationId))?.data.status).toBe("pending");
+    expect(await repository.listPending()).toHaveLength(0);
+  });
+
   it("uses the same continuation contract after a Cancellation Fee submission",async()=>{
     const records=await seed("shift_active","pending",undefined,undefined,"cancellation_fee");
     const {repository,recovery}=createHarness(records,async transitionAt=>gps(transitionAt),["after-cancel-trip"]);
