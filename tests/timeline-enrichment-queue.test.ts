@@ -5,6 +5,7 @@ import { TimelineEnrichmentQueue } from "../packages/features/timeline";
 import { browserDatabase } from "../packages/storage-browser/src/database";
 import { DexieRecordRepository } from "../packages/storage-browser/src";
 import type { DriverEvent } from "../packages/domain/src/driver-workflow";
+import { DRIVER_EVENT_TYPES } from "../packages/core/src/commands";
 
 function event(eventId: string, eventType: string = "trip_create"): DriverEvent {
   return {
@@ -60,6 +61,7 @@ describe("durable Timeline enrichment queue", () => {
     const nativeEligible = nativeSource.match(/val eligible = setOf\(([\s\S]*?)\)/)?.[1] ?? "";
     const nativeTypes = [...nativeEligible.matchAll(/"([^"]+)"/g)].map(match => match[1]).sort();
     expect(nativeTypes).toEqual([...eventTypes].sort());
+    expect([...DRIVER_EVENT_TYPES].every(type => eventTypes.includes(type))).toBe(true);
     const events = eventTypes.map(type => event("location-source-" + type, type));
     await expect(queue.enqueue(events)).resolves.toBe(eventTypes.length);
     for (const type of eventTypes) {
