@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 export async function assertVisibleControlsAccessible(page, screenName) {
   const controls = await page.locator(
-    'button:visible, a[href]:visible, input:visible, select:visible, textarea:visible, [role="button"]:visible, [role="tab"]:visible'
+    'button:visible, a[href]:visible, input:visible, select:visible, textarea:visible, summary:visible, [role="button"]:visible, [role="link"]:visible, [role="tab"]:visible, [role="checkbox"]:visible, [role="radio"]:visible, [role="switch"]:visible, [role="menuitem"]:visible, [role="option"]:visible'
   ).evaluateAll(elements => elements.map(element => {
     const labelledBy = (element.getAttribute("aria-labelledby") ?? "")
       .split(/\\s+/)
