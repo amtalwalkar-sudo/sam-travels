@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+
+export async function assertVisibleControlsAccessible(page, screenName) {
+  const controls = await page.locator(
+    'button:visible, a[href]:visible, input:visible, select:visible, textarea:visible, [role="button"]:visible, [role="tab"]:visible'
+  ).evaluateAll(elements => elements.map(element => {
+    const labelledBy = (element.getAttribute("aria-labelledby") ?? "")
+      .split(/\\s+/)
+      .filter(Boolean)
+      .map(id => document.getElementById(id)?.textContent ?? "")
+      .join(" ")
+      .trim();
+    const labels = Array.from(element.labels ?? [])
+      .map(label => label.textContent ?? "")
+      .join(" ")
+      .trim();
+    const parentLabel = element.closest("label")?.textContent?.trim() ?? "";
+    const name = [
+      element.getAttribute("aria-label") ?? "",
+      labelledBy,
+      labels,
+      parentLabel,
+      element.innerText ?? "",
+      element.textContent ?? "",
+      element.getAttribute("placeholder") ?? "",
+      element.getAttribute("title") ?? "",
+      element.getAttribute("alt") ?? "",
+      element.getAttribute("value") ?? "",
+    ].map(value => value.trim()).find(Boolean) ?? "";
+    return {
+      tag: element.tagName.toLowerCase(),
+      type: element.getAttribute("type") ?? "",
+      role: element.getAttribute("role") ?? "",
+      name: name.replace(/\\s+/g, " ").trim(),
+      disabled: element.hasAttribute("disabled") || element.getAttribute("aria-disabled") === "true",
+    };
+  }));
+  const missing = controls.filter(control => !control.name);
+  assert.deepEqual(missing, [], screenName + " has visible controls without accessible names");
+  console.log("[visible-control-audit]", screenName + ":", controls.length, "controls named");
+  return controls;
+}
