@@ -157,20 +157,9 @@ object DriverWorkflowStore {
                 require(command.optString("eventType")=="trip_create"&&command.optInt("workflowVersion",1)==2) {
                     "trip_financial_continuation_command_invalid"
                 }
-                val continuationRow=db.records().get(continuationId)?:error("trip_financial_continuation_missing")
-                val continuationEnvelope=JSONObject(continuationRow.json)
-                val continuationData=continuationEnvelope.optJSONObject("data")?:error("trip_financial_continuation_invalid")
-                require(continuationData.optString("continuationId")==continuationId&&
-                    continuationData.optString("status")=="pending"&&
-                    continuationId=="work:trip-financial-continuation:"+continuationData.optString("tripId")) {
-                    "trip_financial_continuation_not_pending"
-                }
-                continuationData.put("status","attempting").put("attemptEventId",eventId)
-                    .put("attemptTransitionAt",command.getString("transitionAt"))
-                    .put("updatedAt",now).remove("reason")
-                continuationEnvelope.put("revision",continuationEnvelope.optInt("revision",0)+1)
-                    .put("updatedAt",now).put("data",continuationData)
-                save(db,continuationId,continuationEnvelope,now)
+                DriverFinancialContinuationStore.markAttempting(
+                    db, continuationId, eventId, command.getString("transitionAt"), now,
+                )
             }
             save(db, key, intent, now)
             result = intent
@@ -334,26 +323,7 @@ object DriverWorkflowStore {
                     .put("createdAt", now)
             DriverWorkflowContract.validateOutbox(outbox)
             save(db, "driver-outbox:$revision", outbox, now)
-            if(eventType=="trip_create") {
-                val continuations=db.records().list().filter { it.id.startsWith("work:trip-financial-continuation:") }
-                    .mapNotNull { stored ->
-                        val envelope=JSONObject(stored.json)
-                        val data=envelope.optJSONObject("data") ?: error("trip_financial_continuation_invalid")
-                        if(data.optString("attemptEventId")==eventId) Pair(stored,envelope) else null
-                    }
-                require(continuations.size<=1) { "trip_financial_continuation_attempt_ambiguous" }
-                continuations.singleOrNull()?.let { (stored,envelope) ->
-                    val data=envelope.getJSONObject("data")
-                    require(data.optString("status")=="attempting"&&data.optString("tripId").isNotBlank()) {
-                        "trip_financial_continuation_attempt_invalid"
-                    }
-                    data.put("status","completed").put("completedEventId",eventId)
-                        .put("completedAt",now).put("updatedAt",now).remove("reason")
-                    envelope.put("revision",envelope.optInt("revision",0)+1)
-                        .put("updatedAt",now).put("data",data)
-                    save(db,stored.id,envelope,now)
-                }
-            }
+            if(eventType=="trip_create") DriverFinancialContinuationStore.acknowledgeForEvent(db,eventId,now)
             committed = next
         }
         return committed ?: error("transition_not_committed")
