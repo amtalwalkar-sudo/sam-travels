@@ -20,7 +20,7 @@ const sameCommand=(left:DriverIntent["command"],right:DriverIntent["command"])=>
 export class DexieDriverWorkflowRepository implements DriverWorkflowRepository{
  private listeners=new Set<(s:DriverStateProjection)=>void>();
  async getSnapshot(){const value=(await states().get("driver-state"))?.value??EMPTY_DRIVER_STATE;assertDriverStateContract(value);return value}
- async queueIntent(intent:DriverIntent){
+ async queueIntent(intent:DriverIntent,continuationId?:string){
   assertDriverIntentContract(intent);
   if(intent.status!=="pending_location")throw new Error("invalid_driver_intent");
   const outcome=await browserDatabase.transaction("rw",browserDatabase.records,states(),intents(),async()=>{
@@ -33,6 +33,16 @@ export class DexieDriverWorkflowRepository implements DriverWorkflowRepository{
    });
    if(decision==="idempotent_replay"){
     if(!sameEvent)throw new Error("duplicate_event_identity_missing");
+    if(continuationId){
+     const stored=await browserDatabase.records.get(continuationId);
+     if(!stored)throw new Error("trip_financial_continuation_missing");
+     const continuation=stored.data as TripFinancialContinuationV1;
+     assertTripFinancialContinuationV1(continuation);
+     if(continuation.attemptEventId!==intent.command.eventId||
+       (continuation.status!=="attempting"&&continuation.status!=="completed")) {
+      throw new Error("trip_financial_continuation_attempt_invalid");
+     }
+    }
     return {intent:sameEvent};
    }
    if(decision!=="accept"){
@@ -75,6 +85,30 @@ export class DexieDriverWorkflowRepository implements DriverWorkflowRepository{
      (record.data as {kind?:string;status?:string}).kind==="cancellation_fee"&&
      (record.data as {kind?:string;status?:string}).status==="pending");
     if(outstanding)throw new Error("trip_cancellation_fee_required");
+   }
+   if(continuationId){
+    if(intent.command.eventType!=="trip_create"||intent.command.workflowVersion!==2)
+     throw new Error("trip_financial_continuation_command_invalid");
+    const stored=await browserDatabase.records.get(continuationId);
+    if(!stored)throw new Error("trip_financial_continuation_missing");
+    const continuation=stored.data as TripFinancialContinuationV1;
+    assertTripFinancialContinuationV1(continuation);
+    if(continuation.continuationId!==continuationId||continuation.status!=="pending")
+     throw new Error("trip_financial_continuation_not_pending");
+    const source=await browserDatabase.records.get(continuation.sourceObligationId);
+    if(!source||source.deletedAt||(source.data as {status?:string;kind?:string;tripId?:string;
+      cancellationEventId?:string;endRideEventId?:string}).status!=="submitted"||
+      (source.data as {kind?:string}).kind!==continuation.sourceKind||
+      (source.data as {tripId?:string}).tripId!==continuation.tripId||
+      (continuation.sourceKind==="cancellation_fee"
+       ?(source.data as {cancellationEventId?:string}).cancellationEventId
+       :(source.data as {endRideEventId?:string}).endRideEventId)!==continuation.sourceEventId)
+      throw new Error("trip_financial_continuation_source_invalid");
+    const updatedAt=new Date().toISOString();
+    const attempting:TripFinancialContinuationV1={...continuation,status:"attempting",
+      attemptEventId:intent.command.eventId,attemptTransitionAt:intent.command.transitionAt,updatedAt};
+    assertTripFinancialContinuationV1(attempting);
+    await browserDatabase.records.put({...stored,revision:stored.revision+1,updatedAt,data:attempting});
    }
    await intents().add(intent);
    return {intent};
