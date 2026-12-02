@@ -358,7 +358,7 @@ class DriverOverlayService:Service(){
      .put("provider",location.provider?:"android")
     NativeStartupRecovery.ensure(db)
     DriverWorkflowStore.complete(db,id,gps)
-    if(databaseNameForService==null)TimelineEnrichmentScheduler.schedule(this)
+    if(databaseNameForService==null)TimelineEnrichmentScheduler.schedule(this, appendAfterCurrent = true)
     main.post{transitionInFlight=false;refresh("Recorded · "+command.optString("eventType").replace("_"," "));recoverPendingFinancialContinuation()}
    }catch(e:Exception){markAttention(id,intent,e.message?:"commit_failed")}
   }
