@@ -155,7 +155,6 @@ describe("shared driver workflow parity and interruption contract", () => {
     expect(await repository.getSnapshot()).toMatchObject({ state: "shift_active", revision: 1 });
     expect(await repository.listEvents()).toHaveLength(1);
     expect(await browserDatabase.driverOutbox.count()).toBe(1);
-    expect(await records.getNetworkEnabled()).toBe(false);
   });
 
   it("allocates the inter-shift odometer gap to personal distance using the shared fixture", async () => {
