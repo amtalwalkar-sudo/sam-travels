@@ -284,7 +284,7 @@ export class TimelineEnrichmentQueue {
       .filter(row => typeof row.data.latitude === "number" && typeof row.data.longitude === "number")
       .filter(row => row.data.status === "pending" ||
         (row.data.status === "retry_wait" && (!row.data.nextAttemptAt || Date.parse(row.data.nextAttemptAt) <= nowMs)))
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      .sort((a, b) => a.data.createdAt.localeCompare(b.data.createdAt) || a.createdAt.localeCompare(b.createdAt))
       .slice(0, Math.max(1, Math.min(limit, MAX_BATCH_SIZE)));
     const result: Record<string, TimelineLocationEnrichment> = {};
     for (const row of all) {
