@@ -138,9 +138,12 @@ class TimelineEnrichmentStoreTest {
         try {
             val sourceAt = "2026-12-03T05:00:00+05:30"
             val id = "timeline-enrichment:future-room-recovery"
-            database.records().put(envelope(id, JSONObject()
-                .put("eventId", "future-room-recovery").put("status", "pending")
-                .put("provider", "geoapify").put("createdAt", "").put("attempts", 0)))
+            val incomplete = JSONObject().put("eventId", "future-room-recovery")
+                .put("status", "pending").put("provider", "geoapify").put("createdAt", "").put("attempts", 0)
+            val priorEnvelope = JSONObject().put("id", id).put("schemaVersion", 1)
+                .put("createdAt", sourceAt).put("updatedAt", sourceAt).put("source", "integration")
+                .put("revision", 1).put("data", incomplete)
+            database.records().put(StoredRecord(id, priorEnvelope.toString(), 1, sourceAt))
             val event = JSONObject()
                 .put("eventId", "future-room-recovery")
                 .put("command", JSONObject().put("eventType", "shift_end"))
