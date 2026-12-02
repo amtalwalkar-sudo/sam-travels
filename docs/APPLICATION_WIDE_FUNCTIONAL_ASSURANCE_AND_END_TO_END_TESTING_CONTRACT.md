@@ -10,7 +10,7 @@ The owner has directed that this application-wide assurance effort take priority
 
 - **Baseline:** the dedicated assurance branch is created from the repository's current `main`, so the initial audit measures the existing application without mixing in the UI/UX modernisation branch's implementation changes.
 - **Separate delivery:** assurance documentation, audit evidence, regression tests and in-scope functional fixes are delivered through a separate draft pull request targeting `main`.
-- **UI/UX workstream:** PR #110 (`feat/ui-ux-shell-functional-modernisation`) is frozen in its current open, draft, unmerged state. Do not merge, close, rebase or add assurance implementation changes to it as part of this work.
+- **UI/UX workstream:** PR #110 (`feat/ui-ux-shell-functional-modernisation`) is preserved in its current open, draft, unmerged state. Do not merge, close, rebase, force-push, delete its branch, or add assurance implementation changes to it as part of this work. Reconcile it by read-only inspection of its contracts, changed files, tests and CI evidence. Maintain distinct evidence for the `main` baseline and PR #110 head; do not imply PR #111 tests PR #110 code unless the exact tested tree contains those changes. Any future integration sequence requires explicit owner approval.
 - **No implicit merge authority:** the assurance PR also remains draft and unmerged until the owner explicitly approves a merge.
 - **Execution order:** (A) read-only baseline and owner-contract reconciliation; (B) workflow/runtime coverage and gap matrix; (C) targeted tests and independent calculation oracles; (D) smallest in-scope defect fixes with regression protection; (E) complete workflow, recovery and parity verification; (F) final exact-SHA CI, evidence report and installable debug APK when the Android build and artifact gates pass.
 - **Delivery boundaries:** physical phone/OEM acceptance, live Dropbox account integration and live geocoding provider verification remain separate deferred gates. Their exclusion does not waive deterministic automated tests required by existing contracts.
@@ -55,6 +55,14 @@ The result is an evidence-backed application health report and a closed defect l
 4. No user-side setup, USB debugging, manual phone operation or external account credentials are prerequisites for the in-scope work.
 
 These exclusions are deferrals, not passes. Report them separately and never use them to conceal an in-scope failure.
+
+## 1.2 PR preservation, reconciliation and reporting
+
+- PR #110 and PR #111 are separate deliverables. Preserve both histories and branches; do not merge, close, delete, rebase or force-push either PR without explicit owner approval.
+- PR #110 remains the UI/UX implementation workstream. PR #111 remains the application-wide assurance workstream based on `main`. Reconcile dependencies and overlapping behaviour through read-only comparison and explicit evidence; never silently fold one PR into the other.
+- Verify each PR's actual head SHA, base SHA, commit list, changed-file diff, state and CI evidence. A branch ref SHA and a PR head SHA must agree before claiming that a commit is included in that PR. If they disagree, stop implementation on that branch and resolve synchronization before proceeding.
+- Keep baseline and PR #110 verification distinct unless a tested commit/tree explicitly includes both sets of changes. Report which exact tree each test exercised.
+- After each successfully completed level, report completed work, repository paths/commit SHA, tests and exact results, remaining work, blockers and a sanity check. Never report an unverified action as complete. Continue ordinary inspection, implementation and testing without unnecessary approval pauses.
 
 ## 3. Non-negotiable guardrails
 
@@ -174,6 +182,11 @@ Complete the work in this sequence, keeping it one continuous effort where pract
 - Inventory existing tests and coverage; mark existing evidence with its exact baseline.
 - Produce the application-wide requirement/workflow/runtime matrix and gap list.
 - Do not edit production behaviour during this read-only pass.
+
+**Pre-Phase-B documentation and synchronization gate — mandatory**
+- Reconcile owner-approved requirement changes into the relevant owner contract, assurance contract and Phase A matrix before implementation.
+- Verify PR #110 and PR #111 remain open, draft and unmerged; verify branch refs and PR head SHAs agree and intended documentation commits appear in PR #111's actual commit list and diff.
+- Do not start Phase B while this gate is unresolved.
 
 **Phase B — Targeted test foundation**
 - Reuse existing fixtures, harnesses and test helpers.
