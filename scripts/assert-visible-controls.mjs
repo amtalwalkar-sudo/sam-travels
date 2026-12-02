@@ -40,3 +40,21 @@ export async function assertVisibleControlsAccessible(page, screenName) {
   console.log("[visible-control-audit]", screenName + ":", controls.length, "controls named");
   return controls;
 }
+
+export async function exerciseVisibleDisclosureControls(page, screenName) {
+  const summaries = page.locator("summary:visible");
+  const count = await summaries.count();
+  for (let index = count - 1; index >= 0; index -= 1) {
+    const summary = summaries.nth(index);
+    if (!(await summary.isVisible())) continue;
+    const details = summary.locator("xpath=..");
+    const before = await details.evaluate(element => element.open);
+    await summary.click();
+    const opened = await details.evaluate(element => element.open);
+    assert.notEqual(opened, before, screenName + " disclosure did not toggle: " + (await summary.innerText()));
+    await summary.click();
+    const restored = await details.evaluate(element => element.open);
+    assert.equal(restored, before, screenName + " disclosure did not restore its prior state");
+  }
+  console.log("[visible-control-audit]", screenName + ":", count, "disclosure controls toggled and restored");
+}
