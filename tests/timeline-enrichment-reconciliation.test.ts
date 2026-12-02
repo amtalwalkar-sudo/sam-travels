@@ -78,7 +78,7 @@ describe("Timeline enrichment source reconciliation", () => {
     const envelopeAt = source.committedAt;
     await records.put({
       id: "timeline-enrichment:event-legacy-future", schemaVersion: 1,
-      createdAt: envelopeAt, updatedAt: envelopeAt, source: "integration", revision: 1,
+      createdAt: envelopeAt, updatedAt: "2026-12-02T16:41:08.000Z", source: "integration", revision: 1,
       data: {
         eventId: source.eventId, latitude: source.gps.latitude, longitude: source.gps.longitude,
         accuracyMeters: source.gps.horizontalAccuracyM, fixAt: source.gps.fixAt,
