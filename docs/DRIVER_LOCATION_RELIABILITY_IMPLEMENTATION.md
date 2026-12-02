@@ -4,7 +4,7 @@ Status: implementation plan for one integrated pull request.
 
 ## Scope and authority
 
-This change improves event-scoped GPS acquisition, driver interaction responsiveness, and optional Timeline reverse-geocoding recovery. It does not introduce continuous location tracking, a second driver workflow, a second persistence authority, or a network dependency for recording trips.
+This change improves event-scoped GPS acquisition, driver interaction responsiveness, and automatic deferred Timeline reverse-geocoding recovery. It does not introduce continuous location tracking, a second driver workflow, a second persistence authority, or a network dependency for recording trips.
 
 The owning authorities remain:
 - `docs/LOCATION_AND_STATE_TIMING_CONTRACT.md` for event GPS evidence and timestamp integrity.
@@ -29,7 +29,7 @@ The existing `gps-event-fix-v1` contract is strict: accuracy must be 50 metres o
 A swipe receives immediate visual acknowledgement. Persist its stable intent promptly through the authoritative repository, then acquire GPS asynchronously. Keep the screen, navigation, animations, clock, and unrelated presentation responsive. Prevent conflicting state transitions while one transition is unresolved, but do not block unrelated UI work. A transition is not shown as completed until valid GPS evidence and the authoritative local transaction commit. Retries remain idempotent.
 
 ### 5. Durable offline Timeline enrichment
-Treat reverse geocoding as optional derived enrichment, never as trip evidence or a prerequisite for committing a driver event. Persist an idempotent pending enrichment task keyed to the immutable event identity and coordinates. Store the provider result/status separately from the original event. Success, not-found, disabled-network, and retryable failure states must be distinguishable. Repeated processing must not duplicate work or alter the source event.
+Treat reverse geocoding as optional derived enrichment, never as trip evidence or a prerequisite for committing a driver event. Persist an idempotent pending enrichment task keyed to the immutable event identity and coordinates. Store the provider result/status separately from the original event. Success, not-found, capture-unavailable and retryable transport failure states must be distinguishable. Legacy network-disabled rows are eligible for automatic retry when connectivity returns. Repeated processing must not duplicate work or alter the source event.
 
 ### 6. Platform connectivity scheduling and responsibility boundaries
 All requests continue through the existing shared network policy gateway. A disabled user network policy must prevent dispatch even when the device is online.
