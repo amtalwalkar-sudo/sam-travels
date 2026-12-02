@@ -23,7 +23,7 @@ This is an explicit owner-approved expansion of PR #111's assurance scope. It do
 
 Audit and close any remaining conformance gaps in the existing approved source capabilities:
 
-1. Fuel purchase entry and immutable source facts, including amount, price/kg, derived quantity, odometer, full/partial classification, original submission timestamp and Fuel-scoped GPS evidence.
+1. Fuel purchase entry and immutable source facts, including amount, price/kg, derived quantity, odometer, full/partial classification, original submission timestamp and Fuel-scoped GPS evidence. After GPS evidence is durably saved, resolve locality asynchronously through the existing durable Timeline enrichment queue; GPS capture and geocoding must never block purchase submission.
 2. Full-to-full CNG measurement: the opening full refill establishes the baseline; partial purchases and the closing full refill contribute quantity and spend; partial purchases never become checkpoints; incomplete or invalid intervals never produce invented mileage or cost rates.
 3. Prospective weighted fuel cost/km history with source IDs/revisions and effective-date provenance. A completed interval's new rate applies from the next business date, never retroactively.
 4. Separate Platform Fees, Traffic Challans and Miscellaneous Business Expense source records and their existing dedicated Admin forms, in the approved Admin hierarchy and shared form architecture.
