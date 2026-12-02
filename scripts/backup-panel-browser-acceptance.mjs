@@ -10,7 +10,7 @@ const server = spawn("npm", ["run", "dev", "--", "--host", "127.0.0.1", "--port"
 let browser;
 let uploadedBytes;
 let uploadedPath;
-let failNextUpload = true;
+let failedUploadAttemptsRemaining = 3;
 const corsHeaders = {
   "access-control-allow-origin": baseUrl,
   "access-control-allow-methods": "POST, OPTIONS",
@@ -104,8 +104,8 @@ try {
       return;
     }
     if (url.pathname === "/2/files/upload") {
-      if (failNextUpload) {
-        failNextUpload = false;
+      if (failedUploadAttemptsRemaining > 0) {
+        failedUploadAttemptsRemaining -= 1;
         await route.fulfill({ status: 503, headers: corsHeaders, contentType: "application/json", body: JSON.stringify({ error_summary: "mock_upload_temporarily_unavailable" }) });
         return;
       }
