@@ -1,68 +1,49 @@
-# Internet Access Control Contract
+# Offline-First Connectivity and Network Capability Contract
 
 ## Product rule
 
-Sam Travels is a local-first, offline-capable application. Core driver and business workflows must operate without internet. Network access is an explicit, user-controlled capability exposed by a dedicated Internet icon in the main application header, immediately beside the GPS status/permission icon.
+Sam Travels is a local-first, offline-capable application. Core driver and business workflows must remain usable without internet. Connectivity is an environmental condition, not a user-controlled in-app capability. The application must not expose or persist an Internet Access master toggle, and Timeline locality enrichment must not require a per-session opt-in.
 
-This is an in-app network policy control, not an Android runtime permission prompt. Android's `INTERNET` manifest permission is a normal install-time permission; the app must not imply that tapping the icon grants a runtime OS permission. The icon enables or disables Sam Travels' own use of network-dependent capabilities. Actual connectivity, captive portals, authentication, and OS restrictions remain separate status conditions.
+Removing the in-app toggle does not bypass Android permissions, browser security, OS network restrictions, provider authentication, capability-specific consent, or explicit user confirmation for sensitive operations such as cloud restore.
 
-## Header control and user experience
+## Connectivity awareness
 
-- Show a dedicated Internet icon adjacent to the GPS icon on the PWA and native Android surfaces.
-- The icon must communicate the app's network policy state at a glance: enabled or disabled. Its detail/status view should distinguish policy disabled, device offline/no connection, connecting/working, and service/authentication error.
-- Tapping the icon opens a clear, compact control where the user can enable or disable Sam Travels' internet access. The control must explain that enabling it allows configured online capabilities, including Dropbox backup and optional services such as reverse geocoding.
-- The enabled state is an explicit user choice and must persist across app restarts and device reboots. Do not silently enable it because connectivity becomes available, an update is installed, or a new feature is added.
-- Disabling access stops or cancels eligible app-initiated network work, prevents new optional requests, and leaves local workflows and queued local data intact. Handle in-flight operations safely; never lose local records.
-- Display actual connectivity separately from the user's enabled/disabled policy. Turning the policy on does not mean the device is online or that Dropbox is authenticated.
-- The PWA and native Android shell must read and update the same persisted network-policy setting. Changes propagate locally between surfaces without cloud access.
+- The PWA uses browser connectivity signals (online/offline) and lifecycle opportunities (focus, pageshow, visibility changes) to resume durable work while active.
+- The PWA must not use recurring timers, periodic fetches, repeated reachability probes or equivalent polling to detect connectivity.
+- A browser/WebView that is suspended, frozen, closed or killed cannot guarantee background execution. Pending work resumes on the next eligible foreground/lifecycle event.
+- Android uses platform network constraints/callbacks and unique WorkManager work for durable background processing. Do not keep a permanent service, wake lock or recurring timer solely to discover connectivity.
+- OS/browser connectivity is not proof that a provider is reachable. Attempt eligible work through its approved security boundary; preserve it on transport failure and use bounded retry backoff.
+- Connectivity notifications and concurrent drain requests must be deduplicated. Queue processing is bounded and idempotent.
+- Dropbox backup requires a valid connected Dropbox OAuth account, required recovery material and an eligible network/scheduler opportunity. Automatic backup is best-effort; restore remains explicitly user-initiated, reviewed and confirmed.
+- Future online capabilities must declare their purpose, data scope, authentication/consent requirements and offline fallback. Do not introduce a replacement master switch.
 
-## Network policy enforcement
+## GPS evidence and reverse geocoding
 
-- All app-initiated network requests must pass through one application-level network capability/policy gateway. Feature modules must not call fetch, HTTP clients, SDKs, or third-party endpoints directly.
-- The gateway checks the persisted user policy, actual connectivity, feature-specific enablement where applicable, and authentication before dispatch.
-- Default policy is disabled until the user explicitly enables it.
-- No hidden analytics, telemetry, geocoding, map tiles, remote fonts, update checks, or other background requests may bypass the gateway. Keep required application assets local or cache them so the core app shell remains usable offline.
-- No online call may be a prerequisite for a core driver action, local persistence, timer, report, calculation, PWA/native overlay synchronization, or recovery of local state.
-- Network failures must degrade gracefully to local operation. Retain queued work and show a concise, recoverable status; never block driver gestures or discard data.
-- The gateway must be extensible: future online capabilities register a named capability, purpose, data scope, and offline fallback. Adding a capability must not silently broaden existing network permissions.
+- Capture event-scoped GPS evidence locally at the source-defined driver transitions and Fuel submission. Preserve coordinates, accuracy, provider/source and the actual GPS-fix timestamp separately from the business event/purchase timestamp.
+- GPS capture and local persistence must not depend on internet or reverse geocoding. A driver action or Fuel purchase must never wait for geocoding.
+- Reverse geocoding is automatic deferred enrichment for captured coordinates. It runs when connectivity and the relevant platform scheduler permit; it does not require a Timeline session opt-in.
+- Persist enrichment work separately from immutable source events/evidence. Use stable source identity, idempotency and restart-safe queue state.
+- Store provider, lookup time, normalized locality and status as derived data. Never rewrite source coordinates, event timestamps, purchase timestamps or GPS-fix timestamps.
+- Preserve pending work across offline periods, WebView reload/closure, Android process death/restart, retries and supported backup/restore flows.
+- Never fabricate a GPS fix, reuse another event's fix, silently substitute last-known coordinates or present a later recovery fix as proof of the original event-time location.
+- The PWA uses online/focus/pageshow/visibility/queue-update events plus one-shot timers only for persisted retry deadlines after actual failures. Android uses unique WorkManager jobs with a CONNECTED constraint, bounded batches and bounded backoff.
 
-## Capability behavior
+## Geocoding security and privacy
 
-### Dropbox backup and restore
-
-- Dropbox operations are allowed only while the master Internet Access policy is enabled and the user has connected Dropbox through OAuth.
-- Daily automatic backup may run when the policy is enabled, Dropbox is authenticated, connectivity is available, and the scheduler/OS permits it. If internet access is disabled or unavailable, defer the backup and retry at the next eligible opportunity without affecting local work.
-- Restore is always an explicit user-initiated operation with source/scope review and confirmation. The master toggle authorizes network access; it does not authorize replacing local data automatically.
-- Preserve the existing checkpoint-before-restore, validation, and recoverability safeguards.
-- Turning the master toggle off pauses new Dropbox requests and safely defers pending backup work. It must not delete local data, backups, credentials, or queued backup intent.
-
-### Optional reverse geocoding and future services
-
-- GPS coordinates are captured and stored locally at the defined user-triggered events, independently of internet access.
-- Reverse geocoding (coordinates to locality/address) is an optional online enrichment. It may run only when the master Internet Access policy is enabled and the user separately opts in for the current Timeline session.
-- The app sends only one event's latitude/longitude to the Sam Travels server-side Geoapify proxy. The proxy validates coordinate bounds and allowed origins, applies per-IP rate limiting, adds the Geoapify API key server-side, and returns only a normalized locality label.
-- The Geoapify API key is a Cloudflare Worker secret. It must never appear in the PWA bundle, Vite environment variables, Android APK/resources, client requests, repository, logs or CI artifacts.
-- If the proxy URL or server secret is not configured, enrichment remains unavailable; do not fall back to a direct client-to-Geoapify request.
-- If offline or disabled, preserve the coordinates and mark locality enrichment as pending/unavailable; do not block or alter the original event, coordinates, transition timestamp, or GPS fix timestamp.
-- When access later becomes available, eligible enrichment can be retried idempotently. Store provider, lookup time, result, and status separately from the immutable GPS evidence.
-- New internet-dependent features must follow the same opt-in gateway and offline-fallback rules.
-
-## Security, privacy, and observability
-
-- Request only the data needed for the specific enabled capability. Do not transmit the full business database for a locality lookup.
-- Explain the purpose and data sent before first use of a new optional capability where appropriate. Master Internet Access alone is not consent to send GPS coordinates to a third-party geocoder; Timeline location enrichment requires its own explicit session opt-in. The UI must explain that coordinates are sent through the Sam Travels proxy to Geoapify.
-- Keep the Geoapify API key exclusively in the server-side Worker secret store. The client receives only the non-secret proxy URL. Restrict the proxy to an exact origin allowlist, coordinate-only requests and per-IP rate limiting; never accept bulk event or business payloads.
-- Keep OAuth tokens in platform-appropriate secure storage; never expose them in logs, exports, or UI.
-- Record operational status without logging secrets or unnecessary personal/financial data.
-- Provide a clear way to see why an operation did not run: policy disabled, device offline, authentication required, service unavailable, or OS/scheduler deferred.
+- Send only the individual event's latitude/longitude to the Sam Travels server-side Geoapify proxy.
+- The proxy validates coordinate bounds and allowed origins, applies per-IP rate limiting, adds the Geoapify API key server-side and returns only a normalized locality label.
+- The Geoapify API key remains a Cloudflare Worker secret. It must never appear in the PWA bundle, Vite environment variables, Android APK/resources, client requests, repository, logs or CI artifacts.
+- If the proxy URL or server secret is not configured, enrichment remains unavailable; never fall back to a direct client-to-Geoapify request.
+- Retain the actual failure class (offline/transport, authentication/configuration, provider unavailable, permanent not-found) without leaking credentials or unnecessary personal/financial data.
 
 ## Acceptance tests
 
-- With Internet Access disabled and the device online, verify no app-initiated external requests occur and every core workflow remains usable.
-- With Internet Access enabled but device offline, verify core workflows remain usable and online tasks are safely deferred.
-- Toggle access off/on across PWA and native overlay and verify the persisted state synchronizes without internet.
-- Restart the app and reboot the device; verify the user's choice is retained.
-- Verify Dropbox automatic backup runs only when policy, authentication, connectivity, and scheduler conditions permit; verify restore still requires explicit user confirmation.
-- Verify GPS event capture succeeds offline and reverse geocoding is deferred; when enabled later, enrichment must not rewrite original GPS evidence or timestamps.
-- Verify the Geoapify key is absent from PWA/Android outputs; the proxy rejects invalid coordinates and unapproved origins, applies rate limiting, and never returns provider credentials or raw upstream error bodies.
-- Add a test online capability and verify it cannot bypass the gateway.
+- With the device/browser offline, verify all core workflows and local GPS evidence capture remain usable and durable.
+- When connectivity returns, verify pending enrichment and configured backup work resume without polling or a user toggle.
+- Verify PWA online/focus/pageshow/visibility and queue-update opportunities trigger bounded work; verify no recurring 60-second timer or reachability probe exists.
+- Verify Android unique WorkManager processing uses network constraints, survives process interruption/restart within OS guarantees and applies bounded backoff.
+- Verify Timeline enrichment runs automatically without a session opt-in and does not mutate source GPS evidence or timestamps.
+- Verify Fuel purchase time and GPS-fix time remain distinct, including delayed or recovered GPS capture.
+- Verify Dropbox OAuth, recovery material, backup scheduling and explicit restore confirmation remain enforced without a master Internet Access setting.
+- Verify proxy origin/coordinate validation, rate limiting, secret isolation and minimal response behaviour.
+- Verify browser and Room queue semantics, retry behaviour, source identity and backup/restore parity.
