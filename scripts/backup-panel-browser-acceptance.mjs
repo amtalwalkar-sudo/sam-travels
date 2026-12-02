@@ -137,6 +137,7 @@ try {
     const message = document.querySelector(".backup-message")?.textContent?.trim();
     return connected || Boolean(message && !message.includes("Finishing connection"));
   });
+  await assertVisibleControlsAccessible(page, "Connected Dropbox backup controls");
   const connectionMessage = await page.locator(".backup-message").innerText();
   assert.equal(
     await page.locator(".backup-heading .pill.good").getByText("CONNECTED").count(),
