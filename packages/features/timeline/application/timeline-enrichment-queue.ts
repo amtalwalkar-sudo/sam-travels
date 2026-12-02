@@ -4,7 +4,7 @@ import type { RecordEnvelope } from "../../../core/src/types";
 import type { DriverEvent } from "../../../domain/src/driver-workflow";
 import type { ReverseGeocoderAdapter, TimelineLocationEnrichment, TimelineLocationMap } from "./timeline-reverse-geocoding";
 import type { TimelineEnrichmentRecord } from "./timeline-enrichment-record";
-import { reconcileTimelineEnrichment } from "./timeline-enrichment-reconciliation";
+import { monotonicTimelineEnvelopeUpdatedAt, reconcileTimelineEnrichment } from "./timeline-enrichment-reconciliation";
 export const TIMELINE_ENRICHMENT_RECORD_PREFIX = "timeline-enrichment:";
 export const FUEL_LOCATION_CAPTURE_POLICY_V1 = Object.freeze({
   version: "fuel-submit-fix-v1" as const,
@@ -63,7 +63,7 @@ export class TimelineEnrichmentQueue {
         continue;
       }
       const next: RecordEnvelope<TimelineEnrichmentRecord> = {
-        id, schemaVersion: 1, createdAt, updatedAt: createdAt, source: "integration", revision: 1,
+        id, schemaVersion: 1, createdAt: now, updatedAt: now, source: "integration", revision: 1,
         data: (() => {
           const cached = resolvedCoordinates.get(this.coordinateKey(gps.latitude, gps.longitude));
           return {
@@ -133,11 +133,11 @@ export class TimelineEnrichmentQueue {
         capturePolicyVersion: FUEL_LOCATION_CAPTURE_POLICY_V1.version,
       };
       await this.records.put({
-        id, schemaVersion: 1, createdAt: purchase.createdAt, updatedAt: now,
+        id, schemaVersion: 1, createdAt: now, updatedAt: now,
         source: "integration", revision: 1, data,
       });
       enrichmentRows.set(id, {
-        id, schemaVersion: 1, createdAt: purchase.createdAt, updatedAt: now,
+        id, schemaVersion: 1, createdAt: now, updatedAt: now,
         source: "integration", revision: 1, data,
       } as RecordEnvelope<TimelineEnrichmentRecord>);
       recovered += 1;
@@ -368,7 +368,8 @@ export class TimelineEnrichmentQueue {
     updatedAt: string,
   ) {
     const next: RecordEnvelope<TimelineEnrichmentRecord> = {
-      ...current, updatedAt, revision: current.revision + 1, data,
+      ...current, updatedAt: monotonicTimelineEnvelopeUpdatedAt(current.createdAt, updatedAt),
+      revision: current.revision + 1, data,
     };
     const repository = this.records as RecordRepository & {
       compareAndSet?: (id: string, expectedRevision: number | null, next: RecordEnvelope<unknown>) => Promise<boolean>;
