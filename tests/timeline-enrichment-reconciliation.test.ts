@@ -65,7 +65,7 @@ describe("Timeline enrichment source reconciliation", () => {
     await expect(queue.enqueue([source])).resolves.toBe(1);
     await queue.drain();
 
-    const row = await records.get("timeline-enrichment:event-future-source");
+    const row = await records.get<import("../packages/features/timeline").TimelineEnrichmentRecord>("timeline-enrichment:event-future-source");
     expect(row?.createdAt).toBe(new Date(now).toISOString());
     expect(Date.parse(row!.updatedAt)).toBeGreaterThanOrEqual(Date.parse(row!.createdAt));
     expect(row?.data.createdAt).toBe(source.committedAt);
@@ -93,7 +93,7 @@ describe("Timeline enrichment source reconciliation", () => {
 
     await expect(queue.enqueue([source])).resolves.toBe(1);
     await queue.drain();
-    const row = await records.get("timeline-enrichment:event-legacy-future");
+    const row = await records.get<import("../packages/features/timeline").TimelineEnrichmentRecord>("timeline-enrichment:event-legacy-future");
     expect(row?.createdAt).toBe(envelopeAt);
     expect(row?.updatedAt).toBe(envelopeAt);
     expect(row?.revision).toBe(2);
