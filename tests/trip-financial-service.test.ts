@@ -204,6 +204,19 @@ describe("completed-trip financial concurrent submission", () => {
     expect(submitted.updatedBy).toEqual({ personId: "person-driver-1", role: "driver" });
   });
 
+  it("does not submit completed-trip Fare when its continuation identity cannot be reserved", async () => {
+    const records = new MemoryRecords();
+    await records.put(completedObligation("trip_completed_atomic_collision"));
+    const continuationId=tripFinancialContinuationId("trip_completed_atomic_collision");
+    await records.put({id:continuationId,schemaVersion:1,createdAt:"2026-11-10T00:00:00.000Z",
+      updatedAt:"2026-11-10T00:00:00.000Z",source:"web",revision:1,
+      data:{schemaVersion:1,kind:"trip_financial_continuation",continuationId,tripId:"trip_completed_atomic_collision"}});
+    await expect(submitCompletedTripFinancials(records,"web","trip_completed_atomic_collision",values,"fare-collision"))
+      .rejects.toThrow("completed_trip_financials_revision_conflict");
+    const stored=await records.get<CompletedTripFinancialObligation>(cancellationFeeObligationId("trip_completed_atomic_collision"));
+    expect(stored).toMatchObject({revision:1,data:{status:"pending"}});
+  });
+
   it("accepts concurrent replay of the same operation and payload", async () => {
     const records = new MemoryRecords();
     await records.put(completedObligation("trip_completed_1"));
