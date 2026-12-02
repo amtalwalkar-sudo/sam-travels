@@ -47,6 +47,15 @@ export async function assertBrowserStage3GoldenJourney(page) {
     const before = canonicalRows((await readRecords()).filter(isUiSource));
     const uiSourceIds = before.map(row => row.id);
     if (uiSourceIds.length < 5) throw new Error("stage3_golden_journey_missing_ui_source_records");
+    const fuelPurchaseIds = before.filter(row => row.id.startsWith("feature:business-expenses:fuel:"))
+      .map(row => row.id);
+    const fuelEvidenceIds = before.filter(row => row.id.startsWith("timeline-enrichment:fuel:"))
+      .map(row => row.id);
+    if (!fuelPurchaseIds.length || fuelPurchaseIds.some(id =>
+      !fuelEvidenceIds.includes("timeline-enrichment:fuel:" + id)
+    )) {
+      throw new Error("stage3_golden_journey_missing_fuel_gps_evidence_pair");
+    }
     const runtime = await import("/apps/web/src/backup-runtime.ts");
     const recoveryBytes = crypto.getRandomValues(new Uint8Array(32));
     let recoveryBinary = "";
@@ -98,6 +107,7 @@ export async function assertBrowserStage3GoldenJourney(page) {
     await runtime.markRestoreVerified(restore.checkpointId);
     await runtime.discardVerifiedRecoveryCheckpoint(restore.checkpointId);
     return { sourceRecordCount: before.length, uiSourceCount: uiSourceIds.length, uiSourceIds,
+      fuelPurchaseCount: fuelPurchaseIds.length, fuelEvidenceIds,
       restoreProbeId, restoredCount: restore.restoredCount };
   });
   await page.locator(".performance-period-form").getByRole("button", {
@@ -122,6 +132,8 @@ export async function assertBrowserStage3GoldenJourney(page) {
   console.log("Stage 3 same-record golden journey passed:", JSON.stringify({
     sourceRecordCount: evidence.sourceRecordCount,
     uiSourceCount: evidence.uiSourceCount,
+    fuelPurchaseCount: evidence.fuelPurchaseCount,
+    fuelGpsEvidenceCount: evidence.fuelEvidenceIds.length,
     restoredCount: evidence.restoredCount,
     calculationOutputAndProvenanceStable: evidence.calculationOutputAndProvenanceStable,
     calculationSourceRecordCount: evidence.calculationSourceRecords.length,
