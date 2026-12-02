@@ -7,3 +7,19 @@ export function createDeviceReadinessResumeHandler(
     if (visibilityState() === "visible") void refresh();
   };
 }
+
+/** Keeps readiness refresh success, failure feedback and pending cleanup in one tested path. */
+export async function refreshDeviceReadiness<T>(
+  readStatus: () => Promise<T>,
+  applyStatus: (status: T) => void,
+  reportFailure: () => void,
+  finish: () => void,
+): Promise<void> {
+  try {
+    applyStatus(await readStatus());
+  } catch {
+    reportFailure();
+  } finally {
+    finish();
+  }
+}
