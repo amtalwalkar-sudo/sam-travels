@@ -32,6 +32,7 @@ object DriverCancellationFeeStore {
     }
 
     private fun createFinancialContinuation(db:LocalDatabase,tripId:String,sourceKind:String,sourceEventId:String,now:String) {
+        require(tripId.matches(Regex("[A-Za-z0-9_-]{1,128}"))) { "trip_id_invalid" }
         require(sourceKind in setOf("cancellation_fee","completed_ride_financials")) { "trip_financial_continuation_source_invalid" }
         require(sourceEventId.matches(Regex("[A-Za-z0-9_-]{1,128}"))) { "trip_financial_continuation_source_invalid" }
         val id="work:trip-financial-continuation:$tripId"
