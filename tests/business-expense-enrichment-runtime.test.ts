@@ -72,8 +72,8 @@ describe("PWA Timeline enrichment scheduling contract", () => {
       new URL("../apps/web/src/business-expense-enrichment-runtime.ts", import.meta.url),
       "utf8",
     );
-    expect(source).not.toMatch(/\\bsetInterval\\s*\\(/);
-    expect(source).not.toMatch(/\\bfetch\\s*\\(/);
+    expect(source).not.toMatch(/\bsetInterval\s*\(/);
+    expect(source).not.toMatch(/\bfetch\s*\(/);
     expect(source).not.toMatch(/XMLHttpRequest/);
     expect(source).toContain('window.addEventListener("online", wake)');
     expect(source).toContain("queue.nextWakeAt()");
