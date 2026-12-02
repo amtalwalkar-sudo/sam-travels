@@ -220,6 +220,27 @@ try {
   assert.equal(await page.evaluate(() => Number(localStorage.getItem("__workflow_geo_calls") || "0")), 7,
     "each Work transition must acquire fresh event-scoped GPS evidence");
 
+  await page.getByRole("button", { name: "Timeline", exact: true }).click();
+  const timeline = page.getByRole("region", { name: "Timeline history" });
+  await timeline.waitFor({ state: "visible" });
+  await page.getByText("Shift started", { exact: true }).first().waitFor({ state: "visible" });
+  await page.getByRole("button", { name: "Week", exact: true }).click();
+  await page.getByRole("region", { name: "Week activity summary" }).waitFor({ state: "visible" });
+  assert.equal(await page.locator(".timeline-week-day").count(), 7,
+    "Timeline week navigation must render seven selectable calendar days");
+  const dayWithActivity = page.locator(".timeline-week-day").filter({ hasText: /[1-9] events/ }).first();
+  await dayWithActivity.click();
+  await page.getByRole("button", { name: /Ride completed/ }).first().click();
+  await page.getByRole("dialog").waitFor({ state: "visible" });
+  await page.getByText("GPS evidence is attached to this event", { exact: true }).waitFor({ state: "visible" });
+  await page.getByRole("button", { name: "Close event details", exact: true }).click();
+  await page.getByRole("button", { name: "Previous day", exact: true }).click();
+  await page.getByRole("button", { name: "Next day", exact: true }).click();
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await page.getByText("Shift started", { exact: true }).first().waitFor({ state: "visible" });
+
+  console.log("Rendered Timeline acceptance passed: day/week navigation, seven-day selection, persisted Work event readback, event details, GPS evidence and refresh verified.");
   console.log("Rendered Work acceptance passed: full shift/trip/fare/cancellation journey, Admin fare correction, immutable Work/GPS events, actor provenance and seven independent GPS acquisitions verified.");
 } finally {
   await browser?.close();
