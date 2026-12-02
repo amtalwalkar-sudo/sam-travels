@@ -379,19 +379,6 @@ await identityPanel.getByRole("button", { name: "Activate role", exact: true }).
     throw new Error("personal_kilometres_were_included_in_business_distance");
   }
 
-  const recoveryActions = page.locator(".performance-table-number");
-  for (let index = 0; index < await recoveryActions.count(); index += 1) {
-    await recoveryActions.nth(index).click();
-    await page.locator(".performance-insight .performance-formula").waitFor();
-  }
-
-  await page.getByRole("tab", { name: "Monthly roll-up", exact: true }).click();
-  const monthlyActions = page.locator(".performance-table-number");
-  for (let index = 0; index < await monthlyActions.count(); index += 1) {
-    await monthlyActions.nth(index).click();
-    await page.locator(".performance-insight .performance-formula").waitFor();
-  }
-
   await page.getByRole("tab", { name: "Pre-business recovery", exact: true }).click();
   const recovery = page.locator(".performance-recovery");
   await recovery.locator(".performance-recovery-summary").waitFor();
@@ -404,8 +391,18 @@ await identityPanel.getByRole("button", { name: "Activate role", exact: true }).
   if (recoveryDates.some(date => date > today)) {
     throw new Error("recovery_table_includes_future_dates_outside_selected_period");
   }
+  const recoveryActions = page.locator(".performance-table-number");
+  for (let index = 0; index < await recoveryActions.count(); index += 1) {
+    await recoveryActions.nth(index).click();
+    await page.locator(".performance-insight .performance-formula").waitFor();
+  }
 
   await page.getByRole("tab", { name: "Monthly roll-up", exact: true }).click();
+  const monthlyActions = page.locator(".performance-table-number");
+  for (let index = 0; index < await monthlyActions.count(); index += 1) {
+    await monthlyActions.nth(index).click();
+    await page.locator(".performance-insight .performance-formula").waitFor();
+  }
   await page.getByText("Monthly target", { exact: true }).waitFor();
   const monthlyTable = page.locator(".performance-table").filter({ has: page.locator("caption", { hasText: "Monthly revenue, full-cost expense, net and calendar-day-prorated target" }) });
   const monthlyText = await monthlyTable.innerText();
