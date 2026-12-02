@@ -327,6 +327,28 @@ try {
   });
   assert.ok(shiftEndEvent?.gps?.fixAt, "End Shift must commit its own event-scoped GPS evidence");
   assert.equal(shiftEndEvent.command.odometer.readingKm, 1010, "End Shift must persist the submitted authoritative odometer");
+  await page.waitForFunction(async eventId => {
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const rows = await new Promise((resolve, reject) => {
+      const read = db.transaction("records", "readonly").objectStore("records").getAll();
+      read.onsuccess = () => resolve(read.result);
+      read.onerror = () => reject(read.error);
+    });
+    db.close();
+    return rows.some(row => row.id === "timeline-enrichment:" + eventId);
+  }, shiftEndEvent.eventId, { timeout: 15000 });
+  const shiftEndEnrichment = (await readBrowserRecords(page)).find(
+    row => row.id === "timeline-enrichment:" + shiftEndEvent.eventId,
+  );
+  assert.deepEqual(
+    [shiftEndEnrichment?.data?.fixAt, shiftEndEnrichment?.data?.createdAt],
+    [shiftEndEvent.gps.fixAt, shiftEndEvent.committedAt],
+    "End Shift GPS evidence must reach Timeline enrichment without changing its event timestamp",
+  );
 
   console.log("Rendered Timeline acceptance passed: day/week navigation, seven-day selection, persisted Work event readback, event details, GPS evidence and refresh verified.");
   console.log("Rendered End Shift acceptance passed: trip financial completion, shift-end odometer, event-scoped GPS and persisted return to idle verified.");
