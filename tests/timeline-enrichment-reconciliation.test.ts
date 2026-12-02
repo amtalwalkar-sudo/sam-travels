@@ -1,0 +1,56 @@
+import "fake-indexeddb/auto";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TimelineEnrichmentQueue } from "../packages/features/timeline";
+import { browserDatabase } from "../packages/storage-browser/src/database";
+import { DexieRecordRepository } from "../packages/storage-browser/src";
+import type { DriverEvent } from "../packages/domain/src/driver-workflow";
+
+function event(eventId: string): DriverEvent {
+  return {
+    eventId,
+    command: { eventType: "trip_create", transitionAt: "2026-11-08T03:00:00.000Z" },
+    gps: { latitude: 19.076, longitude: 72.8777, horizontalAccuracyM: 8, fixAt: "2026-11-08T03:00:00.000Z", provider: "gps" },
+    committedAt: "2026-11-08T03:00:00.000Z",
+    revision: 1,
+  } as unknown as DriverEvent;
+}
+
+describe("Timeline enrichment source reconciliation", () => {
+  beforeEach(async () => {
+    await browserDatabase.delete();
+    await browserDatabase.open();
+  });
+  afterEach(async () => {
+    await browserDatabase.delete();
+  });
+
+  it("repairs an incomplete persisted event row from the authoritative committed timestamp and GPS fix", async () => {
+    const records = new DexieRecordRepository();
+    const queue = new TimelineEnrichmentQueue(records, { run: operation => operation() },
+      { provider: "geoapify", reverse: vi.fn(async () => "Mumbai") });
+    const source = event("event-incomplete");
+    await records.put({
+      id: "timeline-enrichment:event-incomplete", schemaVersion: 1,
+      createdAt: "2026-11-08T03:00:00.000Z", updatedAt: "2026-11-08T03:00:00.000Z",
+      source: "integration", revision: 1,
+      data: {
+        eventId: source.eventId, status: "pending", provider: "geoapify",
+        createdAt: "", attempts: 0,
+      } as unknown as import("../packages/features/timeline").TimelineEnrichmentRecord,
+    });
+
+    await expect(queue.enqueue([source])).resolves.toBe(1);
+    expect(await records.get("timeline-enrichment:event-incomplete")).toMatchObject({
+      revision: 2,
+      data: {
+        eventId: source.eventId,
+        latitude: source.gps.latitude,
+        longitude: source.gps.longitude,
+        fixAt: source.gps.fixAt,
+        createdAt: source.committedAt,
+        captureStatus: "captured",
+      },
+    });
+  });
+
+});
