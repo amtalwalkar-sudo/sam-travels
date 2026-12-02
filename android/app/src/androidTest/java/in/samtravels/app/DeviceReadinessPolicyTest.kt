@@ -18,10 +18,10 @@ class DeviceReadinessPolicyTest {
         assertTrue(DeviceReadinessPolicy.isOverlayRequired(true))
     }
 
-    @Test fun backgroundLocationIsVersionAndFeatureGated() {
-        assertFalse(DeviceReadinessPolicy.needsBackgroundLocation(28, true))
-        assertFalse(DeviceReadinessPolicy.needsBackgroundLocation(35, false))
-        assertTrue(DeviceReadinessPolicy.needsBackgroundLocation(35, true))
+    @Test fun backgroundLocationIsRequiredForFuelCaptureEvenWithoutFloatingControls() {
+        assertFalse(DeviceReadinessPolicy.needsBackgroundLocation(28))
+        assertTrue(DeviceReadinessPolicy.needsBackgroundLocation(29))
+        assertTrue(DeviceReadinessPolicy.needsBackgroundLocation(35))
     }
 
     @Test fun notificationsAreVersionAndFeatureGated() {
