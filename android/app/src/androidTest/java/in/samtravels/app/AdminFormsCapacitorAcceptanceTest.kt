@@ -222,10 +222,7 @@ class AdminFormsCapacitorAcceptanceTest {
                             "JSON.stringify({dashboard:document.querySelector('.performance-dashboard')?.innerText??'',provenance:document.querySelector('#performance-provenance')?.textContent??''})").orEmpty()
                     },
                 )
-            } catch (failure: Throwable) {
-                android.util.Log.e("Stage3", failure.toString(), failure)
-                throw failure
-            }
+            } catch (e: Throwable) { android.util.Log.e("Stage3", e.toString(), e); throw e }
             db = Room.databaseBuilder(app, LocalDatabase::class.java, "sam-travels.db")
                 .addMigrations(LocalDatabase.MIGRATION_1_2, LocalDatabase.MIGRATION_2_3)
                 .enableMultiInstanceInvalidation().allowMainThreadQueries().build()
