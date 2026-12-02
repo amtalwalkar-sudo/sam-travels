@@ -37,7 +37,10 @@ internal object DriverFinancialContinuationStore {
             if (data.optString("attemptEventId") == eventId) Triple(row, envelope, data) else null
         }
         require(matches.size <= 1) { "trip_financial_continuation_attempt_ambiguous" }
-        matches.singleOrNull()?.let { (row, envelope, data) -> markCompleted(db, row, envelope, data, eventId, now) }
+        matches.singleOrNull()?.let { (row, envelope, data) ->
+            require(data.optString("status")=="attempting") { "trip_financial_continuation_attempt_invalid" }
+            markCompleted(db, row, envelope, data, eventId, now)
+        }
     }
 
     fun markCompleted(db: LocalDatabase, continuationId: String, eventId: String, now: String) {
