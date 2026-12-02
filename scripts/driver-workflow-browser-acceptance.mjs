@@ -193,7 +193,7 @@ try {
     db.close();
     return row?.value ?? null;
   });
-  assert.equal(persistedState?.state, "going_to_pickup", "the final financial submission must resume Work into its next trip");
+  assert.equal(persistedState?.state, "going_to_pickup", "the final explicit Going to pickup swipe must create the next trip after financial submission returned Work to shift_active");
   assert.equal(persistedState?.revision, 7, "six event types plus the second trip creation must commit exactly seven transitions");
   const committedEvents = await page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");
@@ -242,7 +242,7 @@ try {
   await page.getByText("Shift started", { exact: true }).first().waitFor({ state: "visible" });
 
   console.log("Rendered Timeline acceptance passed: day/week navigation, seven-day selection, persisted Work event readback, event details, GPS evidence and refresh verified.");
-  console.log("Rendered Work acceptance passed: full shift/trip/Fare continuation/cancellation-fee continuation journey, Admin fare correction, immutable Work/GPS events, actor provenance and seven independent GPS acquisitions verified.");
+  console.log("Rendered Work acceptance passed: Fare and cancellation submissions return to shift_active, manual swipes alone create subsequent trips, Admin fare correction, immutable Work/GPS events, actor provenance and seven independent GPS acquisitions verified.");
 } finally {
   await browser?.close();
   try { process.kill(-server.pid, "SIGTERM"); } catch { server.kill("SIGTERM"); }
