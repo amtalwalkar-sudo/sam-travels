@@ -304,6 +304,7 @@ describe("Fuel Entry form submission mapping", () => {
     expect(beginFuelLocationCapture).toHaveBeenCalledWith("fuel:purchase-gps-1");
     expect(recordFuelLocationCapture).not.toHaveBeenCalled();
 
+    await vi.advanceTimersByTimeAsync(2_000);
     success!({
       coords: {
         latitude: 19.076, longitude: 72.8777, accuracy: 12.5,
