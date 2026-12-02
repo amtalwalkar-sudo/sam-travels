@@ -16,7 +16,9 @@ import { createDriverCommandV2, type DriverWorkflowService } from "./driver-work
  */
 export class TripFinancialContinuationRecoveryV1 {
   private running?: Promise<void>;
-  private unsubscribe?: () => void;
+  private unsubscribeStatus?: () => void;
+  private unsubscribeSnapshot?: () => void;
+  private rerunRequested = false;
 
   constructor(
     private readonly records: AtomicRecordRepository,
@@ -27,22 +29,32 @@ export class TripFinancialContinuationRecoveryV1 {
   ) {}
 
   start(): () => void {
-    if (!this.unsubscribe) {
-      this.unsubscribe = this.workflow.subscribeStatus(() => { void this.recover(); });
+    if (!this.unsubscribeStatus) {
+      this.unsubscribeStatus = this.workflow.subscribeStatus(() => { void this.recover(); });
+      this.unsubscribeSnapshot = this.workflow.subscribe(() => { void this.recover(); });
     }
     void this.recover();
     return () => {
-      this.unsubscribe?.();
-      this.unsubscribe = undefined;
+      this.unsubscribeStatus?.();
+      this.unsubscribeSnapshot?.();
+      this.unsubscribeStatus = undefined;
+      this.unsubscribeSnapshot = undefined;
     };
   }
 
   recover(): Promise<void> {
-    if (this.running) return this.running;
+    if (this.running) {
+      this.rerunRequested = true;
+      return this.running;
+    }
     const operation = this.recoverPending();
     this.running = operation;
     void operation.finally(() => {
       if (this.running === operation) this.running = undefined;
+      if (this.rerunRequested) {
+        this.rerunRequested = false;
+        void this.recover();
+      }
     }).catch(() => undefined);
     return operation;
   }
