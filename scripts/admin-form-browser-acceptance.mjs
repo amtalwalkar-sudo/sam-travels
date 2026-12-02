@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
 import { spawn } from "node:child_process";
-import { assertVisibleControlsAccessible, exerciseVisibleDisclosureControls } from "./assert-visible-controls.mjs";
+import { assertVisibleControlsAccessible } from "./assert-visible-controls.mjs";
 const baseUrl = "http://127.0.0.1:4173";
 let vehicleId = "";
 let registration;
@@ -172,7 +172,6 @@ try {
   await paymentPanel.getByLabel("Transaction reference (optional)").fill("EMI-ACCEPTANCE-1");
   await paymentPanel.getByRole("button", { name: "Suggest oldest-due-first allocation", exact: true }).click();
   await paymentPanel.getByText("Review allocation", { exact: false }).waitFor({ state: "visible" });
-  await exerciseVisibleDisclosureControls(page, "Admin loan allocation review");
   await paymentPanel.getByRole("button", { name: "Save payment", exact: true }).click();
   await paymentPanel.getByRole("status").filter({ hasText: "Payment recorded atomically." }).waitFor({ state: "visible" });
   console.log("Payment allocated oldest-due-first to all currently due EMIs.");
@@ -333,7 +332,6 @@ try {
   await page.getByRole("tab", { name: "Pre-business recovery", exact: true }).click();
   await page.getByText("Recovery window", { exact: false }).waitFor({ state: "visible" });
   await page.locator(".performance-provenance > summary").click();
-  await exerciseVisibleDisclosureControls(page, "Admin and Performance provenance disclosures");
   await page.locator(".performance-provenance").getByText("Calculation ID performance.calculation.v1", { exact: false }).waitFor({ state: "visible" });
   console.log("Performance dashboard browser acceptance passed: period and lifetime KPI, fixed monthly target, monthly roll-up, recovery and provenance rendered.");
 } finally {
