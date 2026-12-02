@@ -10,7 +10,7 @@ import {
 import { maintenanceBusinessDateFromInstant } from "../../../packages/features/maintenance";
 import { driverRecordId } from "../../../packages/domain/src/driver-record-identity";
 import { FUEL_LOCATION_CAPTURE_POLICY_V1, type TimelineEnrichmentQueue } from "../../../packages/features/timeline";
-import { captureNativeFuelLocation, isNativeTimelineEnrichmentPlatform, scheduleNativeTimelineEnrichment } from "./timeline-enrichment-native";
+import { captureNativeFuelLocation, isNativeTimelineEnrichmentPlatform } from "./timeline-enrichment-native";
 
 function positiveRupeesToPaise(value: unknown, code: string): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) throw new Error(code);
