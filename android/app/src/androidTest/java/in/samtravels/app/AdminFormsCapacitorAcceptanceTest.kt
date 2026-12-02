@@ -211,16 +211,21 @@ class AdminFormsCapacitorAcceptanceTest {
             set(activity, "New rate (₹ per km)", "2.50")
             click(activity, "Save rate")
             assertTrue("Rate saved", await(activity, "document.body.innerText.includes('Per-kilometre rate saved with effective-date history')", 15000))
-            Stage3AndroidUiBackupAcceptance.assertPerformanceAndRestore(
-                db, vehicleRecordId, fuelRecordId, listOf(fuelRecordId, closingFuelRecordId), adminFeeRecordId,
-                evaluate = { script -> eval(activity, script) },
-                waitFor = { script, timeout -> await(activity, script, timeout) },
-                click = { label -> clickMatching(activity, label) },
-                readCalculation = {
-                    javascriptValue(activity,
-                        "JSON.stringify({dashboard:document.querySelector('.performance-dashboard')?.innerText??'',provenance:document.querySelector('#performance-provenance')?.textContent??''})").orEmpty()
-                },
-            )
+            try {
+                Stage3AndroidUiBackupAcceptance.assertPerformanceAndRestore(
+                    db, vehicleRecordId, fuelRecordId, listOf(fuelRecordId, closingFuelRecordId), adminFeeRecordId,
+                    evaluate = { script -> eval(activity, script) },
+                    waitFor = { script, timeout -> await(activity, script, timeout) },
+                    click = { label -> clickMatching(activity, label) },
+                    readCalculation = {
+                        javascriptValue(activity,
+                            "JSON.stringify({dashboard:document.querySelector('.performance-dashboard')?.innerText??'',provenance:document.querySelector('#performance-provenance')?.textContent??''})").orEmpty()
+                    },
+                )
+            } catch (failure: Throwable) {
+                android.util.Log.e("Stage3Acceptance", "Rendered Admin-to-Performance/backup proof failed: ${failure.javaClass.name}: ${failure.message}", failure)
+                throw failure
+            }
             db = Room.databaseBuilder(app, LocalDatabase::class.java, "sam-travels.db")
                 .addMigrations(LocalDatabase.MIGRATION_1_2, LocalDatabase.MIGRATION_2_3)
                 .enableMultiInstanceInvalidation().allowMainThreadQueries().build()
