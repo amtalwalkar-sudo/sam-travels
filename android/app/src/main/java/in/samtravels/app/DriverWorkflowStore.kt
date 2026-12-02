@@ -315,6 +315,26 @@ object DriverWorkflowStore {
                     .put("createdAt", now)
             DriverWorkflowContract.validateOutbox(outbox)
             save(db, "driver-outbox:$revision", outbox, now)
+            if(eventType=="trip_create") {
+                val continuations=db.records().list().filter { it.id.startsWith("work:trip-financial-continuation:") }
+                    .mapNotNull { stored ->
+                        val envelope=JSONObject(stored.json)
+                        val data=envelope.optJSONObject("data") ?: error("trip_financial_continuation_invalid")
+                        if(data.optString("attemptEventId")==eventId) Pair(stored,envelope) else null
+                    }
+                require(continuations.size<=1) { "trip_financial_continuation_attempt_ambiguous" }
+                continuations.singleOrNull()?.let { (stored,envelope) ->
+                    val data=envelope.getJSONObject("data")
+                    require(data.optString("status")=="attempting"&&data.optString("tripId").isNotBlank()) {
+                        "trip_financial_continuation_attempt_invalid"
+                    }
+                    data.put("status","completed").put("completedEventId",eventId)
+                        .put("completedAt",now).put("updatedAt",now).remove("reason")
+                    envelope.put("revision",envelope.optInt("revision",0)+1)
+                        .put("updatedAt",now).put("data",data)
+                    save(db,stored.id,envelope,now)
+                }
+            }
             committed = next
         }
         return committed ?: error("transition_not_committed")
