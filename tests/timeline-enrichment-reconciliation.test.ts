@@ -96,8 +96,11 @@ describe("Timeline enrichment source reconciliation", () => {
     const row = await records.get("timeline-enrichment:event-legacy-future");
     expect(row?.createdAt).toBe(envelopeAt);
     expect(row?.updatedAt).toBe(envelopeAt);
+    expect(row?.revision).toBe(2);
     expect(row?.data.status).toBe("resolved");
     expect(row?.data.label).toBe("Mumbai");
+    await expect(queue.enqueue([source])).resolves.toBe(0);
+    expect((await records.get("timeline-enrichment:event-legacy-future"))?.revision).toBe(2);
   });
 
 });
