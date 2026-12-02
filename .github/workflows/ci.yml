@@ -18,9 +18,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install dependencies from the committed lockfile
+      - name: Refresh the lockfile from reviewed package overrides and install deterministically
         run: |
-          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          npm install --package-lock-only --ignore-scripts
+          npm ci
       - name: Enforce architecture boundaries
         run: npm run check:architecture
       - name: Enforce Stage 5 privacy, trace, platform and impact contracts
@@ -34,9 +35,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install dependencies from the committed lockfile
+      - name: Refresh the lockfile from reviewed package overrides and install deterministically
         run: |
-          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          npm install --package-lock-only --ignore-scripts
+          npm ci
       - name: Publish generated npm lockfile for deterministic CI installs
         uses: actions/upload-artifact@v4
         with:
@@ -216,9 +218,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - name: Install dependencies from the committed lockfile
+      - name: Refresh the lockfile from reviewed package overrides and install deterministically
         run: |
-          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          npm install --package-lock-only --ignore-scripts
+          npm ci
       - run: npm run cap:sync
       - name: Stage repository persistence fixtures for Android instrumentation
         run: mkdir -p android/app/src/androidTest/assets && cp -R fixtures/. android/app/src/androidTest/assets/
@@ -382,9 +385,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install dependencies from the committed lockfile
+      - name: Refresh the lockfile from reviewed package overrides and install deterministically
         run: |
-          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          npm install --package-lock-only --ignore-scripts
+          npm ci
       - name: Download Android-produced populated semantic backup package
         uses: actions/download-artifact@v4
         with:
