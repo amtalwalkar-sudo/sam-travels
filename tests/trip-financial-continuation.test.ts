@@ -31,7 +31,7 @@ describe("durable trip-financial continuation contract",()=>{
     const base=createTripFinancialContinuationV1({tripId:"trip-2",sourceKind:"completed_ride_financials",sourceEventId:"end-2",now});
     const attempting:TripFinancialContinuationV1={...base,status:"attempting",attemptEventId:"attempt-1",attemptTransitionAt:now,updatedAt:now};
     expect(()=>assertTripFinancialContinuationV1(attempting)).not.toThrow();
-    expect(()=>assertTripFinancialContinuationV1({...attempting,attemptEventId:undefined})).toThrow("trip_financial_continuation_invalid");
+    expect(()=>assertTripFinancialContinuationV1({...attempting,attemptEventId:undefined})).toThrow("trip_financial_continuation_attempt_invalid");
     const completed:TripFinancialContinuationV1={...attempting,status:"completed",completedEventId:"attempt-1",completedAt:now,updatedAt:now};
     expect(()=>assertTripFinancialContinuationV1(completed)).not.toThrow();
   });
