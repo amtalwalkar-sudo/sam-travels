@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { chromium } from "playwright";
+import { assertVisibleControlsAccessible } from "./assert-visible-controls.mjs";
 import { assertBrowserFuelPerformanceAndBackupJourney, assertBrowserWorkDistanceThroughUi } from "./stage3-browser-golden-journey.mjs";
 import {
   assertFuelLocationEvidenceForPurchases, assertFuelGpsFailureRetry, correctFuelPurchaseThroughUi,
@@ -110,6 +111,7 @@ try {
   await toggle.click();
   const panel = page.locator(".fuel-entry-panel");
   await panel.getByRole("heading", { name: "Fuel Entry", exact: true }).waitFor({ state: "visible" });
+  await assertVisibleControlsAccessible(page, "Fuel Entry form");
   await panel.getByText(/^Draft · /).waitFor({ state: "visible", timeout: 15000 });
   assert.equal(await page.evaluate(() => Number(localStorage.getItem("__fuel_geo_calls") || "0")), fuelGeoCallsBefore,
     "opening Fuel Entry must not request GPS or trigger a location permission prompt");
