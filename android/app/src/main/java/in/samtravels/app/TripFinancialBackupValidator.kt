@@ -96,6 +96,49 @@ internal object TripFinancialBackupValidator {
     fun validate(rows: List<JSONObject>) {
         val events = rows.filter { it.optString("participantId") == "logbook-events" }
             .map { JSONObject(it.getString("json")) }
+        val platformRows = rows.filter { it.optString("participantId") == "platform-records" }
+        val platformById = platformRows.associateBy { it.optString("id") }
+        rows.filter {
+            it.optString("participantId") == "platform-records" &&
+                it.optString("id").startsWith("work:trip-financial-continuation:")
+        }.forEach { row ->
+            val id=row.optString("id")
+            val envelope=JSONObject(row.getString("json"))
+            val data=envelope.optJSONObject("data")?:error("backup_trip_financial_continuation_invalid")
+            val tripId=data.optString("tripId")
+            require(data.optInt("schemaVersion",-1)==1&&data.optString("kind")=="trip_financial_continuation"&&
+                id=="work:trip-financial-continuation:"+tripId&&data.optString("continuationId")==id&&
+                data.optString("sourceObligationId")=="work:trip-financial-obligation:"+tripId&&
+                data.optString("status") in setOf("pending","attempting","completed")) {
+                "backup_trip_financial_continuation_identity_mismatch:"+id
+            }
+            val sourceEnvelope=platformById[data.optString("sourceObligationId")]
+                ?.let { JSONObject(it.getString("json")) } ?: error("backup_trip_financial_continuation_source_missing:"+id)
+            val source=sourceEnvelope.optJSONObject("data")?:error("backup_trip_financial_continuation_source_invalid")
+            val expectedSourceEvent=if(data.optString("sourceKind")=="cancellation_fee")source.optString("cancellationEventId")
+                else source.optString("endRideEventId")
+            require(source.optString("status")=="submitted"&&source.optString("tripId")==tripId&&
+                source.optString("kind")==data.optString("sourceKind").let { if(it=="cancellation_fee")"cancellation_fee" else "completed_ride_financials" }&&
+                expectedSourceEvent==data.optString("sourceEventId")) {
+                "backup_trip_financial_continuation_source_mismatch:"+id
+            }
+            if(data.optString("status")=="attempting") {
+                require(data.optString("attemptEventId").matches(Regex("[A-Za-z0-9_-]{1,128}"))&&
+                    runCatching { java.time.Instant.parse(data.getString("attemptTransitionAt")) }.isSuccess) {
+                    "backup_trip_financial_continuation_attempt_invalid:"+id
+                }
+            }
+            if(data.optString("status")=="completed") {
+                val eventId=data.optString("completedEventId")
+                val tripCreate=events.firstOrNull { it.optString("eventId")==eventId }
+                require(eventId.matches(Regex("[A-Za-z0-9_-]{1,128}"))&&
+                    tripCreate?.optJSONObject("command")?.optString("eventType")=="trip_create"&&
+                    data.optString("attemptEventId")==eventId&&
+                    runCatching { java.time.Instant.parse(data.getString("completedAt")) }.isSuccess) {
+                    "backup_trip_financial_continuation_completion_invalid:"+id
+                }
+            }
+        }
         rows.filter {
             it.optString("participantId") == "platform-records" &&
                 it.optString("id").startsWith("work:trip-financial-obligation:")
