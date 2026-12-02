@@ -51,10 +51,15 @@ export async function assertBrowserStage3GoldenJourney(page) {
       .map(row => row.id);
     const fuelEvidenceIds = before.filter(row => row.id.startsWith("timeline-enrichment:fuel:"))
       .map(row => row.id);
-    if (!fuelPurchaseIds.length || fuelPurchaseIds.some(id =>
+    // Performance-only journeys legitimately contain no Fuel purchase.
+    // Whenever a Fuel purchase is present, however, its separate GPS evidence
+    // must be part of the exact same encrypted backup/restore comparison.
+    const missingFuelEvidenceIds = fuelPurchaseIds.filter(id =>
       !fuelEvidenceIds.includes("timeline-enrichment:fuel:" + id)
-    )) {
-      throw new Error("stage3_golden_journey_missing_fuel_gps_evidence_pair");
+    );
+    if (missingFuelEvidenceIds.length) {
+      throw new Error("stage3_golden_journey_missing_fuel_gps_evidence_pair:" +
+        JSON.stringify({ missingFuelEvidenceIds, fuelEvidenceIds }));
     }
     const runtime = await import("/apps/web/src/backup-runtime.ts");
     const recoveryBytes = crypto.getRandomValues(new Uint8Array(32));
