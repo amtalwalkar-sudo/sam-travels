@@ -19,6 +19,18 @@ describe("durable trip-financial continuation contract",()=>{
     expect(()=>assertTripFinancialContinuationV1(fare)).not.toThrow();
   });
 
+  it("accepts native Android UTC timestamps with nanosecond precision", () => {
+    const nativeInstant = "2026-12-02T10:29:16.123456789Z";
+    const nativeRecord = createTripFinancialContinuationV1({
+      tripId: "native-trip",
+      sourceKind: "completed_ride_financials",
+      sourceEventId: "native-end-ride",
+      now: nativeInstant,
+    });
+    expect(nativeRecord.createdAt).toBe(nativeInstant);
+    expect(() => assertTripFinancialContinuationV1(nativeRecord)).not.toThrow();
+  });
+
   it("rejects malformed identities, timestamps, and completion acknowledgements",()=>{
     const base=createTripFinancialContinuationV1({tripId:"trip-1",sourceKind:"cancellation_fee",sourceEventId:"cancel-1",now});
     expect(()=>tripFinancialContinuationId("../trip")).toThrow("trip_id_invalid");
