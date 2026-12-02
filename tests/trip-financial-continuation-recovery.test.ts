@@ -6,7 +6,7 @@ import {DexieRecordRepository} from "../packages/storage-browser/src";
 import {DriverWorkflowService} from "../packages/application/src/driver-workflow-service";
 import {TripFinancialContinuationRecoveryV1} from "../packages/application/src/trip-financial-continuation-recovery";
 import {createTripFinancialContinuationV1,tripFinancialContinuationId} from "../packages/domain/src/trip-financial-continuation";
-import {createDriverCommandV2} from "../packages/domain/src/driver-workflow";
+import {createDriverCommandV2} from "../packages/application/src/driver-workflow-service";
 import type {RecordEnvelope,GpsFix} from "../packages/core/src/types";
 import type {TripFinancialContinuationV1} from "../packages/domain/src/trip-financial-continuation";
 
