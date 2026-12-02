@@ -125,7 +125,6 @@ export async function retryFuelLocationCaptureForPurchase(
   if (typeof window !== "undefined") {
     window.dispatchEvent(new Event("timeline-enrichment-queue-updated"));
   }
-  await scheduleNativeTimelineEnrichment();
   return true;
 }
 
