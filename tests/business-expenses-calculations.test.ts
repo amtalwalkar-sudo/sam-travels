@@ -130,6 +130,17 @@ describe("Full-to-full fuel intervals", () => {
     expect(calculateFuelCostRateHistory(purchases.slice(0,2))).toEqual([]);
   });
 
+  it("starts a completed interval rate after the India calendar completion date", () => {
+    const history = calculateFuelCostRateHistory([
+      fuel("baseline-midnight", "2026-11-13T18:29:59.000Z", 100, false, 10_000),
+      fuel("closing-midnight", "2026-11-14T18:30:00.000Z", 110, false, 10_000),
+    ]);
+    expect(history[0]).toMatchObject({
+      completionBusinessDate: "2026-11-15", effectiveFrom: "2026-11-16",
+      cumulativeDistanceKm: 10, sourcePurchaseIds: ["closing-midnight"],
+    });
+  });
+
   it("withholds mileage when the odometer does not increase", () => {
     const result = calculateFuelIntervals([
       fuel("a", "2026-11-01T09:00:00.000Z", 120, false, 50_000),
