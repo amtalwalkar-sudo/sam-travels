@@ -55,6 +55,7 @@ class DriverOverlayService:Service(){
  @Volatile private var pendingIntentRecoveryChecked=false
  // Keep fresh actions disabled until the startup pending-intent scan settles.
  @Volatile private var startupPendingRecoverySettled=false
+ @Volatile private var financialContinuationRecoveryInFlight=false
  private val notificationChannelId="sam_travels_driver_controls"
  private val notificationId=7301
  private fun enterForeground(){
@@ -100,7 +101,7 @@ class DriverOverlayService:Service(){
      main.postDelayed(roomRefreshPulse,1_000L)
     }
     val active=DriverWorkflowStore.snapshot(db).optString("state")!="idle"
-    main.post{if(active){presentation.showPanel();recoverPendingAfterServiceStart()}else stopSelf()}
+    main.post{if(active){presentation.showPanel();recoverPendingAfterServiceStart();recoverPendingFinancialContinuation()}else stopSelf()}
    }catch(error:Exception){
     android.util.Log.e("DriverOverlayService","Repository startup failed",error)
     startupRecoveryReady=false
@@ -163,9 +164,85 @@ class DriverOverlayService:Service(){
    }
   }
  }
+ private fun recoverPendingFinancialContinuation(){
+  if(!startupRecoveryReady||serviceDestroyed)return
+  executor.execute{
+   if(financialContinuationRecoveryInFlight)return@execute
+   financialContinuationRecoveryInFlight=true
+   try{
+    NativeStartupRecovery.ensure(db)
+    val rows=db.records().list().filter{it.id.startsWith("work:trip-financial-continuation:")}.sortedBy{it.updatedAt}
+    for(stored in rows){
+     val envelope=JSONObject(stored.json)
+     val data=envelope.optJSONObject("data")?:error("trip_financial_continuation_invalid")
+     if(data.optString("status")=="completed")continue
+     val continuationId=stored.id
+     val attemptId=data.optString("attemptEventId")
+     if(data.optString("status")=="attempting"&&attemptId.isNotBlank()){
+      val event=DriverWorkflowStore.listEvents(db).firstOrNull{it.optString("eventId")==attemptId}
+      if(event!=null){
+       require(event.optJSONObject("command")?.optString("eventType")=="trip_create"){"trip_financial_continuation_event_conflict"}
+       val now=java.time.Instant.now().toString()
+       data.put("status","completed").put("completedEventId",attemptId).put("completedAt",now).put("updatedAt",now)
+       envelope.put("revision",envelope.optInt("revision",0)+1).put("updatedAt",now).put("data",data)
+       db.records().put(StoredRecord(continuationId,envelope.toString(),stored.schemaVersion,now))
+       continue
+      }
+      val intent=DriverWorkflowStore.listIntents(db).firstOrNull{it.optJSONObject("command")?.optString("eventId")==attemptId}
+      if(intent!=null){
+       val command=intent.getJSONObject("command")
+       if(DriverRecoveryPolicy.isWithinGpsWindow(command.getString("transitionAt"))){
+        val resumed=if(intent.optString("status")=="needs_attention")DriverWorkflowStore.reactivate(db,attemptId)else intent
+        main.post{
+         if(!serviceDestroyed&&activeLocationEventId==null&&!transitionInFlight){
+          transitionInFlight=true
+          acquireLocation(attemptId,command,resumed)
+         }
+         startupPendingRecoverySettled=true
+         refresh()
+        }
+        return@execute
+       }
+       DriverWorkflowStore.markNeedsAttention(db,attemptId,"gps_recovery_window_expired")
+      }
+      data.remove("attemptEventId");data.remove("attemptTransitionAt")
+      val resetAt=java.time.Instant.now().toString()
+      data.put("status","pending").put("reason","previous_attempt_expired").put("updatedAt",resetAt)
+      envelope.put("revision",envelope.optInt("revision",0)+1).put("updatedAt",resetAt).put("data",data)
+      db.records().put(StoredRecord(continuationId,envelope.toString(),stored.schemaVersion,resetAt))
+     }
+     val current=DriverWorkflowStore.snapshot(db)
+     if(current.optString("state")!="shift_active"||!current.has("shiftId")||!current.has("shiftContext"))return@execute
+     if(DriverWorkflowStore.firstRecoverableIntent(db)!=null)return@execute
+     val eventId=UUID.randomUUID().toString()
+     val transitionAt=java.time.Instant.now().toString()
+     val command=JSONObject().put("schemaVersion",1).put("commandId",eventId).put("eventId",eventId)
+      .put("eventType","trip_create").put("originSurface","native_overlay").put("transitionAt",transitionAt)
+      .put("expectedPriorState",current.optString("state")).put("expectedRevision",current.optInt("revision"))
+      .put("idempotencyKey",eventId).put("workflowVersion",2)
+     val intent=DriverWorkflowStore.queue(db,command,continuationId=continuationId)
+     main.post{
+      if(!serviceDestroyed&&activeLocationEventId==null&&!transitionInFlight){
+       transitionInFlight=true
+       acquireLocation(eventId,command,intent)
+      }
+      startupPendingRecoverySettled=true
+      refresh()
+     }
+     return@execute
+    }
+   }catch(error:Exception){
+    android.util.Log.e("DriverOverlayService","Financial continuation recovery deferred",error)
+    main.post{refresh("Next trip is pending · "+(error.message?:"recovery deferred"))}
+   }finally{financialContinuationRecoveryInFlight=false}
+  }
+ }
  private fun refresh(message:String?=null){executor.execute{try{
   NativeStartupRecovery.ensure(db)
   startupRecoveryReady=true
+  if(message?.contains("submitted",ignoreCase=true)==true||message?.contains("saved securely",ignoreCase=true)==true){
+   main.post{recoverPendingFinancialContinuation()}
+  }
   startupRecoveryFailed=false
   val s=DriverWorkflowStore.snapshot(db)
   val intents=DriverWorkflowStore.listIntents(db)
