@@ -131,8 +131,15 @@ export function startAutomaticFuelLocationRetries(
 ): () => void {
   if (typeof window === "undefined" || typeof navigator === "undefined") return () => undefined;
   let running = false;
+  let rerunRequested = false;
   const attempt = async () => {
-    if (running || !navigator.geolocation) return;
+    if (!navigator.geolocation) return;
+    if (running) {
+      // A permission/foreground wake-up can arrive while a startup pass is
+      // listing purchases. Preserve that signal instead of dropping it.
+      rerunRequested = true;
+      return;
+    }
     running = true;
     try {
       let permissionState: PermissionState | "unknown" = "unknown";
@@ -157,6 +164,10 @@ export function startAutomaticFuelLocationRetries(
       // Recovery is best-effort and must never affect Fuel entry or driver workflow.
     } finally {
       running = false;
+      if (rerunRequested) {
+        rerunRequested = false;
+        queueMicrotask(() => { void attempt(); });
+      }
     }
   };
   const wake = () => { void attempt(); };
