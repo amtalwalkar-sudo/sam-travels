@@ -6,7 +6,6 @@ export type TimelineScreenContext = Readonly<{
   loadTimeline: (
     fromDate: string,
     toDate: string,
-    allowLocationLookup: boolean,
     signal?: AbortSignal,
   ) => Promise<Readonly<{
     model: TimelineReadModel;
