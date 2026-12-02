@@ -198,7 +198,8 @@ export class TimelineEnrichmentQueue {
     }
     const id = recordId(eventId);
     const current = await this.records.get<TimelineEnrichmentRecord>(id);
-    if (!current || !["permission_denied", "timeout", "unavailable"].includes(current.data.captureStatus ?? "")) {
+    if (!current || !["permission_denied", "timeout", "unavailable"].includes(current.data.captureStatus ?? "") ||
+        (current.data.captureRetryCount ?? 0) >= 5) {
       return false;
     }
     const now = new Date(this.now()).toISOString();
