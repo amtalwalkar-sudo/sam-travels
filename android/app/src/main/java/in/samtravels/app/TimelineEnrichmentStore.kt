@@ -31,19 +31,50 @@ internal class TimelineEnrichmentStore(private val database: LocalDatabase) {
             if (!latitude.isFinite() || latitude !in -90.0..90.0 || !longitude.isFinite() || longitude !in -180.0..180.0 ||
                 !accuracy.isFinite() || accuracy <= 0.0 || fixAt.isBlank()) continue
             val id = RECORD_PREFIX + eventId
-            if (getRecord(id) != null) continue
             val createdAt = event.optString("committedAt").ifBlank { stored.updatedAt }
+            val gpsProvider = gps.optString("provider", "android")
+            val current = getRecord(id)
+            if (current != null) {
+                val envelope = runCatching { JSONObject(current.json) }.getOrNull() ?: continue
+                val prior = envelope.optJSONObject("data") ?: JSONObject()
+                val sameCoordinates = prior.optDouble("latitude", Double.NaN) == latitude &&
+                    prior.optDouble("longitude", Double.NaN) == longitude
+                val sourceIsCurrent = prior.optString("eventId") == eventId && sameCoordinates &&
+                    prior.optDouble("accuracyMeters", Double.NaN) == accuracy &&
+                    prior.optString("fixAt") == fixAt && prior.optString("gpsProvider") == gpsProvider &&
+                    prior.optString("captureStatus") == "captured" && prior.optString("createdAt") == createdAt &&
+                    prior.optString("provider") == "geoapify"
+                if (sourceIsCurrent) continue
+                prior.put("eventId", eventId).put("latitude", latitude).put("longitude", longitude)
+                    .put("accuracyMeters", accuracy).put("fixAt", fixAt).put("gpsProvider", gpsProvider)
+                    .put("captureStatus", "captured").put("createdAt", createdAt).put("provider", "geoapify")
+                    .put("attempts", prior.optInt("attempts").coerceAtLeast(0))
+                val status = prior.optString("status")
+                prior.put("status", if (sameCoordinates && status in setOf("resolved", "not_found")) status else "pending")
+                if (!sameCoordinates) {
+                    prior.remove("label")
+                    prior.remove("lookedUpAt")
+                }
+                val candidateAt = Instant.now().toString()
+                val updatedAt = monotonicTimelineEnvelopeUpdatedAt(envelope, candidateAt)
+                envelope.put("revision", envelope.optInt("revision") + 1).put("updatedAt", updatedAt)
+                    .put("data", prior)
+                putRecord(StoredRecord(id, envelope.toString(), current.schemaVersion, updatedAt))
+                inserted += 1
+                continue
+            }
             val data = JSONObject()
                 .put("eventId", eventId).put("latitude", latitude).put("longitude", longitude)
                 .put("accuracyMeters", accuracy).put("fixAt", fixAt)
-                .put("gpsProvider", gps.optString("provider", "android"))
+                .put("gpsProvider", gpsProvider)
                 .put("captureStatus", "captured").put("status", "pending")
                 .put("provider", "geoapify").put("createdAt", createdAt).put("attempts", 0)
+            val envelopeCreatedAt = Instant.now().toString()
             val envelope = JSONObject()
-                .put("id", id).put("schemaVersion", 1).put("createdAt", createdAt)
-                .put("updatedAt", createdAt).put("source", "integration")
+                .put("id", id).put("schemaVersion", 1).put("createdAt", envelopeCreatedAt)
+                .put("updatedAt", envelopeCreatedAt).put("source", "integration")
                 .put("revision", 1).put("data", data)
-            putRecord(StoredRecord(id, envelope.toString(), 1, createdAt))
+            putRecord(StoredRecord(id, envelope.toString(), 1, envelopeCreatedAt))
             inserted += 1
         }
         return inserted
@@ -81,8 +112,9 @@ internal class TimelineEnrichmentStore(private val database: LocalDatabase) {
             data.put("status", "pending")
             data.remove("nextAttemptAt")
             data.remove("lastFailure")
-            envelope.put("revision", envelope.optInt("revision") + 1).put("updatedAt", now)
-            putRecord(StoredRecord(row.id, envelope.toString(), row.schemaVersion, now))
+            val updatedAt = monotonicTimelineEnvelopeUpdatedAt(envelope, now)
+            envelope.put("revision", envelope.optInt("revision") + 1).put("updatedAt", updatedAt)
+            putRecord(StoredRecord(row.id, envelope.toString(), row.schemaVersion, updatedAt))
             recovered += 1
         }
         return recovered
@@ -124,4 +156,11 @@ internal class TimelineEnrichmentStore(private val database: LocalDatabase) {
         private const val SUCCESS_CACHE_TTL_MILLIS = 30L * 24 * 60 * 60 * 1000
         private const val NEGATIVE_CACHE_TTL_MILLIS = 60L * 60 * 1000
     }
+}
+
+
+internal fun monotonicTimelineEnvelopeUpdatedAt(envelope: JSONObject, candidate: String): String {
+    val createdAt = runCatching { Instant.parse(envelope.getString("createdAt")) }.getOrNull() ?: return candidate
+    val updatedAt = runCatching { Instant.parse(candidate) }.getOrNull() ?: return candidate
+    return if (updatedAt.isBefore(createdAt)) envelope.getString("createdAt") else candidate
 }
