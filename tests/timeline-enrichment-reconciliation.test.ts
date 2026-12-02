@@ -55,4 +55,22 @@ describe("Timeline enrichment source reconciliation", () => {
     });
   });
 
+  it("keeps future source-event time separate from persisted envelope lifecycle time", async () => {
+    const records = new DexieRecordRepository();
+    const now = Date.parse("2026-12-02T16:41:08.000Z");
+    const source = event("event-future-source");
+    source.committedAt = "2026-12-03T05:00:00+05:30";
+    const queue = new TimelineEnrichmentQueue(records, { run: operation => operation() },
+      { provider: "geoapify", reverse: vi.fn(async () => "Mumbai") }, () => now);
+
+    await expect(queue.enqueue([source])).resolves.toBe(1);
+    await queue.drain();
+
+    const row = await records.get("timeline-enrichment:event-future-source");
+    expect(row?.createdAt).toBe(new Date(now).toISOString());
+    expect(Date.parse(row!.updatedAt)).toBeGreaterThanOrEqual(Date.parse(row!.createdAt));
+    expect(row?.data.createdAt).toBe(source.committedAt);
+    expect(row?.data.status).toBe("resolved");
+  });
+
 });
