@@ -38,6 +38,20 @@ class NativeBusinessExpensesRoomBackupTest {
             val chainId = "historical-correction-chain:" +
                 java.net.URLEncoder.encode(fuelId, "UTF-8").replace("+", "%20")
             db.records().put(record(fuelId, JSONObject().put("schemaVersion", 1).put("kind", "fuel_purchase").put("id", fuelId).put("revision", 1).put("businessDate", "2026-11-15").put("occurredAt", at).put("vehicleId", vehicleId).put("odometerKm", 45000).put("pricePaisePerKg", 9000).put("amountPaise", 18000).put("partialRefill", false), at))
+            // Fuel GPS evidence is a separate generic Timeline record. It must
+            // travel through the same encrypted Room snapshot without being
+            // mistaken for part of the immutable purchase payload.
+            val fuelEvidenceId = "timeline-enrichment:fuel:" + fuelId
+            val fuelEvidence = record(fuelEvidenceId, JSONObject()
+                .put("eventId", "fuel:" + fuelId).put("status", "pending")
+                .put("captureStatus", "captured").put("captureTiming", "late")
+                .put("capturePolicyVersion", "fuel-submit-fix-v1")
+                .put("captureRetryCount", 1).put("previousCaptureStatus", "permission_denied")
+                .put("latitude", 19.076).put("longitude", 72.8777)
+                .put("accuracyMeters", 8).put("fixAt", "2026-11-15T05:00:02.000Z")
+                .put("gpsProvider", "device").put("provider", "geoapify")
+                .put("createdAt", at).put("attempts", 0), at)
+            db.records().put(fuelEvidence)
             val actor = JSONObject().put("role", "admin").put("actorId", "admin-room")
             val correctionData = JSONObject().put("schemaVersion", 1)
                 .put("correctionId", "android-fuel-amount-fix").put("targetRecordId", fuelId)
@@ -85,6 +99,13 @@ class NativeBusinessExpensesRoomBackupTest {
             assertNull(db.records().get(fuelId)); assertNull(db.records().get(platform))
             NativeBackupCoverage.replaceBusinessRecords(db, snapshot)
             assertNotNull(db.records().get(fuelId)); assertNotNull(db.records().get(platform))
+            assertNotNull(db.records().get(fuelEvidenceId))
+            assertEquals(fuelEvidence.json, db.records().get(fuelEvidenceId)!!.json)
+            val restoredFuelEvidence = JSONObject(db.records().get(fuelEvidenceId)!!.json).getJSONObject("data")
+            assertEquals("captured", restoredFuelEvidence.getString("captureStatus"))
+            assertEquals("permission_denied", restoredFuelEvidence.getString("previousCaptureStatus"))
+            assertEquals(19.076, restoredFuelEvidence.getDouble("latitude"), 0.000001)
+            assertEquals("2026-11-15T05:00:02.000Z", restoredFuelEvidence.getString("fixAt"))
             assertNotNull(db.records().get(correctionId)); assertNotNull(db.records().get(secondCorrectionId))
             assertNotNull(db.records().get(chainId))
             val restoredFuel = JSONObject(db.records().get(fuelId)!!.json).getJSONObject("data")
