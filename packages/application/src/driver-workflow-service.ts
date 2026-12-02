@@ -44,6 +44,7 @@ export class DriverWorkflowService {
   snapshot() { return this.repository.getSnapshot(); }
   pending() { return this.repository.listPending(); }
   events() { return this.repository.listEvents(); }
+  subscribe(listener: (snapshot: DriverStateProjection) => void) { return this.repository.subscribe(listener); }
 
   async reconcilePending(nowMs = Date.now()) {
     const pending = await this.repository.listPending();
