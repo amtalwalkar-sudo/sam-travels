@@ -146,8 +146,13 @@ export class TripFinancialService {
         this.records.get<CancellationFeeObligation>(id),
         this.records.get<TripFinancialContinuationV1>(continuationId),
       ]);
-      if (latest?.data.status === "submitted" && latest.data.operationId === operationId &&
-          latest.data.feePaise === feePaise && savedContinuation?.data.sourceEventId === current.data.cancellationEventId) return latest;
+      if (latest?.data.status === "submitted" && latest.data.operationId === operationId && latest.data.feePaise === feePaise) {
+        if (!savedContinuation) throw new Error("trip_financial_continuation_missing");
+        assertTripFinancialContinuationV1(savedContinuation.data);
+        if (savedContinuation.data.sourceKind === "cancellation_fee" &&
+            savedContinuation.data.sourceEventId === current.data.cancellationEventId) return latest;
+        throw new Error("trip_financial_continuation_source_invalid");
+      }
       throw new Error("cancellation_fee_revision_conflict");
     }
     return next;
@@ -230,8 +235,13 @@ export async function submitCompletedTripFinancials(
     const latestMatchesValues = latest?.data.farePaise === values.farePaise &&
       latest.data.tollPaise === values.tollPaise && latest.data.tollPayer === values.tollPayer &&
       latest.data.parkingPaise === values.parkingPaise && latest.data.parkingPayer === values.parkingPayer;
-    if (latest?.data.status === "submitted" && latest.data.operationId === operationId &&
-        latestMatchesValues && savedContinuation?.data.sourceEventId === current.data.endRideEventId) return latest;
+    if (latest?.data.status === "submitted" && latest.data.operationId === operationId && latestMatchesValues) {
+      if (!savedContinuation) throw new Error("trip_financial_continuation_missing");
+      assertTripFinancialContinuationV1(savedContinuation.data);
+      if (savedContinuation.data.sourceKind === "completed_ride_financials" &&
+          savedContinuation.data.sourceEventId === current.data.endRideEventId) return latest;
+      throw new Error("trip_financial_continuation_source_invalid");
+    }
     throw new Error("completed_trip_financials_revision_conflict");
   }
   return next;
