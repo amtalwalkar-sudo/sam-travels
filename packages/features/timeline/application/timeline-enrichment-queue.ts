@@ -123,9 +123,7 @@ export class TimelineEnrichmentQueue {
   }
 
   /**
-   * A pending device callback cannot survive destruction of its WebView. On the
-   * next application bootstrap, close that capture as unavailable rather than
-   * leaving a permanent pending row or silently losing the purchase evidence.
+   * Browser callbacks cannot survive WebView destruction; native WorkManager jobs can.
    */
   async recoverInterruptedFuelLocationCaptures(preservePendingForNativeWorker = false): Promise<number> {
     const rows = await this.records.list<TimelineEnrichmentRecord>();
@@ -294,8 +292,12 @@ export class TimelineEnrichmentQueue {
     if (this.draining) return Object.freeze({});
     this.draining = true;
     try {
-    await this.recoverLegacyNetworkDisabledRecords();
     const nowMs = this.now();
+    const legacyRows = (await this.records.list<TimelineEnrichmentRecord>())
+      .filter(row => (row.data.status as string) === "network_disabled");
+    for (const row of legacyRows) await this.writeNext(row,
+      { ...row.data, status: "pending", nextAttemptAt: undefined, lastFailure: undefined },
+      new Date(nowMs).toISOString());
     const all = (await this.records.list<TimelineEnrichmentRecord>())
       .filter(row => row.id.startsWith(TIMELINE_ENRICHMENT_RECORD_PREFIX))
       .filter(row => typeof row.data.latitude === "number" && typeof row.data.longitude === "number")
@@ -369,21 +371,6 @@ export class TimelineEnrichmentQueue {
       ? Date.parse(row.data.nextAttemptAt) : this.now());
     const valid = times.filter(Number.isFinite);
     return valid.length ? Math.min(...valid) : this.now();
-  }
-
-  /** Reopen old records persisted while the retired Internet Access gate was active. */
-  private async recoverLegacyNetworkDisabledRecords(): Promise<number> {
-    const rows = (await this.records.list<TimelineEnrichmentRecord>())
-      .filter(row => row.id.startsWith(TIMELINE_ENRICHMENT_RECORD_PREFIX));
-    let recovered = 0;
-    for (const row of rows) {
-      const status: string = row.data.status;
-      if (status !== "network_disabled") continue;
-      await this.writeNext(row, { ...row.data, status: "pending", nextAttemptAt: undefined, lastFailure: undefined },
-        new Date(this.now()).toISOString());
-      recovered += 1;
-    }
-    return recovered;
   }
 
   async drainDueRetries(limit = MAX_BATCH_SIZE, signal?: AbortSignal) {
