@@ -137,13 +137,36 @@ class DriverTripFinancialStoreTest {
   context.deleteDatabase(name)
   val webView=Room.databaseBuilder(context,LocalDatabase::class.java,name).enableMultiInstanceInvalidation().allowMainThreadQueries().build()
   val overlay=Room.databaseBuilder(context,LocalDatabase::class.java,name).enableMultiInstanceInvalidation().allowMainThreadQueries().build()
-  val invalidated=java.util.concurrent.CountDownLatch(1)
+  val phase=java.util.concurrent.atomic.AtomicInteger(0)
+  val observerReady=java.util.concurrent.CountDownLatch(1)
+  val observerRemovalSettled=java.util.concurrent.CountDownLatch(1)
+  val crossInstanceInvalidated=java.util.concurrent.CountDownLatch(1)
   val observer=object:androidx.room.InvalidationTracker.Observer("records") {
-   override fun onInvalidated(tables:Set<String>) { invalidated.countDown() }
+   override fun onInvalidated(tables:Set<String>) {
+    when(phase.get()) {
+     0 -> observerReady.countDown()
+     1 -> observerRemovalSettled.countDown()
+     else -> crossInstanceInvalidated.countDown()
+    }
+   }
   }
+  // Open both persistent clients before registering the observer. Room's
+  // multi-instance service and invalidation triggers are initialized lazily.
+  webView.openHelper.writableDatabase
+  overlay.openHelper.writableDatabase
   webView.invalidationTracker.addObserver(observer)
   try {
    val now=java.time.Instant.now().toString()
+   val readyId="test:room-invalidation-observer-ready"
+   val readyEnvelope=JSONObject().put("id",readyId).put("schemaVersion",1)
+    .put("createdAt",now).put("updatedAt",now).put("source","test").put("revision",1)
+    .put("data",JSONObject().put("ready",true))
+   webView.records().put(StoredRecord(readyId,readyEnvelope.toString(),1,now))
+   assertTrue("WebView Room observer must be active before the cross-client write",observerReady.await(5,java.util.concurrent.TimeUnit.SECONDS))
+   phase.set(1)
+   webView.records().remove(readyId)
+   assertTrue("WebView Room observer must settle its local cleanup before cross-client writes",observerRemovalSettled.await(5,java.util.concurrent.TimeUnit.SECONDS))
+   phase.set(2)
    DriverTripFinancialStore.createPendingObligation(overlay,"paired-surface-trip","paired-end-event",now,null)
    DriverTripFinancialStore.ensureDraft(overlay,"paired-surface-trip")
    DriverTripFinancialStore.updateDraft(overlay,"paired-surface-trip",JSONObject().put("farePaise",12345L))
@@ -153,7 +176,7 @@ class DriverTripFinancialStoreTest {
     .getJSONObject("data").getString("kind"))
    val draftEnvelope=JSONObject(webView.records().get(draftId)!!.json)
    assertEquals(12345L,draftEnvelope.getJSONObject("data").getJSONObject("values").getLong("farePaise"))
-   assertTrue("Room multi-instance invalidation should notify the WebView-side client",invalidated.await(5,java.util.concurrent.TimeUnit.SECONDS))
+   assertTrue("Room multi-instance invalidation should notify the WebView-side client",crossInstanceInvalidated.await(10,java.util.concurrent.TimeUnit.SECONDS))
 
    // Simulate the WebView RoomRecordRepository committing its generic working-copy envelope.
    val copy=draftEnvelope.getJSONObject("data")
