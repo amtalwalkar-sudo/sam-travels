@@ -42,4 +42,7 @@ export type AdminPresentationServices = Readonly<{
   businessExpenses: ReturnType<typeof getApplicationBusinessExpensesService>;
   performanceSettings: PerformanceAdminSettingsServiceV1;
   performanceCalculation: PerformanceCalculationServiceV1;
+  /** Retry GPS evidence for an existing Fuel purchase without resubmitting it. */
+  retryFuelLocationCapture?: (purchaseId: string) => Promise<boolean>;
+  getFuelLocationCaptureStatus?: (purchaseId: string) => Promise<string>;
 }>;
