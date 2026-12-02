@@ -132,16 +132,23 @@ export function startAutomaticFuelLocationRetries(
   if (typeof window === "undefined" || typeof navigator === "undefined") return () => undefined;
   let running = false;
   const attempt = async () => {
-    if (running || !navigator.geolocation || !navigator.permissions) return;
+    if (running || !navigator.geolocation) return;
     running = true;
     try {
-      const permission = await navigator.permissions.query({ name: "geolocation" } as PermissionDescriptor);
+      let permissionState: PermissionState | "unknown" = "unknown";
+      if (navigator.permissions) {
+        try {
+          const permission = await navigator.permissions.query({ name: "geolocation" } as PermissionDescriptor);
+          permissionState = permission.state;
+        } catch { /* Some Android WebViews do not implement geolocation permission queries. */ }
+      }
       // Never cause a permission prompt from background recovery. A denied
       // permission is retried only after the driver changes it in OS/browser settings.
-      if (permission.state !== "granted") return;
+      if (permissionState === "denied" || permissionState === "prompt") return;
       const purchases = await service.listFuelPurchases();
       for (const purchase of purchases) {
         const status = await locationEnrichment.fuelLocationCaptureStatus("fuel:" + purchase.id);
+        if (status === "permission_denied" && permissionState !== "granted") continue;
         if (status === "permission_denied" || status === "timeout" || status === "unavailable") {
           await retryFuelLocationCaptureForPurchase(purchase.id, locationEnrichment);
         }
