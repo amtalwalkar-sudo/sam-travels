@@ -265,7 +265,7 @@ export function BackupPanel() {
       setBackups([]);
       setMessage(result.revoked
         ? "Dropbox disconnected and the remote token revoked."
-        : "Local Dropbox credentials cleared. Remote revocation was unavailable while offline or disabled.");
+        : "Local Dropbox credentials cleared. Remote revocation was unavailable while offline.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not disconnect Dropbox");
     } finally {
