@@ -118,23 +118,9 @@ try {
   await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.locator(".settings-panel").waitFor({ state: "visible" });
-  const networkToggle = page.locator("button.network");
-  await networkToggle.waitFor({ state: "visible" });
+  assert.equal(await page.locator("button.network").count(), 0, "Backup settings must not expose an app-level Internet Access toggle");
   const connect = page.getByRole("button", { name: "Connect Dropbox", exact: true });
   await connect.waitFor({ state: "visible" });
-
-  if ((await networkToggle.innerText()).includes("Off")) {
-    await connect.click();
-    await page.getByText("Internet Access is disabled in Sam Travels.", { exact: true }).waitFor({ state: "visible" });
-    assert.equal(await page.locator(".backup-heading .pill").innerText(), "NOT CONNECTED");
-    assert.equal(await page.getByRole("button", { name: "Back up now", exact: true }).count(), 0);
-    await networkToggle.click();
-    await page.getByText("Internet On", { exact: false }).waitFor({ state: "visible" });
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await page.locator("button.network").waitFor({ state: "visible" });
-    assert.match(await page.locator("button.network").innerText(), /Internet On/);
-  }
 
   await page.getByRole("button", { name: "Connect Dropbox", exact: true }).click();
   await page.waitForURL((url) => url.searchParams.has("code") && url.searchParams.has("state"));
