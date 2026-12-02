@@ -14,6 +14,14 @@ internal object DriverFinancialContinuationStore {
     fun list(db: LocalDatabase): List<JSONObject> =
         db.records().list().filter { it.id.startsWith(PREFIX) }.map { JSONObject(it.json) }
 
+    fun assertAttemptReplay(db: LocalDatabase, continuationId: String, eventId: String) {
+        val row=db.records().get(continuationId)?:error("trip_financial_continuation_missing")
+        val data=JSONObject(row.json).optJSONObject("data")?:error("trip_financial_continuation_invalid")
+        require(data.optString("attemptEventId")==eventId&&data.optString("status") in setOf("attempting","completed")) {
+            "trip_financial_continuation_attempt_invalid"
+        }
+    }
+
     fun markAttempting(db: LocalDatabase, continuationId: String, eventId: String, transitionAt: String, now: String) {
         require(continuationId.startsWith(PREFIX) && eventId.matches(Regex("[A-Za-z0-9_-]{1,128}"))) {
             "trip_financial_continuation_command_invalid"
