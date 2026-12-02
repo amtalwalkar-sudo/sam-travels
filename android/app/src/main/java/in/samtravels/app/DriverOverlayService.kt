@@ -65,7 +65,7 @@ class DriverOverlayService:Service(){
  private var databaseNameForService:String?=null; private lateinit var locationSource:DriverLocationSource
  private val db by lazy{DriverOverlayDatabaseFactory.open(applicationContext,databaseNameForService)}
  override fun onCreate(){
-  super.onCreate(); databaseNameForService=DriverOverlayDatabaseFactory.databaseNameOverrideForTests; locationSource=DriverLocationSourceFactory.create(this)
+  super.onCreate(); databaseNameForService=DriverOverlayDatabaseFactory.databaseNameOverrideForTests; locationSource=DriverLocationSourceFactory.create(this); TimelineEnrichmentScheduler.schedule(this)
   android.util.Log.i("DriverOverlayService", "service_created instance=${System.identityHashCode(this)} source=${System.identityHashCode(locationSource)} isolatedDatabaseOverridePresent=${databaseNameForService != null} testLocationSource=${DriverLocationSourceFactory.overrideForTests != null}")
  }
  override fun onBind(intent:Intent?):IBinder?=null
@@ -358,6 +358,7 @@ class DriverOverlayService:Service(){
      .put("provider",location.provider?:"android")
     NativeStartupRecovery.ensure(db)
     DriverWorkflowStore.complete(db,id,gps)
+    TimelineEnrichmentScheduler.schedule(this)
     main.post{transitionInFlight=false;refresh("Recorded · "+command.optString("eventType").replace("_"," "));recoverPendingFinancialContinuation()}
    }catch(e:Exception){markAttention(id,intent,e.message?:"commit_failed")}
   }
