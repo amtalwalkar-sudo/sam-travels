@@ -65,7 +65,8 @@ internal object DriverFinancialContinuationStore {
         val envelope = JSONObject(row.json)
         val data = envelope.optJSONObject("data") ?: error("trip_financial_continuation_invalid")
         if (data.optString("status") == "completed") return
-        data.remove("attemptEventId").remove("attemptTransitionAt")
+        data.remove("attemptEventId")
+        data.remove("attemptTransitionAt")
         data.put("status", "pending").put("reason", reason).put("updatedAt", now)
         envelope.put("revision", envelope.optInt("revision", 0) + 1).put("updatedAt", now).put("data", data)
         db.records().put(StoredRecord(continuationId, envelope.toString(), row.schemaVersion, now))
