@@ -1,6 +1,5 @@
 import { assertDriverEventContract, assertDriverIntentContract, assertDriverOutboxContract, assertDriverStateContract } from "../../domain/src/driver-workflow";
-import { validateOperationalBackupProjections } from "../../domain/src/work-distance-backup-validation";
-import { validateTripFinancialContinuationsBackup } from "../../domain/src/trip-financial-continuation-backup-validation";
+import { validateOperationalBackupProjections } from "../../domain/src/work-distance-backup-validation"; import { validateTripFinancialContinuationsBackup } from "../../domain/src/trip-financial-continuation-backup-validation";
 import { assertBackupRecordCount, assertRecordEnvelope, assertSnapshotManifest, BACKUP_SNAPSHOT_SCHEMA_VERSION } from "../../core/src/persistence-contract";
 import type { Table } from "dexie";
 import { browserDatabase } from "./database";
@@ -181,8 +180,7 @@ function validateSnapshotRows(data: BrowserSnapshotData): void {
   data.driverIntents.forEach(assertDriverIntentContract);
   data.driverEvents.forEach(assertDriverEventContract);
   data.driverOutbox.forEach(assertDriverOutboxContract);
-  validateOperationalBackupProjections(data.records, data.driverEvents);
-  validateTripFinancialContinuationsBackup(data.records as import("../../core/src/types").RecordEnvelope<unknown>[], data.driverEvents as import("../../domain/src/driver-workflow").DriverEvent[]);
+  validateOperationalBackupProjections(data.records, data.driverEvents); validateTripFinancialContinuationsBackup(data.records as import("../../core/src/types").RecordEnvelope<unknown>[], data.driverEvents as import("../../domain/src/driver-workflow").DriverEvent[]);
 }
 
 function validateCustomFeatureBackupRecords(rows: unknown[]): void {
