@@ -175,6 +175,41 @@ class TimelineEnrichmentStoreTest {
         }
     }
 
+    @Test fun completeRoomEvidenceWithInvalidEnvelopeOrderingIsReconciledIdempotently() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val database = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java)
+            .allowMainThreadQueries().build()
+        try {
+            val sourceAt = "2026-12-03T05:00:00+05:30"
+            val id = "timeline-enrichment:future-room-complete"
+            val data = JSONObject().put("eventId", "future-room-complete")
+                .put("latitude", 19.076).put("longitude", 72.8777).put("accuracyMeters", 8.0)
+                .put("fixAt", sourceAt).put("gpsProvider", "gps").put("captureStatus", "captured")
+                .put("status", "resolved").put("provider", "geoapify").put("label", "Mumbai")
+                .put("lookedUpAt", timestamp).put("createdAt", sourceAt).put("attempts", 1)
+            val invalidEnvelope = JSONObject().put("id", id).put("schemaVersion", 1)
+                .put("createdAt", sourceAt).put("updatedAt", timestamp).put("source", "integration")
+                .put("revision", 1).put("data", data)
+            database.records().put(StoredRecord(id, invalidEnvelope.toString(), 1, timestamp))
+            val event = JSONObject().put("eventId", "future-room-complete")
+                .put("command", JSONObject().put("eventType", "shift_start"))
+                .put("gps", JSONObject().put("latitude", 19.076).put("longitude", 72.8777)
+                    .put("horizontalAccuracyM", 8.0).put("fixAt", sourceAt).put("provider", "gps"))
+                .put("committedAt", sourceAt)
+            database.logBookEvents().put(LogBookEventRecord("future-room-complete", event.toString(), 1, sourceAt))
+
+            val store = TimelineEnrichmentStore(database)
+            assertEquals(1, store.enqueueDriverEventLocations())
+            assertEquals(0, store.enqueueDriverEventLocations())
+            val repaired = JSONObject(store.getRecord(id)!!.json)
+            assertTrue(Instant.parse(repaired.getString("updatedAt")) >= Instant.parse(repaired.getString("createdAt")))
+            assertEquals("resolved", repaired.getJSONObject("data").getString("status"))
+            assertEquals("Mumbai", repaired.getJSONObject("data").getString("label"))
+        } finally {
+            database.close()
+        }
+    }
+
     @Test fun retiredNetworkDisabledRowsAreReopenedAsOrdinaryPendingWork() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val database = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java)
