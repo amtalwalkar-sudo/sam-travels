@@ -4,7 +4,7 @@ export async function exerciseWorkShiftEntryPath(page) {
   await page.getByLabel("Shift-start odometer (km)").fill("1000");
   await page.getByRole("button", { name: "Start shift", exact: true }).click();
   await page.getByLabel("Shift-end odometer (km)").waitFor({ state: "visible" });
-  await page.getByLabel("Shift-end odometer (km)").fill("1050");
+  await page.getByLabel("Shift-end odometer (km)").fill("1000");
   await page.getByRole("button", { name: "End shift", exact: true }).click();
   await page.getByRole("button", { name: "Start shift", exact: true }).waitFor({ state: "visible" });
   await page.getByText("1,050 km", { exact: true }).waitFor({ state: "visible" });
@@ -285,7 +285,7 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
 
   // Start the next shift at the confirmed odometer so the remainder of the
   // Work journey can still prove that pickup approach gates End Shift.
-  await page.getByLabel("Shift-start odometer (km)").fill("1050");
+  await page.getByLabel("Shift-start odometer (km)").fill("1000");
   await page.evaluate(() => window.__workflowGeoSetMode("success"));
   await page.getByRole("button", { name: "Start shift", exact: true }).click();
   await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
