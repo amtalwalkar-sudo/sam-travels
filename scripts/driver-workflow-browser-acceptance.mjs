@@ -243,8 +243,8 @@ try {
     "each persisted Work event must retain its own GPS fix timestamp");
   assert.equal(new Set(committedEvents.map(event => event.gps.latitude)).size, 7,
     "each persisted Work event must retain its own independently acquired coordinates");
-  assert.equal(await page.evaluate(() => Number(localStorage.getItem("__workflow_geo_calls") || "0")), 8,
-    "each committed event plus the deliberate failed-and-retried GPS attempt must acquire its own fix request");
+  assert.equal(await page.evaluate(() => Number(localStorage.getItem("__workflow_geo_calls") || "0")), 9,
+    "each committed event plus the two deliberate failed-and-retried GPS attempts (shift start and trip creation) must acquire its own fix request");
   await page.waitForFunction(async eventIds => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => {
