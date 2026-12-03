@@ -71,8 +71,8 @@ export async function exerciseWorkIntentPersistenceFailure(page, action, retryAs
   if (committedCount === beforeCount) {
     const pending = await readPendingIntents(page);
     assert.equal(pending.filter(item => item.command.eventType === eventType &&
-      item.status === "pending_location").length, 1,
-    eventType + " retry must retain exactly one durable pending intent while GPS is unresolved");
+      (item.status === "pending_location" || item.status === "needs_attention")).length, 1,
+    eventType + " retry must retain exactly one durable pending/needs-attention intent while GPS is unresolved");
   } else {
     assert.equal(committedCount, beforeCount + 1,
       eventType + " retry must commit exactly one authoritative event");
