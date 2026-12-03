@@ -1,6 +1,22 @@
 package `in`.samtravels.app
 
 internal object DeviceReadinessPolicy {
+    /** Try the most specific Android settings screen, then app details, then general Settings. */
+    fun launchWithFallback(preferred: () -> Unit, appDetails: () -> Unit, generalSettings: () -> Unit): Boolean {
+        try {
+            preferred()
+            return false
+        } catch (_: Exception) {
+            try {
+                appDetails()
+                return true
+            } catch (_: Exception) {
+                generalSettings()
+                return true
+            }
+        }
+    }
+
     fun isPreciseLocationReady(fineGranted: Boolean): Boolean = fineGranted
     fun isOverlayRequired(overlayEnabled: Boolean): Boolean = overlayEnabled
     /** Fuel GPS is captured by WorkManager even when floating controls are disabled. */
