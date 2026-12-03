@@ -14,7 +14,7 @@ async function readAuthoritativeRecords(page) {
       read.onerror = () => reject(read.error);
     });
     db.close();
-    return rows;
+    return rows.filter(row => !row.id.startsWith("__sam_travels_form_working_copy__:"));
   });
 }
 
@@ -38,7 +38,8 @@ async function installNextAdminRecordCommitFailure(page) {
     const originalAdd = IDBObjectStore.prototype.add;
     let failed = false;
     const shouldFail = function(value) {
-      return !failed && this.name === "records" && typeof value?.id === "string";
+      return !failed && this.name === "records" && typeof value?.id === "string" &&
+        !value.id.startsWith("__sam_travels_form_working_copy__:");
     };
     IDBObjectStore.prototype.put = function(value, ...args) {
       if (shouldFail.call(this, value)) {
