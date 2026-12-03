@@ -1,5 +1,10 @@
 import { chromium } from "playwright";
 import { spawn } from "node:child_process";
+import { assertVisibleControlsAccessible } from "./assert-visible-controls.mjs";
+import { exerciseStalePrepaymentPreview, exerciseStaleSettlementPreview } from "./admin-form-finance-preview-acceptance.mjs";
+import { exerciseFinancePaymentCommitFailure, exerciseFinanceReversalCommitFailure } from "./admin-finance-failure-acceptance.mjs";
+import { exerciseAdminRecordCommitFailure } from "./admin-production-failure-acceptance.mjs";
+import { exerciseVehicleRecordCommitFailure, reloadAdminSection, waitForPendingExpenseForm } from "./admin-form-recovery-acceptance.mjs";
 const baseUrl = "http://127.0.0.1:4173";
 let vehicleId = "";
 let registration;
@@ -30,6 +35,7 @@ const futurePaymentDate = futureDateOffsetDays(1);
 const nextEmiAfterFuturePaymentDate = futurePaymentDate < nextEmiDueDate
   ? nextEmiDueDate
   : monthDateOffset(2);
+
 const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", "4173", "--strictPort"], {
   detached: true, stdio: "ignore",
 });
@@ -47,6 +53,7 @@ try {
   await page.getByText("Local workspace ready", { exact: true }).waitFor({ timeout: 30000 });
   await page.getByRole("button", { name: "Admin", exact: true }).click();
   await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
+  await assertVisibleControlsAccessible(page, "Admin forms workspace");
   await page.getByLabel("Person name").fill("Admin Form Browser Admin");
   await page.getByLabel("Admin role").check();
   await page.getByRole("button", { name: "Enroll person", exact: true }).click();
@@ -57,9 +64,13 @@ try {
   await page.getByRole("status").filter({ hasText: "Role activated." }).waitFor({ state: "visible" });
   console.log("Admin identity enrolled and actor activated without a PIN.");
   await page.getByRole("button", { name: "Business setup", exact: true }).click();
+  await page.getByLabel("Business start date").waitFor({ state: "visible" });
+  await assertVisibleControlsAccessible(page, "Business Setup form");
   await page.getByLabel("Business start date").fill("2024-01-01");
-  await page.getByRole("button", { name: /Set business start date|Save changes/, exact: true }).click();
-  await page.getByRole("status").filter({ hasText: "Business start date saved." }).waitFor({ state: "visible" });
+  await exerciseAdminRecordCommitFailure(page,
+    () => page.getByRole("button", { name: /Set business start date|Save changes/, exact: true }).click(),
+    "Business start date saved.", "Business start date");
+
   console.log("Business Setup form saved and authoritative setting rendered.");
   await page.getByRole("button", { name: "Vehicle", exact: true }).click();
   const initialProfileVehicle = await page.evaluate(async () => {
@@ -89,6 +100,7 @@ try {
   registration = initialProfileVehicle.registrationNumber;
   await page.getByText(registration, { exact: true }).waitFor({ state: "visible" });
   console.log("Initial Admin vehicle profile rendered and verified.");
+  await exerciseVehicleRecordCommitFailure(page);
   const driverName = "Admin Form Acceptance Driver";
   await page.getByRole("button", { name: "Driver", exact: true }).click();
   const activeDriver = await page.evaluate(async () => {
@@ -123,8 +135,10 @@ try {
   await page.getByLabel("Driving licence number").fill("ACCEPTANCE-LIC-1");
   await page.getByLabel("Mobile number").fill("9990001111");
   await page.getByLabel("Status").selectOption("inactive");
-  await page.getByRole("button", { name: "Save driver", exact: true }).click();
-  await page.getByRole("status").filter({ hasText: "Driver created." }).waitFor({ state: "visible" });
+  await exerciseAdminRecordCommitFailure(page,
+    () => page.getByRole("button", { name: "Save driver", exact: true }).click(),
+    "Driver created.", "Driver creation");
+
   await page.locator(".admin-capability-record").filter({ hasText: driverName }).waitFor({ state: "visible" });
   console.log("Seeded active driver assignment lifecycle and inactive driver creation passed.");
   await page.getByRole("button", { name: "Compliance", exact: true }).click();
@@ -136,8 +150,10 @@ try {
   await page.getByLabel("Valid until").fill(complianceValidTo);
   await page.getByLabel("Total cost (₹)").fill("12000");
   await page.getByLabel("Document reference (optional)").fill("INS-ACCEPTANCE-1");
-  await page.getByRole("button", { name: "Save record", exact: true }).click();
-  await page.getByRole("status").filter({ hasText: "Compliance record saved." }).waitFor({ state: "visible" });
+  await exerciseAdminRecordCommitFailure(page,
+    () => page.getByRole("button", { name: "Save record", exact: true }).click(),
+    "Compliance record saved.", "Compliance create/renew");
+
   await page.getByRole("heading", { name: "Traffic Challans", exact: true }).waitFor({ state: "visible" });
   await page.getByLabel("Issue date").fill(today);
   await page.getByLabel("Vehicle", { exact: true }).fill(vehicleId);
@@ -145,8 +161,13 @@ try {
   await page.getByLabel("Reason").fill("Signal violation");
   await page.getByLabel("Challan / transaction reference").fill("CHALLAN-ACCEPTANCE-1");
   await page.getByLabel("Payment status").selectOption("unpaid");
-  await page.getByRole("button", { name: "Save expense", exact: true }).click();
-  await page.getByRole("status").filter({ hasText: "Saved." }).last().waitFor({ state: "visible" });
+  await exerciseAdminRecordCommitFailure(page,
+    () => page.getByRole("button", { name: "Save expense", exact: true }).click(),
+    "Saved.", "Traffic Challan",
+    async () => {
+      await reloadAdminSection(page, "Compliance");
+      await waitForPendingExpenseForm(page);
+    });
   console.log("Compliance coverage and Traffic Challan records submitted.");
   await page.getByRole("button", { name: "Finance", exact: true }).click();
   await page.getByRole("button", { name: "Add loan", exact: true }).click();
@@ -157,7 +178,13 @@ try {
   await page.getByLabel("Tenure (months)").fill("12");
   await page.getByLabel("Loan start date").fill(loanStartDate);
   await page.getByLabel("First EMI date (first day of month)").fill(firstEmiDate);
-  await page.getByRole("button", { name: "Save loan details", exact: true }).click();
+  await exerciseAdminRecordCommitFailure(page,
+    () => page.getByRole("button", { name: "Save loan details", exact: true }).click(),
+    "Loan details saved as an immutable historical record.", "Loan setup",
+    async () => {
+      await page.getByRole("button", { name: "Close and keep draft", exact: true }).click();
+      await page.getByRole("button", { name: "Resume draft", exact: true }).click();
+    });
   const loanCard = page.locator(".loan-record").filter({ hasText: "Admin Browser Loan" });
   await loanCard.waitFor({ state: "visible", timeout: 15000 });
   console.log("Loan details saved as an immutable historical record and rendered in Finance.");
@@ -168,9 +195,7 @@ try {
   await paymentPanel.getByLabel("Transaction reference (optional)").fill("EMI-ACCEPTANCE-1");
   await paymentPanel.getByRole("button", { name: "Suggest oldest-due-first allocation", exact: true }).click();
   await paymentPanel.getByText("Review allocation", { exact: false }).waitFor({ state: "visible" });
-  await paymentPanel.getByRole("button", { name: "Save payment", exact: true }).click();
-  await paymentPanel.getByRole("status").filter({ hasText: "Payment recorded atomically." }).waitFor({ state: "visible" });
-  console.log("Payment allocated oldest-due-first to all currently due EMIs.");
+  await exerciseFinancePaymentCommitFailure(page, paymentPanel);
   await paymentPanel.getByRole("button", { name: "Record payment", exact: true }).click();
   await paymentPanel.getByLabel("Payment date").fill(today);
   await paymentPanel.getByLabel("Amount paid (₹)").fill("50");
@@ -183,29 +208,9 @@ try {
     else await dialog.accept();
   });
   const creditPaymentRow = paymentPanel.locator(".loan-payment-row").filter({ hasText: "CREDIT-ACCEPTANCE-1" });
-  await creditPaymentRow.getByRole("button", { name: "Reverse", exact: true }).click();
-  await paymentPanel.getByRole("status").filter({ hasText: "Full payment reversal recorded." }).waitFor({ state: "visible" });
-  await paymentPanel.getByText("Reversal · " + today, { exact: false }).waitFor({ state: "visible" });
-  console.log("Full reversal retained history without releasing due-EMI allocations.");
-  await paymentPanel.getByRole("button", { name: "Prepay principal", exact: true }).click();
-  await paymentPanel.getByLabel("Prepayment date").fill(today);
-  await paymentPanel.getByLabel("Principal amount (₹)").fill("5000");
-  await paymentPanel.getByRole("button", { name: "Preview prepayment", exact: true }).click();
-  try {
-    await paymentPanel.getByText("Review before confirmation", { exact: true }).waitFor({ state: "visible", timeout: 15000 });
-  } catch (error) {
-    console.log("Prepayment preview status element count:", await paymentPanel.locator("[role=status]").count());
-    console.log("Prepayment form present:", (await paymentPanel.locator("form.loan-form").count()) === 1);
-    throw new Error("admin_prepayment_preview_failed");
-  }
-  await paymentPanel.getByRole("button", { name: "Confirm prepayment", exact: true }).click();
-  try {
-    await paymentPanel.getByRole("status").filter({ hasText: "Principal prepayment and revised schedule committed atomically." }).waitFor({ state: "visible", timeout: 15000 });
-  } catch (error) {
-    console.log("Prepayment commit status element count:", await paymentPanel.locator("[role=status]").count());
-    console.log("Prepayment history row count:", await paymentPanel.locator(".loan-payment-list > *").count());
-    throw new Error("admin_prepayment_commit_failed");
-  }
+  await exerciseFinanceReversalCommitFailure(page, paymentPanel, creditPaymentRow, today);
+  console.log("Finance payment and reversal failure/retry acceptance passed without partial ledger commits.");
+  await exerciseStalePrepaymentPreview(page, paymentPanel, today);
   await paymentPanel.getByRole("button", { name: "Record payment", exact: true }).click();
   await paymentPanel.getByLabel("Payment date").fill(futurePaymentDate);
   // The prior prepayment creates schedule v2 effective today. Select that effective
@@ -240,28 +245,20 @@ try {
   await paymentPanel.getByText("Review allocation", { exact: false }).waitFor({ state: "visible" });
   await paymentPanel.getByRole("button", { name: "Save payment", exact: true }).click();
   await paymentPanel.getByRole("status").filter({ hasText: "Payment recorded atomically." }).waitFor({ state: "visible" });
-    await paymentPanel.getByRole("button", { name: "Settle & close", exact: true }).click();
-  await paymentPanel.getByLabel("Settlement date").fill(nextEmiAfterFuturePaymentDate);
-  await paymentPanel.getByRole("button", { name: "Check settlement amount", exact: true }).click();
-  await paymentPanel.getByRole("button", { name: "Checking…", exact: true }).waitFor({ state: "visible", timeout: 5000 });
-  await paymentPanel.getByRole("button", { name: "Check settlement amount", exact: true }).waitFor({ state: "visible", timeout: 10000 });
-  console.log("Settlement preview status element count:", await paymentPanel.locator("[role=status]").count());
-  try {
-    await paymentPanel.getByText("Settlement amount:", { exact: false }).waitFor({ state: "visible", timeout: 15000 });
-  } catch (error) {
-    console.log("Settlement preview status:", await paymentPanel.getByRole("status").allTextContents());
-    throw new Error("admin_settlement_preview_failed");
-  }
-  await paymentPanel.getByRole("button", { name: "Confirm settlement and close Loan", exact: true }).click();
-  await paymentPanel.getByRole("status").filter({ hasText: "Final settlement recorded and Loan closed." }).waitFor({ state: "visible" });
+    await exerciseStaleSettlementPreview(page, paymentPanel, nextEmiAfterFuturePaymentDate);
   await page.getByRole("heading", { name: "Platform Fees", exact: true }).waitFor({ state: "visible" });
   await page.getByLabel("Fee date").fill(today);
   await page.getByLabel("Vehicle", { exact: true }).first().fill(vehicleId);
   await page.getByLabel("Fee amount (₹)").fill("120");
   await page.getByLabel("Trip / settlement reference").fill("SETTLEMENT-ACCEPTANCE-1");
   await page.getByLabel("Note").fill("Acceptance platform fee");
-  await page.getByRole("button", { name: "Save expense", exact: true }).first().click();
-  await page.getByRole("status").filter({ hasText: "Saved." }).last().waitFor({ state: "visible" });
+  await exerciseAdminRecordCommitFailure(page,
+    () => page.getByRole("button", { name: "Save expense", exact: true }).first().click(),
+    "Saved.", "Platform Fee",
+    async () => {
+      await reloadAdminSection(page, "Finance");
+      await waitForPendingExpenseForm(page);
+    });
   await page.getByRole("heading", { name: "Miscellaneous Business Expenses", exact: true }).waitFor({ state: "visible" });
   await page.getByLabel("Expense date").fill(today);
   await page.getByRole("textbox", { name: "Category", exact: true }).fill("Parking");
@@ -270,8 +267,13 @@ try {
   await page.getByLabel("Vehicle", { exact: true }).last().fill(vehicleId);
   await page.getByLabel("Description").fill("Acceptance parking");
   await page.getByLabel("Receipt / source reference").fill("PARKING-ACCEPTANCE-1");
-  await page.getByRole("button", { name: "Save expense", exact: true }).last().click();
-  await page.getByRole("status").filter({ hasText: "Saved." }).last().waitFor({ state: "visible" });
+  await exerciseAdminRecordCommitFailure(page,
+    () => page.getByRole("button", { name: "Save expense", exact: true }).last().click(),
+    "Saved.", "Miscellaneous business expense",
+    async () => {
+      await reloadAdminSection(page, "Finance");
+      await waitForPendingExpenseForm(page);
+    });
   console.log("Loan, payment, reversal, prepayment, settlement, Platform Fee and Miscellaneous Expense workflows submitted.");
   await page.getByRole("button", { name: "Maintenance", exact: true }).click();
   await page.getByRole("button", { name: "Start service visit", exact: true }).click();
@@ -284,8 +286,14 @@ try {
   await page.getByLabel("Description").fill("Scheduled maintenance check");
   await page.getByLabel("Item 1").fill("Oil and filter");
   await page.getByLabel("Amount (₹)").fill("1200");
-  await page.getByRole("button", { name: "Save maintenance record", exact: true }).click();
-  await page.getByRole("status").filter({ hasText: "Service visit saved." }).waitFor({ state: "visible" });
+  await exerciseAdminRecordCommitFailure(page,
+    () => page.getByRole("button", { name: "Save maintenance record", exact: true }).click(),
+    "Service visit saved.", "Maintenance service visit",
+    async () => {
+      await page.getByRole("button", { name: "Close and keep draft", exact: true }).click();
+      await page.getByRole("button", { name: "Resume draft", exact: true }).click();
+    });
+
   await page.locator("#admin-section-panel-maintenance .admin-vehicle-context select").first().selectOption("expense");
   await page.getByRole("button", { name: "Start general expense", exact: true }).click();
   await page.getByLabel("Expense name").fill("Acceptance tyre repair");
@@ -294,21 +302,35 @@ try {
   await page.getByLabel("Odometer km (optional)").fill("55100");
   await page.getByLabel("Amount (₹)").fill("4000");
   await page.getByLabel("Description").fill("Tyre repair receipt");
-  await page.getByRole("button", { name: "Save maintenance record", exact: true }).click();
-  await page.getByRole("status").filter({ hasText: "Maintenance expense saved." }).waitFor({ state: "visible" });
+  await exerciseAdminRecordCommitFailure(page,
+    () => page.getByRole("button", { name: "Save maintenance record", exact: true }).click(),
+    "Maintenance expense saved.", "Maintenance general expense",
+    async () => {
+      await page.getByRole("button", { name: "Close and keep draft", exact: true }).click();
+      await page.getByRole("button", { name: "Resume draft", exact: true }).click();
+    });
   await page.getByRole("button", { name: "Change per-kilometre rate", exact: true }).click();
   await page.getByLabel("New rate (₹ per km)").fill("2.50");
-  await page.getByRole("button", { name: "Save rate", exact: true }).click();
-  await page.getByRole("status").filter({ hasText: "Per-kilometre rate saved with effective-date history." }).waitFor({ state: "visible" });
+  await exerciseAdminRecordCommitFailure(page,
+    () => page.getByRole("button", { name: "Save rate", exact: true }).click(),
+    "Per-kilometre rate saved with effective-date history.", "Maintenance per-kilometre rate",
+    async () => {
+      await page.getByRole("button", { name: "Close and keep draft", exact: true }).click();
+      await page.getByRole("button", { name: "Resume draft", exact: true }).click();
+    });
   console.log("Maintenance visit, general expense and effective-date rate workflows submitted.");
   await page.getByRole("navigation", { name: "Admin sections" }).getByRole("button", { name: "Performance", exact: true }).click();
   await page.getByLabel("Monthly Driver Target (₹)").fill("45000");
-  await page.getByRole("button", { name: "Save monthly target", exact: true }).click();
-  await page.getByRole("status").filter({ hasText: "Monthly Driver Target saved." }).waitFor({ state: "visible" });
+  await exerciseAdminRecordCommitFailure(page,
+    () => page.getByRole("button", { name: "Save monthly target", exact: true }).click(),
+    "Monthly Driver Target saved.", "Monthly Driver Target");
+
   await page.getByLabel("Amount (₹)").fill("12500");
   await page.getByLabel("What was this cost for?").fill("Pre-launch vehicle registration");
-  await page.getByRole("button", { name: "Add pre-business cost", exact: true }).click();
-  await page.getByRole("status").filter({ hasText: "Pre-business cost entry saved." }).waitFor({ state: "visible" });
+  await exerciseAdminRecordCommitFailure(page,
+    () => page.getByRole("button", { name: "Add pre-business cost", exact: true }).click(),
+    "Pre-business cost entry saved.", "Pre-business cost");
+
   await page.getByText("Pre-launch vehicle registration", { exact: true }).waitFor({ state: "visible" });
   console.log("Performance monthly Driver Target and multiple-entry pre-business cost Admin forms passed.");
   await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Performance", exact: true }).click();

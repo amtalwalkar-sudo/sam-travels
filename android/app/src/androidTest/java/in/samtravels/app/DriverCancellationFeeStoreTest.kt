@@ -101,10 +101,82 @@ class DriverCancellationFeeStoreTest {
         assertEquals("submitted",JSONObject(db.records().get(
             "__sam_travels_form_working_copy__:work.trip-cancellation-fee:trip-1")!!.json)
             .getJSONObject("data").getString("status"))
+        val continuation=JSONObject(db.records().get("work:trip-financial-continuation:trip-1")!!.json)
+            .getJSONObject("data")
+        assertEquals("pending",continuation.getString("status"))
+        assertEquals("cancellation_fee",continuation.getString("sourceKind"))
+        assertEquals("cancel-1",continuation.getString("sourceEventId"))
 
         DriverWorkflowStore.queue(db,end)
         val ended=DriverWorkflowStore.complete(db,"shift-end-1",gps())
         assertEquals("idle",ended.getString("state"))
+    }
+
+    @Test fun cancellationFeeAndContinuationAreOneRoomTransaction() {
+        val now=java.time.Instant.now().toString()
+        DriverWorkflowIdentityTestFixtures.seed(db,"atomic-fee-driver","atomic-fee-person")
+        DriverCancellationFeeStore.createPendingObligation(db,"atomic-fee-trip","atomic-cancel-event",now,
+            JSONObject().put("schemaVersion",1).put("shiftId","shift-1").put("driverId","atomic-fee-driver")
+                .put("assignmentId","assignment-1").put("vehicleId","feature:vehicle:vehicle-1").put("operationalDate","2026-12-02"))
+        DriverCancellationFeeStore.ensureCancellationFeeDraft(db,"atomic-fee-trip")
+        DriverCancellationFeeStore.updateCancellationFeeDraft(db,"atomic-fee-trip",500L)
+        val continuationId="work:trip-financial-continuation:atomic-fee-trip"
+        val conflicting=JSONObject().put("id",continuationId).put("schemaVersion",1).put("createdAt",now)
+            .put("updatedAt",now).put("source","android").put("revision",1)
+            .put("data",JSONObject().put("schemaVersion",1).put("kind","trip_financial_continuation")
+                .put("continuationId",continuationId).put("tripId","atomic-fee-trip"))
+        db.records().put(StoredRecord(continuationId,conflicting.toString(),1,now))
+        assertEquals("trip_financial_continuation_already_exists",
+            runCatching { DriverCancellationFeeStore.submitCancellationFee(db,"atomic-fee-trip",500L) }.exceptionOrNull()?.message)
+        val obligation=JSONObject(db.records().get("work:trip-financial-obligation:atomic-fee-trip")!!.json).getJSONObject("data")
+        val draft=JSONObject(db.records().get("__sam_travels_form_working_copy__:work.trip-cancellation-fee:atomic-fee-trip")!!.json).getJSONObject("data")
+        assertEquals("pending",obligation.getString("status"))
+        assertEquals("in_progress",draft.getString("status"))
+        assertFalse(obligation.has("feePaise"))
+    }
+
+    @Test fun submittedFinancialContinuationCommitsOneRealTripCreateAndAcknowledgesAtomically() {
+        val now=java.time.Instant.now().toString()
+        DriverWorkflowIdentityTestFixtures.seed(db,"continuation-driver","continuation-person")
+        val shiftContext=JSONObject().put("schemaVersion",1).put("driverId","continuation-driver")
+            .put("assignmentId","continuation-assignment").put("vehicleId","feature:vehicle:continuation-vehicle")
+        val tripContext=JSONObject().put("schemaVersion",1).put("shiftId","continuation-shift")
+            .put("driverId","continuation-driver").put("assignmentId","continuation-assignment")
+            .put("vehicleId","feature:vehicle:continuation-vehicle").put("operationalDate","2026-12-02")
+        val state=JSONObject().put("schemaVersion",1).put("revision",5).put("state","shift_active")
+            .put("shiftId","continuation-shift").put("shiftStartedAt",now).put("shiftStartOdometerKm",100)
+            .put("lastConfirmedOdometerKm",100).put("shiftContext",shiftContext)
+        db.records().put(StoredRecord("driver-state",JSONObject().put("value",state).toString(),1,now))
+        DriverTripFinancialStore.createPendingObligation(db,"continuation-source-trip","continuation-end-event",now,tripContext)
+        DriverTripFinancialStore.ensureDraft(db,"continuation-source-trip")
+        val values=JSONObject().put("farePaise",12500L)
+        DriverTripFinancialStore.updateDraft(db,"continuation-source-trip",values)
+        DriverTripFinancialStore.submit(db,"continuation-source-trip",values)
+        val continuationId="work:trip-financial-continuation:continuation-source-trip"
+        val prepared=DriverFinancialContinuationStore.prepareNextAttempt(db)!!
+        val command=prepared.getJSONObject("command")
+        val intent=prepared.getJSONObject("intent")
+        val eventId=command.getString("eventId")
+        val transitionAt=command.getString("transitionAt")
+        assertEquals("trip_create",command.getString("eventType"))
+        assertEquals("pending_location",intent.getString("status"))
+        assertEquals("attempting",JSONObject(db.records().get(continuationId)!!.json)
+            .getJSONObject("data").getString("status"))
+        val resumed=DriverFinancialContinuationStore.prepareNextAttempt(db)!!
+        assertEquals(eventId,resumed.getJSONObject("command").getString("eventId"))
+        assertEquals(1,DriverWorkflowStore.listIntents(db).count{it.optJSONObject("command")?.optString("eventId")==eventId})
+        val gps=JSONObject().put("latitude",19.076).put("longitude",72.8777)
+            .put("horizontalAccuracyM",8.0).put("fixAt",transitionAt).put("provider","continuation-room-test")
+        val committed=DriverWorkflowStore.complete(db,eventId,gps,java.time.Instant.parse(transitionAt).plusSeconds(1))
+        assertEquals("going_to_pickup",committed.getString("state"))
+        assertEquals(eventId,committed.getString("activeTripId"))
+        val acknowledged=JSONObject(db.records().get(continuationId)!!.json).getJSONObject("data")
+        assertEquals("completed",acknowledged.getString("status"))
+        assertEquals(eventId,acknowledged.getString("completedEventId"))
+        assertEquals(1,DriverWorkflowStore.listEvents(db).count{it.optString("eventId")==eventId})
+        val replay=DriverWorkflowStore.complete(db,eventId,gps,java.time.Instant.parse(transitionAt).plusSeconds(2))
+        assertEquals("going_to_pickup",replay.getString("state"))
+        assertEquals(1,DriverWorkflowStore.listEvents(db).count{it.optString("eventId")==eventId})
     }
 
     @Test fun endRideCreatesCompletedTripFinancialObligation() {

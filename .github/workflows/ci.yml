@@ -18,7 +18,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
+      - name: Refresh the lockfile from reviewed package overrides and install deterministically
+        run: |
+          npm install --package-lock-only --ignore-scripts
+          npm ci
       - name: Enforce architecture boundaries
         run: npm run check:architecture
       - name: Enforce Stage 5 privacy, trace, platform and impact contracts
@@ -32,9 +35,44 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
+      - name: Refresh the lockfile from reviewed package overrides and install deterministically
+        run: |
+          npm install --package-lock-only --ignore-scripts
+          npm ci
+      - name: Publish generated npm lockfile for deterministic CI installs
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-lock-bootstrap
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Persist generated lockfile on the pull request branch
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          PR_BRANCH: ${{ github.head_ref }}
+        run: |
+          set -euo pipefail
+          cp package-lock.json "$RUNNER_TEMP/package-lock.json"
+          git fetch origin "$PR_BRANCH"
+          lock_worktree="$RUNNER_TEMP/lockfile-commit"
+          git worktree add --detach "$lock_worktree" "origin/$PR_BRANCH"
+          if [ ! -f "$lock_worktree/package-lock.json" ]; then
+            cp "$RUNNER_TEMP/package-lock.json" "$lock_worktree/package-lock.json"
+          fi
+          git -C "$lock_worktree" add package-lock.json
+          if git -C "$lock_worktree" diff --cached --quiet; then
+            echo "The pull request branch already contains the generated lockfile"
+            exit 0
+          fi
+          git -C "$lock_worktree" config user.name "github-actions[bot]"
+          git -C "$lock_worktree" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$lock_worktree" commit -m "build: lock npm dependency resolution"
+          git -C "$lock_worktree" push origin "HEAD:refs/heads/$PR_BRANCH"
       - name: Capture and classify dependency advisories
         run: |
+          echo "Installed dependency ancestry for the tar advisory (diagnostic only)"
+          npm explain tar || true
+          npm ls tar --all || true
           npm audit --json > npm-audit-full.json || true
           npm audit --omit=dev --json > npm-audit-production.json || true
           node --input-type=module <<'NODE'
@@ -114,14 +152,22 @@ jobs:
         run: node scripts/admin-workspace-browser-acceptance.mjs
       - name: Verify Admin form workflows through the rendered PWA
         run: node scripts/admin-form-browser-acceptance.mjs
+      - name: Verify Admin persistence failure, duplicate-submit prevention and retry through the rendered form
+        run: node scripts/admin-action-failure-browser-acceptance.mjs
       - name: Verify Fuel Entry draft recovery through the rendered PWA
         run: node scripts/fuel-entry-browser-acceptance.mjs
+      - name: Verify Fuel submission pending, failure, retry and exactly-once recovery through the rendered form
+        run: node scripts/fuel-submission-state-browser-acceptance.mjs
       - name: Verify Work shift transitions through the rendered PWA
         run: node scripts/driver-workflow-browser-acceptance.mjs
+      - name: Verify Timeline refresh failure, retry and period controls through the rendered screen
+        run: node scripts/timeline-control-failure-browser-acceptance.mjs
       - name: Verify BackupPanel OAuth, encrypted backup and restore through the rendered PWA
         run: node scripts/backup-panel-browser-acceptance.mjs
       - name: Verify Performance calculations and dashboard end to end through the rendered PWA
         run: node scripts/performance-screen-browser-acceptance.mjs
+      - name: Verify Performance refresh pending, failure and retry through the rendered screen
+        run: node scripts/performance-control-failure-browser-acceptance.mjs
   geocoder-production:
     name: Production geocoder verification
     runs-on: ubuntu-24.04
@@ -180,7 +226,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - run: npm install
+      - name: Refresh the lockfile from reviewed package overrides and install deterministically
+        run: |
+          npm install --package-lock-only --ignore-scripts
+          npm ci
       - run: npm run cap:sync
       - name: Stage repository persistence fixtures for Android instrumentation
         run: mkdir -p android/app/src/androidTest/assets && cp -R fixtures/. android/app/src/androidTest/assets/
@@ -344,7 +393,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
+      - name: Refresh the lockfile from reviewed package overrides and install deterministically
+        run: |
+          npm install --package-lock-only --ignore-scripts
+          npm ci
       - name: Download Android-produced populated semantic backup package
         uses: actions/download-artifact@v4
         with:

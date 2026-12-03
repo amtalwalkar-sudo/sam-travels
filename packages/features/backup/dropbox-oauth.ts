@@ -1,5 +1,4 @@
 import type { CredentialVault } from "../../core/src/credentials";
-import type { PolicyRepository } from "../../core/src/repositories";
 import { NetworkGateway } from "../../core/src/network";
 import type { BackupPackage } from "./crypto";
 
@@ -35,20 +34,19 @@ async function responseJson<T>(response: Response): Promise<T> {
 }
 
 /**
- * Dropbox OAuth PKCE + encrypted-backup transport. All HTTP requests are
- * enclosed by NetworkGateway. The app key and redirect URI are runtime config,
+ * Dropbox OAuth PKCE + encrypted-backup transport. Connectivity is an OS/browser
+ * condition, not an app-level policy. The app key and redirect URI are runtime config,
  * never embedded credentials; Dropbox refresh/access tokens stay in CredentialVault.
  */
 export class DropboxBackupClient {
-  private readonly gateway: NetworkGateway;
+  private readonly gateway = new NetworkGateway();
   constructor(
-    policy: PolicyRepository,
     private readonly vault: CredentialVault,
     private readonly clientId: string,
     private readonly redirectUri: string,
     private readonly fetcher: Fetcher = (input, init) => globalThis.fetch(input, init),
+    private readonly isOnline: () => boolean = () => true,
   ) {
-    this.gateway = new NetworkGateway(policy);
     if (!clientId.trim() || !redirectUri.trim()) throw new Error("dropbox_oauth_configuration_required");
   }
 
@@ -133,10 +131,10 @@ export class DropboxBackupClient {
   }
 
   async disconnect(): Promise<{ revoked: boolean }> {
-    // Always remove local credentials, even offline or while Internet Access is disabled.
+    // Always remove local credentials, even when the device is offline.
     const stored = await this.vault.get(TOKEN_KEY);
     let revoked = false;
-    if (stored) {
+    if (stored && this.isOnline()) {
       try {
         await this.gateway.run(async () => {
           const token = await this.accessToken();

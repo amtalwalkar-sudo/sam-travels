@@ -32,20 +32,5 @@ class BackupWorkerResilienceTest {
         assertFalse(BackupWorkerResilience.isTransientHttpStatus(403))
     }
 
-    @Test fun internetPolicyIsRecheckedAndStopsTheNextRequestAfterRevocation() {
-        var enabled = true
-        BackupWorkerResilience.requireInternetAccess { enabled }
 
-        enabled = false
-        try {
-            BackupWorkerResilience.requireInternetAccess { enabled }
-            throw AssertionError("Expected policy revocation to block the next request")
-        } catch (error: InternetAccessDisabledException) {
-            assertEqualsPolicyError(error.message)
-        }
-    }
-
-    private fun assertEqualsPolicyError(actual: String?) {
-        assertTrue(actual == "internet_access_disabled")
-    }
 }

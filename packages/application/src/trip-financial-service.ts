@@ -1,4 +1,5 @@
-import type { AtomicRecordRepository, RecordRepository } from "../../core/src/repositories";
+import type { AtomicRecordBatchRepository, RecordRepository } from "../../core/src/repositories";
+import { assertTripFinancialContinuationV1, createTripFinancialContinuationV1, tripFinancialContinuationId, type TripFinancialContinuationV1 } from "../../domain/src/trip-financial-continuation";
 import type { RecordAuthorV1, RecordEnvelope } from "../../core/src/types";
 import { validateCancellationFeeSubmission, validateCompletedTripFinancialSubmission } from "./driver-form-definitions";
 
@@ -37,7 +38,7 @@ export function cancellationFeeObligationId(tripId: string): string {
 /** Application-owned, idempotent closeout over the shared authoritative record repository. */
 export class TripFinancialService {
   constructor(
-    private readonly records: RecordRepository & AtomicRecordRepository,
+    private readonly records: RecordRepository & AtomicRecordBatchRepository,
     private readonly source: RecordEnvelope<unknown>["source"],
     private readonly now: () => string = () => new Date().toISOString(),
     private readonly currentAuthor?: (tripId: string) => Promise<RecordAuthorV1>,
@@ -97,7 +98,16 @@ export class TripFinancialService {
       throw new Error("cancellation_fee_obligation_missing");
     }
     if (current.data.status === "submitted") {
-      if (current.data.operationId === operationId && current.data.feePaise === feePaise) return current;
+      if (current.data.operationId === operationId && current.data.feePaise === feePaise) {
+        const continuation = await this.records.get<TripFinancialContinuationV1>(tripFinancialContinuationId(tripId));
+        if (!continuation) throw new Error("trip_financial_continuation_missing");
+        assertTripFinancialContinuationV1(continuation.data);
+        if (continuation.data.sourceKind !== "cancellation_fee" ||
+            continuation.data.sourceEventId !== current.data.cancellationEventId) {
+          throw new Error("trip_financial_continuation_source_invalid");
+        }
+        return current;
+      }
       throw new Error("cancellation_fee_already_submitted");
     }
     if (current.data.status !== "pending") throw new Error("cancellation_fee_obligation_invalid");
@@ -120,10 +130,29 @@ export class TripFinancialService {
         submittedAt,
       },
     };
-    if (!await this.records.compareAndSet(id, current.revision, next)) {
-      const latest = await this.records.get<CancellationFeeObligation>(id);
-      if (latest?.data.status === "submitted" &&
-          latest.data.operationId === operationId && latest.data.feePaise === feePaise) return latest;
+    const continuationId = tripFinancialContinuationId(tripId);
+    const continuationData = createTripFinancialContinuationV1({
+      tripId, sourceKind: "cancellation_fee", sourceEventId: current.data.cancellationEventId, now: submittedAt,
+    });
+    const continuation: RecordEnvelope<TripFinancialContinuationV1> = {
+      id: continuationId, schemaVersion: 1, createdAt: submittedAt, updatedAt: submittedAt,
+      source: this.source, revision: 1, data: continuationData,
+    };
+    if (!await this.records.compareAndSetMany([
+      { id, expectedRevision: current.revision, next },
+      { id: continuationId, expectedRevision: null, next: continuation },
+    ])) {
+      const [latest, savedContinuation] = await Promise.all([
+        this.records.get<CancellationFeeObligation>(id),
+        this.records.get<TripFinancialContinuationV1>(continuationId),
+      ]);
+      if (latest?.data.status === "submitted" && latest.data.operationId === operationId && latest.data.feePaise === feePaise) {
+        if (!savedContinuation) throw new Error("trip_financial_continuation_missing");
+        assertTripFinancialContinuationV1(savedContinuation.data);
+        if (savedContinuation.data.sourceKind === "cancellation_fee" &&
+            savedContinuation.data.sourceEventId === current.data.cancellationEventId) return latest;
+        throw new Error("trip_financial_continuation_source_invalid");
+      }
       throw new Error("cancellation_fee_revision_conflict");
     }
     return next;
@@ -152,7 +181,7 @@ export function calculateTripFinancialSummary(values: CompletedTripFinancialValu
     netTripEarningsBeforeFuelPaise: values.farePaise - driverExpenses });
 }
 export async function submitCompletedTripFinancials(
-  records: AtomicRecordRepository, source: RecordEnvelope<unknown>["source"], tripId: string,
+  records: AtomicRecordBatchRepository, source: RecordEnvelope<unknown>["source"], tripId: string,
   values: CompletedTripFinancialValues, operationId: string, now: () => string = () => new Date().toISOString(),
   actor?: RecordAuthorV1,
 ): Promise<RecordEnvelope<CompletedTripFinancialObligation>> {
@@ -167,7 +196,16 @@ export async function submitCompletedTripFinancials(
     current.data.tollPayer === values.tollPayer && current.data.parkingPaise === values.parkingPaise &&
     current.data.parkingPayer === values.parkingPayer;
   if (current.data.status === "submitted") {
-    if (current.data.operationId === operationId && sameValues) return current;
+    if (current.data.operationId === operationId && sameValues) {
+      const continuation = await records.get<TripFinancialContinuationV1>(tripFinancialContinuationId(tripId));
+      if (!continuation) throw new Error("trip_financial_continuation_missing");
+      assertTripFinancialContinuationV1(continuation.data);
+      if (continuation.data.sourceKind !== "completed_ride_financials" ||
+          continuation.data.sourceEventId !== current.data.endRideEventId) {
+        throw new Error("trip_financial_continuation_source_invalid");
+      }
+      return current;
+    }
     throw new Error("completed_trip_financials_already_submitted");
   }
   if (current.data.status !== "pending") throw new Error("completed_trip_financial_obligation_invalid");
@@ -178,13 +216,31 @@ export async function submitCompletedTripFinancials(
     ...(actor ? { updatedBy: actor } : {}),
     data: { ...current.data, ...values, status: "submitted", operationId, submittedAt },
   };
-  if (!await records.compareAndSet(id, current.revision, next)) {
-    const latest = await records.get<CompletedTripFinancialObligation>(id);
+  const continuationId = tripFinancialContinuationId(tripId);
+  const continuationData = createTripFinancialContinuationV1({
+    tripId, sourceKind: "completed_ride_financials", sourceEventId: current.data.endRideEventId, now: submittedAt,
+  });
+  const continuation: RecordEnvelope<TripFinancialContinuationV1> = {
+    id: continuationId, schemaVersion: 1, createdAt: submittedAt, updatedAt: submittedAt,
+    source, revision: 1, data: continuationData,
+  };
+  if (!await records.compareAndSetMany([
+    { id, expectedRevision: current.revision, next },
+    { id: continuationId, expectedRevision: null, next: continuation },
+  ])) {
+    const [latest, savedContinuation] = await Promise.all([
+      records.get<CompletedTripFinancialObligation>(id),
+      records.get<TripFinancialContinuationV1>(continuationId),
+    ]);
     const latestMatchesValues = latest?.data.farePaise === values.farePaise &&
       latest.data.tollPaise === values.tollPaise && latest.data.tollPayer === values.tollPayer &&
       latest.data.parkingPaise === values.parkingPaise && latest.data.parkingPayer === values.parkingPayer;
     if (latest?.data.status === "submitted" && latest.data.operationId === operationId && latestMatchesValues) {
-      return latest;
+      if (!savedContinuation) throw new Error("trip_financial_continuation_missing");
+      assertTripFinancialContinuationV1(savedContinuation.data);
+      if (savedContinuation.data.sourceKind === "completed_ride_financials" &&
+          savedContinuation.data.sourceEventId === current.data.endRideEventId) return latest;
+      throw new Error("trip_financial_continuation_source_invalid");
     }
     throw new Error("completed_trip_financials_revision_conflict");
   }

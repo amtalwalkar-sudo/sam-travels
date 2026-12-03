@@ -7,10 +7,10 @@ import {
   MISC_BUSINESS_EXPENSE_FORM_V1,
   TRAFFIC_CHALLAN_FORM_V1,
 } from "../../../packages/application/src";
-import { maintenanceBusinessDateFromInstant } from "../../../packages/features/maintenance";
+import { fuelBusinessDateFromInstant } from "../../../packages/features/business-expenses";
 import { driverRecordId } from "../../../packages/domain/src/driver-record-identity";
-import type { TimelineEnrichmentQueue } from "../../../packages/features/timeline";
-import { scheduleNativeTimelineEnrichment } from "./timeline-enrichment-native";
+import { FUEL_LOCATION_CAPTURE_POLICY_V1, type TimelineEnrichmentQueue } from "../../../packages/features/timeline";
+import { captureNativeFuelLocation, isNativeTimelineEnrichmentPlatform } from "./timeline-enrichment-native";
 
 function positiveRupeesToPaise(value: unknown, code: string): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) throw new Error(code);
@@ -79,9 +79,16 @@ export function beginFuelLocationCapture(geolocation: Geolocation | undefined =
         const capturedAt = new Date(position.timestamp);
         if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
             !Number.isFinite(longitude) || longitude < -180 || longitude > 180 ||
-            !Number.isFinite(accuracyMeters) || accuracyMeters <= 0 ||
+            !Number.isFinite(accuracyMeters) || accuracyMeters <= 0 || accuracyMeters > FUEL_LOCATION_CAPTURE_POLICY_V1.maxAccuracyMeters ||
             !Number.isFinite(capturedAt.getTime())) {
           finish({ status: "unavailable", reason: "invalid_device_fix" });
+          return;
+        }
+        // maximumAge: 0 requests a fresh fix; also validate the provider's
+        // timestamp so a stale cached callback is never presented as capture.
+        const fixAgeMs = Date.now() - capturedAt.getTime();
+        if (fixAgeMs < 0 || fixAgeMs > FUEL_LOCATION_CAPTURE_POLICY_V1.maxFixAgeMs) {
+          finish({ status: "unavailable", reason: "stale_device_fix" });
           return;
         }
         finish({ status: "captured", latitude, longitude, accuracyMeters,
@@ -101,6 +108,104 @@ export function beginFuelLocationCapture(geolocation: Geolocation | undefined =
   return Object.freeze({ promise, completedAt: () => completedAt });
 }
 
+/** Retry GPS evidence for an already-saved purchase; this path never submits a Fuel form. */
+export async function retryFuelLocationCaptureForPurchase(
+  purchaseId: string,
+  locationEnrichment: TimelineEnrichmentQueue,
+): Promise<boolean> {
+  const eventId = "fuel:" + purchaseId;
+  if (!await locationEnrichment.prepareFuelLocationCaptureRetry(eventId)) return false;
+  if (isNativeTimelineEnrichmentPlatform()) {
+    await captureNativeFuelLocation(eventId);
+    return true;
+  }
+  const capture = beginFuelLocationCapture();
+  const outcome = await capture.promise;
+  await locationEnrichment.recordFuelLocationCapture({ eventId, outcome, captureTiming: "late" });
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("timeline-enrichment-queue-updated"));
+  }
+  return true;
+}
+
+/** Automatically retries failed Fuel GPS evidence without exposing a driver action. */
+export function startAutomaticFuelLocationRetries(
+  service: AdminPresentationServices["businessExpenses"],
+  locationEnrichment: TimelineEnrichmentQueue,
+): () => void {
+  if (typeof window === "undefined" || typeof navigator === "undefined") return () => undefined;
+  let running = false;
+  let rerunRequested = false;
+  const attempt = async () => {
+    const nativeCapture = isNativeTimelineEnrichmentPlatform();
+    if (!navigator.geolocation && !nativeCapture) return;
+    if (running) {
+      // A permission/foreground wake-up can arrive while a startup pass is
+      // listing purchases. Preserve that signal instead of dropping it.
+      rerunRequested = true;
+      return;
+    }
+    running = true;
+    try {
+      let permissionState: PermissionState | "unknown" = "unknown";
+      if (navigator.permissions) {
+        try {
+          const permission = await navigator.permissions.query({ name: "geolocation" } as PermissionDescriptor);
+          permissionState = permission.state;
+        } catch { /* Some Android WebViews do not implement geolocation permission queries. */ }
+      }
+      // Never cause a permission prompt from background recovery. A denied
+      // permission is retried only after the driver changes it in OS/browser settings.
+      if (!nativeCapture && (permissionState === "denied" || permissionState === "prompt")) return;
+      const purchases = await service.listFuelPurchases();
+      for (const purchase of purchases) {
+        const eventId = "fuel:" + purchase.id;
+        const status = await locationEnrichment.fuelLocationCaptureStatus(eventId);
+        if (nativeCapture && status === "pending") {
+          // Re-enqueue with KEEP after bootstrap, including a crash between
+          // writing the durable placeholder and scheduling the WorkManager job.
+          await captureNativeFuelLocation(eventId);
+          continue;
+        }
+        if (!nativeCapture && status === "permission_denied" && permissionState !== "granted") continue;
+        if (status === "permission_denied" || status === "timeout" || status === "unavailable") {
+          await retryFuelLocationCaptureForPurchase(purchase.id, locationEnrichment);
+        }
+      }
+    } catch {
+      // Recovery is best-effort and must never affect Fuel entry or driver workflow.
+    } finally {
+      running = false;
+      if (rerunRequested) {
+        rerunRequested = false;
+        queueMicrotask(() => { void attempt(); });
+      }
+    }
+  };
+  const wake = () => { void attempt(); };
+  const resume = () => { if (document.visibilityState === "visible") wake(); };
+  window.addEventListener("online", wake);
+  window.addEventListener("focus", wake);
+  window.addEventListener("pageshow", wake);
+  document.addEventListener("visibilitychange", resume);
+  window.addEventListener("device-readiness-updated", wake);
+  void attempt();
+  return () => {
+    window.removeEventListener("online", wake);
+    window.removeEventListener("focus", wake);
+    window.removeEventListener("pageshow", wake);
+    document.removeEventListener("visibilitychange", resume);
+    window.removeEventListener("device-readiness-updated", wake);
+  };
+}
+
+export function getFuelLocationCaptureStatusForPurchase(
+  purchaseId: string,
+  locationEnrichment: TimelineEnrichmentQueue,
+): Promise<"pending" | "captured" | "permission_denied" | "timeout" | "unavailable" | "missing"> {
+  return locationEnrichment.fuelLocationCaptureStatus("fuel:" + purchaseId);
+}
+
 /** Creates a feature-owned form adapter with explicit application dependencies. */
 export function createBusinessExpenseFormSubmissionHandler(
   service: AdminPresentationServices["businessExpenses"],
@@ -113,13 +218,6 @@ export function createBusinessExpenseFormSubmissionHandler(
   if (command.formId === FUEL_ENTRY_FORM_V1.id) {
     if (command.action !== "submit") throw new Error("fuel_entry_requires_submit");
     const occurredAt = command.submittedAt;
-    // Capture GPS at Submit, but never let permission or timeout delay the offline-first save.
-    const locationCapture = locationEnrichment ? beginFuelLocationCapture() : undefined;
-    let sourceCommitted = false;
-    const captureOutcome = locationCapture?.promise.then(outcome => ({
-      outcome,
-      captureTiming: sourceCommitted ? "late" as const : "submission_event" as const,
-    }));
     const created = await service.createFuelPurchase({
       uuid: command.instanceId, source,
       operation: { operationId: command.operationId, payloadFingerprint: command.payloadFingerprint },
@@ -131,27 +229,29 @@ export function createBusinessExpenseFormSubmissionHandler(
         amountPaise: positiveRupeesToPaise(values.amountRupees, "fuel_amount_invalid"),
         partialRefill: values.partialRefill === true,
         occurredAt,
-        businessDate: maintenanceBusinessDateFromInstant(occurredAt),
+        businessDate: fuelBusinessDateFromInstant(occurredAt),
       },
     });
-    sourceCommitted = true;
-    if (captureOutcome && locationEnrichment) {
-      // The purchase is already durable. Persist a capture placeholder before
-      // returning to the UI so a WebView/process restart cannot lose an
-      // outstanding geolocation callback.
+    if (locationEnrichment) {
+      // The purchase is committed first. GPS acquisition is then delegated to
+      // native WorkManager or the foreground PWA without delaying the form.
       const eventId = "fuel:" + created.id;
-      await locationEnrichment.beginFuelLocationCapture(eventId);
-      void captureOutcome
-        .then(({ outcome, captureTiming }) => locationEnrichment.recordFuelLocationCapture({
-          eventId, outcome, captureTiming,
-        }))
-        .then(() => {
-          if (typeof window !== "undefined") {
-            window.dispatchEvent(new Event("timeline-enrichment-queue-updated"));
-          }
-          return scheduleNativeTimelineEnrichment();
-        })
-        .catch(() => undefined);
+      try { await locationEnrichment.beginFuelLocationCapture(eventId); }
+      catch { return created; } // Purchase is authoritative; location recovery is best-effort.
+      if (isNativeTimelineEnrichmentPlatform()) {
+        void captureNativeFuelLocation(eventId).catch(async () => {
+          const outcome = await beginFuelLocationCapture().promise;
+          await locationEnrichment.recordFuelLocationCapture({ eventId, outcome, captureTiming: "late" });
+          if (typeof window !== "undefined") window.dispatchEvent(new Event("timeline-enrichment-queue-updated"));
+        }).catch(() => undefined);
+      } else {
+        const outcome = beginFuelLocationCapture().promise;
+        void outcome.then(value => locationEnrichment.recordFuelLocationCapture({
+          eventId, outcome: value, captureTiming: "late",
+        })).then(() => {
+          if (typeof window !== "undefined") window.dispatchEvent(new Event("timeline-enrichment-queue-updated"));
+        }).catch(() => undefined);
+      }
     }
     return created;
   }

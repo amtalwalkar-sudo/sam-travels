@@ -15,7 +15,7 @@ import { validateGpsFix } from "../../../packages/core/src/gps";
 
 type NativeApi = {
   getSnapshot(): Promise<{ snapshot: DriverStateProjection }>;
-  queueIntent(options: { command: DriverIntent["command"] }): Promise<{ intent: DriverIntent }>;
+  queueIntent(options: { command: DriverIntent["command"]; continuationId?: string }): Promise<{ intent: DriverIntent }>;
   listPending(): Promise<{ intents: DriverIntent[] }>;
   listEvents(): Promise<{ events: DriverEvent[] }>;
   listUndeliveredEvents(): Promise<{ events: DriverEvent[] }>;
@@ -52,8 +52,8 @@ export class NativeDriverWorkflowRepository implements DriverWorkflowRepository 
     return (await NativeDriver.getSnapshot()).snapshot;
   }
 
-  async queueIntent(intent: DriverIntent) {
-    return (await NativeDriver.queueIntent({ command: intent.command })).intent;
+  async queueIntent(intent: DriverIntent, continuationId?: string) {
+    return (await NativeDriver.queueIntent({ command: intent.command, continuationId })).intent;
   }
 
   async reactivateIntent(eventId: string) {

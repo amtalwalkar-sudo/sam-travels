@@ -1,15 +1,16 @@
 import "fake-indexeddb/auto";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NetworkAccessDisabledError } from "../packages/core/src/network";
 import { TimelineEnrichmentQueue } from "../packages/features/timeline";
 import { browserDatabase } from "../packages/storage-browser/src/database";
 import { DexieRecordRepository } from "../packages/storage-browser/src";
 import type { DriverEvent } from "../packages/domain/src/driver-workflow";
+import { DRIVER_EVENT_TYPES } from "../packages/core/src/commands";
 
-function event(eventId: string): DriverEvent {
+function event(eventId: string, eventType: string = "trip_create"): DriverEvent {
   return {
     eventId,
-    command: { eventType: "trip_create", transitionAt: "2026-11-08T03:00:00.000Z" },
+    command: { eventType, transitionAt: "2026-11-08T03:00:00.000Z" },
     gps: { latitude: 19.076, longitude: 72.8777, horizontalAccuracyM: 8, fixAt: "2026-11-08T03:00:00.000Z", provider: "gps" },
     committedAt: "2026-11-08T03:00:00.000Z",
     revision: 1,
@@ -44,6 +45,34 @@ describe("durable Timeline enrichment queue", () => {
     expect(reverse).not.toHaveBeenCalled();
   });
 
+
+  it("enqueues every current Work location-event type with its own GPS evidence", async () => {
+    const records = new DexieRecordRepository();
+    const reverse = vi.fn(async () => "Mumbai");
+    const queue = new TimelineEnrichmentQueue(records, { run: operation => operation() },
+      { provider: "geoapify", reverse });
+    const eventTypes = [
+      "shift_start", "shift_end", "shift_rotate", "trip_create", "start_ride", "end_ride", "cancel_ride",
+      "trip_start", "trip_end", "ride_cancel", "trip_completed",
+    ];
+    const nativeSource = readFileSync(new URL(
+      "../android/app/src/main/java/in/samtravels/app/TimelineEnrichmentStore.kt", import.meta.url,
+    ), "utf8");
+    const nativeEligible = nativeSource.match(/val eligible = setOf\(([\s\S]*?)\)/)?.[1] ?? "";
+    const nativeTypes = [...nativeEligible.matchAll(/"([^"]+)"/g)].map(match => match[1]).sort();
+    expect(nativeTypes).toEqual([...eventTypes].sort());
+    expect([...DRIVER_EVENT_TYPES].every(type => eventTypes.includes(type))).toBe(true);
+    const events = eventTypes.map(type => event("location-source-" + type, type));
+    await expect(queue.enqueue(events)).resolves.toBe(eventTypes.length);
+    for (const type of eventTypes) {
+      expect(await records.get("timeline-enrichment:location-source-" + type)).toMatchObject({
+        data: { eventId: "location-source-" + type, status: "pending", captureStatus: "captured", createdAt: "2026-11-08T03:00:00.000Z" },
+      });
+    }
+    expect(reverse).not.toHaveBeenCalled();
+    await expect(queue.enqueue(events)).resolves.toBe(0);
+  });
+
   it("queues Fuel Entry GPS evidence under a durable fuel-scoped enrichment identity", async () => {
     const records = new DexieRecordRepository();
     const reverse = vi.fn(async () => "Andheri, Mumbai, Maharashtra, India");
@@ -62,27 +91,28 @@ describe("durable Timeline enrichment queue", () => {
     expect(reverse).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps offline work and drains it once network access returns", async () => {
+  it("keeps offline work after a transport failure and drains it on a later connectivity event", async () => {
     const records = new DexieRecordRepository();
-    let enabled = false;
-    const gateway = {
-      run: async <T>(operation: () => Promise<T>) => {
-        if (!enabled) throw new NetworkAccessDisabledError();
-        return operation();
-      },
-    };
-    const reverse = vi.fn(async () => "Andheri, Mumbai");
-    const queue = new TimelineEnrichmentQueue(records, gateway, { provider: "geoapify", reverse });
+    let now = Date.parse("2026-11-08T03:00:00.000Z");
+    let online = false;
+    const reverse = vi.fn(async () => {
+      if (!online) throw new TypeError("Failed to fetch");
+      return "Andheri, Mumbai";
+    });
+    const queue = new TimelineEnrichmentQueue(records, { run: operation => operation() }, { provider: "geoapify", reverse }, () => now);
     await queue.enqueue([event("event-2")]);
 
     await queue.drain();
-    expect(reverse).not.toHaveBeenCalled();
-    expect(await queue.locations(["event-2"])).toMatchObject({ "event-2": { status: "network_disabled" } });
-    expect(await queue.nextWakeAt()).toBeUndefined();
-
-    enabled = true;
-    await queue.drain();
     expect(reverse).toHaveBeenCalledTimes(1);
+    expect(await queue.locations(["event-2"])).toMatchObject({ "event-2": { status: "unavailable" } });
+    expect(await records.get("timeline-enrichment:event-2")).toMatchObject({
+      data: { status: "retry_wait", attempts: 1, nextAttemptAt: "2026-11-08T03:00:30.000Z" },
+    });
+
+    online = true;
+    now += 31_000;
+    await queue.drain();
+    expect(reverse).toHaveBeenCalledTimes(2);
     expect(await queue.locations(["event-2"])).toMatchObject({
       "event-2": { status: "resolved", label: "Andheri, Mumbai", provider: "geoapify" },
     });
@@ -158,6 +188,7 @@ describe("durable Timeline enrichment queue", () => {
     expect(await records.get("timeline-enrichment:" + eventId)).toMatchObject({
       data: {
         eventId, status: "pending", captureStatus: "captured", captureTiming: "late",
+        capturePolicyVersion: "fuel-submit-fix-v1",
         latitude: 19.076, longitude: 72.8777, accuracyMeters: 12.5,
         fixAt: "2026-11-14T20:00:02.000Z", gpsProvider: "device",
       },
@@ -194,6 +225,134 @@ describe("durable Timeline enrichment queue", () => {
       revision: 2,
     });
     await expect(restartedSession.recoverInterruptedFuelLocationCaptures()).resolves.toBe(0);
+    expect(reverse).not.toHaveBeenCalled();
+  });
+
+  it("reconciles a committed Fuel purchase whose GPS placeholder was never persisted", async () => {
+    const records = new DexieRecordRepository();
+    const purchaseId = "feature:business-expenses:fuel:123e4567-e89b-42d3-a456-426614174053";
+    await records.put({
+      id: purchaseId, schemaVersion: 1,
+      createdAt: "2026-11-14T20:00:00.000Z", updatedAt: "2026-11-14T20:00:00.000Z",
+      source: "web", revision: 1,
+      data: {
+        schemaVersion: 1, kind: "fuel_purchase", id: purchaseId, revision: 1,
+        businessDate: "2026-11-15", occurredAt: "2026-11-14T20:00:00.000Z",
+        vehicleId: "vehicle-1", odometerKm: 12345, pricePaisePerKg: 8250,
+        amountPaise: 82500, partialRefill: false,
+      },
+    });
+    const queue = new TimelineEnrichmentQueue(
+      records, { run: operation => operation() }, { provider: "geoapify", reverse: vi.fn(async () => "must not run") },
+    );
+    const eventId = "fuel:" + purchaseId;
+    await expect(queue.recoverInterruptedFuelLocationCaptures()).resolves.toBe(1);
+    expect(await records.get("timeline-enrichment:" + eventId)).toMatchObject({
+      revision: 1,
+      data: {
+        eventId, status: "capture_unavailable", captureStatus: "unavailable",
+        captureReason: "capture_interrupted_before_placeholder",
+        capturePolicyVersion: "fuel-submit-fix-v1",
+      },
+    });
+    await expect(queue.recoverInterruptedFuelLocationCaptures()).resolves.toBe(0);
+  });
+
+
+  it("preserves pending native Fuel GPS work across WebView restart", async () => {
+    const records = new DexieRecordRepository();
+    const eventId = "fuel:feature:business-expenses:fuel:123e4567-e89b-42d3-a456-426614174060";
+    const first = new TimelineEnrichmentQueue(records, { run: operation => operation() },
+      { provider: "geoapify", reverse: vi.fn(async () => undefined) });
+    await first.beginFuelLocationCapture(eventId);
+    const restarted = new TimelineEnrichmentQueue(new DexieRecordRepository(), { run: operation => operation() },
+      { provider: "geoapify", reverse: vi.fn(async () => undefined) });
+    await expect(restarted.recoverInterruptedFuelLocationCaptures(true)).resolves.toBe(0);
+    expect(await records.get("timeline-enrichment:" + eventId)).toMatchObject({
+      revision: 1, data: { status: "capture_pending", captureStatus: "pending" },
+    });
+  });
+
+  it("reconciles a purchase without a placeholder into resumable native GPS work", async () => {
+    const records = new DexieRecordRepository();
+    const purchaseId = "feature:business-expenses:fuel:123e4567-e89b-42d3-a456-426614174061";
+    await records.put({
+      id: purchaseId, schemaVersion: 1, createdAt: "2026-11-14T20:00:00.000Z",
+      updatedAt: "2026-11-14T20:00:00.000Z", source: "web", revision: 1,
+      data: { schemaVersion: 1, kind: "fuel_purchase", id: purchaseId, revision: 1,
+        businessDate: "2026-11-15", occurredAt: "2026-11-14T20:00:00.000Z",
+        vehicleId: "vehicle-1", odometerKm: 12345, pricePaisePerKg: 8250,
+        amountPaise: 82500, partialRefill: false },
+    });
+    const queue = new TimelineEnrichmentQueue(records, { run: operation => operation() },
+      { provider: "geoapify", reverse: vi.fn(async () => undefined) });
+    const eventId = "fuel:" + purchaseId;
+    await expect(queue.recoverInterruptedFuelLocationCaptures(true)).resolves.toBe(1);
+    expect(await records.get("timeline-enrichment:" + eventId)).toMatchObject({
+      revision: 1, data: { status: "capture_pending", captureStatus: "pending" },
+    });
+  });
+
+  it("retries a failed Fuel GPS capture under the same evidence identity without duplicating the purchase", async () => {
+    const records = new DexieRecordRepository();
+    const purchaseId = "feature:business-expenses:fuel:123e4567-e89b-42d3-a456-426614174054";
+    const eventId = "fuel:" + purchaseId;
+    await records.put({
+      id: purchaseId, schemaVersion: 1,
+      createdAt: "2026-11-14T20:00:00.000Z", updatedAt: "2026-11-14T20:00:00.000Z",
+      source: "web", revision: 1,
+      data: {
+        schemaVersion: 1, kind: "fuel_purchase", id: purchaseId, revision: 1,
+        businessDate: "2026-11-15", occurredAt: "2026-11-14T20:00:00.000Z",
+        vehicleId: "vehicle-1", odometerKm: 12345, pricePaisePerKg: 8250,
+        amountPaise: 82500, partialRefill: false,
+      },
+    });
+    const reverse = vi.fn(async () => "must not run");
+    const queue = new TimelineEnrichmentQueue(records, { run: operation => operation() }, { provider: "geoapify", reverse });
+    await queue.recordFuelLocationCapture({
+      eventId, captureTiming: "submission_event",
+      outcome: { status: "permission_denied", reason: "permission_denied" },
+    });
+    expect(await queue.fuelLocationCaptureStatus(eventId)).toBe("permission_denied");
+    const retryClaims = await Promise.all([
+      queue.prepareFuelLocationCaptureRetry(eventId),
+      queue.prepareFuelLocationCaptureRetry(eventId),
+    ]);
+    expect(retryClaims.sort()).toEqual([false, true]);
+    expect(await records.get("timeline-enrichment:" + eventId)).toMatchObject({
+      revision: 2,
+      data: {
+        status: "capture_pending", captureStatus: "pending", captureRetryCount: 1,
+        previousCaptureStatus: "permission_denied", previousCaptureReason: "permission_denied",
+      },
+    });
+    await expect(queue.prepareFuelLocationCaptureRetry(eventId)).resolves.toBe(false);
+    await queue.recordFuelLocationCapture({
+      eventId, captureTiming: "late",
+      outcome: {
+        status: "captured", latitude: 19.076, longitude: 72.8777,
+        accuracyMeters: 8, fixAt: "2026-11-14T20:00:20.000Z", gpsProvider: "device",
+      },
+    });
+    const evidence = await records.get("timeline-enrichment:" + eventId);
+    expect(evidence).toMatchObject({
+      revision: 3,
+      data: {
+        status: "pending", captureStatus: "captured", captureRetryCount: 1,
+        previousCaptureStatus: "permission_denied",
+        latitude: 19.076, longitude: 72.8777, fixAt: "2026-11-14T20:00:20.000Z",
+      },
+    });
+    await queue.recordFuelLocationCapture({
+      eventId, captureTiming: "late",
+      outcome: { status: "timeout", reason: "late_duplicate_callback" },
+    });
+    expect(await records.get("timeline-enrichment:" + eventId)).toEqual(evidence);
+    expect(await records.get(purchaseId)).toMatchObject({
+      revision: 1,
+      data: { kind: "fuel_purchase", amountPaise: 82500, odometerKm: 12345 },
+    });
     expect(reverse).not.toHaveBeenCalled();
   });
 

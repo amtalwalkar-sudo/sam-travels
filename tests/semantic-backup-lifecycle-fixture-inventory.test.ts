@@ -12,7 +12,7 @@ describe("shared semantic backup fixture inventory", () => {
     expect(fixture.status).toBe("populated_fixture_ready_for_all_domain_validation");
     expect(fixture.populatedGraph.status).toBe("populated_fixture_ready_for_all_domain_validation");
     expect(fixture.populatedGraph.recordCount).toBe(fixture.populatedGraph.records.length);
-    expect(fixture.populatedGraph.records).toHaveLength(46);
+    expect(fixture.populatedGraph.records).toHaveLength(47);
     const ids = fixture.populatedGraph.records.map((record: any) => record.id);
     for (const prefix of ["feature:finance:", "feature:compliance:", "feature:maintenance:",
       "feature:business-expenses:", "feature:performance:"]) {
@@ -53,6 +53,15 @@ describe("shared semantic backup fixture inventory", () => {
       "historical-correction:fixture-fuel-amount-fix",
       "historical-correction:fixture-fuel-interval-partial-amount-fix",
     ]));
+    const pendingLocation = fixture.populatedGraph.records.find((record: any) =>
+      record.id === "timeline-enrichment:event-shift-start-001");
+    expect(pendingLocation).toMatchObject({
+      createdAt: "2026-11-01T04:45:00.000Z",
+      data: {
+        eventId: "event-shift-start-001", status: "pending", captureStatus: "captured",
+        latitude: 19.076, longitude: 72.8777, fixAt: "2026-11-01T04:45:00.000Z",
+      },
+    });
     expect(fixture.populatedGraph.work.eventIds).toHaveLength(6);
     expect(fixture.populatedGraph.work.intentIds).toHaveLength(8);
     expect(fixture.populatedGraph.work.pendingIntentIds).toHaveLength(2);
@@ -90,7 +99,19 @@ describe("shared semantic backup fixture inventory", () => {
       expect(Date.parse(record.createdAt)).not.toBeNaN();
       expect(Date.parse(record.updatedAt)).not.toBeNaN();
       expect(record.updatedAt >= record.createdAt).toBe(true);
-      expect(record.data.schemaVersion).toBe(1);
+      if (record.id.startsWith("timeline-enrichment:")) {
+        expect(record.data).toMatchObject({
+          eventId: "event-shift-start-001", status: "pending", captureStatus: "captured",
+        });
+      } else {
+        if (record.id.startsWith("timeline-enrichment:")) {
+        expect(record.data).toMatchObject({
+          eventId: "event-shift-start-001", status: "pending", captureStatus: "captured",
+        });
+      } else {
+        expect(record.data.schemaVersion).toBe(1);
+      }
+      }
     }
 
     const vehicleId = fixture.operatingConfiguration.vehicle.recordId;

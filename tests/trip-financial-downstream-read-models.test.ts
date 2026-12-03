@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AtomicRecordRepository } from "../packages/core/src/repositories";
+import type { AtomicRecordBatchRepository, AtomicRecordMutation } from "../packages/core/src/repositories";
 import type { RecordEnvelope } from "../packages/core/src/types";
 import {
   TripFinancialService, cancellationFeeObligationId, calculateTripFinancialSummary,
@@ -10,7 +10,7 @@ import { PerformanceCalculationServiceV1 } from "../packages/application/src/per
 import { PerformanceOperatingCostAdapterV1, PerformanceCompletenessCompositeV1 } from "../packages/application/src/performance-operating-cost-adapter";
 import { FullCostBreakevenService } from "../packages/application/src/full-cost-breakeven-service";
 
-class MemoryRecords implements AtomicRecordRepository {
+class MemoryRecords implements AtomicRecordBatchRepository {
   private rows = new Map<string, RecordEnvelope<unknown>>();
   async get<T>(id: string) { return this.rows.get(id) as RecordEnvelope<T> | undefined; }
   async put<T>(row: RecordEnvelope<T>) { this.rows.set(row.id, row as RecordEnvelope<unknown>); }
@@ -19,6 +19,13 @@ class MemoryRecords implements AtomicRecordRepository {
   async compareAndSet<T>(id: string, expectedRevision: number | null, next: RecordEnvelope<T>) {
     if ((this.rows.get(id)?.revision ?? null) !== expectedRevision) return false;
     this.rows.set(id, next as RecordEnvelope<unknown>);
+    return true;
+  }
+  async compareAndSetMany(mutations: readonly AtomicRecordMutation[]) {
+    if (new Set(mutations.map(item => item.id)).size !== mutations.length) throw new Error("atomic_record_batch_invalid");
+    for (const item of mutations) if ((this.rows.get(item.id)?.revision ?? null) !== item.expectedRevision ||
+      item.next.revision !== (item.expectedRevision ?? 0) + 1) return false;
+    for (const item of mutations) this.rows.set(item.id, item.next);
     return true;
   }
 }

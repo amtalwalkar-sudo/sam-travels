@@ -1,5 +1,6 @@
 import { chromium } from "playwright";
 import { spawn } from "node:child_process";
+import { assertVisibleControlsAccessible, exerciseVisibleDisclosureControls } from "./assert-visible-controls.mjs";
 
 const baseUrl = "http://127.0.0.1:4173";
 let vehicleId;
@@ -136,11 +137,15 @@ try {
   await maintenanceSection.locator(".admin-replacement-section-content").waitFor();
   const maintenancePanel = maintenanceSection.locator(".admin-capability-panel").filter({ hasText: "Record actual service visits" });
   await maintenancePanel.waitFor();
+  await assertVisibleControlsAccessible(page, "Admin Maintenance records and actions");
+  await exerciseVisibleDisclosureControls(page, "Admin Maintenance records and actions");
   await maintenancePanel.locator(".admin-vehicle-context").filter({ hasText: vehicleRegistration }).waitFor();
   await maintenancePanel.locator("details.loan-schedule > summary").click();
   await page.getByText("Browser acceptance repair", { exact: false }).waitFor();
   const expenseCard = page.locator(".admin-capability-record").filter({ hasText: "Browser acceptance repair" });
   await expenseCard.getByRole("button", { name: "Correct amount / view history" }).click();
+  await assertVisibleControlsAccessible(page, "Admin Maintenance expense correction");
+  await exerciseVisibleDisclosureControls(page, "Admin Maintenance expense correction");
   await expenseCard.getByLabel(/Corrected amount/).fill("150.00");
   await expenseCard.getByLabel("Reason for correction").fill("Verified through browser-driven PWA acceptance");
   await expenseCard.getByRole("button", { name: "Append correction" }).click();
@@ -183,6 +188,8 @@ try {
   }
   const visitCard = page.locator(".admin-capability-record").filter({ hasText: "Browser acceptance visit" });
   await visitCard.getByRole("button", { name: "Correct visit total / view history" }).click();
+  await assertVisibleControlsAccessible(page, "Admin Maintenance visit correction");
+  await exerciseVisibleDisclosureControls(page, "Admin Maintenance visit correction");
   await visitCard.getByLabel("Corrected visit total (₹)").fill("225.00");
   await visitCard.getByLabel("Reason for correction").fill("Final visit invoice verified through rendered PWA");
   await visitCard.getByRole("button", { name: "Append correction" }).click();

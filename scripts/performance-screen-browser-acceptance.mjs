@@ -1,9 +1,11 @@
 import { chromium } from "playwright";
+import { assertVisibleControlsAccessible } from "./assert-visible-controls.mjs";
+import { exercisePerformanceRangeAndInsightControls, exercisePerformanceDailyTableControls, exercisePerformanceRecoveryTableControls, exercisePerformanceMonthlyTableControls } from "./performance-control-acceptance.mjs";
 import { spawn } from "node:child_process";
 import { indiaDateOffsetDays, proratedTargetPaise, moneyFromPaise, monthTargetPaise, previousMonthDate } from "./performance-acceptance-helpers.mjs";
 import { assertBrowserStage3GoldenJourney } from "./stage3-browser-golden-journey.mjs";
 import { buildPerformanceBackfillCorrectionEventsV1, buildPerformanceBackfillCorrectionFixtureV1 } from "./performance-backfill-correction-fixture.mjs";
-
+import { assertNoTripCreatedAfterFareSubmission } from "./assert-no-automatic-trip-after-fare.mjs";
 const baseUrl = "http://127.0.0.1:4173";
 const indiaHour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).find(part => part.type === "hour")?.value ?? "0");
 const today = indiaDateOffsetDays(indiaHour < 4 ? -1 : 0);
@@ -36,11 +38,8 @@ try {
     geolocation: { latitude: 19.076, longitude: 72.8777, accuracy: 12 },
   });
   const page = await context.newPage();
-  page.on("pageerror", () => console.log("Browser page error observed."));
-  page.on("console", message => { if (message.type() === "error") console.log("Browser console error observed."); });
   await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
   await page.getByText("Local workspace ready", { exact: true }).waitFor({ timeout: 30000 });
-
   await page.getByRole("navigation", { name: "Primary navigation" })
     .getByRole("button", { name: "Admin", exact: true }).click();
   await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
@@ -53,7 +52,6 @@ try {
   await page.getByLabel("Active role").selectOption("admin");
   await page.getByRole("button", { name: "Activate role", exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Role activated." }).waitFor();
-
   const adminSections = page.getByRole("navigation", { name: "Admin sections" });
   await adminSections.getByRole("button", { name: "Vehicle", exact: true }).click();
   const operatingFixture = await page.evaluate(async () => {
@@ -84,8 +82,6 @@ try {
   });
   const { vehicleId, registration, driverId, driverName } = operatingFixture;
   await page.getByText(registration, { exact: true }).waitFor();
-  console.log("Initial-profile single active vehicle and driver loaded for Performance acceptance.");
-
   await adminSections.getByRole("button", { name: "Driver", exact: true }).click();
   const driverCard = page.locator(".admin-capability-record").filter({ hasText: driverName });
   await driverCard.waitFor({ state: "visible" });
@@ -121,7 +117,6 @@ try {
   if (currentAssignments.length !== 1 || currentAssignments[0].vehicleId !== vehicleId) {
     throw new Error("current_assignment_mismatch");
   }
-
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.getByText("Local workspace ready", { exact: true }).waitFor({ timeout: 30000 });
   await page.getByRole("navigation", { name: "Primary navigation" })
@@ -173,7 +168,10 @@ await identityPanel.getByRole("button", { name: "Activate role", exact: true }).
   await page.getByLabel("Parking in rupees").fill("250.00");
   await page.getByLabel("Parking paid by").selectOption("driver");
   await page.getByRole("button", { name: "Submit trip financials", exact: true }).click();
-  await page.locator(".driver-message").filter({ hasText: "Fare and trip financials submitted" }).waitFor({ timeout: 30000 });
+  await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ timeout: 30000 });
+
+  await assertNoTripCreatedAfterFareSubmission(page);
+  await completeSwipe("Going to pickup", "Going To Pickup");
 
   const committedTripFinancials = await page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");
@@ -199,8 +197,8 @@ await identityPanel.getByRole("button", { name: "Activate role", exact: true }).
     db.close();
     const row = rows.find(item => item.data?.kind === "completed_ride_financials" &&
       item.data.status === "submitted" && item.data.farePaise === 252000);
-    const nextEventRevision = Math.max(0, ...events.map(event => Number(event.revision) || 0)) + 1;
-    return row ? { id: row.id, revision: row.revision, data: row.data, nextEventRevision } : null;
+    const endRevision=events.find(event=>event.eventId===row?.data?.endRideEventId)?.revision??Infinity; const nextTripCreate=events.filter(event=>event.command?.eventType==="trip_create"&&event.revision>endRevision).sort((a,b)=>b.revision-a.revision)[0];
+    const nextEventRevision=Math.max(0,...events.map(event=>Number(event.revision)||0))+1; return row?{id:row.id,revision:row.revision,data:row.data,nextEventRevision,nextTripCreateEventId:nextTripCreate?.eventId,nextTripCreateRevision:nextTripCreate?.revision}:null;
   });
   if (!committedTripFinancials || committedTripFinancials.revision !== 2 ||
       committedTripFinancials.data.tollPaise !== 32000 ||
@@ -208,15 +206,16 @@ await identityPanel.getByRole("button", { name: "Activate role", exact: true }).
       committedTripFinancials.data.parkingPaise !== 25000 ||
       committedTripFinancials.data.parkingPayer !== "driver" ||
       committedTripFinancials.data.tripContext?.vehicleId !== vehicleId ||
-      committedTripFinancials.data.tripContext?.operationalDate !== today) {
-    throw new Error("rendered_work_trip_fare_action_did_not_commit_expected_authoritative_record");
+      committedTripFinancials.data.tripContext?.operationalDate !== today ||
+      !committedTripFinancials.nextTripCreateEventId ||
+      committedTripFinancials.nextTripCreateRevision <= 0) {
+    throw new Error("fare_or_next_trip_not_committed");
   }
 
   await page.getByRole("navigation", { name: "Primary navigation" })
     .getByRole("button", { name: "Admin", exact: true }).click();
   await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
 
-  // Restore Admin authority after Work changes actor.
   await identityPersonSelect.selectOption({ label: "Performance Screen Acceptance Admin" });
   await identityPanel.getByLabel("Active role").selectOption("admin");
   await identityPanel.getByRole("button", { name: "Activate role", exact: true }).click();
@@ -258,12 +257,11 @@ await identityPanel.getByRole("button", { name: "Activate role", exact: true }).
     });
     db.close();
   }, { records: acceptanceRecords, events: acceptanceEvents });
-  console.log("Verified fare and cancellation-fee source records seeded for the selected operational date.");
-  console.log("Performance Admin inputs saved: actual business start date, fixed monthly target, and a separately noted pre-business cost.");
 
   await page.getByRole("navigation", { name: "Primary navigation" })
     .getByRole("button", { name: "Performance", exact: true }).click();
   await page.getByRole("heading", { name: "Performance overview", exact: true }).waitFor();
+  await assertVisibleControlsAccessible(page, "Performance dashboard");
 
   const period = page.locator(".performance-period-form");
   await period.getByLabel("Period from").fill(businessStartDate);
@@ -271,6 +269,7 @@ await identityPanel.getByRole("button", { name: "Activate role", exact: true }).
   await period.getByRole("button", { name: /Refresh performance|Calculating/, exact: false }).click();
   try {
     await page.getByText("Lifetime breakeven & target position", { exact: true }).waitFor({ timeout: 30000 });
+    await assertVisibleControlsAccessible(page, "Calculated Performance dashboard");
   } catch (error) {
     console.log("Performance dashboard present:", (await page.locator(".performance-dashboard").count()) === 1);
     console.log("Performance input count:", await period.locator("input").count());
@@ -279,6 +278,8 @@ await identityPanel.getByRole("button", { name: "Activate role", exact: true }).
     throw error;
   }
   await page.locator(".performance-meta").getByText(businessStartDate, { exact: true }).waitFor();
+
+  await exercisePerformanceRangeAndInsightControls(page, period, businessStartDate, today);
   await page.getByRole("button", { name: "Explain Business distance", exact: true }).waitFor();
   await page.getByRole("button", { name: "Explain active driving days", exact: true }).waitFor();
   await page.getByRole("button", { name: "Explain average business kilometres per active driving day", exact: true }).waitFor();
@@ -309,7 +310,9 @@ await identityPanel.getByRole("button", { name: "Activate role", exact: true }).
   }
   await page.getByRole("button", { name: "Explain Lifetime target position", exact: true }).waitFor();
   await page.getByText("Lifetime eligible costs", { exact: true }).waitFor();
-  console.log("Performance period, lifetime breakeven and calendar-day prorated target rendered.");
+
+  await page.getByRole("tab", { name: "Daily details", exact: true }).click();
+  await exercisePerformanceDailyTableControls(page);
 
   await page.getByRole("tab", { name: "Distance history", exact: true }).click();
   const distanceHistory = page.locator(".performance-distance-history");
@@ -337,7 +340,6 @@ await identityPanel.getByRole("button", { name: "Activate role", exact: true }).
   if ((await dailyDistance.innerText()).includes("49 km")) {
     throw new Error("personal_kilometres_were_included_in_business_distance");
   }
-  console.log("Daily, weekly and monthly confirmed business distance, active-day averages and personal-km exclusion rendered.");
 
   await page.getByRole("tab", { name: "Pre-business recovery", exact: true }).click();
   const recovery = page.locator(".performance-recovery");
@@ -351,9 +353,10 @@ await identityPanel.getByRole("button", { name: "Activate role", exact: true }).
   if (recoveryDates.some(date => date > today)) {
     throw new Error("recovery_table_includes_future_dates_outside_selected_period");
   }
-  console.log("Pre-business recovery shows its source note, selected-period allocations, and exact 18-month end date.");
+  await exercisePerformanceRecoveryTableControls(page);
 
   await page.getByRole("tab", { name: "Monthly roll-up", exact: true }).click();
+  await exercisePerformanceMonthlyTableControls(page);
   await page.getByText("Monthly target", { exact: true }).waitFor();
   const monthlyTable = page.locator(".performance-table").filter({ has: page.locator("caption", { hasText: "Monthly revenue, full-cost expense, net and calendar-day-prorated target" }) });
   const monthlyText = await monthlyTable.innerText();
@@ -362,7 +365,6 @@ await identityPanel.getByRole("button", { name: "Activate role", exact: true }).
     const expected = moneyFromPaise(monthTargetPaise(month, businessStartDate, today, configuredTargetPaise));
     if (!monthlyText.includes(expected)) throw new Error("monthly_rollup_target_does_not_match_calendar_day_proration");
   }
-  console.log("Monthly roll-up target values reconcile to calendar-day proration for each partial month.");
 
   await page.getByRole("tab", { name: "Driver Passbook", exact: true }).click();
   const passbookTable = page.locator(".performance-table").filter({
@@ -382,13 +384,11 @@ await identityPanel.getByRole("button", { name: "Activate role", exact: true }).
   }
   await page.getByText(/Expected cumulative surplus/).waitFor();
   await page.getByText(/Actual cumulative surplus/).waitFor();
-  console.log("Driver Passbook totals and provenance rendered.");
 
   const provenance = page.locator("#performance-provenance");
   await provenance.locator("summary").first().click();
   await provenance.getByText("performance.calculation.v1", { exact: false }).waitFor().catch(() => {});
   await provenance.getByText("Calculation ID", { exact: false }).waitFor();
-  console.log("Performance calculation provenance and completeness disclosure rendered.");
 
   await assertBrowserStage3GoldenJourney(page);
 } finally {

@@ -31,6 +31,33 @@ object DriverCancellationFeeStore {
         db.records().put(StoredRecord(id,envelope.toString(),1,now))
     }
 
+    private fun createFinancialContinuation(db:LocalDatabase,tripId:String,sourceKind:String,sourceEventId:String,now:String) {
+        require(tripId.matches(Regex("[A-Za-z0-9_-]{1,128}"))) { "trip_id_invalid" }
+        require(sourceKind in setOf("cancellation_fee","completed_ride_financials")) { "trip_financial_continuation_source_invalid" }
+        require(sourceEventId.matches(Regex("[A-Za-z0-9_-]{1,128}"))) { "trip_financial_continuation_source_invalid" }
+        val id="work:trip-financial-continuation:$tripId"
+        require(db.records().get(id)==null) { "trip_financial_continuation_already_exists" }
+        val data=JSONObject().put("schemaVersion",1).put("kind","trip_financial_continuation")
+            .put("continuationId",id).put("tripId",tripId).put("sourceKind",sourceKind)
+            .put("sourceObligationId","work:trip-financial-obligation:$tripId").put("sourceEventId",sourceEventId)
+            .put("status","pending").put("createdAt",now).put("updatedAt",now)
+        val envelope=JSONObject().put("id",id).put("schemaVersion",1).put("createdAt",now)
+            .put("updatedAt",now).put("source","android").put("revision",1).put("data",data)
+        db.records().put(StoredRecord(id,envelope.toString(),1,now))
+    }
+
+    private fun requireFinancialContinuation(db:LocalDatabase,tripId:String,sourceKind:String,sourceEventId:String) {
+        val id="work:trip-financial-continuation:$tripId"
+        val row=db.records().get(id)?:error("trip_financial_continuation_missing")
+        val data=JSONObject(row.json).optJSONObject("data")?:error("trip_financial_continuation_invalid")
+        require(data.optString("continuationId")==id&&data.optString("tripId")==tripId&&
+            data.optString("sourceObligationId")=="work:trip-financial-obligation:$tripId"&&
+            data.optString("sourceKind")==sourceKind&&data.optString("sourceEventId")==sourceEventId&&
+            data.optString("status") in setOf("pending","attempting","completed")) {
+            "trip_financial_continuation_invalid"
+        }
+    }
+
     private fun draftRecordId(tripId:String)="__sam_travels_form_working_copy__:work.trip-cancellation-fee:$tripId"
 
     fun ensureCancellationFeeDraft(db:LocalDatabase,tripId:String):JSONObject {
@@ -96,6 +123,7 @@ object DriverCancellationFeeStore {
             val operationId=copy.optString("operationId")
             if(data.optString("status")=="submitted") {
                 require(data.optLong("feePaise",-1L)==feePaise&&data.optString("operationId")==operationId) { "cancellation_fee_already_submitted" }
+                requireFinancialContinuation(db,tripId,"cancellation_fee",data.optString("cancellationEventId"))
                 result=envelope
                 return@runInTransaction
             }
@@ -112,6 +140,7 @@ object DriverCancellationFeeStore {
             copyEnvelope.put("revision",copyEnvelope.optInt("revision")+1).put("updatedAt",now).put("data",copy)
             db.records().put(StoredRecord(obligationId,envelope.toString(),obligationRow.schemaVersion,now))
             db.records().put(StoredRecord(copyId,copyEnvelope.toString(),copyRow.schemaVersion,now))
+            createFinancialContinuation(db,tripId,"cancellation_fee",data.optString("cancellationEventId"),now)
             result=envelope
         }
         return result?:error("cancellation_fee_not_submitted")
@@ -197,6 +226,7 @@ object DriverCancellationFeeStore {
             val operationId=copy.optString("operationId")
             if(data.optString("status")=="submitted") {
                 require(data.optString("operationId")==operationId&&sameCompletedTripFinancialValues(data,values)) { "completed_trip_financials_already_submitted" }
+                requireFinancialContinuation(db,tripId,"completed_ride_financials",data.optString("endRideEventId"))
                 result=envelope
                 return@runInTransaction
             }
@@ -215,6 +245,7 @@ object DriverCancellationFeeStore {
             copyEnvelope.put("revision",copyEnvelope.optInt("revision")+1).put("updatedAt",now).put("data",copy)
             db.records().put(StoredRecord(id,envelope.toString(),row.schemaVersion,now))
             db.records().put(StoredRecord(copyId,copyEnvelope.toString(),copyRow.schemaVersion,now))
+            createFinancialContinuation(db,tripId,"completed_ride_financials",data.optString("endRideEventId"),now)
             result=envelope
         }
         return result?:error("completed_trip_financials_not_submitted")

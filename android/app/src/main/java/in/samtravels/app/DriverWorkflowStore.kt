@@ -2,10 +2,8 @@ package `in`.samtravels.app
 import org.json.JSONObject
 import java.time.Instant
 
-/** Shared transactional boundary for native PWA commands and floating-overlay actions. */
 object DriverWorkflowStore {
 
-    /** Read selected Driver and current vehicle context within the Work persistence gateway. */
     fun selectedWorkContext(db: LocalDatabase, requireVehicle: Boolean): JSONObject {
         val selected=db.records().get("work:selected-driver") ?: error("work_driver_not_selected")
         val selection=JSONObject(selected.json).optJSONObject("data") ?: error("work_selected_driver_invalid")
@@ -23,7 +21,7 @@ object DriverWorkflowStore {
         }
         return result
     }
-    /** Resolve Admin Driver, assignment and Vehicle from Room inside the trip completion transaction. */
+
     private fun resolveDriverContext(db: LocalDatabase): JSONObject {
         val records = db.records().list()
         val selected = records.filter { it.id.startsWith("feature:driver-records:driver:") }.mapNotNull { row ->
@@ -64,12 +62,10 @@ object DriverWorkflowStore {
         return state
     }
 
-    /** Read a committed command's type through the Work persistence boundary. */
     fun eventTypeForIntent(db: LocalDatabase, eventId: String): String =
         db.records().get("driver-intent:$eventId")
             ?.let { JSONObject(it.json).optJSONObject("command")?.optString("eventType") }
             .orEmpty()
-
 
     private fun save(db: LocalDatabase, key: String, value: JSONObject, now: String) {
         db.records().put(StoredRecord(key, value.toString(), 1, now))
@@ -83,7 +79,7 @@ object DriverWorkflowStore {
         return fields.all { field -> (left.opt(field)?.toString() ?: "null") == (right.opt(field)?.toString() ?: "null") }
     }
 
-    fun queue(db: LocalDatabase, command: JSONObject, createdAt: Instant = Instant.now()): JSONObject {
+    fun queue(db: LocalDatabase, command: JSONObject, createdAt: Instant = Instant.now(), continuationId: String? = null): JSONObject {
         var result: JSONObject? = null
         var rejection: String? = null
         db.runInTransaction {
@@ -119,6 +115,7 @@ object DriverWorkflowStore {
             )
             when (decision) {
                 "idempotent_replay" -> {
+                    if(continuationId!=null) DriverFinancialContinuationStore.assertAttemptReplay(db,continuationId,eventId)
                     result = oldRow?.let { JSONObject(it.json) } ?: error("duplicate_event_identity_missing")
                     return@runInTransaction
                 }
@@ -153,6 +150,14 @@ object DriverWorkflowStore {
                 .put("createdAt", now)
                 .put("updatedAt", now)
             DriverWorkflowContract.validateIntent(intent)
+            if(continuationId!=null) {
+                require(command.optString("eventType")=="trip_create"&&command.optInt("workflowVersion",1)==2) {
+                    "trip_financial_continuation_command_invalid"
+                }
+                DriverFinancialContinuationStore.markAttempting(
+                    db, continuationId, eventId, command.getString("transitionAt"), now,
+                )
+            }
             save(db, key, intent, now)
             result = intent
         }
@@ -191,7 +196,6 @@ object DriverWorkflowStore {
             }
             require(intent.optString("status") == "pending_location") { "intent_not_pending" }
 
-            
             require(DriverRecoveryPolicy.isWithinGpsWindow(command.getString("transitionAt"), nowInstant)) { "gps_recovery_window_expired" }
             val current = snapshot(db)
             if(command.optString("eventType") in setOf("shift_end","shift_rotate")) DriverCancellationFeeStore.requireNoPendingObligation(db)
@@ -315,6 +319,7 @@ object DriverWorkflowStore {
                     .put("createdAt", now)
             DriverWorkflowContract.validateOutbox(outbox)
             save(db, "driver-outbox:$revision", outbox, now)
+            if(eventType=="trip_create") DriverFinancialContinuationStore.acknowledgeForEvent(db,eventId,now)
             committed = next
         }
         return committed ?: error("transition_not_committed")
@@ -365,7 +370,6 @@ object DriverWorkflowStore {
         }
     }
 
-    /** Read the durable pending-intent set through the Work repository boundary. */
     fun listPending(db: LocalDatabase): List<JSONObject> =
         db.records().list()
             .filter { it.id.startsWith("driver-intent:") }
@@ -375,20 +379,15 @@ object DriverWorkflowStore {
                     it.optString("status") == "needs_attention"
             }
 
-    /** Read the immutable committed event stream through its owning repository boundary. */
     fun listEvents(db: LocalDatabase): List<JSONObject> =
         db.logBookEvents().list().map { JSONObject(it.json).also(DriverWorkflowContract::validateStoredEvent) }
 
-
-    /** Enumerate Work-owned durable intents; callers receive detached JSON values. */
     fun listIntents(db: LocalDatabase): List<JSONObject> =
         db.records().list()
             .filter { it.id.startsWith("driver-intent:") }
             .map { JSONObject(it.json).also(DriverWorkflowContract::validateIntent) }
 
-    /** Find a pending-location intent owned by the requested runtime, when supplied. */
     fun firstPendingLocation(db: LocalDatabase, originSurface: String? = null): JSONObject? = listIntents(db).firstOrNull { it.optString("status") == "pending_location" && (originSurface == null || it.optJSONObject("command")?.optString("originSurface") == originSurface) }
 
-    /** Find a recoverable intent without reviving an expired GPS evidence window. */
     fun firstRecoverableIntent(db: LocalDatabase, originSurface: String? = null): JSONObject? = listIntents(db).firstOrNull { (originSurface == null || it.optJSONObject("command")?.optString("originSurface") == originSurface) && (it.optString("status") == "pending_location" || (it.optString("status") == "needs_attention" && it.optString("reason") != "gps_recovery_window_expired")) }
 }

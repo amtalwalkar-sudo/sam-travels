@@ -9,6 +9,7 @@ import {
   type WorkApplicationCoordinatorDependenciesV1,
 } from "../../../packages/features/work";
 import { createDriverWorkflow } from "./driver-workflow";
+import { TripFinancialContinuationRecoveryV1, TRIP_FINANCIAL_CONTINUATION_CREATED_EVENT } from "../../../packages/application/src/trip-financial-continuation-recovery";
 
 type WorkWorkflowFactoryV1 = typeof createDriverWorkflow;
 type WorkWorkflowResourcesV1 = Awaited<ReturnType<WorkWorkflowFactoryV1>>;
@@ -39,6 +40,8 @@ export class WorkApplicationRuntimeV1 {
   private readonly createWorkflowResources: WorkWorkflowFactoryV1;
   private activeService?: DriverWorkflowService;
   private activeRepository?: WorkWorkflowResourcesV1["repository"];
+  private stopContinuationRecovery?: () => void;
+  private removeContinuationListener?: () => void;
 
   constructor(private readonly dependencies: WorkApplicationRuntimeDependenciesV1) {
     const coordinatorDependencies: WorkApplicationCoordinatorDependenciesV1 = {
@@ -62,6 +65,21 @@ export class WorkApplicationRuntimeV1 {
       const selectedDriver = await selection.getSelectedDriver();
       const service = this.coordinator.createWorkflow(resources.repository, resources.location);
       const restored = await this.coordinator.initialize(service);
+      this.stopContinuationRecovery?.();
+      this.removeContinuationListener?.();
+      const continuationRecovery = new TripFinancialContinuationRecoveryV1(
+        this.dependencies.records, service, "pwa",
+      );
+      this.stopContinuationRecovery = continuationRecovery.start();
+      const onFinancialContinuationCreated = () => {
+        void continuationRecovery.recover().catch(() => undefined);
+      };
+      if (typeof window !== "undefined") {
+        window.addEventListener(TRIP_FINANCIAL_CONTINUATION_CREATED_EVENT, onFinancialContinuationCreated);
+        this.removeContinuationListener = () => {
+          window.removeEventListener(TRIP_FINANCIAL_CONTINUATION_CREATED_EVENT, onFinancialContinuationCreated);
+        };
+      }
       this.activeService = service;
       this.activeRepository = resources.repository;
       return Object.freeze({
@@ -88,6 +106,10 @@ export class WorkApplicationRuntimeV1 {
 
   dispose(repository: WorkWorkflowResourcesV1["repository"]): void {
     if (this.activeRepository === repository) {
+      this.stopContinuationRecovery?.();
+      this.stopContinuationRecovery = undefined;
+      this.removeContinuationListener?.();
+      this.removeContinuationListener = undefined;
       this.activeRepository = undefined;
       this.activeService = undefined;
     }

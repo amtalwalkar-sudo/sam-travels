@@ -53,7 +53,7 @@ button{font:inherit}
 .topbar{flex:0 0 auto;min-height:68px;padding:11px 17px;background:rgba(255,255,255,.96);border-bottom:1px solid #e8edf0;gap:12px}
 .brand{gap:10px;min-width:0}.brand-mark{width:38px;height:38px;border-radius:11px;background:#25495d;font-size:13px}.brand strong{font-size:14px;letter-spacing:-.2px}.brand span{margin-top:3px;font-size:10px;color:#82909a}
 .network{flex:0 0 auto;padding:9px 12px;font-size:11px}
-.screen-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 16px calc(104px + env(safe-area-inset-bottom));scrollbar-width:thin}
+.screen-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 16px calc(190px + var(--app-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));scrollbar-width:thin}
 .screen-heading{padding:26px 2px 18px}
 .screen-heading>small{font-size:10px;letter-spacing:.09em;font-weight:700;color:#87949c}
 .screen-heading h1{margin:6px 0 4px;font-size:29px;line-height:1.15;letter-spacing:-1px;color:#203642}
@@ -72,7 +72,7 @@ button{font:inherit}
 .primary-action,.secondary-action{min-height:44px;padding:12px 15px;font-size:12px}
 .driver-note{font-size:10px;line-height:1.6}
 .backup-panel{margin-top:0;padding:18px}
-.bottom-navigation{position:fixed;z-index:20;left:50%;bottom:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;width:min(100%,560px);padding:8px 8px calc(8px + env(safe-area-inset-bottom));transform:translateX(-50%);border-top:1px solid #e6ebee;background:rgba(255,255,255,.97);box-shadow:0 -5px 22px rgba(30,48,60,.055);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.bottom-navigation{position:fixed;z-index:20;left:50%;bottom:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;width:min(100%,560px);padding:8px 8px calc(8px + var(--app-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));transform:translateX(-50%);border-top:1px solid #e6ebee;background:rgba(255,255,255,.97);box-shadow:0 -5px 22px rgba(30,48,60,.055);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
 .bottom-navigation-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:54px;padding:5px 2px;border:0;border-radius:12px;background:transparent;color:#89969e;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .bottom-navigation-item span{font-size:10px;font-weight:600;line-height:1.2;white-space:nowrap}
 .bottom-navigation-item.active{color:#254f65;background:#edf3f6}
@@ -128,6 +128,7 @@ button{font:inherit}
 /* Stage 4 clean-shell controls: fixed four-destination navigation plus expandable settings. */
 .settings-trigger{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border:1px solid #dce4e9;border-radius:13px;background:#fff;color:#35566a;cursor:pointer}
 .settings-trigger svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.settings-trigger.active{border-color:#cbdbe3;background:#edf3f6;color:#254f65;box-shadow:inset 0 0 0 1px rgba(37,79,101,.06)}
 .settings-trigger:focus-visible,.settings-panel button:focus-visible{outline:2px solid #648ba0;outline-offset:3px}
 .settings-panel{position:absolute;z-index:40;top:74px;right:12px;width:min(560px,calc(100% - 24px));max-height:calc(100vh - 100px);overflow-y:auto;padding:18px;border:1px solid #dce5ea;border-radius:18px;background:#fff;box-shadow:0 18px 48px rgba(18,38,50,.18)}
 .settings-panel-heading{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:14px}
@@ -144,6 +145,8 @@ button{font:inherit}
 /* One state-aware trip action, shared by the current Drive workflow. */
 .driver-actions-stateful{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px}
 .swipe-action-bar{display:grid;grid-template-columns:1fr;gap:6px;min-width:0;padding:var(--driver-web-card-padding,11px) 13px;border:1px solid var(--driver-border,#dbe5ea);border-radius:var(--driver-card-radius,13px);background:var(--driver-surface,#f6f9fa);transition:background-color var(--driver-motion-duration,120ms) ease,border-color var(--driver-motion-duration,120ms) ease}
+/* Fixed Work action sits above bottom navigation, including device safe area. */
+.work-driver-card .swipe-action-bar{position:fixed;z-index:19;left:max(12px,calc((100vw - 560px)/2 + 12px));right:max(12px,calc((100vw - 560px)/2 + 12px));bottom:calc(76px + var(--app-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));box-sizing:border-box;max-width:536px;margin:0 auto;box-shadow:0 8px 28px rgba(20,49,62,.16)}
 .swipe-action-label{font-size:var(--driver-label-size,11px);color:var(--driver-text,#60727d);line-height:1.35}
 .swipe-action-label strong{color:var(--driver-text-strong,#234b60);font-size:var(--driver-strong-label-size,12px)}
 .swipe-action-range{width:100%;height:var(--driver-swipe-height,44px);margin:0;accent-color:var(--driver-accent,#254f65);cursor:ew-resize;touch-action:pan-y}

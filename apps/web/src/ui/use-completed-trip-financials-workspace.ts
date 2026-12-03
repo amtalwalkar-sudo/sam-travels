@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { calculateTripFinancialSummary, type CompletedTripFinancialObligation } from "../../../../packages/application/src/trip-financial-service";
 import type { TripFinancialFormRuntimeV1 } from "../../../../packages/application/src/trip-financial-form-runtime";
+import { TRIP_FINANCIAL_CONTINUATION_CREATED_EVENT } from "../../../../packages/application/src/trip-financial-continuation-recovery";
 
 type Draft = { fare:string; toll:string; tollPayer:string; parking:string; parkingPayer:string };
 const emptyDraft=():Draft=>({fare:"",toll:"",tollPayer:"",parking:"",parkingPayer:""});
@@ -27,8 +28,13 @@ export function useCompletedTripFinancialsWorkspace(
   const [pendingCompletedTripFinancials,setPendingCompletedTripFinancials]=useState<Array<{id:string;data:CompletedTripFinancialObligation}>>([]);
   const [completedTripFinancialDrafts,setCompletedTripFinancialDrafts]=useState<Record<string,Draft>>({});
   const [completedTripFinancialBusy,setCompletedTripFinancialBusy]=useState(false);
+  const [loadedKey,setLoadedKey]=useState<number|undefined>(undefined);
+  const [refreshing,setRefreshing]=useState(false);
   const queues=useRef(new Map<string,Promise<void>>());
     const refresh=useCallback(async()=>{
+    setLoadedKey(undefined);
+    setRefreshing(true);
+    try{
     const obligations=await tripFinancialForms.listPendingCompletedTripFinancials();
     const drafts:Record<string,Draft>={};
     for(const row of obligations){
@@ -37,7 +43,9 @@ export function useCompletedTripFinancialsWorkspace(
     }
     setPendingCompletedTripFinancials(obligations.map(row=>({id:row.id,data:row.data})));
     setCompletedTripFinancialDrafts(drafts);
-  },[tripFinancialForms]);
+    setLoadedKey(refreshKey);
+    }finally{setRefreshing(false);}
+  },[tripFinancialForms,refreshKey]);
 
   useEffect(()=>{void refresh().catch(cause=>setDriverMessage(cause instanceof Error?cause.message:"Unable to restore Fare and trip financial forms"));},
     [refresh,refreshKey,setDriverMessage]);
@@ -72,6 +80,7 @@ export function useCompletedTripFinancialsWorkspace(
     try{
       await queues.current.get(tripId);
       await tripFinancialForms.submitCompletedTripFinancialDraft(tripId,{farePaise:fare,tollPaise,tollPayer:tollPaise===undefined?undefined:draft.tollPayer as "driver"|"customer"|undefined,parkingPaise,parkingPayer:parkingPaise===undefined?undefined:draft.parkingPayer as "driver"|"customer"|undefined});
+      window.dispatchEvent(new Event(TRIP_FINANCIAL_CONTINUATION_CREATED_EVENT));
       await refresh();setDriverMessage("Fare and trip financials submitted");
     }catch(cause){setDriverMessage(cause instanceof Error?cause.message:"Trip financials not submitted");}
     finally{setCompletedTripFinancialBusy(false);}
@@ -93,6 +102,7 @@ export function useCompletedTripFinancialsWorkspace(
   },[completedTripFinancialDrafts]);
 
   return {pendingCompletedTripFinancials,completedTripFinancialDrafts,completedTripFinancialBusy,
+    obligationsReady:!refreshing&&loadedKey===refreshKey,
     completedTripFinancialSummaries:summaries,refreshCompletedTripFinancials:refresh,
     updateCompletedTripFinancialDraft,submitCompletedTripFinancials};
 }

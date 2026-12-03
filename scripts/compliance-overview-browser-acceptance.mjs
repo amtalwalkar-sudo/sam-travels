@@ -1,5 +1,6 @@
 import { chromium } from "playwright";
 import { spawn } from "node:child_process";
+import { assertVisibleControlsAccessible, exerciseVisibleDisclosureControls } from "./assert-visible-controls.mjs";
 
 const baseUrl = "http://127.0.0.1:4173";
 const primaryVehicleId = "feature:vehicle:MH01AB1234";
@@ -119,6 +120,8 @@ try {
   await complianceSection.locator(".admin-replacement-section-trigger").click();
   const overview = complianceSection.locator(".compliance-fleet-overview");
   await overview.waitFor();
+  await assertVisibleControlsAccessible(page, "Admin Compliance fleet overview");
+  await exerciseVisibleDisclosureControls(page, "Admin Compliance fleet overview");
   await overview.getByRole("heading", { name: "Coverage gaps", exact: true }).waitFor();
   await overview.getByRole("heading", { name: "Overlapping records", exact: true }).waitFor();
   const counts = async () => ({
@@ -145,11 +148,60 @@ try {
   if (secondaryCounts.records !== "4" || secondaryCounts.gaps !== "1" || secondaryCounts.overlaps !== "1") {
     throw new Error("vehicle_filter_counts_invalid:" + JSON.stringify(secondaryCounts));
   }
+  await assertVisibleControlsAccessible(page, "Admin Compliance filtered overlap review");
+  await exerciseVisibleDisclosureControls(page, "Admin Compliance filtered overlap review");
   const fitnessCard = overview.locator(".compliance-overlap-card").filter({ hasText: "Fitness" });
   await fitnessCard.waitFor();
   const fitnessRationale = "Fitness dates verified against the source documents; retain the overlap without combining costs.";
   await fitnessCard.getByLabel("Review reason").fill(fitnessRationale);
-  await fitnessCard.getByRole("button", { name: "Reject overlap" }).click();
+  // Fail the first production IndexedDB write for this overlap review. This
+  // exercises the real Compliance service/repository boundary, not a mocked
+  // submit handler, and leaves the same rationale available for retry.
+  await page.evaluate(() => {
+    const originalPut = IDBObjectStore.prototype.put;
+    let shouldFail = true;
+    IDBObjectStore.prototype.put = function(value, ...args) {
+      if (shouldFail && this.name === "records" &&
+          typeof value?.id === "string" && value.id.startsWith("compliance-overlap-review:")) {
+        shouldFail = false;
+        this.transaction.abort();
+        throw new Error("injected_compliance_review_commit_failure");
+      }
+      return originalPut.call(this, value, ...args);
+    };
+    window.__restoreComplianceReviewPut = () => {
+      IDBObjectStore.prototype.put = originalPut;
+    };
+  });
+  const rejectReview = fitnessCard.getByRole("button", { name: "Reject overlap" });
+  await rejectReview.click();
+  await page.getByRole("status").filter({ hasText: "injected_compliance_review_commit_failure" }).waitFor();
+  if (await fitnessCard.getByLabel("Review reason").inputValue() !== fitnessRationale) {
+    throw new Error("failed_overlap_review_lost_rationale");
+  }
+  if (await rejectReview.isDisabled()) throw new Error("failed_overlap_review_action_not_retryable");
+  const failedReviewRows = await page.evaluate(async ({ fitnessIds }) => {
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const rows = await new Promise((resolve, reject) => {
+      const tx = db.transaction("records", "readonly");
+      const get = tx.objectStore("records").getAll();
+      get.onsuccess = () => resolve(get.result);
+      get.onerror = () => reject(get.error);
+    });
+    db.close();
+    const pair = new Set(fitnessIds);
+    return rows.filter(row => row.id.startsWith("compliance-overlap-review:") &&
+      row.data.sourceRecords?.every(source => pair.has(source.recordId))).length +
+      rows.filter(row => row.id.startsWith("compliance-overlap-review-head:") &&
+        fitnessIds.every(id => row.data.overlapKey?.includes(id))).length;
+  }, { fitnessIds: seeded.fitnessIds });
+  if (failedReviewRows !== 0) throw new Error("failed_overlap_review_exposed_partial_commit");
+  await page.evaluate(() => window.__restoreComplianceReviewPut?.());
+  await rejectReview.click();
   await fitnessCard.getByText("rejected", { exact: true }).waitFor();
   await fitnessCard.getByText("Rejected; the overlap remains unconfirmed for cost aggregation.", { exact: true }).waitFor();
   await overview.locator(".compliance-daily-cost").filter({ hasText: "MH02CD5678" }).getByText("Combined amount withheld until every affected overlap is currently confirmed.", { exact: true }).waitFor();
@@ -221,11 +273,62 @@ try {
   }
   const pucCard = overview.locator("article.admin-capability-record").filter({ hasText: "PUC · Expired" }).first();
   await pucCard.getByRole("button", { name: "Correct details / history" }).click();
+  await assertVisibleControlsAccessible(page, "Admin Compliance append-only correction");
+  await exerciseVisibleDisclosureControls(page, "Admin Compliance append-only correction");
   const correctedValidTo = seededDateOffset(seeded.today, -25);
   await pucCard.getByLabel("Field to correct").selectOption("validTo");
   await pucCard.getByLabel("Corrected valid-until date").fill(correctedValidTo);
-  await pucCard.getByLabel("Reason for correction").fill("Corrected against the original PUC certificate.");
-  await pucCard.getByRole("button", { name: "Append correction" }).click();
+  const correctionReason = "Corrected against the original PUC certificate.";
+  await pucCard.getByLabel("Reason for correction").fill(correctionReason);
+  await page.evaluate(() => {
+    const originalPut = IDBObjectStore.prototype.put;
+    let shouldFail = true;
+    IDBObjectStore.prototype.put = function(value, ...args) {
+      if (shouldFail && this.name === "records" &&
+          typeof value?.id === "string" && value.id.startsWith("historical-correction:")) {
+        shouldFail = false;
+        this.transaction.abort();
+        throw new Error("injected_compliance_correction_commit_failure");
+      }
+      return originalPut.call(this, value, ...args);
+    };
+    window.__restoreComplianceCorrectionPut = () => {
+      IDBObjectStore.prototype.put = originalPut;
+    };
+  });
+  const appendCorrection = pucCard.getByRole("button", { name: "Append correction" });
+  await appendCorrection.click();
+  await pucCard.getByRole("status").filter({ hasText: "injected_compliance_correction_commit_failure" }).waitFor();
+  if (await appendCorrection.isDisabled()) throw new Error("failed_compliance_correction_not_retryable");
+  if (await pucCard.getByLabel("Reason for correction").inputValue() !== correctionReason) {
+    throw new Error("failed_compliance_correction_lost_reason");
+  }
+  const failedCorrectionAudit = await page.evaluate(async ({ pucId }) => {
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const rows = await new Promise((resolve, reject) => {
+      const tx = db.transaction("records", "readonly");
+      const get = tx.objectStore("records").getAll();
+      get.onsuccess = () => resolve(get.result);
+      get.onerror = () => reject(get.error);
+    });
+    db.close();
+    return {
+      original: rows.find(row => row.id === pucId)?.data,
+      corrections: rows.filter(row => row.id.startsWith("historical-correction:") &&
+        row.data?.targetRecordId === pucId).length,
+    };
+  }, { pucId: seeded.pucIds[0] });
+  if (failedCorrectionAudit.original?.validTo !== seededDateOffset(seeded.today, -26) ||
+      failedCorrectionAudit.corrections !== 0) {
+    throw new Error("failed_compliance_correction_mutated_original_or_left_partial_record:" +
+      JSON.stringify(failedCorrectionAudit));
+  }
+  await page.evaluate(() => window.__restoreComplianceCorrectionPut?.());
+  await appendCorrection.click();
   await pucCard.getByText("Correction appended. The original Compliance record remains unchanged.", { exact: true }).waitFor();
   await pucCard.locator("details.compliance-correction-history > summary").click();
   await pucCard.getByText("valid To · admin", { exact: true }).waitFor();
@@ -256,7 +359,7 @@ try {
     throw new Error("compliance_correction_audit_or_original_immutability_invalid:" + JSON.stringify(correctionAudit));
   }
 
-  console.log("PASS: rendered Admin Compliance PWA shows fleet counts, separate gaps/overlaps, vehicle filtering, expiry states and append-only Compliance corrections; reject/confirm reviews persist exact source provenance; daily costs remain withheld or aggregate exactly as expected.");
+  console.log("PASS: rendered Admin Compliance PWA verifies review failure/retry, correction failure/retry, append-only provenance, source immutability, fleet counts, overlaps and daily-cost gating.");
 } finally {
   if (browser) await browser.close();
   try { process.kill(-server.pid, "SIGTERM"); } catch {}

@@ -78,7 +78,6 @@ function ShiftSummary({ shift, onOpen }: { shift: TimelineShiftProjection; onOpe
 
 function locationLabel(event: DriverEvent, location?: TimelineLocationEnrichment): string {
   if (location?.status === "resolved") return location.label ?? "Location captured · place name not available";
-  if (location?.status === "network_disabled") return "Location captured · Internet access disabled";
   if (location?.status === "pending") return "Location captured · place name pending";
   if (location?.status === "unavailable") return "Location captured · place name will retry";
   return event.gps ? "Location captured · name not available" : "Location not available";
@@ -123,7 +122,6 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
   const [model, setModel] = useState<TimelineModel | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [locationLookupEnabled, setLocationLookupEnabled] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<TimelineEventDetailModel | null>(null);
   const [selectedShift, setSelectedShift] = useState<TimelineShiftDetailModel | null>(null);
   const detailReturnFocus = useRef<HTMLElement | null>(null);
@@ -150,7 +148,7 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
     if (followsToday) setSelectedDate(today);
   }, [today, followsToday]);
 
-  const refresh = async (allowLocationLookup = locationLookupEnabled) => {
+  const refresh = async () => {
     activeRequest.current?.abort();
     const controller = new AbortController();
     activeRequest.current = controller;
@@ -158,7 +156,7 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
     setLoading(true);
     setError("");
     try {
-      const result = await context.loadTimeline(fromDate, toDate, allowLocationLookup, controller.signal);
+      const result = await context.loadTimeline(fromDate, toDate, controller.signal);
       if (requestId !== requestSequence.current) return;
       setModel({ ...result.model, locations: {} });
       void result.locations.then(locations => {
@@ -181,30 +179,22 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
   };
 
   useEffect(() => {
-    void refresh(locationLookupEnabled);
+    void refresh();
     return () => {
       requestSequence.current += 1;
       activeRequest.current?.abort();
       activeRequest.current = null;
     };
-  }, [context.loadTimeline, fromDate, toDate, locationLookupEnabled]);
+  }, [context.loadTimeline, fromDate, toDate]);
+
 
   useEffect(() => {
-    if (!locationLookupEnabled) return;
     const resume = () => {
-      if (document.visibilityState === "visible") void refresh(true);
+      if (document.visibilityState === "visible") void refresh();
     };
-    window.addEventListener("online", resume);
-    window.addEventListener("focus", resume);
     window.addEventListener("timeline-enrichment-updated", resume);
-    document.addEventListener("visibilitychange", resume);
-    return () => {
-      window.removeEventListener("online", resume);
-      window.removeEventListener("focus", resume);
-      window.removeEventListener("timeline-enrichment-updated", resume);
-      document.removeEventListener("visibilitychange", resume);
-    };
-  }, [locationLookupEnabled, fromDate, toDate, context.loadTimeline]);
+    return () => window.removeEventListener("timeline-enrichment-updated", resume);
+  }, [context.loadTimeline, fromDate, toDate]);
 
   useEffect(() => {
     if (selectedEvent || selectedShift) detailWasOpen.current = true;
@@ -359,7 +349,6 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
     loading={loading}
     hasLoadedModel={!!model}
     error={error}
-    locationLookupEnabled={locationLookupEnabled}
     integrityIssues={integrityIssues}
     daySections={daySections}
     weekEventCount={weekEventCount}
@@ -370,7 +359,6 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
     onMove={onMove}
     onToday={onToday}
     onRefresh={() => { void refresh(); }}
-    onToggleLocationLookup={() => setLocationLookupEnabled(enabled => !enabled)}
     onOpenEvent={openEvent}
     onCloseEvent={() => setSelectedEvent(null)}
     onCloseShift={() => setSelectedShift(null)}

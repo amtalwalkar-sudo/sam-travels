@@ -43,7 +43,14 @@ internal object NativeBackupCoverage {
             }
             val payload = JSONObject(row.getString("json"))
             if (row.optString("participantId") == "platform-records") {
-                RecordEnvelopeContract.validate(payload)
+                try {
+                    RecordEnvelopeContract.validate(payload)
+                } catch (error: IllegalArgumentException) {
+                    throw IllegalArgumentException(
+                        "backup_platform_record_invalid:" + row.optString("id") + ":createdAt=" + payload.optString("createdAt") + ":updatedAt=" + payload.optString("updatedAt"),
+                        error,
+                    )
+                }
                 require(row.optInt("schemaVersion", -1) == payload.optInt("schemaVersion", -2) &&
                     row.optString("updatedAt") == payload.optString("updatedAt") &&
                     payload.optString("id") == row.optString("id")) {

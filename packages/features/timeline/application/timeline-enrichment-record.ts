@@ -1,0 +1,23 @@
+export type TimelineEnrichmentRecord = Readonly<{
+  eventId: string;
+  latitude?: number;
+  longitude?: number;
+  accuracyMeters?: number;
+  fixAt?: string;
+  gpsProvider?: string;
+  captureStatus?: "pending" | "captured" | "permission_denied" | "timeout" | "unavailable";
+  captureTiming?: "submission_event" | "late";
+  captureReason?: string;
+  capturePolicyVersion?: "fuel-submit-fix-v1";
+  captureRetryCount?: number;
+  previousCaptureStatus?: "permission_denied" | "timeout" | "unavailable";
+  previousCaptureReason?: string;
+  status: "capture_pending" | "pending" | "retry_wait" | "resolved" | "not_found" | "capture_unavailable";
+  label?: string;
+  provider: "geoapify";
+  lookedUpAt?: string;
+  createdAt: string;
+  attempts: number;
+  nextAttemptAt?: string;
+  lastFailure?: string;
+}>;

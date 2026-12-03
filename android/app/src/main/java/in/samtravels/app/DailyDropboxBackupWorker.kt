@@ -64,12 +64,10 @@ class DailyDropboxBackupWorker(context: Context, parameters: WorkerParameters) :
             val config = applicationContext.getSharedPreferences("sam_travels_dropbox_config", Context.MODE_PRIVATE)
             val clientId = config.getString("client_id", null)?.takeIf { it.isNotBlank() }
                 ?: return defer("dropbox_configuration_missing")
-            if (!internetAllowed()) return defer("internet_access_disabled")
             val recoveryKey = BackupRecoveryKeyVault(applicationContext).read()
                 ?: return defer("backup_recovery_key_unavailable")
 
             val token = accessToken(clientId) ?: return defer("dropbox_authentication_required")
-            if (!internetAllowed()) return defer("internet_access_disabled")
             val snapshot = makeSnapshot()
             val plaintextJson = snapshot.first.toString()
             // Check exact UTF-8 size without allocating the encoded byte array.
@@ -83,7 +81,6 @@ class DailyDropboxBackupWorker(context: Context, parameters: WorkerParameters) :
             val path = "/SamTravelsBackups/" + filename
 
             var uploadToken = ensureFolder(token, clientId)
-            if (!internetAllowed()) return defer("internet_access_disabled")
             var upload = request(
                 "https://content.dropboxapi.com/2/files/upload",
                 "POST",
@@ -100,7 +97,6 @@ class DailyDropboxBackupWorker(context: Context, parameters: WorkerParameters) :
             if (BackupWorkerResilience.shouldForceTokenRefresh(upload.first)) {
                 uploadToken = accessToken(clientId, forceRefresh = true)
                     ?: return defer("dropbox_reauthentication_required")
-                if (!internetAllowed()) return defer("internet_access_disabled")
                 upload = request(
                     "https://content.dropboxapi.com/2/files/upload",
                     "POST",
@@ -118,7 +114,6 @@ class DailyDropboxBackupWorker(context: Context, parameters: WorkerParameters) :
                 if (upload.first == 429 || upload.first >= 500) throw TransientBackupException("dropbox_upload_http_${upload.first}")
                 throw PermanentBackupException("dropbox_upload_http_${upload.first}")
             }
-            if (!internetAllowed()) return defer("internet_access_disabled")
             val metadata = request(
                 "https://api.dropboxapi.com/2/files/get_metadata",
                 "POST",
@@ -133,8 +128,6 @@ class DailyDropboxBackupWorker(context: Context, parameters: WorkerParameters) :
             state.edit().putString("last_success", Instant.now().toString())
                 .putString("last_status", "success").remove("last_error").commit()
             return Result.success()
-        } catch (error: InternetAccessDisabledException) {
-            return defer("internet_access_disabled")
         } catch (error: TransientBackupException) {
             return retryOrFinish(error.message ?: "dropbox_transient_failure")
         } catch (error: IOException) {
@@ -165,12 +158,6 @@ class DailyDropboxBackupWorker(context: Context, parameters: WorkerParameters) :
         return Result.success()
     }
 
-    private fun internetAllowed(): Boolean {
-        val row = db.records().get("network-policy") ?: return false
-        return runCatching { JSONObject(row.json).optJSONObject("data")?.optBoolean("enabled", false) == true }
-            .getOrDefault(false)
-    }
-
     private fun makeSnapshot(): Pair<JSONObject, JSONObject> {
         var result: NativeSnapshotBundle? = null
         db.runInTransaction {
@@ -191,7 +178,6 @@ class DailyDropboxBackupWorker(context: Context, parameters: WorkerParameters) :
             tokens.optLong("expiresAt") > System.currentTimeMillis() + 60_000) return tokens.getString("accessToken")
         val refresh = tokens.optString("refreshToken")
         if (refresh.isBlank()) return null
-        BackupWorkerResilience.requireInternetAccess(::internetAllowed)
         val form = "grant_type=refresh_token&refresh_token=" + encode(refresh) + "&client_id=" + encode(clientId)
         val response = request(
             "https://api.dropboxapi.com/oauth2/token", "POST", form.toByteArray(Charsets.UTF_8),
@@ -210,7 +196,6 @@ class DailyDropboxBackupWorker(context: Context, parameters: WorkerParameters) :
     }
 
     private fun ensureFolder(token: String, clientId: String): String {
-        BackupWorkerResilience.requireInternetAccess(::internetAllowed)
         val body = JSONObject().put("path", "/SamTravelsBackups").put("autorename", false)
             .toString().toByteArray(Charsets.UTF_8)
         fun create(accessToken: String) = request(
@@ -222,7 +207,6 @@ class DailyDropboxBackupWorker(context: Context, parameters: WorkerParameters) :
         if (BackupWorkerResilience.shouldForceTokenRefresh(response.first)) {
             activeToken = accessToken(clientId, forceRefresh = true)
                 ?: throw PermanentBackupException("dropbox_reauthentication_required")
-            BackupWorkerResilience.requireInternetAccess(::internetAllowed)
             response = create(activeToken)
         }
         if (response.first != 200 && response.first != 409) throw TransientBackupException("dropbox_folder_create_http_${response.first}")
@@ -230,7 +214,6 @@ class DailyDropboxBackupWorker(context: Context, parameters: WorkerParameters) :
     }
 
     private fun request(url: String, method: String, body: ByteArray, headers: Map<String, String>): Pair<Int, ByteArray> {
-        BackupWorkerResilience.requireInternetAccess(::internetAllowed)
         val connection = URL(url).openConnection() as HttpURLConnection
         try {
             connection.requestMethod = method

@@ -1,4 +1,4 @@
-import type { AtomicRecordRepository, RecordRepository } from "../../core/src/repositories";
+import type { AtomicRecordBatchRepository, RecordRepository } from "../../core/src/repositories";
 import type { RecordAuthorV1, RecordEnvelope } from "../../core/src/types";
 import { RecordFormWorkingCopyRepository } from "./record-form-working-copy-repository";
 import { SharedFormRuntime } from "./shared-form-runtime";
@@ -12,7 +12,7 @@ import type { TripFinancialCorrectionServiceV1 } from "./trip-financial-correcti
  * working-copy repositories, generic form runtimes, or financial services.
  */
 export function createTripFinancialFormRuntimeV1(
-  records: RecordRepository & AtomicRecordRepository,
+  records: RecordRepository & AtomicRecordBatchRepository,
   source: RecordEnvelope<unknown>["source"],
   currentAuthor: (tripId: string) => Promise<RecordAuthorV1>,
   corrections?: TripFinancialCorrectionServiceV1,

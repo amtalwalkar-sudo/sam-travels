@@ -24,7 +24,6 @@ export type TimelineScreenShellProps = Readonly<{
   loading: boolean;
   hasLoadedModel: boolean;
   error: string;
-  locationLookupEnabled: boolean;
   integrityIssues: readonly string[];
   daySections: readonly TimelineDaySectionModel[];
   weekEventCount: number;
@@ -35,7 +34,6 @@ export type TimelineScreenShellProps = Readonly<{
   onMove: (direction: -1 | 1) => void;
   onToday: () => void;
   onRefresh: () => void;
-  onToggleLocationLookup: () => void;
   onOpenEvent: (eventId: string) => void;
   onCloseEvent: () => void;
   onCloseShift: () => void;
@@ -48,21 +46,15 @@ export type TimelineScreenShellProps = Readonly<{
 export function TimelineScreenShell(props: TimelineScreenShellProps) {
   const {
     mode, selectedDate, today, weekStart, weekDays, selectedPeriodLabel, loading,
-    hasLoadedModel, error, locationLookupEnabled, integrityIssues, daySections,
+    hasLoadedModel, error, integrityIssues, daySections,
     weekEventCount, selectedEvent, selectedShift, onModeChange, onDateChange, onMove, onToday,
-    onRefresh, onToggleLocationLookup, onOpenEvent, onCloseEvent, onCloseShift,
+    onRefresh, onOpenEvent, onCloseEvent, onCloseShift,
   } = props;
   return <section className="timeline-screen" aria-label="Timeline history">
     <header className="timeline-toolbar">
       <div className="timeline-heading"><small>YOUR WORK</small><h2>Timeline</h2></div>
       <button type="button" className="timeline-refresh" onClick={onRefresh} disabled={loading}>Refresh</button>
     </header>
-    <div className="timeline-location-consent">
-      <p>Optional location names send only GPS coordinates from events in this selected period to Geoapify through the secure proxy when Internet Access is on. Saved GPS records are never changed.</p>
-      <button type="button" aria-pressed={locationLookupEnabled} onClick={onToggleLocationLookup}>
-        {locationLookupEnabled ? "Turn off location names" : "Allow location names"}
-      </button>
-    </div>
     <PeriodNavigation mode={mode} selectedDate={selectedDate} today={today} weekStart={weekStart}
       weekDays={weekDays} onModeChange={onModeChange} onDateChange={onDateChange}
       onMove={onMove} onToday={onToday} />

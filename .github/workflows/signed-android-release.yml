@@ -82,7 +82,7 @@ jobs:
       - name: Install Android build tools
         run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - run: npm install
+      - run: npm ci
       - run: npm run cap:sync
 
       - uses: gradle/actions/setup-gradle@v4

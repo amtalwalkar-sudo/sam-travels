@@ -13,6 +13,7 @@ import type { FinanceLoanRecordV1 } from "../../../../packages/application/src/f
 import type { RecordEnvelope } from "../../../../packages/core/src/types";
 import { useLoanFormDrafts, money, indiaDate, activePayments } from "./useLoanFormDrafts";
 import { LOAN_PAYMENT_FORM_V1, LOAN_PREPAYMENT_FORM_V1, LOAN_SETTLEMENT_FORM_V1 } from "../../../../packages/application/src/admin-form-definitions";
+import { handleLoanPreviewFailure } from "./loan-preview-stale-feedback";
 
 type LoanEnvelope = RecordEnvelope<FinanceLoanRecordV1>;
 type Allocation = { installmentNumber: number; amountPaise: number };
@@ -51,7 +52,7 @@ export function LoanPaymentsPanel({ loan, onChanged }: { loan: LoanEnvelope; onC
     setSettlementDate, setSettlementMethod, setSettlementReference, setSettlementPreview,
   });
   const { draftAvailability, formCopies, updateDraftField, clearDraftView, markCompleted,
-    openPaymentDraft, openPrepaymentDraft, openSettlementDraft, waitFor, getCopy } = drafts;
+    openPaymentDraft, openPrepaymentDraft, openSettlementDraft, restartRejectedDraft, waitFor, getCopy } = drafts;
   const schedule = schedules.find(item => item.version === Number(scheduleVersion));
   const paidEntries = useMemo(() => activePayments(entries), [entries]);
   const refresh = useCallback(async () => {
@@ -140,7 +141,8 @@ export function LoanPaymentsPanel({ loan, onChanged }: { loan: LoanEnvelope; onC
       setSettlementPreview(null); setSettlementOpen(false);
       setMessage("Final settlement recorded and Loan closed.");
       await refresh(); await onChanged?.();
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Settlement could not be committed."); }
+    } catch (error) { await handleLoanPreviewFailure(error, "settlement", () => setSettlementPreview(null),
+      () => restartRejectedDraft("settlement"), setMessage); }
     finally { setBusy(false); }
   }
 
@@ -177,7 +179,8 @@ export function LoanPaymentsPanel({ loan, onChanged }: { loan: LoanEnvelope; onC
       setPrepaymentPreview(null); setPrepaymentAmount(""); setPrepaymentOpen(false);
       setMessage("Principal prepayment and revised schedule committed atomically.");
       await refresh(); onChanged?.();
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Prepayment could not be committed."); }
+    } catch (error) { await handleLoanPreviewFailure(error, "prepayment", () => setPrepaymentPreview(null),
+      () => restartRejectedDraft("prepayment"), setMessage); }
     finally { setBusy(false); }
   }
 

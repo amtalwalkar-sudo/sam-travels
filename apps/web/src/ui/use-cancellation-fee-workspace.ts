@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { type CancellationFeeObligation } from "../../../../packages/application/src/trip-financial-service";
 import type { TripFinancialFormRuntimeV1 } from "../../../../packages/application/src/trip-financial-form-runtime";
+import { TRIP_FINANCIAL_CONTINUATION_CREATED_EVENT } from "../../../../packages/application/src/trip-financial-continuation-recovery";
 
 export function useCancellationFeeWorkspace(
   tripFinancialForms: TripFinancialFormRuntimeV1,
@@ -10,8 +11,13 @@ export function useCancellationFeeWorkspace(
   const [pendingCancellationFees, setPendingCancellationFees] = useState<Array<{id:string;data:CancellationFeeObligation}>>([]);
   const [cancellationFeeDrafts, setCancellationFeeDrafts] = useState<Record<string,string>>({});
   const [cancellationFeeBusy, setCancellationFeeBusy] = useState(false);
+  const [loadedKey, setLoadedKey] = useState<number | undefined>(undefined);
+  const [refreshing, setRefreshing] = useState(false);
   const draftQueue = useRef(new Map<string,Promise<void>>());
     const refresh = useCallback(async () => {
+    setLoadedKey(undefined);
+    setRefreshing(true);
+    try {
     const obligations = await tripFinancialForms.listPendingCancellationFees();
     const drafts: Record<string,string> = {};
     for (const obligation of obligations) {
@@ -24,7 +30,11 @@ export function useCancellationFeeWorkspace(
     }
     setPendingCancellationFees(obligations.map(row => ({id:row.id,data:row.data})));
     setCancellationFeeDrafts(drafts);
-  }, [tripFinancialForms]);
+    setLoadedKey(refreshKey);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [tripFinancialForms, refreshKey]);
 
   useEffect(() => {
     void refresh().catch(cause => setDriverMessage(cause instanceof Error ? cause.message : "Unable to restore cancellation-fee forms"));
@@ -69,6 +79,7 @@ export function useCancellationFeeWorkspace(
     try {
       await draftQueue.current.get(tripId);
       await tripFinancialForms.submitCancellationFeeDraft(tripId, amount);
+      window.dispatchEvent(new Event(TRIP_FINANCIAL_CONTINUATION_CREATED_EVENT));
       await refresh();
       setDriverMessage("Cancellation fee saved securely");
     } catch (cause) {
@@ -81,6 +92,7 @@ export function useCancellationFeeWorkspace(
   return {
     pendingCancellationFees,
     cancellationFeeDrafts,
+    obligationsReady: !refreshing && loadedKey === refreshKey,
     cancellationFeeBusy,
     refreshCancellationFees: refresh,
     updateCancellationFeeDraft,

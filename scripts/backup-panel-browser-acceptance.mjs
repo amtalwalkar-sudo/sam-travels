@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { chromium } from "playwright";
+import { assertVisibleControlsAccessible } from "./assert-visible-controls.mjs";
 
 const baseUrl = "http://127.0.0.1:4176";
 const server = spawn("npm", ["run", "dev", "--", "--host", "127.0.0.1", "--port", "4176"], {
@@ -9,6 +10,19 @@ const server = spawn("npm", ["run", "dev", "--", "--host", "127.0.0.1", "--port"
 let browser;
 let uploadedBytes;
 let uploadedPath;
+let failedUploadAttemptsRemaining = 3;
+let tokenAttempts = 0;
+let releaseFirstToken;
+let signalFirstTokenStarted;
+const firstTokenStarted = new Promise(resolve => { signalFirstTokenStarted = resolve; });
+let revokeAttempts = 0;
+let revokeFailuresRemaining = 3;
+let releaseFirstRevoke;
+let signalFirstRevokeStarted;
+const firstRevokeStarted = new Promise(resolve => { signalFirstRevokeStarted = resolve; });
+let releaseFirstUpload;
+let signalFirstUploadStarted;
+const firstUploadStarted = new Promise(resolve => { signalFirstUploadStarted = resolve; });
 const corsHeaders = {
   "access-control-allow-origin": baseUrl,
   "access-control-allow-methods": "POST, OPTIONS",
@@ -31,7 +45,7 @@ async function waitForServer() {
 try {
   await waitForServer();
   browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
-  const context = await browser.newContext();
+  const context = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
   const page = await context.newPage();
 
   await page.route("https://www.dropbox.com/oauth2/authorize**", async (route) => {
@@ -50,6 +64,16 @@ try {
       return;
     }
     if (url.pathname === "/oauth2/token") {
+      tokenAttempts += 1;
+      if (tokenAttempts === 1) {
+        signalFirstTokenStarted();
+        await new Promise(resolve => { releaseFirstToken = resolve; });
+        await route.fulfill({
+          status: 503, headers: corsHeaders, contentType: "application/json",
+          body: JSON.stringify({ error: "temporarily_unavailable" }),
+        });
+        return;
+      }
       await route.fulfill({
         status: 200,
         headers: corsHeaders,
@@ -87,6 +111,23 @@ try {
       await route.fulfill({ status: 200, headers: corsHeaders, contentType: "application/json", body: "{}" });
       return;
     }
+    if (url.pathname === "/2/auth/token/revoke") {
+      revokeAttempts += 1;
+      if (revokeFailuresRemaining > 0) {
+        revokeFailuresRemaining -= 1;
+        if (revokeAttempts === 1) {
+          signalFirstRevokeStarted();
+          await new Promise(resolve => { releaseFirstRevoke = resolve; });
+        }
+        await route.fulfill({
+          status: 503, headers: corsHeaders, contentType: "application/json",
+          body: JSON.stringify({ error: "mock_revocation_temporarily_unavailable" }),
+        });
+        return;
+      }
+      await route.fulfill({ status: 200, headers: corsHeaders, contentType: "application/json", body: "{}" });
+      return;
+    }
     await route.fulfill({ status: 404, headers: corsHeaders, body: "unmocked_dropbox_api" });
   });
 
@@ -98,6 +139,15 @@ try {
       return;
     }
     if (url.pathname === "/2/files/upload") {
+      if (failedUploadAttemptsRemaining > 0) {
+        failedUploadAttemptsRemaining -= 1;
+        if (!releaseFirstUpload) {
+          signalFirstUploadStarted();
+          await new Promise(resolve => { releaseFirstUpload = resolve; });
+        }
+        await route.fulfill({ status: 503, headers: corsHeaders, contentType: "application/json", body: JSON.stringify({ error_summary: "mock_upload_temporarily_unavailable" }) });
+        return;
+      }
       const args = JSON.parse(request.headers()["dropbox-api-arg"]);
       uploadedPath = args.path;
       uploadedBytes = request.postDataBuffer();
@@ -118,53 +168,83 @@ try {
   await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.locator(".settings-panel").waitFor({ state: "visible" });
-  const networkToggle = page.locator("button.network");
-  await networkToggle.waitFor({ state: "visible" });
+  await assertVisibleControlsAccessible(page, "Settings and Backup panel");
+  assert.equal(await page.locator("button.network").count(), 0, "Backup settings must not expose an app-level Internet Access toggle");
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await page.getByText("Recovery checkpoints refreshed.", { exact: true }).waitFor();
   const connect = page.getByRole("button", { name: "Connect Dropbox", exact: true });
   await connect.waitFor({ state: "visible" });
-
-  if ((await networkToggle.innerText()).includes("Off")) {
-    await connect.click();
-    await page.getByText("Internet Access is disabled in Sam Travels.", { exact: true }).waitFor({ state: "visible" });
-    assert.equal(await page.locator(".backup-heading .pill").innerText(), "NOT CONNECTED");
-    assert.equal(await page.getByRole("button", { name: "Back up now", exact: true }).count(), 0);
-    await networkToggle.click();
-    await page.getByText("Internet On", { exact: false }).waitFor({ state: "visible" });
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await page.locator("button.network").waitFor({ state: "visible" });
-    assert.match(await page.locator("button.network").innerText(), /Internet On/);
-  }
 
   await page.getByRole("button", { name: "Connect Dropbox", exact: true }).click();
   await page.waitForURL((url) => url.searchParams.has("code") && url.searchParams.has("state"));
   // OAuth returns through a full-page navigation, which resets the shell's
   // transient Settings-open state. Reopen Settings so BackupPanel mounts and
-  // consumes the callback query before asserting the connected session.
+  // consumes the callback query before asserting the connection attempt.
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.locator(".settings-panel").waitFor({ state: "visible" });
+  await firstTokenStarted;
+  await page.getByText("Completing Dropbox connection…", { exact: true }).waitFor();
+  assert.equal(await page.locator(".backup-heading .pill.good").count(), 0,
+    "Dropbox must not appear connected while token exchange is pending");
+  releaseFirstToken();
+  await page.getByRole("button", { name: "Connect Dropbox", exact: true }).waitFor({ state: "visible" });
+  const failedConnectMessage = await page.locator(".backup-message").innerText();
+  assert.ok(failedConnectMessage.length > 0,
+    "failed Dropbox authorization must surface visible feedback");
+  assert.equal(await page.locator(".backup-heading .pill.good").count(), 0,
+    "failed OAuth exchange must leave Dropbox disconnected");
+
+  await page.getByRole("button", { name: "Connect Dropbox", exact: true }).click();
+  await page.waitForURL((url) => url.searchParams.has("code") && url.searchParams.has("state"));
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.locator(".settings-panel").waitFor({ state: "visible" });
   await page.waitForFunction(() => !window.location.search.includes("code="));
-  await page.waitForFunction(() => {
-    const connected = document.querySelector(".backup-heading .pill.good")?.textContent?.includes("CONNECTED");
-    const message = document.querySelector(".backup-message")?.textContent?.trim();
-    return connected || Boolean(message && !message.includes("Finishing connection"));
-  });
+  await page.waitForFunction(() => document.querySelector(".backup-heading .pill.good")?.textContent?.includes("CONNECTED"));
+  await assertVisibleControlsAccessible(page, "Connected Dropbox backup controls");
   const connectionMessage = await page.locator(".backup-message").innerText();
   assert.equal(
     await page.locator(".backup-heading .pill.good").getByText("CONNECTED").count(),
     1,
-    "Dropbox OAuth callback must connect successfully; panel message: " + connectionMessage,
+    "retry after OAuth failure must connect successfully; panel message: " + connectionMessage,
   );
-  await page.getByRole("button", { name: "Back up now", exact: true }).click();
+  await page.getByRole("button", { name: "Refresh history", exact: true }).click();
+  await page.getByText("Dropbox is connected; no backup files exist yet.", { exact: true }).waitFor();
+  const backupButton = page.getByRole("button", { name: "Back up now", exact: true });
+  const priorBackupMessage = await page.locator(".backup-message").innerText();
+  await backupButton.click();
+  await firstUploadStarted;
+  assert.equal(await backupButton.isDisabled(), true, "backup action must enter a disabled pending state while the upload request is unresolved");
+  assert.equal(await page.getByRole("button", { name: "Refresh history", exact: true }).isDisabled(), true,
+    "other backup mutations must remain disabled while an upload is pending");
+  releaseFirstUpload();
+  await page.waitForFunction((previous) => {
+    const message = document.querySelector(".backup-message")?.textContent?.trim() ?? "";
+    return message.length > 0 && message !== previous;
+  }, priorBackupMessage);
+  assert.equal(uploadedBytes, undefined, "failed upload must not be reported as a completed backup");
+  assert.equal(await backupButton.isEnabled(), true, "backup action must recover from a failed upload");
+  const failedUploadMessage = await page.locator(".backup-message").innerText();
+  assert.ok(failedUploadMessage.length > 0, "failed upload must surface feedback");
+  await backupButton.click();
   await page.locator(".backup-select option").first().waitFor({ state: "attached" });
-  assert.ok(uploadedBytes && uploadedBytes.length > 0, "encrypted backup bytes must be uploaded");
+  assert.ok(uploadedBytes && uploadedBytes.length > 0, "retry must upload encrypted backup bytes");
+  await page.getByLabel("Keep newest backups").fill("0");
+  await page.getByRole("button", { name: "Apply retention", exact: true }).click();
+  await page.getByText("Keep at least one backup.", { exact: true }).waitFor();
+  await page.getByLabel("Keep newest backups").fill("1");
+  await page.getByRole("button", { name: "Apply retention", exact: true }).click();
+  await page.getByText(/Retention applied\./).waitFor();
 
   await page.getByRole("button", { name: "Show recovery key for another device", exact: true }).click();
   const recoveryKey = await page.locator(".backup-recovery-key textarea").inputValue();
   assert.ok(recoveryKey.length >= 24, "recovery key must be available for cross-device restore");
+  await page.getByRole("button", { name: "Copy recovery key", exact: true }).click();
+  await page.getByText("Recovery key copied.", { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), recoveryKey);
   await page.locator(".backup-config input").fill(recoveryKey);
-  await page.locator(".backup-confirm input").check();
   const restoreButton = page.getByRole("button", { name: "Restore selected backup", exact: true });
+  assert.equal(await restoreButton.isEnabled(), false, "restore must remain disabled until explicit confirmation");
+  await page.locator(".backup-confirm input").check();
   assert.equal(await restoreButton.isEnabled(), true);
   await restoreButton.click();
   await page.getByText("restored unverified", { exact: true }).waitFor({ state: "visible" });
@@ -172,7 +252,27 @@ try {
   await page.getByText("No pending recovery checkpoints.", { exact: true }).waitFor({ state: "visible" });
   await page.getByText("Restore checkpoint marked verified and discarded.", { exact: true }).waitFor({ state: "visible" });
 
-  console.log("BackupPanel acceptance passed: network gating, Dropbox OAuth, encrypted upload/download, restore confirmation and checkpoint verification.");
+  await page.locator(".backup-confirm input").check();
+  await restoreButton.click();
+  await page.getByText("restored unverified", { exact: true }).waitFor({ state: "visible" });
+  await page.getByRole("button", { name: "Roll back", exact: true }).click();
+  await page.getByText("Previous local data restored from the recovery checkpoint.", { exact: true }).waitFor();
+  await page.locator(".backup-checkpoint").filter({ hasText: "rollback complete" }).waitFor();
+
+  const disconnect = page.getByRole("button", { name: "Disconnect", exact: true });
+  await disconnect.click();
+  await firstRevokeStarted;
+  assert.equal(await disconnect.isDisabled(), true,
+    "Disconnect must disable while remote token revocation is pending");
+  assert.equal(await page.locator(".backup-heading .pill.good").getByText("CONNECTED").count(), 1,
+    "Dropbox must remain visibly connected until disconnect completes");
+  releaseFirstRevoke();
+  await page.getByText("Local Dropbox credentials cleared. Remote revocation was unavailable while offline.", { exact: true }).waitFor();
+  assert.equal(await page.locator(".backup-heading .pill.good").count(), 0,
+    "local Disconnect must complete even when remote token revocation is unavailable");
+  await page.getByRole("button", { name: "Connect Dropbox", exact: true }).waitFor({ state: "visible" });
+
+  console.log("BackupPanel acceptance passed: Connect pending/failure/retry, Disconnect pending with remote-revocation failure and successful local sign-out fallback, encrypted backup upload/download, retention, recovery-key copy, restore verification and rollback.");
 } finally {
   await browser?.close();
   server.kill("SIGTERM");

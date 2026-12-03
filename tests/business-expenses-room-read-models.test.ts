@@ -71,7 +71,7 @@ describe("Room-oriented business expense read models", () => {
     await service.createFuelPurchase({
       uuid: "123e4567-e89b-42d3-a456-426614174030", source: "web",
       data: {
-        businessDate: "2026-11-14", occurredAt: "2026-11-14T20:00:00.000Z",
+        businessDate: "2026-11-15", occurredAt: "2026-11-14T20:00:00.000Z",
         vehicleId, odometerKm: 45000, pricePaisePerKg: 9000, amountPaise: 18000,
         partialRefill: true,
       },
@@ -79,7 +79,7 @@ describe("Room-oriented business expense read models", () => {
     const readModels = await service.listFuelReadModels();
     expect(readModels.fuelPurchases[0].data.amountPaise).toBe(25000);
     expect(readModels.dailyExpenseOutputs[0]).toMatchObject({
-      businessDate: "2026-11-14", fuelPaise: 25000, normalOperatingExpensePaise: 25000,
+      businessDate: "2026-11-15", fuelPaise: 25000, normalOperatingExpensePaise: 25000,
     });
   });
 

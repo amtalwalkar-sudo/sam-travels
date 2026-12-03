@@ -27,8 +27,7 @@ class DriverOverlayService:Service(){
   )
  }
  private val main=Handler(Looper.getMainLooper())
- // Room invalidation is the fast path. A low-frequency refresh pulse is the
- // cross-process safety net for OEM/Room invalidation delivery gaps.
+
  private val roomRefreshPulse=object:Runnable{
   override fun run(){
    if(serviceDestroyed)return
@@ -36,36 +35,25 @@ class DriverOverlayService:Service(){
    main.postDelayed(this,1_000L)
   }
  }
- @Volatile private var intervalStartedAt:String?=null
- private var activeLocationEventId:String?=null
- // Main-thread idempotency guard prevents stale recovery reacquiring an event after its first fix.
+ @Volatile private var intervalStartedAt:String?=null; private var activeLocationEventId:String?=null
+
  private val locationRequestEventIds=mutableSetOf<String>()
- // Main-thread gate: one overlay transition may be queued, awaiting GPS, or committing at a time.
+
  private var transitionInFlight=false
- // Reserve swipe dispatch before Room lookup so duplicate ACTION_UP events cannot queue two commands.
+
  private var swipeDispatchInFlight=false
- // These request fields are read and written only on the main thread.
- private var activeLocationListener:LocationListener?=null
- private var activeLocationTimeout:Runnable?=null
- @Volatile private var serviceDestroyed=false
- private var gpsWakeLock:PowerManager.WakeLock?=null
- private var databaseObserver:androidx.room.InvalidationTracker.Observer?=null
- @Volatile private var startupRecoveryReady=false
- @Volatile private var startupRecoveryFailed=false
+
+ private var activeLocationListener:LocationListener?=null; private var activeLocationTimeout:Runnable?=null
+ @Volatile private var serviceDestroyed=false; private var gpsWakeLock:PowerManager.WakeLock?=null; private var databaseObserver:androidx.room.InvalidationTracker.Observer?=null
+ @Volatile private var startupRecoveryReady=false; @Volatile private var startupRecoveryFailed=false
  @Volatile private var pendingIntentRecoveryChecked=false
- // Keep fresh actions disabled until the startup pending-intent scan settles.
- @Volatile private var startupPendingRecoverySettled=false
- private val notificationChannelId="sam_travels_driver_controls"
- private val notificationId=7301
+
+ @Volatile private var startupPendingRecoverySettled=false; @Volatile private var financialContinuationRecoveryInFlight=false; private val notificationChannelId="sam_travels_driver_controls"; private val notificationId=7301
  private fun enterForeground(){
   if(Build.VERSION.SDK_INT>=26){
    val manager=getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
    manager.createNotificationChannel(NotificationChannel(notificationChannelId,"Driver controls",NotificationManager.IMPORTANCE_LOW))
-   val notification=Notification.Builder(this,notificationChannelId)
-    .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-    .setContentTitle("Sam Travels driver controls")
-    .setContentText("Floating controls active · GPS only when you start an action")
-    .setCategory(Notification.CATEGORY_SERVICE).setOngoing(true).build()
+   val notification=Notification.Builder(this,notificationChannelId).setSmallIcon(android.R.drawable.ic_menu_mylocation).setContentTitle("Sam Travels driver controls").setContentText("Floating controls active · GPS only when you start an action").setCategory(Notification.CATEGORY_SERVICE).setOngoing(true).build()
    if(Build.VERSION.SDK_INT>=34)startForeground(notificationId,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)else if(Build.VERSION.SDK_INT>=29)startForeground(notificationId,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)else startForeground(notificationId,notification)
   }else{
    @Suppress("DEPRECATION")
@@ -73,14 +61,11 @@ class DriverOverlayService:Service(){
    startForeground(notificationId,notification)
   }
  }
- // Snapshot test-factory overrides so a retiring service cannot observe later test globals.
- private var databaseNameForService:String?=null
- private lateinit var locationSource:DriverLocationSource
+
+ private var databaseNameForService:String?=null; private lateinit var locationSource:DriverLocationSource
  private val db by lazy{DriverOverlayDatabaseFactory.open(applicationContext,databaseNameForService)}
  override fun onCreate(){
-  super.onCreate()
-  databaseNameForService=DriverOverlayDatabaseFactory.databaseNameOverrideForTests
-  locationSource=DriverLocationSourceFactory.create(this)
+  super.onCreate(); databaseNameForService=DriverOverlayDatabaseFactory.databaseNameOverrideForTests; locationSource=DriverLocationSourceFactory.create(this); if(databaseNameForService==null)TimelineEnrichmentScheduler.schedule(this)
   android.util.Log.i("DriverOverlayService", "service_created instance=${System.identityHashCode(this)} source=${System.identityHashCode(locationSource)} isolatedDatabaseOverridePresent=${databaseNameForService != null} testLocationSource=${DriverLocationSourceFactory.overrideForTests != null}")
  }
  override fun onBind(intent:Intent?):IBinder?=null
@@ -91,16 +76,14 @@ class DriverOverlayService:Service(){
    try{
     android.util.Log.i("DriverOverlayService", "service_database_opened isolatedPath=${databaseNameForService != null} pendingIntents=${DriverWorkflowStore.listIntents(db).count { it.optString("status") == "pending_location" }}")
     NativeStartupRecovery.ensure(db)
-    startupRecoveryReady=true
-    startupRecoveryFailed=false
+    startupRecoveryReady=true; startupRecoveryFailed=false
     if(databaseObserver==null){
-     databaseObserver=object:androidx.room.InvalidationTracker.Observer("records"){override fun onInvalidated(tables:Set<String>){refresh()}}
+     databaseObserver=object:androidx.room.InvalidationTracker.Observer("records"){override fun onInvalidated(tables:Set<String>){refresh();recoverPendingFinancialContinuation()}}
      db.invalidationTracker.addObserver(databaseObserver!!)
      main.removeCallbacks(roomRefreshPulse)
      main.postDelayed(roomRefreshPulse,1_000L)
     }
-    val active=DriverWorkflowStore.snapshot(db).optString("state")!="idle"
-    main.post{if(active){presentation.showPanel();recoverPendingAfterServiceStart()}else stopSelf()}
+    val active=DriverWorkflowStore.snapshot(db).optString("state")!="idle"; main.post{if(active){presentation.showPanel();recoverPendingAfterServiceStart();recoverPendingFinancialContinuation()}else stopSelf()}
    }catch(error:Exception){
     android.util.Log.e("DriverOverlayService","Repository startup failed",error)
     startupRecoveryReady=false
@@ -111,11 +94,7 @@ class DriverOverlayService:Service(){
   }
   return START_STICKY
  }
- /**
-  * START_STICKY can recreate this service after process death. Resume only an
-  * intent whose original event-time GPS evidence window is still open. Older
-  * intents remain durable and visible for review; they are never backdated.
-  */
+
  private fun recoverPendingAfterServiceStart(){
   if(!startupRecoveryReady||pendingIntentRecoveryChecked)return
   pendingIntentRecoveryChecked=true
@@ -126,8 +105,7 @@ class DriverOverlayService:Service(){
     val intent=DriverWorkflowStore.firstPendingLocation(db, "native_overlay")?:run{
      android.util.Log.i("DriverOverlayService", "startup_recovery_no_pending_intent")
      main.post{
-      startupPendingRecoverySettled=true
-      refresh()
+      startupPendingRecoverySettled=true; refresh()
      }
      return@execute
     }
@@ -144,7 +122,7 @@ class DriverOverlayService:Service(){
     }
     val resumed=DriverWorkflowStore.reactivate(db,id)
     main.post{
-     // Do not reacquire a stale snapshot if another surface or transition won the race.
+
      if(transitionInFlight||activeLocationEventId!=null){
       startupPendingRecoverySettled=true
       refresh()
@@ -163,9 +141,17 @@ class DriverOverlayService:Service(){
    }
   }
  }
+ private fun recoverPendingFinancialContinuation(){
+  // Saving Fare/Cancellation Fee returns to shift_active. The driver must
+  // explicitly swipe "Going to pickup"; form submission never creates a trip.
+ }
+
  private fun refresh(message:String?=null){executor.execute{try{
   NativeStartupRecovery.ensure(db)
   startupRecoveryReady=true
+  if(message?.contains("submitted",ignoreCase=true)==true||message?.contains("saved securely",ignoreCase=true)==true){
+   main.post{recoverPendingFinancialContinuation()}
+  }
   startupRecoveryFailed=false
   val s=DriverWorkflowStore.snapshot(db)
   val intents=DriverWorkflowStore.listIntents(db)
@@ -189,8 +175,7 @@ class DriverOverlayService:Service(){
   }.getOrNull()
   main.post{
    if(state=="idle"){main.post{presentation.removePanel();stopSelf()};return@post}
-   // Location-request state is owned by the main thread. Read it only here,
-   // alongside presentation updates, rather than from the database executor.
+
    val canSwipe=startupPendingRecoverySettled&&!pending&&!financialPending&&
     activeLocationEventId==null&&!transitionInFlight&&
     swipePresentation.action(state)!=null&&(state!="shift_active"||s.has("shiftContext"))
@@ -283,11 +268,7 @@ class DriverOverlayService:Service(){
    val intent=DriverWorkflowStore.queue(db,command);acquireLocation(id,command,intent)
   }catch(e:Exception){main.post{transitionInFlight=false;refresh("Action not queued · "+(e.message?:"storage error"))}}}
  }
- /**
-  * All location-request state and LocationManager lifecycle operations are main-thread
-  * confined. Callers may be on the database executor; marshal them before touching
-  * activeLocationEventId, listener/timeout references, or the wake lock.
-  */
+
  private fun acquireLocation(id:String,command:JSONObject,intent:JSONObject){
   if(Looper.myLooper()!=Looper.getMainLooper()){
    main.post{if(!serviceDestroyed)acquireLocationOnMain(id,command,intent)}
@@ -377,7 +358,8 @@ class DriverOverlayService:Service(){
      .put("provider",location.provider?:"android")
     NativeStartupRecovery.ensure(db)
     DriverWorkflowStore.complete(db,id,gps)
-    main.post{transitionInFlight=false;refresh("Recorded · "+command.optString("eventType").replace("_"," "))}
+    if(databaseNameForService==null)TimelineEnrichmentScheduler.schedule(this, appendAfterCurrent = true)
+    main.post{transitionInFlight=false;refresh("Recorded · "+command.optString("eventType").replace("_"," "));recoverPendingFinancialContinuation()}
    }catch(e:Exception){markAttention(id,intent,e.message?:"commit_failed")}
   }
  }

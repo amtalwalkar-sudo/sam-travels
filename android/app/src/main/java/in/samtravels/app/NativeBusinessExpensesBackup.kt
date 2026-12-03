@@ -32,6 +32,10 @@ internal object NativeBusinessExpensesBackup {
     private fun validDate(value: String): Boolean =
         runCatching { java.time.LocalDate.parse(value).toString() == value }.getOrDefault(false)
 
+    internal fun fuelBusinessDateFromInstant(value: String): String {
+        return Instant.parse(value).atZone(ZoneId.of("Asia/Kolkata")).toLocalDate().toString()
+    }
+
     internal fun operationalDateFromInstant(value: String): String {
         val local = Instant.parse(value).atZone(ZoneId.of("Asia/Kolkata"))
         return (if (local.hour < 4) local.toLocalDate().minusDays(1) else local.toLocalDate()).toString()
@@ -54,7 +58,7 @@ internal object NativeBusinessExpensesBackup {
             "fuel_purchase_invalid"
         }
         val instant = Instant.parse(data.optString("occurredAt"))
-        require(operationalDateFromInstant(instant.toString()) == data.optString("businessDate")) {
+        require(fuelBusinessDateFromInstant(instant.toString()) == data.optString("businessDate")) {
             "fuel_purchase_business_date_invalid"
         }
         integer(data, "odometerKm")

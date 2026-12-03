@@ -10,7 +10,7 @@ import {
 
 export interface DriverWorkflowRepository {
   getSnapshot(): Promise<DriverStateProjection>;
-  queueIntent(intent: DriverIntent): Promise<DriverIntent>;
+  queueIntent(intent: DriverIntent, continuationId?: string): Promise<DriverIntent>;
   getIntent(eventId: string): Promise<DriverIntent | undefined>;
   reactivateIntent(eventId: string): Promise<DriverIntent>;
   listPending(): Promise<DriverIntent[]>;
@@ -59,9 +59,10 @@ export class DriverWorkflowService {
   }
 
   /** Resume only already-persisted in-window intents after a PWA process restart. */
-  async resumePendingBackground() {
+  async resumePendingBackground(eventId?: string) {
     const pending = await this.repository.listPending();
     for (const intent of pending) {
+      if (eventId && intent.command.eventId !== eventId) continue;
       // Native overlay events are completed by DriverOverlayService. A PWA
       // startup/focus recovery must never race that service for the same GPS fix.
       if (intent.command.originSurface === "native_overlay") continue;
@@ -90,7 +91,7 @@ export class DriverWorkflowService {
   }
 
   /** Persist the intent, return promptly, and finish GPS acquisition/commit asynchronously. */
-  async dispatchBackground(command: DriverTransitionCommand): Promise<{
+  async dispatchBackground(command: DriverTransitionCommand, continuationId?: string): Promise<{
     status: "pending_location" | "recorded";
     snapshot: DriverStateProjection;
   }> {
@@ -102,7 +103,7 @@ export class DriverWorkflowService {
     }
     const now = new Date().toISOString();
     const intent: DriverIntent = { command, status: "pending_location", createdAt: now, updatedAt: now };
-    const queued = await this.repository.queueIntent(intent);
+    const queued = await this.repository.queueIntent(intent, continuationId);
     this.notifyStatus();
     if (queued.status === "recorded") {
       await this.publishById(command.eventId);

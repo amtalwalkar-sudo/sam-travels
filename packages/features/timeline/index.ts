@@ -1,11 +1,14 @@
 export { TIMELINE_FEATURE_EXTENSION, TIMELINE_PRESENTATION_SCREEN } from "./runtime";
+export { TimelineScreen } from "./presentation/TimelineScreen";
 export type { TimelineScreenContext } from "./presentation/timeline-screen-model";
 export { TimelineProjectionService } from "./application/timeline-projection-service";
 export type { TimelineReadModel, TimelineEventSource, TimelineEvidenceSource } from "./application/timeline-projection-service";
 export { GeoapifyProxyReverseGeocoder, TimelineReverseGeocodingService } from "./application/timeline-reverse-geocoding";
 export type { TimelineLocationStatus, TimelineLocationEnrichment, TimelineLocationMap, ReverseGeocoderAdapter } from "./application/timeline-reverse-geocoding";
-export { TimelineEnrichmentQueue, TIMELINE_ENRICHMENT_RECORD_PREFIX } from "./application/timeline-enrichment-queue";
-export type { TimelineEnrichmentRecord } from "./application/timeline-enrichment-queue";
+export {
+  TimelineEnrichmentQueue, TIMELINE_ENRICHMENT_RECORD_PREFIX, FUEL_LOCATION_CAPTURE_POLICY_V1,
+} from "./application/timeline-enrichment-queue";
+export type { TimelineEnrichmentRecord } from "./application/timeline-enrichment-record";
 
 export { PeriodNavigation } from "./presentation/PeriodNavigation";
 export type { TimelinePeriodMode, TimelinePeriodNavigationProps } from "./presentation/PeriodNavigation";

@@ -115,7 +115,7 @@ class SharedSemanticBackupFixtureTest {
         val graph = fixture.getJSONObject("populatedGraph")
         val records = graph.getJSONArray("records")
         assertEquals(graph.getJSONArray("records").length(), graph.getInt("recordCount"))
-        assertEquals(46, graph.getJSONArray("records").length())
+        assertEquals(47, graph.getJSONArray("records").length())
         assertEquals(6, graph.getJSONObject("work").getJSONArray("eventIds").length())
         assertEquals(5, graph.getJSONObject("logBook").getJSONArray("events").length())
         val work = graph.getJSONObject("work")

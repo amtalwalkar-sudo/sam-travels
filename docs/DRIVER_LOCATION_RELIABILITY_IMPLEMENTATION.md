@@ -4,11 +4,11 @@ Status: implementation plan for one integrated pull request.
 
 ## Scope and authority
 
-This change improves event-scoped GPS acquisition, driver interaction responsiveness, and optional Timeline reverse-geocoding recovery. It does not introduce continuous location tracking, a second driver workflow, a second persistence authority, or a network dependency for recording trips.
+This change improves event-scoped GPS acquisition, driver interaction responsiveness, and automatic deferred Timeline reverse-geocoding recovery. It does not introduce continuous location tracking, a second driver workflow, a second persistence authority, or a network dependency for recording trips.
 
 The owning authorities remain:
 - `docs/LOCATION_AND_STATE_TIMING_CONTRACT.md` for event GPS evidence and timestamp integrity.
-- `docs/NETWORK_ACCESS_CONTRACT.md` for explicit user network policy and the shared network gateway.
+- `docs/NETWORK_ACCESS_CONTRACT.md` for event-driven connectivity and the approved network/security boundary.
 - `docs/ARCHITECTURE_FOUNDATION_CONTRACT.md`, `docs/FEATURE_EXTENSION_ARCHITECTURE.md`, and `docs/FEATURE_EXTENSION_LIFECYCLE_CONTRACT.md` for ownership, persistence, migration, backup, recovery, and extension compatibility.
 - The existing Driver Workflow and Timeline feature contracts for their respective business records and projections.
 
@@ -29,10 +29,10 @@ The existing `gps-event-fix-v1` contract is strict: accuracy must be 50 metres o
 A swipe receives immediate visual acknowledgement. Persist its stable intent promptly through the authoritative repository, then acquire GPS asynchronously. Keep the screen, navigation, animations, clock, and unrelated presentation responsive. Prevent conflicting state transitions while one transition is unresolved, but do not block unrelated UI work. A transition is not shown as completed until valid GPS evidence and the authoritative local transaction commit. Retries remain idempotent.
 
 ### 5. Durable offline Timeline enrichment
-Treat reverse geocoding as optional derived enrichment, never as trip evidence or a prerequisite for committing a driver event. Persist an idempotent pending enrichment task keyed to the immutable event identity and coordinates. Store the provider result/status separately from the original event. Success, not-found, disabled-network, and retryable failure states must be distinguishable. Repeated processing must not duplicate work or alter the source event.
+Treat reverse geocoding as optional derived enrichment, never as trip evidence or a prerequisite for committing a driver event. Persist an idempotent pending enrichment task keyed to the immutable event identity and coordinates. Store the provider result/status separately from the original event. Success, not-found, capture-unavailable and retryable transport failure states must be distinguishable. Legacy network-disabled rows are eligible for automatic retry when connectivity returns. Repeated processing must not duplicate work or alter the source event.
 
 ### 6. Platform connectivity scheduling and responsibility boundaries
-All requests continue through the existing shared network policy gateway. A disabled user network policy must prevent dispatch even when the device is online.
+All requests continue through the approved network/security boundary. There is no app-level Internet Access toggle; OS/browser connectivity and capability-specific prerequisites govern eligible attempts.
 
 - Android: use OS connectivity/network constraints and durable unique scheduled work (WorkManager) to drain pending enrichment when a validated network becomes available. A connectivity callback may expedite scheduling, but it must not create a polling loop or a permanent service. Use bounded batches and backoff for transient failures.
 - PWA: use browser online/resume/visibility signals to trigger a drain while the app is active. The durable queue remains in IndexedDB. A closed/suspended browser cannot promise background execution; process pending work on the next open/resume.
@@ -54,7 +54,7 @@ Add focused tests for:
 - offline event recording with no network;
 - pending enrichment surviving restart, network-offline periods, and proxy failures;
 - connectivity return causing one bounded drain, not polling;
-- network policy disabled preventing all enrichment dispatch;
+- offline transport failure preserving pending enrichment without repeated polling;
 - successful enrichment stored separately while the source GPS event remains byte-for-byte/semantically unchanged;
 - duplicate notifications/work scheduling not duplicating lookups;
 - Android Room and browser IndexedDB persistence/recovery paths;
@@ -63,7 +63,7 @@ Add focused tests for:
 
 ## Battery and network behavior
 
-There is no periodic internet polling and no continuous GPS tracking. The app reacts to operating-system/browser connectivity and lifecycle events, schedules a single unique drain, and uses bounded retry/backoff only after a real request failure. Work is skipped while the user's network policy is disabled. Enrichment is small, event-driven, and does not hold a wake lock.
+There is no periodic internet polling and no continuous GPS tracking. The app reacts to operating-system/browser connectivity and lifecycle events, schedules a single unique drain, and uses bounded retry/backoff only after a real request failure. Work resumes on OS/browser connectivity and lifecycle events; no user toggle or recurring connectivity polling is used. Enrichment is small, event-driven, and does not hold a wake lock.
 
 ## Acceptance and release claims
 

@@ -27,6 +27,7 @@ export function FuelEntryPanel() {
   const queue = useRef<Promise<void>>(Promise.resolve());
   const startInFlight = useRef<Promise<void> | null>(null);
   const [busy, setBusy] = useState(false);
+  const submitInFlight = useRef(false);
   const [message, setMessage] = useState("");
   const [fuelPurchases, setFuelPurchases] = useState<Awaited<ReturnType<typeof services.businessExpenses.listFuelPurchases>>>([]);
   const [fuelCostRates, setFuelCostRates] = useState<Awaited<ReturnType<typeof services.businessExpenses.listFuelCostRateHistory>>>([]);
@@ -104,6 +105,12 @@ export function FuelEntryPanel() {
     if (open) void start().catch(error => setMessage(error instanceof Error ? error.message : "Fuel entry could not be opened."));
   }, [open, start]);
 
+  useEffect(() => {
+    const refreshEvidence = () => { void refreshFuelReadModels().catch(() => undefined); };
+    window.addEventListener("timeline-enrichment-queue-updated", refreshEvidence);
+    return () => window.removeEventListener("timeline-enrichment-queue-updated", refreshEvidence);
+  }, [refreshFuelReadModels]);
+
   function change(field: string, value: unknown) {
     if (copyRef.current?.status === "pending") {
       setMessage("A previous submission is pending. Retry it without changing its saved values.");
@@ -119,7 +126,11 @@ export function FuelEntryPanel() {
   }
 
   async function submit(event: FormEvent) {
-    event.preventDefault(); setBusy(true); setMessage("");
+    event.preventDefault();
+    if (submitInFlight.current) return;
+    submitInFlight.current = true;
+    setBusy(true); setMessage("");
+    let purchaseCommitted = false;
     try {
       await queue.current;
       const current = copyRef.current;
@@ -128,6 +139,11 @@ export function FuelEntryPanel() {
       if (commandSnapshot.vehicleId !== current.values.vehicleId) throw new Error("operating_configuration_stale");
       await services.operatingConfiguration.assertCurrent(commandSnapshot);
       await services.formRuntime.submit(FUEL_ENTRY_FORM_V1, current);
+      // From this point onward the purchase is durable. A read-model refresh or
+      // configuration recheck must not misreport the committed purchase as a
+      // failed submission.
+      purchaseCommitted = true;
+      setMessage("Fuel purchase saved.");
       if (typeof current.values.vehicleId === "string" && typeof current.values.odometerKm === "number") {
         const vehicleId = current.values.vehicleId;
         setLatestOdometerByVehicle(previous => ({
@@ -135,7 +151,6 @@ export function FuelEntryPanel() {
         }));
       }
       await refreshFuelReadModels();
-      setMessage("Fuel purchase saved.");
       copyRef.current = undefined; setCopy(undefined); setValues({});
       await services.operatingConfiguration.assertCurrent(commandSnapshot);
       const opened = await services.formRuntime.open(FUEL_ENTRY_FORM_V1, crypto.randomUUID());
@@ -143,8 +158,11 @@ export function FuelEntryPanel() {
       const next = await services.formRuntime.update(FUEL_ENTRY_FORM_V1, withVehicle, "partialRefill", false);
       copyRef.current = next; setCopy(next); setValues({ vehicleId: vehicles[0]?.id, partialRefill: false });
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Fuel purchase could not be saved.");
-    } finally { setBusy(false); }
+      const detail = error instanceof Error ? error.message : "Unknown follow-up error.";
+      setMessage(purchaseCommitted
+        ? "Fuel purchase saved. Follow-up refresh needs retry: " + detail
+        : detail || "Fuel purchase could not be saved.");
+    } finally { submitInFlight.current = false; setBusy(false); }
   }
 
   const calculatedQuantityMilliKg = useMemo(() => {

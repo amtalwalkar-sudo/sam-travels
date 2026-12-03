@@ -1,6 +1,6 @@
 import { useMemo, useState, type ComponentType } from "react";
 import type { FullCostBreakevenService, PerformanceCalculationServiceV1 } from "../../../../packages/application/src";
-import type { AtomicRecordBatchRepository, RuntimeRegistry, PolicyRepository, RecordRepository } from "../../../../packages/core/src";
+import type { AtomicRecordBatchRepository, RuntimeRegistry, RecordRepository } from "../../../../packages/core/src";
 import { BackupPanel } from "./BackupPanel";
 import { getPlatformRecordSource } from "../native-store";
 import { createTripFinancialFormRuntimeV1 } from "../../../../packages/application/src/trip-financial-form-runtime";
@@ -21,7 +21,7 @@ import { PrimaryScreenComposition } from "./PrimaryScreenComposition";
 export type AppProps = Readonly<{
   ShellRenderer?: ComponentType<ApplicationShellProps>;
   runtimeRegistry: RuntimeRegistry;
-  platformRepository: RecordRepository & PolicyRepository & AtomicRecordBatchRepository;
+  platformRepository: RecordRepository & AtomicRecordBatchRepository;
   fullCostBreakeven: Pick<FullCostBreakevenService, "calculate">;
   performanceCalculation: Pick<PerformanceCalculationServiceV1, "calculate">;
 }>;
@@ -70,19 +70,11 @@ function AppWorkspaceContent({
 }: AppProps) {
   const [activeScreen, setActiveScreen] = useState<PrimaryScreen>(primaryShellDefinition.initialScreen);
   const workspace = useDriverWorkspace(runtimeRegistry, platformRepository);
-  const { repo, enabled } = workspace;
-  const { toggleNetwork } = workspace.actions;
 
   return (
     <>
       <ShellRenderer shellDefinition={primaryShellDefinition} activeScreen={activeScreen} onNavigate={setActiveScreen}
-        settingsContent={<>
-          <button className={enabled ? "network enabled" : "network"} onClick={toggleNetwork} disabled={!repo} aria-pressed={enabled}>
-            <i />Internet {enabled ? "On" : "Off"}
-          </button>
-          <p>Connection is optional. Your workspace remains local-first.</p>
-          <BackupPanel />
-        </>}>
+        settingsContent={<BackupPanel />}>
         <PrimaryScreenComposition activeScreen={activeScreen} runtimeRegistry={runtimeRegistry} workspace={workspace}
           fullCostBreakeven={fullCostBreakeven}
           performanceCalculation={performanceCalculation} />

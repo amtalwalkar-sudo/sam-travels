@@ -1,7 +1,7 @@
-import { NetworkAccessDisabledError, type NetworkGateway } from "../../../core/src/network";
+import { type NetworkGateway } from "../../../core/src/network";
 import type { DriverEvent } from "../../../domain/src/driver-workflow";
 
-export type TimelineLocationStatus = "resolved" | "not_found" | "pending" | "network_disabled" | "unavailable";
+export type TimelineLocationStatus = "resolved" | "not_found" | "pending" | "unavailable";
 export type TimelineLocationEnrichment = Readonly<{
   status: TimelineLocationStatus;
   label?: string;
@@ -92,7 +92,7 @@ export class TimelineReverseGeocodingService {
       } catch (cause) {
         if (signal?.aborted || (cause instanceof Error && cause.name === "AbortError")) break;
         result[event.eventId] = {
-          status: cause instanceof NetworkAccessDisabledError ? "network_disabled" : "unavailable",
+          status: "unavailable",
           provider: "geoapify",
         };
       }

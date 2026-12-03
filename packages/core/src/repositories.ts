@@ -33,8 +33,3 @@ export type AtomicRecordMutation<T = unknown> = Readonly<{
 export interface AtomicRecordBatchRepository extends AtomicRecordRepository {
   compareAndSetMany(mutations: readonly AtomicRecordMutation[]): Promise<boolean>;
 }
-
-export interface PolicyRepository {
-  getNetworkEnabled(): Promise<boolean>;
-  setNetworkEnabled(enabled: boolean): Promise<void>;
-}

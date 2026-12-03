@@ -12,6 +12,8 @@ afterEach(() => {
 
 describe("Fuel Entry submit-time GPS acquisition", () => {
   it("requests a fresh device fix and resolves with its actual timestamp and accuracy", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-14T20:00:02.000Z"));
     let success: ((position: GeolocationPosition) => void) | undefined;
     let options: PositionOptions | undefined;
     const geolocation = {
@@ -62,6 +64,38 @@ describe("Fuel Entry submit-time GPS acquisition", () => {
     const capture = beginFuelLocationCapture(undefined);
     await expect(capture.promise).resolves.toEqual({
       status: "unavailable", reason: "geolocation_unsupported",
+    });
+  });
+
+  it("closes a GPS request as timed out when the provider never calls back", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-18T00:00:00.000Z"));
+    const geolocation = { getCurrentPosition: vi.fn() } as unknown as Geolocation;
+    const capture = beginFuelLocationCapture(geolocation);
+    await vi.advanceTimersByTimeAsync(7_000);
+    await expect(capture.promise).resolves.toEqual({
+      status: "timeout", reason: "location_timeout",
+    });
+    expect(capture.completedAt()).toEqual(Date.now());
+  });
+
+  it("rejects a stale device fix instead of persisting it as captured", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-18T00:00:00.000Z"));
+    let success: ((position: GeolocationPosition) => void) | undefined;
+    const geolocation = {
+      getCurrentPosition(callback: (position: GeolocationPosition) => void) { success = callback; },
+    } as unknown as Geolocation;
+    const capture = beginFuelLocationCapture(geolocation);
+    success!({
+      coords: {
+        latitude: 19.076, longitude: 72.8777, accuracy: 12.5,
+        altitude: null, altitudeAccuracy: null, heading: null, speed: null,
+      },
+      timestamp: Date.now() - 30_001,
+    } as GeolocationPosition);
+    await expect(capture.promise).resolves.toEqual({
+      status: "unavailable", reason: "stale_device_fix",
     });
   });
 });
@@ -197,7 +231,7 @@ describe("Admin business expense form submission mapping", () => {
 
 
 describe("Fuel Entry form submission mapping", () => {
-  it("submits the authoritative purchase without requesting or persisting GPS", async () => {
+  it("submits the authoritative purchase without starting GPS when no enrichment queue is configured", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-11-18T00:00:00.000Z"));
     const getCurrentPosition = vi.fn();
@@ -232,5 +266,62 @@ describe("Fuel Entry form submission mapping", () => {
     });
     expect(result).toMatchObject({ id: "purchase-1" });
     expect(getCurrentPosition).not.toHaveBeenCalled();
+  });
+
+
+  it("captures and durably records a Fuel GPS fix in the production-configured path without delaying purchase submission", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-18T00:00:00.000Z"));
+    let success: ((position: GeolocationPosition) => void) | undefined;
+    const getCurrentPosition = vi.fn((callback: (position: GeolocationPosition) => void) => {
+      success = callback;
+    });
+    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition } });
+    const createFuelPurchase = vi.fn(async (input: unknown) => ({ id: "purchase-gps-1", input }));
+    const beginFuelLocationCapture = vi.fn(async () => undefined);
+    const recordFuelLocationCapture = vi.fn(async () => undefined);
+    const enrichment = { beginFuelLocationCapture, recordFuelLocationCapture } as never;
+    const source = { platform: "browser-production-composition-test" };
+    const submit = createBusinessExpenseFormSubmissionHandler(
+      { createFuelPurchase } as never, source as never, enrichment,
+    );
+    const submittedAt = "2026-11-18T00:00:00.000Z";
+    const result = await submit({
+      formId: FUEL_ENTRY_FORM_V1.id, action: "submit",
+      instanceId: "fuel-entry-gps-instance", operationId: "fuel-entry-gps-operation",
+      submittedAt, payloadFingerprint: "fuel-gps-fingerprint",
+      values: {
+        vehicleId: "vehicle-1", odometerKm: 12345, priceRupeesPerKg: 95.5,
+        amountRupees: 477.25, partialRefill: false,
+      },
+    } as never);
+
+    expect(result).toMatchObject({ id: "purchase-gps-1" });
+    expect(createFuelPurchase).toHaveBeenCalledWith(expect.objectContaining({
+      now: submittedAt, data: expect.objectContaining({ occurredAt: submittedAt }),
+    }));
+    expect(getCurrentPosition).toHaveBeenCalledTimes(1);
+    expect(beginFuelLocationCapture).toHaveBeenCalledWith("fuel:purchase-gps-1");
+    expect(recordFuelLocationCapture).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(2_000);
+    success!({
+      coords: {
+        latitude: 19.076, longitude: 72.8777, accuracy: 12.5,
+        altitude: null, altitudeAccuracy: null, heading: null, speed: null,
+      },
+      timestamp: Date.parse("2026-11-18T00:00:02.000Z"),
+    } as GeolocationPosition);
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(recordFuelLocationCapture).toHaveBeenCalledTimes(1);
+    expect(recordFuelLocationCapture).toHaveBeenCalledWith({
+      eventId: "fuel:purchase-gps-1", captureTiming: "late",
+      outcome: {
+        status: "captured", latitude: 19.076, longitude: 72.8777,
+        accuracyMeters: 12.5, fixAt: "2026-11-18T00:00:02.000Z", gpsProvider: "device",
+      },
+    });
   });
 });

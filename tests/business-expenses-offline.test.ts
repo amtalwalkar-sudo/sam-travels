@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { browserDatabase } from "../packages/storage-browser/src/database";
 import { DexieRecordRepository } from "../packages/storage-browser/src";
-import { NetworkAccessDisabledError, NetworkGateway } from "../packages/core/src/network";
+import { NetworkGateway } from "../packages/core/src/network";
 import { BusinessExpensesService } from "../packages/application/src/business-expenses-service";
 import {
   assertBusinessExpenseRecordV1,
@@ -22,7 +22,7 @@ describe("offline-first fuel purchase persistence", () => {
     await browserDatabase.delete();
   });
 
-  it("saves a fuel purchase to IndexedDB while network access is disabled and restores it after reopen", async () => {
+  it("saves a fuel purchase to IndexedDB while the network is unavailable and restores it after reopen", async () => {
     const repository = new DexieRecordRepository();
     const timestamp = "2026-11-17T10:00:00.000Z";
     const vehicleId = "feature:vehicle:MH01AB1234";
@@ -31,12 +31,10 @@ describe("offline-first fuel purchase persistence", () => {
       source: "web", revision: 1,
       data: { schemaVersion: 1, registrationNumber: "MH01AB1234", lifecycleState: "active" },
     });
-    await repository.setNetworkEnabled(false);
-
-    const network = new NetworkGateway(repository);
-    const remoteCall = vi.fn(async () => "unexpected");
-    await expect(network.run(remoteCall)).rejects.toBeInstanceOf(NetworkAccessDisabledError);
-    expect(remoteCall).not.toHaveBeenCalled();
+    const network = new NetworkGateway();
+    const remoteCall = vi.fn(async () => { throw new TypeError("Failed to fetch"); });
+    await expect(network.run(remoteCall)).rejects.toThrow("Failed to fetch");
+    expect(remoteCall).toHaveBeenCalledOnce();
 
     const service = new BusinessExpensesService(repository, {
       validateRecord: assertBusinessExpenseRecordV1,
@@ -67,7 +65,6 @@ describe("offline-first fuel purchase persistence", () => {
     await browserDatabase.open();
 
     const restoredRepository = new DexieRecordRepository();
-    expect(await restoredRepository.getNetworkEnabled()).toBe(false);
     expect(await restoredRepository.get(saved.id)).toMatchObject({
       revision: 1,
       data: { kind: "fuel_purchase", amountPaise: 18_000, pricePaisePerKg: 9_000 },

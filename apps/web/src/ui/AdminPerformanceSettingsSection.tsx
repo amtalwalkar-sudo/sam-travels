@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   PERFORMANCE_DRIVER_TARGET_FORM_V1,
   PRE_BUSINESS_COST_FORM_V1,
@@ -17,6 +17,8 @@ export function AdminPerformanceSettingsSection() {
   const [entries, setEntries] = useState<Awaited<ReturnType<typeof services.performanceSettings.listEntries>>>([]);
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
+  const [preBusinessCopy, setPreBusinessCopy] = useState<Awaited<ReturnType<typeof services.formRuntime.open>>>();
+  const preBusinessInstanceId = useRef<string | undefined>(undefined);
   const [loading, setLoading] = useState(true);
   const [savingTarget, setSavingTarget] = useState(false);
   const [savingEntry, setSavingEntry] = useState(false);
@@ -25,12 +27,13 @@ export function AdminPerformanceSettingsSection() {
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      const [currentTarget, currentEntries] = await Promise.all([
+      const [currentTarget, currentEntries, pendingCosts] = await Promise.all([
         services.performanceSettings.getMonthlyTargetPaise().catch(error => {
           if (error instanceof Error && error.message === "performance_driver_target_not_configured") return undefined;
           throw error;
         }),
         services.performanceSettings.listEntries(),
+        services.formRuntime.listDrafts(PRE_BUSINESS_COST_FORM_V1),
       ]);
       let copy = await services.formRuntime.open(PERFORMANCE_DRIVER_TARGET_FORM_V1, "performance-driver-target");
       if (currentTarget !== undefined && copy.values.monthlyTargetRupees === undefined) {
@@ -39,7 +42,17 @@ export function AdminPerformanceSettingsSection() {
         );
       }
       setTargetCopy(copy);
-      setTarget(currentTarget === undefined ? "" : (currentTarget / 100).toString());
+      const pendingTarget = copy.status === "pending" && typeof copy.values.monthlyTargetRupees === "number"
+        ? String(copy.values.monthlyTargetRupees) : currentTarget === undefined ? "" : (currentTarget / 100).toString();
+      setTarget(pendingTarget);
+      const pendingCost = [...pendingCosts].filter(item => item.status === "pending")
+        .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))[0];
+      if (pendingCost) {
+        preBusinessInstanceId.current = pendingCost.instanceId;
+        setPreBusinessCopy(pendingCost);
+        setAmount(String(pendingCost.values.amountRupees ?? ""));
+        setNote(String(pendingCost.values.note ?? ""));
+      }
       setEntries(currentEntries);
       setMessage("");
     } catch (error) {
@@ -60,11 +73,23 @@ export function AdminPerformanceSettingsSection() {
         throw new Error("performance_driver_target_invalid");
       }
       let copy = targetCopy ?? await services.formRuntime.open(PERFORMANCE_DRIVER_TARGET_FORM_V1, "performance-driver-target");
-      copy = await services.formRuntime.update(PERFORMANCE_DRIVER_TARGET_FORM_V1, copy, "monthlyTargetRupees", value);
+      if (copy.status !== "pending") {
+        copy = await services.formRuntime.update(PERFORMANCE_DRIVER_TARGET_FORM_V1, copy, "monthlyTargetRupees", value);
+      }
+      setTargetCopy(copy);
       await services.formRuntime.save(PERFORMANCE_DRIVER_TARGET_FORM_V1, copy);
       await refresh();
       setMessage("Monthly Driver Target saved.");
     } catch (error) {
+      try {
+        const pending = await services.formRuntime.open(PERFORMANCE_DRIVER_TARGET_FORM_V1, "performance-driver-target");
+        setTargetCopy(pending);
+        if (pending.status === "pending" && typeof pending.values.monthlyTargetRupees === "number") {
+          setTarget(String(pending.values.monthlyTargetRupees));
+        }
+      } catch {
+        // Preserve the original failure; the next refresh can recover the pending copy.
+      }
       setMessage(error instanceof Error ? error.message : "Monthly Driver Target could not be saved.");
     } finally {
       setSavingTarget(false);
@@ -80,16 +105,34 @@ export function AdminPerformanceSettingsSection() {
       if (!Number.isFinite(value) || value <= 0 || !Number.isSafeInteger(Math.round(value * 100)) || !note.trim()) {
         throw new Error("performance_pre_business_cost_invalid");
       }
-      const instanceId = crypto.randomUUID();
+      const instanceId = preBusinessInstanceId.current ?? crypto.randomUUID();
+      preBusinessInstanceId.current = instanceId;
       let copy = await services.formRuntime.open(PRE_BUSINESS_COST_FORM_V1, instanceId);
-      copy = await services.formRuntime.update(PRE_BUSINESS_COST_FORM_V1, copy, "amountRupees", value);
-      copy = await services.formRuntime.update(PRE_BUSINESS_COST_FORM_V1, copy, "note", note.trim());
+      if (copy.status !== "pending") {
+        copy = await services.formRuntime.update(PRE_BUSINESS_COST_FORM_V1, copy, "amountRupees", value);
+        copy = await services.formRuntime.update(PRE_BUSINESS_COST_FORM_V1, copy, "note", note.trim());
+      }
+      setPreBusinessCopy(copy);
       await services.formRuntime.save(PRE_BUSINESS_COST_FORM_V1, copy);
+      preBusinessInstanceId.current = undefined;
+      setPreBusinessCopy(undefined);
       setAmount("");
       setNote("");
       await refresh();
       setMessage("Pre-business cost entry saved.");
     } catch (error) {
+      if (preBusinessInstanceId.current) {
+        try {
+          const pending = await services.formRuntime.open(PRE_BUSINESS_COST_FORM_V1, preBusinessInstanceId.current);
+          setPreBusinessCopy(pending);
+          if (pending.status === "pending") {
+            setAmount(String(pending.values.amountRupees ?? ""));
+            setNote(String(pending.values.note ?? ""));
+          }
+        } catch {
+          // Preserve the original failure; the pending intent remains in the shared form repository.
+        }
+      }
       setMessage(error instanceof Error ? error.message : "Pre-business cost could not be saved.");
     } finally {
       setSavingEntry(false);
@@ -101,7 +144,7 @@ export function AdminPerformanceSettingsSection() {
     {loading ? <p className="admin-hint">Loading Performance settings…</p> : <>
       <form className="admin-capability-form" onSubmit={saveTarget}>
         <label>Monthly Driver Target (₹)
-          <input required type="number" min="0" step="0.01" value={target}
+          <input required type="number" min="0" step="0.01" disabled={savingTarget || targetCopy?.status === "pending"} value={target}
             onChange={event => setTarget(event.target.value)} />
         </label>
         <div className="loan-form-actions">
@@ -117,11 +160,11 @@ export function AdminPerformanceSettingsSection() {
       <p className="admin-hint">Add each cost incurred before the actual business start date separately, with a note. Each eligible entry is recovered over the 18-month period beginning on that date.</p>
       <form className="admin-capability-form" onSubmit={addPreBusinessCost}>
         <label>Amount (₹)
-          <input required type="number" min="0.01" step="0.01" value={amount}
+          <input required type="number" min="0.01" step="0.01" disabled={savingEntry || preBusinessCopy?.status === "pending"} value={amount}
             onChange={event => setAmount(event.target.value)} />
         </label>
         <label>What was this cost for?
-          <input required maxLength={240} type="text" value={note}
+          <input required maxLength={240} type="text" disabled={savingEntry || preBusinessCopy?.status === "pending"} value={note}
             onChange={event => setNote(event.target.value)} />
         </label>
         <div className="loan-form-actions">

@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { chromium } from "playwright";
+import { assertVisibleControlsAccessible, exerciseVisibleDisclosureControls } from "./assert-visible-controls.mjs";
 import { exerciseWorkTripEntryPaths } from "./admin-entry-path-audit.mjs";
+import { exerciseDeferredBoundaryAfterFare } from "./driver-workflow-boundary-acceptance.mjs";
+import { installWorkflowBrowserHooks } from "./driver-workflow-browser-hooks.mjs";
+import {
+  exerciseAdminIdentityEnrollmentAndActivationFailure,
+  exerciseWorkDriverConfigurationFailure,
+  exerciseDriverIdentityLinkAndActivationFailure,
+} from "./admin-identity-failure-acceptance.mjs";
 
 const baseUrl = "http://127.0.0.1:4175";
 const server = spawn("npm", ["run", "dev", "--", "--host", "127.0.0.1", "--port", "4175"], {
@@ -19,6 +27,28 @@ async function waitForServer() {
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
   throw new Error("driver_workflow_browser_server_did_not_start");
+}
+
+async function assertSelectedNavigation(page, label) {
+  const navigation = page.getByRole("navigation", { name: "Primary navigation" });
+  const selected = await navigation.locator("button[aria-current='page']").allTextContents();
+  const active = await navigation.locator("button.active").allTextContents();
+  assert.deepEqual(selected.map(value => value.trim()), [label], "exactly one primary destination must expose aria-current=page");
+  assert.deepEqual(active.map(value => value.trim()), [label], "the selected destination must have the visible active marker");
+}
+
+async function exerciseSelectedNavigation(page) {
+  const navigation = page.getByRole("navigation", { name: "Primary navigation" });
+  for (const label of ["Drive", "Timeline", "Performance", "Admin"]) {
+    await navigation.getByRole("button", { name: label, exact: true }).click();
+    await assertSelectedNavigation(page, label);
+  }
+  const settings = page.getByRole("button", { name: "Settings", exact: true });
+  await settings.click();
+  assert.equal(await settings.getAttribute("aria-expanded"), "true", "Settings must expose its selected/open state");
+  await page.locator("#application-settings").waitFor({ state: "visible" });
+  await page.getByRole("button", { name: "Close settings", exact: true }).click();
+  assert.equal(await settings.getAttribute("aria-expanded"), "false", "closing Settings must clear its selected/open state");
 }
 
 async function readBrowserRecords(page) {
@@ -46,40 +76,16 @@ async function readBrowserRecords(page) {
 try {
   await waitForServer();
   browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
-  const context = await browser.newContext();
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
   const page = await context.newPage();
   page.on("pageerror", error => console.error("BROWSER PAGE ERROR", error.stack ?? error.message));
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, "geolocation", {
-      configurable: true,
-      value: {
-        getCurrentPosition(success) {
-          const calls = Number(localStorage.getItem("__workflow_geo_calls") || "0") + 1;
-          localStorage.setItem("__workflow_geo_calls", String(calls));
-          success({ coords: { latitude: 19.076 + calls * 0.0001, longitude: 72.8777, accuracy: 8 }, timestamp: Date.now() + calls });
-        },
-        watchPosition(success) {
-          const calls = Number(localStorage.getItem("__workflow_geo_calls") || "0") + 1;
-          localStorage.setItem("__workflow_geo_calls", String(calls));
-          success({ coords: { latitude: 19.076 + calls * 0.0001, longitude: 72.8777, accuracy: 8 }, timestamp: Date.now() + calls });
-          return 1;
-        },
-        clearWatch() {},
-      },
-    });
-  });
+  await installWorkflowBrowserHooks(page);
   await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
   await page.getByText("Local workspace ready", { exact: true }).waitFor({ timeout: 30000 });
+  await exerciseSelectedNavigation(page);
   await page.getByRole("button", { name: "Admin", exact: true }).click();
   await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
-  await page.getByLabel("Person name").fill("Workflow Browser Admin");
-  await page.getByLabel("Admin role").check();
-  await page.getByRole("button", { name: "Enroll person", exact: true }).click();
-  await page.getByRole("status").filter({ hasText: "Person enrolled." }).waitFor({ state: "visible" });
-  await page.locator("label").filter({ hasText: "Select person" }).locator("select").selectOption({ label: "Workflow Browser Admin" });
-  await page.getByLabel("Active role").selectOption("admin");
-  await page.getByRole("button", { name: "Activate role", exact: true }).click();
-  await page.getByRole("status").filter({ hasText: "Role activated." }).waitFor({ state: "visible" });
+  await exerciseAdminIdentityEnrollmentAndActivationFailure(page, "Workflow Browser Admin");
 
   await page.getByRole("button", { name: "Business setup", exact: true }).click();
   await page.getByLabel("Business start date").fill("2024-01-01");
@@ -109,12 +115,7 @@ try {
   const driverName = driver.data.name;
   const driverCard = page.locator(".admin-capability-record").filter({ hasText: driverName });
   await driverCard.waitFor({ state: "visible" });
-  const configure = driverCard.getByRole("button", { name: "Configure for Work", exact: true });
-  if (await configure.count()) await configure.click();
-  else await driverCard.getByRole("button", { name: "Verify operating configuration", exact: true }).click();
-  await page.getByRole("status").filter({
-    hasText: driverName + " is configured with " + registration + " for Work.",
-  }).waitFor({ state: "visible" });
+  await exerciseWorkDriverConfigurationFailure(page, driverCard, driver.data.driverId, driverName, registration);
   const configuredPair = await readBrowserRecords(page);
   const selectedWorkDriver = configuredPair.find(row => row.id === "work:selected-driver");
   assert.equal(selectedWorkDriver?.data?.driverId, driver.data.driverId,
@@ -159,25 +160,50 @@ try {
     assert.equal(backfillRecord.data[key], undefined, "Admin backfill must not fabricate Work/GPS/odometer evidence: " + key);
   }
 
-  await page.getByLabel("Person name").fill(driverName);
-  await page.getByLabel("Driver role").check();
-  await page.getByRole("button", { name: "Enroll person", exact: true }).click();
-  await page.getByRole("status").filter({ hasText: "Person enrolled." }).waitFor({ state: "visible" });
-  await page.getByLabel("Link " + driverName + " to person").selectOption({ label: driverName });
-  await page.getByRole("status").filter({ hasText: "Driver profile link saved." }).waitFor({ state: "visible" });
-  await page.locator("label").filter({ hasText: "Select person" }).locator("select").selectOption({ label: driverName });
-  await page.getByLabel("Active role").selectOption("driver");
-  await page.getByRole("button", { name: "Activate role", exact: true }).click();
-  await page.getByRole("status").filter({ hasText: "Role activated." }).waitFor({ state: "visible" });
+  await exerciseDriverIdentityLinkAndActivationFailure(page, driverName, driver.data.driverId);
 
 
   await page.getByRole("button", { name: "Drive", exact: true }).click();
   await page.locator(".driver-card").waitFor({ state: "visible", timeout: 15000 });
+  await assertVisibleControlsAccessible(page, "Work screen");
   const tripHistory = page.getByRole("region", { name: "Trip history" });
   const insertedTrip = tripHistory.locator(".trip-history-item").filter({ hasText: backfillReference });
   await insertedTrip.getByText("TOLL · DRIVER", { exact: true }).waitFor({ state: "visible" });
   await insertedTrip.getByText("PARKING · CUSTOMER", { exact: true }).waitFor({ state: "visible" });
   await exerciseWorkTripEntryPaths(page, { adminName: "Workflow Browser Admin" });
+  await page.getByRole("button", { name: "Drive", exact: true }).click();
+  await page.locator(".driver-card").waitFor({ state: "visible" });
+
+  await page.addStyleTag({ content: ":root { --app-safe-area-inset-bottom: 24px !important; }" });
+  const workLayout = await page.evaluate(async () => {
+    const scroller = document.querySelector(".screen-scroll");
+    const action = document.querySelector(".work-driver-card .swipe-action-bar");
+    const navigation = document.querySelector(".bottom-navigation");
+    const history = document.querySelector(".trip-history");
+    if (!(scroller instanceof HTMLElement) || !(action instanceof HTMLElement) ||
+        !(navigation instanceof HTMLElement) || !(history instanceof HTMLElement)) {
+      throw new Error("work_safe_area_acceptance_elements_missing");
+    }
+    scroller.scrollTop = scroller.scrollHeight;
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const rect = (element) => {
+      const value = element.getBoundingClientRect();
+      return { top: value.top, bottom: value.bottom, height: value.height };
+    };
+    return {
+      action: rect(action), navigation: rect(navigation), history: rect(history),
+      viewportHeight: window.innerHeight, scrollTop: scroller.scrollTop,
+      scrollHeight: scroller.scrollHeight, clientHeight: scroller.clientHeight,
+    };
+  });
+  assert.ok(workLayout.action.bottom <= workLayout.navigation.top + 1,
+    "the fixed Work swipe bar must sit above bottom navigation with the configured safe-area inset");
+  assert.ok(workLayout.navigation.bottom <= workLayout.viewportHeight + 1,
+    "bottom navigation must remain within the viewport including the safe-area inset");
+  assert.ok(workLayout.history.bottom <= workLayout.action.top + 1,
+    "scrolling to the end of Work history must not leave content obscured behind the fixed swipe bar");
+  assert.ok(workLayout.scrollTop > 0 && workLayout.scrollHeight > workLayout.clientHeight,
+    "Work content must remain independently scrollable beneath the fixed controls");
 
   const persistedState = await page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");
@@ -193,8 +219,8 @@ try {
     db.close();
     return row?.value ?? null;
   });
-  assert.equal(persistedState?.state, "idle", "the complete rendered Work journey must finish with no active shift");
-  assert.equal(persistedState?.revision, 7, "six event types plus the second trip creation must commit exactly seven transitions");
+  assert.equal(persistedState?.state, "going_to_pickup", "the final explicit Going to pickup swipe must create the next trip after financial submission returned Work to shift_active");
+  assert.equal(persistedState?.revision, 9, "the two shifts, six trip transitions and final trip creation must commit exactly nine transitions");
   const committedEvents = await page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => {
@@ -210,17 +236,127 @@ try {
     return rows;
   });
   committedEvents.sort((left, right) => left.revision - right.revision);
-  assert.equal(committedEvents.length, 7, "the rendered journey must commit all seven Work events");
+  assert.equal(committedEvents.length, 9, "the rendered journey must commit all nine Work events");
   assert.deepEqual(committedEvents.map(event => event.command.eventType),
-    ["shift_start", "trip_create", "start_ride", "end_ride", "trip_create", "cancel_ride", "shift_end"]);
-  assert.equal(new Set(committedEvents.map(event => event.gps.fixAt)).size, 7,
+    ["shift_start", "trip_create", "start_ride", "end_ride", "trip_create", "cancel_ride", "shift_end", "shift_start", "trip_create"]);
+  assert.equal(new Set(committedEvents.map(event => event.gps.fixAt)).size, 9,
     "each persisted Work event must retain its own GPS fix timestamp");
-  assert.equal(new Set(committedEvents.map(event => event.gps.latitude)).size, 7,
+  assert.equal(new Set(committedEvents.map(event => event.gps.latitude)).size, 9,
     "each persisted Work event must retain its own independently acquired coordinates");
-  assert.equal(await page.evaluate(() => Number(localStorage.getItem("__workflow_geo_calls") || "0")), 7,
-    "each Work transition must acquire fresh event-scoped GPS evidence");
+  assert.equal(await page.evaluate(() => Number(localStorage.getItem("__workflow_geo_calls") || "0")), 12,
+    "each committed event plus the three deliberate failed-and-retried GPS attempts (initial shift start, trip creation and shift end) must acquire its own fix request");
+  await page.waitForFunction(async eventIds => {
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const rows = await new Promise((resolve, reject) => {
+      const read = db.transaction("records", "readonly").objectStore("records").getAll();
+      read.onsuccess = () => resolve(read.result);
+      read.onerror = () => reject(read.error);
+    });
+    db.close();
+    return eventIds.every(id => rows.some(row => row.id === "timeline-enrichment:" + id));
+  }, committedEvents.map(event => event.eventId), { timeout: 15000 });
+  const enrichmentRows = await readBrowserRecords(page);
+  for (const source of committedEvents) {
+    const row = enrichmentRows.find(item => item.id === "timeline-enrichment:" + source.eventId);
+    assert.ok(row, "every committed Work location source must enter Timeline enrichment: " + source.command.eventType);
+    assert.deepEqual(
+      [row.data.eventId, row.data.latitude, row.data.longitude, row.data.fixAt, row.data.createdAt],
+      [source.eventId, source.gps.latitude, source.gps.longitude, source.gps.fixAt, source.committedAt],
+      "Timeline enrichment must retain the exact source event and GPS evidence: " + source.command.eventType,
+    );
+  }
 
-  console.log("Rendered Work acceptance passed: full shift/trip/fare/cancellation journey, Admin fare correction, immutable Work/GPS events, actor provenance and seven independent GPS acquisitions verified.");
+  await page.getByRole("button", { name: "Timeline", exact: true }).click();
+  const timeline = page.getByRole("region", { name: "Timeline history" });
+  await timeline.waitFor({ state: "visible" });
+  await assertVisibleControlsAccessible(page, "Timeline screen");
+  await page.getByText("Shift started", { exact: true }).first().waitFor({ state: "visible" });
+  await page.getByRole("button", { name: "Week", exact: true }).click();
+  await page.getByRole("region", { name: "Week activity summary" }).waitFor({ state: "visible" });
+  assert.equal(await page.locator(".timeline-week-day").count(), 7,
+    "Timeline week navigation must render seven selectable calendar days");
+  const dayWithActivity = page.locator(".timeline-week-day").filter({ hasText: /[1-9] events/ }).first();
+  await dayWithActivity.click();
+  await page.getByRole("button", { name: /Ride completed/ }).first().click();
+  await page.getByRole("dialog").waitFor({ state: "visible" });
+  await assertVisibleControlsAccessible(page, "Timeline event details");
+  await exerciseVisibleDisclosureControls(page, "Timeline event details");
+  await page.getByText("GPS evidence is attached to this event", { exact: true }).waitFor({ state: "visible" });
+  await page.getByRole("button", { name: "Close event details", exact: true }).click();
+  await page.getByRole("button", { name: "Previous day", exact: true }).click();
+  await page.getByRole("button", { name: "Next day", exact: true }).click();
+  await page.getByRole("button", { name: "Previous day", exact: true }).click();
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await page.getByText("Shift started", { exact: true }).first().waitFor({ state: "visible" });
+
+  await page.getByRole("button", { name: "Drive", exact: true }).click();
+  await exerciseDeferredBoundaryAfterFare(page);
+
+  await page.locator('input[type="range"][aria-label="Swipe to Going to pickup"]').press("End");
+  await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
+  await page.locator('input[type="range"][aria-label="Swipe to Start trip"]').press("End");
+  await page.getByRole("heading", { name: "Trip Active", exact: true }).waitFor({ state: "visible" });
+  await page.locator('input[type="range"][aria-label="Swipe to End trip"]').press("End");
+  await page.getByText("Fare and trip financials required", { exact: true }).waitFor({ state: "visible" });
+  await page.getByLabel("Fare in rupees").fill("0");
+  await page.getByRole("button", { name: "Submit trip financials", exact: true }).click();
+  await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
+  await page.getByLabel("Shift-end odometer (km)").fill("1010");
+  await page.getByRole("button", { name: "End shift", exact: true }).click();
+  await page.getByRole("button", { name: "Start shift", exact: true }).waitFor({ state: "visible" });
+  const shiftEndEvent = await page.evaluate(async () => {
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const rows = await new Promise((resolve, reject) => {
+      const read = db.transaction("driverEvents", "readonly").objectStore("driverEvents").getAll();
+      read.onsuccess = () => resolve(read.result);
+      read.onerror = () => reject(read.error);
+    });
+    db.close();
+    return rows.find(event => event.command.eventType === "shift_end" &&
+      event.command.odometer?.readingKm === 1010) ?? null;
+  });
+  assert.ok(shiftEndEvent?.gps?.fixAt, "End Shift must commit its own event-scoped GPS evidence");
+  assert.equal(shiftEndEvent.command.odometer.readingKm, 1010, "End Shift must persist the submitted authoritative odometer");
+  await page.waitForFunction(async expected => {
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const rows = await new Promise((resolve, reject) => {
+      const read = db.transaction("records", "readonly").objectStore("records").getAll();
+      read.onsuccess = () => resolve(read.result);
+      read.onerror = () => reject(read.error);
+    });
+    db.close();
+    const row = rows.find(item => item.id === "timeline-enrichment:" + expected.eventId);
+    return row?.data?.fixAt === expected.fixAt && row?.data?.createdAt === expected.createdAt;
+  }, {
+    eventId: shiftEndEvent.eventId,
+    fixAt: shiftEndEvent.gps.fixAt,
+    createdAt: shiftEndEvent.committedAt,
+  }, { timeout: 15000 });
+  const shiftEndEnrichment = (await readBrowserRecords(page)).find(
+    row => row.id === "timeline-enrichment:" + shiftEndEvent.eventId,
+  );
+  assert.deepEqual(
+    [shiftEndEnrichment?.data?.fixAt, shiftEndEnrichment?.data?.createdAt],
+    [shiftEndEvent.gps.fixAt, shiftEndEvent.committedAt],
+    "End Shift GPS evidence must reach Timeline enrichment without changing its event timestamp",
+  );
+
+  console.log("Rendered Timeline acceptance passed: day/week navigation, seven-day selection, persisted Work event readback, event details, GPS evidence and refresh verified.");
+  console.log("Rendered End Shift acceptance passed: trip financial completion, shift-end odometer, event-scoped GPS and persisted return to idle verified.");
+  console.log("Rendered Work acceptance passed: Fare and cancellation submissions return to shift_active, manual swipes alone create subsequent trips, Admin fare correction, immutable Work/GPS events, actor provenance and seven committed event fixes plus one failed/retried GPS acquisition verified.");
 } finally {
   await browser?.close();
   try { process.kill(-server.pid, "SIGTERM"); } catch { server.kill("SIGTERM"); }

@@ -1,14 +1,14 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import type { AdminPresentationServices, FormWorkingCopy, MaintenanceExpenseItemV1 } from "../../../../packages/application/src";
+import { useCallback,useEffect,useRef,useState,type FormEvent } from "react";
+import type { AdminPresentationServices,FormWorkingCopy,MaintenanceExpenseItemV1 } from "../../../../packages/application/src";
 import {
-  MAINTENANCE_VISIT_FORM_V1, MAINTENANCE_EXPENSE_FORM_V1, MAINTENANCE_RATE_FORM_V1,
+  MAINTENANCE_VISIT_FORM_V1,MAINTENANCE_EXPENSE_FORM_V1,MAINTENANCE_RATE_FORM_V1,
 } from "../../../../packages/application/src";
 import { useAdminMaintenanceServices, useAdminMaintenanceCorrectionAdapter } from "./admin-services-context";
 import { MaintenanceExpenseCorrection } from "./MaintenanceExpenseCorrection";
 import { MaintenanceVisitCorrection } from "./MaintenanceVisitCorrection";
 import { projectMaintenanceExpenseRecords, projectMaintenanceVisitRecords } from "../maintenance-expense-correction-runtime";
 import "./AdminFormControls.css";
-import { today, money, newItem, type ItemDraft, type Vehicle, type Maintenance, type RecordMode, type ActiveForm } from "./admin-maintenance-helpers";
+import { today,money,newItem,definitionFor,type ItemDraft,type Vehicle,type Maintenance,type RecordMode,type ActiveForm } from "./admin-maintenance-helpers";
 export function MaintenanceSection() {
   const services = useAdminMaintenanceServices();
   const correctionService = useAdminMaintenanceCorrectionAdapter();
@@ -36,9 +36,6 @@ export function MaintenanceSection() {
   const [rate, setRate] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const definitionFor = (form: ActiveForm) => form === "visit" ? MAINTENANCE_VISIT_FORM_V1
-    : form === "expense" ? MAINTENANCE_EXPENSE_FORM_V1
-    : form === "rate" ? MAINTENANCE_RATE_FORM_V1 : undefined;
   const loadDrafts = useCallback(async () => {
     const [visits, expenses, rates] = await Promise.all([
       services.formRuntime.listDrafts(MAINTENANCE_VISIT_FORM_V1),
@@ -226,7 +223,7 @@ export function MaintenanceSection() {
       await services.operatingConfiguration.assertCurrent(operatingSnapshot);
       let current = copyRef.current;
       if (!current) throw new Error("maintenance_form_not_ready");
-      if (form === "visit") {
+      if (form === "visit" && current.status !== "pending") {
         const mapped: MaintenanceExpenseItemV1[] = items.map(item => {
           const amountValue = Number(item.amount);
           if (!item.description.trim() || !item.amount.trim() || !Number.isFinite(amountValue) || amountValue < 0) {
@@ -306,6 +303,7 @@ export function MaintenanceSection() {
       </div>}
       {activeForm && activeForm !== "rate" && <form className="admin-capability-form" onSubmit={saveRecord}>
         <strong>{activeForm === "visit" ? "Service visit" : "General maintenance expense"}</strong>
+        <fieldset className="admin-maintenance-fields" disabled={busy||copy?.status==="pending"}>
         <div className="loan-form-grid">
           <label>{activeForm === "visit" ? "Maintenance type" : "Expense name"}<input required value={title} onChange={e => updateCommonField("title", e.target.value)} /></label>
           <label>Date<input required type="date" value={date} onChange={e => updateCommonField("date", e.target.value)} /></label>
@@ -326,6 +324,7 @@ export function MaintenanceSection() {
           </div>)}
           <button className="admin-secondary" type="button" onClick={() => updateItems([...items, newItem()])}>Add cost item</button>
         </div>}
+        </fieldset>
         <div className="loan-form-actions">
           <button className="admin-primary" disabled={busy || !copy}>{busy ? "Saving…" : "Save maintenance record"}</button>
           <button className="admin-secondary" type="button" disabled={busy} onClick={() => void closeActiveForm()}>Close and keep draft</button>
@@ -335,12 +334,13 @@ export function MaintenanceSection() {
       {activeForm === "rate" && <form className="admin-capability-form" onSubmit={saveRate}>
         <strong>Per-kilometre rate</strong>
         <p className="admin-hint">Admin-entered rate with effective-date history; not calculated from actual expenses.</p>
+        <fieldset className="admin-maintenance-fields" disabled={busy||copy?.status==="pending"}>
         <label>New rate (₹ per km)<input required type="number" min="0" step="0.01" value={rate} onChange={e => {
           setRate(e.target.value);
           queueFieldUpdate("ratePaisePerKm", e.target.value.trim() ? Math.round(Number(e.target.value) * 100) : undefined);
-        }} /></label>
+        }} /></label></fieldset>
         <div className="loan-form-actions">
-          <button className="admin-secondary" disabled={busy || !copy}>Save rate</button>
+          <button className="admin-secondary" disabled={!copy||busy}>Save rate</button>
           <button className="admin-secondary" type="button" disabled={busy} onClick={() => void closeActiveForm()}>Close and keep draft</button>
         </div>
         {copy && <small className="admin-hint">Draft status · {copy.status.replaceAll("_", " ")} · revision {copy.revision}</small>}

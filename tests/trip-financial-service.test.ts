@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { AtomicRecordRepository } from "../packages/core/src/repositories";
+import type { AtomicRecordBatchRepository, AtomicRecordMutation } from "../packages/core/src/repositories";
+import { tripFinancialContinuationId } from "../packages/domain/src/trip-financial-continuation";
 import type { RecordEnvelope } from "../packages/core/src/types";
 import {
   cancellationFeeObligationId,
@@ -9,7 +10,7 @@ import {
   type CompletedTripFinancialObligation,
 } from "../packages/application/src/trip-financial-service";
 
-class MemoryRecords implements AtomicRecordRepository {
+class MemoryRecords implements AtomicRecordBatchRepository {
   private rows = new Map<string, RecordEnvelope<unknown>>();
   async get<T>(id: string) { return this.rows.get(id) as RecordEnvelope<T> | undefined; }
   async put<T>(row: RecordEnvelope<T>) { this.rows.set(row.id, row as RecordEnvelope<unknown>); }
@@ -19,6 +20,16 @@ class MemoryRecords implements AtomicRecordRepository {
     const current = this.rows.get(id);
     if ((current?.revision ?? null) !== expectedRevision) return false;
     this.rows.set(id, next as RecordEnvelope<unknown>);
+    return true;
+  }
+  async compareAndSetMany(mutations: readonly AtomicRecordMutation[]) {
+    if (new Set(mutations.map(item => item.id)).size !== mutations.length) throw new Error("atomic_record_batch_invalid");
+    for (const mutation of mutations) {
+      const current = this.rows.get(mutation.id);
+      if ((current?.revision ?? null) !== mutation.expectedRevision ||
+          mutation.next.revision !== (mutation.expectedRevision ?? 0) + 1) return false;
+    }
+    for (const mutation of mutations) this.rows.set(mutation.id, mutation.next);
     return true;
   }
 }
@@ -53,6 +64,9 @@ describe("TripFinancialService cancellation fee closeout", () => {
     expect(first.data).toMatchObject({ status: "submitted", feePaise: 0, operationId: "operation_123" });
     expect(replay.revision).toBe(first.revision);
     expect(await service.pendingCancellationFees()).toHaveLength(0);
+    expect((await records.get(tripFinancialContinuationId("trip_123")))?.data).toMatchObject({
+      kind: "trip_financial_continuation", sourceKind: "cancellation_fee", status: "pending", sourceEventId: "cancel_123",
+    });
   });
 
   it("exposes submitted trip financial sources with immutable vehicle and shift attribution", async () => {
@@ -68,6 +82,12 @@ describe("TripFinancialService cancellation fee closeout", () => {
     expect(rows.map(row => row.data.kind).sort()).toEqual(["cancellation_fee", "completed_ride_financials"]);
     expect(rows.every(row => row.data.tripContext?.vehicleId === "feature:vehicle:MH01AB1234")).toBe(true);
     expect(rows.every(row => row.data.tripContext?.operationalDate === "2026-11-10")).toBe(true);
+    expect((await records.get(tripFinancialContinuationId("trip_source_read")))?.data).toMatchObject({
+      status: "pending", sourceKind: "cancellation_fee", sourceEventId: "cancel_123",
+    });
+    expect((await records.get(tripFinancialContinuationId("trip_source_read_completed")))?.data).toMatchObject({
+      status: "pending", sourceKind: "completed_ride_financials", sourceEventId: "end_ride_123",
+    });
   });
 
   it("persists the active person as author on submitted cancellation fees", async () => {
@@ -91,6 +111,20 @@ describe("TripFinancialService cancellation fee closeout", () => {
     const submitted = await service.submitCancellationFee("trip_original_creator", 2500, "operation_creator");
     expect(submitted.createdBy).toEqual({ personId: "person-original", role: "admin" });
     expect(submitted.updatedBy).toEqual({ personId: "person-driver-1", role: "driver" });
+  });
+
+  it("rolls back the financial submission when the continuation identity is already occupied", async () => {
+    const records = new MemoryRecords();
+    await records.put(obligation("trip_atomic_collision"));
+    const continuationId=tripFinancialContinuationId("trip_atomic_collision");
+    await records.put({id:continuationId,schemaVersion:1,createdAt:"2026-11-10T00:00:00.000Z",
+      updatedAt:"2026-11-10T00:00:00.000Z",source:"web",revision:1,
+      data:{schemaVersion:1,kind:"trip_financial_continuation",continuationId,tripId:"trip_atomic_collision"}});
+    const service = new TripFinancialService(records, "web", () => "2026-11-10T01:00:00.000Z");
+    await expect(service.submitCancellationFee("trip_atomic_collision",500,"operation_atomic_collision"))
+      .rejects.toThrow("cancellation_fee_revision_conflict");
+    const stored=await records.get<CancellationFeeObligation>(cancellationFeeObligationId("trip_atomic_collision"));
+    expect(stored).toMatchObject({revision:1,data:{status:"pending"}});
   });
 
   it("rejects a missing obligation, negative amounts and a conflicting replay", async () => {
@@ -168,6 +202,19 @@ describe("completed-trip financial concurrent submission", () => {
     );
     expect(submitted.createdBy).toEqual({ personId: "person-original", role: "admin" });
     expect(submitted.updatedBy).toEqual({ personId: "person-driver-1", role: "driver" });
+  });
+
+  it("does not submit completed-trip Fare when its continuation identity cannot be reserved", async () => {
+    const records = new MemoryRecords();
+    await records.put(completedObligation("trip_completed_atomic_collision"));
+    const continuationId=tripFinancialContinuationId("trip_completed_atomic_collision");
+    await records.put({id:continuationId,schemaVersion:1,createdAt:"2026-11-10T00:00:00.000Z",
+      updatedAt:"2026-11-10T00:00:00.000Z",source:"web",revision:1,
+      data:{schemaVersion:1,kind:"trip_financial_continuation",continuationId,tripId:"trip_completed_atomic_collision"}});
+    await expect(submitCompletedTripFinancials(records,"web","trip_completed_atomic_collision",values,"fare-collision"))
+      .rejects.toThrow("completed_trip_financials_revision_conflict");
+    const stored=await records.get<CompletedTripFinancialObligation>(cancellationFeeObligationId("trip_completed_atomic_collision"));
+    expect(stored).toMatchObject({revision:1,data:{status:"pending"}});
   });
 
   it("accepts concurrent replay of the same operation and payload", async () => {

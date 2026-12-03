@@ -41,8 +41,8 @@ class DeviceReadinessPlugin : Plugin() {
             items.put(item("location_services", "Location services", "Turn on your phone's location setting.", locationEnabled, true))
             items.put(item("precise_location", "Precise location access", "Allow Sam Travels to use precise location for trip and shift records.", fine, true))
             items.put(item("overlay_access", "Floating controls access", "Allow display over other apps to use optional floating driver controls.", overlayGranted, DeviceReadinessPolicy.isOverlayRequired(overlayEnabled)))
-            if (DeviceReadinessPolicy.needsBackgroundLocation(Build.VERSION.SDK_INT, overlayEnabled)) {
-                items.put(item("background_location", "Background location", "Needed for supported floating-control recovery scenarios. Android may ask you to choose Allow all the time.", granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION), false))
+            if (DeviceReadinessPolicy.needsBackgroundLocation(Build.VERSION.SDK_INT)) {
+                items.put(item("background_location", "Background location", "Needed for durable background Fuel GPS capture and supported floating-control recovery. Android may ask you to choose Allow all the time.", granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION), true))
             }
             if (DeviceReadinessPolicy.needsNotificationPermission(Build.VERSION.SDK_INT, overlayEnabled)) {
                 items.put(item("notifications", "Foreground service notification", "Allow notifications so Android can show the active driver-control service.", granted(Manifest.permission.POST_NOTIFICATIONS), false))
@@ -84,29 +84,17 @@ class DeviceReadinessPlugin : Plugin() {
             }
         }
         try {
-            launch(preferred)
+            val usedFallback = DeviceReadinessPolicy.launchWithFallback(
+                preferred = { launch(preferred) },
+                appDetails = { launch(appDetails) },
+                generalSettings = { launch(Intent(Settings.ACTION_SETTINGS)) },
+            )
             val result = JSObject()
             result.put("opened", true)
-            result.put("usedFallback", false)
+            result.put("usedFallback", usedFallback)
             call.resolve(result)
-        } catch (_: Exception) {
-            try {
-                launch(appDetails)
-                val result = JSObject()
-                result.put("opened", true)
-                result.put("usedFallback", true)
-                call.resolve(result)
-            } catch (_: Exception) {
-                try {
-                    launch(Intent(Settings.ACTION_SETTINGS))
-                    val result = JSObject()
-                    result.put("opened", true)
-                    result.put("usedFallback", true)
-                    call.resolve(result)
-                } catch (error: Exception) {
-                    call.reject("Android could not open the requested settings screen", error)
-                }
-            }
+        } catch (error: Exception) {
+            call.reject("Android could not open the requested settings screen", error)
         }
     }
 

@@ -1,1 +1,6 @@
-import type{PolicyRepository}from"./repositories";export class NetworkAccessDisabledError extends Error{constructor(){super("Internet Access is disabled in Sam Travels.");this.name="NetworkAccessDisabledError"}}export class NetworkGateway{constructor(private readonly policy:PolicyRepository){}isEnabled(){return this.policy.getNetworkEnabled()}setEnabled(value:boolean){return this.policy.setNetworkEnabled(value)}async run<T>(operation:()=>Promise<T>):Promise<T>{if(!(await this.policy.getNetworkEnabled()))throw new NetworkAccessDisabledError();return operation()}}
+/** Central boundary for app-initiated network work. OS/browser connectivity and capability auth remain authoritative. */
+export class NetworkGateway {
+  async run<T>(operation: () => Promise<T>): Promise<T> {
+    return operation();
+  }
+}

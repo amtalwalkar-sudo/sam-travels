@@ -41,10 +41,13 @@ describe("Business expense source contracts", () => {
     })).toThrow("fuel_purchase_invalid");
   });
 
-  it("assigns Fuel purchases to the Asia/Kolkata 04:00 operational date", () => {
-    expect(fuelBusinessDateFromInstant("2026-11-14T22:29:59.000Z")).toBe("2026-11-14");
+  it("assigns Fuel purchases to the Asia/Kolkata calendar date, independently of Work's 04:00 boundary", () => {
+    expect(fuelBusinessDateFromInstant("2026-11-14T18:29:59.000Z")).toBe("2026-11-14");
+    expect(fuelBusinessDateFromInstant("2026-11-14T18:30:00.000Z")).toBe("2026-11-15");
+    // 01:30 IST is still the same calendar date for Fuel, not the prior Work operational date.
+    expect(fuelBusinessDateFromInstant("2026-11-14T20:00:00.000Z")).toBe("2026-11-15");
+    expect(fuelBusinessDateFromInstant("2026-11-14T22:29:59.000Z")).toBe("2026-11-15");
     expect(fuelBusinessDateFromInstant("2026-11-14T22:30:00.000Z")).toBe("2026-11-15");
-    expect(fuelBusinessDateFromInstant("2026-11-14T20:00:00.000Z")).toBe("2026-11-14");
     expect(() => fuelBusinessDateFromInstant("not-an-instant")).toThrow("fuel_timestamp_invalid");
   });
 
@@ -62,7 +65,7 @@ describe("Business expense source contracts", () => {
   it("rejects invalid fuel facts, mismatched India business dates, and malformed expense entries", () => {
     expect(() => assertFuelPurchaseV1({ ...fuel("f1", "2026-11-14T09:00:00.000Z", 10, false, 1000), amountPaise: 0 }))
       .toThrow("fuel_purchase_invalid");
-    expect(() => assertFuelPurchaseV1({ ...fuel("f2", "2026-11-14T20:00:00.000Z", 10, false, 1000), businessDate: "2026-11-15" }))
+    expect(() => assertFuelPurchaseV1({ ...fuel("f2", "2026-11-14T20:00:00.000Z", 10, false, 1000), businessDate: "2026-11-14" }))
       .toThrow("fuel_purchase_invalid");
     expect(() => assertBusinessExpenseEntryV1({ ...expense("e1", "traffic_challan", 100), currencyCode: "USD" }))
       .toThrow("business_expense_entry_invalid");
@@ -125,6 +128,17 @@ describe("Full-to-full fuel intervals", () => {
       cumulativeSpendPaise: 120_000, cumulativeDistanceKm: 40,
     });
     expect(calculateFuelCostRateHistory(purchases.slice(0,2))).toEqual([]);
+  });
+
+  it("starts a completed interval rate after the India calendar completion date", () => {
+    const history = calculateFuelCostRateHistory([
+      fuel("baseline-midnight", "2026-11-13T18:29:59.000Z", 100, false, 10_000),
+      fuel("closing-midnight", "2026-11-14T18:30:00.000Z", 110, false, 10_000),
+    ]);
+    expect(history[0]).toMatchObject({
+      completionBusinessDate: "2026-11-15", effectiveFrom: "2026-11-16",
+      cumulativeDistanceKm: 10, sourcePurchaseIds: ["closing-midnight"],
+    });
   });
 
   it("withholds mileage when the odometer does not increase", () => {

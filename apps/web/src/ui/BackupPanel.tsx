@@ -61,9 +61,10 @@ export function BackupPanel() {
     };
   }, []);
 
-  async function refreshCheckpoints() {
+  async function refreshCheckpoints(announce = false) {
     try {
       setCheckpoints(await listRecoveryCheckpoints());
+      if (announce) setMessage("Recovery checkpoints refreshed.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not read recovery checkpoints");
     }
@@ -123,14 +124,14 @@ export function BackupPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [callback]);
 
-  async function refreshHistory(current = session) {
+  async function refreshHistory(current = session, announce = true) {
     if (!current) return;
     setBusy(true);
     try {
       const entries = await current.client.listBackups();
       setBackups(entries);
       setSelectedPath(entries[0]?.path ?? "");
-      setMessage(entries.length ? "Backup history refreshed." : "Dropbox is connected; no backup files exist yet.");
+      if (announce) setMessage(entries.length ? "Backup history refreshed." : "Dropbox is connected; no backup files exist yet.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not load Dropbox backup history");
     } finally {
@@ -151,7 +152,7 @@ export function BackupPanel() {
         dropbox: session.client,
       });
       setMessage("Encrypted backup uploaded. This device securely retains its recovery key.");
-      await refreshHistory(session);
+      await refreshHistory(session, false);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Backup upload failed");
     } finally {
@@ -170,6 +171,15 @@ export function BackupPanel() {
     }
   }
 
+  async function copyRecoveryKey() {
+    try {
+      await navigator.clipboard.writeText(portableRecoveryKey);
+      setMessage("Recovery key copied.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not copy recovery key");
+    }
+  }
+
   async function applyRetention() {
     if (!session) return;
     const limit = Number(retentionLimit);
@@ -181,7 +191,7 @@ export function BackupPanel() {
     try {
       const deleted = await session.client.applyRetention(limit, selectedPath ? [selectedPath] : []);
       setMessage("Retention applied. " + deleted.length + " older backup(s) removed; the selected backup was protected.");
-      await refreshHistory(session);
+      await refreshHistory(session, false);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not apply backup retention");
     } finally {
@@ -265,7 +275,7 @@ export function BackupPanel() {
       setBackups([]);
       setMessage(result.revoked
         ? "Dropbox disconnected and the remote token revoked."
-        : "Local Dropbox credentials cleared. Remote revocation was unavailable while offline or disabled.");
+        : "Local Dropbox credentials cleared. Remote revocation was unavailable while offline.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not disconnect Dropbox");
     } finally {
@@ -280,7 +290,7 @@ export function BackupPanel() {
         <span className={session ? "pill good" : "pill"}>{session ? "CONNECTED" : "NOT CONNECTED"}</span>
       </div>
       <p className="backup-intro">Connect Dropbox once. Sam Travels handles secure sign-in and encrypted backups. Restore creates a local recovery checkpoint before replacing data.</p>
-      <p className="backup-empty">Android uses best-effort daily background backup when Internet Access is enabled, Dropbox is connected, and a recovery key has been saved by the first successful backup. Android may defer work because of battery, connectivity, or device policy. In the PWA, create backups while the app is open; browser background scheduling is not reliable.</p>
+      <p className="backup-empty">Android uses best-effort daily background backup when Dropbox is connected and a recovery key has been saved by the first successful backup. Android may defer work because of battery, connectivity, or device policy. In the PWA, create backups while the app is open; browser background scheduling is not reliable.</p>
 
 
       {callback ? (
@@ -301,7 +311,7 @@ export function BackupPanel() {
           <p className="backup-empty">Your backup is encrypted before upload. This device keeps its recovery key in secure local storage. To restore on another device, enter the recovery key from the original device.</p>
           <button className="backup-primary" disabled={busy} onClick={createBackup}>Back up now</button>
           <button className="backup-secondary" disabled={busy} onClick={revealRecoveryKey}>Show recovery key for another device</button>
-          {portableRecoveryKey && <div className="backup-recovery-key"><strong>Keep this key somewhere safe. Anyone with it can decrypt your backups.</strong><textarea readOnly value={portableRecoveryKey} rows={2} /><button className="backup-secondary" onClick={() => void navigator.clipboard.writeText(portableRecoveryKey)}>Copy recovery key</button></div>}
+          {portableRecoveryKey && <div className="backup-recovery-key"><strong>Keep this key somewhere safe. Anyone with it can decrypt your backups.</strong><textarea readOnly value={portableRecoveryKey} rows={2} /><button className="backup-secondary" onClick={() => void copyRecoveryKey()}>Copy recovery key</button></div>}
 
           <div className="backup-divider" />
           <div className="backup-subheading"><h3>Dropbox backup history</h3><span>{backups.length} files</span></div>
@@ -323,7 +333,7 @@ export function BackupPanel() {
       )}
 
       <div className="backup-divider" />
-      <div className="backup-subheading"><h3>Local recovery checkpoints</h3><button className="backup-secondary" disabled={busy} onClick={refreshCheckpoints}>Refresh</button></div>
+      <div className="backup-subheading"><h3>Local recovery checkpoints</h3><button className="backup-secondary" disabled={busy} onClick={() => void refreshCheckpoints(true)}>Refresh</button></div>
       {checkpoints.length === 0 ? <p className="backup-empty">No pending recovery checkpoints.</p> : checkpoints.map(checkpoint => (
         <div className="backup-checkpoint" key={checkpoint.id}>
           <div><strong>{checkpoint.status.replaceAll("_", " ")}</strong><small>{new Date(checkpoint.createdAt).toLocaleString()}</small></div>

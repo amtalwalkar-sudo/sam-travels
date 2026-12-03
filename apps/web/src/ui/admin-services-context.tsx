@@ -10,7 +10,7 @@ type VehicleServices = Pick<AdminPresentationServices, "formRuntime" | "vehicles
 type DriverServices = Pick<AdminPresentationServices, "formRuntime" | "driverRecords" | "driverAssignments" | "workDriverSelection" | "vehicles" | "recordSource">;
 type ComplianceServices = Pick<AdminPresentationServices, "formRuntime" | "compliance" | "complianceAnalysis" | "vehicles">;
 type MaintenanceServices = Pick<AdminPresentationServices, "formRuntime" | "maintenance" | "vehicles" | "recordSource" | "operatingConfiguration">;
-type FuelEntryServices = Pick<AdminPresentationServices, "formRuntime" | "vehicles" | "businessExpenses" | "operatingConfiguration">;
+type FuelEntryServices = Pick<AdminPresentationServices, "formRuntime" | "vehicles" | "businessExpenses" | "operatingConfiguration" | "retryFuelLocationCapture" | "getFuelLocationCaptureStatus">;
 type FinanceServices = Pick<AdminPresentationServices, "formRuntime" | "financeLoans" | "financeLoanPayments" | "financeLoanPrepayments" | "financeLoanSettlements" | "recordSource" | "vehicles" | "operatingConfiguration">;
 type PerformanceServices = Pick<AdminPresentationServices, "formRuntime" | "performanceSettings" | "performanceCalculation" | "operatingConfiguration">;
 type WorkspaceServices = Pick<AdminPresentationServices, "vehicles" | "financeLoans" | "financeLoanPrepayments" | "operatingConfiguration">;
@@ -57,7 +57,10 @@ export function AdminServicesProvider({ services, identityAdapter, maintenanceCo
     workspace: { vehicles: services.vehicles, financeLoans: services.financeLoans,
       financeLoanPrepayments: services.financeLoanPrepayments, operatingConfiguration: services.operatingConfiguration },
     forms: { formRuntime: services.formRuntime, operatingConfiguration: services.operatingConfiguration, vehicles: services.vehicles },
-    fuelEntry: { formRuntime: services.formRuntime, vehicles: services.vehicles, businessExpenses: services.businessExpenses, operatingConfiguration: services.operatingConfiguration },
+    fuelEntry: { formRuntime: services.formRuntime, vehicles: services.vehicles, businessExpenses: services.businessExpenses,
+      operatingConfiguration: services.operatingConfiguration,
+      retryFuelLocationCapture: services.retryFuelLocationCapture,
+      getFuelLocationCaptureStatus: services.getFuelLocationCaptureStatus },
     performance: { formRuntime: services.formRuntime, performanceSettings: services.performanceSettings,
       performanceCalculation: services.performanceCalculation, operatingConfiguration: services.operatingConfiguration },
   }), [services]);

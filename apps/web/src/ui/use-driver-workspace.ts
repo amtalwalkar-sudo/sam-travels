@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { NetworkGateway } from "../../../../packages/core/src";
-import type { AtomicRecordRepository, PolicyRepository, RecordRepository } from "../../../../packages/core/src";
+import type { AtomicRecordRepository, RecordRepository } from "../../../../packages/core/src";
 import type { RuntimeRegistry } from "../../../../packages/core/src";
 import type { WorkDriverSelectionService } from "../../../../packages/application/src";
 import type { DriverStateProjection, DriverTransitionCommand } from "../../../../packages/features/work-shift";
@@ -15,18 +15,17 @@ import { buildTripHistoryWithBackfills, type TripHistoryRecord } from "../../../
 import { assertHistoricalTripBackfillV1, type HistoricalTripBackfillV1 } from "../../../../packages/domain/src/historical-trip-backfill";
 import { HISTORICAL_TRIP_BACKFILL_PREFIX } from "../../../../packages/application/src/historical-trip-backfill-service";
 import { recordBrowserDiagnostic } from "../diagnostics";
-import { isNativeTimelineEnrichmentPlatform, listenForNativeTimelineEnrichment, scheduleNativeTimelineEnrichment } from "../timeline-enrichment-native";
+import { isNativeTimelineEnrichmentPlatform, scheduleNativeTimelineEnrichment } from "../timeline-enrichment-native";
 
 
-export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository: RecordRepository & PolicyRepository & AtomicRecordRepository) {
+export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository: RecordRepository & AtomicRecordRepository) {
   const workRuntime = useWorkApplicationRuntime();
   if (!workRuntime.usesRegistry(runtime)) throw new Error("work_application_runtime_registry_mismatch");
   const tripFinancialForms = useTripFinancialFormRuntime();
   const [now, setNow] = useState(Date.now());
-  const [repo, setRepo] = useState<(RecordRepository & PolicyRepository) | null>(null);
-  const [enabled, setEnabled] = useState(false);
-  const [error, setError] = useState("");
+  const repo = platformRepository;
   const [ready, setReady] = useState(false);
+  const [error] = useState("");
   const [driver, setDriver] = useState<DriverStateProjection | null>(null);
   const [workflow, setWorkflow] = useState<DriverWorkflowService | null>(null);
   const [pending, setPending] = useState<{ command: DriverTransitionCommand; status: string; reason?: string }[]>([]);
@@ -40,27 +39,13 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
     return () => window.clearInterval(timer);
   }, []);
 
-  const gateway = useMemo(() => repo ? new NetworkGateway(repo) : null, [repo]);
+  const gateway = useMemo(() => new NetworkGateway(), []);
+  const enrichmentQueue = useMemo(
+    () => new TimelineEnrichmentQueue(repo, gateway, new GeoapifyProxyReverseGeocoder()),
+    [repo, gateway],
+  );
 
-
-  useEffect(() => {
-    let live = true;
-    setRepo(platformRepository);
-    platformRepository.getNetworkEnabled()
-      .then(value => {
-        if (!live) return;
-        setEnabled(value);
-        setReady(true);
-      })
-      .catch((cause) => {
-        if (live) {
-          void recordBrowserDiagnostic({ subsystem: "storage", operation: "repository_startup", failureCategory: "storage", recoveryResult: "startup_blocked" });
-          setError(cause instanceof Error ? cause.message : "Local storage unavailable");
-          setReady(true);
-        }
-      });
-    return () => { live = false; };
-  }, [platformRepository]);
+  useEffect(() => { setReady(true); }, []);
 
   useEffect(() => {
     let live = true;
@@ -82,6 +67,11 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
             service.events(), platformRepository.list<HistoricalTripBackfillV1>(),
           ]);
           if (!live) return;
+          const enqueued = await enrichmentQueue.enqueue(events);
+          if (enqueued > 0) {
+            window.dispatchEvent(new Event("timeline-enrichment-queue-updated"));
+            window.dispatchEvent(new Event("timeline-enrichment-updated"));
+          }
           const backfills = records.filter(record =>
             record.id.startsWith(HISTORICAL_TRIP_BACKFILL_PREFIX) && !record.deletedAt,
           ).map(record => {
@@ -195,22 +185,6 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
     }
   }
 
-  async function toggleNetwork() {
-    if (!gateway) return;
-    try {
-      const next = !enabled;
-      await gateway.setEnabled(next);
-      setEnabled(next);
-      setError("");
-      if (next && enrichmentQueue) {
-        if (isNativeTimelineEnrichmentPlatform()) void scheduleNativeTimelineEnrichment().catch(() => undefined);
-        else if (navigator.onLine) window.dispatchEvent(new Event("timeline-enrichment-queue-updated"));
-      }
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to save setting");
-    }
-  }
-
   async function dispatch(eventType: DriverTransitionCommand["eventType"], odometerKm?: number) {
     if (!workflow || !driver || driverBusy) return;
     setDriverBusy(true);
@@ -274,68 +248,22 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
   const shiftOn = driver?.state !== undefined && driver.state !== "idle" && driver.state !== "needs_attention";
   const tripOn = driver?.state === "going_to_pickup" || driver?.state === "trip_active" || driver?.state === "approach_active";
   const boundaryAt = driver?.shiftStartedAt ? nextOperationalBoundaryAt(driver.shiftStartedAt) : undefined;
-  const pendingBoundary = !!driver?.shiftContext && driver.state === "shift_active" && isOperationalBoundaryPending(driver.shiftStartedAt, now);
   const cancellationFees = useCancellationFeeWorkspace(tripFinancialForms, workspaceRefreshKey, setDriverMessage);
   const completedTripFinancials = useCompletedTripFinancialsWorkspace(tripFinancialForms, workspaceRefreshKey, setDriverMessage);
+  // Do not surface a deferred 04:00 odometer prompt until required post-trip
+  // financial work has been durably submitted and both obligation reads are current.
+  const pendingBoundary = !!driver?.shiftContext && driver.state === "shift_active" &&
+    isOperationalBoundaryPending(driver.shiftStartedAt, now) &&
+    cancellationFees.obligationsReady && completedTripFinancials.obligationsReady &&
+    cancellationFees.pendingCancellationFees.length === 0 &&
+    completedTripFinancials.pendingCompletedTripFinancials.length === 0 &&
+    !cancellationFees.cancellationFeeBusy && !completedTripFinancials.completedTripFinancialBusy;
   // A pending Fare does not block other actions: that product rule remains explicitly unresolved.
   const pendingBlocksWorkflow = pendingBoundary || pending.some((item) => item.reason !== "gps_recovery_window_expired") ||
     cancellationFees.pendingCancellationFees.length > 0 || cancellationFees.cancellationFeeBusy;
 
-  const enrichmentQueue = useMemo(
-    () => repo && gateway ? new TimelineEnrichmentQueue(repo, gateway, new GeoapifyProxyReverseGeocoder()) : undefined,
-    [repo, gateway],
-  );
 
-  // PWA work resumes on connectivity/lifecycle events. Android delegates
-  // durable execution to WorkManager; neither platform polls the network.
-  useEffect(() => {
-    if (!enrichmentQueue) return;
-    const notifyTimeline = () => window.dispatchEvent(new Event("timeline-enrichment-updated"));
-    const nativeListener = listenForNativeTimelineEnrichment(notifyTimeline);
-    let retryTimer: number | undefined;
-    let draining = false;
-    const drainAndSchedule = async () => {
-      if (retryTimer !== undefined) {
-        window.clearTimeout(retryTimer);
-        retryTimer = undefined;
-      }
-      if (draining || document.visibilityState === "hidden" || !navigator.onLine || !enabled) return;
-      if (isNativeTimelineEnrichmentPlatform()) {
-        await scheduleNativeTimelineEnrichment().catch(() => undefined);
-        return;
-      }
-      draining = true;
-      try {
-        await enrichmentQueue.drainDueRetries(5);
-        notifyTimeline();
-        const nextWakeAt = await enrichmentQueue.nextWakeAt();
-        if (nextWakeAt !== undefined && document.visibilityState === "visible" && navigator.onLine && enabled) {
-          retryTimer = window.setTimeout(() => { void drainAndSchedule(); },
-            Math.max(1_000, nextWakeAt - Date.now()));
-        }
-      } catch {
-        // The durable queue remains intact; a later online/resume event retries it.
-      } finally {
-        draining = false;
-      }
-    };
-    const resume = () => { void drainAndSchedule(); };
-    window.addEventListener("online", resume);
-    window.addEventListener("focus", resume);
-    window.addEventListener("timeline-enrichment-queue-updated", resume);
-    document.addEventListener("visibilitychange", resume);
-    resume();
-    return () => {
-      if (retryTimer !== undefined) window.clearTimeout(retryTimer);
-      window.removeEventListener("online", resume);
-      window.removeEventListener("focus", resume);
-      window.removeEventListener("timeline-enrichment-queue-updated", resume);
-      document.removeEventListener("visibilitychange", resume);
-      void nativeListener.then(handle => handle?.remove());
-    };
-  }, [enrichmentQueue, enabled, repo]);
-
-  const loadTimeline = useCallback(async (fromDate: string, toDate: string, allowLocationLookup: boolean, signal?: AbortSignal) => {
+  const loadTimeline = useCallback(async (fromDate: string, toDate: string, _signal?: AbortSignal) => {
     if (!workflow) throw new Error("Work history is still loading");
     const readModel = await new TimelineProjectionService({ listEvents: () => workflow.events() })
       .read(new Date().toISOString());
@@ -345,12 +273,9 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
     const visibleEvents = readModel.events.filter(event => visibleEventIds.has(event.eventId));
     const locations = (async () => {
       if (!enrichmentQueue) return {};
-      if (allowLocationLookup) {
-        await enrichmentQueue.enqueue(visibleEvents);
-        if (isNativeTimelineEnrichmentPlatform()) await scheduleNativeTimelineEnrichment().catch(() => undefined);
-        else if (navigator.onLine) await enrichmentQueue.drain(5, signal);
-      }
-      window.dispatchEvent(new Event("timeline-enrichment-queue-updated"));
+      const enqueued = await enrichmentQueue.enqueue(visibleEvents);
+      if (isNativeTimelineEnrichmentPlatform() && enqueued > 0) await scheduleNativeTimelineEnrichment(true).catch(() => undefined);
+      else if (enqueued > 0) window.dispatchEvent(new Event("timeline-enrichment-queue-updated"));
       return enrichmentQueue.locations(visibleEvents.map(event => event.eventId));
     })();
     return { model: readModel, locations };
@@ -358,11 +283,11 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
 
 
   return {
-    repo, enabled, error, ready, driver, tripHistory, pending, pendingBlocksWorkflow, pendingBoundary, boundaryAt, driverBusy, driverMessage,
+    repo, error, ready, driver, tripHistory, pending, pendingBlocksWorkflow, pendingBoundary, boundaryAt, driverBusy, driverMessage,
     ...cancellationFees,
     ...completedTripFinancials,
     shiftOn, tripOn, localClock, elapsed,
-    actions: { retry, toggleNetwork, dispatch,
+    actions: { retry, dispatch,
       updateCancellationFeeDraft: cancellationFees.updateCancellationFeeDraft,
       submitCancellationFee: cancellationFees.submitCancellationFee,
       updateCompletedTripFinancialDraft: completedTripFinancials.updateCompletedTripFinancialDraft,

@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-import { NetworkAccessDisabledError } from "../packages/core/src/network";
 import { GeoapifyProxyReverseGeocoder, TimelineReverseGeocodingService } from "../packages/features/timeline";
 import type { DriverEvent } from "../packages/domain/src/driver-workflow";
 
@@ -43,13 +42,13 @@ describe("Timeline reverse geocoding", () => {
     expect(result.two.label).toBe("Mumbai, Maharashtra");
   });
 
-  it("degrades gracefully when internet policy is disabled", async () => {
+  it("degrades gracefully when the device is offline", async () => {
     const reverse = vi.fn(async () => "Mumbai");
     const service = new TimelineReverseGeocodingService({
-      run: async () => { throw new NetworkAccessDisabledError(); },
+      run: async () => { throw new TypeError("Failed to fetch"); },
     }, { provider: "geoapify", reverse });
     const result = await service.enrich([event("one")]);
-    expect(result.one.status).toBe("network_disabled");
+    expect(result.one.status).toBe("unavailable");
     expect(reverse).not.toHaveBeenCalled();
   });
 

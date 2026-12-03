@@ -58,31 +58,31 @@ function setup() {
 }
 
 describe("BusinessExpensesService", () => {
+
   it("stores immutable fuel purchases and derives daily totals from the actual purchase date", async () => {
     const { service } = setup();
     const purchase = await service.createFuelPurchase({
       uuid: "123e4567-e89b-42d3-a456-426614174000", source: "web",
       data: {
-        businessDate: "2026-11-14", occurredAt: "2026-11-14T20:00:00.000Z",
+        businessDate: "2026-11-15", occurredAt: "2026-11-14T20:00:00.000Z",
         vehicleId, odometerKm: 45000, pricePaisePerKg: 9000, amountPaise: 18000,
         partialRefill: true,
       },
     });
     expect(purchase.id).toBe("feature:business-expenses:fuel:123e4567-e89b-42d3-a456-426614174000");
-    expect(purchase.businessDate).toBe("2026-11-14");
+    expect(purchase.businessDate).toBe("2026-11-15");
     expect((await service.listDailyExpenseOutputs())[0]).toMatchObject({
-      businessDate: "2026-11-14", fuelPaise: 18000, normalOperatingExpensePaise: 18000,
+      businessDate: "2026-11-15", fuelPaise: 18000, normalOperatingExpensePaise: 18000,
     });
     await expect(service.createFuelPurchase({
       uuid: "123e4567-e89b-42d3-a456-426614174000", source: "web",
       data: {
-        businessDate: "2026-11-14", occurredAt: "2026-11-14T20:00:00.000Z",
+        businessDate: "2026-11-15", occurredAt: "2026-11-14T20:00:00.000Z",
         vehicleId, odometerKm: 45000, pricePaisePerKg: 9000, amountPaise: 18000,
         partialRefill: true,
       },
     })).rejects.toThrow("feature_record_already_exists");
   });
-
 
   it("replays a committed Fuel purchase with its original timestamp and rejects changed payload reuse", async () => {
     const { service, repository } = setup();
@@ -107,7 +107,6 @@ describe("BusinessExpensesService", () => {
       ...input, data: { ...input.data, amountPaise: 90000 },
     })).rejects.toThrow("feature_record_operation_payload_conflict");
   });
-
 
   it("replays a committed Admin expense with its original receipt and rejects changed payload reuse", async () => {
     const { service, repository } = setup();
@@ -164,7 +163,7 @@ describe("BusinessExpensesService", () => {
     await service.createFuelPurchase({
       uuid: "123e4567-e89b-42d3-a456-426614174030", source: "web",
       data: {
-        businessDate: "2026-11-14", occurredAt: "2026-11-14T20:00:00.000Z",
+        businessDate: "2026-11-15", occurredAt: "2026-11-14T20:00:00.000Z",
         vehicleId, odometerKm: 45000, pricePaisePerKg: 9000, amountPaise: 18000,
         partialRefill: true,
       },
@@ -176,7 +175,6 @@ describe("BusinessExpensesService", () => {
       { sourceId: "historical-correction:fuel-amount-fix", revision: 1 },
     ]);
   });
-
 
   it("recalculates paid expense outputs on the corrected effective business date", async () => {
     const repository = new MemoryRepository();
@@ -390,9 +388,10 @@ describe("BusinessExpensesService", () => {
     })).rejects.toThrow("business_expense_vehicle_not_found");
     await expect(service.createFuelPurchase({
       uuid: "123e4567-e89b-42d3-a456-426614174021", source: "web",
-      data: { businessDate: "2026-11-15", occurredAt: "2026-11-14T20:00:00.000Z",
+      data: { businessDate: "2026-11-14", occurredAt: "2026-11-14T20:00:00.000Z",
         vehicleId, odometerKm: 10, pricePaisePerKg: 9000,
         amountPaise: 1000, partialRefill: false },
     })).rejects.toThrow("fuel_purchase_invalid");
+    await expect(service.createFuelPurchase({ uuid: "123e4567-e89b-42d3-a456-426614174022", source: "web", data: { businessDate: "2026-11-15", occurredAt: "2026-11-14T20:00:00.000Z", vehicleId, odometerKm: 11, pricePaisePerKg: 9000, amountPaise: 1000, partialRefill: false } })).resolves.toMatchObject({ data: { businessDate: "2026-11-15" } });
   });
 });

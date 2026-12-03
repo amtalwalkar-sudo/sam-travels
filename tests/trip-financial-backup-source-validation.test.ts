@@ -84,6 +84,43 @@ describe("trip financial backup source reconciliation", () => {
     expect(snapshot.data.driverEvents).toHaveLength(5);
   });
 
+  it("backs up the submitted financial continuation and validates its trip_create acknowledgement", async () => {
+    await seed("end-a");
+    const obligationId="work:trip-financial-obligation:trip-a";
+    const source=await browserDatabase.records.get(obligationId);
+    if(!source)throw new Error("trip_financial_obligation_missing");
+    const submittedAt=at(13);
+    await browserDatabase.records.put({...source,revision:2,updatedAt:submittedAt,data:{
+      ...(source.data as Record<string,unknown>),status:"submitted",farePaise:10000,operationId:"fare-op",submittedAt,
+    }});
+    const continuationId="work:trip-financial-continuation:trip-a";
+    const continuation={
+      schemaVersion:1,kind:"trip_financial_continuation",continuationId,tripId:"trip-a",
+      sourceKind:"completed_ride_financials",sourceObligationId:obligationId,sourceEventId:"end-a",
+      status:"pending",createdAt:submittedAt,updatedAt:submittedAt,
+    };
+    await browserDatabase.records.put({id:continuationId,schemaVersion:1,createdAt:submittedAt,updatedAt:submittedAt,
+      source:"web",revision:1,data:continuation});
+    expect((await exportBrowserSnapshot("0.1.0")).data.records).toHaveLength(2);
+
+    const nextTrip=event("next-trip",4,"trip_create");
+    await browserDatabase.driverEvents.put(nextTrip);
+    await browserDatabase.records.put({id:continuationId,schemaVersion:1,createdAt:submittedAt,
+      updatedAt:at(14),source:"web",revision:2,data:{
+        ...continuation,status:"completed",attemptEventId:"next-trip",attemptTransitionAt:at(14),
+        completedEventId:"next-trip",completedAt:at(14),updatedAt:at(14),
+      }});
+    expect((await exportBrowserSnapshot("0.1.0")).data.driverEvents).toHaveLength(4);
+
+    const invalid=await browserDatabase.records.get(continuationId);
+    if(!invalid)throw new Error("trip_financial_continuation_missing");
+    await browserDatabase.records.put({...invalid,revision:3,updatedAt:at(15),data:{
+      ...(invalid.data as Record<string,unknown>),attemptEventId:"missing-trip",completedEventId:"missing-trip",updatedAt:at(15),completedAt:at(15),
+    }});
+    await expect(exportBrowserSnapshot("0.1.0"))
+      .rejects.toThrow("backup_trip_financial_continuation_completion_invalid:"+continuationId);
+  });
+
   it("rejects a financial obligation linked to the wrong lifecycle event", async () => {
     await seed("start-a");
     await expect(exportBrowserSnapshot("0.1.0"))

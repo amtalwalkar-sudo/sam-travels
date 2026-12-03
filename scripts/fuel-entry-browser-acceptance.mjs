@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { chromium } from "playwright";
+import { assertVisibleControlsAccessible } from "./assert-visible-controls.mjs";
 import { assertBrowserFuelPerformanceAndBackupJourney, assertBrowserWorkDistanceThroughUi } from "./stage3-browser-golden-journey.mjs";
-import { correctFuelPurchaseThroughUi, installFuelGeolocationStub, readBrowserRecords, waitForServer } from "./fuel-entry-browser-helpers.mjs";
+import {
+  assertFuelLocationEvidenceForPurchases, assertFuelGpsFailureRetry, correctFuelPurchaseThroughUi,
+  installFuelGeolocationStub, readBrowserRecords, waitForServer,
+} from "./fuel-entry-browser-helpers.mjs";
 const baseUrl = "http://127.0.0.1:4175";
 const server = spawn("npm", ["run", "dev", "--", "--host", "127.0.0.1", "--port", "4175"], {
   stdio: "ignore",
@@ -16,6 +20,10 @@ try {
   await page.clock.install({ time: new Date(Date.now() - 86_400_000) });
   page.on("pageerror", error => console.error("BROWSER PAGE ERROR", error.stack ?? error.message));
   await installFuelGeolocationStub(page);
+  await page.route("**/reverse-geocode", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({ label: "Andheri, Mumbai" }),
+  }));
   await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
   await page.getByText("Local workspace ready", { exact: true }).waitFor({ timeout: 30000 });
   await page.getByRole("button", { name: "Admin", exact: true }).click();
@@ -103,7 +111,13 @@ try {
   await toggle.click();
   const panel = page.locator(".fuel-entry-panel");
   await panel.getByRole("heading", { name: "Fuel Entry", exact: true }).waitFor({ state: "visible" });
+  await assertVisibleControlsAccessible(page, "Fuel Entry form");
   await panel.getByText(/^Draft · /).waitFor({ state: "visible", timeout: 15000 });
+  assert.equal(await page.evaluate(() => Number(localStorage.getItem("__fuel_geo_calls") || "0")), fuelGeoCallsBefore,
+    "opening Fuel Entry must not request GPS or trigger a location permission prompt");
+  assert.equal((await readBrowserRecords(page)).filter(row =>
+    row.id.startsWith("timeline-enrichment:fuel:")
+  ).length, 0, "opening Fuel Entry must not create Fuel GPS evidence");
   assert.equal(await panel.getByLabel("Partial refill").isChecked(), false, "full tank is the default");
   await panel.getByLabel("Odometer (km)").fill("12345");
   await panel.getByLabel("Price per kg (₹)").fill("82.50");
@@ -137,7 +151,7 @@ try {
       row.data?.values?.amountRupees === 825);
   }, { vehicleId }, { timeout: 10000 });
   const fuelGeoCallsBeforeFirstSubmit = await page.evaluate(() => Number(localStorage.getItem("__fuel_geo_calls") || "0"));
-  let firstSubmitEvent = false;
+  await page.evaluate(() => { window.__fuel_geo_mode = "permission_denied"; });
   await panel.locator("form").evaluate(form => form.addEventListener("submit", () => {
     window.__fuelFirstSubmitObserved = true;
   }, { once: true }));
@@ -145,12 +159,21 @@ try {
   await page.waitForFunction(() => {
     const panel = document.querySelector(".fuel-entry-panel");
     const status = panel?.querySelector('[role="status"]');
-    return Boolean(status?.textContent?.trim()) || window.__fuelFirstSubmitObserved === true;
+    const submit = panel?.querySelector('button[type="submit"]');
+    return Boolean(status?.textContent?.trim()) || (submit instanceof HTMLButtonElement && !submit.disabled);
   }, undefined, { timeout: 30000 });
-  firstSubmitEvent = await page.evaluate(() => window.__fuelFirstSubmitObserved === true);
+  const firstSubmitEvent = await page.evaluate(() => window.__fuelFirstSubmitObserved === true);
   assert.equal(firstSubmitEvent, true, "Fuel submit button must dispatch the form submit event");
-  const firstSubmitStatus = (await panel.getByText("Fuel purchase saved.", { exact: true }).textContent())?.trim() ?? "";
-  assert.equal(firstSubmitStatus, "Fuel purchase saved.", "production Fuel submit failed: " + firstSubmitStatus);
+  const submitDiagnostics = await page.evaluate(() => ({
+    statuses: [...(document.querySelector(".fuel-entry-panel")?.querySelectorAll('[role="status"]') ?? [])]
+      .map(element => element.textContent?.trim()).filter(Boolean),
+    submitLabel: document.querySelector(".fuel-entry-panel button[type=submit]")?.textContent?.trim(),
+    submitDisabled: document.querySelector(".fuel-entry-panel button[type=submit]")?.disabled,
+  }));
+  const firstSubmitStatuses = submitDiagnostics.statuses;
+  const firstSubmitStatus = firstSubmitStatuses.join(" | ");
+  assert(firstSubmitStatuses.includes("Fuel purchase saved."),
+    "production Fuel submit did not report success; diagnostics: " + JSON.stringify(submitDiagnostics));
   assert.equal(await page.evaluate(() => Number(localStorage.getItem("__fuel_geo_calls") || "0")), fuelGeoCallsBeforeFirstSubmit + 1,
     "Fuel submission must request one GPS snapshot without blocking the save");
   let committedRows = await readBrowserRecords(page);
@@ -162,6 +185,13 @@ try {
   assert.equal(purchases[0].data.partialRefill, false);
   assert.equal(purchases[0].createdBy?.role, "driver", "Fuel purchase must retain the active Driver actor");
   assert.equal(typeof purchases[0].createdBy?.personId, "string", "Fuel purchase must retain the linked Driver person identity");
+  await assertFuelGpsFailureRetry(page, panel, purchases[0].id, vehicleId);
+  committedRows = await readBrowserRecords(page);
+  purchases = committedRows.filter(row =>
+    row.id.startsWith("feature:business-expenses:fuel:") && row.data?.vehicleId === vehicleId
+  );
+  assert.equal(purchases.length, 1, "retrying GPS evidence must not create another Fuel purchase");
+
   await context.setOffline(false);
   await page.clock.fastForward("00:01");
    await panel.getByLabel("Odometer (km)").fill("12346");
@@ -216,7 +246,7 @@ try {
   assert.equal(typeof reloadedPurchase.data.occurredAt, "string");
   assert.equal(typeof reloadedPurchase.data.businessDate, "string");
   assert.equal(Object.hasOwn(reloadedPurchase.data, "locationEvidence"), false,
-    "new Fuel purchases do not capture or persist GPS evidence");
+    "Fuel GPS evidence is stored separately from the immutable purchase source record");
   await page.waitForTimeout(500);
   await page.getByRole("button", { name: "Admin", exact: true }).click();
   await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
@@ -307,8 +337,7 @@ try {
     "closing full-tank checkpoint failed: " + closingCheckpointStatus + " " + JSON.stringify(closingFormDiagnostic));
   assert.equal(await page.evaluate(() => Number(localStorage.getItem("__fuel_geo_calls") || "0")), fuelGeoCallsBeforeClosingCheckpoint + 1,
     "closing full-tank purchase must capture its own GPS snapshot");
-  // A completed full-tank interval becomes effective on the following
-  // operational date; advance the browser clock before confirming Work km.
+  // Advance the browser clock before confirming Work km.
   await page.clock.fastForward(100800000);
   const workDistance = await assertBrowserWorkDistanceThroughUi(page);
   assert.equal(workDistance.businessKilometres, 42,
@@ -320,6 +349,7 @@ try {
     row.id.startsWith("feature:business-expenses:fuel:") && row.data?.vehicleId === vehicleId
   ).sort((a, b) => a.data.odometerKm - b.data.odometerKm);
   assert.equal(purchases.length, 3, "opening full, partial, and closing full purchases must commit before correction");
+  await assertFuelLocationEvidenceForPurchases(page, purchases);
   assert.equal(purchases[1].data.odometerKm, 12346);
   assert.equal(purchases[1].data.partialRefill, true);
   const correctedRows = await correctFuelPurchaseThroughUi(page, purchases[1].id);
@@ -345,7 +375,7 @@ try {
     assert.equal(Object.hasOwn(purchase.data, "locationEvidence"), false);
   }
   await context.setOffline(false);
-  console.log("Fuel Entry acceptance passed: real Admin-created Vehicle, partial draft visibly resumed after reload, three purchases including a completed full-tank interval, offline submission committed once, derived quantity preview verified, Fuel submission requested no GPS, and next-day Work distance was confirmed through GPS-backed shift events.");
+  console.log("Fuel Entry acceptance passed: real Admin-created Vehicle, partial draft visibly resumed after reload, three purchases including a completed full-tank interval, offline submission committed once, derived quantity preview verified, Fuel GPS coordinates and fix timestamp persisted in a separate durable evidence record, and next-day Work distance was confirmed through GPS-backed shift events.");
   await assertBrowserFuelPerformanceAndBackupJourney(page, purchases);
 } finally {
   await browser?.close();

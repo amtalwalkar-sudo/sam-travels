@@ -64,7 +64,7 @@ describe("Fuel correction command retry", () => {
     await repository.put({ id: fuelId, schemaVersion: 1, createdAt: "2026-11-14T20:00:00.000Z",
       updatedAt: "2026-11-14T20:00:00.000Z", source: "web", revision: 1,
       data: { schemaVersion: 1, kind: "fuel_purchase", id: fuelId, revision: 1,
-        businessDate: "2026-11-14", occurredAt: "2026-11-14T20:00:00.000Z",
+        businessDate: "2026-11-15", occurredAt: "2026-11-14T20:00:00.000Z",
         vehicleId, odometerKm: 45000, pricePaisePerKg: 9000, amountPaise: 25000, partialRefill: true } });
     const entryId = "feature:business-expenses:entry:123e4567-e89b-42d3-a456-426614174032";
     await repository.put({ id: entryId, schemaVersion: 1, createdAt: "2026-11-14T20:00:00.000Z",
@@ -73,7 +73,7 @@ describe("Fuel correction command retry", () => {
         sourceKind: "miscellaneous", businessDate: "2026-11-14", amountPaise: 5000,
         currencyCode: "INR", effect: "charge", driverId: "feature:driver-records:driver:driver-one" } });
     await expect(service.listDailyExpenseOutputs()).resolves.toEqual([expect.objectContaining({
-      businessDate: "2026-11-14", fuelPaise: 25000, miscellaneousPaise: 0, normalOperatingExpensePaise: 25000,
+      businessDate: "2026-11-15", fuelPaise: 25000, miscellaneousPaise: 0, normalOperatingExpensePaise: 25000,
     })]);
   });
 
@@ -92,7 +92,7 @@ describe("Fuel correction command retry", () => {
       () => "2026-11-15T00:00:00.000Z", corrections);
     const purchase = await service.createFuelPurchase({
       uuid: "123e4567-e89b-42d3-a456-426614174090", source: "web",
-      data: { businessDate: "2026-11-14", occurredAt: "2026-11-14T20:00:00.000Z",
+      data: { businessDate: "2026-11-15", occurredAt: "2026-11-14T20:00:00.000Z",
         vehicleId, odometerKm: 45000, pricePaisePerKg: 9000, amountPaise: 18000, partialRefill: false },
     });
     await service.correctSource({

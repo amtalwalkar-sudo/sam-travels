@@ -102,6 +102,35 @@ export class SharedFormRuntime {
     return next;
   }
 
+  /** Starts a new command after a feature explicitly rejects a pending intent as permanently stale. */
+  async restartRejectedSubmission(
+    definition: FormDefinition,
+    instanceId: string,
+    expectedOperationId: string,
+    clearedValues: Readonly<Record<string, unknown>>,
+  ): Promise<FormWorkingCopy> {
+    this.assertDefinition(definition);
+    if (Object.keys(clearedValues).some(fieldId => !definition.fields.some(field => field.id === fieldId))) {
+      throw new Error("unknown_form_field");
+    }
+    const current = await this.workingCopies.get(definition.id, instanceId);
+    if (!current || current.status !== "pending" || !current.submission ||
+        current.operationId !== expectedOperationId) {
+      throw new Error("form_rejected_submission_not_restartable");
+    }
+    const next: FormWorkingCopy = {
+      ...current,
+      revision: current.revision + 1,
+      status: "in_progress",
+      operationId: this.createOperationId(),
+      submission: undefined,
+      values: { ...current.values, ...clearedValues },
+      updatedAt: this.now(),
+    };
+    await this.workingCopies.put(next, current.revision);
+    return next;
+  }
+
   async save(definition: FormDefinition, copy: FormWorkingCopy): Promise<unknown> {
     if (definition.primaryAction !== "save") throw new Error("form_primary_action_is_submit");
     return this.complete(definition, copy, "save", false, "saved");

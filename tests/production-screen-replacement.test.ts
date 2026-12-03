@@ -37,7 +37,7 @@ const workspace = {
     locations: Promise.resolve({}),
   }),
 } as unknown as DriveScreenWorkspaceV1 & {
-  loadTimeline: (from: string, to: string, allow: boolean, signal?: AbortSignal) => Promise<{
+  loadTimeline: (from: string, to: string, signal?: AbortSignal) => Promise<{
     model: never; locations: Promise<never>;
   }>;
 };

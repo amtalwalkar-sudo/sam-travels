@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createDeviceReadinessResumeHandler } from "./device-readiness-prompt-behavior";
+import { createDeviceReadinessResumeHandler, refreshDeviceReadiness } from "./device-readiness-prompt-behavior";
 import { addDeviceReadinessResumeListener, getDeviceReadinessStatus, isAndroidRuntime, openDeviceReadinessSetting, type ReadinessItem } from "../platform/device-readiness";
 
 export function DeviceReadinessPrompt() {
@@ -12,28 +12,31 @@ export function DeviceReadinessPrompt() {
   const [nativeResumeEvents, setNativeResumeEvents] = useState(0);
   const [nativeResumeReady, setNativeResumeReady] = useState(false);
   const [checking, setChecking] = useState(true);
+  const [openingSettingId, setOpeningSettingId] = useState<string | null>(null);
   const dismissed = useRef(false);
   const autoOpened = useRef(false);
 
   const refresh = useCallback(async () => {
     if (!isAndroidRuntime()) return;
-    try {
-      const status = await getDeviceReadinessStatus();
-      setItems(status.items);
-      setDeviceLabel([status.manufacturer, status.model].filter(Boolean).join(" "));
-      const missingRequired = status.items.some((item) => item.required && !item.granted);
-      if (missingRequired && !dismissed.current) {
-        autoOpened.current = true;
-        setOpen(true);
-      } else if (!missingRequired && autoOpened.current) {
-        autoOpened.current = false;
-        setOpen(false);
-      }
-      setChecking(false);
-    } catch {
-      setChecking(false);
-      setMessage("Phone settings could not be checked. Tap Phone settings to retry.");
-    }
+    setChecking(true);
+    await refreshDeviceReadiness(
+      getDeviceReadinessStatus,
+      (status) => {
+        setItems(status.items);
+        setDeviceLabel([status.manufacturer, status.model].filter(Boolean).join(" "));
+        setMessage((current) => current.startsWith("Phone settings could not be checked.") ? "" : current);
+        const missingRequired = status.items.some((item) => item.required && !item.granted);
+        if (missingRequired && !dismissed.current) {
+          autoOpened.current = true;
+          setOpen(true);
+        } else if (!missingRequired && autoOpened.current) {
+          autoOpened.current = false;
+          setOpen(false);
+        }
+      },
+      () => setMessage("Phone settings could not be checked. Tap Phone settings to retry."),
+      () => setChecking(false),
+    );
   }, []);
 
   useEffect(() => {
@@ -44,7 +47,11 @@ export function DeviceReadinessPrompt() {
     document.addEventListener("visibilitychange", onResume);
     let active = true;
     let removeNativeResume: (() => Promise<void>) | undefined;
-    void addDeviceReadinessResumeListener(() => { setNativeResumeEvents((count) => count + 1); void refresh(); }).then((handle) => {
+    void addDeviceReadinessResumeListener(() => {
+      setNativeResumeEvents((count) => count + 1);
+      void refresh();
+      window.dispatchEvent(new Event("device-readiness-updated"));
+    }).then((handle) => {
       if (active) setNativeResumeReady(true);
       if (active) removeNativeResume = () => handle.remove();
       else void handle.remove();
@@ -60,6 +67,8 @@ export function DeviceReadinessPrompt() {
   }, [refresh]);
 
   const openPhoneSetting = async (item: ReadinessItem) => {
+    if (openingSettingId) return;
+    setOpeningSettingId(item.id);
     setMessage("");
     setSettingsOpened(false);
     try {
@@ -69,6 +78,8 @@ export function DeviceReadinessPrompt() {
       setMessage("Android Settings opened. Return here to recheck phone settings.");
     } catch {
       setMessage("Could not open that settings page. In Android Settings, open Apps and select Sam Travels.");
+    } finally {
+      setOpeningSettingId(null);
     }
   };
 
@@ -80,7 +91,7 @@ export function DeviceReadinessPrompt() {
 
   return (
     <>
-      <button className="device-readiness-trigger" type="button" data-native-resume-ready={nativeResumeReady} data-native-resume-events={nativeResumeEvents} onClick={() => {
+      <button className="device-readiness-trigger" type="button" data-native-resume-ready={nativeResumeReady} data-native-resume-events={nativeResumeEvents} data-checking={checking} onClick={() => {
         dismissed.current = false;
         setShowRecommended(true);
         setOpen(true);
@@ -103,13 +114,13 @@ export function DeviceReadinessPrompt() {
             {!checking && visibleItems.length === 0 && <div className="device-readiness-all-good">All relevant settings are ready.</div>}
             <div className="device-readiness-list">
               {visibleItems.map((item) => (
-                <button className="device-readiness-item" key={item.id} type="button" onClick={() => void openPhoneSetting(item)}>
+                <button className="device-readiness-item" key={item.id} type="button" disabled={openingSettingId !== null} aria-busy={openingSettingId === item.id} onClick={() => void openPhoneSetting(item)}>
                   <span className={item.required ? "device-readiness-mark required" : "device-readiness-mark"}>{item.required ? "!" : "↗"}</span>
                   <span className="device-readiness-copy">
                     <strong>{item.title}</strong><small>{item.description}</small>
                     <em>{item.required ? "Essential for driver location actions" : "Recommended for optional background reliability"}</em>
                   </span>
-                  <span className="device-readiness-action">Open</span>
+                  <span className="device-readiness-action">{openingSettingId === item.id ? "Opening…" : "Open"}</span>
                 </button>
               ))}
             </div>

@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 import { existsSync, readFileSync } from "node:fs";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { browserDatabase } from "../packages/storage-browser/src/database";
 import { exportBrowserSnapshot, markBrowserRestoreVerified, discardVerifiedBrowserCheckpoint } from "../packages/storage-browser/src";
 import { toCanonicalBackupSnapshotV1 } from "../packages/storage-browser/src/canonical-backup-snapshot";
@@ -14,6 +14,8 @@ import { registerMaintenanceBrowserBackupParticipant } from "../apps/web/src/mai
 import { registerBusinessExpensesBrowserBackupParticipant } from "../apps/web/src/business-expenses-backup";
 import { registerPerformanceBrowserBackupParticipant } from "../apps/web/src/performance-backup";
 import { parseBackupPackage, decryptBackupWithRecoveryKey } from "../packages/features/backup";
+import { DexieRecordRepository } from "../packages/storage-browser/src";
+import { TimelineEnrichmentQueue } from "../packages/features/timeline";
 
 function canonicalSnapshotForComparison<
   TRecord extends { participantId: string; id: string; updatedAt?: string },
@@ -98,5 +100,33 @@ describe("Android-produced populated encrypted package through production Browse
     const reopened = await exportBrowserSnapshot("0.1.0");
     expect(canonicalSnapshotForComparison(toCanonicalBackupSnapshotV1(reopened.data, reopened.manifest as never)))
       .toEqual(canonicalSnapshotForComparison(importedCanonical));
+
+    const eventId = "event-shift-start-001";
+    const originalWorkEvent = await browserDatabase.driverEvents.get(eventId);
+    expect(originalWorkEvent?.gps).toMatchObject({
+      latitude: 19.076, longitude: 72.8777, fixAt: "2026-11-01T04:45:00.000Z",
+    });
+    const records = new DexieRecordRepository();
+    const enrichmentId = "timeline-enrichment:" + eventId;
+    expect(await records.get(enrichmentId)).toMatchObject({
+      data: { eventId, status: "pending", captureStatus: "captured", fixAt: "2026-11-01T04:45:00.000Z" },
+    });
+    const reverse = vi.fn(async () => "Synthetic Mumbai locality");
+    const queue = new TimelineEnrichmentQueue(
+      records, { run: operation => operation() }, { provider: "geoapify", reverse },
+    );
+    await queue.drain();
+    expect(await records.get(enrichmentId)).toMatchObject({
+      data: {
+        eventId, status: "resolved", label: "Synthetic Mumbai locality",
+        latitude: 19.076, longitude: 72.8777, fixAt: "2026-11-01T04:45:00.000Z",
+      },
+    });
+    expect(reverse).toHaveBeenCalledTimes(1);
+    const completedEnrichment = await records.get(enrichmentId);
+    await queue.drain();
+    expect(reverse).toHaveBeenCalledTimes(1);
+    expect(await records.get(enrichmentId)).toEqual(completedEnrichment);
+    expect(await browserDatabase.driverEvents.get(eventId)).toEqual(originalWorkEvent);
   });
 });

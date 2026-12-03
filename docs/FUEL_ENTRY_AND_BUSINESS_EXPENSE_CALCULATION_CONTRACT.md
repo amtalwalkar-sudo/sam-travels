@@ -1,7 +1,7 @@
 # Fuel Entry and Business Expense Calculation Contract
 
-**Version:** 1.2  
-**Status:** Owner-approved Fuel GPS removal. Fuel is an offline-first purchase record and has no GPS, location-evidence, location-queue, or reverse-geocoding capability. No legacy Fuel location data exists or requires preservation.
+**Version:** 1.3  
+**Status:** Owner-approved Fuel location and timestamp capture. Fuel remains an offline-first purchase record. Each submitted purchase must preserve its original submission timestamp and capture a device GPS location snapshot when available, without blocking or delaying the driver's local submission. GPS capture failure/unavailability must be represented honestly and recoverably; never fabricate coordinates or replace the original entry timestamp. Fuel GPS coordinates are reverse-geocoded asynchronously through the existing durable Timeline enrichment queue; locality enrichment never gates purchase submission.
 **Base:** `main` after merged PR #77 (`6f92fe759e753e93e17f86efc11df94a00e0c1e8`).
 **Scope:** PR 1 expense-source foundation and Fuel Entry; PR 2 full-cost breakeven. Driver Target remains a later, separately sequenced phase after reliable breakeven.
 **Authorities:** `FORM_ARCHITECTURE_AND_BEHAVIOUR_CONTRACT.md`, `LOCATION_AND_STATE_TIMING_CONTRACT.md`, `NETWORK_ACCESS_CONTRACT.md`, `BUSINESS_START_DATE_COST_ALLOCATION_CONTRACT.md`, and the existing architecture, persistence, backup, recovery, and feature-extension contracts.
@@ -31,7 +31,7 @@ The calculation and source-record foundation is the primary deliverable. It must
 - Every field change updates the form's in-progress working copy through the shared form runtime.
 - Closing the form, navigating away, backgrounding the app, or closing the app does not submit or discard the entry. Reopening Fuel Entry must find and resume the correct incomplete working copy without mixing it with another driver or record.
 - The approved shared form contract requires retained working copies to survive navigation, backgrounding, process termination, app restart, and supported recovery. Therefore restart recovery is part of conformance, even though the initial product request described it as optional.
-- A resumed form retains its original working-copy identity and values. Its final entry timestamp is assigned when the purchase is submitted. Fuel does not capture device location.
+- A resumed form retains its original working-copy identity and values. Its authoritative entry timestamp is assigned when the purchase is submitted and remains immutable across retries/recovery. Capture a Fuel-scoped GPS snapshot associated with that submitted purchase; location acquisition must not block local submission or make network availability a prerequisite.
 - Submission is idempotent. A repeated tap/retry with the same operation identity must not create duplicate fuel purchases. An ambiguous failure retains the form values and operation identity for safe retry.
 - A successfully submitted purchase is immutable by default. Corrections use the existing auditable correction mechanism; they do not silently overwrite the original source facts.
 
@@ -59,18 +59,20 @@ Validation must follow the shared form contract:
 
 ### 2.3 Entry timestamp and location boundary
 
-- Capture the authoritative entry timestamp when the Fuel purchase is submitted, storing the UTC instant and Asia/Kolkata business-date context under the existing time contract.
-- Fuel Entry must never request device geolocation, access GPS coordinates, persist Fuel-scoped location evidence, create Fuel-scoped Timeline enrichment events, or initiate reverse geocoding.
-- Fuel submission must not depend on location permission, location services, GPS availability, network connectivity, or geocoding.
-- This is an intentional product boundary, not a temporary fallback or an unimplemented feature. Future development must not reintroduce Fuel GPS capture or locality enrichment without a new explicit owner decision and a separately versioned contract amendment.
-- There is no legacy Fuel location data to migrate or preserve. Do not add Fuel-specific backup fields, migration branches, validators, queue exclusions, or compatibility code for GPS/location data.
+- Capture the authoritative entry timestamp when the Fuel purchase is submitted, storing the UTC instant and Asia/Kolkata business-date context under the existing time contract. Preserve this original instant through retry, recovery, export and restore.
+- Opening or reopening the Fuel form must not call the device geolocation API, prompt for location permission, or create a Fuel GPS evidence record. Start the one-shot device GPS request only in response to the driver's explicit Submit action, tied to that submission's stable purchase identity.
+- Capture a Fuel-scoped device GPS snapshot associated with the submitted purchase, including coordinates and the actual GPS fix timestamp. Keep the purchase submission timestamp distinct from the GPS fix timestamp.
+- GPS acquisition and persistence must be asynchronous/non-blocking. The offline-first local purchase submission must not wait for a GPS fix, location permission prompt, network, or geocoding. If a fix is unavailable, denied, stale, or fails, persist the purchase and an explicit recoverable location status. Retry transient failures automatically in the background on a bounded periodic schedule (maximum five retries per purchase); resume eligible work after app restart, network restoration, and app foregrounding. A denied permission must not trigger repeated prompts: retry only after the driver independently grants location permission in OS/browser settings. No driver-facing retry button or second Fuel submission is permitted. Never invent coordinates, silently substitute an unrelated last-known fix, or falsely mark location captured.
+- Store available accuracy/provider metadata under the existing location/time semantics where applicable. Keep Fuel location evidence scoped to the Fuel purchase; do not reuse Work transition GPS evidence or attach a Fuel fix to a Work event.
+- Reverse-geocoding is an independent, asynchronous enrichment stage after a Fuel GPS fix is durably captured. Reuse the durable Timeline enrichment queue and Geoapify proxy, but keep the Fuel purchase-scoped identity separate from Work/Trip events. Drain pending work on app startup, after a new fix, when connectivity returns, when the app resumes, and on a bounded background interval. Provider/network failures remain retryable durable enrichment state and never affect purchase creation, GPS evidence, or fuel calculations.
+- Fuel location evidence and its status must participate in the existing persistence, idempotency, recovery, backup/restore and browser/Android parity contracts. Retries must not duplicate purchases or overwrite the original purchase timestamp or an already accepted GPS fix.
 
 ### 2.4 Offline operation
 
 - Fuel form opening, field editing, draft persistence, validation, derived quantity, submission, local record reads, and all local calculations work offline.
-- Fuel purchase submission writes only the authoritative purchase source record through the existing shared form/application/repository path. No location, geocoder, or network side task is part of submission.
+- Fuel purchase submission writes the authoritative purchase source record through the existing shared form/application/repository path and independently schedules its non-blocking local GPS evidence capture. Automatic GPS recovery is app-managed and persistent; the driver is never asked to retry manually. No geocoder or network side task is a prerequisite for submission.
 - A failed or unavailable network must not affect fuel record creation, form completion, navigation, or any driver workflow.
-- Do not add a GPS permission prompt, location status, reverse-geocoding state, or locality field to Fuel Entry.
+- Do not add an app-authored GPS prompt, retry control, location-status panel, reverse-geocoding state, or locality field to Fuel Entry. The platform permission request may occur only as a consequence of the explicit Submit action.
 
 ## 3. CNG full-tank measurement and fuel metrics
 
@@ -151,7 +153,7 @@ Scope:
 1. Add the common expense-source and calculation foundation.
 2. Add Fuel Entry as the only new driver-facing form, using the existing shared PWA form runtime and the rules above.
 3. Add separate Admin entry forms in the approved hierarchy: Platform Fees and Miscellaneous Business Expenses under Finance; Traffic Challans under Compliance. Each has its own dedicated section and form, using the established shared form runtime and form rules.
-4. Persist fuel purchase facts, durable in-progress form working copies, and the authoritative submission timestamp. Fuel GPS and locality enrichment are excluded.
+4. Persist fuel purchase facts, durable in-progress form working copies, and the authoritative submission timestamp. Fuel GPS capture is required as specified in section 2.3; live locality enrichment remains deferred.
 5. Implement derived kg, full-tank checkpoint pairing, km/kg, effective interval cost/kg, and per-interval fuel cost/km with deterministic provenance. Preserve all purchases as source records; do not treat purchase spend as a second daily breakeven cost.
 6. Add the three Admin expense forms and their authoritative source records, then implement source adapters and calculations for platform fees, challans, and miscellaneous expenses.
 7. Produce reliable daily source-entry summaries and completed fuel-interval outputs without changing the Performance presentation. These source summaries are not themselves a breakeven result; breakeven fuel cost must use confirmed business kilometres multiplied by the weighted interval rate.
@@ -160,8 +162,8 @@ Scope:
 Acceptance gates:
 - Fuel entry can be opened from every screen and when no shift is active.
 - Form draft survives navigation, app close/reopen, process restart, and supported recovery without accidental submission or data loss.
-- Fuel submission and local calculations work with network disabled; no geocoding task exists in the Fuel workflow.
-- Fuel submission does not invoke geolocation or create location-enrichment work.
+- Fuel submission and local calculations work with network disabled; Fuel submission does not wait for geocoding; locality enrichment is a separate post-capture background task.
+- Fuel submission captures a Fuel-scoped GPS snapshot and original timestamp when available, while remaining non-blocking and recoverable if location is unavailable; captured coordinates enter the background locality-enrichment queue.
 - Full-to-full mileage requires two valid full-tank checkpoints and a positive odometer delta.
 - Full tank is the default; the Partial refill checkbox is unchecked by default.
 - All fuel purchases remain immutable source records; only full-tank records are checkpoints for km/kg and cost/km intervals, while intervening partial purchases contribute quantity and spend to the interval. Fuel purchases are not separately added to daily breakeven costs.
@@ -186,7 +188,7 @@ Driver Target is a later phase and remains last in sequence. Its approved produc
 
 Inspection of `main` after PR #77 found:
 - The shared form contract/runtime and record-backed working-copy repository already exist. The form contract requires restart recovery, so the Fuel form must conform rather than introduce a weaker draft lifecycle.
-- The shared location contract applies to Work/Trip events, not Fuel purchases. Fuel must not be wired to the reverse-geocoder adapter or Timeline enrichment queue.
+- The shared Work/Trip location contract does not make Fuel a Work/Trip event. Fuel has its own purchase-scoped GPS evidence identity and capture lifecycle. It may be sent to the reverse-geocoder adapter using its Fuel-scoped event identity; it must never be attached to or mutate a Work/Trip event.
 - Existing completed-trip financial records store fare, toll, and parking, but no platform-fee field or authoritative platform-settlement record was found; PR 1 therefore needs an Admin Platform Fees source form and record model.
 - Existing Maintenance records include vehicle-scoped visits and general expenses, but there is no dedicated traffic-challan source or general business-expense category model in the inspected source; PR 1 therefore needs dedicated Admin forms and typed record models for these categories.
 - These are approved Admin entry forms, not unapproved UI. They must be implemented using the shared form architecture; no separate Performance presentation is included.
@@ -197,11 +199,11 @@ Inspection of `main` after PR #77 found:
 - **Driver Target:** The approved rule is a monthly Admin-configured additional surplus above full-cost breakeven, per Breakeven and Driver Target Calculation Contract v2.0, Addendum J. It is a fixed monthly amount independent of business/operating days, with proration only for the first calendar month from the Business Start Date. Target implementation remains deferred until reliable breakeven is complete; Driver Target is last in sequence.
 - **Initial operating scope:** One car and one driver only. Multi-car, multi-driver, and shared-cost allocation are explicitly deferred. Keep the architecture extensible without implementing that future complexity now.
 - **Partial-refill treatment** and the three separate Admin expense forms remain approved as specified above.
-- **Fuel timestamp:** At submission, capture a UTC timestamp and Asia/Kolkata business-date context. Fuel does not request or persist GPS evidence.
-- **Offline operation:** Fuel entry, draft recovery, submission, and local calculations work offline. There is no Fuel location capture, geocoding, or external enrichment task.
+- **Fuel timestamp and GPS clarification (supersedes the earlier GPS exclusion):** At submission, capture a UTC timestamp and Asia/Kolkata business-date context, then independently capture Fuel-scoped GPS evidence. GPS capture is non-blocking and retries automatically in the background; there is no driver-facing retry control.
+- **Offline operation:** Fuel entry, draft recovery, submission, and local calculations work offline. Fuel GPS capture is local and non-blocking; reverse geocoding is a separate post-capture task that runs only when network access is available.
 - **Work access:** Fuel Entry is accessible from the Work screen even when no shift is active, and from any app screen. Opening it must not start or alter a shift, trip, or workflow state.
 - **Form lifecycle:** Use the shared form architecture and working-copy lifecycle. Drafts survive navigation, app background/close, process restart, and supported recovery; no close/navigation action submits or discards a draft. One Submit action creates an idempotent purchase record.
-- **Scope boundary:** Include the approved partial-refill checkpoint rules, three separate Admin expense forms, submission timestamp, offline operation, and all previously approved source, correction, audit, backup/restore, browser/Android parity, and regression requirements. Fuel GPS capture and locality enrichment are explicitly excluded. Do not add Performance presentation changes.
+- **Scope boundary:** Include the approved partial-refill checkpoint rules, three separate Admin expense forms, submission timestamp, offline operation, Fuel-scoped submit-time GPS evidence with automatic background retry/recovery, and all previously approved source, correction, audit, backup/restore, browser/Android parity, and regression requirements. Fuel reverse geocoding/locality enrichment is included as an asynchronous post-capture task; it never blocks purchase submission. Do not add Performance presentation changes.
 
 The owner decisions recorded in this contract are resolved. No further clarification is currently required to proceed against this scope after the documentation review gate is accepted.
 
@@ -237,3 +239,13 @@ The owner decisions recorded in this contract are resolved. No further clarifica
 
 The older PR 1/PR 2 language in this document that describes fuel purchases as direct daily breakeven expenses, challans as an operating/full-cost split, or net-payout/contribution-margin treatment is superseded by this amendment and Breakeven and Driver Target Contract v2.0 Addendum H.
 
+## Single-PR delivery clarification — PR #111
+
+**Owner approval:** 2026-12-02.  
+**Delivery vehicle:** Existing draft PR #111, branch `assurance/application-wide-functional-verification`.
+
+The PR 1 and PR 2 headings in Section 6 describe internal implementation phases, not separate pull requests for this delivery. The owner has approved completing both the Fuel/business-expense source foundation and the Full-Cost Breakeven source integration within PR #111. Do not merge between phases and do not create a follow-up PR.
+
+The approved product rules and scope in this contract remain unchanged. Driver Target remains deferred until after reliable breakeven; the Performance screen remains unchanged; the initial scope remains one vehicle and one driver. The single-PR execution, evidence and acceptance requirements are recorded in [PR #111 Single-PR Assurance and Expense-Foundation Execution Addendum](PR_111_SINGLE_PR_EXPENSE_FOUNDATION_EXECUTION_ADDENDUM.md).
+
+This clarification changes delivery sequencing only. It does not change any expense recognition date, fuel measurement formula, inclusion rule, accounting treatment, source attribution or calculation policy.

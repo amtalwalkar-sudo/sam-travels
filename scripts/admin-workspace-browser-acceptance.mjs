@@ -1,5 +1,6 @@
 import { chromium } from "playwright";
 import { spawn } from "node:child_process";
+import { assertVisibleControlsAccessible } from "./assert-visible-controls.mjs";
 
 const baseUrl = "http://127.0.0.1:4173";
 const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", "4173", "--strictPort"], {
@@ -17,6 +18,52 @@ try {
   const page = await browser.newPage();
   await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
   await page.getByText("Local workspace ready", { exact: true }).waitFor({ timeout: 30000 });
+
+  // The selected primary destination must remain visibly and semantically
+  // identifiable while navigating between every registered destination.
+  const assertPrimaryDestinationSelected = async (label) => {
+    const selected = page.locator(".bottom-navigation-item.active");
+    if (await selected.count() !== 1) throw new Error("primary_navigation_must_have_exactly_one_selected_destination");
+    const button = page.getByRole("button", { name: label, exact: true });
+    const state = await button.evaluate(element => ({
+      current: element.getAttribute("aria-current"),
+      active: element.classList.contains("active"),
+      background: getComputedStyle(element).backgroundColor,
+      color: getComputedStyle(element).color,
+    }));
+    if (state.current !== "page" || !state.active || state.background === "rgba(0, 0, 0, 0)" || state.color === "rgb(137, 150, 158)") {
+      throw new Error(label + "_primary_destination_not_visibly_selected: " + JSON.stringify(state));
+    }
+    console.log("Primary destination visibly selected:", label);
+  };
+
+  await assertPrimaryDestinationSelected("Drive");
+  for (const destination of ["Timeline", "Performance", "Admin"]) {
+    await page.getByRole("button", { name: destination, exact: true }).click();
+    await assertPrimaryDestinationSelected(destination);
+  }
+
+  const settingsTrigger = page.getByRole("button", { name: "Settings", exact: true });
+  await settingsTrigger.click();
+  const settingsState = await settingsTrigger.evaluate(element => ({
+    expanded: element.getAttribute("aria-expanded"),
+    active: element.classList.contains("active"),
+    background: getComputedStyle(element).backgroundColor,
+    color: getComputedStyle(element).color,
+  }));
+  if (settingsState.expanded !== "true" || !settingsState.active ||
+      settingsState.background === "rgb(255, 255, 255)" || settingsState.color === "rgb(53, 86, 106)") {
+    throw new Error("Settings_open_state_not_visibly_selected: " + JSON.stringify(settingsState));
+  }
+  await page.getByRole("complementary", { name: "Application settings" }).waitFor({ state: "visible" });
+  console.log("Settings visibly selected while its panel is open.");
+  await settingsTrigger.click();
+  if (await settingsTrigger.getAttribute("aria-expanded") !== "false" ||
+      await settingsTrigger.evaluate(element => element.classList.contains("active"))) {
+    throw new Error("Settings_selection_not_cleared_when_panel_closes");
+  }
+  await assertPrimaryDestinationSelected("Admin");
+
   await page.getByRole("button", { name: "Admin", exact: true }).click();
   await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
 
@@ -34,6 +81,7 @@ try {
     if (await trigger.getAttribute("aria-expanded") !== "true") throw new Error(section.label + "_section_did_not_expand");
     const panel = page.locator("#admin-section-panel-" + section.id);
     await panel.waitFor({ state: "visible" });
+    await assertVisibleControlsAccessible(page, "Admin " + section.label);
     await panel.getByText(section.marker, { exact: false }).waitFor({ state: "visible", timeout: 10000 });
     if (section.extraMarker) await panel.getByText(section.extraMarker, { exact: false }).waitFor({ state: "visible", timeout: 10000 });
     const expandedCount = await page.locator('[aria-expanded="true"]').count();

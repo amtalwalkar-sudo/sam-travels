@@ -107,6 +107,25 @@ class NativeBusinessExpensesBackupTest {
     }
 
     @Test
+    fun validatesFuelBusinessDateByIndiaCalendarAcrossFourAmBoundary() {
+        assertEquals("2026-11-15",
+            NativeBusinessExpensesBackup.fuelBusinessDateFromInstant("2026-11-14T22:29:59.000Z"))
+        assertEquals("2026-11-15",
+            NativeBusinessExpensesBackup.fuelBusinessDateFromInstant("2026-11-14T22:30:00.000Z"))
+        assertEquals("2026-11-14",
+            NativeBusinessExpensesBackup.fuelBusinessDateFromInstant("2026-11-14T18:29:59.000Z"))
+        assertEquals("2026-11-15",
+            NativeBusinessExpensesBackup.fuelBusinessDateFromInstant("2026-11-14T18:30:00.000Z"))
+        val id = "feature:business-expenses:fuel:123e4567-e89b-42d3-a456-426614174000"
+        val data = JSONObject().put("schemaVersion", 1).put("kind", "fuel_purchase")
+            .put("id", id).put("revision", 1).put("businessDate", "2026-11-15")
+            .put("occurredAt", "2026-11-14T22:29:59.000Z").put("vehicleId", vehicleId)
+            .put("odometerKm", 45000).put("pricePaisePerKg", 9000)
+            .put("amountPaise", 18000).put("partialRefill", false)
+        NativeBusinessExpensesBackup.validateFuel(data, id)
+    }
+
+    @Test
     fun acceptsFuelPlatformFeeMiscellaneousAndTrafficChallanRecords() = withParticipants {
         val records = JSONArray().put(vehicleRow()).put(fuelRow())
             .put(expenseRow("platform_fee", "123e4567-e89b-42d3-a456-426614174001",
