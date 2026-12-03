@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { chromium } from "playwright";
 
 const baseUrl = "http://127.0.0.1:4177";
-const server = spawn("npm", ["run", "dev", "--", "--host", "127.0.0.1", "--port", "4177"], { stdio: "ignore" });
+const server = spawn("npm", ["run", "dev", "--", "--host", "127.0.0.1", "--port", "4177"], { stdio: "ignore", detached: true });
 let browser;
 try {
   let ready = false;
