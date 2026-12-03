@@ -97,6 +97,27 @@ try {
   registration = initialProfileVehicle.registrationNumber;
   await page.getByText(registration, { exact: true }).waitFor({ state: "visible" });
   console.log("Initial Admin vehicle profile rendered and verified.");
+  const inactiveVehicleRegistration = "A15-ASSURANCE-INACTIVE";
+  await page.getByRole("button", { name: "Add vehicle", exact: true }).click();
+  await page.getByLabel("Registration number").fill(inactiveVehicleRegistration);
+  await page.getByLabel("Make").fill("Assurance");
+  await page.getByLabel("Model").fill("Test Vehicle");
+  await page.getByLabel("Vehicle type").fill("Car");
+  await page.getByLabel("Fuel type").selectOption("CNG");
+  await page.getByLabel("Year of manufacture").fill("2020");
+  await page.getByLabel("Ownership").selectOption("Owned");
+  await page.getByLabel("Lifecycle status").selectOption("inactive");
+  await exerciseAdminRecordCommitFailure(page,
+    () => page.getByRole("button", { name: "Create vehicle", exact: true }).click(),
+    "Vehicle record created.", "Vehicle create");
+  const inactiveVehicleCard = page.locator(".admin-capability-record").filter({ hasText: inactiveVehicleRegistration });
+  await inactiveVehicleCard.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByLabel("Model").fill("Updated Test Vehicle");
+  await exerciseAdminRecordCommitFailure(page,
+    () => page.getByRole("button", { name: "Save vehicle", exact: true }).click(),
+    "Vehicle details updated.", "Vehicle edit");
+  await inactiveVehicleCard.getByText("Updated Test Vehicle", { exact: false }).waitFor({ state: "visible" });
+  console.log("Vehicle create/edit failure recovery passed without changing the active operating vehicle.");
   const driverName = "Admin Form Acceptance Driver";
   await page.getByRole("button", { name: "Driver", exact: true }).click();
   const activeDriver = await page.evaluate(async () => {
@@ -131,8 +152,9 @@ try {
   await page.getByLabel("Driving licence number").fill("ACCEPTANCE-LIC-1");
   await page.getByLabel("Mobile number").fill("9990001111");
   await page.getByLabel("Status").selectOption("inactive");
-  await page.getByRole("button", { name: "Save driver", exact: true }).click();
-  await page.getByRole("status").filter({ hasText: "Driver created." }).waitFor({ state: "visible" });
+  await exerciseAdminRecordCommitFailure(page,
+    () => page.getByRole("button", { name: "Save driver", exact: true }).click(),
+    "Driver created.", "Driver profile create");
   await page.locator(".admin-capability-record").filter({ hasText: driverName }).waitFor({ state: "visible" });
   console.log("Seeded active driver assignment lifecycle and inactive driver creation passed.");
   await page.getByRole("button", { name: "Compliance", exact: true }).click();
