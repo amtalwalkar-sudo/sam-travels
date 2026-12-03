@@ -45,36 +45,41 @@ export async function exerciseDeferredBoundaryAfterFare(page) {
   const boundaryOdometer = page.getByLabel("Boundary odometer (km)");
   assert.equal(await boundaryOdometer.inputValue(), "1000",
     "deferred boundary confirmation must prefill the last confirmed odometer");
-  await page.getByRole("button", { name: "Confirm odometer and rotate shift", exact: true }).click();
-  await page.waitForFunction(async () => {
-    const request = indexedDB.open("sam-travels-browser");
-    const db = await new Promise((resolve, reject) => {
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
+  const rotateButton = page.getByRole("button", { name: "Confirm odometer and rotate shift", exact: true });
+  assert.equal(await rotateButton.isEnabled(), true, "the odometer confirmation must be actionable after Fare is saved");
+  await rotateButton.click();
+  let rotationEvents = [];
+  let rotationSnapshot;
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    rotationSnapshot = await page.evaluate(async () => {
+      const request = indexedDB.open("sam-travels-browser");
+      const db = await new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const rows = await new Promise((resolve, reject) => {
+        const read = db.transaction("driverEvents", "readonly").objectStore("driverEvents").getAll();
+        read.onsuccess = () => resolve(read.result);
+        read.onerror = () => reject(read.error);
+      });
+      const stores = Array.from(db.objectStoreNames);
+      db.close();
+      return { rows, stores };
     });
-    const rows = await new Promise((resolve, reject) => {
-      const read = db.transaction("driverEvents", "readonly").objectStore("driverEvents").getAll();
-      read.onsuccess = () => resolve(read.result);
-      read.onerror = () => reject(read.error);
-    });
-    db.close();
-    return rows.some(event => event.command.eventType === "shift_rotate");
-  }, { timeout: 15000 });
-  const rotationEvents = await page.evaluate(async () => {
-    const request = indexedDB.open("sam-travels-browser");
-    const db = await new Promise((resolve, reject) => {
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    const rows = await new Promise((resolve, reject) => {
-      const read = db.transaction("driverEvents", "readonly").objectStore("driverEvents").getAll();
-      read.onsuccess = () => resolve(read.result);
-      read.onerror = () => reject(read.error);
-    });
-    db.close();
-    return rows.filter(event => event.command.eventType === "shift_rotate");
-  });
-  assert.equal(rotationEvents.length, 1, "the deferred 04:00 boundary must rotate exactly once");
+    rotationEvents = rotationSnapshot.rows.filter(event => event.command.eventType === "shift_rotate");
+    if (rotationEvents.length > 0) break;
+    await page.waitForTimeout(250);
+  }
+  assert.equal(rotationEvents.length, 1,
+    "the deferred 04:00 boundary must rotate exactly once; " +
+    JSON.stringify({
+      driverMessage: await page.locator(".driver-message").textContent().catch(() => ""),
+      state: await page.getByRole("heading").allTextContents(),
+      stores: rotationSnapshot?.stores,
+      events: rotationSnapshot?.rows?.map(event => ({
+        eventType: event.command?.eventType, status: event.status, reason: event.reason,
+      })),
+    }));
   assert.equal(rotationEvents[0].command.rotation.boundaryAt, boundary.boundaryAt);
   assert.equal(rotationEvents[0].command.odometer.readingKm, 1000);
   assert.equal(rotationEvents[0].command.odometer.businessKm, 0);
