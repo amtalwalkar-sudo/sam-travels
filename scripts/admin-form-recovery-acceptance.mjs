@@ -1,7 +1,9 @@
 import { exerciseAdminRecordCommitFailure } from "./admin-production-failure-acceptance.mjs";
 
 export async function reloadAdminSection(page, sectionName) {
-  await page.reload({ waitUntil: "domcontentloaded" });
+  // Remount the Admin workspace to reload its durable pending form copy while
+  // preserving the in-memory active-driver session used by business commands.
+  await page.getByRole("button", { name: "Drive", exact: true }).click();
   await page.getByRole("button", { name: "Admin", exact: true }).click();
   await page.getByRole("button", { name: sectionName, exact: true }).click();
 }
