@@ -50,7 +50,7 @@ export function ApplicationShell({ shellDefinition, activeScreen, onNavigate, se
         <div className="brand-mark">ST</div>
         <div><strong>Sam Travels</strong><span>{activeScreen}</span></div>
       </div>
-      <button className="settings-trigger" type="button" onClick={() => setSettingsOpen(open => !open)}
+      <button className={settingsOpen ? "settings-trigger active" : "settings-trigger"} type="button" onClick={() => setSettingsOpen(open => !open)}
         aria-label="Settings" aria-expanded={settingsOpen} aria-controls="application-settings">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2A1.7 1.7 0 0 0 7.8 17l-.1.1a1.7 1.7 0 0 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2A1.7 1.7 0 0 0 5.4 6.8l-.1-.1a1.7 1.7 0 0 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V3a1.7 1.7 0 0 1 3.4 0v.2A1.7 1.7 0 0 0 17 4.4l.1-.1a1.7 1.7 0 0 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 1.9Z" /></svg>
       </button>
