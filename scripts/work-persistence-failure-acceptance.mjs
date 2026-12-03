@@ -137,7 +137,7 @@ export async function exerciseWorkIntentPersistenceFailure(page, action, retryAs
   const committedCount = after.events.filter(event => event.command.eventType === eventType).length;
   if (committedCount === beforeCount) {
     assert.equal(after.intents.filter(item => item.command.eventType === eventType &&
-      ((item.status === "pending_location" || item.status === "needs_attention")).length, 1,
+      (item.status === "pending_location" || item.status === "needs_attention")).length, 1,
     eventType + " retry must retain exactly one durable pending/needs-attention intent while GPS is unresolved");
   } else {
     assert.equal(committedCount, beforeCount + 1,
