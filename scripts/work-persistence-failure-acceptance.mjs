@@ -1,36 +1,31 @@
 import assert from "node:assert/strict";
 
-async function readDriverEvents(page) {
+async function readWorkAuthoritativeSnapshot(page) {
   return page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => {
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
-    const rows = await new Promise((resolve, reject) => {
-      const read = db.transaction("driverEvents", "readonly").objectStore("driverEvents").getAll();
-      read.onsuccess = () => resolve(read.result);
-      read.onerror = () => reject(read.error);
+    const tx = db.transaction(["driverEvents", "driverState", "driverIntents", "records"], "readonly");
+    const readAll = store => new Promise((resolve, reject) => {
+      const get = tx.objectStore(store).getAll();
+      get.onsuccess = () => resolve(get.result);
+      get.onerror = () => reject(get.error);
     });
+    const state = new Promise((resolve, reject) => {
+      const get = tx.objectStore("driverState").get("driver-state");
+      get.onsuccess = () => resolve(get.result);
+      get.onerror = () => reject(get.error);
+    });
+    const [events, intents, records, driverState] = await Promise.all([
+      readAll("driverEvents"), readAll("driverIntents"), readAll("records"), state,
+    ]);
     db.close();
-    return rows;
-  });
-}
-
-async function readPendingIntents(page) {
-  return page.evaluate(async () => {
-    const request = indexedDB.open("sam-travels-browser");
-    const db = await new Promise((resolve, reject) => {
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    const rows = await new Promise((resolve, reject) => {
-      const read = db.transaction("driverIntents", "readonly").objectStore("driverIntents").getAll();
-      read.onsuccess = () => resolve(read.result);
-      read.onerror = () => reject(read.error);
-    });
-    db.close();
-    return rows;
+    return {
+      events, intents, driverState,
+      continuationRecords: records.filter(row => row.id.startsWith("work:trip-financial-continuation:")),
+    };
   });
 }
 
@@ -124,8 +119,8 @@ export async function exerciseWorkFinancialCommitFailure(page, submit, retryAsse
 }
 
 export async function exerciseWorkIntentPersistenceFailure(page, action, retryAssertion, eventType) {
-  const before = await readDriverEvents(page);
-  const beforeCount = before.filter(event => event.command.eventType === eventType).length;
+  const before = await readWorkAuthoritativeSnapshot(page);
+  const beforeCount = before.events.filter(event => event.command.eventType === eventType).length;
   await installWorkIntentCommitFailure(page);
   await action();
   await page.locator(".driver-message").filter({
@@ -133,17 +128,16 @@ export async function exerciseWorkIntentPersistenceFailure(page, action, retryAs
   }).waitFor({ state: "visible", timeout: 10000 });
   assert.equal(await page.evaluate(() => window.__workIntentFailureWasInjected?.()), true,
     eventType + " must exercise the production PWA intent-persistence boundary");
-  assert.equal((await readDriverEvents(page)).length, before.length,
-    eventType + " persistence failure must not commit an event or advance durable workflow state");
+  assert.deepEqual(await readWorkAuthoritativeSnapshot(page), before,
+    eventType + " persistence failure must leave event, state, intent and continuation records unchanged");
   await page.evaluate(() => window.__restoreWorkIntentAdd?.());
   await action();
   await retryAssertion();
-  const after = await readDriverEvents(page);
-  const committedCount = after.filter(event => event.command.eventType === eventType).length;
+  const after = await readWorkAuthoritativeSnapshot(page);
+  const committedCount = after.events.filter(event => event.command.eventType === eventType).length;
   if (committedCount === beforeCount) {
-    const pending = await readPendingIntents(page);
-    assert.equal(pending.filter(item => item.command.eventType === eventType &&
-      (item.status === "pending_location" || item.status === "needs_attention")).length, 1,
+    assert.equal(after.intents.filter(item => item.command.eventType === eventType &&
+      ((item.status === "pending_location" || item.status === "needs_attention")).length, 1,
     eventType + " retry must retain exactly one durable pending/needs-attention intent while GPS is unresolved");
   } else {
     assert.equal(committedCount, beforeCount + 1,
