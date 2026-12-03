@@ -284,8 +284,8 @@ try {
     () => page.getByRole("button", { name: "Save maintenance record", exact: true }).click(),
     "Service visit saved.", "Maintenance service visit",
     async () => {
-      await reloadAdminSection(page, "Maintenance");
-      await page.getByRole("button", { name: "Resume draft", exact: true }).first().click();
+      await page.getByRole("button", { name: "Close and keep draft", exact: true }).click();
+      await page.getByRole("button", { name: "Resume draft", exact: true }).click();
     });
   await page.locator("#admin-section-panel-maintenance .admin-vehicle-context select").first().selectOption("expense");
   await page.getByRole("button", { name: "Start general expense", exact: true }).click();
@@ -299,8 +299,8 @@ try {
     () => page.getByRole("button", { name: "Save maintenance record", exact: true }).click(),
     "Maintenance expense saved.", "Maintenance general expense",
     async () => {
-      await reloadAdminSection(page, "Maintenance");
-      await page.getByRole("button", { name: "Resume draft", exact: true }).first().click();
+      await page.getByRole("button", { name: "Close and keep draft", exact: true }).click();
+      await page.getByRole("button", { name: "Resume draft", exact: true }).click();
     });
   await page.getByRole("button", { name: "Change per-kilometre rate", exact: true }).click();
   await page.getByLabel("New rate (₹ per km)").fill("2.50");
@@ -308,8 +308,8 @@ try {
     () => page.getByRole("button", { name: "Save rate", exact: true }).click(),
     "Per-kilometre rate saved with effective-date history.", "Maintenance per-kilometre rate",
     async () => {
-      await reloadAdminSection(page, "Maintenance");
-      await page.getByRole("button", { name: "Resume draft", exact: true }).first().click();
+      await page.getByRole("button", { name: "Close and keep draft", exact: true }).click();
+      await page.getByRole("button", { name: "Resume draft", exact: true }).click();
     });
   console.log("Maintenance visit, general expense and effective-date rate workflows submitted.");
   await page.getByRole("navigation", { name: "Admin sections" }).getByRole("button", { name: "Performance", exact: true }).click();
