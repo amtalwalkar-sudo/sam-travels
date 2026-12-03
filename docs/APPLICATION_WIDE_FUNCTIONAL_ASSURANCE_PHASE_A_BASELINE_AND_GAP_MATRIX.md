@@ -334,3 +334,23 @@ Do not describe the newer PR head as green until a full CI run completes success
 - PR #110 remains untouched.
 
 **Current overall disposition: INCOMPLETE — full automated CI passed on the exact PR head; A15 remains open.** Do not close the application-wide assurance contract or merge PR #111 until the remaining A15 control-by-control evidence is implemented and passes. The owner-deferred physical-device/OEM, live Dropbox and live geocoder gates remain explicitly unpassed.
+
+
+### 10.7 Latest exact-head verification and A15 residual audit — 2026-12-03
+
+- PR #111 remains **open, draft and unmerged** on branch `assurance/application-wide-functional-verification`.
+- Exact application-code head verified by CI: `1c5941305b10d55e50bf8c0603224e53b87648da`.
+- Latest full CI run: [#46998550726](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/46998550726); run corresponds to the exact application-code head above; overall conclusion **success**.
+- Web: **success**, including full web regression/build and rendered PWA acceptance for Maintenance, Compliance, Admin sections/forms, Fuel draft recovery, Work shift transitions, BackupPanel, and Performance.
+- Architecture: **success**.
+- Android: **success**, including Gradle debug/release/instrumentation build, focused GPS lifecycle contract test, required Room/workflow/backup reliability gate, and publication of the Android-produced populated semantic backup package.
+- Cross-platform encrypted backup restore: **success**; the Android-produced populated package was restored through the production Browser/Dexie path.
+- Integrated regression gate: **success**.
+- Production geocoder verification: **skipped** by the pull-request workflow condition. This is not live-provider acceptance.
+- The preceding Android rendered acceptance failure in run #46996198052 was a regression in Device Readiness feedback: the Settings-handoff success message was cleared by the readiness refresh triggered after returning from Android Settings. The success refresh now preserves the Settings handoff feedback while still clearing stale readiness-check failure guidance. The exact-head Android rendered acceptance and full Android reliability gate pass in #46998550726. Do not remove the rendered assertion or treat the earlier failure as a pass.
+- The visible-control inventory now includes a residual family audit separating established evidence from gaps for Global Navigation, Admin section navigation/forms, Work shift/trip, Fuel Entry, Timeline, Performance, Backup/Settings and Device Readiness. It identifies the next focused rendered acceptance work: Performance refresh/drilldown pending and recoverable failure; Admin action-specific persistence failure/retry/duplicate-submit; Timeline refresh/period-control failure; and Fuel production-composition GPS unavailable/retry feedback.
+- **A15 remains partially evidenced and not closed.** Canonical form conformance covers all 19 persisted form definitions and their fields, and the rendered journeys prove meaningful action-family paths. The residual audit explicitly records that per-control action/precondition/effect and pending/disabled/success/error/retry/recovery proof is not yet exhaustive. Device Readiness refresh failure/pending cleanup/successful retry is covered by the behavior unit test; Android Settings handoff/return/recheck is covered by rendered Android acceptance, but OS-specific failure/fallback states are not exhaustively rendered.
+- Physical-device/OEM acceptance, live Dropbox account integration and live production geocoder/provider verification remain deferred and unpassed.
+- PR #110 remains untouched.
+
+**Current disposition at application-code head `1c5941305b10d55e50bf8c0603224e53b87648da`: INCOMPLETE — all required automated CI gates passed; A15 remains open; external/physical acceptance remains deferred.** The subsequent documentation-only commits update the A15 inventory and this matrix; they do not change application code. Re-run the required workflow against the final documentation head before claiming exact-final-head CI. Do not close the contract or merge PR #111 until the A15 control-family evidence gaps are closed and the final exact-head run is green.
