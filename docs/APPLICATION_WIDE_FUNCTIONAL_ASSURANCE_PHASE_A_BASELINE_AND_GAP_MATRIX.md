@@ -383,3 +383,60 @@ Do not describe the newer PR head as green until a full CI run completes success
 - These closures do not close A15 overall. Other applicable visible-control evidence gaps remain open, as do physical-device/OEM, live Dropbox and live production geocoder acceptance. PR #111 remains open, draft and unmerged.
 
 **Current disposition at application-code head `6eb28b8b7bf25517fd15dc3e4d342f6a036aff89`: INCOMPLETE — candidates 4–7 closed; A15 remains open; full configured CI passed on this code head; final documentation-head CI is pending.
+
+
+### 10.10 Current A15 evidence-status reconciliation — 2026-12-04
+
+This section supersedes earlier sections only for **current evidence status**. Sections 10.1–10.9 remain historical audit snapshots and are intentionally preserved, including their earlier open gaps and run results. The companion [Visible Control Inventory and Feedback Map](APPLICATION_WIDE_VISIBLE_CONTROL_INVENTORY_AND_FEEDBACK_MAP.md), final section, contains the control-family evidence crosswalk and remaining A15 gaps.
+
+#### Exact evidence baseline
+
+- PR #111 is open, draft and unmerged on `assurance/application-wide-functional-verification`; PR #110 remains untouched.
+- Exact PR head inspected before this documentation-only reconciliation: `5f30c1683b6ae8aa0d31a12d439db0def92c1aff`.
+- Exact-head GitHub Actions run [#47166561477](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/47166561477) completed with overall conclusion **success**.
+- **Succeeded:** Web, Architecture, Android, Cross-platform encrypted backup restore and Integrated regression.
+- **Skipped:** Production geocoder verification. Skipped is not passed and does not establish live provider acceptance.
+- The Web job's rendered acceptance steps passed for Maintenance correction, Compliance review/correction, Admin sections/forms and failure/retry, Fuel draft and submission lifecycle, Work shift transitions, Timeline refresh/period controls, BackupPanel OAuth/upload/restore, and Performance calculation/refresh.
+- Android Gradle/build and required Room/workflow/backup reliability gates passed, and Android-produced populated backup evidence was published. Cross-platform restore of that package through the production Browser/Dexie path passed.
+- This is the last verified code/evidence head before the two documentation-only updates. The resulting documentation head must receive a new exact-head workflow result before it can be called final-head green.
+
+#### Reconciled positive evidence
+
+The current evidence establishes specific paths, not blanket certification of entire screens:
+
+1. **Canonical forms:** all 19 definitions/fields are inventoried; field validation, draft recovery and shared Save/Submit semantics have automated conformance. This is not an injected persistence-failure test for every distinct production action.
+2. **Navigation:** primary destination selected markers and Settings expanded/collapsed state are asserted. Admin section disclosure is synchronous and has no pending/failure requirement.
+3. **Admin identity and Work driver configuration:** rendered production journeys inject enrollment, activation, profile-link and assignment failures; they verify visible feedback, retained input/retry, no partial assignment and successful persistence.
+4. **Compliance:** rendered overlap review and append-only correction acceptance inject commit failures and verify retained rationale, retry, no partial mutation, source immutability and correction/review provenance.
+5. **Maintenance:** rendered correction acceptance verifies correction provenance and updated actual-cost projection. This does not imply failure/retry coverage for every Maintenance save or rate change.
+6. **Finance:** rendered payment and reversal acceptance inject commit failures, verify no partial ledger entry and exercise retry. Prepayment and Settlement stale-preview tests prove stale rejection, refresh guidance and fresh operation identity; they do not prove commit-failure recovery for those confirmations.
+7. **Work:** rendered PWA journeys prove GPS failure/retry for shift start, trip creation and shift end, persisted event/GPS evidence and explicit swipe before next-trip creation. The 04:00 rendered journey defers confirmation through an active trip/Fare obligation and verifies the edited boundary reading is outgoing-date business distance in one idempotent rotation. Android/domain tests separately cover atomic persistence rollback, interruption and recovery.
+8. **Fuel:** production browser acceptance proves durable purchase, resumable draft, separate immutable purchase/GPS records and GPS denial/recovery. A production submission-handler commit-boundary regression and controlled rendered submission-state harness provide additional local failure/retry evidence. No remote backend exactly-once delivery is claimed.
+9. **Timeline and Performance:** rendered refresh pending/failure/retry/success is covered. Timeline date controls have exact selected-date assertions. Performance tabs/KPI explanations are synchronous presentation of loaded results; artificial per-tab failure branches are not required.
+10. **Backup/Settings:** mocked OAuth failure/retry, pending connection state, upload pending/disabled, simulated 503 failure/retry and encrypted restore/recovery are covered. This is not live Dropbox account acceptance.
+11. **Device Readiness:** automated preferred-Settings/app-details/general-Settings fallback policy and rendered Android handoff/return/recheck are covered. Physical OEM behaviour remains deferred.
+
+#### Remaining A15 gaps
+
+A15 remains **PARTIALLY EVIDENCED — NOT CLOSED**. The remaining evidence work is bounded as follows:
+
+- **Control-instance crosswalk:** enumerate each visible control's precondition, action/effect and observable outcome across relevant states. Accessible-name checks and representative rendered journeys do not establish this exhaustive mapping. Do not require async feedback for synchronous navigation, disclosure, date selection or local tab selection.
+- **Production Admin failure coverage:** existing injected production failure tests are action-specific. Additional Admin saves (including applicable loan setup, Challan, miscellaneous expense, Maintenance service/expense/rate, Driver Target and pre-business-cost actions) have positive-path evidence but do not all have distinct production-composed persistence-failure/retry evidence. Validate each against its owner contract and test only materially distinct async operations. The generic controlled Admin action harness is not proof of every production action's wiring.
+- **Work PWA persistence feedback:** GPS failure/retry is rendered, and durable command rollback/interruption recovery is covered at the domain/Android layer. Visible PWA pending/needs-attention/retry behaviour is not yet independently demonstrated for every distinct shift/trip action when authoritative local persistence fails.
+- **Finance Prepayment/Settlement commit failure:** stale-preview rejection is covered; injected authoritative commit failure and rendered retry for the two confirmation operations are not established by the stale-preview test.
+- **Timeline event-detail negative states:** positive detail and date navigation are covered; missing-event/failed-detail feedback is not established. First verify whether the owner contract defines a separately failing detail operation.
+- **Evidence-level labeling:** keep controlled component harnesses, production-composed browser acceptance, shared-runtime/domain tests, Android instrumentation and external provider acceptance distinct. One evidence layer cannot be silently promoted to another.
+
+#### Explicitly deferred and unpassed
+
+- Physical phone/OEM permission, background execution and settings acceptance.
+- Live Dropbox account/OAuth/provider acceptance.
+- Live production geocoder/provider verification.
+
+These are separate external acceptance gates, not failures in the deterministic PR CI. Production geocoder verification was skipped in run #47166561477.
+
+#### Current disposition and preservation
+
+**Current A15 disposition: INCOMPLETE — PARTIALLY EVIDENCED.** The five required automated jobs succeeded on the inspected pre-documentation head; the live production geocoder job was skipped. This does not close A15 or the application-wide assurance contract, and it does not authorize merge.
+
+This reconciliation is documentation-only. It does not change application code, tests, contracts, workflows, data, schemas or product behaviour. Historical sections and prior evidence snapshots remain intact. PR #111 remains open, draft and unmerged; PR #110 remains untouched. Re-run the configured workflow on the resulting documentation head and record its exact SHA/result before making a final-head CI claim.
