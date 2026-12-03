@@ -34,7 +34,6 @@ class MemoryRepository implements AtomicRecordBatchRepository {
   }
 }
 
-
 const vehicleId = "feature:vehicle:MH01AB1234";
 const vehicle: RecordEnvelope<{ lifecycleState: string }> = {
   id: vehicleId, schemaVersion: 1, createdAt: "2026-11-01T00:00:00.000Z",
@@ -85,7 +84,6 @@ describe("BusinessExpensesService", () => {
     })).rejects.toThrow("feature_record_already_exists");
   });
 
-
   it("replays a committed Fuel purchase with its original timestamp and rejects changed payload reuse", async () => {
     const { service, repository } = setup();
     const input = {
@@ -109,7 +107,6 @@ describe("BusinessExpensesService", () => {
       ...input, data: { ...input.data, amountPaise: 90000 },
     })).rejects.toThrow("feature_record_operation_payload_conflict");
   });
-
 
   it("replays a committed Admin expense with its original receipt and rejects changed payload reuse", async () => {
     const { service, repository } = setup();
@@ -178,7 +175,6 @@ describe("BusinessExpensesService", () => {
       { sourceId: "historical-correction:fuel-amount-fix", revision: 1 },
     ]);
   });
-
 
   it("recalculates paid expense outputs on the corrected effective business date", async () => {
     const repository = new MemoryRepository();
