@@ -45,7 +45,18 @@ export async function exerciseFinancePaymentCommitFailure(page, paymentPanel) {
   assert.equal((await readPaymentLedger(page)).some(entry => entry.reference === "EMI-ACCEPTANCE-1"), false,
     "failed Finance payment must not leave a partial ledger entry");
   await page.evaluate(() => window.__restoreFinancePaymentPut?.());
-  await savePayment.click();
+  // The shared form runtime durably retains a pending submission intent after
+  // the injected commit failure. Close and resume the draft so the UI reloads
+  // that authoritative pending revision before replaying the same operation.
+  await paymentPanel.getByRole("button", { name: "Close payment draft", exact: true }).click();
+  await paymentPanel.getByRole("button", { name: "Resume payment draft", exact: true }).click();
+  await paymentPanel.getByLabel("Amount paid (₹)").waitFor({ state: "visible" });
+  assert.equal(await paymentPanel.getByLabel("Amount paid (₹)").inputValue(), "100000",
+    "resumed pending payment must restore the original amount");
+  assert.equal(await paymentPanel.getByLabel("Transaction reference (optional)").inputValue(), "EMI-ACCEPTANCE-1",
+    "resumed pending payment must restore the original reference");
+  const resumedSavePayment = paymentPanel.getByRole("button", { name: "Save payment", exact: true });
+  await resumedSavePayment.click();
   await paymentPanel.getByRole("status").filter({ hasText: "Payment recorded atomically." }).waitFor({ state: "visible" });
 }
 
