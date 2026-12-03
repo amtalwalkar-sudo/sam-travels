@@ -21,6 +21,51 @@ class MemoryCopies implements FormWorkingCopyRepository {
 }
 
 describe("shared Admin form failure lifecycle", () => {
+
+  it("restarts only a definitively rejected pending intent with a fresh operation identity", async () => {
+    const copies = new MemoryCopies();
+    const definition = {
+      id: "loan-preview-test", version: 1, owner: "finance", purpose: "stale preview recovery",
+      primaryAction: "submit" as const,
+      fields: [{ id: "loanId", label: "Loan", type: "text" as const },
+        { id: "previewJson", label: "Preview", type: "text" as const }],
+    };
+    const dispatched: string[] = [];
+    let attempt = 0;
+    const runtime = new SharedFormRuntime(copies, {
+      submit: async command => {
+        dispatched.push(command.operationId);
+        attempt += 1;
+        if (attempt === 1) throw new Error("finance_loan_prepayment_preview_stale");
+        return { accepted: true };
+      },
+    }, () => "2026-12-03T12:00:00.000Z", (() => {
+      let id = 0;
+      return () => "loan-preview-operation-" + ++id;
+    })());
+    let copy = await runtime.open(definition, "loan-preview-instance");
+    copy = await runtime.update(definition, copy, "loanId", "loan-1");
+    copy = await runtime.update(definition, copy, "previewJson", "{\"revision\":1}");
+    await expect(runtime.submit(definition, copy)).rejects.toThrow("finance_loan_prepayment_preview_stale");
+    const pending = await copies.get(definition.id, copy.instanceId);
+    expect(pending?.status).toBe("pending");
+    await expect(runtime.restartRejectedSubmission(definition, copy.instanceId, "wrong-operation", {
+      previewJson: "",
+    })).rejects.toThrow("form_rejected_submission_not_restartable");
+    const restarted = await runtime.restartRejectedSubmission(definition, copy.instanceId, copy.operationId, {
+      previewJson: "",
+    });
+    expect(restarted).toMatchObject({
+      status: "in_progress", operationId: "loan-preview-operation-2",
+      values: { loanId: "loan-1", previewJson: "" },
+      submission: undefined,
+    });
+    expect(restarted.operationId).not.toBe(copy.operationId);
+    const refreshed = await runtime.update(definition, restarted, "previewJson", "{\"revision\":2}");
+    await expect(runtime.submit(definition, refreshed)).resolves.toEqual({ accepted: true });
+    expect(dispatched).toEqual(["loan-preview-operation-1", "loan-preview-operation-2"]);
+  });
+
   it("retains a rejected Admin Save as pending and retries with the same operation identity", async () => {
     const copies = new MemoryCopies();
     const dispatched: Array<{
