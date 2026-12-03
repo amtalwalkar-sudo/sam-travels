@@ -367,6 +367,9 @@ try {
   });
   assert.ok(Date.parse(boundary.now) > Date.parse(boundary.boundaryAt),
     "the controlled browser clock must cross the next 04:00 Asia/Kolkata boundary");
+  // Allow the Work clock subscription to observe the controlled time before
+  // asserting that an active ride suppresses the boundary prompt.
+  await page.waitForTimeout(1100);
   assert.equal(await page.getByText("04:00 operational-day boundary reached", { exact: true }).count(), 0,
     "04:00 odometer confirmation must not interrupt an active ride");
 
