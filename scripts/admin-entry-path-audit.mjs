@@ -246,7 +246,7 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
     "trip_create");
   await exerciseWorkIntentPersistenceFailure(page,
     () => page.getByRole("button", { name: "Cancel trip", exact: true }).click(),
-    () => page.getByText("Cancellation fee required", exact: true).waitFor({ state: "visible" }),
+    () => page.getByText("Cancellation fee required", { exact: true }).waitFor({ state: "visible" }),
     "cancel_ride");
   const cancellationPending = await readTripObligation(page, "cancellation_fee", "pending");
   if (!cancellationPending?.data?.tripId || !cancellationPending.data.tripContext?.driverId ||
