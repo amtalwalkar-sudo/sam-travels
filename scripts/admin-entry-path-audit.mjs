@@ -259,7 +259,7 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
   // Verify End Shift has the same durable pending/failure/retry discipline:
   // a denied fix must not close the shift, a pending fix must not advance it,
   // and retry must commit exactly one shift_end event.
-  await page.getByLabel("Shift-end odometer (km)").fill("1050");
+  await page.getByLabel("Shift-end odometer (km)").fill("1000");
   const shiftEndCountBefore = (await readBrowserDriverEvents(page))
     .filter(event => event.command.eventType === "shift_end").length;
   await page.evaluate(() => window.__workflowGeoSetMode("denied"));
