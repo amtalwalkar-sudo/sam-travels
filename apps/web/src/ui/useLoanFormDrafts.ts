@@ -135,10 +135,18 @@ export function useLoanFormDrafts(input: Inputs) {
     await openDraft("settlement", { loanId: input.loanId, businessDate: indiaDate(), method: "bank_transfer",
       reference: "", previewJson: "" });
   }
+  async function restartRejectedDraft(kind: DraftKind) {
+    const current = formCopyRefs.current[kind];
+    if (!current) throw new Error("loan_form_draft_not_open");
+    const next = await services.formRuntime.restartRejectedSubmission(
+      DEFINITIONS[kind], current.instanceId, current.operationId, { previewJson: "" },
+    );
+    activate(kind, next);
+  }
   async function waitFor(kind: DraftKind) { await formQueues.current[kind]; }
   function getCopy(kind: DraftKind) { return formCopyRefs.current[kind]; }
   return {
     draftAvailability, formCopies, updateDraftField, clearDraftView, markCompleted,
-    openPaymentDraft, openPrepaymentDraft, openSettlementDraft, waitFor, getCopy,
+    openPaymentDraft, openPrepaymentDraft, openSettlementDraft, restartRejectedDraft, waitFor, getCopy,
   };
 }
