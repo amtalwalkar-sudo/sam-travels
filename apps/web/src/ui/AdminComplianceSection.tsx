@@ -113,7 +113,7 @@ export function ComplianceSection() {
         <label>Document reference (optional)<input maxLength={240} disabled={busy||copy?.status==="pending"} value={form.supportingDocumentRef} onChange={e=>updateField("supportingDocumentRef",e.target.value)} /></label>
         <label>Renewing previous record<select disabled={busy||copy?.status==="pending"} value={form.renewedFromRecordId} onChange={e=>updateField("renewedFromRecordId",e.target.value)}><option value="">New record (not a renewal)</option>{vehicleRecords.filter(r=>r.data.complianceName===form.complianceName.trim()).map(r=><option key={r.id} value={r.id}>{r.data.complianceName} · valid to {r.data.validTo}</option>)}</select></label>
       </div>
-      <div className="loan-form-actions"><button className="admin-primary" disabled={busy||!copy}>{busy?"Saving…":"Save record"}</button><button className="admin-secondary" type="button" disabled={busy} onClick={closeForm}>Cancel</button></div>
+      <div className="loan-form-actions"><button className="admin-primary" disabled={busy||!copy}>{busy?"Saving…":"Save record"}</button><button className="admin-secondary" type="button" disabled={busy||copy?.status==="pending"} onClick={closeForm}>Cancel</button></div>
       {copy&&<small className="admin-hint">Draft status · {copy.status.replaceAll("_"," ")} · revision {copy.revision}</small>}
     </form>}
     {!vehicleId?<p className="admin-hint">Configure exactly one active Vehicle before recording compliance.</p>:vehicleRecords.length===0?<p className="admin-hint">No compliance records for this vehicle.</p>:vehicleRecords.map(r=><article className="admin-capability-record" key={r.id}>
