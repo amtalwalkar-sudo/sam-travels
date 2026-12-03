@@ -87,9 +87,17 @@ export async function exerciseAdminRecordCommitFailure(page, submit, successAsse
   await assertVisibleControlsAccessible(page, actionName + " resumed pending draft");
   await submit();
   if (typeof successAssertion === "function") await successAssertion();
-  else await page.getByRole("status").filter({ hasText: successAssertion }).last().waitFor({
-    state: "visible", timeout: 15000,
-  });
+  else {
+    const success = page.getByRole("status").filter({ hasText: successAssertion }).last();
+    try {
+      await success.waitFor({ state: "visible", timeout: 15000 });
+    } catch (error) {
+      const statusTexts = await page.getByRole("status").allTextContents();
+      throw new Error(actionName + " retry did not reach success status " +
+        JSON.stringify(successAssertion) + "; rendered statuses: " + JSON.stringify(statusTexts) +
+        "; cause: " + String(error));
+    }
+  }
   const afterRetry = await readAuthoritativeRecords(page);
   assert.notDeepEqual(afterRetry, before,
     actionName + " retry must produce an authoritative durable record change");
