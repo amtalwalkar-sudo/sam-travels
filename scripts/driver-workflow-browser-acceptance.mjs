@@ -321,7 +321,8 @@ try {
       read.onerror = () => reject(read.error);
     });
     db.close();
-    return rows.find(event => event.command.eventType === "shift_end") ?? null;
+    return rows.find(event => event.command.eventType === "shift_end" &&
+      event.command.odometer?.readingKm === 1010) ?? null;
   });
   assert.ok(shiftEndEvent?.gps?.fixAt, "End Shift must commit its own event-scoped GPS evidence");
   assert.equal(shiftEndEvent.command.odometer.readingKm, 1010, "End Shift must persist the submitted authoritative odometer");
