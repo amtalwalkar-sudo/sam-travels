@@ -9,12 +9,13 @@ export async function reloadAdminSection(page, sectionName) {
 }
 
 export async function waitForLabeledValue(page, labelText, expectedValue) {
-  const field = page.getByLabel(labelText);
+  const label = page.locator("label:visible").filter({ hasText: labelText }).last();
+  const field = label.locator("input, select, textarea");
   await field.waitFor({ state: "visible" });
   await page.waitForFunction(({ labelText, expectedValue }) => {
-    const label = Array.from(document.querySelectorAll("label"))
-      .find(item => item.textContent?.includes(labelText));
-    const field = label?.querySelector("input, select, textarea");
+    const labels = Array.from(document.querySelectorAll("label"))
+      .filter(item => item.getClientRects().length > 0 && item.textContent?.includes(labelText));
+    const field = labels.at(-1)?.querySelector("input, select, textarea");
     return field?.value === expectedValue;
   }, { labelText, expectedValue });
 }
