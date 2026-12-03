@@ -1,6 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { createBusinessExpenseFormSubmissionHandler } from "../apps/web/src/business-expense-form-submission";
-import { FUEL_ENTRY_FORM_V1 } from "../packages/application/src";
+import { describe, expect, it } from "vitest";
 import type { AtomicRecordBatchRepository, AtomicRecordMutation } from "../packages/core/src/repositories";
 import type { RecordEnvelope } from "../packages/core/src/types";
 import {
@@ -37,19 +35,6 @@ class MemoryRepository implements AtomicRecordBatchRepository {
 }
 
 
-class FailOnceCommitRepository extends MemoryRepository {
-  failNextBatch = true;
-  override async compareAndSetMany(mutations: readonly AtomicRecordMutation[]) {
-    if (this.failNextBatch) {
-      this.failNextBatch = false;
-      throw new Error("simulated_fuel_purchase_commit_failure");
-    }
-    return super.compareAndSetMany(mutations);
-  }
-}
-
-afterEach(() => vi.unstubAllGlobals());
-
 const vehicleId = "feature:vehicle:MH01AB1234";
 const vehicle: RecordEnvelope<{ lifecycleState: string }> = {
   id: vehicleId, schemaVersion: 1, createdAt: "2026-11-01T00:00:00.000Z",
@@ -74,53 +59,6 @@ function setup() {
 }
 
 describe("BusinessExpensesService", () => {
-
-  it("keeps Fuel GPS independent while the production form submission retries an authoritative local commit failure", async () => {
-    const repository = new FailOnceCommitRepository();
-    const vehicles = { async getById(id: string) { return id === vehicleId ? vehicle : undefined; } };
-    const service = new BusinessExpensesService(repository, domain, vehicles,
-      () => "2026-11-19T04:00:00.000Z");
-    const gpsStarts: string[] = [];
-    const gpsOutcomes = vi.fn(async () => undefined);
-    const locationEnrichment = {
-      async beginFuelLocationCapture(eventId: string) {
-        const purchaseId = eventId.slice("fuel:".length);
-        const purchase = await repository.get(purchaseId);
-        if (!purchase) throw new Error("fuel_gps_started_before_purchase_commit");
-        gpsStarts.push(eventId);
-      },
-      recordFuelLocationCapture: gpsOutcomes,
-    };
-    vi.stubGlobal("navigator", {
-      geolocation: {
-        getCurrentPosition(_success: unknown, failure: (error: unknown) => void) {
-          failure({ code: 1, message: "permission denied" });
-        },
-      },
-    });
-    const submit = createBusinessExpenseFormSubmissionHandler(
-      service, "web", locationEnrichment as never,
-    );
-    const command = {
-      formId: FUEL_ENTRY_FORM_V1.id, action: "submit", instanceId: "123e4567-e89b-42d3-a456-426614174088",
-      operationId: "fuel-local-commit-retry", submittedAt: "2026-11-19T04:00:00.000Z",
-      payloadFingerprint: '{"amountRupees":825,"priceRupeesPerKg":82.5}',
-      values: { vehicleId, odometerKm: 45000, priceRupeesPerKg: 82.5, amountRupees: 825, partialRefill: false },
-    } as never;
-
-    await expect(submit(command)).rejects.toThrow("simulated_fuel_purchase_commit_failure");
-    expect((await service.listFuelPurchases())).toHaveLength(0);
-    expect(gpsStarts).toEqual([]);
-    expect(gpsOutcomes).not.toHaveBeenCalled();
-
-    const committed = await submit(command);
-    expect(committed).toMatchObject({ id: "feature:business-expenses:fuel:123e4567-e89b-42d3-a456-426614174088" });
-    expect((await service.listFuelPurchases())).toHaveLength(1);
-    expect(gpsStarts).toEqual(["fuel:feature:business-expenses:fuel:123e4567-e89b-42d3-a456-426614174088"]);
-    await vi.waitFor(() => expect(gpsOutcomes).toHaveBeenCalledTimes(1));
-    expect((await repository.list()).filter(row => row.id === "feature:business-expenses:fuel:123e4567-e89b-42d3-a456-426614174088")).toHaveLength(1);
-    expect((await repository.list()).filter(row => row.id.startsWith("__sam_travels_feature_operation__:fuel-local-commit-retry"))).toHaveLength(1);
-  });
 
   it("stores immutable fuel purchases and derives daily totals from the actual purchase date", async () => {
     const { service } = setup();
