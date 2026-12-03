@@ -24,6 +24,28 @@ async function waitForServer() {
   throw new Error("driver_workflow_browser_server_did_not_start");
 }
 
+async function assertSelectedNavigation(page, label) {
+  const navigation = page.getByRole("navigation", { name: "Primary navigation" });
+  const selected = await navigation.locator("button[aria-current='page']").allTextContents();
+  const active = await navigation.locator("button.active").allTextContents();
+  assert.deepEqual(selected.map(value => value.trim()), [label], "exactly one primary destination must expose aria-current=page");
+  assert.deepEqual(active.map(value => value.trim()), [label], "the selected destination must have the visible active marker");
+}
+
+async function exerciseSelectedNavigation(page) {
+  const navigation = page.getByRole("navigation", { name: "Primary navigation" });
+  for (const label of ["Drive", "Timeline", "Performance", "Admin"]) {
+    await navigation.getByRole("button", { name: label, exact: true }).click();
+    await assertSelectedNavigation(page, label);
+  }
+  const settings = page.getByRole("button", { name: "Settings", exact: true });
+  await settings.click();
+  assert.equal(await settings.getAttribute("aria-expanded"), "true", "Settings must expose its selected/open state");
+  await page.locator("#application-settings").waitFor({ state: "visible" });
+  await page.getByRole("button", { name: "Close settings", exact: true }).click();
+  assert.equal(await settings.getAttribute("aria-expanded"), "false", "closing Settings must clear its selected/open state");
+}
+
 async function readBrowserRecords(page) {
   return page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");
@@ -55,6 +77,7 @@ try {
   await installWorkflowBrowserHooks(page);
   await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
   await page.getByText("Local workspace ready", { exact: true }).waitFor({ timeout: 30000 });
+  await exerciseSelectedNavigation(page);
   await page.getByRole("button", { name: "Admin", exact: true }).click();
   await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
   await page.getByLabel("Person name").fill("Workflow Browser Admin");
