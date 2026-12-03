@@ -26,8 +26,10 @@ try {
   assert.equal(await page.getByRole("button", { name: "Saving…", exact: true }).isDisabled(), true,
     "the action must disable while its persistence attempt is pending");
   await page.waitForTimeout(50);
+  await form.evaluate(element => element.requestSubmit());
+  await page.waitForTimeout(50);
   assert.equal(await page.evaluate(() => window.__adminSaveAttempts), 1,
-    "a second submit while pending must not dispatch a duplicate command");
+    "a second programmatic/keyboard form submit while pending must not dispatch a duplicate command");
   await page.getByRole("status").filter({ hasText: "Controlled Admin persistence failure" }).waitFor();
   assert.equal(await save.isEnabled(), true, "failed persistence must re-enable the same action for retry");
   assert.equal(await page.evaluate(() => window.__adminDurableCommits), 0,
