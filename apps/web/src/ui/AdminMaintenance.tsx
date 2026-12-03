@@ -303,7 +303,7 @@ export function MaintenanceSection() {
       </div>}
       {activeForm && activeForm !== "rate" && <form className="admin-capability-form" onSubmit={saveRecord}>
         <strong>{activeForm === "visit" ? "Service visit" : "General maintenance expense"}</strong>
-        <fieldset className="admin-maintenance-fields">
+        <fieldset className="admin-maintenance-fields" disabled={busy || copy?.status === "pending"}>
         <div className="loan-form-grid">
           <label>{activeForm === "visit" ? "Maintenance type" : "Expense name"}<input required value={title} onChange={e => updateCommonField("title", e.target.value)} /></label>
           <label>Date<input required type="date" value={date} onChange={e => updateCommonField("date", e.target.value)} /></label>
