@@ -255,6 +255,43 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
   await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
   assert.equal(await page.getByLabel("Shift-end odometer (km)").count(), 1,
     "shift end must be offered at the ready shift_active stage");
+
+  // Verify End Shift has the same durable pending/failure/retry discipline:
+  // a denied fix must not close the shift, a pending fix must not advance it,
+  // and retry must commit exactly one shift_end event.
+  await page.getByLabel("Shift-end odometer (km)").fill("1050");
+  const shiftEndCountBefore = (await readBrowserDriverEvents(page))
+    .filter(event => event.command.eventType === "shift_end").length;
+  await page.evaluate(() => window.__workflowGeoSetMode("denied"));
+  await page.getByRole("button", { name: "End shift", exact: true }).click();
+  await page.getByRole("button", { name: "Retry GPS", exact: true }).waitFor({ state: "visible" });
+  await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
+  assert.equal((await readBrowserDriverEvents(page))
+    .filter(event => event.command.eventType === "shift_end").length, shiftEndCountBefore,
+  "failed End Shift GPS must not commit a shift_end event");
+  await page.evaluate(() => window.__workflowGeoSetMode("pending"));
+  await page.getByRole("button", { name: "Retry GPS", exact: true }).click();
+  await page.getByText("GPS check running in the background", { exact: true }).waitFor({ state: "visible" });
+  await page.waitForFunction(() => window.__workflowGeoPending());
+  await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
+  await page.evaluate(() => {
+    window.__workflowGeoSetMode("success");
+    window.__workflowGeoResolve();
+  });
+  await page.getByRole("button", { name: "Start shift", exact: true }).waitFor({ state: "visible" });
+  assert.equal((await readBrowserDriverEvents(page))
+    .filter(event => event.command.eventType === "shift_end").length, shiftEndCountBefore + 1,
+  "End Shift retry must commit exactly one shift_end event");
+
+  // Start the next shift at the confirmed odometer so the remainder of the
+  // Work journey can still prove that pickup approach gates End Shift.
+  await page.getByLabel("Shift-start odometer (km)").fill("1050");
+  await page.evaluate(() => window.__workflowGeoSetMode("success"));
+  await page.getByRole("button", { name: "Start shift", exact: true }).click();
+  await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
+  assert.equal((await readBrowserDriverEvents(page))
+    .filter(event => event.command.eventType === "shift_start").length, 2,
+  "the follow-on shift must start exactly once after the recovered End Shift");
   await completeWorkSwipe(page, "Going to pickup");
   await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
   assert.equal(await page.getByLabel("Shift-end odometer (km)").count(), 0,
