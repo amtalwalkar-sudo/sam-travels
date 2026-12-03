@@ -370,3 +370,16 @@ Do not describe the newer PR head as green until a full CI run completes success
 - Physical-device/OEM acceptance, live Dropbox account integration and live production geocoder/provider verification remain deferred and unpassed.
 
 **Current disposition at exact PR head `c7b5d98d73563bdb02635111f510b1d420b40e98`: INCOMPLETE — all six configured automated CI jobs passed; A15 remains open; separately deferred external/physical gates remain unpassed.** This entry is an evidence reconciliation, not a claim that the application-wide contract is complete. Do not merge PR #111 or mark A15 complete on the strength of green CI alone.
+
+
+### 10.9 A15 candidate-family execution reconciliation — 2026-12-03
+
+- Candidates 4–7 in the companion visible-control inventory have now been individually validated against their owning contracts and existing evidence, and the remaining minimum proofs are implemented.
+- Finance Prepayment and Settlement now reject stale rendered previews with visible refresh guidance, discard the stale preview and require a fresh operation identity while preserving entered values. The shared form runtime only restarts a pending submission for the explicit terminal stale-preview error; ordinary failures retain the original pending identity for safe retry. Both flows are covered in the rendered Admin acceptance, and the shared runtime distinction has a focused unit regression.
+- Fuel now has an authoritative local atomic-commit failure injection through the production form submission handler. The regression proves no false purchase or GPS start on failure and one durable purchase on retry, with GPS independent of the commit result.
+- Device Readiness policy tests now cover preferred Settings, app-details fallback and general Settings fallback. Existing rendered Android return/recheck acceptance remains covered; physical OEM-specific acceptance remains deferred.
+- Primary navigation rendered acceptance now verifies selected-state markers for Drive, Timeline, Performance and Admin, plus Settings expanded/collapsed state.
+- Exact application-code head `6eb28b8b7bf25517fd15dc3e4d342f6a036aff89` passed full configured CI run [#47126938892](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/47126938892): Architecture, Web, Android, Cross-platform encrypted backup restore and Integrated regression succeeded; Production geocoder verification was skipped. The companion inventory/matrix updates create a documentation-only new head and require another exact-head workflow run.
+- These closures do not close A15 overall. Other applicable visible-control evidence gaps remain open, as do physical-device/OEM, live Dropbox and live production geocoder acceptance. PR #111 remains open, draft and unmerged.
+
+**Current disposition at application-code head `6eb28b8b7bf25517fd15dc3e4d342f6a036aff89`: INCOMPLETE — candidates 4–7 closed; A15 remains open; full configured CI passed on this code head; final documentation-head CI is pending.
