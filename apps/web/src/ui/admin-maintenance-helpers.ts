@@ -1,4 +1,5 @@
 import type { AdminPresentationServices } from "../../../../packages/application/src";
+import { MAINTENANCE_VISIT_FORM_V1, MAINTENANCE_EXPENSE_FORM_V1, MAINTENANCE_RATE_FORM_V1 } from "../../../../packages/application/src";
 export type Vehicle = Awaited<ReturnType<AdminPresentationServices["vehicles"]["list"]>>[number];
 export type Maintenance = Awaited<ReturnType<AdminPresentationServices["maintenance"]["listVehicleRecords"]>>;
 export type ItemDraft = { id: string; description: string; amount: string };
@@ -12,3 +13,7 @@ export const newItem = (): ItemDraft => ({ id: crypto.randomUUID(), description:
 
 export type RecordMode = "visit" | "expense";
 export type ActiveForm = RecordMode | "rate" | null;
+
+export const definitionFor = (form: ActiveForm) => form === "visit" ? MAINTENANCE_VISIT_FORM_V1
+  : form === "expense" ? MAINTENANCE_EXPENSE_FORM_V1
+  : form === "rate" ? MAINTENANCE_RATE_FORM_V1 : undefined;
