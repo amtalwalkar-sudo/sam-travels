@@ -152,13 +152,11 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
   // trip creation: GPS denial must not advance the shift; pending GPS must
   // keep the shift uncommitted until the same action is retried and resolved.
   await page.getByLabel("Shift-start odometer (km)").fill("1000");
+  await page.evaluate(() => window.__workflowGeoSetMode("denied"));
   await exerciseWorkIntentPersistenceFailure(page,
     () => page.getByRole("button", { name: "Start shift", exact: true }).click(),
     () => page.getByRole("button", { name: "Retry GPS", exact: true }).waitFor({ state: "visible" }),
     "shift_start");
-  await page.evaluate(() => window.__workflowGeoSetMode("denied"));
-  await page.getByRole("button", { name: "Start shift", exact: true }).click();
-  await page.getByRole("button", { name: "Retry GPS", exact: true }).waitFor({ state: "visible" });
   await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "hidden" });
   const failedShiftStartEvents = await readBrowserDriverEvents(page);
   assert.equal(failedShiftStartEvents.filter(event => event.command.eventType === "shift_start").length, 0,
@@ -180,13 +178,11 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
 
   // Exercise the rendered recovery lifecycle on one real state-aware swipe:
   // permission failure -> same durable intent retried -> pending GPS -> commit.
+  await page.evaluate(() => window.__workflowGeoSetMode("denied"));
   await exerciseWorkIntentPersistenceFailure(page,
     () => completeWorkSwipe(page, "Going to pickup"),
     () => page.getByRole("button", { name: "Retry GPS", exact: true }).waitFor({ state: "visible" }),
     "trip_create");
-  await page.evaluate(() => window.__workflowGeoSetMode("denied"));
-  await completeWorkSwipe(page, "Going to pickup");
-  await page.getByRole("button", { name: "Retry GPS", exact: true }).waitFor({ state: "visible" });
   await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
   const beforeRecovery = await readBrowserDriverEvents(page);
   assert.equal(beforeRecovery.filter(event => event.command.eventType === "trip_create").length, 0,
@@ -277,15 +273,13 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
   // a denied fix must not close the shift, a pending fix must not advance it,
   // and retry must commit exactly one shift_end event.
   await page.getByLabel("Shift-end odometer (km)").fill("1000");
+  const shiftEndCountBefore = (await readBrowserDriverEvents(page))
+    .filter(event => event.command.eventType === "shift_end").length;
+  await page.evaluate(() => window.__workflowGeoSetMode("denied"));
   await exerciseWorkIntentPersistenceFailure(page,
     () => page.getByRole("button", { name: "End shift", exact: true }).click(),
     () => page.getByRole("button", { name: "Retry GPS", exact: true }).waitFor({ state: "visible" }),
     "shift_end");
-  const shiftEndCountBefore = (await readBrowserDriverEvents(page))
-    .filter(event => event.command.eventType === "shift_end").length;
-  await page.evaluate(() => window.__workflowGeoSetMode("denied"));
-  await page.getByRole("button", { name: "End shift", exact: true }).click();
-  await page.getByRole("button", { name: "Retry GPS", exact: true }).waitFor({ state: "visible" });
   await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
   assert.equal((await readBrowserDriverEvents(page))
     .filter(event => event.command.eventType === "shift_end").length, shiftEndCountBefore,
