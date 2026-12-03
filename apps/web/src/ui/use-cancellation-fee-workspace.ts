@@ -11,8 +11,10 @@ export function useCancellationFeeWorkspace(
   const [pendingCancellationFees, setPendingCancellationFees] = useState<Array<{id:string;data:CancellationFeeObligation}>>([]);
   const [cancellationFeeDrafts, setCancellationFeeDrafts] = useState<Record<string,string>>({});
   const [cancellationFeeBusy, setCancellationFeeBusy] = useState(false);
+  const [ready, setReady] = useState(false);
   const draftQueue = useRef(new Map<string,Promise<void>>());
     const refresh = useCallback(async () => {
+    setReady(false);
     const obligations = await tripFinancialForms.listPendingCancellationFees();
     const drafts: Record<string,string> = {};
     for (const obligation of obligations) {
@@ -25,6 +27,7 @@ export function useCancellationFeeWorkspace(
     }
     setPendingCancellationFees(obligations.map(row => ({id:row.id,data:row.data})));
     setCancellationFeeDrafts(drafts);
+    setReady(true);
   }, [tripFinancialForms]);
 
   useEffect(() => {
@@ -83,6 +86,7 @@ export function useCancellationFeeWorkspace(
   return {
     pendingCancellationFees,
     cancellationFeeDrafts,
+    ready,
     cancellationFeeBusy,
     refreshCancellationFees: refresh,
     updateCancellationFeeDraft,
