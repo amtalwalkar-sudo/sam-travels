@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+
+async function readPaymentLedger(page) {
+  return page.evaluate(async () => {
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const rows = await new Promise((resolve, reject) => {
+      const tx = db.transaction("records", "readonly");
+      const get = tx.objectStore("records").getAll();
+      get.onsuccess = () => resolve(get.result);
+      get.onerror = () => reject(get.error);
+    });
+    db.close();
+    return rows.filter(row => row.id.startsWith("feature:finance:payments:"))
+      .flatMap(row => row.data?.entries ?? []);
+  });
+}
+
+export async function exerciseFinancePaymentCommitFailure(page, paymentPanel) {
+  await page.evaluate(() => {
+    const originalPut = IDBObjectStore.prototype.put;
+    let shouldFail = true;
+    IDBObjectStore.prototype.put = function(value, ...args) {
+      if (shouldFail && this.name === "records" &&
+          value?.id?.startsWith("feature:finance:payments:")) {
+        shouldFail = false;
+        this.transaction.abort();
+        throw new Error("injected_finance_payment_commit_failure");
+      }
+      return originalPut.call(this, value, ...args);
+    };
+    window.__restoreFinancePaymentPut = () => { IDBObjectStore.prototype.put = originalPut; };
+  });
+  const savePayment = paymentPanel.getByRole("button", { name: "Save payment", exact: true });
+  await savePayment.click();
+  await paymentPanel.getByRole("status").filter({ hasText: "injected_finance_payment_commit_failure" }).waitFor();
+  assert.equal(await savePayment.isEnabled(), true, "failed Finance payment must be retryable");
+  assert.equal(await paymentPanel.getByLabel("Amount paid (₹)").inputValue(), "100000",
+    "failed Finance payment must retain its amount");
+  assert.equal(await paymentPanel.getByLabel("Transaction reference (optional)").inputValue(), "EMI-ACCEPTANCE-1",
+    "failed Finance payment must retain its reference");
+  assert.equal((await readPaymentLedger(page)).length, 0,
+    "failed Finance payment must not leave a partial ledger entry");
+  await page.evaluate(() => window.__restoreFinancePaymentPut?.());
+  await savePayment.click();
+  await paymentPanel.getByRole("status").filter({ hasText: "Payment recorded atomically." }).waitFor({ state: "visible" });
+}
+
+export async function exerciseFinanceReversalCommitFailure(page, paymentPanel, creditPaymentRow, today) {
+  await page.evaluate(() => {
+    const originalPut = IDBObjectStore.prototype.put;
+    let shouldFail = true;
+    IDBObjectStore.prototype.put = function(value, ...args) {
+      if (shouldFail && this.name === "records" &&
+          value?.id?.startsWith("feature:finance:payments:")) {
+        shouldFail = false;
+        this.transaction.abort();
+        throw new Error("injected_finance_reversal_commit_failure");
+      }
+      return originalPut.call(this, value, ...args);
+    };
+    window.__restoreFinanceReversalPut = () => { IDBObjectStore.prototype.put = originalPut; };
+  });
+  const reversePayment = creditPaymentRow.getByRole("button", { name: "Reverse", exact: true });
+  await reversePayment.click();
+  await paymentPanel.getByRole("status").filter({ hasText: "injected_finance_reversal_commit_failure" }).waitFor();
+  assert.equal(await reversePayment.isEnabled(), true, "failed Finance reversal must be retryable");
+  assert.equal(await paymentPanel.getByText("Reversal · " + today, { exact: false }).count(), 0,
+    "failed Finance reversal must not render as committed");
+  assert.equal((await readPaymentLedger(page)).some(entry => entry.kind === "reversal"), false,
+    "failed Finance reversal must not leave a partial ledger entry");
+  await page.evaluate(() => window.__restoreFinanceReversalPut?.());
+  await reversePayment.click();
+  await paymentPanel.getByRole("status").filter({ hasText: "Full payment reversal recorded." }).waitFor({ state: "visible" });
+  await paymentPanel.getByText("Reversal · " + today, { exact: false }).waitFor({ state: "visible" });
+}
