@@ -341,6 +341,10 @@ try {
   await page.getByText("Shift started", { exact: true }).first().waitFor({ state: "visible" });
 
   await page.getByRole("button", { name: "Drive", exact: true }).click();
+  // The current trip was created before 04:00. Enter the active-ride state
+  // before advancing the controlled clock across the operational boundary.
+  await page.locator('input[type="range"][aria-label="Swipe to Start trip"]').press("End");
+  await page.getByRole("heading", { name: "Trip Active", exact: true }).waitFor({ state: "visible" });
   const boundary = await page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => {
@@ -363,17 +367,17 @@ try {
   });
   assert.ok(Date.parse(boundary.now) > Date.parse(boundary.boundaryAt),
     "the controlled browser clock must cross the next 04:00 Asia/Kolkata boundary");
+  assert.equal(await page.getByText("04:00 operational-day boundary reached", { exact: true }).count(), 0,
+    "04:00 odometer confirmation must not interrupt an active ride");
 
-  // The current pickup trip was created before 04:00. Rotation must wait for
-  // cancellation-fee finalization; the boundary prompt must not interrupt it.
-  await page.getByRole("button", { name: "Cancel trip", exact: true }).click();
-  await page.getByText("Cancellation fee required", { exact: true }).waitFor({ state: "visible" });
+  await page.locator('input[type="range"][aria-label="Swipe to End trip"]').press("End");
+  await page.getByText("Fare and trip financials required", { exact: true }).waitFor({ state: "visible" });
   await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
   assert.equal(await page.getByText("04:00 operational-day boundary reached", { exact: true }).count(), 0,
-    "04:00 odometer confirmation must remain deferred while the cancellation fee is unsaved");
-  await page.getByLabel("Cancellation fee in rupees").fill("0");
-  await page.getByRole("button", { name: "Save cancellation fee", exact: true }).click();
-  await page.getByText("Cancellation fee saved securely", { exact: true }).waitFor({ state: "visible" });
+    "04:00 odometer confirmation must remain deferred while the required Fare is unsaved");
+  await page.getByLabel("Fare in rupees").fill("0");
+  await page.getByRole("button", { name: "Submit trip financials", exact: true }).click();
+  await page.getByText("Fare and trip financials submitted", { exact: true }).waitFor({ state: "visible" });
   await page.getByText("04:00 operational-day boundary reached", { exact: true }).waitFor({ state: "visible" });
   const boundaryOdometer = page.getByLabel("Boundary odometer (km)");
   assert.equal(await boundaryOdometer.inputValue(), "1000",
@@ -413,6 +417,8 @@ try {
   assert.equal(rotationEvents[0].command.odometer.businessKm, 0);
   await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
 
+  await page.locator('input[type="range"][aria-label="Swipe to Going to pickup"]').press("End");
+  await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
   await page.locator('input[type="range"][aria-label="Swipe to Going to pickup"]').press("End");
   await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
   await page.locator('input[type="range"][aria-label="Swipe to Start trip"]').press("End");
