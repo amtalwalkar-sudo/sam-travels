@@ -154,7 +154,54 @@ try {
   await fitnessCard.waitFor();
   const fitnessRationale = "Fitness dates verified against the source documents; retain the overlap without combining costs.";
   await fitnessCard.getByLabel("Review reason").fill(fitnessRationale);
-  await fitnessCard.getByRole("button", { name: "Reject overlap" }).click();
+  // Fail the first production IndexedDB write for this overlap review. This
+  // exercises the real Compliance service/repository boundary, not a mocked
+  // submit handler, and leaves the same rationale available for retry.
+  await page.evaluate(() => {
+    const originalPut = IDBObjectStore.prototype.put;
+    let shouldFail = true;
+    IDBObjectStore.prototype.put = function(value, ...args) {
+      if (shouldFail && this.name === "records" &&
+          typeof value?.id === "string" && value.id.startsWith("compliance-overlap-review:")) {
+        shouldFail = false;
+        this.transaction.abort();
+        throw new Error("injected_compliance_review_commit_failure");
+      }
+      return originalPut.call(this, value, ...args);
+    };
+    window.__restoreComplianceReviewPut = () => {
+      IDBObjectStore.prototype.put = originalPut;
+    };
+  });
+  const rejectReview = fitnessCard.getByRole("button", { name: "Reject overlap" });
+  await rejectReview.click();
+  await page.getByRole("status").filter({ hasText: "injected_compliance_review_commit_failure" }).waitFor();
+  if (await fitnessCard.getByLabel("Review reason").inputValue() !== fitnessRationale) {
+    throw new Error("failed_overlap_review_lost_rationale");
+  }
+  if (await rejectReview.isDisabled()) throw new Error("failed_overlap_review_action_not_retryable");
+  const failedReviewRows = await page.evaluate(async ({ fitnessIds }) => {
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const rows = await new Promise((resolve, reject) => {
+      const tx = db.transaction("records", "readonly");
+      const get = tx.objectStore("records").getAll();
+      get.onsuccess = () => resolve(get.result);
+      get.onerror = () => reject(get.error);
+    });
+    db.close();
+    const pair = new Set(fitnessIds);
+    return rows.filter(row => row.id.startsWith("compliance-overlap-review:") &&
+      row.data.sourceRecords?.every(source => pair.has(source.recordId))).length +
+      rows.filter(row => row.id.startsWith("compliance-overlap-review-head:") &&
+        fitnessIds.every(id => row.data.overlapKey?.includes(id))).length;
+  }, { fitnessIds: seeded.fitnessIds });
+  if (failedReviewRows !== 0) throw new Error("failed_overlap_review_exposed_partial_commit");
+  await page.evaluate(() => window.__restoreComplianceReviewPut?.());
+  await rejectReview.click();
   await fitnessCard.getByText("rejected", { exact: true }).waitFor();
   await fitnessCard.getByText("Rejected; the overlap remains unconfirmed for cost aggregation.", { exact: true }).waitFor();
   await overview.locator(".compliance-daily-cost").filter({ hasText: "MH02CD5678" }).getByText("Combined amount withheld until every affected overlap is currently confirmed.", { exact: true }).waitFor();
