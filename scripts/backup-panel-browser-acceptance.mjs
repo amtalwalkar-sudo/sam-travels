@@ -16,6 +16,7 @@ let releaseFirstToken;
 let signalFirstTokenStarted;
 const firstTokenStarted = new Promise(resolve => { signalFirstTokenStarted = resolve; });
 let revokeAttempts = 0;
+let revokeFailuresRemaining = 3;
 let releaseFirstRevoke;
 let signalFirstRevokeStarted;
 const firstRevokeStarted = new Promise(resolve => { signalFirstRevokeStarted = resolve; });
@@ -112,9 +113,12 @@ try {
     }
     if (url.pathname === "/2/auth/token/revoke") {
       revokeAttempts += 1;
-      if (revokeAttempts === 1) {
-        signalFirstRevokeStarted();
-        await new Promise(resolve => { releaseFirstRevoke = resolve; });
+      if (revokeFailuresRemaining > 0) {
+        revokeFailuresRemaining -= 1;
+        if (revokeAttempts === 1) {
+          signalFirstRevokeStarted();
+          await new Promise(resolve => { releaseFirstRevoke = resolve; });
+        }
         await route.fulfill({
           status: 503, headers: corsHeaders, contentType: "application/json",
           body: JSON.stringify({ error: "mock_revocation_temporarily_unavailable" }),
@@ -263,16 +267,12 @@ try {
   assert.equal(await page.locator(".backup-heading .pill.good").getByText("CONNECTED").count(), 1,
     "Dropbox must remain visibly connected until disconnect completes");
   releaseFirstRevoke();
-  await page.getByRole("status").filter({ hasText: /mock_revocation_temporarily_unavailable|Could not disconnect Dropbox/ }).waitFor();
-  assert.equal(await page.locator(".backup-heading .pill.good").getByText("CONNECTED").count(), 1,
-    "failed remote revocation must not falsely report a completed disconnect");
-  assert.equal(await disconnect.isEnabled(), true,
-    "Disconnect must be retryable after revocation failure");
-  await disconnect.click();
-  await page.locator(".backup-heading .pill").getByText("NOT CONNECTED", { exact: true }).waitFor();
-  await page.getByText(/Dropbox disconnected|Local Dropbox credentials cleared/).waitFor();
+  await page.getByText("Local Dropbox credentials cleared. Remote revocation was unavailable while offline.", { exact: true }).waitFor();
+  assert.equal(await page.locator(".backup-heading .pill.good").count(), 0,
+    "local Disconnect must complete even when remote token revocation is unavailable");
+  await page.getByRole("button", { name: "Connect Dropbox", exact: true }).waitFor({ state: "visible" });
 
-  console.log("BackupPanel acceptance passed: Connect pending/failure/retry, Disconnect pending/failure/retry, encrypted backup upload/download, retention, recovery-key copy, restore verification and rollback.");
+  console.log("BackupPanel acceptance passed: Connect pending/failure/retry, Disconnect pending with remote-revocation failure and successful local sign-out fallback, encrypted backup upload/download, retention, recovery-key copy, restore verification and rollback.");
 } finally {
   await browser?.close();
   server.kill("SIGTERM");
