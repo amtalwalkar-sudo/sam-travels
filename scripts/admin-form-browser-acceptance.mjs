@@ -108,13 +108,13 @@ try {
   await page.getByLabel("Ownership").selectOption("Owned");
   await page.getByLabel("Lifecycle status").selectOption("inactive");
   await exerciseAdminRecordCommitFailure(page,
-    () => page.getByRole("button", { name: "Create vehicle", exact: true }).click(),
+    () => page.getByRole("button", { name: /Create vehicle|Retry save/, exact: true }).click(),
     "Vehicle record created.", "Vehicle create");
   const inactiveVehicleCard = page.locator(".admin-capability-record").filter({ hasText: inactiveVehicleRegistration });
   await inactiveVehicleCard.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByLabel("Model").fill("Updated Test Vehicle");
   await exerciseAdminRecordCommitFailure(page,
-    () => page.getByRole("button", { name: "Save vehicle", exact: true }).click(),
+    () => page.getByRole("button", { name: /Save vehicle|Retry save/, exact: true }).click(),
     "Vehicle details updated.", "Vehicle edit");
   await inactiveVehicleCard.getByText("Updated Test Vehicle", { exact: false }).waitFor({ state: "visible" });
   console.log("Vehicle create/edit failure recovery passed without changing the active operating vehicle.");
