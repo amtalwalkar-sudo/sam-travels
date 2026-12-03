@@ -139,6 +139,43 @@ async function waitForTripObligation(page, kind, status) {
     JSON.stringify({ message, rows }));
 }
 
+async function installWorkIntentCommitFailure(page) {
+  await page.evaluate(() => {
+    const originalAdd = IDBObjectStore.prototype.add;
+    let failed = false;
+    IDBObjectStore.prototype.add = function(value, ...args) {
+      if (!failed && this.name === "driverIntents") {
+        failed = true;
+        this.transaction.abort();
+        throw new Error("injected_work_intent_persistence_failure");
+      }
+      return originalAdd.call(this, value, ...args);
+    };
+    window.__restoreWorkIntentAdd = () => { IDBObjectStore.prototype.add = originalAdd; };
+    window.__workIntentFailureWasInjected = () => failed;
+  });
+}
+
+async function exerciseWorkIntentPersistenceFailure(page, action, retryAssertion, eventType) {
+  const before = await readBrowserDriverEvents(page);
+  const beforeCount = before.filter(event => event.command.eventType === eventType).length;
+  await installWorkIntentCommitFailure(page);
+  await action();
+  await page.locator(".driver-message").filter({
+    hasText: "injected_work_intent_persistence_failure",
+  }).waitFor({ state: "visible", timeout: 10000 });
+  assert.equal(await page.evaluate(() => window.__workIntentFailureWasInjected?.()), true,
+    eventType + " must exercise the production PWA intent-persistence boundary");
+  assert.equal((await readBrowserDriverEvents(page)).length, before.length,
+    eventType + " persistence failure must not commit an event or advance durable workflow state");
+  await page.evaluate(() => window.__restoreWorkIntentAdd?.());
+  await action();
+  await retryAssertion();
+  const after = await readBrowserDriverEvents(page);
+  assert.equal(after.filter(event => event.command.eventType === eventType).length, beforeCount + 1,
+    eventType + " retry must commit exactly one authoritative event");
+}
+
 async function completeWorkSwipe(page, label) {
   const slider = page.getByRole("slider", { name: "Swipe to " + label });
   await slider.waitFor({ state: "visible", timeout: 15000 });
@@ -151,6 +188,10 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
   // trip creation: GPS denial must not advance the shift; pending GPS must
   // keep the shift uncommitted until the same action is retried and resolved.
   await page.getByLabel("Shift-start odometer (km)").fill("1000");
+  await exerciseWorkIntentPersistenceFailure(page,
+    () => page.getByRole("button", { name: "Start shift", exact: true }).click(),
+    () => page.getByRole("button", { name: "Retry GPS", exact: true }).waitFor({ state: "visible" }),
+    "shift_start");
   await page.evaluate(() => window.__workflowGeoSetMode("denied"));
   await page.getByRole("button", { name: "Start shift", exact: true }).click();
   await page.getByRole("button", { name: "Retry GPS", exact: true }).waitFor({ state: "visible" });
@@ -175,6 +216,10 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
 
   // Exercise the rendered recovery lifecycle on one real state-aware swipe:
   // permission failure -> same durable intent retried -> pending GPS -> commit.
+  await exerciseWorkIntentPersistenceFailure(page,
+    () => completeWorkSwipe(page, "Going to pickup"),
+    () => page.getByRole("button", { name: "Retry GPS", exact: true }).waitFor({ state: "visible" }),
+    "trip_create");
   await page.evaluate(() => window.__workflowGeoSetMode("denied"));
   await completeWorkSwipe(page, "Going to pickup");
   await page.getByRole("button", { name: "Retry GPS", exact: true }).waitFor({ state: "visible" });
@@ -198,10 +243,14 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
     "retry must commit exactly one trip event for the original pending action");
 
   await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
-  await completeWorkSwipe(page, "Start trip");
-  await page.getByRole("heading", { name: "Trip Active", exact: true }).waitFor({ state: "visible" });
-  await completeWorkSwipe(page, "End trip");
-  await page.getByText("Fare and trip financials required", { exact: true }).waitFor({ state: "visible" });
+  await exerciseWorkIntentPersistenceFailure(page,
+    () => completeWorkSwipe(page, "Start trip"),
+    () => page.getByRole("heading", { name: "Trip Active", exact: true }).waitFor({ state: "visible" }),
+    "start_ride");
+  await exerciseWorkIntentPersistenceFailure(page,
+    () => completeWorkSwipe(page, "End trip"),
+    () => page.getByText("Fare and trip financials required", { exact: true }).waitFor({ state: "visible" }),
+    "end_ride");
 
   const completedPending = await readTripObligation(page, "completed_ride_financials", "pending");
   if (!completedPending?.data?.tripId || !completedPending.data.tripContext?.driverId ||
@@ -230,10 +279,14 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
   // Fare submission completes the financial task only. Work returns to
   // shift_active; the driver must manually swipe to create the next trip.
   await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
-  await completeWorkSwipe(page, "Going to pickup");
-  await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
-  await page.getByRole("button", { name: "Cancel trip", exact: true }).click();
-  await page.getByText("Cancellation fee required", { exact: true }).waitFor({ state: "visible" });
+  await exerciseWorkIntentPersistenceFailure(page,
+    () => completeWorkSwipe(page, "Going to pickup"),
+    () => page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" }),
+    "trip_create");
+  await exerciseWorkIntentPersistenceFailure(page,
+    () => page.getByRole("button", { name: "Cancel trip", exact: true }).click(),
+    () => page.getByText("Cancellation fee required", exact: true).waitFor({ state: "visible" }),
+    "cancel_ride");
   const cancellationPending = await readTripObligation(page, "cancellation_fee", "pending");
   if (!cancellationPending?.data?.tripId || !cancellationPending.data.tripContext?.driverId ||
       !cancellationPending.data.tripContext?.vehicleId) {
@@ -260,6 +313,10 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
   // a denied fix must not close the shift, a pending fix must not advance it,
   // and retry must commit exactly one shift_end event.
   await page.getByLabel("Shift-end odometer (km)").fill("1000");
+  await exerciseWorkIntentPersistenceFailure(page,
+    () => page.getByRole("button", { name: "End shift", exact: true }).click(),
+    () => page.getByRole("button", { name: "Retry GPS", exact: true }).waitFor({ state: "visible" }),
+    "shift_end");
   const shiftEndCountBefore = (await readBrowserDriverEvents(page))
     .filter(event => event.command.eventType === "shift_end").length;
   await page.evaluate(() => window.__workflowGeoSetMode("denied"));
@@ -287,13 +344,17 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
   // Work journey can still prove that pickup approach gates End Shift.
   await page.getByLabel("Shift-start odometer (km)").fill("1000");
   await page.evaluate(() => window.__workflowGeoSetMode("success"));
-  await page.getByRole("button", { name: "Start shift", exact: true }).click();
-  await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
+  await exerciseWorkIntentPersistenceFailure(page,
+    () => page.getByRole("button", { name: "Start shift", exact: true }).click(),
+    () => page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" }),
+    "shift_start");
   assert.equal((await readBrowserDriverEvents(page))
     .filter(event => event.command.eventType === "shift_start").length, 2,
   "the follow-on shift must start exactly once after the recovered End Shift");
-  await completeWorkSwipe(page, "Going to pickup");
-  await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
+  await exerciseWorkIntentPersistenceFailure(page,
+    () => completeWorkSwipe(page, "Going to pickup"),
+    () => page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" }),
+    "trip_create");
   assert.equal(await page.getByLabel("Shift-end odometer (km)").count(), 0,
     "shift end must not be offered while pickup approach is active");
 
