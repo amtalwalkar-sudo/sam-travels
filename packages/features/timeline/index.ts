@@ -1,4 +1,5 @@
 export { TIMELINE_FEATURE_EXTENSION, TIMELINE_PRESENTATION_SCREEN } from "./runtime";
+export { TimelineScreen } from "./presentation/TimelineScreen";
 export type { TimelineScreenContext } from "./presentation/timeline-screen-model";
 export { TimelineProjectionService } from "./application/timeline-projection-service";
 export type { TimelineReadModel, TimelineEventSource, TimelineEvidenceSource } from "./application/timeline-projection-service";
