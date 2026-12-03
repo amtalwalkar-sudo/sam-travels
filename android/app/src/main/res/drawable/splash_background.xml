@@ -1,4 +1,8 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="#f4f6f8"/>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#f4f6f8"/>
+        </shape>
+    </item>
     <item android:drawable="@drawable/splash_icon" android:width="120dp" android:height="120dp" android:gravity="center"/>
 </layer-list>
