@@ -66,7 +66,7 @@ async function installNextAdminRecordCommitFailure(page) {
 }
 
 /** Injects one failure into the production-composed Admin action's authoritative IndexedDB record write. */
-export async function exerciseAdminRecordCommitFailure(page, submit, successText, actionName) {
+export async function exerciseAdminRecordCommitFailure(page, submit, successAssertion, actionName) {
   const before = await readAuthoritativeRecords(page);
   const formValuesBefore = await readVisibleAdminFormValues(page);
   await assertVisibleControlsAccessible(page, actionName + " form before submit");
@@ -84,7 +84,8 @@ export async function exerciseAdminRecordCommitFailure(page, submit, successText
   await assertVisibleControlsAccessible(page, actionName + " failed-save retry state");
   await page.evaluate(() => window.__restoreAdminRecordCommitFailure?.());
   await submit();
-  await page.getByRole("status").filter({ hasText: successText }).last().waitFor({
+  if (typeof successAssertion === "function") await successAssertion();
+  else await page.getByRole("status").filter({ hasText: successAssertion }).last().waitFor({
     state: "visible", timeout: 15000,
   });
   const afterRetry = await readAuthoritativeRecords(page);
