@@ -25,8 +25,10 @@ try {
   const saving = panel.getByRole("button", { name: "Saving…", exact: true });
   await saving.waitFor();
   assert.equal(await saving.isDisabled(), true, "Fuel submit must be disabled while the purchase commit is pending");
+  await panel.locator("form").evaluate(form => form.requestSubmit());
+  await page.waitForTimeout(50);
   assert.equal(await page.evaluate(() => window.__fuelSubmitAttempts), 1,
-    "one click must dispatch exactly one Fuel submission while pending");
+    "a second programmatic/keyboard form submit while pending must not dispatch a duplicate Fuel purchase");
   await panel.getByRole("status").filter({ hasText: "Controlled Fuel persistence failure" }).waitFor();
   assert.equal(await submit.isEnabled(), true, "failed Fuel persistence must leave the form retryable");
   assert.equal(await page.evaluate(() => window.__fuelDurableCommits), 0,
