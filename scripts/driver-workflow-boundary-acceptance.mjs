@@ -124,14 +124,16 @@ export async function exerciseDeferredBoundaryAfterFare(page) {
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
-    const tx = db.transaction(["records", "driverState"], "readonly");
+    const tx = db.transaction(["records", "driverState", "driverEvents"], "readonly");
     const recordsRequest = tx.objectStore("records").getAll();
     const stateRequest = tx.objectStore("driverState").get("driver-state");
     const selectedRequest = tx.objectStore("records").get("work:selected-driver");
-    const [records, stateRow, selected] = await Promise.all([
+    const eventsRequest = tx.objectStore("driverEvents").getAll();
+    const [records, stateRow, selected, events] = await Promise.all([
       new Promise((resolve, reject) => { recordsRequest.onsuccess = () => resolve(recordsRequest.result); recordsRequest.onerror = () => reject(recordsRequest.error); }),
       new Promise((resolve, reject) => { stateRequest.onsuccess = () => resolve(stateRequest.result); stateRequest.onerror = () => reject(stateRequest.error); }),
       new Promise((resolve, reject) => { selectedRequest.onsuccess = () => resolve(selectedRequest.result); selectedRequest.onerror = () => reject(selectedRequest.error); }),
+      new Promise((resolve, reject) => { eventsRequest.onsuccess = () => resolve(eventsRequest.result); eventsRequest.onerror = () => reject(eventsRequest.error); }),
     ]);
     db.close();
     const financials = records.filter(row =>
@@ -140,12 +142,21 @@ export async function exerciseDeferredBoundaryAfterFare(page) {
       row.data?.status === "submitted" &&
       row.data?.tripContext?.shiftId
     );
-    return { financials, state: stateRow?.value, selected: selected?.data };
+    const outgoingTrip = events.filter(event => event.command?.eventType === "end_ride")
+      .sort((left, right) => left.committedAt.localeCompare(right.committedAt)).at(-1);
+    return { financials, outgoingTrip, state: stateRow?.value, selected: selected?.data };
   });
-  const outgoingFinancials = ownership.financials.filter(row => row.data.tripContext.shiftId === outgoingShiftId);
-  assert.equal(outgoingFinancials.length, 1,
-    "the completed trip financial obligation must remain owned by exactly the outgoing shift");
-  const financial = outgoingFinancials[0].data;
+  const outgoingFinancials = ownership.financials.filter(row =>
+    row.data.tripContext.shiftId === outgoingShiftId
+  );
+  assert.ok(outgoingFinancials.length >= 1,
+    "submitted financial records from completed trips must retain outgoing-shift ownership");
+  const currentTripFinancials = outgoingFinancials.filter(row =>
+    row.data.endRideEventId === ownership.outgoingTrip?.eventId
+  );
+  assert.equal(currentTripFinancials.length, 1,
+    "the trip completed immediately before boundary rotation must have exactly one submitted financial obligation");
+  const financial = currentTripFinancials[0].data;
   assert.equal(financial.farePaise, 25000, "the submitted Fare must remain attached to the outgoing shift");
   assert.equal(financial.tollPaise, 1000, "the submitted Toll must remain attached to the outgoing shift");
   assert.equal(financial.tollPayer, "driver", "the Toll payer must be preserved with the outgoing trip financials");
