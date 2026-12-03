@@ -288,7 +288,11 @@ try {
   await page.getByLabel("Amount (₹)").fill("1200");
   await exerciseAdminRecordCommitFailure(page,
     () => page.getByRole("button", { name: "Save maintenance record", exact: true }).click(),
-    "Service visit saved.", "Maintenance service visit");
+    "Service visit saved.", "Maintenance service visit",
+    async () => {
+      await page.getByRole("button", { name: "Close and keep draft", exact: true }).click();
+      await page.getByRole("button", { name: "Resume draft", exact: true }).click();
+    });
 
   await page.locator("#admin-section-panel-maintenance .admin-vehicle-context select").first().selectOption("expense");
   await page.getByRole("button", { name: "Start general expense", exact: true }).click();
