@@ -236,15 +236,15 @@ try {
     return rows;
   });
   committedEvents.sort((left, right) => left.revision - right.revision);
-  assert.equal(committedEvents.length, 7, "the rendered journey must commit all seven Work events");
+  assert.equal(committedEvents.length, 9, "the rendered journey must commit all nine Work events");
   assert.deepEqual(committedEvents.map(event => event.command.eventType),
-    ["shift_start", "trip_create", "start_ride", "end_ride", "trip_create", "cancel_ride", "trip_create"]);
-  assert.equal(new Set(committedEvents.map(event => event.gps.fixAt)).size, 7,
+    ["shift_start", "trip_create", "start_ride", "end_ride", "trip_create", "cancel_ride", "shift_end", "shift_start", "trip_create"]);
+  assert.equal(new Set(committedEvents.map(event => event.gps.fixAt)).size, 9,
     "each persisted Work event must retain its own GPS fix timestamp");
-  assert.equal(new Set(committedEvents.map(event => event.gps.latitude)).size, 7,
+  assert.equal(new Set(committedEvents.map(event => event.gps.latitude)).size, 9,
     "each persisted Work event must retain its own independently acquired coordinates");
-  assert.equal(await page.evaluate(() => Number(localStorage.getItem("__workflow_geo_calls") || "0")), 9,
-    "each committed event plus the two deliberate failed-and-retried GPS attempts (shift start and trip creation) must acquire its own fix request");
+  assert.equal(await page.evaluate(() => Number(localStorage.getItem("__workflow_geo_calls") || "0")), 12,
+    "each committed event plus the three deliberate failed-and-retried GPS attempts (initial shift start, trip creation and shift end) must acquire its own fix request");
   await page.waitForFunction(async eventIds => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => {
