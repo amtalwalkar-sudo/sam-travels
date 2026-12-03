@@ -1,7 +1,7 @@
 import { useCallback,useEffect,useRef,useState,type FormEvent } from "react";
-import type { AdminPresentationServices, FormWorkingCopy, MaintenanceExpenseItemV1 } from "../../../../packages/application/src";
+import type { AdminPresentationServices,FormWorkingCopy,MaintenanceExpenseItemV1 } from "../../../../packages/application/src";
 import {
-  MAINTENANCE_VISIT_FORM_V1, MAINTENANCE_EXPENSE_FORM_V1, MAINTENANCE_RATE_FORM_V1,
+  MAINTENANCE_VISIT_FORM_V1,MAINTENANCE_EXPENSE_FORM_V1,MAINTENANCE_RATE_FORM_V1,
 } from "../../../../packages/application/src";
 import { useAdminMaintenanceServices, useAdminMaintenanceCorrectionAdapter } from "./admin-services-context";
 import { MaintenanceExpenseCorrection } from "./MaintenanceExpenseCorrection";
@@ -303,7 +303,7 @@ export function MaintenanceSection() {
       </div>}
       {activeForm && activeForm !== "rate" && <form className="admin-capability-form" onSubmit={saveRecord}>
         <strong>{activeForm === "visit" ? "Service visit" : "General maintenance expense"}</strong>
-        <fieldset className="admin-maintenance-fields" disabled={busy || copy?.status === "pending"}>
+        <fieldset className="admin-maintenance-fields" disabled={busy||copy?.status==="pending"}>
         <div className="loan-form-grid">
           <label>{activeForm === "visit" ? "Maintenance type" : "Expense name"}<input required value={title} onChange={e => updateCommonField("title", e.target.value)} /></label>
           <label>Date<input required type="date" value={date} onChange={e => updateCommonField("date", e.target.value)} /></label>
@@ -338,9 +338,9 @@ export function MaintenanceSection() {
         <label>New rate (₹ per km)<input required type="number" min="0" step="0.01" value={rate} onChange={e => {
           setRate(e.target.value);
           queueFieldUpdate("ratePaisePerKm", e.target.value.trim() ? Math.round(Number(e.target.value) * 100) : undefined);
-        }} /></label>
+        }} /></label></fieldset>
         <div className="loan-form-actions">
-          <button className="admin-secondary" disabled={busy || !copy}>Save rate</button>
+          <button className="admin-secondary" disabled={!copy||busy}>Save rate</button>
           <button className="admin-secondary" type="button" disabled={busy} onClick={() => void closeActiveForm()}>Close and keep draft</button>
         </div>
         {copy && <small className="admin-hint">Draft status · {copy.status.replaceAll("_", " ")} · revision {copy.revision}</small>}
