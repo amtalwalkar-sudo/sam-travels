@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { assertVisibleControlsAccessible } from "./assert-visible-controls.mjs";
 
 async function readWorkAuthoritativeSnapshot(page) {
   return page.evaluate(async () => {
@@ -67,6 +68,7 @@ export async function exerciseWorkFinancialCommitFailure(page, submit, retryAsse
   const before = await readTripFinancialObligations(page);
   const pending = before.find(row => row.data?.kind === kind && row.data?.status === "pending");
   assert.ok(pending, kind + " must have an authoritative pending obligation before submission");
+  await assertVisibleControlsAccessible(page, kind + " financial form before submit");
   await page.evaluate(() => {
     const originalPut = IDBObjectStore.prototype.put;
     const originalAdd = IDBObjectStore.prototype.add;
@@ -105,6 +107,7 @@ export async function exerciseWorkFinancialCommitFailure(page, submit, retryAsse
     kind + " must exercise the production Work financial-record persistence boundary");
   assert.deepEqual(await readTripFinancialObligations(page), before,
     kind + " failed submission must preserve the pending obligation and create no partial financial result");
+  await assertVisibleControlsAccessible(page, kind + " financial form after failed submit");
   await page.evaluate(() => window.__restoreWorkFinancialCommitFailure?.());
   await submit();
   await retryAssertion();
@@ -121,6 +124,7 @@ export async function exerciseWorkFinancialCommitFailure(page, submit, retryAsse
 export async function exerciseWorkIntentPersistenceFailure(page, action, retryAssertion, eventType) {
   const before = await readWorkAuthoritativeSnapshot(page);
   const beforeCount = before.events.filter(event => event.command.eventType === eventType).length;
+  await assertVisibleControlsAccessible(page, eventType + " Work action before persistence attempt");
   await installWorkIntentCommitFailure(page);
   await action();
   await page.locator(".driver-message").filter({
@@ -130,6 +134,7 @@ export async function exerciseWorkIntentPersistenceFailure(page, action, retryAs
     eventType + " must exercise the production PWA intent-persistence boundary");
   assert.deepEqual(await readWorkAuthoritativeSnapshot(page), before,
     eventType + " persistence failure must leave event, state, intent and continuation records unchanged");
+  await assertVisibleControlsAccessible(page, eventType + " Work action after persistence failure");
   await page.evaluate(() => window.__restoreWorkIntentAdd?.());
   await action();
   await retryAssertion();
