@@ -33,11 +33,16 @@ export async function assertVisibleControlsAccessible(page, screenName) {
       role: element.getAttribute("role") ?? "",
       name: name.replace(/\\s+/g, " ").trim(),
       disabled: element.hasAttribute("disabled") || element.getAttribute("aria-disabled") === "true",
+      ariaCurrent: element.getAttribute("aria-current") ?? undefined,
+      ariaExpanded: element.getAttribute("aria-expanded") ?? undefined,
+      ariaSelected: element.getAttribute("aria-selected") ?? undefined,
+      checked: typeof element.checked === "boolean" ? element.checked : undefined,
     };
   }));
   const missing = controls.filter(control => !control.name);
   assert.deepEqual(missing, [], screenName + " has visible controls without accessible names");
   console.log("[visible-control-audit]", screenName + ":", controls.length, "controls named");
+  console.log("[visible-control-inventory]", screenName, JSON.stringify(controls));
   return controls;
 }
 
