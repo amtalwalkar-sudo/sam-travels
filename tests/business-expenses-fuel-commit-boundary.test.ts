@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import "fake-indexeddb/auto";
+import { DexieRecordRepository } from "../packages/storage-browser/src/index";
+import { browserDatabase } from "../packages/storage-browser/src/database";
 import { createBusinessExpenseFormSubmissionHandler } from "../apps/web/src/business-expense-form-submission";
 import { FUEL_ENTRY_FORM_V1 } from "../packages/application/src";
 import type { AtomicRecordBatchRepository, AtomicRecordMutation } from "../packages/core/src/repositories";
@@ -104,4 +107,75 @@ describe("Fuel form authoritative local commit boundary", () => {
     expect(rows.filter(row => row.id === purchaseId)).toHaveLength(1);
     expect(rows.filter(row => row.id === "__sam_travels_feature_operation__:fuel-local-commit-retry")).toHaveLength(1);
   });
+
+  it("rolls back a real IndexedDB purchase transaction and retries the same Fuel operation exactly once", async () => {
+    await browserDatabase.records.clear();
+    const repository = new DexieRecordRepository();
+    const vehicles = { async getById(id: string) { return id === vehicleId ? vehicle : undefined; } };
+    const service = new BusinessExpensesService(repository, domain, vehicles,
+      () => "2026-11-19T04:00:00.000Z");
+    const gpsStarts: string[] = [];
+    const gpsOutcomes = vi.fn(async (_outcome: unknown) => undefined);
+    const locationEnrichment = {
+      async beginFuelLocationCapture(eventId: string) {
+        if (!await repository.get(eventId.slice("fuel:".length))) {
+          throw new Error("fuel_gps_started_before_purchase_commit");
+        }
+        gpsStarts.push(eventId);
+      },
+      recordFuelLocationCapture: gpsOutcomes,
+    };
+    vi.stubGlobal("navigator", {
+      geolocation: {
+        getCurrentPosition(_success: unknown, failure: (error: unknown) => void) {
+          failure({ code: 1, message: "permission denied" });
+        },
+      },
+    });
+    const submit = createBusinessExpenseFormSubmissionHandler(service, "web", locationEnrichment as never);
+    const command = {
+      formId: FUEL_ENTRY_FORM_V1.id, action: "submit",
+      instanceId: "123e4567-e89b-42d3-a456-426614174099",
+      operationId: "fuel-indexeddb-atomic-retry",
+      submittedAt: "2026-11-19T04:00:00.000Z",
+      payloadFingerprint: '{"amountRupees":990,"priceRupeesPerKg":82.5}',
+      values: { vehicleId, odometerKm: 45001, priceRupeesPerKg: 82.5, amountRupees: 990, partialRefill: false },
+    } as never;
+
+    const table = browserDatabase.records;
+    const nativeBulkPut = table.bulkPut.bind(table);
+    let injected = false;
+    table.bulkPut = (async (...args: Parameters<typeof nativeBulkPut>) => {
+      const result = await nativeBulkPut(...args);
+      if (!injected) {
+        injected = true;
+        throw new Error("injected_fuel_indexeddb_transaction_failure");
+      }
+      return result;
+    }) as typeof table.bulkPut;
+    try {
+      await expect(submit(command)).rejects.toThrow("injected_fuel_indexeddb_transaction_failure");
+    } finally {
+      table.bulkPut = nativeBulkPut as typeof table.bulkPut;
+    }
+
+    const purchaseId = "feature:business-expenses:fuel:123e4567-e89b-42d3-a456-426614174099";
+    const operationId = "__sam_travels_feature_operation__:fuel-indexeddb-atomic-retry";
+    expect(injected).toBe(true);
+    expect(await repository.get(purchaseId)).toBeUndefined();
+    expect(await repository.get(operationId)).toBeUndefined();
+    expect(await service.listFuelPurchases()).toHaveLength(0);
+    expect(gpsStarts).toEqual([]);
+    expect(gpsOutcomes).not.toHaveBeenCalled();
+
+    await submit(command);
+    await vi.waitFor(() => expect(gpsOutcomes).toHaveBeenCalledTimes(1));
+    expect((await service.listFuelPurchases()).map(row => row.id)).toEqual([purchaseId]);
+    expect(gpsStarts).toEqual(["fuel:" + purchaseId]);
+    expect(await repository.get(operationId)).toMatchObject({ id: operationId });
+    expect((await repository.list()).filter(row => row.id === purchaseId)).toHaveLength(1);
+    expect((await repository.list()).filter(row => row.id === operationId)).toHaveLength(1);
+    await browserDatabase.records.clear();
+  });
+
 });
