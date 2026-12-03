@@ -44,9 +44,9 @@ assert.ok(stores.has("sam-travels-shell-3"), "install creates the versioned shel
 assert.ok(stores.get("sam-travels-shell-3").has("/"), "install precaches the app shell");
 assert.ok(stores.get("sam-travels-shell-3").has("/icons/icon-192.svg"), "install precaches the PWA install icon");
 
-for (const name of ["sam-travels-shell-1", "sam-travels-shell-4"]) stores.set(name, new Map());
+for (const name of ["sam-travels-shell-1", "sam-travels-shell-2"]) stores.set(name, new Map());
 await dispatch("activate", { waitUntil(promise) { this.pending = promise; } });
-assert.deepEqual([...stores.keys()].sort(), ["sam-travels-shell-3", "sam-travels-shell-3"]);
+assert.deepEqual([...stores.keys()].sort(), ["sam-travels-shell-2", "sam-travels-shell-3"]);
 assert.equal(claimed, true, "activation claims clients after retaining a rollback cache");
 
 let responded = false;
