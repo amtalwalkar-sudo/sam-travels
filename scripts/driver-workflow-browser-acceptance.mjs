@@ -341,6 +341,80 @@ try {
   await page.getByText("Shift started", { exact: true }).first().waitFor({ state: "visible" });
 
   await page.getByRole("button", { name: "Drive", exact: true }).click();
+  const boundary = await page.evaluate(async () => {
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const row = await new Promise((resolve, reject) => {
+      const read = db.transaction("driverState", "readonly").objectStore("driverState").get("driver-state");
+      read.onsuccess = () => resolve(read.result);
+      read.onerror = () => reject(read.error);
+    });
+    db.close();
+    const startedMs = Date.parse(row.value.shiftStartedAt);
+    const localClock = new Date(startedMs + 330 * 60_000);
+    localClock.setUTCHours(4, 0, 0, 0);
+    if (localClock.getTime() <= startedMs + 330 * 60_000) localClock.setUTCDate(localClock.getUTCDate() + 1);
+    const boundaryMs = localClock.getTime() - 330 * 60_000;
+    window.__workflowSetNow(boundaryMs + 60_000);
+    return { boundaryAt: new Date(boundaryMs).toISOString(), now: new Date().toISOString() };
+  });
+  assert.ok(Date.parse(boundary.now) > Date.parse(boundary.boundaryAt),
+    "the controlled browser clock must cross the next 04:00 Asia/Kolkata boundary");
+
+  // The current pickup trip was created before 04:00. Rotation must wait for
+  // cancellation-fee finalization; the boundary prompt must not interrupt it.
+  await page.getByRole("button", { name: "Cancel trip", exact: true }).click();
+  await page.getByText("Cancellation fee required", { exact: true }).waitFor({ state: "visible" });
+  await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
+  assert.equal(await page.getByText("04:00 operational-day boundary reached", { exact: true }).count(), 0,
+    "04:00 odometer confirmation must remain deferred while the cancellation fee is unsaved");
+  await page.getByLabel("Cancellation fee in rupees").fill("0");
+  await page.getByRole("button", { name: "Save cancellation fee", exact: true }).click();
+  await page.getByText("Cancellation fee saved securely", { exact: true }).waitFor({ state: "visible" });
+  await page.getByText("04:00 operational-day boundary reached", { exact: true }).waitFor({ state: "visible" });
+  const boundaryOdometer = page.getByLabel("Boundary odometer (km)");
+  assert.equal(await boundaryOdometer.inputValue(), "1000",
+    "deferred boundary confirmation must prefill the last confirmed odometer");
+  await page.getByRole("button", { name: "Confirm odometer and rotate shift", exact: true }).click();
+  await page.waitForFunction(async () => {
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const rows = await new Promise((resolve, reject) => {
+      const read = db.transaction("driverEvents", "readonly").objectStore("driverEvents").getAll();
+      read.onsuccess = () => resolve(read.result);
+      read.onerror = () => reject(read.error);
+    });
+    db.close();
+    return rows.some(event => event.command.eventType === "shift_rotate");
+  }, { timeout: 15000 });
+  const rotationEvents = await page.evaluate(async () => {
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const rows = await new Promise((resolve, reject) => {
+      const read = db.transaction("driverEvents", "readonly").objectStore("driverEvents").getAll();
+      read.onsuccess = () => resolve(read.result);
+      read.onerror = () => reject(read.error);
+    });
+    db.close();
+    return rows.filter(event => event.command.eventType === "shift_rotate");
+  });
+  assert.equal(rotationEvents.length, 1, "the deferred 04:00 boundary must rotate exactly once");
+  assert.equal(rotationEvents[0].command.rotation.boundaryAt, boundary.boundaryAt);
+  assert.equal(rotationEvents[0].command.odometer.readingKm, 1000);
+  assert.equal(rotationEvents[0].command.odometer.businessKm, 0);
+  await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
+
+  await page.locator('input[type="range"][aria-label="Swipe to Going to pickup"]').press("End");
+  await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
   await page.locator('input[type="range"][aria-label="Swipe to Start trip"]').press("End");
   await page.getByRole("heading", { name: "Trip Active", exact: true }).waitFor({ state: "visible" });
   await page.locator('input[type="range"][aria-label="Swipe to End trip"]').press("End");
