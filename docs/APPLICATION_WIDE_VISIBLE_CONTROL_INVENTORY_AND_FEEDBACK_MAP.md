@@ -102,3 +102,31 @@ This field-level inventory closes the *canonical form-definition inventory* port
 ## Explicit limitations
 
 The inventory and browser tests do not replace physical Android/OEM acceptance, live Geoapify provider verification or live Dropbox account acceptance. Those are separately deferred external/device gates; deterministic local geocoder, offline, WorkManager, OAuth-mock and cross-platform restore behaviour remain automated.
+
+
+## Latest A15 evidence reconciliation — exact PR head `c7b5d98d73563bdb02635111f510b1d420b40e98`
+
+CI run [#47098002718](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/47098002718) completed successfully on the exact current PR head. Architecture, Web, Android, Cross-platform encrypted backup restore and Integrated regression all passed. Production geocoder verification was not run by the PR workflow and remains deferred. The rows below supersede the earlier "next priority work" wording above where newer evidence exists; they do not close A15 globally.
+
+| Control family | Evidence now established on current head | Residual acceptance work (do not assume covered) |
+|---|---|---|
+| Global navigation | Rendered journeys navigate among Work, Admin, Timeline, Performance and Settings in their exercised paths; accessible-name helper runs in the audited rendered states | Enumerate each navigation action's active/selected state, back/return behaviour and failure/precondition where applicable; accessibility naming alone is not proof of action effect |
+| Admin section navigation and forms | Existing rendered Admin workspace/form journeys plus `admin-action-failure-browser-acceptance.mjs` prove a representative Platform Fee action's pending/disabled state, visible persistence failure, retry, success, and suppression of a concurrent duplicate submit | Extend evidence only where distinct action families have materially different effects (e.g. renew/correct/settle versus create/save). Current controlled persistence harness is not durable backend idempotency or ambiguous-network retry proof |
+| Work shift and trip controls | Browser rendered Work journeys, Android `DriverOverlayWorkflowAcceptanceTest`, cross-surface parity tests and Android Room/workflow gates pass on this head | Per-control interruption and recovery matrix for Start Shift, Rotate, End Shift, pickup, Start Ride, End Trip and Cancel is not exhaustive; do not infer every race from representative sequences |
+| Fuel Entry | Production-composed `fuel-entry-browser-acceptance.mjs` verifies persisted purchase, separate GPS evidence, denied-permission state, foreground recovery, no duplicate purchase, captured coordinates/fix timestamp, offline flow and draft recovery. `fuel-submission-state-browser-acceptance.mjs` verifies rendered pending/error/retry and duplicate-dispatch guarding in a controlled submission harness | Controlled submission harness does not prove backend idempotency under ambiguous network outcomes. Browser GPS provider is stubbed/controlled; physical GPS/OEM and live provider remain deferred. Keep purchase persistence independent from GPS capture and verify any future changes against this invariant |
+| Timeline | `timeline-control-failure-browser-acceptance.mjs` renders the production `TimelineScreen` and proves refresh pending/disabled feedback, visible loader failure, retry, successful recovery, error clearing and period navigation | This is a controlled loader seam; independent period-navigation and event-detail failure branches, plus all data-source failures, are not individually proven |
+| Performance | `performance-control-failure-browser-acceptance.mjs` renders the production `PerformanceScreen` and proves refresh pending/disabled feedback, visible calculation failure, retry, successful recovery, cleared error and restored KPI drilldown | Per-tab and per-drilldown failure/recovery branches are not individually asserted; the refresh lifecycle pass does not close the entire Performance family |
+| Backup and Settings | BackupPanel pending upload, disabled mutation controls, simulated failure/retry and restore/rollback journey remain covered by prior rendered evidence; current-head Android and cross-platform restore gates pass | Live Dropbox account integration remains deferred. Independent checkpoint/history/recovery-key/retention controls still need a per-action crosswalk where their lifecycle differs |
+| Device readiness | Android rendered Settings handoff/return/recheck and device-readiness behaviour tests remain established; Android build/instrumentation and required gate pass on current head | OS-specific Settings launch failure/fallback and permission-denial branches are not exhaustively rendered. No physical OEM acceptance claim |
+| Production location/geocoding | Fuel GPS browser journey verifies controlled device-provider success/denial and durable evidence separation; Android location lifecycle tests pass | Live geocoder job was not run on this PR. Physical GPS/OEM, real provider/network and live geocoding remain unpassed |
+
+### A15 disposition and closure rule
+
+- Canonical form-field inventory and form-conformance coverage remain established for the 19 versioned form definitions.
+- Current-head rendered tests add bounded action-family evidence for Performance, Admin, Timeline and Fuel. Record each result only for the tested path.
+- The remaining work is a control-by-control evidence crosswalk: for each visible non-form control instance, identify its precondition, action, observable/durable effect, pending/disabled feedback, success feedback, and applicable failure/retry/recovery path. Mark a dimension "not applicable" only with a reason grounded in that control's contract.
+- Do not add another harness when an existing test already proves the same behaviour. Prefer mapping existing test assertions to inventory rows and identifying genuinely uncovered controls.
+- Do not claim backend exactly-once semantics from a component-level in-flight guard or mocked persistence test.
+- Do not claim live GPS/geocoder, Dropbox or physical-device/OEM acceptance from controlled browser/emulator tests.
+
+**A15 status: PARTIALLY EVIDENCED — NOT CLOSED.** The current green CI is a reliable execution baseline, not a substitute for the residual control-level evidence above.
