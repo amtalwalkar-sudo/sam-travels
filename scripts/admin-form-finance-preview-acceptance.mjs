@@ -21,7 +21,9 @@ async function readLoanEvidence(page) {
     const payments = rows.find(row => row.id === "feature:finance:payments:" + suffix);
     return {
       loanRevision: loan.revision, lifecycleState: loan.data.lifecycleState,
+      prepaymentRecordRevision: prepayments?.revision ?? null,
       prepaymentRevisions: prepayments?.data?.revisions?.length ?? 0,
+      paymentLedgerRevision: payments?.revision ?? null,
       paymentEntries: payments?.data?.entries?.length ?? 0,
       settlements: (payments?.data?.entries ?? []).filter(entry => entry.kind === "settlement").length,
     };
