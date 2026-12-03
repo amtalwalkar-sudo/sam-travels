@@ -52,7 +52,7 @@ export function LoanPaymentsPanel({ loan, onChanged }: { loan: LoanEnvelope; onC
     setSettlementDate, setSettlementMethod, setSettlementReference, setSettlementPreview,
   });
   const { draftAvailability, formCopies, updateDraftField, clearDraftView, markCompleted,
-    openPaymentDraft, openPrepaymentDraft, openSettlementDraft, waitFor, getCopy } = drafts;
+    openPaymentDraft, openPrepaymentDraft, openSettlementDraft, restartRejectedDraft, waitFor, getCopy } = drafts;
   const schedule = schedules.find(item => item.version === Number(scheduleVersion));
   const paidEntries = useMemo(() => activePayments(entries), [entries]);
   const refresh = useCallback(async () => {
@@ -142,7 +142,7 @@ export function LoanPaymentsPanel({ loan, onChanged }: { loan: LoanEnvelope; onC
       setMessage("Final settlement recorded and Loan closed.");
       await refresh(); await onChanged?.();
     } catch (error) { await handleLoanPreviewFailure(error, "settlement", () => setSettlementPreview(null),
-      () => updateDraftField("settlement", "previewJson", ""), setMessage); }
+      () => restartRejectedDraft("settlement"), setMessage); }
     finally { setBusy(false); }
   }
 
@@ -180,7 +180,7 @@ export function LoanPaymentsPanel({ loan, onChanged }: { loan: LoanEnvelope; onC
       setMessage("Principal prepayment and revised schedule committed atomically.");
       await refresh(); onChanged?.();
     } catch (error) { await handleLoanPreviewFailure(error, "prepayment", () => setPrepaymentPreview(null),
-      () => updateDraftField("prepayment", "previewJson", ""), setMessage); }
+      () => restartRejectedDraft("prepayment"), setMessage); }
     finally { setBusy(false); }
   }
 
