@@ -118,7 +118,7 @@ describe("BusinessExpensesService", () => {
     expect((await service.listFuelPurchases())).toHaveLength(1);
     expect(gpsStarts).toEqual(["fuel:feature:business-expenses:fuel:123e4567-e89b-42d3-a456-426614174088"]);
     await vi.waitFor(() => expect(gpsOutcomes).toHaveBeenCalledTimes(1));
-    expect((await repository.list()).filter(row => row.id === committed?.id)).toHaveLength(1);
+    expect((await repository.list()).filter(row => row.id === "feature:business-expenses:fuel:123e4567-e89b-42d3-a456-426614174088")).toHaveLength(1);
     expect((await repository.list()).filter(row => row.id.startsWith("__sam_travels_feature_operation__:fuel-local-commit-retry"))).toHaveLength(1);
   });
 
