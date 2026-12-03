@@ -278,8 +278,57 @@ try {
   const correctedValidTo = seededDateOffset(seeded.today, -25);
   await pucCard.getByLabel("Field to correct").selectOption("validTo");
   await pucCard.getByLabel("Corrected valid-until date").fill(correctedValidTo);
-  await pucCard.getByLabel("Reason for correction").fill("Corrected against the original PUC certificate.");
-  await pucCard.getByRole("button", { name: "Append correction" }).click();
+  const correctionReason = "Corrected against the original PUC certificate.";
+  await pucCard.getByLabel("Reason for correction").fill(correctionReason);
+  await page.evaluate(() => {
+    const originalPut = IDBObjectStore.prototype.put;
+    let shouldFail = true;
+    IDBObjectStore.prototype.put = function(value, ...args) {
+      if (shouldFail && this.name === "records" &&
+          typeof value?.id === "string" && value.id.startsWith("historical-correction:")) {
+        shouldFail = false;
+        this.transaction.abort();
+        throw new Error("injected_compliance_correction_commit_failure");
+      }
+      return originalPut.call(this, value, ...args);
+    };
+    window.__restoreComplianceCorrectionPut = () => {
+      IDBObjectStore.prototype.put = originalPut;
+    };
+  });
+  const appendCorrection = pucCard.getByRole("button", { name: "Append correction" });
+  await appendCorrection.click();
+  await pucCard.getByRole("status").filter({ hasText: "injected_compliance_correction_commit_failure" }).waitFor();
+  if (await appendCorrection.isDisabled()) throw new Error("failed_compliance_correction_not_retryable");
+  if (await pucCard.getByLabel("Reason for correction").inputValue() !== correctionReason) {
+    throw new Error("failed_compliance_correction_lost_reason");
+  }
+  const failedCorrectionAudit = await page.evaluate(async ({ pucId }) => {
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const rows = await new Promise((resolve, reject) => {
+      const tx = db.transaction("records", "readonly");
+      const get = tx.objectStore("records").getAll();
+      get.onsuccess = () => resolve(get.result);
+      get.onerror = () => reject(get.error);
+    });
+    db.close();
+    return {
+      original: rows.find(row => row.id === pucId)?.data,
+      corrections: rows.filter(row => row.id.startsWith("historical-correction:") &&
+        row.data?.targetRecordId === pucId).length,
+    };
+  }, { pucId: seeded.pucIds[0] });
+  if (failedCorrectionAudit.original?.validTo !== seededDateOffset(seeded.today, -26) ||
+      failedCorrectionAudit.corrections !== 0) {
+    throw new Error("failed_compliance_correction_mutated_original_or_left_partial_record:" +
+      JSON.stringify(failedCorrectionAudit));
+  }
+  await page.evaluate(() => window.__restoreComplianceCorrectionPut?.());
+  await appendCorrection.click();
   await pucCard.getByText("Correction appended. The original Compliance record remains unchanged.", { exact: true }).waitFor();
   await pucCard.locator("details.compliance-correction-history > summary").click();
   await pucCard.getByText("valid To · admin", { exact: true }).waitFor();
@@ -310,7 +359,7 @@ try {
     throw new Error("compliance_correction_audit_or_original_immutability_invalid:" + JSON.stringify(correctionAudit));
   }
 
-  console.log("PASS: rendered Admin Compliance PWA shows fleet counts, separate gaps/overlaps, vehicle filtering, expiry states and append-only Compliance corrections; reject/confirm reviews persist exact source provenance; daily costs remain withheld or aggregate exactly as expected.");
+  console.log("PASS: rendered Admin Compliance PWA verifies review failure/retry, correction failure/retry, append-only provenance, source immutability, fleet counts, overlaps and daily-cost gating.");
 } finally {
   if (browser) await browser.close();
   try { process.kill(-server.pid, "SIGTERM"); } catch {}
