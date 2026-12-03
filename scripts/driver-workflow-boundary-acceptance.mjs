@@ -38,7 +38,13 @@ export async function exerciseDeferredBoundaryAfterFare(page) {
   await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
   assert.equal(await page.getByText("04:00 operational-day boundary reached", { exact: true }).count(), 0,
     "04:00 odometer confirmation must remain deferred while the required Fare is unsaved");
-  await page.getByLabel("Fare in rupees").fill("0");
+  await page.getByLabel("Fare in rupees").fill("250");
+  await page.getByText("Add Toll (optional)", { exact: true }).click();
+  await page.getByLabel("Toll in rupees").fill("10");
+  await page.getByLabel("Toll paid by").selectOption("driver");
+  await page.getByText("Add Parking (optional)", { exact: true }).click();
+  await page.getByLabel("Parking in rupees").fill("5");
+  await page.getByLabel("Parking paid by").selectOption("customer");
   await page.getByRole("button", { name: "Submit trip financials", exact: true }).click();
   await page.getByText("Fare and trip financials submitted", { exact: true }).waitFor({ state: "visible" });
   await page.getByText("04:00 operational-day boundary reached", { exact: true }).waitFor({ state: "visible" });
@@ -110,4 +116,56 @@ export async function exerciseDeferredBoundaryAfterFare(page) {
   assert.ok(dailyDistance, "the 04:00 rotation must create its outgoing daily business-kilometre contribution");
   assert.equal(dailyDistance.data.totalBusinessKm, 10,
     "the edited boundary increase must be allocated to the outgoing operational day's business total");
+
+  const outgoingShiftId = rotationEvents[0].command.rotation.outgoingShiftId;
+  const ownership = await page.evaluate(async () => {
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const tx = db.transaction(["records", "driverState"], "readonly");
+    const recordsRequest = tx.objectStore("records").getAll();
+    const stateRequest = tx.objectStore("driverState").get("driver-state");
+    const selectedRequest = tx.objectStore("records").get("work:selected-driver");
+    const [records, stateRow, selected] = await Promise.all([
+      new Promise((resolve, reject) => { recordsRequest.onsuccess = () => resolve(recordsRequest.result); recordsRequest.onerror = () => reject(recordsRequest.error); }),
+      new Promise((resolve, reject) => { stateRequest.onsuccess = () => resolve(stateRequest.result); stateRequest.onerror = () => reject(stateRequest.error); }),
+      new Promise((resolve, reject) => { selectedRequest.onsuccess = () => resolve(selectedRequest.result); selectedRequest.onerror = () => reject(selectedRequest.error); }),
+    ]);
+    db.close();
+    const financials = records.filter(row =>
+      row.id.startsWith("work:trip-financial-obligation:") &&
+      row.data?.kind === "completed_ride_financials" &&
+      row.data?.status === "submitted" &&
+      row.data?.tripContext?.shiftId
+    );
+    return { financials, state: stateRow?.value, selected: selected?.data };
+  });
+  const outgoingFinancials = ownership.financials.filter(row => row.data.tripContext.shiftId === outgoingShiftId);
+  assert.equal(outgoingFinancials.length, 1,
+    "the completed trip financial obligation must remain owned by exactly the outgoing shift");
+  const financial = outgoingFinancials[0].data;
+  assert.equal(financial.farePaise, 25000, "the submitted Fare must remain attached to the outgoing shift");
+  assert.equal(financial.tollPaise, 1000, "the submitted Toll must remain attached to the outgoing shift");
+  assert.equal(financial.tollPayer, "driver", "the Toll payer must be preserved with the outgoing trip financials");
+  assert.equal(financial.parkingPaise, 500, "the submitted Parking must remain attached to the outgoing shift");
+  assert.equal(financial.parkingPayer, "customer", "the Parking payer must be preserved with the outgoing trip financials");
+  assert.equal(financial.tripContext.operationalDate, dailyDistance.data.operationalDate,
+    "trip financials and the outgoing daily business-kilometre contribution must share the outgoing operational date");
+  assert.equal(financial.tripContext.shiftId, outgoingShiftId,
+    "the trip financial source context must not be reassigned to the incoming shift");
+
+  assert.equal(ownership.state?.shiftId, eventId,
+    "the incoming shift state must use the rotation event as its new shift identity");
+  assert.equal(ownership.state?.shiftStartedAt, boundary.boundaryAt,
+    "the incoming shift must start at the confirmed operational boundary");
+  assert.equal(ownership.state?.shiftStartOdometerKm, 1010,
+    "the incoming shift baseline must equal the outgoing shift's confirmed end reading");
+  assert.equal(ownership.state?.lastConfirmedOdometerKm, 1010,
+    "the latest confirmed odometer must be the shared boundary reading");
+  assert.equal(ownership.state?.shiftStartPersonalKm, 0,
+    "the shared boundary reading must not create an inter-shift personal-distance gap");
+  assert.equal(ownership.selected?.lockedShiftId, eventId,
+    "the continuous driver assignment lock must move to the incoming shift exactly once");
 }
