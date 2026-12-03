@@ -248,9 +248,16 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
   const shiftOn = driver?.state !== undefined && driver.state !== "idle" && driver.state !== "needs_attention";
   const tripOn = driver?.state === "going_to_pickup" || driver?.state === "trip_active" || driver?.state === "approach_active";
   const boundaryAt = driver?.shiftStartedAt ? nextOperationalBoundaryAt(driver.shiftStartedAt) : undefined;
-  const pendingBoundary = !!driver?.shiftContext && driver.state === "shift_active" && isOperationalBoundaryPending(driver.shiftStartedAt, now);
   const cancellationFees = useCancellationFeeWorkspace(tripFinancialForms, workspaceRefreshKey, setDriverMessage);
   const completedTripFinancials = useCompletedTripFinancialsWorkspace(tripFinancialForms, workspaceRefreshKey, setDriverMessage);
+  // Do not surface a deferred 04:00 odometer prompt until required post-trip
+  // financial work has been durably submitted and both obligation reads are current.
+  const pendingBoundary = !!driver?.shiftContext && driver.state === "shift_active" &&
+    isOperationalBoundaryPending(driver.shiftStartedAt, now) &&
+    cancellationFees.ready && completedTripFinancials.ready &&
+    cancellationFees.pendingCancellationFees.length === 0 &&
+    completedTripFinancials.pendingCompletedTripFinancials.length === 0 &&
+    !cancellationFees.cancellationFeeBusy && !completedTripFinancials.completedTripFinancialBusy;
   // A pending Fare does not block other actions: that product rule remains explicitly unresolved.
   const pendingBlocksWorkflow = pendingBoundary || pending.some((item) => item.reason !== "gps_recovery_window_expired") ||
     cancellationFees.pendingCancellationFees.length > 0 || cancellationFees.cancellationFeeBusy;
