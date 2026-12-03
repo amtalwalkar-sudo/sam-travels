@@ -152,6 +152,8 @@ jobs:
         run: node scripts/admin-workspace-browser-acceptance.mjs
       - name: Verify Admin form workflows through the rendered PWA
         run: node scripts/admin-form-browser-acceptance.mjs
+      - name: Verify Admin persistence failure, duplicate-submit prevention and retry through the rendered form
+        run: node scripts/admin-action-failure-browser-acceptance.mjs
       - name: Verify Fuel Entry draft recovery through the rendered PWA
         run: node scripts/fuel-entry-browser-acceptance.mjs
       - name: Verify Work shift transitions through the rendered PWA
