@@ -59,6 +59,34 @@ async function bumpLoanRevision(page) {
   });
 }
 
+async function injectLoanAtomicCommitFailure(page, restoreName) {
+  await page.evaluate((restoreName) => {
+    const originalPut = IDBObjectStore.prototype.put;
+    let failed = false;
+    IDBObjectStore.prototype.put = function(value, ...args) {
+      if (!failed && this.name === "records" &&
+          value?.id?.startsWith("feature:finance:loan:")) {
+        failed = true;
+        this.transaction.abort();
+        throw new Error("injected_finance_loan_atomic_commit_failure");
+      }
+      return originalPut.call(this, value, ...args);
+    };
+    window[restoreName] = () => { IDBObjectStore.prototype.put = originalPut; };
+    window[restoreName + "WasInjected"] = () => failed;
+  }, restoreName);
+}
+
+async function assertLoanCommitFailureAndRestore(page, restoreName, before, kind) {
+  const status = page.getByRole("status").filter({ hasText: "injected_finance_loan_atomic_commit_failure" });
+  await status.waitFor({ state: "visible", timeout: 15000 });
+  assert.equal(await page.evaluate(name => window[name + "WasInjected"]?.(), restoreName), true,
+    kind + " must inject failure at the production Loan aggregate commit boundary");
+  const after = await readLoanEvidence(page);
+  assert.deepEqual(after, before, kind + " failure must leave Loan, ledger and prepayment state unchanged");
+  await page.evaluate(name => window[name]?.(), restoreName);
+}
+
 export async function exerciseStalePrepaymentPreview(page, paymentPanel, today) {
   await paymentPanel.getByRole("button", { name: "Prepay principal", exact: true }).click();
   await paymentPanel.getByLabel("Prepayment date").fill(today);
@@ -78,8 +106,18 @@ export async function exerciseStalePrepaymentPreview(page, paymentPanel, today) 
   assert.equal(afterStale.paymentEntries, afterBump.paymentEntries);
   await paymentPanel.getByRole("button", { name: "Preview prepayment", exact: true }).click();
   await paymentPanel.getByText("Review before confirmation", { exact: true }).waitFor({ state: "visible", timeout: 15000 });
-  await paymentPanel.getByRole("button", { name: "Confirm prepayment", exact: true }).click();
+  const beforeCommit = await readLoanEvidence(page);
+  await injectLoanAtomicCommitFailure(page, "__restorePrepaymentLoanPut");
+  const confirm = paymentPanel.getByRole("button", { name: "Confirm prepayment", exact: true });
+  await confirm.click();
+  await assertLoanCommitFailureAndRestore(page, "__restorePrepaymentLoanPut", beforeCommit, "Prepayment");
+  assert.equal(await confirm.isEnabled(), true, "failed prepayment commit must remain actionable for retry");
+  await confirm.click();
   await paymentPanel.getByRole("status").filter({ hasText: "Principal prepayment and revised schedule committed atomically." }).waitFor({ state: "visible", timeout: 15000 });
+  const afterRetry = await readLoanEvidence(page);
+  assert.equal(afterRetry.loanRevision, beforeCommit.loanRevision + 1, "prepayment retry must advance the Loan once");
+  assert.equal(afterRetry.prepaymentRevisions, beforeCommit.prepaymentRevisions + 1, "prepayment retry must append exactly one immutable revision");
+  assert.equal(afterRetry.paymentEntries, beforeCommit.paymentEntries, "prepayment must not mutate the EMI payment ledger");
 }
 
 export async function exerciseStaleSettlementPreview(page, paymentPanel, settlementDate) {
@@ -103,6 +141,17 @@ export async function exerciseStaleSettlementPreview(page, paymentPanel, settlem
   assert.equal(afterStale.paymentEntries, afterBump.paymentEntries);
   await paymentPanel.getByRole("button", { name: "Check settlement amount", exact: true }).click();
   await paymentPanel.getByText("Settlement amount:", { exact: false }).waitFor({ state: "visible", timeout: 15000 });
-  await paymentPanel.getByRole("button", { name: "Confirm settlement and close Loan", exact: true }).click();
+  const beforeCommit = await readLoanEvidence(page);
+  await injectLoanAtomicCommitFailure(page, "__restoreSettlementLoanPut");
+  const confirm = paymentPanel.getByRole("button", { name: "Confirm settlement and close Loan", exact: true });
+  await confirm.click();
+  await assertLoanCommitFailureAndRestore(page, "__restoreSettlementLoanPut", beforeCommit, "Settlement");
+  assert.equal(await confirm.isEnabled(), true, "failed settlement commit must remain actionable for retry");
+  await confirm.click();
   await paymentPanel.getByRole("status").filter({ hasText: "Final settlement recorded and Loan closed." }).waitFor({ state: "visible" });
+  const afterRetry = await readLoanEvidence(page);
+  assert.equal(afterRetry.loanRevision, beforeCommit.loanRevision + 1, "settlement retry must close the Loan exactly once");
+  assert.equal(afterRetry.lifecycleState, "closed");
+  assert.equal(afterRetry.settlements, beforeCommit.settlements + 1, "settlement retry must append exactly one ledger entry");
+  assert.equal(afterRetry.paymentEntries, beforeCommit.paymentEntries + 1, "settlement retry must append one and only one payment-ledger entry");
 }
