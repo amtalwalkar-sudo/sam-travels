@@ -118,7 +118,7 @@ try {
     throw new Error("current_assignment_mismatch");
   }
   await page.reload({ waitUntil: "domcontentloaded" });
-  await page.getByText("Local workspace ready", { exact: true }).waitFor({ timeout: 30000 });
+  await page.getByRole("heading", { name: "Admin", exact: true }).waitFor({ timeout: 30000 });
   await page.getByRole("navigation", { name: "Primary navigation" })
     .getByRole("button", { name: "Admin", exact: true }).click();
   await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
