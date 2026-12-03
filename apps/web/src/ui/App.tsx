@@ -18,10 +18,14 @@ import { FuelEntryPanel } from "./FuelEntryPanel";
 import { ApplicationShell, primaryShellDefinition, type ApplicationShellProps, type PrimaryScreen } from "./ApplicationShell";
 import { PrimaryScreenComposition } from "./PrimaryScreenComposition";
 
-function screenFromLocation(): PrimaryScreen {
-  const requested = window.location.hash.replace(/^#/, "").toLowerCase();
+export function resolvePrimaryScreen(hash: string): PrimaryScreen {
+  const requested = hash.replace(/^#/, "").toLowerCase();
   const match = primaryShellDefinition.navigation.find(item => item.screen.toLowerCase() === requested);
   return match?.screen ?? primaryShellDefinition.initialScreen;
+}
+
+function screenFromLocation(): PrimaryScreen {
+  return resolvePrimaryScreen(window.location.hash);
 }
 
 export type AppProps = Readonly<{
