@@ -156,6 +156,8 @@ jobs:
         run: node scripts/admin-action-failure-browser-acceptance.mjs
       - name: Verify Fuel Entry draft recovery through the rendered PWA
         run: node scripts/fuel-entry-browser-acceptance.mjs
+      - name: Verify Fuel submission pending, failure, retry and exactly-once recovery through the rendered form
+        run: node scripts/fuel-submission-state-browser-acceptance.mjs
       - name: Verify Work shift transitions through the rendered PWA
         run: node scripts/driver-workflow-browser-acceptance.mjs
       - name: Verify Timeline refresh failure, retry and period controls through the rendered screen
