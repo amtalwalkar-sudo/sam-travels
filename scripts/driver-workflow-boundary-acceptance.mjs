@@ -45,6 +45,7 @@ export async function exerciseDeferredBoundaryAfterFare(page) {
   const boundaryOdometer = page.getByLabel("Boundary odometer (km)");
   assert.equal(await boundaryOdometer.inputValue(), "1000",
     "deferred boundary confirmation must prefill the last confirmed odometer");
+  await boundaryOdometer.fill("1010");
   const rotateButton = page.getByRole("button", { name: "Confirm odometer and rotate shift", exact: true });
   assert.equal(await rotateButton.isEnabled(), true, "the odometer confirmation must be actionable after Fare is saved");
   await rotateButton.click();
@@ -81,7 +82,32 @@ export async function exerciseDeferredBoundaryAfterFare(page) {
       })),
     }));
   assert.equal(rotationEvents[0].command.rotation.boundaryAt, boundary.boundaryAt);
-  assert.equal(rotationEvents[0].command.odometer.readingKm, 1000);
-  assert.equal(rotationEvents[0].command.odometer.businessKm, 0);
+  assert.equal(rotationEvents[0].command.odometer.readingKm, 1010,
+    "the edited boundary reading must be the authoritative shared end/start odometer");
+  assert.equal(rotationEvents[0].command.odometer.businessKm, 10,
+    "an upward edit at the 04:00 boundary belongs to outgoing-day business kilometres");
+  assert.equal(rotationEvents[0].command.odometer.personalKm, undefined,
+    "the 04:00 boundary increase must not be classified as personal kilometres");
+  assert.equal(rotationEvents[0].command.odometer.previousConfirmedKm, undefined,
+    "the 04:00 boundary must not use the normal inter-shift personal-gap fields");
   await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
+  const eventId = rotationEvents[0].eventId;
+  const dailyDistance = await page.evaluate(async (eventId) => {
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const rows = await new Promise((resolve, reject) => {
+      const read = db.transaction("records", "readonly").objectStore("records").getAll();
+      read.onsuccess = () => resolve(read.result);
+      read.onerror = () => reject(read.error);
+    });
+    db.close();
+    return rows.find(row => row.id.startsWith("work:daily-business-km:") &&
+      row.data?.entries?.some(entry => entry.shiftEndEventId === eventId));
+  }, eventId);
+  assert.ok(dailyDistance, "the 04:00 rotation must create its outgoing daily business-kilometre contribution");
+  assert.equal(dailyDistance.data.totalBusinessKm, 10,
+    "the edited boundary increase must be allocated to the outgoing operational day's business total");
 }
