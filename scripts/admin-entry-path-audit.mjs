@@ -175,7 +175,6 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
   assert.equal(recoveredEvents.filter(event => event.command.eventType === "trip_create").length, 1,
     "retry must commit exactly one trip event for the original pending action");
 
-  await completeWorkSwipe(page, "Start trip");
   await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
   await completeWorkSwipe(page, "Start trip");
   await page.getByRole("heading", { name: "Trip Active", exact: true }).waitFor({ state: "visible" });
