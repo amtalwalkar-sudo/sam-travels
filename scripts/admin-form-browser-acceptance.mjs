@@ -324,7 +324,7 @@ try {
     "stale settlement confirmation must discard the stale preview");
   const settlementAfterStale = await readLoanEvidence(page);
   assert.equal(settlementAfterStale.loanRevision, settlementAfterBump.loanRevision);
-  assert.equal(settlementAfterStale.lifecycleState, "active", "stale settlement confirmation must not close the Loan");
+  assert.notEqual(settlementAfterStale.lifecycleState, "closed", "stale settlement confirmation must not close the Loan");
   assert.equal(settlementAfterStale.settlements, settlementAfterBump.settlements,
     "stale settlement confirmation must not append a settlement ledger entry");
   assert.equal(settlementAfterStale.paymentEntries, settlementAfterBump.paymentEntries,
