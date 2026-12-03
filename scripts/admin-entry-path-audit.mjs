@@ -1,4 +1,4 @@
-import { exerciseWorkIntentPersistenceFailure } from "./work-persistence-failure-acceptance.mjs";
+import { exerciseWorkIntentPersistenceFailure, exerciseWorkFinancialCommitFailure } from "./work-persistence-failure-acceptance.mjs";
 import assert from "node:assert/strict";
 
 export async function exerciseWorkShiftEntryPath(page) {
@@ -224,8 +224,9 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
   await page.getByText("Add Parking (optional)", { exact: true }).click();
   await page.getByLabel("Parking in rupees").fill("10");
   await page.getByLabel("Parking paid by").selectOption("customer");
-  await page.getByRole("button", { name: "Submit trip financials", exact: true }).click();
-  const completedSaved = await waitForTripObligation(page, "completed_ride_financials", "submitted");
+  const completedSaved = await exerciseWorkFinancialCommitFailure(page,
+    () => page.getByRole("button", { name: "Submit trip financials", exact: true }).click(),
+    () => waitForTripObligation(page, "completed_ride_financials", "submitted"), "completed_ride_financials");
   if (!completedSaved || completedSaved.id !== completedPending.id ||
       completedSaved.data.farePaise !== 15000 || completedSaved.data.tollPaise !== 2000 ||
       completedSaved.data.tollPayer !== "driver" || completedSaved.data.parkingPaise !== 1000 ||
@@ -253,8 +254,9 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
     throw new Error("cancelled_trip_entry_missing_trip_context_or_persisted_obligation");
   }
   await page.getByLabel("Cancellation fee in rupees").fill("12.50");
-  await page.getByRole("button", { name: "Save cancellation fee", exact: true }).click();
-  const cancellationSaved = await waitForTripObligation(page, "cancellation_fee", "submitted");
+  const cancellationSaved = await exerciseWorkFinancialCommitFailure(page,
+    () => page.getByRole("button", { name: "Save cancellation fee", exact: true }).click(),
+    () => waitForTripObligation(page, "cancellation_fee", "submitted"), "cancellation_fee");
   if (!cancellationSaved || cancellationSaved.id !== cancellationPending.id ||
       cancellationSaved.data.feePaise !== 1250 || !cancellationSaved.createdBy?.personId ||
       cancellationSaved.createdBy.personId === cancellationPending.data.tripContext.driverId ||
