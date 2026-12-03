@@ -8,7 +8,7 @@ import { MaintenanceExpenseCorrection } from "./MaintenanceExpenseCorrection";
 import { MaintenanceVisitCorrection } from "./MaintenanceVisitCorrection";
 import { projectMaintenanceExpenseRecords, projectMaintenanceVisitRecords } from "../maintenance-expense-correction-runtime";
 import "./AdminFormControls.css";
-import { today, money, newItem, type ItemDraft, type Vehicle, type Maintenance, type RecordMode, type ActiveForm } from "./admin-maintenance-helpers";
+import { today, money, newItem, definitionFor, type ItemDraft, type Vehicle, type Maintenance, type RecordMode, type ActiveForm } from "./admin-maintenance-helpers";
 export function MaintenanceSection() {
   const services = useAdminMaintenanceServices();
   const correctionService = useAdminMaintenanceCorrectionAdapter();
@@ -36,9 +36,6 @@ export function MaintenanceSection() {
   const [rate, setRate] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const definitionFor = (form: ActiveForm) => form === "visit" ? MAINTENANCE_VISIT_FORM_V1
-    : form === "expense" ? MAINTENANCE_EXPENSE_FORM_V1
-    : form === "rate" ? MAINTENANCE_RATE_FORM_V1 : undefined;
   const loadDrafts = useCallback(async () => {
     const [visits, expenses, rates] = await Promise.all([
       services.formRuntime.listDrafts(MAINTENANCE_VISIT_FORM_V1),
@@ -306,26 +303,28 @@ export function MaintenanceSection() {
       </div>}
       {activeForm && activeForm !== "rate" && <form className="admin-capability-form" onSubmit={saveRecord}>
         <strong>{activeForm === "visit" ? "Service visit" : "General maintenance expense"}</strong>
+        <fieldset className="admin-maintenance-fields">
         <div className="loan-form-grid">
-          <label>{activeForm === "visit" ? "Maintenance type" : "Expense name"}<input required disabled={busy || copy?.status === "pending"} value={title} onChange={e => updateCommonField("title", e.target.value)} /></label>
-          <label>Date<input required type="date" disabled={busy || copy?.status === "pending"} value={date} onChange={e => updateCommonField("date", e.target.value)} /></label>
-          <label>Provider / garage (optional)<input disabled={busy || copy?.status === "pending"} value={provider} onChange={e => updateCommonField("provider", e.target.value)} /></label>
-          <label>Odometer km (optional)<input type="number" min="0" step="1" disabled={busy || copy?.status === "pending"} value={odometer} onChange={e => updateCommonField("odometer", e.target.value)} /></label>
-          {activeForm === "expense" && <label>Amount (₹)<input required type="number" min="0" step="0.01" disabled={busy || copy?.status === "pending"} value={amount} onChange={e => updateCommonField("amount", e.target.value)} /></label>}
+          <label>{activeForm === "visit" ? "Maintenance type" : "Expense name"}<input required value={title} onChange={e => updateCommonField("title", e.target.value)} /></label>
+          <label>Date<input required type="date" value={date} onChange={e => updateCommonField("date", e.target.value)} /></label>
+          <label>Provider / garage (optional)<input value={provider} onChange={e => updateCommonField("provider", e.target.value)} /></label>
+          <label>Odometer km (optional)<input type="number" min="0" step="1" value={odometer} onChange={e => updateCommonField("odometer", e.target.value)} /></label>
+          {activeForm === "expense" && <label>Amount (₹)<input required type="number" min="0" step="0.01" value={amount} onChange={e => updateCommonField("amount", e.target.value)} /></label>}
           {activeForm === "visit" && <>
-            <label>Next service date (optional)<input type="date" min={date} disabled={busy || copy?.status === "pending"} value={nextDate} onChange={e => updateCommonField("nextDate", e.target.value)} /></label>
-            <label>Next service at km (optional)<input type="number" min="0" step="1" disabled={busy || copy?.status === "pending"} value={nextKm} onChange={e => updateCommonField("nextKm", e.target.value)} /></label>
+            <label>Next service date (optional)<input type="date" min={date} value={nextDate} onChange={e => updateCommonField("nextDate", e.target.value)} /></label>
+            <label>Next service at km (optional)<input type="number" min="0" step="1" value={nextKm} onChange={e => updateCommonField("nextKm", e.target.value)} /></label>
           </>}
-          <label className="admin-wide-field">Description<input required disabled={busy || copy?.status === "pending"} value={description} onChange={e => updateCommonField("description", e.target.value)} /></label>
+          <label className="admin-wide-field">Description<input required value={description} onChange={e => updateCommonField("description", e.target.value)} /></label>
         </div>
         {activeForm === "visit" && <div className="admin-capability-form">
           <strong>Itemised service costs</strong>
           {items.map((item, index) => <div className="loan-form-grid" key={item.id}>
-            <label>Item {index + 1}<input required disabled={busy || copy?.status === "pending"} value={item.description} onChange={e => updateItems(items.map(row => row.id === item.id ? { ...row, description: e.target.value } : row))} /></label>
-            <label>Amount (₹)<input required type="number" min="0" step="0.01" disabled={busy || copy?.status === "pending"} value={item.amount} onChange={e => updateItems(items.map(row => row.id === item.id ? { ...row, amount: e.target.value } : row))} /></label>
+            <label>Item {index + 1}<input required value={item.description} onChange={e => updateItems(items.map(row => row.id === item.id ? { ...row, description: e.target.value } : row))} /></label>
+            <label>Amount (₹)<input required type="number" min="0" step="0.01" value={item.amount} onChange={e => updateItems(items.map(row => row.id === item.id ? { ...row, amount: e.target.value } : row))} /></label>
           </div>)}
-          <button className="admin-secondary" type="button" disabled={busy || copy?.status === "pending"} onClick={() => updateItems([...items, newItem()])}>Add cost item</button>
+          <button className="admin-secondary" type="button" onClick={() => updateItems([...items, newItem()])}>Add cost item</button>
         </div>}
+        </fieldset>
         <div className="loan-form-actions">
           <button className="admin-primary" disabled={busy || !copy}>{busy ? "Saving…" : "Save maintenance record"}</button>
           <button className="admin-secondary" type="button" disabled={busy} onClick={() => void closeActiveForm()}>Close and keep draft</button>
@@ -335,7 +334,8 @@ export function MaintenanceSection() {
       {activeForm === "rate" && <form className="admin-capability-form" onSubmit={saveRate}>
         <strong>Per-kilometre rate</strong>
         <p className="admin-hint">Admin-entered rate with effective-date history; not calculated from actual expenses.</p>
-        <label>New rate (₹ per km)<input required type="number" min="0" step="0.01" disabled={busy || copy?.status === "pending"} value={rate} onChange={e => {
+        <fieldset className="admin-maintenance-fields" disabled={busy || copy?.status === "pending"}>
+        <label>New rate (₹ per km)<input required type="number" min="0" step="0.01" value={rate} onChange={e => {
           setRate(e.target.value);
           queueFieldUpdate("ratePaisePerKm", e.target.value.trim() ? Math.round(Number(e.target.value) * 100) : undefined);
         }} /></label>
