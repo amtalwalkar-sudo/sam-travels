@@ -51,19 +51,56 @@ try {
   const page = await context.newPage();
   page.on("pageerror", error => console.error("BROWSER PAGE ERROR", error.stack ?? error.message));
   await page.addInitScript(() => {
+    const NativeDate = Date;
+    let controlledNow = NativeDate.now();
+    class WorkflowDate extends NativeDate {
+      constructor(...args) {
+        if (args.length === 0) super(controlledNow);
+        else super(...args);
+      }
+      static now() { return controlledNow; }
+    }
+    window.Date = WorkflowDate;
+    window.__workflowSetNow = value => {
+      const next = typeof value === "number" ? value : NativeDate.parse(value);
+      if (!Number.isFinite(next)) throw new Error("invalid_workflow_test_clock");
+      controlledNow = next;
+    };
+
+    let pendingGeoSuccess;
+    window.__workflowGeoSetMode = mode => { window.__workflowGeoMode = mode; };
+    window.__workflowGeoPending = () => typeof pendingGeoSuccess === "function";
+    window.__workflowGeoResolve = () => {
+      if (!pendingGeoSuccess) throw new Error("no_pending_workflow_geo_fix");
+      const resolve = pendingGeoSuccess;
+      pendingGeoSuccess = undefined;
+      resolve();
+    };
+    window.__workflowGeoMode = "success";
+    const nextPosition = calls => ({
+      coords: { latitude: 19.076 + calls * 0.0001, longitude: 72.8777, accuracy: 8 },
+      timestamp: Date.now() + calls,
+    });
     Object.defineProperty(navigator, "geolocation", {
       configurable: true,
       value: {
         getCurrentPosition(success) {
           const calls = Number(localStorage.getItem("__workflow_geo_calls") || "0") + 1;
           localStorage.setItem("__workflow_geo_calls", String(calls));
-          success({ coords: { latitude: 19.076 + calls * 0.0001, longitude: 72.8777, accuracy: 8 }, timestamp: Date.now() + calls });
+          success(nextPosition(calls));
         },
-        watchPosition(success) {
+        watchPosition(success, failure) {
           const calls = Number(localStorage.getItem("__workflow_geo_calls") || "0") + 1;
           localStorage.setItem("__workflow_geo_calls", String(calls));
-          success({ coords: { latitude: 19.076 + calls * 0.0001, longitude: 72.8777, accuracy: 8 }, timestamp: Date.now() + calls });
-          return 1;
+          const mode = window.__workflowGeoMode;
+          if (mode === "pending") {
+            pendingGeoSuccess = () => success(nextPosition(calls));
+          } else if (mode === "denied") {
+            failure?.({ code: 1 });
+          } else {
+            success(nextPosition(calls));
+          }
+          return calls;
         },
         clearWatch() {},
       },
@@ -252,7 +289,7 @@ try {
     "each persisted Work event must retain its own GPS fix timestamp");
   assert.equal(new Set(committedEvents.map(event => event.gps.latitude)).size, 7,
     "each persisted Work event must retain its own independently acquired coordinates");
-  assert.equal(await page.evaluate(() => Number(localStorage.getItem("__workflow_geo_calls") || "0")), 7,
+  assert.equal(await page.evaluate(() => Number(localStorage.getItem("__workflow_geo_calls") || "0")), 8,
     "each Work transition must acquire fresh event-scoped GPS evidence");
   await page.waitForFunction(async eventIds => {
     const request = indexedDB.open("sam-travels-browser");
