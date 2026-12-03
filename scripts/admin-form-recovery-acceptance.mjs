@@ -8,15 +8,17 @@ export async function reloadAdminSection(page, sectionName) {
   await page.getByRole("button", { name: sectionName, exact: true }).click();
 }
 
-export async function waitForLabeledValue(page, labelText, expectedValue) {
-  const field = page.getByRole("spinbutton", { name: labelText, exact: true }).last();
-  await field.waitFor({ state: "visible" });
-  await page.waitForFunction(({ labelText, expectedValue }) => {
-    const fields = Array.from(document.querySelectorAll('input[type="number"]'))
-      .filter(item => item.getClientRects().length > 0);
-    const field = fields.find(item => item.closest("label")?.textContent?.trim() === labelText);
-    return field?.value === expectedValue;
-  }, { labelText, expectedValue });
+export async function waitForPendingExpenseForm(page) {
+  await page.getByRole("button", { name: "Save expense", exact: true }).first()
+    .waitFor({ state: "visible" });
+  await page.waitForFunction(() => Array.from(document.querySelectorAll("form"))
+    .filter(form => form.getClientRects().length > 0)
+    .some(form => {
+      const submit = form.querySelector('button[type="submit"]');
+      const fields = Array.from(form.querySelectorAll("input, select, textarea"));
+      return submit?.textContent?.trim() === "Save expense" && !submit.disabled &&
+        fields.some(field => field.disabled) && form.textContent?.includes("Draft · pending");
+    }));
 }
 
 export async function exerciseVehicleRecordCommitFailure(page) {
