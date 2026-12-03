@@ -40,6 +40,7 @@ import { WorkDriverSelectionService } from "../../../packages/application/src/wo
 import { createAdminFormRuntimeV1 } from "./admin-form-runtime";
 import { seedInitialAdminProfile } from "./initial-admin-profile";
 import { App } from "./ui/App";
+import { ApplicationErrorBoundary } from "./ui/ApplicationErrorBoundary";
 import { AdminServicesProvider } from "./ui/admin-services-context";
 import "./ui/styles.css";
 // Initialize contracts, backup validators, and platform services before lifecycle/UI.
@@ -179,9 +180,11 @@ async function bootstrap(): Promise<void> {
   });
   createRoot(document.getElementById("root")!).render(
     <React.StrictMode>
-      <AdminServicesProvider services={adminServices} identityAdapter={adminAdapters.identity} maintenanceCorrections={adminAdapters.maintenance} complianceCorrections={adminAdapters.compliance} historicalTripBackfills={historicalTripBackfills}>
-        <App runtimeRegistry={runtimeRegistry} platformRepository={repository} fullCostBreakeven={fullCostBreakeven} performanceCalculation={performanceCalculation} />
-      </AdminServicesProvider>
+      <ApplicationErrorBoundary>
+        <AdminServicesProvider services={adminServices} identityAdapter={adminAdapters.identity} maintenanceCorrections={adminAdapters.maintenance} complianceCorrections={adminAdapters.compliance} historicalTripBackfills={historicalTripBackfills}>
+          <App runtimeRegistry={runtimeRegistry} platformRepository={repository} fullCostBreakeven={fullCostBreakeven} performanceCalculation={performanceCalculation} />
+        </AdminServicesProvider>
+      </ApplicationErrorBoundary>
     </React.StrictMode>,
   );
 }
