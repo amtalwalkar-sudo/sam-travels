@@ -131,8 +131,11 @@ export async function exerciseWorkDriverConfigurationFailure(page, driverCard, d
     row.id.startsWith("feature:driver-records:assignment:") && row.id.endsWith(driverId));
   const current = assignment?.data?.assignments?.filter(item => !item.unassignedAt) ?? [];
   assert.equal(current.length, 1, "configuration retry must leave exactly one current Driver assignment");
-  assert.equal(current[0].vehicleId, (completed.find(row =>
-    row.id.startsWith("feature:vehicle:") && row.data?.lifecycleState === "active"))?.data?.vehicleId ?? current[0].vehicleId);
+  const activeVehicle = completed.find(row =>
+    row.id.startsWith("feature:vehicle:") && row.data?.lifecycleState === "active");
+  assert.ok(activeVehicle, "the profile must retain its active Vehicle");
+  assert.equal(current[0].vehicleId, activeVehicle.id,
+    "configuration retry must pair the Driver with the active Vehicle");
 }
 
 export async function exerciseDriverIdentityLinkAndActivationFailure(page, displayName, driverId) {
