@@ -13,6 +13,7 @@ import type { FinanceLoanRecordV1 } from "../../../../packages/application/src/f
 import type { RecordEnvelope } from "../../../../packages/core/src/types";
 import { useLoanFormDrafts, money, indiaDate, activePayments } from "./useLoanFormDrafts";
 import { LOAN_PAYMENT_FORM_V1, LOAN_PREPAYMENT_FORM_V1, LOAN_SETTLEMENT_FORM_V1 } from "../../../../packages/application/src/admin-form-definitions";
+import { clearStaleLoanPreview } from "./loan-preview-stale-feedback";
 
 type LoanEnvelope = RecordEnvelope<FinanceLoanRecordV1>;
 type Allocation = { installmentNumber: number; amountPaise: number };
@@ -141,12 +142,10 @@ export function LoanPaymentsPanel({ loan, onChanged }: { loan: LoanEnvelope; onC
       setMessage("Final settlement recorded and Loan closed.");
       await refresh(); await onChanged?.();
     } catch (error) {
-      const reason = error instanceof Error ? error.message : "Settlement could not be committed.";
-      if (reason.includes("finance_payment_settlement_preview_stale")) {
-        setSettlementPreview(null);
-        await updateDraftField("settlement", "previewJson", "");
-        setMessage("Loan or payment history changed after this preview. Refresh the settlement amount before confirming.");
-      } else setMessage(reason);
+      if (!await clearStaleLoanPreview(error, "settlement", () => setSettlementPreview(null),
+        () => updateDraftField("settlement", "previewJson", ""), setMessage)) {
+        setMessage(error instanceof Error ? error.message : "Settlement could not be committed.");
+      }
     }
     finally { setBusy(false); }
   }
@@ -185,12 +184,10 @@ export function LoanPaymentsPanel({ loan, onChanged }: { loan: LoanEnvelope; onC
       setMessage("Principal prepayment and revised schedule committed atomically.");
       await refresh(); onChanged?.();
     } catch (error) {
-      const reason = error instanceof Error ? error.message : "Prepayment could not be committed.";
-      if (reason.includes("finance_loan_prepayment_preview_stale")) {
-        setPrepaymentPreview(null);
-        await updateDraftField("prepayment", "previewJson", "");
-        setMessage("Loan or payment history changed after this preview. Refresh the prepayment preview before confirming.");
-      } else setMessage(reason);
+      if (!await clearStaleLoanPreview(error, "prepayment", () => setPrepaymentPreview(null),
+        () => updateDraftField("prepayment", "previewJson", ""), setMessage)) {
+        setMessage(error instanceof Error ? error.message : "Prepayment could not be committed.");
+      }
     }
     finally { setBusy(false); }
   }
