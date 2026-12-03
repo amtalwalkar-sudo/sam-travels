@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { assertVisibleControlsAccessible } from "./assert-visible-controls.mjs";
 
 async function readAuthoritativeRecords(page) {
   return page.evaluate(async () => {
@@ -67,6 +68,7 @@ async function installNextAdminRecordCommitFailure(page) {
 export async function exerciseAdminRecordCommitFailure(page, submit, successText, actionName) {
   const before = await readAuthoritativeRecords(page);
   const formValuesBefore = await readVisibleAdminFormValues(page);
+  await assertVisibleControlsAccessible(page, actionName + " form before submit");
   await installNextAdminRecordCommitFailure(page);
   await submit();
   await page.getByRole("status").filter({
@@ -78,6 +80,7 @@ export async function exerciseAdminRecordCommitFailure(page, submit, successText
     actionName + " failure must leave authoritative records unchanged");
   assert.deepEqual(await readVisibleAdminFormValues(page), formValuesBefore,
     actionName + " failure must retain every visible form value for retry");
+  await assertVisibleControlsAccessible(page, actionName + " failed-save retry state");
   await page.evaluate(() => window.__restoreAdminRecordCommitFailure?.());
   await submit();
   await page.getByRole("status").filter({ hasText: successText }).last().waitFor({
