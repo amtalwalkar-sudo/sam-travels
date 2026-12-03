@@ -17,6 +17,20 @@ async function readAuthoritativeRecords(page) {
   });
 }
 
+async function readVisibleAdminFormValues(page) {
+  return page.evaluate(() => Array.from(document.querySelectorAll(
+    "form input, form select, form textarea",
+  )).filter(element => element.getClientRects().length > 0).map(element => ({
+    tag: element.tagName,
+    name: element.getAttribute("aria-label") ??
+      Array.from(element.labels ?? []).map(label => label.textContent?.trim() ?? "").join(" "),
+    type: element.getAttribute("type") ?? "",
+    value: element.value,
+    checked: typeof element.checked === "boolean" ? element.checked : undefined,
+    selectedIndex: typeof element.selectedIndex === "number" ? element.selectedIndex : undefined,
+  })));
+}
+
 async function installNextAdminRecordCommitFailure(page) {
   await page.evaluate(() => {
     const originalPut = IDBObjectStore.prototype.put;
@@ -52,6 +66,7 @@ async function installNextAdminRecordCommitFailure(page) {
 /** Injects one failure into the production-composed Admin action's authoritative IndexedDB record write. */
 export async function exerciseAdminRecordCommitFailure(page, submit, successText, actionName) {
   const before = await readAuthoritativeRecords(page);
+  const formValuesBefore = await readVisibleAdminFormValues(page);
   await installNextAdminRecordCommitFailure(page);
   await submit();
   await page.getByRole("status").filter({
@@ -61,6 +76,8 @@ export async function exerciseAdminRecordCommitFailure(page, submit, successText
     actionName + " must reach the authoritative records persistence boundary");
   assert.deepEqual(await readAuthoritativeRecords(page), before,
     actionName + " failure must leave authoritative records unchanged");
+  assert.deepEqual(await readVisibleAdminFormValues(page), formValuesBefore,
+    actionName + " failure must retain every visible form value for retry");
   await page.evaluate(() => window.__restoreAdminRecordCommitFailure?.());
   await submit();
   await page.getByRole("status").filter({ hasText: successText }).last().waitFor({
