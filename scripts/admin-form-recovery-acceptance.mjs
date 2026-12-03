@@ -18,7 +18,7 @@ export async function waitForLabeledValue(page, labelText, expectedValue) {
 }
 
 export async function exerciseVehicleRecordCommitFailure(page) {
-  const registration = "A15-ASSURANCE-INACTIVE";
+  const registration = "MH99ZZ9999";
   await page.getByRole("button", { name: "Add vehicle", exact: true }).click();
   await page.getByLabel("Registration number").fill(registration);
   await page.getByLabel("Make").fill("Assurance");
