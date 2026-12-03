@@ -92,7 +92,7 @@ export function useCancellationFeeWorkspace(
   return {
     pendingCancellationFees,
     cancellationFeeDrafts,
-    ready: !refreshing && loadedKey === refreshKey,
+    obligationsReady: !refreshing && loadedKey === refreshKey,
     cancellationFeeBusy,
     refreshCancellationFees: refresh,
     updateCancellationFeeDraft,
