@@ -27,6 +27,7 @@ export function FuelEntryPanel() {
   const queue = useRef<Promise<void>>(Promise.resolve());
   const startInFlight = useRef<Promise<void> | null>(null);
   const [busy, setBusy] = useState(false);
+  const submitInFlight = useRef(false);
   const [message, setMessage] = useState("");
   const [fuelPurchases, setFuelPurchases] = useState<Awaited<ReturnType<typeof services.businessExpenses.listFuelPurchases>>>([]);
   const [fuelCostRates, setFuelCostRates] = useState<Awaited<ReturnType<typeof services.businessExpenses.listFuelCostRateHistory>>>([]);
@@ -125,7 +126,10 @@ export function FuelEntryPanel() {
   }
 
   async function submit(event: FormEvent) {
-    event.preventDefault(); setBusy(true); setMessage("");
+    event.preventDefault();
+    if (submitInFlight.current) return;
+    submitInFlight.current = true;
+    setBusy(true); setMessage("");
     let purchaseCommitted = false;
     try {
       await queue.current;
@@ -158,7 +162,7 @@ export function FuelEntryPanel() {
       setMessage(purchaseCommitted
         ? "Fuel purchase saved. Follow-up refresh needs retry: " + detail
         : detail || "Fuel purchase could not be saved.");
-    } finally { setBusy(false); }
+    } finally { submitInFlight.current = false; setBusy(false); }
   }
 
   const calculatedQuantityMilliKg = useMemo(() => {
