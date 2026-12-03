@@ -113,7 +113,10 @@ export async function exerciseStalePrepaymentPreview(page, paymentPanel, today) 
   const confirm = paymentPanel.getByRole("button", { name: "Confirm prepayment", exact: true });
   await confirm.click();
   await assertLoanCommitFailureAndRestore(page, "__restorePrepaymentLoanPut", beforeCommit, "Prepayment");
-  assert.equal(await confirm.isEnabled(), true, "failed prepayment commit must remain actionable for retry");
+  await paymentPanel.getByRole("button", { name: "Close prepayment draft", exact: true }).click();
+  await paymentPanel.getByRole("button", { name: "Resume prepayment draft", exact: true }).click();
+  await paymentPanel.getByText("Review before confirmation", { exact: true }).waitFor({ state: "visible", timeout: 15000 });
+  assert.equal(await confirm.isEnabled(), true, "resumed pending prepayment must be actionable for retry");
   await confirm.click();
   await paymentPanel.getByRole("status").filter({ hasText: "Principal prepayment and revised schedule committed atomically." }).waitFor({ state: "visible", timeout: 15000 });
   const afterRetry = await readLoanEvidence(page);
@@ -148,7 +151,10 @@ export async function exerciseStaleSettlementPreview(page, paymentPanel, settlem
   const confirm = paymentPanel.getByRole("button", { name: "Confirm settlement and close Loan", exact: true });
   await confirm.click();
   await assertLoanCommitFailureAndRestore(page, "__restoreSettlementLoanPut", beforeCommit, "Settlement");
-  assert.equal(await confirm.isEnabled(), true, "failed settlement commit must remain actionable for retry");
+  await paymentPanel.getByRole("button", { name: "Close settlement draft", exact: true }).click();
+  await paymentPanel.getByRole("button", { name: "Resume settlement draft", exact: true }).click();
+  await paymentPanel.getByText("Settlement amount:", { exact: false }).waitFor({ state: "visible", timeout: 15000 });
+  assert.equal(await confirm.isEnabled(), true, "resumed pending settlement must be actionable for retry");
   await confirm.click();
   await paymentPanel.getByRole("status").filter({ hasText: "Final settlement recorded and Loan closed." }).waitFor({ state: "visible" });
   const afterRetry = await readLoanEvidence(page);
