@@ -84,7 +84,18 @@ export function ComplianceSection() {
       setMessage("Committing Compliance record…");
       await services.formRuntime.save(COMPLIANCE_FORM_V1,current);
       closeForm();setMessage("Compliance record saved.");await refresh();
-    }catch(e){setMessage(e instanceof Error?e.message:"Compliance record could not be saved.");}
+    }catch(e){
+      const current=copyRef.current;
+      if(current){
+        try{
+          const pending=await services.formRuntime.open(COMPLIANCE_FORM_V1,current.instanceId);
+          copyRef.current=pending;setCopy(pending);
+        }catch{
+          // Preserve the original failure; the durable copy remains available for recovery.
+        }
+      }
+      setMessage(e instanceof Error?e.message:"Compliance record could not be saved.");
+    }
     finally{setBusy(false);}
   }
   return <div className="admin-capability-panel">
@@ -95,12 +106,12 @@ export function ComplianceSection() {
     {vehicleId&&!formOpen&&<button className="admin-primary" type="button" onClick={()=>void beginForm()}>Add compliance / renewal</button>}
     {formOpen&&<form className="admin-capability-form" onSubmit={save}>
       <div className="loan-form-grid">
-        <label>Compliance type / name<input required maxLength={120} value={form.complianceName} onChange={e=>updateField("complianceName",e.target.value)} placeholder="Insurance, permit, fitness…" /></label>
-        <label>Valid from<input required type="date" value={form.validFrom} onChange={e=>updateField("validFrom",e.target.value)} /></label>
-        <label>Valid until<input required type="date" min={form.validFrom} value={form.validTo} onChange={e=>updateField("validTo",e.target.value)} /></label>
-        <label>Total cost (₹)<input required type="number" min="0" step="0.01" value={form.cost} onChange={e=>updateField("cost",e.target.value)} /></label>
-        <label>Document reference (optional)<input maxLength={240} value={form.supportingDocumentRef} onChange={e=>updateField("supportingDocumentRef",e.target.value)} /></label>
-        <label>Renewing previous record<select value={form.renewedFromRecordId} onChange={e=>updateField("renewedFromRecordId",e.target.value)}><option value="">New record (not a renewal)</option>{vehicleRecords.filter(r=>r.data.complianceName===form.complianceName.trim()).map(r=><option key={r.id} value={r.id}>{r.data.complianceName} · valid to {r.data.validTo}</option>)}</select></label>
+        <label>Compliance type / name<input required maxLength={120} disabled={busy||copy?.status==="pending"} value={form.complianceName} onChange={e=>updateField("complianceName",e.target.value)} placeholder="Insurance, permit, fitness…" /></label>
+        <label>Valid from<input required type="date" disabled={busy||copy?.status==="pending"} value={form.validFrom} onChange={e=>updateField("validFrom",e.target.value)} /></label>
+        <label>Valid until<input required type="date" min={form.validFrom} disabled={busy||copy?.status==="pending"} value={form.validTo} onChange={e=>updateField("validTo",e.target.value)} /></label>
+        <label>Total cost (₹)<input required type="number" min="0" step="0.01" disabled={busy||copy?.status==="pending"} value={form.cost} onChange={e=>updateField("cost",e.target.value)} /></label>
+        <label>Document reference (optional)<input maxLength={240} disabled={busy||copy?.status==="pending"} value={form.supportingDocumentRef} onChange={e=>updateField("supportingDocumentRef",e.target.value)} /></label>
+        <label>Renewing previous record<select disabled={busy||copy?.status==="pending"} value={form.renewedFromRecordId} onChange={e=>updateField("renewedFromRecordId",e.target.value)}><option value="">New record (not a renewal)</option>{vehicleRecords.filter(r=>r.data.complianceName===form.complianceName.trim()).map(r=><option key={r.id} value={r.id}>{r.data.complianceName} · valid to {r.data.validTo}</option>)}</select></label>
       </div>
       <div className="loan-form-actions"><button className="admin-primary" disabled={busy||!copy}>{busy?"Saving…":"Save record"}</button><button className="admin-secondary" type="button" disabled={busy} onClick={closeForm}>Cancel</button></div>
       {copy&&<small className="admin-hint">Draft status · {copy.status.replaceAll("_"," ")} · revision {copy.revision}</small>}
