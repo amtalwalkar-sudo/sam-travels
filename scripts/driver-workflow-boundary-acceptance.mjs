@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { assertVisibleControlsAccessible } from "./assert-visible-controls.mjs";
 
 async function installBoundaryIntentCommitFailure(page) {
   await page.evaluate(() => {
@@ -89,6 +90,7 @@ export async function exerciseDeferredBoundaryAfterFare(page) {
   const rotateButton = page.getByRole("button", { name: "Confirm odometer and rotate shift", exact: true });
   assert.equal(await rotateButton.isEnabled(), true, "the odometer confirmation must be actionable after Fare is saved");
   const rotationsBeforeFailure = await readRotationEvents(page);
+  await assertVisibleControlsAccessible(page, "04:00 boundary confirmation before persistence attempt");
   await installBoundaryIntentCommitFailure(page);
   await rotateButton.click();
   await page.locator(".driver-message").filter({
@@ -98,6 +100,7 @@ export async function exerciseDeferredBoundaryAfterFare(page) {
   assert.equal(await rotateButton.isEnabled(), true, "failed 04:00 rotation must remain actionable for retry");
   assert.equal((await readRotationEvents(page)).length, rotationsBeforeFailure.length,
     "failed 04:00 rotation must not leave a partial shift_rotate event");
+  await assertVisibleControlsAccessible(page, "04:00 boundary confirmation after persistence failure");
   await page.evaluate(() => window.__restoreBoundaryIntentAdd?.());
   await rotateButton.click();
   let rotationEvents = [];
