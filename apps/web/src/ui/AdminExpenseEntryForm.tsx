@@ -17,6 +17,7 @@ function ExpenseEntryForm({ definition, heading, description }: {
   const copyRef = useRef<typeof copy>(undefined);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const [busy, setBusy] = useState(false);
+  const submitInFlight = useRef(false);
   const [message, setMessage] = useState("");
 
   const start = useCallback(async () => {
@@ -68,6 +69,8 @@ function ExpenseEntryForm({ definition, heading, description }: {
 
   async function save(event: FormEvent) {
     event.preventDefault();
+    if (submitInFlight.current) return;
+    submitInFlight.current = true;
     setBusy(true); setMessage("Saving draft changes…");
     try {
       await queue.current;
@@ -88,7 +91,7 @@ function ExpenseEntryForm({ definition, heading, description }: {
       copyRef.current = next; setCopy(next); setValues({ ...next.values });
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not save this expense.");
-    } finally { setBusy(false); }
+    } finally { submitInFlight.current = false; setBusy(false); }
   }
 
   return <section className="admin-capability-panel">
