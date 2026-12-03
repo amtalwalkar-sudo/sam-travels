@@ -120,6 +120,7 @@ export async function exerciseWorkFinancialCommitFailure(page, submit, retryAsse
     kind + " retry must commit exactly one new obligation revision");
   assert.equal(saved.data.status, "submitted",
     kind + " retry must move the original obligation to submitted");
+  return saved;
 }
 
 export async function exerciseWorkIntentPersistenceFailure(page, action, retryAssertion, eventType) {
