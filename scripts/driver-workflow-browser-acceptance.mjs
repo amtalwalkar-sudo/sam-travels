@@ -220,7 +220,7 @@ try {
     return row?.value ?? null;
   });
   assert.equal(persistedState?.state, "going_to_pickup", "the final explicit Going to pickup swipe must create the next trip after financial submission returned Work to shift_active");
-  assert.equal(persistedState?.revision, 7, "six event types plus the second trip creation must commit exactly seven transitions");
+  assert.equal(persistedState?.revision, 9, "the two shifts, six trip transitions and final trip creation must commit exactly nine transitions");
   const committedEvents = await page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => {
