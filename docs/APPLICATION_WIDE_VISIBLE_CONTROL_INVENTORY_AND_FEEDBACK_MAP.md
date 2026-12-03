@@ -43,6 +43,24 @@ The following crosswalk names the distinct actions already exercised by the rend
 
 **A15 disposition:** this crosswalk still does not prove every visible input instance, every disabled/loading/pending/error state, or every control's failure/recovery branch. The shared form-definition tests cover canonical field contracts, but the complete per-control evidence gate remains **Not verified** until those residual controls/states are explicitly mapped and exercised.
 
+### A15 residual control-family audit — exact-head CI #46998550726
+
+This audit separates what the current rendered evidence actually proves from the remaining control-level gaps. A passing family journey is not treated as proof of every control state.
+
+| Control family | Evidence currently established | Remaining A15 evidence gap |
+|---|---|---|
+| Global navigation | Rendered journeys switch between named screens and verify the resulting screen/heading | No exhaustive per-navigation-item disabled/pending/error lifecycle is applicable or demonstrated; verify all destinations from each supported entry state and return paths |
+| Admin section navigation | Rendered tests verify section expansion, collapse and single-section visibility | No per-section action-effect/failure matrix; confirm all section entry points, role/precondition restrictions and empty/error states |
+| Admin forms and identity actions | Canonical form conformance covers all 19 definitions/fields, validation, interrupted drafts and declared save/submit lifecycle; rendered flows prove representative persisted actions | Rendered proof is not one-to-one for every visible Save/Correct/Renew/Review/Allocate action; pending duplicate-submit prevention, persistence failure feedback and retry/recovery need action-specific rendered assertions |
+| Work shift/trip controls | Rendered Work journey asserts committed transitions, validation, GPS/timestamps and no automatic next trip; Android parity/Room gates pass | Full interruption/retry and pending-state coverage for each Start/Rotate/End/Start Ride/End Trip/Cancel control is not exhaustively enumerated |
+| Fuel Entry | Rendered flow proves purchase submission, derived quantity, partial-refill handling and draft resume; Android location policy and backup gates pass | Explicit rendered pending/duplicate-submit and GPS denied/unavailable/retry feedback branches are not all covered together in the production-composed form |
+| Timeline | Rendered Work/Timeline journey verifies date/event detail path and persisted GPS/timestamp enrichment; component tests cover presentation | Separate refresh, period-navigation and event-detail controls lack complete action-specific failure/recovery and pending-state proof |
+| Performance | Rendered acceptance verifies date presets/custom range, invalid-range disabled state, calculations and KPI/table explanations | Refresh pending/error/retry and each tab/drilldown action's failure/recovery and busy/disabled states are not comprehensively asserted |
+| Backup and Settings | Rendered BackupPanel proves pending upload disables primary backup/history refresh, simulated 503 feedback/retry, restore/rollback and related settings actions | Live Dropbox remains deferred; some independent checkpoint/history/recovery-key/retention controls still need an explicit per-action pending/error/recovery crosswalk rather than relying on the overall BackupPanel journey |
+| Device readiness | Android rendered acceptance proves Settings handoff, return/resume and readiness recheck; device-readiness-prompt-behavior.test.ts covers refresh failure guidance, pending cleanup and successful retry clearing stale error; Android required gate passes | Settings-launch failure/fallback and all OS-specific permission-denial states are not yet exhaustively exercised in rendered Android acceptance; no claim of physical OEM coverage |
+
+**A15 audit conclusion:** form-field conformance is broad and CI is green, but non-form control coverage remains partial. The highest-value remaining rendered tests are (1) Performance refresh/drilldown pending and recoverable failure, (2) Admin action-specific persistence failure and retry/duplicate-submit behavior, (3) Timeline refresh/period-control failure states, and (4) Fuel production-composition GPS unavailable/retry feedback. Add only focused acceptance seams/tests for existing controls; do not redesign screens or alter business rules.
+
 ## Canonical form-field action inventory
 
 Every field in the 19 versioned persisted form definitions is enumerated below. The two form conformance suites iterate every listed field and exercise valid/invalid values, requiredness, maximum length where defined, interrupted-draft resume, and the form's declared Save/Submit lifecycle. Rendered browser acceptance suites exercise the corresponding visible submit/edit flows; service-level tests remain authoritative for domain preconditions and durable effects.
