@@ -157,7 +157,7 @@ export function DriverSection() {
         <label>Mobile number<input maxLength={32} disabled={busy || copy?.status === "pending"} value={form.mobileNumber} onChange={e=>updateField("mobileNumber",e.target.value)} /></label>
         <label>Status<select disabled={busy || copy?.status === "pending"} value={form.lifecycleState} onChange={e=>updateField("lifecycleState",e.target.value as DriverRecordV1["lifecycleState"])}><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
       </div>
-      <div className="loan-form-actions"><button className="admin-primary" disabled={busy || !copy}>{busy ? "Saving…" : "Save driver"}</button><button className="admin-secondary" type="button" disabled={busy} onClick={closeForm}>Cancel</button></div>
+      <div className="loan-form-actions"><button className="admin-primary" disabled={busy || !copy}>{busy ? "Saving…" : "Save driver"}</button><button className="admin-secondary" type="button" disabled={busy || copy?.status === "pending"} onClick={closeForm}>Cancel</button></div>
       {copy && <small className="admin-hint">Draft status · {copy.status.replaceAll("_", " ")} · revision {copy.revision}</small>}
     </form>}
     {drivers.length===0 ? <p className="admin-hint">No driver records yet.</p> : drivers.map(driver=>{
