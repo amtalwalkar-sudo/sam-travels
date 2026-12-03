@@ -290,7 +290,7 @@ try {
   assert.equal(new Set(committedEvents.map(event => event.gps.latitude)).size, 7,
     "each persisted Work event must retain its own independently acquired coordinates");
   assert.equal(await page.evaluate(() => Number(localStorage.getItem("__workflow_geo_calls") || "0")), 8,
-    "each Work transition must acquire fresh event-scoped GPS evidence");
+    "each committed event plus the deliberate failed-and-retried GPS attempt must acquire its own fix request");
   await page.waitForFunction(async eventIds => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => {
@@ -419,8 +419,6 @@ try {
 
   await page.locator('input[type="range"][aria-label="Swipe to Going to pickup"]').press("End");
   await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
-  await page.locator('input[type="range"][aria-label="Swipe to Going to pickup"]').press("End");
-  await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
   await page.locator('input[type="range"][aria-label="Swipe to Start trip"]').press("End");
   await page.getByRole("heading", { name: "Trip Active", exact: true }).waitFor({ state: "visible" });
   await page.locator('input[type="range"][aria-label="Swipe to End trip"]').press("End");
@@ -477,7 +475,7 @@ try {
 
   console.log("Rendered Timeline acceptance passed: day/week navigation, seven-day selection, persisted Work event readback, event details, GPS evidence and refresh verified.");
   console.log("Rendered End Shift acceptance passed: trip financial completion, shift-end odometer, event-scoped GPS and persisted return to idle verified.");
-  console.log("Rendered Work acceptance passed: Fare and cancellation submissions return to shift_active, manual swipes alone create subsequent trips, Admin fare correction, immutable Work/GPS events, actor provenance and seven independent GPS acquisitions verified.");
+  console.log("Rendered Work acceptance passed: Fare and cancellation submissions return to shift_active, manual swipes alone create subsequent trips, Admin fare correction, immutable Work/GPS events, actor provenance and seven committed event fixes plus one failed/retried GPS acquisition verified.");
 } finally {
   await browser?.close();
   try { process.kill(-server.pid, "SIGTERM"); } catch { server.kill("SIGTERM"); }
