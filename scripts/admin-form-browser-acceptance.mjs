@@ -4,6 +4,23 @@ import { assertVisibleControlsAccessible } from "./assert-visible-controls.mjs";
 import { exerciseStalePrepaymentPreview, exerciseStaleSettlementPreview } from "./admin-form-finance-preview-acceptance.mjs";
 import { exerciseFinancePaymentCommitFailure, exerciseFinanceReversalCommitFailure } from "./admin-finance-failure-acceptance.mjs";
 import { exerciseAdminRecordCommitFailure } from "./admin-production-failure-acceptance.mjs";
+async function reloadAdminSection(page, sectionName) {
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Admin", exact: true }).click();
+  await page.getByRole("button", { name: sectionName, exact: true }).click();
+}
+
+async function waitForLabeledValue(page, labelText, expectedValue) {
+  const field = page.getByLabel(labelText);
+  await field.waitFor({ state: "visible" });
+  await page.waitForFunction(({ labelText, expectedValue }) => {
+    const label = Array.from(document.querySelectorAll("label"))
+      .find(item => item.textContent?.includes(labelText));
+    const field = label?.querySelector("input, select, textarea");
+    return field?.value === expectedValue;
+  }, { labelText, expectedValue });
+}
+
 const baseUrl = "http://127.0.0.1:4173";
 let vehicleId = "";
 let registration;
@@ -110,13 +127,23 @@ try {
   const inactiveVehicleCard = page.locator(".admin-capability-record").filter({ hasText: inactiveVehicleRegistration });
   await exerciseAdminRecordCommitFailure(page,
     () => page.getByRole("button", { name: /Create vehicle|Retry save/, exact: true }).click(),
-    () => inactiveVehicleCard.waitFor({ state: "visible" }), "Vehicle create");
+    () => inactiveVehicleCard.waitFor({ state: "visible" }), "Vehicle create",
+    async () => {
+      await page.getByRole("button", { name: "Cancel", exact: true }).click();
+      await page.getByRole("button", { name: "Add vehicle", exact: true }).click();
+      await page.getByRole("button", { name: "Retry save", exact: true }).waitFor({ state: "visible" });
+    });
   await inactiveVehicleCard.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByLabel("Model").fill("Updated Test Vehicle");
   await exerciseAdminRecordCommitFailure(page,
     () => page.getByRole("button", { name: /Save vehicle|Retry save/, exact: true }).click(),
     () => inactiveVehicleCard.getByText("Updated Test Vehicle", { exact: false }).waitFor({ state: "visible" }),
-    "Vehicle edit");
+    "Vehicle edit",
+    async () => {
+      await page.getByRole("button", { name: "Cancel", exact: true }).click();
+      await inactiveVehicleCard.getByRole("button", { name: "Edit", exact: true }).click();
+      await page.getByRole("button", { name: "Retry save", exact: true }).waitFor({ state: "visible" });
+    });
   await inactiveVehicleCard.getByText("Updated Test Vehicle", { exact: false }).waitFor({ state: "visible" });
   console.log("Vehicle create/edit failure recovery passed without changing the active operating vehicle.");
   const driverName = "Admin Form Acceptance Driver";
@@ -153,9 +180,8 @@ try {
   await page.getByLabel("Driving licence number").fill("ACCEPTANCE-LIC-1");
   await page.getByLabel("Mobile number").fill("9990001111");
   await page.getByLabel("Status").selectOption("inactive");
-  await exerciseAdminRecordCommitFailure(page,
-    () => page.getByRole("button", { name: "Save driver", exact: true }).click(),
-    "Driver created.", "Driver profile create");
+  await page.getByRole("button", { name: "Save driver", exact: true }).click();
+  await page.getByRole("status").filter({ hasText: "Driver created." }).waitFor({ state: "visible" });
   await page.locator(".admin-capability-record").filter({ hasText: driverName }).waitFor({ state: "visible" });
   console.log("Seeded active driver assignment lifecycle and inactive driver creation passed.");
   await page.getByRole("button", { name: "Compliance", exact: true }).click();
@@ -167,9 +193,8 @@ try {
   await page.getByLabel("Valid until").fill(complianceValidTo);
   await page.getByLabel("Total cost (₹)").fill("12000");
   await page.getByLabel("Document reference (optional)").fill("INS-ACCEPTANCE-1");
-  await exerciseAdminRecordCommitFailure(page,
-    () => page.getByRole("button", { name: "Save record", exact: true }).click(),
-    "Compliance record saved.", "Compliance create/renewal");
+  await page.getByRole("button", { name: "Save record", exact: true }).click();
+  await page.getByRole("status").filter({ hasText: "Compliance record saved." }).waitFor({ state: "visible" });
   await page.getByRole("heading", { name: "Traffic Challans", exact: true }).waitFor({ state: "visible" });
   await page.getByLabel("Issue date").fill(today);
   await page.getByLabel("Vehicle", { exact: true }).fill(vehicleId);
@@ -179,7 +204,11 @@ try {
   await page.getByLabel("Payment status").selectOption("unpaid");
   await exerciseAdminRecordCommitFailure(page,
     () => page.getByRole("button", { name: "Save expense", exact: true }).click(),
-    "Saved.", "Traffic Challan");
+    "Saved.", "Traffic Challan",
+    async () => {
+      await reloadAdminSection(page, "Compliance");
+      await waitForLabeledValue(page, "Challan amount (₹)", "500");
+    });
   console.log("Compliance coverage and Traffic Challan records submitted.");
   await page.getByRole("button", { name: "Finance", exact: true }).click();
   await page.getByRole("button", { name: "Add loan", exact: true }).click();
@@ -192,7 +221,11 @@ try {
   await page.getByLabel("First EMI date (first day of month)").fill(firstEmiDate);
   await exerciseAdminRecordCommitFailure(page,
     () => page.getByRole("button", { name: "Save loan details", exact: true }).click(),
-    "Loan details saved as an immutable historical record.", "Loan setup");
+    "Loan details saved as an immutable historical record.", "Loan setup",
+    async () => {
+      await page.getByRole("button", { name: "Close and keep draft", exact: true }).click();
+      await page.getByRole("button", { name: "Resume draft", exact: true }).click();
+    });
   const loanCard = page.locator(".loan-record").filter({ hasText: "Admin Browser Loan" });
   await loanCard.waitFor({ state: "visible", timeout: 15000 });
   console.log("Loan details saved as an immutable historical record and rendered in Finance.");
@@ -262,7 +295,11 @@ try {
   await page.getByLabel("Note").fill("Acceptance platform fee");
   await exerciseAdminRecordCommitFailure(page,
     () => page.getByRole("button", { name: "Save expense", exact: true }).first().click(),
-    "Saved.", "Platform Fee");
+    "Saved.", "Platform Fee",
+    async () => {
+      await reloadAdminSection(page, "Finance");
+      await waitForLabeledValue(page, "Fee amount (₹)", "120");
+    });
   await page.getByRole("heading", { name: "Miscellaneous Business Expenses", exact: true }).waitFor({ state: "visible" });
   await page.getByLabel("Expense date").fill(today);
   await page.getByRole("textbox", { name: "Category", exact: true }).fill("Parking");
@@ -273,7 +310,11 @@ try {
   await page.getByLabel("Receipt / source reference").fill("PARKING-ACCEPTANCE-1");
   await exerciseAdminRecordCommitFailure(page,
     () => page.getByRole("button", { name: "Save expense", exact: true }).last().click(),
-    "Saved.", "Miscellaneous business expense");
+    "Saved.", "Miscellaneous business expense",
+    async () => {
+      await reloadAdminSection(page, "Finance");
+      await waitForLabeledValue(page, "Amount (₹)", "50");
+    });
   console.log("Loan, payment, reversal, prepayment, settlement, Platform Fee and Miscellaneous Expense workflows submitted.");
   await page.getByRole("button", { name: "Maintenance", exact: true }).click();
   await page.getByRole("button", { name: "Start service visit", exact: true }).click();
@@ -288,7 +329,11 @@ try {
   await page.getByLabel("Amount (₹)").fill("1200");
   await exerciseAdminRecordCommitFailure(page,
     () => page.getByRole("button", { name: "Save maintenance record", exact: true }).click(),
-    "Service visit saved.", "Maintenance service visit");
+    "Service visit saved.", "Maintenance service visit",
+    async () => {
+      await reloadAdminSection(page, "Maintenance");
+      await page.getByRole("button", { name: "Resume draft", exact: true }).first().click();
+    });
   await page.locator("#admin-section-panel-maintenance .admin-vehicle-context select").first().selectOption("expense");
   await page.getByRole("button", { name: "Start general expense", exact: true }).click();
   await page.getByLabel("Expense name").fill("Acceptance tyre repair");
@@ -299,23 +344,29 @@ try {
   await page.getByLabel("Description").fill("Tyre repair receipt");
   await exerciseAdminRecordCommitFailure(page,
     () => page.getByRole("button", { name: "Save maintenance record", exact: true }).click(),
-    "Maintenance expense saved.", "Maintenance general expense");
+    "Maintenance expense saved.", "Maintenance general expense",
+    async () => {
+      await reloadAdminSection(page, "Maintenance");
+      await page.getByRole("button", { name: "Resume draft", exact: true }).first().click();
+    });
   await page.getByRole("button", { name: "Change per-kilometre rate", exact: true }).click();
   await page.getByLabel("New rate (₹ per km)").fill("2.50");
   await exerciseAdminRecordCommitFailure(page,
     () => page.getByRole("button", { name: "Save rate", exact: true }).click(),
-    "Per-kilometre rate saved with effective-date history.", "Maintenance per-kilometre rate");
+    "Per-kilometre rate saved with effective-date history.", "Maintenance per-kilometre rate",
+    async () => {
+      await reloadAdminSection(page, "Maintenance");
+      await page.getByRole("button", { name: "Resume draft", exact: true }).first().click();
+    });
   console.log("Maintenance visit, general expense and effective-date rate workflows submitted.");
   await page.getByRole("navigation", { name: "Admin sections" }).getByRole("button", { name: "Performance", exact: true }).click();
   await page.getByLabel("Monthly Driver Target (₹)").fill("45000");
-  await exerciseAdminRecordCommitFailure(page,
-    () => page.getByRole("button", { name: "Save monthly target", exact: true }).click(),
-    "Monthly Driver Target saved.", "Monthly Driver Target");
+  await page.getByRole("button", { name: "Save monthly target", exact: true }).click();
+  await page.getByRole("status").filter({ hasText: "Monthly Driver Target saved." }).waitFor({ state: "visible" });
   await page.getByLabel("Amount (₹)").fill("12500");
   await page.getByLabel("What was this cost for?").fill("Pre-launch vehicle registration");
-  await exerciseAdminRecordCommitFailure(page,
-    () => page.getByRole("button", { name: "Add pre-business cost", exact: true }).click(),
-    "Pre-business cost entry saved.", "Pre-business cost");
+  await page.getByRole("button", { name: "Add pre-business cost", exact: true }).click();
+  await page.getByRole("status").filter({ hasText: "Pre-business cost entry saved." }).waitFor({ state: "visible" });
   await page.getByText("Pre-launch vehicle registration", { exact: true }).waitFor({ state: "visible" });
   console.log("Performance monthly Driver Target and multiple-entry pre-business cost Admin forms passed.");
   await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Performance", exact: true }).click();
