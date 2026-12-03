@@ -1,5 +1,39 @@
 import assert from "node:assert/strict";
 
+async function installBoundaryIntentCommitFailure(page) {
+  await page.evaluate(() => {
+    const originalAdd = IDBObjectStore.prototype.add;
+    let failed = false;
+    IDBObjectStore.prototype.add = function(value, ...args) {
+      if (!failed && this.name === "driverIntents") {
+        failed = true;
+        this.transaction.abort();
+        throw new Error("injected_work_intent_persistence_failure");
+      }
+      return originalAdd.call(this, value, ...args);
+    };
+    window.__restoreBoundaryIntentAdd = () => { IDBObjectStore.prototype.add = originalAdd; };
+    window.__boundaryIntentFailureWasInjected = () => failed;
+  });
+}
+
+async function readRotationEvents(page) {
+  return page.evaluate(async () => {
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const rows = await new Promise((resolve, reject) => {
+      const read = db.transaction("driverEvents", "readonly").objectStore("driverEvents").getAll();
+      read.onsuccess = () => resolve(read.result);
+      read.onerror = () => reject(read.error);
+    });
+    db.close();
+    return rows.filter(event => event.command.eventType === "shift_rotate");
+  });
+}
+
 export async function exerciseDeferredBoundaryAfterFare(page) {
   // The current trip was created before 04:00. Enter the active-ride state
   // before advancing the controlled clock across the operational boundary.
@@ -54,6 +88,17 @@ export async function exerciseDeferredBoundaryAfterFare(page) {
   await boundaryOdometer.fill("1010");
   const rotateButton = page.getByRole("button", { name: "Confirm odometer and rotate shift", exact: true });
   assert.equal(await rotateButton.isEnabled(), true, "the odometer confirmation must be actionable after Fare is saved");
+  const rotationsBeforeFailure = await readRotationEvents(page);
+  await installBoundaryIntentCommitFailure(page);
+  await rotateButton.click();
+  await page.locator(".driver-message").filter({
+    hasText: "injected_work_intent_persistence_failure",
+  }).waitFor({ state: "visible", timeout: 10000 });
+  assert.equal(await page.evaluate(() => window.__boundaryIntentFailureWasInjected?.()), true);
+  assert.equal(await rotateButton.isEnabled(), true, "failed 04:00 rotation must remain actionable for retry");
+  assert.equal((await readRotationEvents(page)).length, rotationsBeforeFailure.length,
+    "failed 04:00 rotation must not leave a partial shift_rotate event");
+  await page.evaluate(() => window.__restoreBoundaryIntentAdd?.());
   await rotateButton.click();
   let rotationEvents = [];
   let rotationSnapshot;
