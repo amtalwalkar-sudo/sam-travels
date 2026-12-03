@@ -107,15 +107,16 @@ try {
   await page.getByLabel("Year of manufacture").fill("2020");
   await page.getByLabel("Ownership").selectOption("Owned");
   await page.getByLabel("Lifecycle status").selectOption("inactive");
+  const inactiveVehicleCard = page.locator(".admin-capability-record").filter({ hasText: inactiveVehicleRegistration });
   await exerciseAdminRecordCommitFailure(page,
     () => page.getByRole("button", { name: /Create vehicle|Retry save/, exact: true }).click(),
-    "Vehicle record created.", "Vehicle create");
-  const inactiveVehicleCard = page.locator(".admin-capability-record").filter({ hasText: inactiveVehicleRegistration });
+    () => inactiveVehicleCard.waitFor({ state: "visible" }), "Vehicle create");
   await inactiveVehicleCard.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByLabel("Model").fill("Updated Test Vehicle");
   await exerciseAdminRecordCommitFailure(page,
     () => page.getByRole("button", { name: /Save vehicle|Retry save/, exact: true }).click(),
-    "Vehicle details updated.", "Vehicle edit");
+    () => inactiveVehicleCard.getByText("Updated Test Vehicle", { exact: false }).waitFor({ state: "visible" }),
+    "Vehicle edit");
   await inactiveVehicleCard.getByText("Updated Test Vehicle", { exact: false }).waitFor({ state: "visible" });
   console.log("Vehicle create/edit failure recovery passed without changing the active operating vehicle.");
   const driverName = "Admin Form Acceptance Driver";
