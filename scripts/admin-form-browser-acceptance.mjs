@@ -1,6 +1,7 @@
 import { chromium } from "playwright";
 import { spawn } from "node:child_process";
 import { assertVisibleControlsAccessible } from "./assert-visible-controls.mjs";
+import { exerciseStalePrepaymentPreview, exerciseStaleSettlementPreview } from "./admin-form-finance-preview-acceptance.mjs";
 const baseUrl = "http://127.0.0.1:4173";
 let vehicleId = "";
 let registration;
@@ -31,65 +32,6 @@ const futurePaymentDate = futureDateOffsetDays(1);
 const nextEmiAfterFuturePaymentDate = futurePaymentDate < nextEmiDueDate
   ? nextEmiDueDate
   : monthDateOffset(2);
-
-async function readLoanEvidence(page) {
-  return page.evaluate(async () => {
-    const request = indexedDB.open("sam-travels-browser");
-    const db = await new Promise((resolve, reject) => {
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    const rows = await new Promise((resolve, reject) => {
-      const read = db.transaction("records", "readonly").objectStore("records").getAll();
-      read.onsuccess = () => resolve(read.result);
-      read.onerror = () => reject(read.error);
-    });
-    db.close();
-    const loan = rows.find(row => row.id.startsWith("feature:finance:loan:") &&
-      row.data?.details?.loanName === "Admin Browser Loan");
-    if (!loan) throw new Error("acceptance_loan_record_not_found");
-    const suffix = loan.id.slice("feature:finance:loan:".length);
-    const prepayments = rows.find(row => row.id === "feature:finance:prepayments:" + suffix);
-    const payments = rows.find(row => row.id === "feature:finance:payments:" + suffix);
-    return {
-      loanId: loan.id, loanRevision: loan.revision, lifecycleState: loan.data.lifecycleState,
-      prepaymentRevisions: prepayments?.data?.revisions?.length ?? 0,
-      paymentEntries: payments?.data?.entries?.length ?? 0,
-      settlements: (payments?.data?.entries ?? []).filter(entry => entry.kind === "settlement").length,
-    };
-  });
-}
-
-async function bumpLoanRevision(page) {
-  return page.evaluate(async () => {
-    const request = indexedDB.open("sam-travels-browser");
-    const db = await new Promise((resolve, reject) => {
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    const result = await new Promise((resolve, reject) => {
-      const transaction = db.transaction("records", "readwrite");
-      const store = transaction.objectStore("records");
-      const read = store.getAll();
-      let updated;
-      read.onsuccess = () => {
-        const loan = read.result.find(row => row.id.startsWith("feature:finance:loan:") &&
-          row.data?.details?.loanName === "Admin Browser Loan");
-        if (!loan) { transaction.abort(); reject(new Error("acceptance_loan_record_not_found")); return; }
-        loan.revision += 1;
-        loan.updatedAt = new Date().toISOString();
-        updated = { id: loan.id, revision: loan.revision };
-        store.put(loan);
-      };
-      read.onerror = () => reject(read.error);
-      transaction.oncomplete = () => resolve(updated);
-      transaction.onerror = () => reject(transaction.error);
-      transaction.onabort = () => reject(transaction.error ?? new Error("acceptance_loan_revision_update_aborted"));
-    });
-    db.close();
-    return result;
-  });
-}
 
 const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", "4173", "--strictPort"], {
   detached: true, stdio: "ignore",
@@ -251,29 +193,7 @@ try {
   await paymentPanel.getByRole("status").filter({ hasText: "Full payment reversal recorded." }).waitFor({ state: "visible" });
   await paymentPanel.getByText("Reversal · " + today, { exact: false }).waitFor({ state: "visible" });
   console.log("Full reversal retained history without releasing due-EMI allocations.");
-  await paymentPanel.getByRole("button", { name: "Prepay principal", exact: true }).click();
-  await paymentPanel.getByLabel("Prepayment date").fill(today);
-  await paymentPanel.getByLabel("Principal amount (₹)").fill("5000");
-  await paymentPanel.getByRole("button", { name: "Preview prepayment", exact: true }).click();
-  await paymentPanel.getByText("Review before confirmation", { exact: true }).waitFor({ state: "visible", timeout: 15000 });
-  const prepaymentBeforeStale = await readLoanEvidence(page);
-  const prepaymentRevisionBump = await bumpLoanRevision(page);
-  assert.equal(prepaymentRevisionBump.revision, prepaymentBeforeStale.loanRevision + 1);
-  const prepaymentAfterBump = await readLoanEvidence(page);
-  await paymentPanel.getByRole("button", { name: "Confirm prepayment", exact: true }).click();
-  await paymentPanel.getByRole("status").filter({ hasText: "Refresh the prepayment preview before confirming." }).waitFor({ state: "visible" });
-  assert.equal(await paymentPanel.getByRole("button", { name: "Confirm prepayment", exact: true }).count(), 0,
-    "stale prepayment confirmation must discard the stale preview");
-  const prepaymentAfterStale = await readLoanEvidence(page);
-  assert.equal(prepaymentAfterStale.loanRevision, prepaymentAfterBump.loanRevision);
-  assert.equal(prepaymentAfterStale.prepaymentRevisions, prepaymentAfterBump.prepaymentRevisions,
-    "stale prepayment confirmation must not append a schedule revision");
-  assert.equal(prepaymentAfterStale.paymentEntries, prepaymentAfterBump.paymentEntries,
-    "stale prepayment confirmation must not mutate the payment ledger");
-  await paymentPanel.getByRole("button", { name: "Preview prepayment", exact: true }).click();
-  await paymentPanel.getByText("Review before confirmation", { exact: true }).waitFor({ state: "visible", timeout: 15000 });
-  await paymentPanel.getByRole("button", { name: "Confirm prepayment", exact: true }).click();
-  await paymentPanel.getByRole("status").filter({ hasText: "Principal prepayment and revised schedule committed atomically." }).waitFor({ state: "visible", timeout: 15000 });
+  await exerciseStalePrepaymentPreview(page, paymentPanel, today);
   await paymentPanel.getByRole("button", { name: "Record payment", exact: true }).click();
   await paymentPanel.getByLabel("Payment date").fill(futurePaymentDate);
   // The prior prepayment creates schedule v2 effective today. Select that effective
@@ -308,31 +228,7 @@ try {
   await paymentPanel.getByText("Review allocation", { exact: false }).waitFor({ state: "visible" });
   await paymentPanel.getByRole("button", { name: "Save payment", exact: true }).click();
   await paymentPanel.getByRole("status").filter({ hasText: "Payment recorded atomically." }).waitFor({ state: "visible" });
-    await paymentPanel.getByRole("button", { name: "Settle & close", exact: true }).click();
-  await paymentPanel.getByLabel("Settlement date").fill(nextEmiAfterFuturePaymentDate);
-  await paymentPanel.getByRole("button", { name: "Check settlement amount", exact: true }).click();
-  await paymentPanel.getByRole("button", { name: "Checking…", exact: true }).waitFor({ state: "visible", timeout: 5000 });
-  await paymentPanel.getByRole("button", { name: "Check settlement amount", exact: true }).waitFor({ state: "visible", timeout: 10000 });
-  await paymentPanel.getByText("Settlement amount:", { exact: false }).waitFor({ state: "visible", timeout: 15000 });
-  const settlementBeforeStale = await readLoanEvidence(page);
-  const settlementRevisionBump = await bumpLoanRevision(page);
-  assert.equal(settlementRevisionBump.revision, settlementBeforeStale.loanRevision + 1);
-  const settlementAfterBump = await readLoanEvidence(page);
-  await paymentPanel.getByRole("button", { name: "Confirm settlement and close Loan", exact: true }).click();
-  await paymentPanel.getByRole("status").filter({ hasText: "Refresh the settlement amount before confirming." }).waitFor({ state: "visible" });
-  assert.equal(await paymentPanel.getByRole("button", { name: "Confirm settlement and close Loan", exact: true }).count(), 0,
-    "stale settlement confirmation must discard the stale preview");
-  const settlementAfterStale = await readLoanEvidence(page);
-  assert.equal(settlementAfterStale.loanRevision, settlementAfterBump.loanRevision);
-  assert.notEqual(settlementAfterStale.lifecycleState, "closed", "stale settlement confirmation must not close the Loan");
-  assert.equal(settlementAfterStale.settlements, settlementAfterBump.settlements,
-    "stale settlement confirmation must not append a settlement ledger entry");
-  assert.equal(settlementAfterStale.paymentEntries, settlementAfterBump.paymentEntries,
-    "stale settlement confirmation must not mutate payment history");
-  await paymentPanel.getByRole("button", { name: "Check settlement amount", exact: true }).click();
-  await paymentPanel.getByText("Settlement amount:", { exact: false }).waitFor({ state: "visible", timeout: 15000 });
-  await paymentPanel.getByRole("button", { name: "Confirm settlement and close Loan", exact: true }).click();
-  await paymentPanel.getByRole("status").filter({ hasText: "Final settlement recorded and Loan closed." }).waitFor({ state: "visible" });
+    await exerciseStaleSettlementPreview(page, paymentPanel, nextEmiAfterFuturePaymentDate);
   await page.getByRole("heading", { name: "Platform Fees", exact: true }).waitFor({ state: "visible" });
   await page.getByLabel("Fee date").fill(today);
   await page.getByLabel("Vehicle", { exact: true }).first().fill(vehicleId);
