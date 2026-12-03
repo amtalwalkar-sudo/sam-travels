@@ -354,3 +354,19 @@ Do not describe the newer PR head as green until a full CI run completes success
 - PR #110 remains untouched.
 
 **Current disposition at application-code head `1c5941305b10d55e50bf8c0603224e53b87648da`: INCOMPLETE — all required automated CI gates passed; A15 remains open; external/physical acceptance remains deferred.** The subsequent documentation-only commits update the A15 inventory and this matrix; they do not change application code. Re-run the required workflow against the final documentation head before claiming exact-final-head CI. Do not close the contract or merge PR #111 until the A15 control-family evidence gaps are closed and the final exact-head run is green.
+
+
+### 10.8 Exact-current-head evidence reconciliation — 2026-12-03
+
+- PR #111 remains **open, draft and unmerged** on `assurance/application-wide-functional-verification`.
+- Exact PR head inspected: `c7b5d98d73563bdb02635111f510b1d420b40e98`.
+- Latest full CI run: [#47098002718](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/47098002718); its `head_sha` exactly matches the PR head above; overall conclusion **success**.
+- All six jobs passed: Architecture, Web, Android, Cross-platform encrypted backup restore, Integrated regression and the configured CI aggregate. The Production geocoder job was not run in this PR workflow; live provider acceptance remains deferred.
+- Web acceptance on this head includes the existing production-composed Fuel Entry journey, plus the dedicated rendered Performance refresh failure/retry/recovery, Admin action failure/retry/duplicate-submit and Timeline refresh failure/recovery journeys. The controlled Admin/Fuel submission-state harnesses prove component-level pending/error/retry and concurrent-submit guarding; they do **not** prove durable backend exactly-once semantics.
+- Fuel production-composed browser acceptance reads the persisted IndexedDB purchase and separate Fuel GPS evidence records. It checks permission denial without purchase rollback/duplication, foreground recovery after permission is granted, and captured GPS coordinates/fix timestamp for successful captures. The browser provider is controlled; this is not physical-device/OEM or live-provider acceptance.
+- Android job passed its Gradle/build and required Room/workflow/backup gates, including Android-produced populated backup evidence. Cross-platform restore passed using that Android-produced package through production Browser/Dexie restore.
+- The current-head run supersedes earlier cancelled/superseded runs as the latest automated CI status. Earlier historical snapshots and failures remain retained above.
+- **A15 remains partially evidenced and open.** The latest rendered tests close the named Performance refresh lifecycle, Admin representative form-action failure/retry/duplicate-dispatch path, Timeline refresh lifecycle, and Fuel GPS denied/recovery/persisted-evidence paths. They do not establish exhaustive action/precondition/effect and pending/success/error/recovery proof for every visible non-form control instance. See the reconciled residual list in the companion visible-control inventory.
+- Physical-device/OEM acceptance, live Dropbox account integration and live production geocoder/provider verification remain deferred and unpassed.
+
+**Current disposition at exact PR head `c7b5d98d73563bdb02635111f510b1d420b40e98`: INCOMPLETE — all six configured automated CI jobs passed; A15 remains open; separately deferred external/physical gates remain unpassed.** This entry is an evidence reconciliation, not a claim that the application-wide contract is complete. Do not merge PR #111 or mark A15 complete on the strength of green CI alone.
