@@ -92,7 +92,18 @@ export function DriverSection() {
       }
       await services.formRuntime.save(DRIVER_FORM_V1, current);
       closeForm(); setMessage(editing ? "Driver updated." : "Driver created."); await refresh();
-    } catch (e) { setMessage(e instanceof Error ? e.message : "Driver could not be saved."); }
+    } catch (e) {
+      const current = copyRef.current;
+      if (current) {
+        try {
+          const pending = await services.formRuntime.open(DRIVER_FORM_V1, current.instanceId);
+          copyRef.current = pending; setCopy(pending);
+        } catch {
+          // Preserve the original failure; a later form reopen can recover the durable copy.
+        }
+      }
+      setMessage(e instanceof Error ? e.message : "Driver could not be saved.");
+    }
     finally { setBusy(false); }
   }
 
@@ -140,11 +151,11 @@ export function DriverSection() {
     {!formOpen && <button className="admin-primary" type="button" onClick={() => { void startEdit(); }}>Add driver</button>}
     {formOpen && <form className="admin-capability-form" onSubmit={save}>
       <div className="loan-form-grid">
-        <label>Driver name<input required maxLength={120} value={form.name} onChange={e=>updateField("name",e.target.value)} /></label>
-        <label>Driving licence number<input maxLength={64} value={form.licenceNumber} onChange={e=>updateField("licenceNumber",e.target.value)} /></label>
-        <label>Licence expiry date<input type="date" value={form.licenceExpiryDate} onChange={e=>updateField("licenceExpiryDate",e.target.value)} /></label>
-        <label>Mobile number<input maxLength={32} value={form.mobileNumber} onChange={e=>updateField("mobileNumber",e.target.value)} /></label>
-        <label>Status<select value={form.lifecycleState} onChange={e=>updateField("lifecycleState",e.target.value as DriverRecordV1["lifecycleState"])}><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
+        <label>Driver name<input required maxLength={120} disabled={busy || copy?.status === "pending"} value={form.name} onChange={e=>updateField("name",e.target.value)} /></label>
+        <label>Driving licence number<input maxLength={64} disabled={busy || copy?.status === "pending"} value={form.licenceNumber} onChange={e=>updateField("licenceNumber",e.target.value)} /></label>
+        <label>Licence expiry date<input type="date" disabled={busy || copy?.status === "pending"} value={form.licenceExpiryDate} onChange={e=>updateField("licenceExpiryDate",e.target.value)} /></label>
+        <label>Mobile number<input maxLength={32} disabled={busy || copy?.status === "pending"} value={form.mobileNumber} onChange={e=>updateField("mobileNumber",e.target.value)} /></label>
+        <label>Status<select disabled={busy || copy?.status === "pending"} value={form.lifecycleState} onChange={e=>updateField("lifecycleState",e.target.value as DriverRecordV1["lifecycleState"])}><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
       </div>
       <div className="loan-form-actions"><button className="admin-primary" disabled={busy || !copy}>{busy ? "Saving…" : "Save driver"}</button><button className="admin-secondary" type="button" disabled={busy} onClick={closeForm}>Cancel</button></div>
       {copy && <small className="admin-hint">Draft status · {copy.status.replaceAll("_", " ")} · revision {copy.revision}</small>}
