@@ -160,6 +160,8 @@ jobs:
         run: node scripts/backup-panel-browser-acceptance.mjs
       - name: Verify Performance calculations and dashboard end to end through the rendered PWA
         run: node scripts/performance-screen-browser-acceptance.mjs
+      - name: Verify Performance refresh pending, failure and retry through the rendered screen
+        run: node scripts/performance-control-failure-browser-acceptance.mjs
   geocoder-production:
     name: Production geocoder verification
     runs-on: ubuntu-24.04
