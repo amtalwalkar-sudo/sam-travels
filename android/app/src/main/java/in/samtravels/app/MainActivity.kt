@@ -1,6 +1,9 @@
 package `in`.samtravels.app
 
 import android.content.Intent
+import android.graphics.Color
+import android.os.Build
+import android.view.View
 import android.os.Bundle
 import com.getcapacitor.BridgeActivity
 
@@ -24,6 +27,10 @@ class MainActivity : BridgeActivity() {
         registerPlugin(DiagnosticsPlugin::class.java)
         persistDropboxCallback(intent)
         super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.rgb(244, 246, 248)
+        window.navigationBarColor = Color.rgb(244, 246, 248)
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
+            (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0)
         BackgroundBackupScheduler.schedule(this)
         TimelineEnrichmentScheduler.schedule(this)
     }
