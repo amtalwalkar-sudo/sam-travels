@@ -5,6 +5,11 @@ import { assertVisibleControlsAccessible, exerciseVisibleDisclosureControls } fr
 import { exerciseWorkTripEntryPaths } from "./admin-entry-path-audit.mjs";
 import { exerciseDeferredBoundaryAfterFare } from "./driver-workflow-boundary-acceptance.mjs";
 import { installWorkflowBrowserHooks } from "./driver-workflow-browser-hooks.mjs";
+import {
+  exerciseAdminIdentityEnrollmentAndActivationFailure,
+  exerciseWorkDriverConfigurationFailure,
+  exerciseDriverIdentityLinkAndActivationFailure,
+} from "./admin-identity-failure-acceptance.mjs";
 
 const baseUrl = "http://127.0.0.1:4175";
 const server = spawn("npm", ["run", "dev", "--", "--host", "127.0.0.1", "--port", "4175"], {
@@ -80,57 +85,7 @@ try {
   await exerciseSelectedNavigation(page);
   await page.getByRole("button", { name: "Admin", exact: true }).click();
   await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
-  await page.getByLabel("Person name").fill("Workflow Browser Admin");
-  await page.getByLabel("Admin role").check();
-  await page.evaluate(() => {
-    const originalPut = IDBObjectStore.prototype.put;
-    let shouldFail = true;
-    IDBObjectStore.prototype.put = function(value, ...args) {
-      if (shouldFail && this.name === "records" &&
-          typeof value?.id === "string" && value.id.startsWith("identity:person:")) {
-        shouldFail = false;
-        this.transaction.abort();
-        throw new Error("injected_identity_enrollment_failure");
-      }
-      return originalPut.call(this, value, ...args);
-    };
-    window.__restoreIdentityEnrollmentPut = () => { IDBObjectStore.prototype.put = originalPut; };
-  });
-  const enrollPerson = page.getByRole("button", { name: "Enroll person", exact: true });
-  await enrollPerson.click();
-  await page.getByRole("status").filter({ hasText: "injected_identity_enrollment_failure" }).waitFor({ state: "visible" });
-  if (await enrollPerson.isDisabled() ||
-      await page.getByLabel("Person name").inputValue() !== "Workflow Browser Admin") {
-    throw new Error("failed_identity_enrollment_lost_draft_or_was_not_retryable");
-  }
-  const failedEnrollmentRows = (await readBrowserRecords(page))
-    .filter(row => row.id.startsWith("identity:person:") && row.data?.displayName === "Workflow Browser Admin");
-  if (failedEnrollmentRows.length !== 0) throw new Error("failed_identity_enrollment_left_partial_person");
-  await page.evaluate(() => window.__restoreIdentityEnrollmentPut?.());
-  await enrollPerson.click();
-  await page.getByRole("status").filter({ hasText: "Person enrolled." }).waitFor({ state: "visible" });
-  const workflowAdminIdentity = (await readBrowserRecords(page))
-    .find(row => row.id.startsWith("identity:person:") && row.data?.displayName === "Workflow Browser Admin");
-  if (!workflowAdminIdentity) throw new Error("identity_enrollment_retry_did_not_persist_person");
-  await page.locator("label").filter({ hasText: "Select person" }).locator("select").selectOption({ label: "Workflow Browser Admin" });
-  await page.getByLabel("Active role").selectOption("admin");
-  await page.evaluate(personId => {
-    const originalGet = IDBObjectStore.prototype.get;
-    IDBObjectStore.prototype.get = function(key, ...args) {
-      if (this.name === "records" && key === "identity:person:" + personId) {
-        throw new Error("injected_identity_activation_read_failure");
-      }
-      return originalGet.call(this, key, ...args);
-    };
-    window.__restoreIdentityActivationGet = () => { IDBObjectStore.prototype.get = originalGet; };
-  }, workflowAdminIdentity.data.personId);
-  const activateAdmin = page.getByRole("button", { name: "Activate role", exact: true });
-  await activateAdmin.click();
-  await page.getByRole("status").filter({ hasText: "injected_identity_activation_read_failure" }).waitFor({ state: "visible" });
-  if (await activateAdmin.isDisabled()) throw new Error("failed_identity_role_activation_not_retryable");
-  await page.evaluate(() => window.__restoreIdentityActivationGet?.());
-  await activateAdmin.click();
-  await page.getByRole("status").filter({ hasText: "Role activated." }).waitFor({ state: "visible" });
+  await exerciseAdminIdentityEnrollmentAndActivationFailure(page, "Workflow Browser Admin");
 
   await page.getByRole("button", { name: "Business setup", exact: true }).click();
   await page.getByLabel("Business start date").fill("2024-01-01");
@@ -160,58 +115,7 @@ try {
   const driverName = driver.data.name;
   const driverCard = page.locator(".admin-capability-record").filter({ hasText: driverName });
   await driverCard.waitFor({ state: "visible" });
-  // Remove only the test profile's prior Work selection so this acceptance
-  // deterministically exercises the selected-driver persistence boundary.
-  const assignmentBeforeConfigure = (await readBrowserRecords(page)).find(row =>
-    row.id.startsWith("feature:driver-records:assignment:") && row.id.endsWith(driver.data.driverId));
-  await page.evaluate(async assignmentId => {
-    const request = indexedDB.open("sam-travels-browser");
-    const db = await new Promise((resolve, reject) => {
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction("records", "readwrite");
-      const store = tx.objectStore("records");
-      store.delete("work:selected-driver");
-      if (assignmentId) store.delete(assignmentId);
-      tx.oncomplete = resolve;
-      tx.onerror = () => reject(tx.error);
-      tx.onabort = () => reject(tx.error);
-    });
-    db.close();
-  }, assignmentBeforeConfigure?.id ?? null);
-  await page.evaluate(() => {
-    const originalPut = IDBObjectStore.prototype.put;
-    let shouldFail = true;
-    IDBObjectStore.prototype.put = function(value, ...args) {
-      if (shouldFail && this.name === "records" &&
-          value?.id?.startsWith("feature:driver-records:assignment:")) {
-        shouldFail = false;
-        this.transaction.abort();
-        throw new Error("injected_work_driver_assignment_commit_failure");
-      }
-      return originalPut.call(this, value, ...args);
-    };
-    window.__restoreWorkDriverAssignmentPut = () => { IDBObjectStore.prototype.put = originalPut; };
-  });
-  const configure = driverCard.getByRole("button", {
-    name: /Configure for Work|Verify operating configuration/,
-  });
-  await configure.click();
-  await page.getByRole("status").filter({ hasText: "injected_work_driver_assignment_commit_failure" }).waitFor({ state: "visible" });
-  if (await configure.isDisabled()) throw new Error("failed_work_driver_configuration_not_retryable");
-  const partialConfiguration = await readBrowserRecords(page);
-  if (partialConfiguration.some(row => row.id === "work:selected-driver" && !row.deletedAt) ||
-      partialConfiguration.some(row => row.id.startsWith("feature:driver-records:assignment:") &&
-        row.id.endsWith(driver.data.driverId))) {
-    throw new Error("failed_work_driver_configuration_left_partial_assignment_or_selection");
-  }
-  await page.evaluate(() => window.__restoreWorkDriverAssignmentPut?.());
-  await configure.click();
-  await page.getByRole("status").filter({
-    hasText: driverName + " is configured with " + registration + " for Work.",
-  }).waitFor({ state: "visible" });
+  await exerciseWorkDriverConfigurationFailure(page, driverCard, driver.data.driverId, driverName, registration);
   const configuredPair = await readBrowserRecords(page);
   const selectedWorkDriver = configuredPair.find(row => row.id === "work:selected-driver");
   assert.equal(selectedWorkDriver?.data?.driverId, driver.data.driverId,
@@ -256,78 +160,7 @@ try {
     assert.equal(backfillRecord.data[key], undefined, "Admin backfill must not fabricate Work/GPS/odometer evidence: " + key);
   }
 
-  await page.getByLabel("Person name").fill(driverName);
-  await page.getByLabel("Driver role").check();
-  await page.evaluate(() => {
-    const originalPut = IDBObjectStore.prototype.put;
-    let shouldFail = true;
-    IDBObjectStore.prototype.put = function(value, ...args) {
-      if (shouldFail && this.name === "records" &&
-          typeof value?.id === "string" && value.id.startsWith("identity:person:")) {
-        shouldFail = false;
-        this.transaction.abort();
-        throw new Error("injected_driver_identity_enrollment_failure");
-      }
-      return originalPut.call(this, value, ...args);
-    };
-    window.__restoreDriverIdentityEnrollmentPut = () => { IDBObjectStore.prototype.put = originalPut; };
-  });
-  const enrollDriverPerson = page.getByRole("button", { name: "Enroll person", exact: true });
-  await enrollDriverPerson.click();
-  await page.getByRole("status").filter({ hasText: "injected_driver_identity_enrollment_failure" }).waitFor({ state: "visible" });
-  if (await enrollDriverPerson.isDisabled() ||
-      await page.getByLabel("Person name").inputValue() !== driverName) {
-    throw new Error("failed_driver_identity_enrollment_lost_draft_or_was_not_retryable");
-  }
-  await page.evaluate(() => window.__restoreDriverIdentityEnrollmentPut?.());
-  await enrollDriverPerson.click();
-  await page.getByRole("status").filter({ hasText: "Person enrolled." }).waitFor({ state: "visible" });
-  const driverIdentity = (await readBrowserRecords(page))
-    .find(row => row.id.startsWith("identity:person:") && row.data?.displayName === driverName);
-  if (!driverIdentity) throw new Error("driver_identity_enrollment_retry_did_not_persist_person");
-  const driverLink = page.getByLabel("Link " + driverName + " to person");
-  await page.evaluate(() => {
-    const originalPut = IDBObjectStore.prototype.put;
-    let shouldFail = true;
-    IDBObjectStore.prototype.put = function(value, ...args) {
-      if (shouldFail && this.name === "records" &&
-          value?.id?.startsWith("identity:driver-person-link:")) {
-        shouldFail = false;
-        this.transaction.abort();
-        throw new Error("injected_driver_profile_link_failure");
-      }
-      return originalPut.call(this, value, ...args);
-    };
-    window.__restoreDriverProfileLinkPut = () => { IDBObjectStore.prototype.put = originalPut; };
-  });
-  await driverLink.selectOption({ label: driverName });
-  await page.getByRole("status").filter({ hasText: "injected_driver_profile_link_failure" }).waitFor({ state: "visible" });
-  if (await driverLink.inputValue() !== "") throw new Error("failed_driver_profile_link_was_rendered_as_saved");
-  const failedLink = (await readBrowserRecords(page)).find(row =>
-    row.id === "identity:driver-person-link:" + driver.data.driverId && !row.deletedAt);
-  if (failedLink) throw new Error("failed_driver_profile_link_left_partial_record");
-  await page.evaluate(() => window.__restoreDriverProfileLinkPut?.());
-  await driverLink.selectOption({ label: driverName });
-  await page.getByRole("status").filter({ hasText: "Driver profile link saved." }).waitFor({ state: "visible" });
-  await page.locator("label").filter({ hasText: "Select person" }).locator("select").selectOption({ label: driverName });
-  await page.getByLabel("Active role").selectOption("driver");
-  await page.evaluate(personId => {
-    const originalGet = IDBObjectStore.prototype.get;
-    IDBObjectStore.prototype.get = function(key, ...args) {
-      if (this.name === "records" && key === "identity:person:" + personId) {
-        throw new Error("injected_driver_role_activation_read_failure");
-      }
-      return originalGet.call(this, key, ...args);
-    };
-    window.__restoreDriverRoleActivationGet = () => { IDBObjectStore.prototype.get = originalGet; };
-  }, driverIdentity.data.personId);
-  const activateDriver = page.getByRole("button", { name: "Activate role", exact: true });
-  await activateDriver.click();
-  await page.getByRole("status").filter({ hasText: "injected_driver_role_activation_read_failure" }).waitFor({ state: "visible" });
-  if (await activateDriver.isDisabled()) throw new Error("failed_driver_role_activation_not_retryable");
-  await page.evaluate(() => window.__restoreDriverRoleActivationGet?.());
-  await activateDriver.click();
-  await page.getByRole("status").filter({ hasText: "Role activated." }).waitFor({ state: "visible" });
+  await exerciseDriverIdentityLinkAndActivationFailure(page, driverName, driver.data.driverId);
 
 
   await page.getByRole("button", { name: "Drive", exact: true }).click();
