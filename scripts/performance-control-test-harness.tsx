@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { calculatePerformanceV1 } from "../packages/domain/src/performance-calculation-v1";
-import { PerformanceScreen } from "../packages/features/performance/presentation/PerformanceScreen";
-import type { PerformanceScreenContextV1 } from "../packages/features/performance/presentation/performance-screen-model";
+import { PerformanceScreen, type PerformanceScreenContextV1 } from "../packages/features/performance";
 
 function PerformanceControlHarness() {
   const [settle, setSettle] = useState<((outcome: "resolve" | "reject") => void) | undefined>();
