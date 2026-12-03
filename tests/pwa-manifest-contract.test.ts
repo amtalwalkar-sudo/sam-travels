@@ -12,7 +12,7 @@ describe("PWA install metadata", () => {
       expect.objectContaining({ sizes: "512x512", purpose: "maskable" }),
     ]));
     for (const item of manifest.icons) {
-      expect(item.src).toMatch(/^\\/icons\\/[\\w-]+\\.svg$/);
+      expect(item.src).toMatch(/^\/icons\/[\w-]+\.svg$/);
       expect(existsSync(new URL("../public" + item.src, import.meta.url))).toBe(true);
     }
   });
