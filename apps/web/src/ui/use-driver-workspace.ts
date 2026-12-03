@@ -254,7 +254,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
   // financial work has been durably submitted and both obligation reads are current.
   const pendingBoundary = !!driver?.shiftContext && driver.state === "shift_active" &&
     isOperationalBoundaryPending(driver.shiftStartedAt, now) &&
-    cancellationFees.ready && completedTripFinancials.ready &&
+    cancellationFees.obligationsReady && completedTripFinancials.obligationsReady &&
     cancellationFees.pendingCancellationFees.length === 0 &&
     completedTripFinancials.pendingCompletedTripFinancials.length === 0 &&
     !cancellationFees.cancellationFeeBusy && !completedTripFinancials.completedTripFinancialBusy;
