@@ -151,7 +151,31 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
   await page.getByRole("button", { name: "Start shift", exact: true }).click();
   await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
 
+  // Exercise the rendered recovery lifecycle on one real state-aware swipe:
+  // permission failure -> same durable intent retried -> pending GPS -> commit.
+  await page.evaluate(() => window.__workflowGeoSetMode("denied"));
   await completeWorkSwipe(page, "Going to pickup");
+  await page.getByRole("button", { name: "Retry GPS", exact: true }).waitFor({ state: "visible" });
+  await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
+  const beforeRecovery = await readBrowserDriverEvents(page);
+  assert.equal(beforeRecovery.filter(event => event.command.eventType === "trip_create").length, 0,
+    "a failed GPS check must not advance the rendered Work state or commit a trip");
+
+  await page.evaluate(() => window.__workflowGeoSetMode("pending"));
+  await page.getByRole("button", { name: "Retry GPS", exact: true }).click();
+  await page.getByText("GPS check running in the background", { exact: true }).waitFor({ state: "visible" });
+  await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
+  await page.waitForFunction(() => window.__workflowGeoPending());
+  await page.evaluate(() => {
+    window.__workflowGeoSetMode("success");
+    window.__workflowGeoResolve();
+  });
+  await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
+  const recoveredEvents = await readBrowserDriverEvents(page);
+  assert.equal(recoveredEvents.filter(event => event.command.eventType === "trip_create").length, 1,
+    "retry must commit exactly one trip event for the original pending action");
+
+  await completeWorkSwipe(page, "Start trip");
   await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
   await completeWorkSwipe(page, "Start trip");
   await page.getByRole("heading", { name: "Trip Active", exact: true }).waitFor({ state: "visible" });
