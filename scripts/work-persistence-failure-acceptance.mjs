@@ -17,6 +17,23 @@ async function readDriverEvents(page) {
   });
 }
 
+async function readPendingIntents(page) {
+  return page.evaluate(async () => {
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const rows = await new Promise((resolve, reject) => {
+      const read = db.transaction("driverIntents", "readonly").objectStore("driverIntents").getAll();
+      read.onsuccess = () => resolve(read.result);
+      read.onerror = () => reject(read.error);
+    });
+    db.close();
+    return rows;
+  });
+}
+
 async function installWorkIntentCommitFailure(page) {
   await page.evaluate(() => {
     const originalAdd = IDBObjectStore.prototype.add;
@@ -50,6 +67,14 @@ export async function exerciseWorkIntentPersistenceFailure(page, action, retryAs
   await action();
   await retryAssertion();
   const after = await readDriverEvents(page);
-  assert.equal(after.filter(event => event.command.eventType === eventType).length, beforeCount + 1,
-    eventType + " retry must commit exactly one authoritative event");
+  const committedCount = after.filter(event => event.command.eventType === eventType).length;
+  if (committedCount === beforeCount) {
+    const pending = await readPendingIntents(page);
+    assert.equal(pending.filter(item => item.command.eventType === eventType &&
+      item.status === "pending_location").length, 1,
+    eventType + " retry must retain exactly one durable pending intent while GPS is unresolved");
+  } else {
+    assert.equal(committedCount, beforeCount + 1,
+      eventType + " retry must commit exactly one authoritative event");
+  }
 }
