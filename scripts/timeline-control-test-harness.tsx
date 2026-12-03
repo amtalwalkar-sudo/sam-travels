@@ -1,8 +1,7 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { buildTimelineProjection } from "../packages/domain/src/timeline";
-import { TimelineScreen } from "../packages/features/timeline/presentation/TimelineScreen";
-import type { TimelineScreenContext } from "../packages/features/timeline/presentation/timeline-screen-model";
+import { TimelineScreen, type TimelineScreenContext } from "../packages/features/timeline";
 
 declare global {
   interface Window {
