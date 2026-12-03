@@ -140,7 +140,14 @@ export function LoanPaymentsPanel({ loan, onChanged }: { loan: LoanEnvelope; onC
       setSettlementPreview(null); setSettlementOpen(false);
       setMessage("Final settlement recorded and Loan closed.");
       await refresh(); await onChanged?.();
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Settlement could not be committed."); }
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "Settlement could not be committed.";
+      if (reason.includes("finance_payment_settlement_preview_stale")) {
+        setSettlementPreview(null);
+        await updateDraftField("settlement", "previewJson", "");
+        setMessage("Loan or payment history changed after this preview. Refresh the settlement amount before confirming.");
+      } else setMessage(reason);
+    }
     finally { setBusy(false); }
   }
 
@@ -177,7 +184,14 @@ export function LoanPaymentsPanel({ loan, onChanged }: { loan: LoanEnvelope; onC
       setPrepaymentPreview(null); setPrepaymentAmount(""); setPrepaymentOpen(false);
       setMessage("Principal prepayment and revised schedule committed atomically.");
       await refresh(); onChanged?.();
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Prepayment could not be committed."); }
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "Prepayment could not be committed.";
+      if (reason.includes("finance_loan_prepayment_preview_stale")) {
+        setPrepaymentPreview(null);
+        await updateDraftField("prepayment", "previewJson", "");
+        setMessage("Loan or payment history changed after this preview. Refresh the prepayment preview before confirming.");
+      } else setMessage(reason);
+    }
     finally { setBusy(false); }
   }
 
