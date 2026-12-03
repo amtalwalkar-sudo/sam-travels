@@ -1,6 +1,4 @@
-# Application-Wide Visible Control Inventory and Feedback Map
-
-**Status:** control families are inventoried and accessible-name checks are automated in rendered browser gates. The inventory is not a complete per-control proof of action effects, durable outcomes, feedback and failure/recovery semantics; see A15 and §10.4 in the assurance gap matrix.
+**Current status (2026-12-04, PR head `5f30c1683b6ae8aa0d31a12d439db0def92c1aff`):** all 19 canonical forms remain inventoried, and accessible-name checks plus the action-specific acceptance listed below are automated. A15 is **PARTIALLY EVIDENCED — NOT CLOSED**. The current evidence and remaining gaps are reconciled in the final section of this document and Section 10.10 of the assurance gap matrix. Accessible-name checks, positive-path journeys, controlled component harnesses and domain-level recovery tests are not interchangeable with exhaustive production-composed proof for every visible control.
 
 This inventory groups repeated field instances by control family. Each family is checked in the rendered states listed below; repeated records and table rows use the same component/action contract. The Playwright helper `scripts/assert-visible-controls.mjs` enumerates every visible button, link, input, select, textarea, tab and button-role element in each audited state and fails if it has no accessible name.
 
@@ -323,3 +321,52 @@ The four residual candidates were checked individually against their owner contr
 **Code-head CI evidence:** Full configured CI run [#47126938892](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/47126938892) passed on application-code head `6eb28b8b7bf25517fd15dc3e4d342f6a036aff89`. Architecture, Web, Android, Cross-platform encrypted backup restore and Integrated regression passed. Production geocoder verification was skipped and remains deferred. This documentation reconciliation changes the PR head; rerun the required gates against the resulting documentation head before treating it as the final exact-head CI result.
 
 **Disposition:** Candidates 4–7 are closed. A15 remains open for other applicable visible-control gaps and deferred physical/OEM/external acceptance. PR #111 remains open, draft and unmerged.
+
+
+## Current A15 evidence-status reconciliation — 2026-12-04
+
+**Evidence snapshot:** PR #111 branch `assurance/application-wide-functional-verification`, exact inspected head `5f30c1683b6ae8aa0d31a12d439db0def92c1aff`. Exact-head GitHub Actions run [#47166561477](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/47166561477) completed successfully: Web, Architecture, Android, Cross-platform encrypted backup restore and Integrated regression succeeded. Production geocoder verification was **skipped**, not passed. This is the evidence baseline; documentation-only commits that follow require a new exact-head CI result.
+
+### Evidence now established on the inspected head
+
+| Control family / action | Evidence inspected | Bounded conclusion |
+|---|---|---|
+| Canonical forms | 19 registered definitions; form-definition conformance and shared runtime tests; rendered Admin form journey | Fields, validation, draft recovery and declared shared Save/Submit semantics are covered. This does not mean every distinct production form action has an injected persistence-failure test. |
+| Navigation and section disclosure | Work/Admin rendered acceptance; selected `aria-current` and active-marker assertions | Primary destination selection and Settings expanded/collapsed state are asserted. Section expanders are synchronous local disclosure; pending/failure is not applicable. |
+| Admin identity and Work driver configuration | `admin-identity-failure-acceptance.mjs` invoked from the production browser journey | Person enrollment, role activation, Driver profile linking and Work Driver assignment exercise injected failures, visible feedback, retry and no-partial-write/read-back checks. |
+| Compliance review and correction | `compliance-overview-browser-acceptance.mjs` | Overlap review and append-only correction exercise injected commit failure, retained rationale, retry, source immutability and provenance. This does not cover every Compliance create/renew action's failure branch. |
+| Maintenance corrections | `maintenance-correction-browser-acceptance.mjs` | Rendered correction journeys verify correction provenance and resulting actual-cost projection. Do not generalize this to failure/retry proof for every Maintenance save/rate action. |
+| Finance payment and reversal | `admin-finance-failure-acceptance.mjs`, called by `admin-form-browser-acceptance.mjs` | Injected commit failures verify no partial ledger mutation, retained/resumed values or original payment, visible failure and successful retry. |
+| Finance prepayment and settlement | `admin-form-finance-preview-acceptance.mjs` and shared runtime regression | Stale previews are rejected, discarded with refresh guidance and require a fresh preview/operation identity. This is not commit-failure/retry evidence for those confirmations. |
+| Work shift/trip and GPS | `driver-workflow-browser-acceptance.mjs`, `driver-workflow-boundary-acceptance.mjs`, Android workflow/parity gates | Rendered journey verifies GPS failure/retry for shift start, trip creation and shift end; event-scoped GPS and durable Work event read-back; explicit swipe for next trip; and deferred 04:00 odometer confirmation after Fare. Domain/Android tests separately cover atomic persistence rollback, interruption and recovery. |
+| 04:00 boundary semantics | `driver-workflow-boundary-acceptance.mjs`, Work daily-km and Room/browser parity tests | Boundary is deferred during active ride/Fare obligation, then presented with prefilled odometer. Upward edit is outgoing operational-date business distance; one `shift_rotate` uses the same reading as incoming baseline. It is not a manual Rotate control. |
+| Fuel | `fuel-entry-browser-acceptance.mjs`, `fuel-submission-state-browser-acceptance.mjs`, `business-expenses-fuel-commit-boundary.test.ts` | Production browser journey proves durable purchase, resumable draft, GPS denial/recovery and separate immutable purchase/GPS evidence. Production handler commit-boundary regression and controlled rendered pending/failure/retry/duplicate-dispatch harness add local failure evidence. No remote backend exactly-once claim is made. |
+| Timeline | `timeline-control-failure-browser-acceptance.mjs` and rendered Work/Timeline journey | Refresh pending/disabled, visible failure, retry/success and exact day/week/Today date effects are asserted. Event detail has positive-path evidence; missing/failed detail states are not exhaustively evidenced. |
+| Performance | Performance refresh failure acceptance and rendered Performance journey | Refresh pending/failure/retry/success plus calculation, tab and KPI provenance paths are exercised. Tabs/KPI explanations are synchronous local presentation, not separate failing operations. |
+| Backup and Settings | `backup-panel-browser-acceptance.mjs`, restore/recovery tests and cross-platform restore job | Mocked OAuth failure/retry, pending connection state, upload pending/disabled, simulated 503, visible failure/retry and encrypted restore are covered. Live Dropbox account/provider acceptance remains deferred. |
+| Device Readiness | `DeviceReadinessPolicyTest.kt`, `DeviceReadinessWebViewAcceptanceTest.kt` | Preferred Settings and app-details/general-Settings fallback policy plus rendered handoff/return/recheck are covered. Physical OEM behaviour remains deferred. |
+
+### Remaining A15 evidence gaps
+
+These are evidence gaps, not authorization to change product behaviour. Keep each bounded to the owning control contract.
+
+1. **Exhaustive control-instance crosswalk:** accessible-name checks and rendered journeys cover representative actions, but the inventory does not yet independently map the precondition, effect and observable outcome of every visible control instance across every relevant state. Do not manufacture asynchronous failure states for synchronous controls.
+2. **Remaining production Admin action failure paths:** positive-path saves exist for additional Compliance, loan setup, Challan, miscellaneous expense, Maintenance service/expense/rate, Driver Target and pre-business-cost actions. Existing failure evidence is action-specific (identity/configuration, Compliance review/correction, Finance payment/reversal and stale Finance previews). The generic `admin-action-failure-browser-acceptance.mjs` is a controlled harness, not proof that every production Admin action is wired to the shared lifecycle. Validate which remaining asynchronous actions require distinct rendered persistence-failure/retry evidence against owner contracts; do not add one duplicate harness per form.
+3. **Work PWA persistence feedback:** GPS denial/retry and positive durable transition sequences are rendered; domain/Android tests cover atomic write rollback and interruption recovery. The PWA journey does not yet prove the visible pending/needs-attention/retry lifecycle for every distinct shift/trip action when its authoritative local persistence operation fails. Keep this separate from GPS retry and 04:00 domain recovery.
+4. **Finance prepayment/settlement commit failure:** stale-preview rejection and refreshed confirmation are covered. A separately injected authoritative commit failure with truthful rendered feedback/retry for these two confirmation operations is not established by the stale-preview test.
+5. **Timeline event-detail negative states:** day/week/date selection and Refresh lifecycle are covered. Missing event and failed detail-read feedback/recovery are not established by the inspected rendered acceptance; first confirm whether the owner contract defines a separately failing detail operation.
+6. **Evidence-level separation:** Admin/Fuel controlled action harnesses establish component-level pending/failure/duplicate-dispatch behaviour only. Keep their evidence labels distinct from production-composed persistence tests. Fuel local commit-boundary regression and Admin action-specific production tests are separately identified above.
+
+### Explicitly deferred external acceptance
+
+- Physical phone/OEM permission, background execution and settings behaviour.
+- Live Dropbox account/OAuth/provider acceptance.
+- Live production geocoder/provider verification.
+
+These are **deferred and unpassed**, not failed CI tests. The PR workflow skipped Production geocoder verification. Mocked OAuth, local geocoder tests, emulator and headless-browser acceptance do not satisfy these external gates.
+
+### A15 disposition
+
+**PARTIALLY EVIDENCED — NOT CLOSED.** The exact-head automated workflow is green, and the evidence above closes specific action paths only. The bounded gaps above remain. Do not mark A15 complete, close the assurance contract or infer merge readiness from green CI alone.
+
+PR #111 remains open, draft and unmerged. PR #110 remains untouched. This reconciliation changes documentation only; it does not authorize code, test, contract, workflow or product-behaviour changes.
