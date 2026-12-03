@@ -11,6 +11,14 @@ let browser;
 let uploadedBytes;
 let uploadedPath;
 let failedUploadAttemptsRemaining = 3;
+let tokenAttempts = 0;
+let releaseFirstToken;
+let signalFirstTokenStarted;
+const firstTokenStarted = new Promise(resolve => { signalFirstTokenStarted = resolve; });
+let revokeAttempts = 0;
+let releaseFirstRevoke;
+let signalFirstRevokeStarted;
+const firstRevokeStarted = new Promise(resolve => { signalFirstRevokeStarted = resolve; });
 let releaseFirstUpload;
 let signalFirstUploadStarted;
 const firstUploadStarted = new Promise(resolve => { signalFirstUploadStarted = resolve; });
@@ -55,6 +63,16 @@ try {
       return;
     }
     if (url.pathname === "/oauth2/token") {
+      tokenAttempts += 1;
+      if (tokenAttempts === 1) {
+        signalFirstTokenStarted();
+        await new Promise(resolve => { releaseFirstToken = resolve; });
+        await route.fulfill({
+          status: 503, headers: corsHeaders, contentType: "application/json",
+          body: JSON.stringify({ error: "temporarily_unavailable" }),
+        });
+        return;
+      }
       await route.fulfill({
         status: 200,
         headers: corsHeaders,
@@ -93,6 +111,16 @@ try {
       return;
     }
     if (url.pathname === "/2/auth/token/revoke") {
+      revokeAttempts += 1;
+      if (revokeAttempts === 1) {
+        signalFirstRevokeStarted();
+        await new Promise(resolve => { releaseFirstRevoke = resolve; });
+        await route.fulfill({
+          status: 503, headers: corsHeaders, contentType: "application/json",
+          body: JSON.stringify({ error: "mock_revocation_temporarily_unavailable" }),
+        });
+        return;
+      }
       await route.fulfill({ status: 200, headers: corsHeaders, contentType: "application/json", body: "{}" });
       return;
     }
@@ -147,21 +175,33 @@ try {
   await page.waitForURL((url) => url.searchParams.has("code") && url.searchParams.has("state"));
   // OAuth returns through a full-page navigation, which resets the shell's
   // transient Settings-open state. Reopen Settings so BackupPanel mounts and
-  // consumes the callback query before asserting the connected session.
+  // consumes the callback query before asserting the connection attempt.
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.locator(".settings-panel").waitFor({ state: "visible" });
+  await firstTokenStarted;
+  await page.getByText("Completing Dropbox connection…", { exact: true }).waitFor();
+  assert.equal(await page.locator(".backup-heading .pill.good").count(), 0,
+    "Dropbox must not appear connected while token exchange is pending");
+  releaseFirstToken();
+  await page.getByRole("button", { name: "Connect Dropbox", exact: true }).waitFor({ state: "visible" });
+  const failedConnectMessage = await page.locator(".backup-message").innerText();
+  assert.ok(failedConnectMessage.length > 0,
+    "failed Dropbox authorization must surface visible feedback");
+  assert.equal(await page.locator(".backup-heading .pill.good").count(), 0,
+    "failed OAuth exchange must leave Dropbox disconnected");
+
+  await page.getByRole("button", { name: "Connect Dropbox", exact: true }).click();
+  await page.waitForURL((url) => url.searchParams.has("code") && url.searchParams.has("state"));
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.locator(".settings-panel").waitFor({ state: "visible" });
   await page.waitForFunction(() => !window.location.search.includes("code="));
-  await page.waitForFunction(() => {
-    const connected = document.querySelector(".backup-heading .pill.good")?.textContent?.includes("CONNECTED");
-    const message = document.querySelector(".backup-message")?.textContent?.trim();
-    return connected || Boolean(message && !message.includes("Finishing connection"));
-  });
+  await page.waitForFunction(() => document.querySelector(".backup-heading .pill.good")?.textContent?.includes("CONNECTED"));
   await assertVisibleControlsAccessible(page, "Connected Dropbox backup controls");
   const connectionMessage = await page.locator(".backup-message").innerText();
   assert.equal(
     await page.locator(".backup-heading .pill.good").getByText("CONNECTED").count(),
     1,
-    "Dropbox OAuth callback must connect successfully; panel message: " + connectionMessage,
+    "retry after OAuth failure must connect successfully; panel message: " + connectionMessage,
   );
   await page.getByRole("button", { name: "Refresh history", exact: true }).click();
   await page.getByText("Dropbox is connected; no backup files exist yet.", { exact: true }).waitFor();
@@ -215,11 +255,24 @@ try {
   await page.getByText("Previous local data restored from the recovery checkpoint.", { exact: true }).waitFor();
   await page.locator(".backup-checkpoint").filter({ hasText: "rollback complete" }).waitFor();
 
-  await page.getByRole("button", { name: "Disconnect", exact: true }).click();
+  const disconnect = page.getByRole("button", { name: "Disconnect", exact: true });
+  await disconnect.click();
+  await firstRevokeStarted;
+  assert.equal(await disconnect.isDisabled(), true,
+    "Disconnect must disable while remote token revocation is pending");
+  assert.equal(await page.locator(".backup-heading .pill.good").getByText("CONNECTED").count(), 1,
+    "Dropbox must remain visibly connected until disconnect completes");
+  releaseFirstRevoke();
+  await page.getByRole("status").filter({ hasText: /mock_revocation_temporarily_unavailable|Could not disconnect Dropbox/ }).waitFor();
+  assert.equal(await page.locator(".backup-heading .pill.good").getByText("CONNECTED").count(), 1,
+    "failed remote revocation must not falsely report a completed disconnect");
+  assert.equal(await disconnect.isEnabled(), true,
+    "Disconnect must be retryable after revocation failure");
+  await disconnect.click();
   await page.locator(".backup-heading .pill").getByText("NOT CONNECTED", { exact: true }).waitFor();
   await page.getByText(/Dropbox disconnected|Local Dropbox credentials cleared/).waitFor();
 
-  console.log("BackupPanel acceptance passed: checkpoint refresh, Dropbox OAuth/connect/disconnect, encrypted upload/download, retention, recovery-key copy, explicit restore confirmation, verification and rollback.");
+  console.log("BackupPanel acceptance passed: Connect pending/failure/retry, Disconnect pending/failure/retry, encrypted backup upload/download, retention, recovery-key copy, restore verification and rollback.");
 } finally {
   await browser?.close();
   server.kill("SIGTERM");
