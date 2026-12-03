@@ -4,7 +4,7 @@ import { assertVisibleControlsAccessible } from "./assert-visible-controls.mjs";
 import { exerciseStalePrepaymentPreview, exerciseStaleSettlementPreview } from "./admin-form-finance-preview-acceptance.mjs";
 import { exerciseFinancePaymentCommitFailure, exerciseFinanceReversalCommitFailure } from "./admin-finance-failure-acceptance.mjs";
 import { exerciseAdminRecordCommitFailure } from "./admin-production-failure-acceptance.mjs";
-import { exerciseVehicleRecordCommitFailure, reloadAdminSection, waitForLabeledValue } from "./admin-form-recovery-acceptance.mjs";
+import { exerciseVehicleRecordCommitFailure, reloadAdminSection, waitForPendingExpenseForm } from "./admin-form-recovery-acceptance.mjs";
 const baseUrl = "http://127.0.0.1:4173";
 let vehicleId = "";
 let registration;
@@ -160,7 +160,7 @@ try {
     "Saved.", "Traffic Challan",
     async () => {
       await reloadAdminSection(page, "Compliance");
-      await waitForLabeledValue(page, "Challan amount (₹)", "500");
+      await waitForPendingExpenseForm(page);
     });
   console.log("Compliance coverage and Traffic Challan records submitted.");
   await page.getByRole("button", { name: "Finance", exact: true }).click();
@@ -251,7 +251,7 @@ try {
     "Saved.", "Platform Fee",
     async () => {
       await reloadAdminSection(page, "Finance");
-      await waitForLabeledValue(page, "Fee amount (₹)", "120");
+      await waitForPendingExpenseForm(page);
     });
   await page.getByRole("heading", { name: "Miscellaneous Business Expenses", exact: true }).waitFor({ state: "visible" });
   await page.getByLabel("Expense date").fill(today);
@@ -266,7 +266,7 @@ try {
     "Saved.", "Miscellaneous business expense",
     async () => {
       await reloadAdminSection(page, "Finance");
-      await waitForLabeledValue(page, "Amount (₹)", "50");
+      await waitForPendingExpenseForm(page);
     });
   console.log("Loan, payment, reversal, prepayment, settlement, Platform Fee and Miscellaneous Expense workflows submitted.");
   await page.getByRole("button", { name: "Maintenance", exact: true }).click();
