@@ -102,7 +102,7 @@ export function useCompletedTripFinancialsWorkspace(
   },[completedTripFinancialDrafts]);
 
   return {pendingCompletedTripFinancials,completedTripFinancialDrafts,completedTripFinancialBusy,
-    ready:!refreshing&&loadedKey===refreshKey,
+    obligationsReady:!refreshing&&loadedKey===refreshKey,
     completedTripFinancialSummaries:summaries,refreshCompletedTripFinancials:refresh,
     updateCompletedTripFinancialDraft,submitCompletedTripFinancials};
 }
