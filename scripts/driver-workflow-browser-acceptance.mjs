@@ -162,7 +162,9 @@ try {
   await driverCard.waitFor({ state: "visible" });
   // Remove only the test profile's prior Work selection so this acceptance
   // deterministically exercises the selected-driver persistence boundary.
-  await page.evaluate(async () => {
+  const assignmentBeforeConfigure = (await readBrowserRecords(page)).find(row =>
+    row.id.startsWith("feature:driver-records:assignment:") && row.id.endsWith(driver.data.driverId));
+  await page.evaluate(async assignmentId => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => {
       request.onsuccess = () => resolve(request.result);
@@ -170,40 +172,42 @@ try {
     });
     await new Promise((resolve, reject) => {
       const tx = db.transaction("records", "readwrite");
-      tx.objectStore("records").delete("work:selected-driver");
+      const store = tx.objectStore("records");
+      store.delete("work:selected-driver");
+      if (assignmentId) store.delete(assignmentId);
       tx.oncomplete = resolve;
       tx.onerror = () => reject(tx.error);
       tx.onabort = () => reject(tx.error);
     });
     db.close();
-  });
+  }, assignmentBeforeConfigure?.id ?? null);
   await page.evaluate(() => {
     const originalPut = IDBObjectStore.prototype.put;
     let shouldFail = true;
     IDBObjectStore.prototype.put = function(value, ...args) {
-      if (shouldFail && this.name === "records" && value?.id === "work:selected-driver") {
+      if (shouldFail && this.name === "records" &&
+          value?.id?.startsWith("feature:driver-records:assignment:")) {
         shouldFail = false;
         this.transaction.abort();
-        throw new Error("injected_work_driver_selection_commit_failure");
+        throw new Error("injected_work_driver_assignment_commit_failure");
       }
       return originalPut.call(this, value, ...args);
     };
-    window.__restoreWorkDriverSelectionPut = () => { IDBObjectStore.prototype.put = originalPut; };
+    window.__restoreWorkDriverAssignmentPut = () => { IDBObjectStore.prototype.put = originalPut; };
   });
-  const configure = driverCard.getByRole("button", { name: "Configure for Work", exact: true });
+  const configure = driverCard.getByRole("button", {
+    name: /Configure for Work|Verify operating configuration/,
+  });
   await configure.click();
-  await page.getByRole("status").filter({ hasText: "injected_work_driver_selection_commit_failure" }).waitFor({ state: "visible" });
+  await page.getByRole("status").filter({ hasText: "injected_work_driver_assignment_commit_failure" }).waitFor({ state: "visible" });
   if (await configure.isDisabled()) throw new Error("failed_work_driver_configuration_not_retryable");
   const partialConfiguration = await readBrowserRecords(page);
-  if (partialConfiguration.some(row => row.id === "work:selected-driver" && !row.deletedAt)) {
-    throw new Error("failed_work_driver_configuration_reported_or_left_selected_driver");
+  if (partialConfiguration.some(row => row.id === "work:selected-driver" && !row.deletedAt) ||
+      partialConfiguration.some(row => row.id.startsWith("feature:driver-records:assignment:") &&
+        row.id.endsWith(driver.data.driverId))) {
+    throw new Error("failed_work_driver_configuration_left_partial_assignment_or_selection");
   }
-  const partialAssignment = partialConfiguration.find(row =>
-    row.id.startsWith("feature:driver-records:assignment:") && row.id.endsWith(driver.data.driverId));
-  const partialCurrentAssignments = partialAssignment?.data?.assignments?.filter(item => !item.unassignedAt) ?? [];
-  assert.equal(partialCurrentAssignments.length, 1,
-    "the pre-existing assignment step must remain singular after selected-driver persistence failure");
-  await page.evaluate(() => window.__restoreWorkDriverSelectionPut?.());
+  await page.evaluate(() => window.__restoreWorkDriverAssignmentPut?.());
   await configure.click();
   await page.getByRole("status").filter({
     hasText: driverName + " is configured with " + registration + " for Work.",
