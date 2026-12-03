@@ -84,29 +84,17 @@ class DeviceReadinessPlugin : Plugin() {
             }
         }
         try {
-            launch(preferred)
+            val usedFallback = DeviceReadinessPolicy.launchWithFallback(
+                preferred = { launch(preferred) },
+                appDetails = { launch(appDetails) },
+                generalSettings = { launch(Intent(Settings.ACTION_SETTINGS)) },
+            )
             val result = JSObject()
             result.put("opened", true)
-            result.put("usedFallback", false)
+            result.put("usedFallback", usedFallback)
             call.resolve(result)
-        } catch (_: Exception) {
-            try {
-                launch(appDetails)
-                val result = JSObject()
-                result.put("opened", true)
-                result.put("usedFallback", true)
-                call.resolve(result)
-            } catch (_: Exception) {
-                try {
-                    launch(Intent(Settings.ACTION_SETTINGS))
-                    val result = JSObject()
-                    result.put("opened", true)
-                    result.put("usedFallback", true)
-                    call.resolve(result)
-                } catch (error: Exception) {
-                    call.reject("Android could not open the requested settings screen", error)
-                }
-            }
+        } catch (error: Exception) {
+            call.reject("Android could not open the requested settings screen", error)
         }
     }
 
