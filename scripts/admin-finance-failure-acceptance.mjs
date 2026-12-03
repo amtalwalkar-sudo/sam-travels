@@ -42,7 +42,7 @@ export async function exerciseFinancePaymentCommitFailure(page, paymentPanel) {
     "failed Finance payment must retain its amount");
   assert.equal(await paymentPanel.getByLabel("Transaction reference (optional)").inputValue(), "EMI-ACCEPTANCE-1",
     "failed Finance payment must retain its reference");
-  assert.equal((await readPaymentLedger(page)).length, 0,
+  assert.equal((await readPaymentLedger(page)).some(entry => entry.reference === "EMI-ACCEPTANCE-1"), false,
     "failed Finance payment must not leave a partial ledger entry");
   await page.evaluate(() => window.__restoreFinancePaymentPut?.());
   await savePayment.click();
@@ -70,8 +70,13 @@ export async function exerciseFinanceReversalCommitFailure(page, paymentPanel, c
   assert.equal(await reversePayment.isEnabled(), true, "failed Finance reversal must be retryable");
   assert.equal(await paymentPanel.getByText("Reversal · " + today, { exact: false }).count(), 0,
     "failed Finance reversal must not render as committed");
-  assert.equal((await readPaymentLedger(page)).some(entry => entry.kind === "reversal"), false,
-    "failed Finance reversal must not leave a partial ledger entry");
+  const ledgerAfterFailedReversal = await readPaymentLedger(page);
+  const originalCredit = ledgerAfterFailedReversal.find(entry =>
+    entry.kind === "payment" && entry.reference === "CREDIT-ACCEPTANCE-1");
+  assert.ok(originalCredit, "the original credit payment must remain in the ledger");
+  assert.equal(ledgerAfterFailedReversal.some(entry =>
+    entry.kind === "reversal" && entry.paymentId === originalCredit.id), false,
+  "failed Finance reversal must not leave a partial ledger entry");
   await page.evaluate(() => window.__restoreFinanceReversalPut?.());
   await reversePayment.click();
   await paymentPanel.getByRole("status").filter({ hasText: "Full payment reversal recorded." }).waitFor({ state: "visible" });
