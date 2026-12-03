@@ -11,10 +11,13 @@ export function useCancellationFeeWorkspace(
   const [pendingCancellationFees, setPendingCancellationFees] = useState<Array<{id:string;data:CancellationFeeObligation}>>([]);
   const [cancellationFeeDrafts, setCancellationFeeDrafts] = useState<Record<string,string>>({});
   const [cancellationFeeBusy, setCancellationFeeBusy] = useState(false);
-  const [ready, setReady] = useState(false);
+  const [loadedKey, setLoadedKey] = useState<number | undefined>(undefined);
+  const [refreshing, setRefreshing] = useState(false);
   const draftQueue = useRef(new Map<string,Promise<void>>());
     const refresh = useCallback(async () => {
-    setReady(false);
+    setLoadedKey(undefined);
+    setRefreshing(true);
+    try {
     const obligations = await tripFinancialForms.listPendingCancellationFees();
     const drafts: Record<string,string> = {};
     for (const obligation of obligations) {
@@ -27,8 +30,11 @@ export function useCancellationFeeWorkspace(
     }
     setPendingCancellationFees(obligations.map(row => ({id:row.id,data:row.data})));
     setCancellationFeeDrafts(drafts);
-    setReady(true);
-  }, [tripFinancialForms]);
+    setLoadedKey(refreshKey);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [tripFinancialForms, refreshKey]);
 
   useEffect(() => {
     void refresh().catch(cause => setDriverMessage(cause instanceof Error ? cause.message : "Unable to restore cancellation-fee forms"));
@@ -86,7 +92,7 @@ export function useCancellationFeeWorkspace(
   return {
     pendingCancellationFees,
     cancellationFeeDrafts,
-    ready,
+    ready: !refreshing && loadedKey === refreshKey,
     cancellationFeeBusy,
     refreshCancellationFees: refresh,
     updateCancellationFeeDraft,
