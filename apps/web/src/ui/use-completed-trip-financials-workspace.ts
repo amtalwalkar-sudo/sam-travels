@@ -28,8 +28,10 @@ export function useCompletedTripFinancialsWorkspace(
   const [pendingCompletedTripFinancials,setPendingCompletedTripFinancials]=useState<Array<{id:string;data:CompletedTripFinancialObligation}>>([]);
   const [completedTripFinancialDrafts,setCompletedTripFinancialDrafts]=useState<Record<string,Draft>>({});
   const [completedTripFinancialBusy,setCompletedTripFinancialBusy]=useState(false);
+  const [ready,setReady]=useState(false);
   const queues=useRef(new Map<string,Promise<void>>());
     const refresh=useCallback(async()=>{
+    setReady(false);
     const obligations=await tripFinancialForms.listPendingCompletedTripFinancials();
     const drafts:Record<string,Draft>={};
     for(const row of obligations){
@@ -38,6 +40,7 @@ export function useCompletedTripFinancialsWorkspace(
     }
     setPendingCompletedTripFinancials(obligations.map(row=>({id:row.id,data:row.data})));
     setCompletedTripFinancialDrafts(drafts);
+    setReady(true);
   },[tripFinancialForms]);
 
   useEffect(()=>{void refresh().catch(cause=>setDriverMessage(cause instanceof Error?cause.message:"Unable to restore Fare and trip financial forms"));},
@@ -94,7 +97,7 @@ export function useCompletedTripFinancialsWorkspace(
     return result;
   },[completedTripFinancialDrafts]);
 
-  return {pendingCompletedTripFinancials,completedTripFinancialDrafts,completedTripFinancialBusy,
+  return {pendingCompletedTripFinancials,completedTripFinancialDrafts,completedTripFinancialBusy,ready,
     completedTripFinancialSummaries:summaries,refreshCompletedTripFinancials:refresh,
     updateCompletedTripFinancialDraft,submitCompletedTripFinancials};
 }
