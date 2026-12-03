@@ -2,6 +2,7 @@ import { chromium } from "playwright";
 import { spawn } from "node:child_process";
 import { assertVisibleControlsAccessible } from "./assert-visible-controls.mjs";
 import { exerciseStalePrepaymentPreview, exerciseStaleSettlementPreview } from "./admin-form-finance-preview-acceptance.mjs";
+import { exerciseFinancePaymentCommitFailure, exerciseFinanceReversalCommitFailure } from "./admin-finance-failure-acceptance.mjs";
 const baseUrl = "http://127.0.0.1:4173";
 let vehicleId = "";
 let registration;
@@ -174,49 +175,7 @@ try {
   await paymentPanel.getByLabel("Transaction reference (optional)").fill("EMI-ACCEPTANCE-1");
   await paymentPanel.getByRole("button", { name: "Suggest oldest-due-first allocation", exact: true }).click();
   await paymentPanel.getByText("Review allocation", { exact: false }).waitFor({ state: "visible" });
-  await page.evaluate(() => {
-    const originalPut = IDBObjectStore.prototype.put;
-    let shouldFail = true;
-    IDBObjectStore.prototype.put = function(value, ...args) {
-      if (shouldFail && this.name === "records" &&
-          value?.id?.startsWith("feature:finance:payments:")) {
-        shouldFail = false;
-        this.transaction.abort();
-        throw new Error("injected_finance_payment_commit_failure");
-      }
-      return originalPut.call(this, value, ...args);
-    };
-    window.__restoreFinancePaymentPut = () => { IDBObjectStore.prototype.put = originalPut; };
-  });
-  const savePayment = paymentPanel.getByRole("button", { name: "Save payment", exact: true });
-  await savePayment.click();
-  await paymentPanel.getByRole("status").filter({ hasText: "injected_finance_payment_commit_failure" }).waitFor();
-  if (await savePayment.isDisabled()) throw new Error("failed_finance_payment_not_retryable");
-  if (await paymentPanel.getByLabel("Amount paid (₹)").inputValue() !== "100000" ||
-      await paymentPanel.getByLabel("Transaction reference (optional)").inputValue() !== "EMI-ACCEPTANCE-1") {
-    throw new Error("failed_finance_payment_lost_user_entry");
-  }
-  const failedPaymentLedger = await page.evaluate(async () => {
-    const request = indexedDB.open("sam-travels-browser");
-    const db = await new Promise((resolve, reject) => {
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    const rows = await new Promise((resolve, reject) => {
-      const tx = db.transaction("records", "readonly");
-      const get = tx.objectStore("records").getAll();
-      get.onsuccess = () => resolve(get.result);
-      get.onerror = () => reject(get.error);
-    });
-    db.close();
-    return rows.filter(row => row.id.startsWith("feature:finance:payments:"))
-      .flatMap(row => row.data?.entries ?? []);
-  });
-  if (failedPaymentLedger.length !== 0) throw new Error("failed_finance_payment_left_partial_ledger_entry");
-  await page.evaluate(() => window.__restoreFinancePaymentPut?.());
-  await savePayment.click();
-  await paymentPanel.getByRole("status").filter({ hasText: "Payment recorded atomically." }).waitFor({ state: "visible" });
-  console.log("Payment failure retained the draft without a ledger commit; retry committed the payment exactly once.");
+  await exerciseFinancePaymentCommitFailure(page, paymentPanel);
   await paymentPanel.getByRole("button", { name: "Record payment", exact: true }).click();
   await paymentPanel.getByLabel("Payment date").fill(today);
   await paymentPanel.getByLabel("Amount paid (₹)").fill("50");
@@ -229,50 +188,7 @@ try {
     else await dialog.accept();
   });
   const creditPaymentRow = paymentPanel.locator(".loan-payment-row").filter({ hasText: "CREDIT-ACCEPTANCE-1" });
-  await page.evaluate(() => {
-    const originalPut = IDBObjectStore.prototype.put;
-    let shouldFail = true;
-    IDBObjectStore.prototype.put = function(value, ...args) {
-      if (shouldFail && this.name === "records" &&
-          value?.id?.startsWith("feature:finance:payments:")) {
-        shouldFail = false;
-        this.transaction.abort();
-        throw new Error("injected_finance_reversal_commit_failure");
-      }
-      return originalPut.call(this, value, ...args);
-    };
-    window.__restoreFinanceReversalPut = () => { IDBObjectStore.prototype.put = originalPut; };
-  });
-  const reversePayment = creditPaymentRow.getByRole("button", { name: "Reverse", exact: true });
-  await reversePayment.click();
-  await paymentPanel.getByRole("status").filter({ hasText: "injected_finance_reversal_commit_failure" }).waitFor();
-  if (await reversePayment.isDisabled()) throw new Error("failed_finance_reversal_not_retryable");
-  if (await paymentPanel.getByText("Reversal · " + today, { exact: false }).count() !== 0) {
-    throw new Error("failed_finance_reversal_was_rendered_as_committed");
-  }
-  const failedReversalLedger = await page.evaluate(async () => {
-    const request = indexedDB.open("sam-travels-browser");
-    const db = await new Promise((resolve, reject) => {
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    const rows = await new Promise((resolve, reject) => {
-      const tx = db.transaction("records", "readonly");
-      const get = tx.objectStore("records").getAll();
-      get.onsuccess = () => resolve(get.result);
-      get.onerror = () => reject(get.error);
-    });
-    db.close();
-    return rows.filter(row => row.id.startsWith("feature:finance:payments:"))
-      .flatMap(row => row.data?.entries ?? []);
-  });
-  if (failedReversalLedger.some(entry => entry.kind === "reversal")) {
-    throw new Error("failed_finance_reversal_left_partial_ledger_entry");
-  }
-  await page.evaluate(() => window.__restoreFinanceReversalPut?.());
-  await reversePayment.click();
-  await paymentPanel.getByRole("status").filter({ hasText: "Full payment reversal recorded." }).waitFor({ state: "visible" });
-  await paymentPanel.getByText("Reversal · " + today, { exact: false }).waitFor({ state: "visible" });
+  await exerciseFinanceReversalCommitFailure(page, paymentPanel, creditPaymentRow, today);
   console.log("Finance payment and reversal failure/retry acceptance passed without partial ledger commits.");
   await exerciseStalePrepaymentPreview(page, paymentPanel, today);
   await paymentPanel.getByRole("button", { name: "Record payment", exact: true }).click();
