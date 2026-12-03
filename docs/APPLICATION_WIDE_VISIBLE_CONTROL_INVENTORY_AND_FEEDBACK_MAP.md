@@ -288,3 +288,23 @@ Only these items remain as candidate automated work after removing not-applicabl
 **Explicitly not in the next test batch:** per-tab Performance failures; Timeline date-navigation failure/retry; Admin section-expander pending/failure; vehicle retirement; a manual Rotate button; remote Fuel backend exactly-once; per-checkpoint-button failure harnesses; per-form duplicate lifecycle harnesses; physical OEM settings-path simulation; live Dropbox and live geocoder acceptance. These either have no owning contract requirement, are synchronous/local actions, are not actual visible controls, are already covered at the relevant shared/domain layer, or are explicitly deferred external acceptance.
 
 **Implementation authorization boundary:** This is a contract-validated candidate list, not permission to change product behaviour. The smallest next test batch is the existing Work journey extension (items 1–2), followed by shared Admin runtime failure (item 3). Items 4–7 should be scheduled only after checking whether current UI and service tests already provide equivalent exact assertions in the relevant files; do not implement all seven automatically. PR #111 remains open, draft and unmerged; A15 remains open until applicable controls are evidenced.
+
+## Execution update — Work recovery/boundary and shared Admin failure (2026-12-03)
+
+The first authorized batch has now been implemented in the existing production Work browser journey and the shared Admin form runtime regression suite:
+
+- **Work swipe recovery:** one state-aware trip-creation swipe is exercised through permission denial, visible needs-attention/Retry GPS, a second attempt held in pending-location, and successful completion. The test asserts the durable Work state does not advance before the GPS fix and exactly one trip event is committed after retry.
+- **04:00 deferral:** the same rendered journey advances a controlled clock across the next Asia/Kolkata boundary while a ride is active. It asserts no prompt during the ride or while the Fare obligation is pending; after Fare submission, the prompt appears with the last confirmed odometer prefilled and one rotation is committed. The production workspace now waits for current cancellation/Fare obligation reads and for both obligations to be clear before surfacing the prompt, preventing a transient early prompt during refresh.
+- **Shared Admin Save failure:** one focused shared-runtime test injects an authoritative Save rejection, verifies the working copy remains pending with values and submission identity retained, then retries the exact operation and verifies Saved only after success. It is isolated from the general form conformance suite to keep each test file within the repository's source-size guard.
+
+### Remaining 04:00 odometer classification discrepancy — not silently resolved
+
+The visible 04:00 prompt and exact-once rotation are now covered, but the proposed upward edit is personal distance assertion is not safe to add yet because the owning contract and current rotation model disagree:
+
+- DRIVER_WORKFLOW_CONTRACT.md §2 describes an upward edit to the new logical shift's odometer start as personal kilometres.
+- The v2 shift_rotate command validation in packages/domain/src/driver-workflow.ts requires businessKm and rejects personalKm / previousConfirmedKm for both shift_end and shift_rotate. The rotation reducer sets the new shift's shiftStartPersonalKm to zero.
+- The current PWA command builder in apps/web/src/ui/use-driver-workspace.ts therefore interprets the 04:00 reading as the outgoing shift-end odometer and calculates business kilometres from the outgoing shift start. It does not model a separate next-shift start reading or a personal-distance gap.
+
+The rendered test currently verifies the documented prefill and one-time rotation without editing the reading. Do not mark the personal-distance clause closed, change the command semantics, or assert an upward edit as personal until the product/owner contract decides whether 04:00 is one shared outgoing-end/next-start reading or two distinct readings. The normal subsequent manual shift-start personal-gap rule remains covered by the existing domain/store tests.
+
+**CI status:** this execution update is not a CI pass. The latest PR head and its workflow result must be checked before any completion claim. PR #111 remains open, draft and unmerged.
