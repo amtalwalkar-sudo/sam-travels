@@ -147,9 +147,31 @@ async function completeWorkSwipe(page, label) {
 }
 
 export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
+  // Exercise the rendered shift-start recovery lifecycle independently of
+  // trip creation: GPS denial must not advance the shift; pending GPS must
+  // keep the shift uncommitted until the same action is retried and resolved.
   await page.getByLabel("Shift-start odometer (km)").fill("1000");
+  await page.evaluate(() => window.__workflowGeoSetMode("denied"));
   await page.getByRole("button", { name: "Start shift", exact: true }).click();
+  await page.getByRole("button", { name: "Retry GPS", exact: true }).waitFor({ state: "visible" });
+  await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "hidden" });
+  const failedShiftStartEvents = await readBrowserDriverEvents(page);
+  assert.equal(failedShiftStartEvents.filter(event => event.command.eventType === "shift_start").length, 0,
+    "a failed shift-start GPS check must not commit a shift event");
+  await page.evaluate(() => window.__workflowGeoSetMode("pending"));
+  await page.getByRole("button", { name: "Retry GPS", exact: true }).click();
+  await page.getByText("GPS check running in the background", { exact: true }).waitFor({ state: "visible" });
+  await page.waitForFunction(() => window.__workflowGeoPending());
+  await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "hidden" });
+  await page.evaluate(() => {
+    window.__workflowGeoSetMode("success");
+    window.__workflowGeoResolve();
+  });
   await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
+  const recoveredShiftStartEvents = await readBrowserDriverEvents(page);
+  assert.equal(recoveredShiftStartEvents.filter(event => event.command.eventType === "shift_start").length, 1,
+    "the successful retry must commit exactly one shift-start event");
+  await page.evaluate(() => window.__workflowGeoSetMode("success"));
 
   // Exercise the rendered recovery lifecycle on one real state-aware swipe:
   // permission failure -> same durable intent retried -> pending GPS -> commit.
