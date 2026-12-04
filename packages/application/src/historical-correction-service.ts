@@ -133,7 +133,8 @@ export class HistoricalCorrectionService {
     const policy = await this.targetResolver.resolve(target);
     if (!policy.allowedFieldPaths.includes(input.fieldPath)) throw new Error("historical_correction_field_not_allowed");
     // Prefer immutable envelope provenance; resolver fallback exists only for verified legacy adapters.
-    const originalAuthorId = target.createdBy?.personId ?? policy.originalAuthorId;
+    const originalAuthorId = target.createdBy && "personId" in target.createdBy ? target.createdBy.personId :
+      target.createdBy && "driverId" in target.createdBy ? target.createdBy.driverId : policy.originalAuthorId;
     assertCorrectionAuthority(actor, originalAuthorId);
 
     const corrections = await this.listForTarget(input.targetRecordId);
