@@ -12,7 +12,7 @@ let applicationComplianceAnalysisService: ComplianceAnalysisService | undefined;
 export function initializeApplicationComplianceAnalysisService(
   compliance: ComplianceService,
   reviewEvents: ComplianceReviewEventPort,
-  identity: PersonIdentityService,
+  identity: PersonIdentityService | undefined,
   analysis: ComplianceAnalysisFunctions,
   historicalCorrections?: ComplianceHistoricalCorrectionPortV1,
 ): ComplianceAnalysisService {
