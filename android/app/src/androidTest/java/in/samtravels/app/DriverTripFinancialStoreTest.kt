@@ -34,11 +34,11 @@ class DriverTripFinancialStoreTest {
    DriverTripFinancialStore.ensureDraft(db,"trip-fare-2")
    val zero=JSONObject().put("farePaise",0L)
    DriverTripFinancialStore.updateDraft(db,"trip-fare-2",zero)
-   DriverWorkflowIdentityTestFixtures.seed(db,"driver-fare-2","person-fare-2")
+   DriverWorkflowIdentityTestFixtures.seed(db,"driver-fare-2")
    val submitted=DriverTripFinancialStore.submit(db,"trip-fare-2",zero)
    assertEquals("submitted",submitted.getJSONObject("data").getString("status"))
-   assertEquals("person-fare-2",submitted.getJSONObject("createdBy").getString("personId"))
-   assertEquals("person-fare-2",submitted.getJSONObject("updatedBy").getString("personId"))
+   assertEquals("driver-fare-2",submitted.getJSONObject("createdBy").getString("driverId"))
+   assertEquals("driver-fare-2",submitted.getJSONObject("updatedBy").getString("driverId"))
    val continuation=JSONObject(db.records().get("work:trip-financial-continuation:trip-fare-2")!!.json).getJSONObject("data")
    assertEquals("pending",continuation.getString("status"))
    assertEquals("completed_ride_financials",continuation.getString("sourceKind"))
@@ -54,7 +54,7 @@ class DriverTripFinancialStoreTest {
   val db=Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(),LocalDatabase::class.java).allowMainThreadQueries().build()
   try {
    val now=java.time.Instant.now().toString()
-   DriverWorkflowIdentityTestFixtures.seed(db,"atomic-fare-driver","atomic-fare-person")
+   DriverWorkflowIdentityTestFixtures.seed(db,"atomic-fare-driver")
    DriverTripFinancialStore.createPendingObligation(db,"atomic-fare-trip","atomic-end-event",now,null)
    DriverTripFinancialStore.ensureDraft(db,"atomic-fare-trip")
    val values=JSONObject().put("farePaise",7500L)
@@ -78,7 +78,7 @@ class DriverTripFinancialStoreTest {
   val db=Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(),LocalDatabase::class.java).allowMainThreadQueries().build()
   try {
    val now=java.time.Instant.now().toString()
-   DriverWorkflowIdentityTestFixtures.seed(db,"driver-provenance","person-driver-provenance")
+   DriverWorkflowIdentityTestFixtures.seed(db,"driver-provenance")
    DriverTripFinancialStore.createPendingObligation(db,"trip-provenance","end-provenance",now,null)
    val id="work:trip-financial-obligation:trip-provenance"
    val row=db.records().get(id)!!
@@ -88,7 +88,7 @@ class DriverTripFinancialStoreTest {
    DriverTripFinancialStore.updateDraft(db,"trip-provenance",JSONObject().put("farePaise",5000L))
    val submitted=DriverTripFinancialStore.submit(db,"trip-provenance",JSONObject().put("farePaise",5000L))
    assertEquals("person-original",submitted.getJSONObject("createdBy").getString("personId"))
-   assertEquals("person-driver-provenance",submitted.getJSONObject("updatedBy").getString("personId"))
+   assertEquals("driver-provenance",submitted.getJSONObject("updatedBy").getString("driverId"))
   } finally { db.close() }
  }
 
