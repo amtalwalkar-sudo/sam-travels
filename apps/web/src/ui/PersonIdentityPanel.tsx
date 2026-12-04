@@ -1,101 +1,67 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { AdminIdentityPresentationAdapter, AdminIdentitySnapshot } from "../admin-identity-presentation-adapter";
-import type { BusinessRoleV1 } from "../../../../packages/domain/src/person-identity";
 import "./AdminFormControls.css";
 
+/**
+ * The current single-operator setup needs one Admin name at first use.
+ * Driver role membership and the Driver-profile link are added automatically
+ * when the single active Driver and Vehicle are both present.
+ */
 export function PersonIdentityPanel({ adapter }: { adapter: AdminIdentityPresentationAdapter }) {
-  const [snapshot, setSnapshot] = useState<AdminIdentitySnapshot>({
-    people: [], drivers: [], links: {},
-  });
+  const [snapshot, setSnapshot] = useState<AdminIdentitySnapshot>({ people: [], drivers: [], links: {} });
   const [name, setName] = useState("");
-  const [roles, setRoles] = useState<BusinessRoleV1[]>(["driver"]);
-  const [selectedPerson, setSelectedPerson] = useState("");
-  const [selectedRole, setSelectedRole] = useState<BusinessRoleV1>("driver");
-  const [active, setActive] = useState("");
-  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
 
   const refresh = useCallback(async () => {
-    setSnapshot(await adapter.load());
+    setLoading(true);
+    try {
+      setSnapshot(await adapter.load());
+      setMessage("");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Admin identity could not be loaded.");
+    } finally {
+      setLoading(false);
+    }
   }, [adapter]);
 
-  useEffect(() => {
-    void refresh().catch(error => setMessage(error instanceof Error ? error.message : "Identity records unavailable."));
-  }, [refresh]);
+  useEffect(() => { void refresh(); }, [refresh]);
 
-  async function enroll(event: FormEvent) {
-    event.preventDefault(); setBusy(true); setMessage("");
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setMessage("");
     try {
-      await adapter.enroll({
-        displayName: name.trim(), roles,
-      });
-      setName(""); setRoles(["driver"]); setMessage("Person enrolled.");
+      await adapter.enroll({ displayName: name.trim(), roles: ["admin"] });
+      setName("");
       await refresh();
+      setMessage("Admin identity saved. Driver identity and Work assignment will be completed automatically.");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Person enrollment failed.");
-    } finally { setBusy(false); }
+      setMessage(error instanceof Error ? error.message : "Admin identity could not be saved.");
+    } finally {
+      setBusy(false);
+    }
   }
 
-  async function link(driverId: string, personId: string) {
-    setBusy(true); setMessage("");
-    try {
-      await adapter.linkDriver({ driverId, personId });
-      setSnapshot(current => ({ ...current, links: { ...current.links, [driverId]: personId } }));
-      setMessage(personId ? "Driver profile link saved." : "Driver profile unlinked.");
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Driver link failed.");
-    } finally { setBusy(false); }
-  }
+  const activeAdmins = snapshot.people.filter(person =>
+    person.status === "active" && person.roles.includes("admin"));
 
-  async function activate(event: FormEvent) {
-    event.preventDefault(); setBusy(true); setMessage("");
-    try {
-      const actor = await adapter.activate({
-        personId: selectedPerson, role: selectedRole,
-
-      });
-      setActive(actor.actorId + " · " + actor.role);
-      setMessage("Role activated.");
-    } catch (error) {
-      setActive(""); setMessage(error instanceof Error ? error.message : "Role activation failed.");
-    } finally { setBusy(false); }
-  }
-
-  return <section className="admin-capability-panel" aria-label="People and roles">
-    <h3>People & roles</h3>
-    <p className="admin-hint">One person can hold Driver and Admin roles under the same person ID.</p>
-    <form className="admin-capability-form" onSubmit={enroll}>
-      <label>Person name<input required maxLength={120} value={name} onChange={event => setName(event.target.value)} /></label>
-      <div className="loan-form-grid">
-        <label><input type="checkbox" checked={roles.includes("driver")} onChange={event =>
-          setRoles(current => event.target.checked ? [...current.filter(role => role !== "driver"), "driver"] : current.filter(role => role !== "driver"))} /> Driver role</label>
-        <label><input type="checkbox" checked={roles.includes("admin")} onChange={event =>
-          setRoles(current => event.target.checked ? [...current.filter(role => role !== "admin"), "admin"] : current.filter(role => role !== "admin"))} /> Admin role</label>
-      </div>
-      <button className="admin-primary" disabled={busy || !name.trim() || !roles.length}>Enroll person</button>
-    </form>
-    {snapshot.drivers.map(driver => <label key={driver.driverId}>Link {driver.name} to person
-      <select disabled={busy} value={snapshot.links[driver.driverId] ?? ""} onChange={event => void link(driver.driverId, event.target.value)}>
-        <option value="">Not linked</option>
-        {snapshot.people.filter(person => person.roles.includes("driver") && person.status === "active")
-          .map(person => <option key={person.personId} value={person.personId}>{person.displayName}</option>)}
-      </select>
-    </label>)}
-    <form className="admin-capability-form" onSubmit={activate}>
-      <label>Select person<select required value={selectedPerson} onChange={event => setSelectedPerson(event.target.value)}>
-        <option value="">Select person</option>
-        {snapshot.people.filter(person => person.status === "active")
-          .map(person => <option key={person.personId} value={person.personId}>{person.displayName}</option>)}
-      </select></label>
-      <label>Active role<select value={selectedRole} onChange={event => setSelectedRole(event.target.value as BusinessRoleV1)}>
-        <option value="driver">Driver</option><option value="admin">Admin</option>
-      </select></label>
-      <button className="admin-primary" disabled={busy || !selectedPerson}>Activate role</button>
-      <button className="admin-secondary" type="button" disabled={busy} onClick={() => {
-        adapter.clear(); setActive(""); setMessage("Role deactivated.");
-      }}>Deactivate</button>
-    </form>
-    {active && <p className="admin-hint">Active: {active}</p>}
-    {message && <p role="status" className="admin-hint">{message}</p>}
+  return <section className="admin-capability-panel" aria-label="Admin identity setup">
+    <h3>Admin identity</h3>
+    {loading ? <p className="admin-hint">Loading Admin identity…</p> : activeAdmins.length === 1 ? (
+      <>
+        <p className="admin-hint">Admin: <strong>{activeAdmins[0].displayName}</strong>. This identity will also be linked to the single Driver automatically.</p>
+      </>
+    ) : activeAdmins.length > 1 ? (
+      <p className="admin-message" role="alert">Multiple active Admin identities exist. The app will not guess which person should operate the single-driver setup.</p>
+    ) : (
+      <form className="admin-capability-form" onSubmit={save}>
+        <label>Admin name<input required maxLength={120} value={name} disabled={busy} onChange={event => setName(event.target.value)} /></label>
+        <div className="loan-form-actions"><button className="admin-primary" disabled={busy || !name.trim()}>{busy ? "Saving…" : "Save Admin name"}</button></div>
+        <small className="admin-hint">Enter the name of the person who is both Driver and Admin. No role or vehicle selection is needed.</small>
+      </form>
+    )}
+    {message && <p className="admin-message" role="status">{message}</p>}
   </section>;
 }
