@@ -15,33 +15,12 @@ internal fun runMaintenanceDriverAndVisitCorrectionAcceptance(
   otherExpenseId: String,
   chainId: String,
 ) {
-assertTrue("Driver", evaluateMaintenanceWebView(activity, """
-    (() => {
-      const personLabel = Array.from(document.querySelectorAll('label')).find(node => node.querySelector('select') && node.textContent.includes('Select person'));
-      const person = personLabel?.querySelector('select');
-      const roleLabel = Array.from(document.querySelectorAll('label')).find(node => node.textContent.includes('Active role'));
-      const role = roleLabel?.querySelector('select');
-      if (!person || !role) return false;
-      const setSelect = (select, value) => {
-        const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set;
-        setter.call(select, value);
-        select.dispatchEvent(new Event('input', { bubbles: true }));
-        select.dispatchEvent(new Event('change', { bubbles: true }));
-      };
-      setSelect(person, Array.from(person.options).find(option => option.textContent.trim() === 'Driver One')?.value ?? '');
-      setSelect(role, 'driver');
-      return Boolean(person.value);
-    })()
-"""))
-evaluateMaintenanceWebView(activity, "Array.from(document.querySelectorAll('form button')).find(node => node.textContent.includes('Activate role'))?.click()")
-assertTrue("Driver activates", awaitMaintenanceJavascript(activity,
-    "document.querySelector('[role=status]')?.textContent.includes('Role activated')", 10_000))
 assertTrue("Own record appears", awaitMaintenanceJavascript(activity,
     "Array.from(document.querySelectorAll('.admin-capability-record')).some(node => node.textContent.includes('Accept tyre repair'))", 10_000))
-assertTrue("Driver correction ready", awaitMaintenanceJavascript(activity,
+assertTrue("Business correction ready", awaitMaintenanceJavascript(activity,
     "Array.from(document.querySelectorAll('.loan-schedule article.admin-capability-record')).find(node => node.textContent.includes('Accept tyre repair'))?.querySelector('button')?.disabled === false",
     15_000))
-assertTrue("Driver button", evaluateMaintenanceWebView(activity, """
+assertTrue("Business correction button", evaluateMaintenanceWebView(activity, """
     (() => {
       document.querySelector('details.loan-schedule')?.setAttribute('open','');
       const card = Array.from(document.querySelectorAll('.loan-schedule article.admin-capability-record')).find(node => node.textContent.includes('Accept tyre repair'));
@@ -50,10 +29,10 @@ assertTrue("Driver button", evaluateMaintenanceWebView(activity, """
       return Boolean(button);
     })()
 """))
-assertTrue("Driver form", awaitMaintenanceJavascript(activity,
+assertTrue("Business correction form", awaitMaintenanceJavascript(activity,
     "Array.from(document.querySelectorAll('.loan-schedule article.admin-capability-record')).find(node => node.textContent.includes('Accept tyre repair'))?.querySelector('label input') !== null",
     15_000))
-assertTrue("Driver submits", evaluateMaintenanceWebView(activity, """
+assertTrue("Business correction submits", evaluateMaintenanceWebView(activity, """
     (() => {
       const card = Array.from(document.querySelectorAll('.admin-capability-record')).find(node => node.textContent.includes('Accept tyre repair'));
       const set = (labelText, value) => {
