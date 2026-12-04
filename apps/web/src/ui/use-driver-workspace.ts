@@ -60,7 +60,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
 
         setHasWorkDriverSelection(!!selected?.driverId);
         const refreshWorkSelection = () => refreshWorkDriverSelection(selection, setHasWorkDriverSelection, () => live);
-        window.addEventListener("work-operating-configuration-updated", refreshWorkSelection);
+        window.addEventListener("work-operating-configuration-ready", refreshWorkSelection);
         setWorkflow(service);
         const refreshTripHistory = async () => {
           const [events, records] = await Promise.all([
@@ -138,7 +138,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
           unsubscribeState();
           unsubscribeStatus();
           window.removeEventListener("historical-trip-backfill-updated", refreshBackfills);
-          window.removeEventListener("work-operating-configuration-updated", refreshWorkSelection);
+          window.removeEventListener("work-operating-configuration-ready", refreshWorkSelection);
           window.removeEventListener("focus", resumeWorkflow);
           document.removeEventListener("visibilitychange", resumeWorkflow);
           workRuntime.dispose(repository);
