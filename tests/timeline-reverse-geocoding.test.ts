@@ -26,6 +26,16 @@ describe("Timeline reverse geocoding", () => {
     await expect(adapter.reverse(19.076, 72.8777)).resolves.toBe("Andheri, Mumbai, Maharashtra, India");
   });
 
+  it("uses the deployed Sam Travels proxy when no build-time endpoint is supplied", async () => {
+    const request = vi.fn(async (input: string) => {
+      expect(input).toBe("https://sam-travels.amtalwalkar.workers.dev/reverse-geocode");
+      return new Response(JSON.stringify({ label: "Andheri, Mumbai" }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const adapter = new GeoapifyProxyReverseGeocoder(undefined, request);
+    await expect(adapter.reverse(19.076, 72.8777)).resolves.toBe("Andheri, Mumbai");
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
   it("does not make a request when the proxy endpoint is not configured", async () => {
     const request = vi.fn() as unknown as typeof fetch;
     const adapter = new GeoapifyProxyReverseGeocoder("", request);
