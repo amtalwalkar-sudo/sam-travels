@@ -237,7 +237,10 @@ internal object NativeComplianceBackup {
             val actor = correction.optJSONObject("actor") ?: error("historical_correction_actor_required")
             val role = actor.optString("role")
             require(actor.optString("actorId").matches(Regex("[A-Za-z0-9_-]{1,128}")) &&
-                role in setOf("driver", "admin")) { "historical_correction_actor_required" }
+                role in setOf("driver", "admin", "business") &&
+                (role != "business" || actor.optString("actorId") == "business")) {
+                "historical_correction_actor_required"
+            }
             runCatching { Instant.parse(correction.optString("recordedAt")) }
                 .getOrElse { error("historical_correction_invalid") }
             corrections.getOrPut(targetId) { mutableListOf() }.add(correction)
