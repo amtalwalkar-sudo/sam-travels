@@ -85,7 +85,7 @@ describe("separately attributed historical trip backfill", () => {
   it("rejects Driver authority and invalid intervals", async () => {
     const records = new Records();
     const driverService = new HistoricalTripBackfillServiceV1(records, {
-      currentActor: async () => ({ role: "driver", actorId: "driver-1" }),
+      currentActor: async () => ({ role: "driver", actorId: "driver-1" } as never),
     }, "web");
     await expect(driverService.submit(input)).rejects.toThrow("historical_trip_backfill_admin_required");
     const adminService = new HistoricalTripBackfillServiceV1(records, {
