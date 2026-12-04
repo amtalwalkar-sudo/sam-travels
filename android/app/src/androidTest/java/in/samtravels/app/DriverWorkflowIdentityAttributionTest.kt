@@ -23,7 +23,7 @@ class DriverWorkflowIdentityAttributionTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java).allowMainThreadQueries().build()
         try {
-            DriverWorkflowIdentityTestFixtures.seed(db, "driver-test", "person-test")
+            DriverWorkflowIdentityTestFixtures.seed(db, "driver-test")
             DriverWorkflowStore.queue(db, command("attributed-event"))
             DriverWorkflowStore.complete(db, "attributed-event", gps())
             val event = JSONObject(db.logBookEvents().list().single().json)
@@ -53,7 +53,7 @@ class DriverWorkflowIdentityAttributionTest {
         try {
             val driverId = "driver-live-overlay"
             val personId = "person-live-overlay"
-            DriverWorkflowIdentityTestFixtures.seed(db, driverId, personId)
+            DriverWorkflowIdentityTestFixtures.seed(db, driverId)
             val now = java.time.Instant.now().toString()
             val vehicleId = "feature:vehicle:MH01AB1234"
             fun put(id: String, data: JSONObject) {
