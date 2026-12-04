@@ -62,16 +62,15 @@ describe("Admin presentation dependency boundaries", () => {
       expect(source("../apps/web/src/ui/" + file)).not.toContain("useAdminServices(");
     }
   });
-  it("keeps current Admin identity and role activation entirely PIN-free", () => {
-    const panel = source("../apps/web/src/ui/PersonIdentityPanel.tsx");
-    const adapter = source("../apps/web/src/admin-identity-presentation-adapter.ts");
-    const service = source("../packages/application/src/person-identity-service.ts");
-    const identity = source("../packages/domain/src/person-identity.ts");
-    for (const content of [panel, adapter, service, identity]) {
-      expect(content).not.toMatch(/Admin PIN|Set initial Admin PIN|initialAdminPin|AdminPinVerifier|isAdminPinConfigured|adminPinVerifiedAt|business_admin_pin/i);
-    }
-    const runtime = source("../apps/web/src/person-identity-runtime.ts");
-    expect(runtime).toContain('vault.remove("sam-travels-admin-pin-v1")');
+  it("keeps person identity out of startup and the active business workspace", () => {
+    const main = source("../apps/web/src/main.tsx");
+    const workspace = source("../apps/web/src/ui/AdminWorkspace.tsx");
+    const context = source("../apps/web/src/ui/admin-services-context.tsx");
+    expect(main).not.toContain("initializePersonIdentityRuntime");
+    expect(main).not.toContain("getPersonIdentityService");
+    expect(workspace).not.toContain("PersonIdentityPanel");
+    expect(context).not.toContain("useAdminIdentityAdapter");
+    expect(context).not.toContain("identityAdapter");
   });
 
 });
