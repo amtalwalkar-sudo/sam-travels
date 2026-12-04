@@ -141,6 +141,21 @@ describe("HistoricalCorrectionService", () => {
     expect((await records.get<Sample>("feature:sample:record-1"))?.data.amountPaise).toBe(10000);
     expect(await service.listForTarget("feature:sample:record-1")).toHaveLength(1);
   });
+  it("records business corrections as explicitly unassigned, without a person author", async () => {
+    const records = new MemoryRecords();
+    await records.put(original());
+    const service = makeService(records, { role: "business", actorId: "business" });
+    const result = await service.submit({
+      correctionId: "business-fix", targetRecordId: "feature:sample:record-1",
+      expectedTargetRevision: 1, expectedChainRevision: 0, fieldPath: "amountPaise",
+      afterValue: 11500, reason: "Business record correction",
+    });
+    const stored = await records.get<HistoricalCorrectionV1>("historical-correction:business-fix");
+    expect(result.currentData).toMatchObject({ amountPaise: 11500 });
+    expect(stored?.data.actor).toEqual({ role: "business", actorId: "business" });
+    expect(stored?.createdBy).toBeUndefined();
+    expect(stored?.data.reason).toBe("Business record correction");
+  });
   it("allows Admin to correct any author's record, but denies a different Driver", async () => {
     const records = new MemoryRecords();
     await records.put(original());
