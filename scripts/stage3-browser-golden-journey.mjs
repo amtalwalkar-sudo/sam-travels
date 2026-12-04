@@ -180,7 +180,7 @@ export async function assertBrowserWorkDistanceThroughUi(page) {
 }
 
 export async function assertBrowserFuelPerformanceAndBackupJourney(page, purchases) {
-  await page.getByRole("button", { name: "Admin", exact: true }).click();
+  await page.getByRole("button", { name: "Business", exact: true }).click();
   if (await page.getByRole("region", { name: "Admin identity setup" }).count() !== 0) {
     throw new Error("stage3_business_workspace_requires_no_admin_identity");
   }
