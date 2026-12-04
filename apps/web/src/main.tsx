@@ -38,7 +38,6 @@ import { initializePersonIdentityRuntime, getPersonIdentityService } from "./per
 import { createAdminPresentationAdapters } from "./admin-presentation-adapters";
 import { WorkDriverSelectionService } from "../../../packages/application/src/work-driver-selection-service";
 import { createAdminFormRuntimeV1 } from "./admin-form-runtime";
-import { getDriverPersonLink, saveDriverPersonLink } from "./person-identity-adapters";
 import { App } from "./ui/App";
 import { ApplicationErrorBoundary } from "./ui/ApplicationErrorBoundary";
 import { AdminServicesProvider } from "./ui/admin-services-context";
@@ -54,15 +53,12 @@ async function bootstrap(): Promise<void> {
   const businessExpenseEnrichmentQueue = createBusinessExpenseEnrichmentQueue(repository);
   await businessExpenseEnrichmentQueue.recoverInterruptedFuelLocationCaptures(isNativeTimelineEnrichmentPlatform());
   const identityService = await initializePersonIdentityRuntime(repository, getPlatformRecordSource());
-  const currentAuthor = async () => {
-    const actor = await getPersonIdentityService().currentActor();
-    return { personId: actor.actorId, role: actor.role };
-  };
-  FeatureRecordService.setAuthorResolver(currentAuthor);
+  // Business-wide records are deliberately unassigned; operational records carry their car/driver IDs in domain data.
+  FeatureRecordService.setAuthorResolver(undefined);
   initializeApplicationBusinessSettingsService(repository, assertBusinessSettingsRecordV1);
   const driverRecords = initializeApplicationDriverRecordsService(repository, assertDriverRecordV1);
   const vehicles = initializeApplicationVehicleService(repository, assertVehicleRecordV1);
-  const workDriverSelection = new WorkDriverSelectionService(repository, undefined, undefined, currentAuthor);
+  const workDriverSelection = new WorkDriverSelectionService(repository);
   const adminAdapters = createAdminPresentationAdapters({ identity: identityService, records: repository, source: getPlatformRecordSource(), driverRecords, operatingConfiguration });
   const historicalCorrections = createBusinessExpenseHistoricalCorrections(
     repository, getApplicationRecordSource(), getPersonIdentityService(),
@@ -78,64 +74,28 @@ async function bootstrap(): Promise<void> {
   startAutomaticFuelLocationRetries(getApplicationBusinessExpensesService(), businessExpenseEnrichmentQueue);
   startAutomaticBusinessExpenseLocationEnrichment(businessExpenseEnrichmentQueue);
   initializeApplicationDriverAssignmentService(repository, driverRecords, vehicles);
+  // Single-car/single-driver operation needs no person identity, Admin role, or driver-person link.
+  // Retain only the legacy vehicle assignment snapshot and Work's automatic sole-driver context.
   const ensureSingleOperatorSetup = async (): Promise<void> => {
-    const [activeDrivers, activeVehicles] = await Promise.all([
-      driverRecords.list(), vehicles.list(),
-    ]);
-    const soleDrivers = activeDrivers.filter(row => row.data.lifecycleState === "active");
-    const soleVehicles = activeVehicles.filter(row => row.data.lifecycleState === "active");
-    if (soleDrivers.length === 1 && soleVehicles.length === 1) {
-      const driver = soleDrivers[0];
-      const vehicle = soleVehicles[0];
-      const people = await identityService.listPeople();
-      const existingLink = await getDriverPersonLink(repository, driver.data.driverId);
-      let operator = existingLink
-        ? people.find(person => person.personId === existingLink.personId)
-        : undefined;
-      if (existingLink && !operator) throw new Error("single_operator_linked_person_missing");
-      if (!operator) {
-        const activeAdmins = people.filter(person => person.status === "active" && person.roles.includes("admin"));
-        if (activeAdmins.length > 1) {
-          const matchingAdmins = activeAdmins.filter(person => person.displayName.trim().toLocaleLowerCase() === driver.data.name.trim().toLocaleLowerCase());
-          if (matchingAdmins.length !== 1) throw new Error("single_operator_admin_identity_ambiguous");
-          operator = matchingAdmins[0];
-        } else {
-          operator = activeAdmins[0] ?? undefined;
-        }
-        if (!operator) {
-          const personId = ("operator-" + driver.data.driverId).replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 128);
-          operator = people.find(person => person.personId === personId);
-          if (!operator) {
-            operator = await identityService.registerPerson({
-              schemaVersion: 1, personId, displayName: driver.data.name,
-              roles: ["driver", "admin"], status: "active",
-            });
-          }
-        }
-      }
-      if (operator.status !== "active") throw new Error("single_operator_identity_inactive");
-      const roles = [...new Set([...operator.roles, "driver" as const, "admin" as const])];
-      if (roles.length !== operator.roles.length) {
-        operator = await identityService.updatePerson({ ...operator, roles });
-      }
-      if (!existingLink) {
-        await saveDriverPersonLink(repository, getApplicationRecordSource(), driver.data.driverId, operator.personId);
-      }
-      await identityService.activate(operator.personId, "admin");
-      const assignments = getApplicationDriverAssignmentService();
-      const history = await assignments.getHistory(driver.data.driverId);
-      const currentAssignment = history?.data.assignments.find(item => !item.unassignedAt);
-      if (!currentAssignment || currentAssignment.vehicleId !== vehicle.id) {
-        await assignments.assign({
-          driverId: driver.data.driverId, vehicleId: vehicle.id,
-          assignmentId: crypto.randomUUID(), assignedAt: new Date().toISOString(),
-          source: getApplicationRecordSource(),
-        });
-      }
-      const selected = await workDriverSelection.getSelectedDriver();
-      if (selected?.driverId !== driver.data.driverId) {
-        await workDriverSelection.selectDriver(driver.data.driverId, getApplicationRecordSource());
-      }
+    const [allDrivers, allVehicles] = await Promise.all([driverRecords.list(), vehicles.list()]);
+    const soleDrivers = allDrivers.filter(row => row.data.lifecycleState === "active");
+    const soleVehicles = allVehicles.filter(row => row.data.lifecycleState === "active");
+    if (soleDrivers.length !== 1 || soleVehicles.length !== 1) return;
+    const driver = soleDrivers[0];
+    const vehicle = soleVehicles[0];
+    const assignments = getApplicationDriverAssignmentService();
+    const history = await assignments.getHistory(driver.data.driverId);
+    const currentAssignment = history?.data.assignments.find(item => !item.unassignedAt);
+    if (!currentAssignment || currentAssignment.vehicleId !== vehicle.id) {
+      await assignments.assign({
+        driverId: driver.data.driverId, vehicleId: vehicle.id,
+        assignmentId: crypto.randomUUID(), assignedAt: new Date().toISOString(),
+        source: getApplicationRecordSource(),
+      });
+    }
+    const selected = await workDriverSelection.getSelectedDriver();
+    if (selected?.driverId !== driver.data.driverId) {
+      await workDriverSelection.selectDriver(driver.data.driverId, getApplicationRecordSource());
     }
   };
   await ensureSingleOperatorSetup().catch(error => console.error("Automatic operating setup recovery failed", error));
@@ -158,9 +118,9 @@ async function bootstrap(): Promise<void> {
   );
   const financeLoans = initializeApplicationFinanceLoanService(repository, vehicles, assertFinanceLoanRecordV1, createLoanScheduleVersion, loanCalculationInputsChanged, undefined, operatingConfiguration);
   const financePrepayments = initializeApplicationFinanceLoanPrepaymentService(
-    repository, financeLoans, assertFinanceLoanPrepaymentStateV1, createLoanPrepaymentRevisionV1, undefined, currentAuthor, operatingConfiguration,
+    repository, financeLoans, assertFinanceLoanPrepaymentStateV1, createLoanPrepaymentRevisionV1, undefined, undefined, operatingConfiguration,
   );
-  initializeApplicationFinanceLoanPaymentService(repository, financeLoans, undefined, financePrepayments, currentAuthor, operatingConfiguration);
+  initializeApplicationFinanceLoanPaymentService(repository, financeLoans, undefined, financePrepayments, undefined, operatingConfiguration);
   initializeApplicationFinanceLoanSettlementService(repository, financeLoans, financePrepayments, undefined, currentAuthor, operatingConfiguration);
   initializeApplicationComplianceService(repository, assertComplianceRecordV1, vehicles, undefined, operatingConfiguration);
   const complianceReviewEvents = new ComplianceOverlapReviewService(repository, {
@@ -198,7 +158,7 @@ async function bootstrap(): Promise<void> {
     repository, getPersonIdentityService(), getApplicationRecordSource(),
   );
   const tripFinancials = new TripFinancialService(
-    repository, getApplicationRecordSource(), undefined, currentAuthor, tripFinancialCorrections,
+    repository, getApplicationRecordSource(), undefined, undefined, tripFinancialCorrections,
   );
   const historicalTripBackfills = new HistoricalTripBackfillServiceV1(repository, {
     currentActor: async () => {
