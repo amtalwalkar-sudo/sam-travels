@@ -47,8 +47,8 @@ export function AdminHistoricalTripBackfillSection() {
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => {
     const refreshOperatingProfile = () => { void refresh(); };
-    window.addEventListener("work-operating-configuration-updated", refreshOperatingProfile);
-    return () => window.removeEventListener("work-operating-configuration-updated", refreshOperatingProfile);
+    window.addEventListener("work-operating-configuration-ready", refreshOperatingProfile);
+    return () => window.removeEventListener("work-operating-configuration-ready", refreshOperatingProfile);
   }, [refresh]);
   function change(field: keyof typeof form, value: string) { setForm(previous => ({ ...previous, [field]: value })); }
   async function save(event: FormEvent) {
