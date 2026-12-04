@@ -76,7 +76,7 @@ export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
           <small>LATEST CONFIRMED ODOMETER</small>
           <strong>{driver?.lastConfirmedOdometerKm === undefined ? "Not available yet" : driver.lastConfirmedOdometerKm.toLocaleString("en-IN") + " km"}</strong>
         </div>
-        {!shiftOn && !hasWorkDriverSelection && <p className="driver-note" role="alert">Operating configuration is incomplete. Configure the single active Driver and Vehicle in Admin before starting a shift.</p>}
+        {!shiftOn && !hasWorkDriverSelection && <p className="driver-note" role="alert">Operating setup is incomplete. Enter the Admin name and the single Driver and Vehicle details in Admin; the app pairs them automatically.</p>}
         <div className="driver-actions driver-actions-stateful">
           {!shiftOn && <>
             <label className="driver-selection">Shift-start odometer (km)
