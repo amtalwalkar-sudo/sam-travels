@@ -38,15 +38,8 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
       assertTrue("Drive loads", support.await(activity, "!!document.querySelector('.driver-card')", 30000))
       support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Admin')n.click()})")
       assertTrue("Admin shell", support.await(activity, "!!document.querySelector('.admin-replacement-shell')", 15000))
-      support.eval(activity, "[...document.querySelectorAll('label')].find(n=>n.textContent.includes('Admin role'))?.querySelector('input[type=checkbox]')?.click()")
-      support.set(activity, "Person name", "$marker Admin")
-      support.eval(activity, "document.querySelector('form button')?.click()")
-      assertTrue("Enroll", support.await(activity, "document.querySelector('[role=status]')?.textContent.includes('Person enrolled')", 15000))
-      assertTrue("Activation controls", support.await(activity,
-          "(()=>{const l=[...document.querySelectorAll('label')].find(n=>n.textContent.includes('Select person'));return !!l?.querySelector('select')&&[...l.querySelectorAll('option')].some(o=>o.textContent.trim()==='$marker Admin')})()", 15000))
-      check(support.javascriptValue(activity, """(()=>{const q=t=>[...document.querySelectorAll('select')].find(s=>s.closest('label')?.textContent.includes(t));const p=q('Select person'),r=q('Active role');if(!p||!r)return false;const o=[...p.options].find(o=>o.textContent.trim()==='$marker Admin');if(!o)return false;const set=(s,v)=>{Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,v);s.dispatchEvent(new Event('change',{bubbles:true}))};set(p,o.value);set(r,'admin');return true})()""") == "true")
-      support.click(activity, "Activate role")
-      assertTrue("Activated", support.await(activity, "document.querySelector('[role=status]')?.textContent.includes('Role activated')", 15000))
+      assertTrue("Business workspace has no Admin identity setup", support.await(activity,
+    "!Array.from(document.querySelectorAll('label')).some(n=>n.textContent.includes('Person name') || n.textContent.includes('Select person') || n.textContent.includes('Active role'))", 10000))
       support.eval(activity, "document.getElementById('admin-section-trigger-vehicle')?.click()")
       AdminTestUiControlSupport.retireProfileVehicle(
           { label, value -> support.set(activity, label, value) },
