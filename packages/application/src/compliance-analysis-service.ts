@@ -63,10 +63,13 @@ export class ComplianceAnalysisService {
   constructor(
     private readonly compliance: ComplianceService,
     private readonly reviewEvents: ComplianceReviewEventPort,
-    private readonly identity: PersonIdentityService,
+    identity: PersonIdentityService,
     private readonly analysis: ComplianceAnalysisFunctions,
     private readonly historicalCorrections?: ComplianceHistoricalCorrectionPortV1,
-  ) {}
+  ) {
+    // Retained as a compatibility argument for existing composition callers; no person identity is required.
+    void identity;
+  }
 
   private async projectCorrectedRecords(
     records: readonly RecordEnvelope<ComplianceRecordV1>[],
