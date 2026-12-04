@@ -107,14 +107,9 @@ try {
 
   await page.getByRole("button", { name: "Admin", exact: true }).click();
   await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
-  await page.getByLabel("Person name").fill("Compliance Browser Admin");
-  await page.getByLabel("Admin role").check();
-  await page.getByRole("button", { name: "Enroll person" }).click();
-  await page.getByRole("status").filter({ hasText: "Person enrolled" }).waitFor();
-  await page.locator("label").filter({ hasText: "Select person" }).locator("select").selectOption({ label: "Compliance Browser Admin" });
-  await page.getByLabel("Active role").selectOption("admin");
-  await page.getByRole("button", { name: "Activate role" }).click();
-  await page.getByRole("status").filter({ hasText: "Role activated" }).waitFor();
+  await page.getByLabel("Admin name").fill("Compliance Browser Admin");
+  await page.getByRole("button", { name: "Save Admin name", exact: true }).click();
+  await page.getByRole("status").filter({ hasText: "Admin identity saved." }).waitFor();
 
   const complianceSection = page.locator(".admin-replacement-section").filter({ hasText: "Compliance" });
   await complianceSection.locator(".admin-replacement-section-trigger").click();
