@@ -53,7 +53,7 @@ try {
   await page.getByText("Local workspace ready", { exact: true }).waitFor({ timeout: 30000 });
   await page.getByRole("button", { name: "Business", exact: true }).click();
   await page.getByRole("heading", { name: "Business", exact: true }).waitFor();
-  await assertVisibleControlsAccessible(page, "Admin forms workspace");
+  await assertVisibleControlsAccessible(page, "Business forms workspace");
   console.log("Business forms are available without an Admin person identity.");
   await page.getByRole("button", { name: "Business setup", exact: true }).click();
   await page.getByLabel("Business start date").waitFor({ state: "visible" });
@@ -323,7 +323,7 @@ try {
       await page.getByRole("button", { name: "Resume draft", exact: true }).click();
     });
   console.log("Maintenance visit, general expense and effective-date rate workflows submitted.");
-  await page.getByRole("navigation", { name: "Admin sections" }).getByRole("button", { name: "Performance", exact: true }).click();
+  await page.getByRole("navigation", { name: "Business sections" }).getByRole("button", { name: "Performance", exact: true }).click();
   await page.getByLabel("Monthly Driver Target (₹)").fill("45000");
   await exerciseAdminRecordCommitFailure(page,
     () => page.getByRole("button", { name: "Save monthly target", exact: true }).click(),
