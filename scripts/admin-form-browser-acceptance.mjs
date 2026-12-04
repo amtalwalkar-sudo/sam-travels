@@ -54,10 +54,7 @@ try {
   await page.getByRole("button", { name: "Admin", exact: true }).click();
   await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
   await assertVisibleControlsAccessible(page, "Admin forms workspace");
-  await page.getByLabel("Admin name").fill("Admin Form Browser Admin");
-  await page.getByRole("button", { name: "Save Admin name", exact: true }).click();
-  await page.getByRole("status").filter({ hasText: "Admin identity saved." }).waitFor({ state: "visible" });
-  console.log("Single Admin identity saved without manual role activation.");
+  console.log("Business forms are available without an Admin person identity.");
   await page.getByRole("button", { name: "Business setup", exact: true }).click();
   await page.getByLabel("Business start date").waitFor({ state: "visible" });
   await assertVisibleControlsAccessible(page, "Business Setup form");
