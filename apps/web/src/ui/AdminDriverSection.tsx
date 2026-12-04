@@ -31,6 +31,11 @@ export function DriverSection() {
     } catch (e) { setMessage(e instanceof Error ? e.message : "Could not load drivers."); }
   }, [services]);
   useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    const refreshOperatingSetup = () => { void refresh(); };
+    window.addEventListener("work-operating-configuration-updated", refreshOperatingSetup);
+    return () => window.removeEventListener("work-operating-configuration-updated", refreshOperatingSetup);
+  }, [refresh]);
 
   async function startEdit(driver?: Driver) {
     updateQueue.current = Promise.resolve();
