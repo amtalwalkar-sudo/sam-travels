@@ -187,7 +187,7 @@ class MaintenanceCorrectionCapacitorAcceptanceTest {
     )
   } catch (error: Throwable) {
     val page = if (activityStarted) runCatching { readMaintenanceWebViewText(activity, "document.body.innerText") }.getOrDefault("<unavailable>") else "<activity not started>"
-    throw AssertionError("Maintenance correction acceptance failed; page=$page", error)
+    throw AssertionError("Maintenance correction acceptance failed; cause=${error.message}; page=$page", error)
   } finally {
     database.records().remove(expenseId)
     database.records().remove(otherExpenseId)
