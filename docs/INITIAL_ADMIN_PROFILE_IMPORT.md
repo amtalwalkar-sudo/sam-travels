@@ -1,17 +1,15 @@
-# Initial Admin profile import
+# Historical initial Admin profile import
 
-The web application applies `apps/web/src/data/initial-admin-profile-v1.json` during bootstrap through the normal Vehicle, Driver, Compliance, and Finance services.
+**Status:** Retired from automatic application bootstrap on 2026-12-04.
 
-This is a data-only, versioned first-run profile, not business logic or a hard-coded calculation. Each entity has a stable record identity. Bootstrap creates a record only when that identity is absent; it never overwrites an existing Admin record. If bootstrap stops part-way through, the next launch safely retries the records that are still missing.
+The versioned profile file and its idempotent import helper are retained as historical implementation/test material. The application composition root no longer invokes `seedInitialAdminProfile`. A fresh installation therefore does not create a prefilled Vehicle, Driver, Compliance or Loan record.
 
-The profile contains the user-confirmed Vehicle, Driver, five Compliance coverage records, and original vehicle-loan terms. The loan schedule retains the actual month-end EMI dates (30 September, then the last calendar day of each month).
+The current first-run setup is owner-entered:
 
-Intentionally not populated because the values were not supplied or verified:
+1. Enter the single Admin name.
+2. Enter the Vehicle details.
+3. Enter the Driver details.
 
-- Business start date.
-- Starting odometer reading.
-- Driver licence number and expiry date.
-- Actual EMI payment ledger entries. Two instalments were reported paid, but the exact paid amounts and payment method/reference were not confirmed; the importer does not manufacture payment transactions from a calculated EMI estimate.
-- Maintenance rate, fuel purchases, platform fees, challans, and other expense records.
+The app then links the same person to the Driver profile, adds the Driver role, creates the single active Driver–Vehicle assignment, and selects that Driver for Work. No manual role activation, person linking, vehicle assignment or Work-driver selection is required.
 
-The vehicle type is stored as `Car` to satisfy the existing required Admin field. Admin can edit ordinary record values later; the bootstrap will not restore the seed over those edits.
+This retirement affects only automatic creation on a fresh installation. It does not delete, rewrite, or replace records already stored on an upgraded installation. Existing profile records and history remain authoritative. A future import or migration must be explicitly authorized and must preserve stable IDs, revisions, attribution and backup/restore guarantees.
