@@ -14,9 +14,11 @@ internal object DriverWorkflowIdentityTestFixtures {
         }
         put("work:selected-driver", JSONObject().put("schemaVersion", 1).put("driverId", driverId))
         if (personId != null) seedLink(db, driverId, personId)
-        else put("feature:driver-records:driver:$driverId", JSONObject().put("schemaVersion", 1)
-            .put("driverId", driverId).put("name", "Test Driver").put("lifecycleState", "active")
-            .put("selectedForWork", true))
+        else if (db.records().get("feature:driver-records:driver:$driverId") == null) {
+            put("feature:driver-records:driver:$driverId", JSONObject().put("schemaVersion", 1)
+                .put("driverId", driverId).put("name", "Test Driver").put("lifecycleState", "active")
+                .put("selectedForWork", true))
+        }
     }
 
     fun seedOperatingPair(
