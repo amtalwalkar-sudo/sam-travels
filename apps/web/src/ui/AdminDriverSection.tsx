@@ -34,7 +34,9 @@ export function DriverSection() {
   useEffect(() => {
     const refreshOperatingSetup = () => { void refresh(); };
     window.addEventListener("work-operating-configuration-ready", refreshOperatingSetup);
+    window.addEventListener("work-operating-configuration-failed", refreshOperatingSetup);
     return () => window.removeEventListener("work-operating-configuration-ready", refreshOperatingSetup);
+    window.removeEventListener("work-operating-configuration-failed", refreshOperatingSetup);
   }, [refresh]);
 
   async function startEdit(driver?: Driver) {
