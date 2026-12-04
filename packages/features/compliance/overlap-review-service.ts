@@ -132,7 +132,7 @@ export class ComplianceOverlapReviewService {
       updatedAt: recordedAt,
       source: this.source,
       revision: 1,
-      createdBy: { personId: actor.actorId, role: actor.role },
+      ...(actor.role === "business" ? {} : { createdBy: { personId: actor.actorId, role: actor.role } }),
       data: review,
     };
     const nextHead: RecordEnvelope<ReviewHeadV1> = {
