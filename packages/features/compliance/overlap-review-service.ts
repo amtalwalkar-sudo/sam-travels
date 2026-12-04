@@ -83,7 +83,7 @@ export class ComplianceOverlapReviewService {
     }
     const actor = await this.actorProvider.currentActor();
     if (!actor || !/^[A-Za-z0-9_-]{1,128}$/.test(actor.actorId) ||
-        (actor.role !== "admin" && actor.role !== "driver")) {
+        (actor.role !== "admin" && actor.role !== "driver" && actor.role !== "business")) {
       throw new Error("compliance_overlap_review_actor_required");
     }
     const overlapKey = [ids[0], ids[1], from, to].join("|");
