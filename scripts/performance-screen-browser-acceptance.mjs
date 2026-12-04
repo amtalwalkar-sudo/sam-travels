@@ -45,7 +45,7 @@ try {
     .getByRole("button", { name: "Business", exact: true }).click();
   await page.getByRole("heading", { name: "Business", exact: true }).waitFor();
   await saveSingleAdminIdentity(page, "Performance Screen Acceptance Admin");
-  const adminSections = page.getByRole("navigation", { name: "Admin sections" });
+  const adminSections = page.getByRole("navigation", { name: "Business sections" });
   const { vehicleId, registration, driverId, driverName } = await createSingleOperatorProfile(page, {
     registration: "MH99PR0001", driverName: "Performance Screen Acceptance Driver",
     licenceNumber: "PERF-ACCEPTANCE-1",
