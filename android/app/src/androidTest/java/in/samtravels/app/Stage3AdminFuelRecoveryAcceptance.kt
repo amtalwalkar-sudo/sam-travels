@@ -31,10 +31,10 @@ internal object Stage3AdminFuelRecoveryAcceptance {
             15000,
         )) { "Platform Fee form must be ready before the injected completion failure" }
         val platformFee = AdminEntryPathAuditTestSupport.assertPlatformFeePostCommitRecovery(
-            startingActivity, support, db, marker, marker + " Admin",
+            startingActivity, support, db, marker,
         )
         val fuel = AdminEntryPathAuditTestSupport.assertFuelDraftAndPostCommitRecovery(
-            platformFee.first, support, db, vehicleRecordId, marker + " Admin",
+            platformFee.first, support, db, vehicleRecordId,
         )
         check(support.await(fuel.first,
             """document.querySelector('.admin-finance-section .admin-vehicle-context')?.textContent.includes('$registration')===true""",
