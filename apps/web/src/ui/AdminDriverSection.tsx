@@ -33,8 +33,8 @@ export function DriverSection() {
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => {
     const refreshOperatingSetup = () => { void refresh(); };
-    window.addEventListener("work-operating-configuration-updated", refreshOperatingSetup);
-    return () => window.removeEventListener("work-operating-configuration-updated", refreshOperatingSetup);
+    window.addEventListener("work-operating-configuration-ready", refreshOperatingSetup);
+    return () => window.removeEventListener("work-operating-configuration-ready", refreshOperatingSetup);
   }, [refresh]);
 
   async function startEdit(driver?: Driver) {
@@ -73,7 +73,7 @@ export function DriverSection() {
     setBusy(true); setMessage("");
     try {
       await new Promise<void>((resolve, reject) => {
-        window.dispatchEvent(new CustomEvent("work-operating-configuration-updated", {
+        window.dispatchEvent(new CustomEvent("work-operating-configuration-ready", {
           detail: { complete: (error?: unknown) => error ? reject(error) : resolve() },
         }));
       });
@@ -112,7 +112,7 @@ export function DriverSection() {
       }
       await services.formRuntime.save(DRIVER_FORM_V1, current);
       await new Promise<void>((resolve, reject) => {
-        window.dispatchEvent(new CustomEvent("work-operating-configuration-updated", {
+        window.dispatchEvent(new CustomEvent("work-operating-configuration-ready", {
           detail: { complete: (error?: unknown) => error ? reject(error) : resolve() },
         }));
       });
