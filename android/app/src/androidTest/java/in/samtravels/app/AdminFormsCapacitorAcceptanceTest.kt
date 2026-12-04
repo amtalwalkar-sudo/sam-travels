@@ -34,14 +34,8 @@ class AdminFormsCapacitorAcceptanceTest {
             assertTrue("Drive loads", await(activity, "!!document.querySelector('.driver-card')", 30000))
             eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Admin')n.click()})")
             assertTrue("Admin loads", await(activity, "!!document.querySelector('.admin-replacement-shell')", 15000))
-            check(javascriptValue(activity, """(()=>{const set=(labelText,value)=>{const l=[...document.querySelectorAll('label')].find(n=>n.textContent.includes(labelText));const i=l?.querySelector('input');if(!i)return false;Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,value);i.dispatchEvent(new Event('input',{bubbles:true}));return true};const l=[...document.querySelectorAll('label')].find(n=>n.textContent.includes('Admin role'));const i=l?.querySelector('input[type=checkbox]');if(!i)return false;i.click();return set('Person name','$marker Admin')})()""")=="true") { "Enrollment fields missing" }
-            eval(activity, "document.querySelector('form button')?.click()")
-            assertTrue("Admin enrollment", await(activity, "document.querySelector('[role=status]')?.textContent.includes('Person enrolled')", 15000))
-            assertTrue("Activation controls", await(activity, "(()=>{const l=[...document.querySelectorAll('label')].find(n=>n.textContent.includes('Select person'));return !!l?.querySelector('select')&&[...l.querySelectorAll('option')].some(o=>o.textContent.trim()==='$marker Admin')})()", 15000))
-            check(javascriptValue(activity, """(()=>{const find=t=>[...document.querySelectorAll('label')].find(n=>n.textContent.includes(t));const p=find('Select person')?.querySelector('select');const r=find('Active role')?.querySelector('select');if(!p||!r)return false;const set=(s,v)=>{Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,v);s.dispatchEvent(new Event('input',{bubbles:true}));s.dispatchEvent(new Event('change',{bubbles:true}))};const o=[...p.options].find(o=>o.textContent.trim()==='$marker Admin');if(!o)return false;set(p,o.value);set(r,'admin');return true})()""")=="true") { "Activation selectors missing" }
-            assertTrue("Selections", await(activity, """(()=>{const f=[...document.querySelectorAll('form.admin-capability-form')].find(n=>[...n.querySelectorAll('select')].some(s=>s.closest('label')?.textContent.includes('Active role')));const s=f?.querySelectorAll('select');return s?.[0]?.selectedOptions[0]?.textContent.trim()==='$marker Admin'&&s?.[1]?.value==='admin'&&!f.querySelector('button').disabled})()""", 10000))
-            eval(activity, """(()=>{const f=[...document.querySelectorAll('form.admin-capability-form')].find(n=>[...n.querySelectorAll('select')].some(s=>s.closest('label')?.textContent.includes('Active role')));f?.requestSubmit()})()""")
-            assertTrue("Admin activation", await(activity, "document.querySelector('[role=status]')?.textContent.includes('Role activated')", 15000))
+            assertTrue("Business workspace has no person enrollment or role activation controls",
+                await(activity, "!Array.from(document.querySelectorAll('label')).some(n=>n.textContent.includes('Person name') || n.textContent.includes('Select person') || n.textContent.includes('Active role'))", 10000))
             val sections = listOf("business-setup" to "Business start date", "vehicle" to "Add vehicle",
                 "driver" to "Add driver", "compliance" to "Configure exactly one active Vehicle before recording compliance.",
                 "finance" to "Platform Fees", "maintenance" to "Add a vehicle before recording maintenance.")
@@ -98,9 +92,8 @@ class AdminFormsCapacitorAcceptanceTest {
             assertEquals("One active driver", 1, configuredDriverRows.size)
             val driverRecordId = configuredDriverRows.single().id
             assertRoomOperationReceiptExists(db, driverRecordId)
-            click(activity, "Configure for Work")
-            assertTrue("Work setup",
-                await(activity, "document.body.innerText.includes('$marker Driver is configured with $registration for Work.')", 15000))
+            assertTrue("Driver and vehicle are paired automatically",
+                await(activity, "document.body.innerText.includes('Automatically configured for Work')", 15000))
             val configuredDriverData = org.json.JSONObject(configuredDriverRows.single().json).getJSONObject("data")
             val selectedWorkDriver = db.records().get("work:selected-driver")
             assertNotNull("Selection exists", selectedWorkDriver)
@@ -113,7 +106,7 @@ class AdminFormsCapacitorAcceptanceTest {
             assertEquals("Vehicle assigned", vehicleRecordId, assignment.getString("vehicleId"))
             assertFalse("Assignment open", assignment.has("unassignedAt"))
             val fuelRecovery = AdminEntryPathAuditTestSupport.assertFuelDraftAndPostCommitRecovery(
-                activity, this, db, vehicleRecordId, marker + " Admin",
+                activity, this, db, vehicleRecordId,
             )
             activity = fuelRecovery.first
             val fuelRecordId = fuelRecovery.second
@@ -174,7 +167,7 @@ class AdminFormsCapacitorAcceptanceTest {
             assertTrue("Fee inputs: " + javascriptValue(activity, "(()=>{const s=[...document.querySelectorAll('.admin-capability-panel')].find(n=>n.querySelector('h3')?.textContent==='Platform Fees');const f=s?.querySelector('form');return [...(f?.querySelectorAll(':invalid')??[])].map(e=>e.closest('label')?.textContent||e.name||e.type).join(',')})()"), await(activity, "[...document.querySelectorAll('.admin-capability-panel')].find(n=>n.querySelector('h3')?.textContent==='Platform Fees')?.querySelector('form')?.checkValidity()", 10000))
             assertTrue("Fee enabled", await(activity, "[...document.querySelectorAll('.admin-capability-panel')].find(n=>n.querySelector('h3')?.textContent==='Platform Fees')?.querySelector('button[type=submit]')?.disabled===false", 15000))
             val adminFeeRecovery = AdminEntryPathAuditTestSupport.assertPlatformFeePostCommitRecovery(
-                activity, this, db, marker, marker + " Admin",
+                activity, this, db, marker,
             )
             activity = adminFeeRecovery.first
             val adminFeeRecordId = adminFeeRecovery.second
