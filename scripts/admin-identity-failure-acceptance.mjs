@@ -209,8 +209,8 @@ export async function exerciseAutomaticWorkDriverSetupFailure(page, driverId, ve
   assert.match(failure, /injected_automatic_assignment_failure/,
     "the automatic setup attempt must surface the injected assignment failure");
 
-  const retry = page.getByRole("button", { name: "Retry automatic Work setup", exact: true });
-  await retry.waitFor({ state: "visible" });
+  assert.equal(await page.getByRole("button", { name: "Retry automatic Work setup", exact: true }).count(), 0,
+    "single-operator setup must recover automatically and must not expose a manual retry action");
   const partial = await readRecords(page);
   assert.equal(partial.some(row => row.id === "work:selected-driver" && !row.deletedAt), false,
     "failed automatic assignment must not leave a selected Work Driver");
@@ -218,13 +218,35 @@ export async function exerciseAutomaticWorkDriverSetupFailure(page, driverId, ve
     "failed automatic assignment must not leave a partial assignment record");
 
   await page.evaluate(() => window.__restoreAutomaticAssignmentPut?.());
-  await retry.click();
-  await page.getByRole("status").filter({ hasText: "Automatic Work setup completed." }).waitFor({ state: "visible" });
+  const retryFailure = await page.evaluate(() => new Promise(resolve => {
+    window.dispatchEvent(new CustomEvent("work-operating-configuration-updated", {
+      detail: { complete: error => resolve(error ? String(error) : "") },
+    }));
+  }));
+  assert.equal(retryFailure, "", "the automatic setup retry must complete without a manual UI action");
+  await page.waitForFunction(async ({ driverId, vehicleId }) => {
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const rows = await new Promise((resolve, reject) => {
+      const tx = db.transaction("records", "readonly");
+      const get = tx.objectStore("records").getAll();
+      get.onsuccess = () => resolve(get.result);
+      get.onerror = () => reject(get.error);
+    });
+    db.close();
+    const selected = rows.find(row => row.id === "work:selected-driver" && !row.deletedAt);
+    const assignment = rows.find(row => row.id === "feature:driver-records:assignment:" + driverId && !row.deletedAt);
+    const current = assignment?.data?.assignments?.filter(item => !item.unassignedAt) ?? [];
+    return selected?.data?.driverId === driverId && current.length === 1 && current[0].vehicleId === vehicleId;
+  }, { driverId, vehicleId }, { timeout: 15000 });
   const recovered = await readRecords(page);
   const selected = recovered.find(row => row.id === "work:selected-driver" && !row.deletedAt);
   const assignment = recovered.find(row => row.id === assignmentId && !row.deletedAt);
   const current = assignment?.data?.assignments?.filter(item => !item.unassignedAt) ?? [];
-  assert.equal(selected?.data?.driverId, driverId, "retry must persist the sole Work Driver selection");
-  assert.equal(current.length, 1, "retry must persist exactly one active assignment");
-  assert.equal(current[0].vehicleId, vehicleId, "retry must restore the sole Driver–Vehicle pair");
+  assert.equal(selected?.data?.driverId, driverId, "automatic retry must persist the sole Work Driver selection");
+  assert.equal(current.length, 1, "automatic retry must persist exactly one active assignment");
+  assert.equal(current[0].vehicleId, vehicleId, "automatic retry must restore the sole Driver–Vehicle pair");
 }
