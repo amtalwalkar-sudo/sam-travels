@@ -5,7 +5,7 @@ import org.json.JSONObject
 import java.time.Instant
 
 internal object DriverWorkflowIdentityTestFixtures {
-    fun seed(db: LocalDatabase, driverId: String, personId: String) {
+    fun seed(db: LocalDatabase, driverId: String, personId: String? = null) {
         val now = Instant.now().toString()
         fun put(id: String, data: JSONObject) {
             val envelope = JSONObject().put("id", id).put("schemaVersion", 1).put("createdAt", now)
@@ -13,7 +13,9 @@ internal object DriverWorkflowIdentityTestFixtures {
             db.records().put(StoredRecord(id, envelope.toString(), 1, now))
         }
         put("work:selected-driver", JSONObject().put("schemaVersion", 1).put("driverId", driverId))
-        seedLink(db, driverId, personId)
+        if (personId != null) seedLink(db, driverId, personId)
+        else put("feature:driver-records:driver:$driverId", JSONObject().put("schemaVersion", 1)
+            .put("driverId", driverId).put("name", "Test Driver").put("lifecycleState", "active"))
     }
 
     fun seedOperatingPair(
