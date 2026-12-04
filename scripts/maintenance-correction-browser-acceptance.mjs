@@ -175,7 +175,7 @@ try {
     const head = rows.find(row => row.id === "historical-correction-chain:" + encodeURIComponent(expenseId));
     return {
       originalAmount: original?.data?.amountPaise,
-      corrections: corrections.map(row => row.data),
+      corrections: corrections.map(row => ({ ...row.data, createdBy: row.createdBy })),
       head: head?.data,
     };
   }, { expenseId });
@@ -184,7 +184,7 @@ try {
   if (persisted.corrections.length !== 1) throw new Error("pwa_correction_append_count_invalid:" + persisted.corrections.length);
   const correction = persisted.corrections[0];
   if (correction.beforeValue !== 10000 || correction.afterValue !== 15000 ||
-      correction.actor.role !== "admin" || correction.reason !== "Verified through browser-driven PWA acceptance") {
+      correction.actor.role !== "business" || correction.createdBy !== undefined || correction.reason !== "Verified through browser-driven PWA acceptance") {
     throw new Error("pwa_correction_provenance_invalid:" + JSON.stringify(correction));
   }
   if (persisted.head?.chainRevision !== 1 ||
@@ -218,7 +218,7 @@ try {
       row.data?.targetRecordId === visitId);
     const head = rows.find(row => row.id === "historical-correction-chain:" + encodeURIComponent(visitId));
     return { originalTotal: original?.data?.totalPaise, items: original?.data?.items,
-      corrections: corrections.map(row => row.data), head: head?.data };
+      corrections: corrections.map(row => ({ ...row.data, createdBy: row.createdBy })), head: head?.data };
   }, { visitId });
   if (visitPersisted.originalTotal !== 20000 ||
       visitPersisted.items?.[0]?.amountPaise !== 20000) {
@@ -228,7 +228,8 @@ try {
       visitPersisted.corrections[0].fieldPath !== "totalPaise" ||
       visitPersisted.corrections[0].beforeValue !== 20000 ||
       visitPersisted.corrections[0].afterValue !== 22500 ||
-      visitPersisted.corrections[0].actor.role !== "admin") {
+      visitPersisted.corrections[0].actor.role !== "business" ||
+      visitPersisted.corrections[0].createdBy !== undefined) {
     throw new Error("pwa_visit_correction_provenance_invalid:" + JSON.stringify(visitPersisted.corrections));
   }
   if (visitPersisted.head?.chainRevision !== 1 ||
