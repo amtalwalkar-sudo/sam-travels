@@ -131,9 +131,11 @@ export function VehicleSection() {
     } finally { setSaving(false); }
   }
 
+  const operatingVehicle = vehicles.find(vehicle => vehicle.data.lifecycleState === "active") ?? vehicles[0];
+
   return <div className="admin-capability-panel">
     <p className="admin-hint">This is the business’s operating car. Registration, ownership and vehicle-specific records belong to this Vehicle, not to a person. Work uses the single active Vehicle automatically; no vehicle selection is needed. Registration number cannot be changed after creation.</p>
-    {!formOpen && <button className="admin-primary" type="button" onClick={() => { void beginForm(); }}>Add vehicle</button>}
+    {!formOpen && !operatingVehicle && <button className="admin-primary" type="button" onClick={() => { void beginForm(); }}>Set up vehicle</button>}
     {formOpen && <form className="admin-capability-form" onSubmit={save}>
       <div className="loan-form-grid">
         <label>Registration number<input required disabled={!!editing || copy?.status === "pending"} value={form.registrationNumber} onChange={event => updateField("registrationNumber", event.target.value)} /></label>
@@ -148,12 +150,12 @@ export function VehicleSection() {
       <div className="loan-form-actions"><button className="admin-primary" type="submit" disabled={saving || !copy}>{saving ? "Saving…" : copy?.status === "pending" ? "Retry save" : editing ? "Save vehicle" : "Create vehicle"}</button><button className="admin-secondary" type="button" disabled={saving} onClick={closeForm}>Cancel</button></div>
       {copy && <small className="admin-hint">Draft status · {copy.status.replaceAll("_", " ")} · revision {copy.revision}</small>}
     </form>}
-    {loading ? <p className="admin-hint">Loading vehicles…</p> : vehicles.length === 0
-      ? <p className="admin-hint">No vehicle records yet.</p>
-      : <div className="admin-capability-records">{vehicles.map(vehicle => <article className="admin-capability-record" key={vehicle.id}>
-        <div><strong>{vehicle.data.registrationNumber}</strong><small>{vehicle.data.make} {vehicle.data.model} · {vehicle.data.yearOfManufacture}</small><small>{vehicle.data.vehicleType} · {vehicle.data.fuelType} · {vehicle.data.ownership}</small></div>
-        <div className="admin-capability-record-actions"><span>{vehicle.data.lifecycleState}</span><button className="admin-secondary" type="button" onClick={() => { void beginForm(vehicle); }}>Edit</button></div>
-      </article>)}</div>}
+    {loading ? <p className="admin-hint">Loading vehicle…</p> : !operatingVehicle
+      ? <p className="admin-hint">Set up the business’s single operating Vehicle to use Work.</p>
+      : <article className="admin-capability-record">
+        <div><strong>{operatingVehicle.data.registrationNumber}</strong><small>{operatingVehicle.data.make} {operatingVehicle.data.model} · {operatingVehicle.data.yearOfManufacture}</small><small>{operatingVehicle.data.vehicleType} · {operatingVehicle.data.fuelType} · {operatingVehicle.data.ownership}</small><small>{operatingVehicle.data.lifecycleState} · Single Vehicle used for Work</small></div>
+        <div className="admin-capability-record-actions"><button className="admin-secondary" type="button" onClick={() => { void beginForm(operatingVehicle); }}>Edit vehicle</button></div>
+      </article>}
     {message && <p className="admin-message" role="status">{message}</p>}
   </div>;
 }
