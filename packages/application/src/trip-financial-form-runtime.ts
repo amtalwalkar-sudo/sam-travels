@@ -14,7 +14,7 @@ import type { TripFinancialCorrectionServiceV1 } from "./trip-financial-correcti
 export function createTripFinancialFormRuntimeV1(
   records: RecordRepository & AtomicRecordBatchRepository,
   source: RecordEnvelope<unknown>["source"],
-  currentAuthor: (tripId: string) => Promise<RecordAuthorV1>,
+  currentAuthor?: (tripId: string) => Promise<RecordAuthorV1>,
   corrections?: TripFinancialCorrectionServiceV1,
 ) {
   const financials = new TripFinancialService(records, source, undefined, currentAuthor,
@@ -31,7 +31,7 @@ export function createTripFinancialFormRuntimeV1(
         );
       }
       if (command.formId === TRIP_COMPLETED_FINANCIALS_FORM_V1.id) {
-        const author = await currentAuthor(command.instanceId);
+        const author = currentAuthor ? await currentAuthor(command.instanceId) : undefined;
         return submitCompletedTripFinancials(
           records, source, command.instanceId,
           command.values as unknown as CompletedTripFinancialValues,
