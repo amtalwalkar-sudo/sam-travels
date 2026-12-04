@@ -47,7 +47,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Persist generated lockfile on the pull request branch
-        if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || github.event_name == 'workflow_dispatch'
+        if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref_name == 'docs/lockfile-refresh')
         env:
           PR_BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
         run: |
