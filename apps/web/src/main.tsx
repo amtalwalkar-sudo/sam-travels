@@ -148,6 +148,7 @@ async function bootstrap(): Promise<void> {
       },
       error => {
         console.error("Automatic operating setup recovery failed", error);
+        window.dispatchEvent(new Event("work-operating-configuration-failed"));
         complete?.(error);
       },
     );
