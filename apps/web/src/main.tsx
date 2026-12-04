@@ -142,7 +142,10 @@ async function bootstrap(): Promise<void> {
   window.addEventListener("work-operating-configuration-updated", event => {
     const complete = (event as CustomEvent<{ complete?: (error?: unknown) => void }>).detail?.complete;
     void ensureSingleOperatorSetup().then(
-      () => complete?.(),
+      () => {
+        window.dispatchEvent(new Event("work-operating-configuration-ready"));
+        complete?.();
+      },
       error => {
         console.error("Automatic operating setup recovery failed", error);
         complete?.(error);
