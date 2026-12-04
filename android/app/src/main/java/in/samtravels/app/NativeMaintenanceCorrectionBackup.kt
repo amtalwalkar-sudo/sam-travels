@@ -115,21 +115,24 @@ internal object NativeMaintenanceCorrectionBackup {
                 assertExactKeys(actor, setOf("role", "actorId"), setOf("adminPinVerifiedAt"))
                 val role = actor.optString("role")
                 val actorId = actor.optString("actorId")
-                require(actorIdPattern.matches(actorId) && (role == "driver" || role == "admin")) {
+                require(actorIdPattern.matches(actorId) && (role == "driver" || role == "admin" || role == "business") &&
+                    (role != "business" || actorId == "business")) {
                     "maintenance_correction_actor_invalid"
                 }
                 val createdBy = envelope.optJSONObject("createdBy")
-                require(createdBy != null && createdBy.optString("personId") == actorId &&
-                    createdBy.optString("role") == role) {
-                    "maintenance_correction_actor_envelope_mismatch"
-                }
+                val actorMatchesEnvelope = if (role == "business") createdBy == null
+                    else createdBy != null && createdBy.optString("role") == role &&
+                        (createdBy.optString("personId") == actorId || createdBy.optString("driverId") == actorId)
+                require(actorMatchesEnvelope) { "maintenance_correction_actor_envelope_mismatch" }
                 if (actor.has("adminPinVerifiedAt")) {
                     require(validInstant(actor.optString("adminPinVerifiedAt"))) {
                         "maintenance_correction_legacy_actor_metadata_invalid"
                     }
                 }
                 if (role == "driver") {
-                    require(originalEnvelope.optJSONObject("createdBy")?.optString("personId") == actorId) {
+                    val originalAuthor = originalEnvelope.optJSONObject("createdBy")
+                    require(originalAuthor?.optString("personId") == actorId ||
+                        originalAuthor?.optString("driverId") == actorId) {
                         "maintenance_correction_driver_authority_invalid"
                     }
                 }
