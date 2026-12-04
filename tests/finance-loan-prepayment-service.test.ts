@@ -77,7 +77,7 @@ describe("FinanceLoanPrepaymentService", () => {
     expect(ledger?.data.entries).toHaveLength(0);
     expect(await service.commit({ preview, source: "web" })).toEqual(committed);
   });
-  it("fails closed when a prepayment has no active Admin actor", async () => {
+  it("records a prepayment without an Admin person and leaves person attribution unset", async () => {
     const repository = new MemoryRepository();
     await repository.put(loanEnvelope);
     const service = new FinanceLoanPrepaymentService(repository,
@@ -86,10 +86,11 @@ describe("FinanceLoanPrepaymentService", () => {
       createLoanPrepaymentRevisionV1, () => "2026-01-15T10:00:00.000Z");
     const preview = await service.preview({ loanId, commandId: "prepay-no-admin",
       businessDate: "2026-01-15", amountPaise: 500_000, mode: "reduce_tenure", source: "web" });
-    await expect(service.commit({ preview, source: "web" })).rejects.toThrow("finance_admin_actor_required");
+    const committed = await service.commit({ preview, source: "web" });
+    expect(committed.createdBy).toBeUndefined();
     expect(await repository.get(FINANCE_LOAN_PREPAYMENT_RECORD_PREFIX + loanId.slice("feature:finance:loan:".length)))
-      .toBeUndefined();
-    expect((await repository.get<FinanceLoanRecordV1>(loanId))?.revision).toBe(1);
+      .toBeDefined();
+    expect((await repository.get<FinanceLoanRecordV1>(loanId))?.revision).toBe(2);
   });
   it("rejects a Driver session as prepayment author", async () => {
     const repository = new MemoryRepository();
