@@ -55,7 +55,16 @@ export class AuthoritativeRecordSnapshotBoundaryV1 {
   async assertUnchanged(before: AuthoritativeRecordSnapshotV1 | undefined, errorCode: string): Promise<void> {
     if (!before) return;
     const after = await this.capture();
-    if (before.identity !== after.identity) throw new Error(errorCode);
+    if (before.identity !== after.identity) {
+      const beforeRows = new Map((JSON.parse(before.identity) as Array<[string, number, string, string | null]>)
+        .map(row => [row[0], JSON.stringify(row)]));
+      const afterRows = new Map((JSON.parse(after.identity) as Array<[string, number, string, string | null]>)
+        .map(row => [row[0], JSON.stringify(row)]));
+      const changedIds = [...new Set([...beforeRows.keys(), ...afterRows.keys()])]
+        .filter(id => beforeRows.get(id) !== afterRows.get(id))
+        .sort();
+      throw new Error(errorCode + ":" + changedIds.slice(0, 12).join(","));
+    }
   }
 }
 
