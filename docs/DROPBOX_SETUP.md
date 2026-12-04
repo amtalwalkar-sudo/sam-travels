@@ -47,7 +47,7 @@ No Dropbox password is entered into Sam Travels. Dropbox owns the sign-in and co
 
 ## Geocoder / Cloudflare Worker
 
-The Geoapify reverse-geocoding proxy is a separate Cloudflare Worker concern; it does not participate in Dropbox OAuth. Keep `GEOAPIFY_API_KEY` as a Cloudflare Worker secret, not a client build variable. The deployed Worker URL is `https://sam-travels.amtalwalkar.workers.dev`. Configure `VITE_GEOAPIFY_PROXY_URL` to this URL in PWA and Android build environments.
+The Geoapify reverse-geocoding proxy is a separate Cloudflare Worker concern; it does not participate in Dropbox OAuth. Keep `GEOAPIFY_API_KEY` as a Cloudflare Worker secret, not a client build variable. The app defaults to the deployed Worker URL `https://sam-travels.amtalwalkar.workers.dev`; `VITE_GEOAPIFY_PROXY_URL` is an optional override for alternate environments.
 
 Verify production with an allowlisted app origin and a real coordinate request to `POST /reverse-geocode`. Confirm a normalized `label` response, CORS behavior, and rate limiting. Never expose the Geoapify key or raw upstream response.
 

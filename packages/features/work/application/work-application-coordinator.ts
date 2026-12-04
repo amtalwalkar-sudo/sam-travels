@@ -10,6 +10,7 @@ import {
 } from "../../../application/src/driver-workflow-service";
 import { accrueMaintenanceForCompletedWorkDay, consumeDriverEventOnce, dispatchCommittedFeatureEvent } from "../../../application/src";
 import { LOGBOOK_WORK_EVENT_INTEGRATION, rebuildTripHistoryProjection } from "../../logbook";
+import type { TimelineEnrichmentQueue } from "../../timeline";
 
 /** Dependencies for Work's durable cross-feature event and recovery orchestration. */
 export type WorkApplicationCoordinatorDependenciesV1 = Readonly<{
@@ -17,6 +18,7 @@ export type WorkApplicationCoordinatorDependenciesV1 = Readonly<{
   records: Pick<AtomicRecordRepository, "get" | "compareAndSet" | "list">;
   maintenance: Pick<MaintenanceService, "accrueDailyBusinessKilometres">;
   source: FeatureRecordSource;
+  timelineEnrichment?: Pick<TimelineEnrichmentQueue, "enqueue">;
 }>;
 
 /**
@@ -53,6 +55,15 @@ export class WorkApplicationCoordinatorV1 {
   }
 
   private async publishCommittedEvent(event: DriverEvent, repository: DriverWorkflowRepository): Promise<void> {
+    // GPS evidence is authoritative on the committed Work event. Persist its
+    // separate Timeline enrichment row before acknowledging the Work outbox;
+    // retries are idempotent by eventId if a later consumer fails.
+    if (this.dependencies.timelineEnrichment) {
+      await this.dependencies.timelineEnrichment.enqueue([event]);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("timeline-enrichment-queue-updated"));
+      }
+    }
     await consumeDriverEventOnce({
       records: this.dependencies.records,
       integrationId: LOGBOOK_WORK_EVENT_INTEGRATION.id,

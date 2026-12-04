@@ -17,7 +17,7 @@ export interface ReverseGeocoderAdapter {
 
 function configuredProxyUrl(): string {
   const meta = import.meta as ImportMeta & { env?: Record<string, string | undefined> };
-  return meta.env?.VITE_GEOAPIFY_PROXY_URL?.trim() ?? "";
+  return meta.env?.VITE_GEOAPIFY_PROXY_URL?.trim() || "https://sam-travels.amtalwalkar.workers.dev";
 }
 
 /** Calls the Sam Travels proxy; the Geoapify credential never reaches the client. */

@@ -10,6 +10,7 @@ import {
 } from "../../../packages/features/work";
 import { createDriverWorkflow } from "./driver-workflow";
 import { TripFinancialContinuationRecoveryV1, TRIP_FINANCIAL_CONTINUATION_CREATED_EVENT } from "../../../packages/application/src/trip-financial-continuation-recovery";
+import type { TimelineEnrichmentQueue } from "../../../packages/features/timeline";
 
 type WorkWorkflowFactoryV1 = typeof createDriverWorkflow;
 type WorkWorkflowResourcesV1 = Awaited<ReturnType<WorkWorkflowFactoryV1>>;
@@ -19,6 +20,7 @@ export type WorkApplicationRuntimeDependenciesV1 = Readonly<{
   records: AtomicRecordRepository;
   maintenance: Pick<MaintenanceService, "accrueDailyBusinessKilometres">;
   source: FeatureRecordSource;
+  timelineEnrichment: Pick<TimelineEnrichmentQueue, "enqueue">;
   createWorkflowResources?: WorkWorkflowFactoryV1;
 }>;
 
@@ -49,6 +51,7 @@ export class WorkApplicationRuntimeV1 {
       records: dependencies.records,
       maintenance: dependencies.maintenance,
       source: dependencies.source,
+      timelineEnrichment: dependencies.timelineEnrichment,
     };
     this.coordinator = new WorkApplicationCoordinatorV1(coordinatorDependencies);
     this.createWorkflowResources = dependencies.createWorkflowResources ?? createDriverWorkflow;

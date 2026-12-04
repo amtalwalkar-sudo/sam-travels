@@ -12,6 +12,7 @@ import { TripFinancialFormRuntimeProvider } from "./trip-financial-form-context"
 import { DeviceReadinessPrompt } from "./DeviceReadinessPrompt";
 import { useDriverWorkspace } from "./use-driver-workspace";
 import { WorkApplicationRuntimeV1 } from "../work-application-runtime";
+import type { TimelineEnrichmentQueue } from "../../../../packages/features/timeline";
 import { WorkApplicationRuntimeProvider } from "./work-application-runtime-context";
 import { useAdminMaintenanceServices } from "./admin-services-context";
 import { FuelEntryPanel } from "./FuelEntryPanel";
@@ -24,6 +25,7 @@ export type AppProps = Readonly<{
   platformRepository: RecordRepository & AtomicRecordBatchRepository;
   fullCostBreakeven: Pick<FullCostBreakevenService, "calculate">;
   performanceCalculation: Pick<PerformanceCalculationServiceV1, "calculate">;
+  timelineEnrichment: Pick<TimelineEnrichmentQueue, "enqueue">;
 }>;
 
 /** Application composition owns shared services, dependency injection, and replaceable shell selection. */
@@ -47,7 +49,7 @@ export function App(props: AppProps) {
 }
 
 function AppWorkspace({
-  runtimeRegistry, platformRepository, fullCostBreakeven, performanceCalculation,
+  runtimeRegistry, platformRepository, fullCostBreakeven, performanceCalculation, timelineEnrichment,
 }: AppProps) {
   const { maintenance, recordSource } = useAdminMaintenanceServices();
   const workRuntime = useMemo(() => new WorkApplicationRuntimeV1({
@@ -55,7 +57,8 @@ function AppWorkspace({
     records: platformRepository,
     maintenance,
     source: recordSource,
-  }), [runtimeRegistry, platformRepository, maintenance, recordSource]);
+    timelineEnrichment,
+  }), [runtimeRegistry, platformRepository, maintenance, recordSource, timelineEnrichment]);
 
   return <WorkApplicationRuntimeProvider value={workRuntime}>
     <AppWorkspaceContent {...{
@@ -67,7 +70,7 @@ function AppWorkspace({
 function AppWorkspaceContent({
   ShellRenderer = ApplicationShell, runtimeRegistry, platformRepository,
   fullCostBreakeven, performanceCalculation,
-}: AppProps) {
+}: Omit<AppProps, "timelineEnrichment">) {
   const [activeScreen, setActiveScreen] = useState<PrimaryScreen>(primaryShellDefinition.initialScreen);
   const workspace = useDriverWorkspace(runtimeRegistry, platformRepository);
 
