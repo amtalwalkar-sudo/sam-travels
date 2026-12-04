@@ -11,7 +11,7 @@ export interface TripHistoryRecord {
  driverId?: string;
  vehicleId?: string;
  operationalDate?: string;
- attribution?: "admin_declared";
+ attribution?: "admin_declared" | "business_declared";
  actor?: HistoricalTripBackfillV1["actor"];
  id:string; creationEventId?:string; createdAt?:string; startEventId?:string; startedAt?:string;
  startGps?:DriverEvent["gps"]; endEventId?:string; endedAt?:string; endGps?:DriverEvent["gps"];
