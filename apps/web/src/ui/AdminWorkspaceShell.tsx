@@ -9,29 +9,26 @@ export type AdminSectionContribution = Readonly<{
 
 export type AdminWorkspaceShellProps = Readonly<{
   sections: readonly AdminSectionContribution[];
-  identityPanel?: ReactNode;
   initialExpandedSection?: string | null;
 }>;
 
 /** Replaceable Admin-only navigation and layout; it knows nothing about business services or records. */
 export function AdminWorkspaceShell({
   sections,
-  identityPanel,
   initialExpandedSection = "finance",
 }: AdminWorkspaceShellProps) {
   const [expandedSection, setExpandedSection] = useState<string | null>(initialExpandedSection);
 
-  return <section className="admin-replacement-shell" aria-label="Admin workspace">
+  return <section className="admin-replacement-shell" aria-label="Business workspace">
     <header className="admin-replacement-header">
       <div>
-        <p className="admin-replacement-eyebrow">BUSINESS ADMINISTRATION</p>
-        <h2>Admin</h2>
+        <p className="admin-replacement-eyebrow">BUSINESS MANAGEMENT</p>
+        <h2>Business</h2>
         <p className="admin-replacement-description">Manage business records and operations in one place.</p>
       </div>
       <span className="admin-replacement-local">LOCAL RECORDS</span>
     </header>
-    {identityPanel && <div className="admin-replacement-identity">{identityPanel}</div>}
-    <nav className="admin-replacement-sections" aria-label="Admin sections">
+    <nav className="admin-replacement-sections" aria-label="Business sections">
       {sections.map(section => {
         const expanded = expandedSection === section.id;
         const triggerId = `admin-section-trigger-${section.id}`;
