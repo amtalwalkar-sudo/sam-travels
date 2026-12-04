@@ -185,7 +185,7 @@ export class HistoricalCorrectionService {
       businessDate: input.businessEffectiveDate,
       source: this.source,
       revision: 1,
-      createdBy: { personId: actor.actorId, role: actor.role },
+      ...(actor.role === "business" ? {} : { createdBy: { personId: actor.actorId, role: actor.role } }),
       data: correction,
     };
     // Serialize each target chain and append the correction in one transaction.
