@@ -325,7 +325,7 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
   if (adminName) {
     const eventsBeforeCorrection = (await readBrowserDriverEvents(page))
       .map(event => ({ eventId: event.eventId, revision: event.revision, command: event.command, gps: event.gps }));
-    await page.getByRole("button", { name: "Admin", exact: true }).click();
+    await page.getByRole("button", { name: "Business", exact: true }).click();
     assert.equal(await page.getByRole("region", { name: "Admin identity setup" }).count(), 0,
       "business management must not require an Admin person identity");
     await page.getByRole("button", { name: "Driver", exact: true }).click();
