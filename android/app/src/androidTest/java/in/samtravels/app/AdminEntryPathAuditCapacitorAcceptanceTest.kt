@@ -203,7 +203,7 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
       val revision = JSONObject(prepaymentRecord!!.json).getJSONObject("data").getJSONArray("revisions").getJSONObject(0)
       val prepaymentOutput = revision.getJSONObject("output")
       assertEquals("Prepayment mode", "reduce_tenure", revision.getString("mode"))
-      AdminEntryPathAuditTestSupport.assertAdminActor(revision.optJSONObject("createdBy"), "Prepayment")
+      AdminEntryPathAuditTestSupport.assertUnassignedActor(revision.optJSONObject("createdBy"), "Prepayment")
       assertEquals("EMI unchanged", emiPaise, prepaymentOutput.getInt("regularEmiPaise"))
       assertTrue("Final EMI moves earlier", prepaymentOutput.getString("finalDueDate") < originalFinalDate)
       assertEquals("Next EMI unchanged", originalRows.getJSONObject(0).getString("dueDate"),
@@ -228,7 +228,7 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
       assertEquals("One recorded payment", 1, paymentRows.size)
       val payment = paymentRows.single()
       assertEquals("Payment uses revised schedule", 2, payment.getInt("scheduleVersion"))
-      AdminEntryPathAuditTestSupport.assertAdminActor(payment.optJSONObject("createdBy"), "Payment")
+      AdminEntryPathAuditTestSupport.assertUnassignedActor(payment.optJSONObject("createdBy"), "Payment")
       assertEquals("EMI allocation", emiPaise,
           payment.getJSONArray("allocations").getJSONObject(0).getInt("amountPaise"))
       support.click(activity, "Settle & close")
@@ -245,7 +245,7 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
           (0 until rows.length()).map { rows.getJSONObject(it) }.singleOrNull { it.optString("kind") == "settlement" }
       }
       assertNotNull("Settlement entry", settlementEntry)
-      AdminEntryPathAuditTestSupport.assertAdminActor(settlementEntry?.optJSONObject("createdBy"), "Settlement")
+      AdminEntryPathAuditTestSupport.assertUnassignedActor(settlementEntry?.optJSONObject("createdBy"), "Settlement")
       support.eval(activity, "document.getElementById('admin-section-trigger-performance')?.click()")
       support.set(activity, "Monthly Driver Target (₹)", "9000")
       support.click(activity, "Save monthly target")
