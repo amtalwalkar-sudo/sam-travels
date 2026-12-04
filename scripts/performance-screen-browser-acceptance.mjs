@@ -6,6 +6,7 @@ import { indiaDateOffsetDays, proratedTargetPaise, moneyFromPaise, monthTargetPa
 import { assertBrowserStage3GoldenJourney } from "./stage3-browser-golden-journey.mjs";
 import { buildPerformanceBackfillCorrectionEventsV1, buildPerformanceBackfillCorrectionFixtureV1 } from "./performance-backfill-correction-fixture.mjs";
 import { assertNoTripCreatedAfterFareSubmission } from "./assert-no-automatic-trip-after-fare.mjs";
+import { saveSingleAdminIdentity, createSingleOperatorProfile } from "./single-operator-browser-setup.mjs";
 const baseUrl = "http://127.0.0.1:4173";
 const indiaHour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).find(part => part.type === "hour")?.value ?? "0");
 const today = indiaDateOffsetDays(indiaHour < 4 ? -1 : 0);
@@ -43,99 +44,19 @@ try {
   await page.getByRole("navigation", { name: "Primary navigation" })
     .getByRole("button", { name: "Admin", exact: true }).click();
   await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
-  await page.getByLabel("Person name").fill("Performance Screen Acceptance Admin");
-  await page.getByLabel("Admin role").check();
-  await page.getByRole("button", { name: "Enroll person", exact: true }).click();
-  await page.getByRole("status").filter({ hasText: "Person enrolled." }).waitFor();
-  await page.locator("label").filter({ hasText: "Select person" }).locator("select")
-    .selectOption({ label: "Performance Screen Acceptance Admin" });
-  await page.getByLabel("Active role").selectOption("admin");
-  await page.getByRole("button", { name: "Activate role", exact: true }).click();
-  await page.getByRole("status").filter({ hasText: "Role activated." }).waitFor();
+  await saveSingleAdminIdentity(page, "Performance Screen Acceptance Admin");
   const adminSections = page.getByRole("navigation", { name: "Admin sections" });
-  await adminSections.getByRole("button", { name: "Vehicle", exact: true }).click();
-  const operatingFixture = await page.evaluate(async () => {
-    const request = indexedDB.open("sam-travels-browser");
-    const db = await new Promise((resolve, reject) => {
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    const rows = await new Promise((resolve, reject) => {
-      const tx = db.transaction("records", "readonly");
-      const get = tx.objectStore("records").getAll();
-      get.onsuccess = () => resolve(get.result);
-      get.onerror = () => reject(get.error);
-    });
-    db.close();
-    const vehicles = rows.filter(row => row.id.startsWith("feature:vehicle:") &&
-      row.data?.lifecycleState === "active");
-    const drivers = rows.filter(row => row.id.startsWith("feature:driver-records:driver:") &&
-      row.data?.lifecycleState === "active");
-    if (vehicles.length !== 1) throw new Error("initial_profile_active_vehicle_count_invalid");
-    if (drivers.length !== 1) throw new Error("initial_profile_active_driver_count_invalid");
-    return {
-      vehicleId: vehicles[0].id,
-      registration: vehicles[0].data.registrationNumber,
-      driverId: drivers[0].data.driverId,
-      driverName: drivers[0].data.name,
-    };
+  const { vehicleId, registration, driverId, driverName } = await createSingleOperatorProfile(page, {
+    registration: "MH99PR0001", driverName: "Performance Screen Acceptance Driver",
+    licenceNumber: "PERF-ACCEPTANCE-1",
   });
-  const { vehicleId, registration, driverId, driverName } = operatingFixture;
-  await page.getByText(registration, { exact: true }).waitFor();
-  await adminSections.getByRole("button", { name: "Driver", exact: true }).click();
-  const driverCard = page.locator(".admin-capability-record").filter({ hasText: driverName });
-  await driverCard.waitFor({ state: "visible" });
-  const configure = driverCard.getByRole("button", { name: "Configure for Work", exact: true });
-  if (await configure.count()) await configure.click();
-  else await driverCard.getByRole("button", { name: "Verify operating configuration", exact: true }).click();
-  await page.getByRole("status").filter({
-    hasText: driverName + " is configured with " + registration + " for Work.",
-  }).waitFor();
-  const configuredRecords = await page.evaluate(async () => {
-    const request = indexedDB.open("sam-travels-browser");
-    const db = await new Promise((resolve, reject) => {
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    const rows = await new Promise((resolve, reject) => {
-      const tx = db.transaction("records", "readonly");
-      const get = tx.objectStore("records").getAll();
-      get.onsuccess = () => resolve(get.result);
-      get.onerror = () => reject(get.error);
-    });
-    db.close();
-    return rows;
-  });
-  const selectedWorkDriver = configuredRecords.find(row => row.id === "work:selected-driver");
-  if (selectedWorkDriver?.data?.driverId !== driverId) {
-    throw new Error("work_driver_selection_mismatch");
-  }
-  const assignmentHistory = configuredRecords.find(row =>
-    row.id.startsWith("feature:driver-records:assignment:") && row.id.endsWith(driverId)
-  );
-  const currentAssignments = assignmentHistory?.data?.assignments?.filter(item => !item.unassignedAt) ?? [];
-  if (currentAssignments.length !== 1 || currentAssignments[0].vehicleId !== vehicleId) {
-    throw new Error("current_assignment_mismatch");
-  }
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.getByRole("heading", { name: "Admin", exact: true }).waitFor({ timeout: 30000 });
   await page.getByRole("navigation", { name: "Primary navigation" })
     .getByRole("button", { name: "Admin", exact: true }).click();
   await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
 
-  const identityPanel = page.locator(".admin-capability-panel");
-  const identityPersonSelect = identityPanel.locator("label").filter({ hasText: "Select person" }).locator("select");
-  await identityPersonSelect.locator("option").filter({ hasText: "Performance Screen Acceptance Admin" }).waitFor({ state: "attached" });
-  await identityPersonSelect.selectOption({ label: "Performance Screen Acceptance Admin" });
-  await identityPanel.getByLabel("Active role").selectOption("admin");
-await identityPanel.getByRole("button", { name: "Activate role", exact: true }).click();
-  await identityPanel.getByRole("status").filter({ hasText: "Role activated." }).waitFor();
-  await page.getByLabel("Person name").fill("Performance Acceptance Driver Person");
-  await page.getByRole("button", { name: "Enroll person", exact: true }).click();
-  await page.getByRole("status").filter({ hasText: "Person enrolled." }).waitFor();
-  const driverPersonLink = page.getByLabel("Link " + driverName + " to person");
-  await driverPersonLink.locator("option").filter({ hasText: "Performance Acceptance Driver Person" }).waitFor({ state: "attached" });
-  await driverPersonLink.selectOption({ label: "Performance Acceptance Driver Person" });
+  await saveSingleAdminIdentity(page, "Performance Screen Acceptance Admin");
 
   await page.getByRole("navigation", { name: "Primary navigation" })
     .getByRole("button", { name: "Drive", exact: true }).click();
