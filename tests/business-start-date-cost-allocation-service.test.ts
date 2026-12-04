@@ -74,6 +74,45 @@ function createService(options: { settlement?: boolean; overlap?: boolean; recor
 }
 
 describe("BusinessStartDateCostAllocationService", () => {
+  it("ignores concurrent non-financial form-draft updates while fencing committed source records", async () => {
+    const draftId = "__sam_travels_form_working_copy__:admin.misc-business-expense:123e4567-e89b-42d3-a456-426614174099";
+    const draft = {
+      id: draftId, schemaVersion: 1, createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z", source: "web", revision: 1,
+      data: { formId: "admin.misc-business-expense", status: "draft" },
+    };
+    const records = new Map<string, any>([[complianceRecord.id, complianceRecord], [draftId, draft]]);
+    const repository = {
+      async get(id: string) { return records.get(id); },
+      async list() { return [...records.values()]; },
+      async compareAndSet(id: string, expectedRevision: number | null, next: any) {
+        if (expectedRevision === null ? records.has(id) : records.get(id)?.revision !== expectedRevision) return false;
+        records.set(id, next);
+        return true;
+      },
+    };
+    const service = new BusinessStartDateCostAllocationService(
+      { async get() { return { id: "feature:business-settings:business", revision: 7,
+        data: { schemaVersion: 1, businessStartDate: "2026-02-15" } }; } } as never,
+      {
+        async getAllocationOverview() {
+          records.set(draftId, { ...draft, revision: 2, updatedAt: "2026-11-13T00:00:01.000Z" });
+          return { records: [complianceRecord], reviews: [], gaps: [], overlaps: [] };
+        },
+        async listCorrectionReferences() { return []; },
+      } as never,
+      { async list() { return []; } } as never,
+      { async getScheduleHistory() { throw new Error("unexpected_loan_schedule_read"); } } as never,
+      { async list() { return []; } } as never,
+      () => "2026-11-13T00:00:00.000Z",
+      repository as never,
+    );
+
+    await expect(service.getReport()).resolves.toMatchObject({ businessStartDate: "2026-02-15" });
+    expect(records.get(draftId)?.revision).toBe(2);
+    expect(records.get(complianceRecord.id)?.revision).toBe(complianceRecord.revision);
+  });
+
   it("rejects a mixed-revision direct allocation read before persisting provenance", async () => {
     const records = new Map<string, any>([[complianceRecord.id, complianceRecord]]);
     const repository = {
