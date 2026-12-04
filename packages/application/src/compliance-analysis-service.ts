@@ -63,7 +63,7 @@ export class ComplianceAnalysisService {
   constructor(
     private readonly compliance: ComplianceService,
     private readonly reviewEvents: ComplianceReviewEventPort,
-    identity: PersonIdentityService,
+    identity: PersonIdentityService | undefined,
     private readonly analysis: ComplianceAnalysisFunctions,
     private readonly historicalCorrections?: ComplianceHistoricalCorrectionPortV1,
   ) {
