@@ -86,9 +86,8 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
       assertEquals("One Driver profile", 1, driverRows.size)
       val driverRecord = driverRows.single()
       val driverData = JSONObject(driverRecord.json).getJSONObject("data")
-      support.click(activity, "Configure for Work")
-      assertTrue("Work Driver selection saved", support.await(activity,
-          "document.body.innerText.includes('$marker Driver is configured with $registration for Work.')", 15000))
+      assertTrue("Driver and vehicle are paired automatically", support.await(activity,
+          "document.body.innerText.includes('Automatically configured for Work')", 15000))
       val selectedDriver = db.records().get("work:selected-driver")
       assertNotNull("D",selectedDriver)
       assertEquals("Selected Driver identity is the saved Driver",
