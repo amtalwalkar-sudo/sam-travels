@@ -105,8 +105,9 @@ export class HistoricalCorrectionService {
     }
 
     const actor = await this.actorProvider.currentActor();
-    if (!actor || (actor.role !== "driver" && actor.role !== "admin") ||
-        !/^[A-Za-z0-9_-]{1,128}$/.test(actor.actorId)) {
+    if (!actor || (actor.role !== "driver" && actor.role !== "admin" && actor.role !== "business") ||
+        !/^[A-Za-z0-9_-]{1,128}$/.test(actor.actorId) ||
+        (actor.role === "business" && actor.actorId !== "business")) {
       throw new Error("historical_correction_actor_unavailable");
     }
 
