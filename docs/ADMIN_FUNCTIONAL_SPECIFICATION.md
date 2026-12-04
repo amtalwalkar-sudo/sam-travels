@@ -9,6 +9,16 @@ This document is the product-rule authority for the Admin experience. It records
 
 A conflict with a technical contract must be resolved by following that contract's authority and updating the appropriate owning documentation through review. This document does not weaken technical guarantees.
 
+## Approved single-operator setup amendment (2026-12-04)
+
+For the current deployment, Sam Travels operates one active Vehicle and one active Driver, with the same person holding both Admin and Driver roles. The Admin name is entered once. Driver details and Vehicle details are entered in their respective Admin sections; the app automatically adds the Driver role to that Admin identity, links the Driver profile, creates the sole Driver–Vehicle assignment, and selects that Driver for Work.
+
+The current setup must not require manual person selection, role activation, Driver-to-person linking, Vehicle assignment, or Work-driver selection. A failed automatic setup must remain retryable. The app must not guess when more than one active Admin, Driver, or Vehicle makes the operating identity ambiguous.
+
+A fresh installation must not insert a prefilled Vehicle, Driver, Compliance or Loan profile. The owner enters the Admin name, Vehicle details and Driver details. Existing records on an upgraded installation are preserved; this change does not delete or overwrite them.
+
+This amendment supersedes conflicting multi-active-vehicle, manual Driver selection, manual assignment and manual role-activation behaviour in the sections below for the current single-operator deployment. Future multi-vehicle or multi-driver operation requires a separately approved scope change.
+
 ## Approved identity and Admin access amendment (2026-11-29)
 
 For the current single-driver, single-admin, single-vehicle deployment, Admin access does not require a PIN or password. Remove the Admin PIN requirement from enrolment, role activation, authorization checks, browser and Android flows, and local credential storage. The app must also delete any legacy Admin PIN credential when upgrading.
