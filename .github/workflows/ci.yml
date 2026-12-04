@@ -56,9 +56,7 @@ jobs:
           git fetch origin "$PR_BRANCH"
           lock_worktree="$RUNNER_TEMP/lockfile-commit"
           git worktree add --detach "$lock_worktree" "origin/$PR_BRANCH"
-          if [ ! -f "$lock_worktree/package-lock.json" ]; then
-            cp "$RUNNER_TEMP/package-lock.json" "$lock_worktree/package-lock.json"
-          fi
+          cp "$RUNNER_TEMP/package-lock.json" "$lock_worktree/package-lock.json"
           git -C "$lock_worktree" add package-lock.json
           if git -C "$lock_worktree" diff --cached --quiet; then
             echo "The pull request branch already contains the generated lockfile"
