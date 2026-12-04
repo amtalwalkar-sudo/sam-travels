@@ -75,6 +75,5 @@ export async function accrueMaintenanceForCompletedWorkDay(input: {
     vehicleId: data.vehicleId,
     operationalDate: data.operationalDate,
     source: input.source,
-    ...(event.createdBy ? { createdBy: event.createdBy } : {}),
   });
 }
