@@ -245,13 +245,13 @@ try {
   if (persisted.events.length !== 2 || persisted.heads.length !== 2) {
     throw new Error("review_event_or_head_persistence_invalid:" + persisted.events.length + "/" + persisted.heads.length);
   }
-  if (persisted.confirmed?.decision !== "confirmed" || persisted.confirmed?.actor?.role !== "admin" ||
+  if (persisted.confirmed?.decision !== "confirmed" || persisted.confirmed?.actor?.role !== "business" ||
       !persisted.confirmed?.rationale || persisted.confirmed?.sourceRecords?.some(source => source.recordRevision !== 1) ||
       persisted.confirmed?.from !== seeded.overlapFrom || persisted.confirmed?.to !== seeded.overlapTo ||
       persisted.confirmedHead?.decisionRevision !== 1) {
     throw new Error("confirmed_review_provenance_invalid:" + JSON.stringify(persisted.confirmed));
   }
-  if (persisted.rejected?.decision !== "rejected" || persisted.rejected?.actor?.role !== "admin" ||
+  if (persisted.rejected?.decision !== "rejected" || persisted.rejected?.actor?.role !== "business" ||
       !persisted.rejected?.rationale || persisted.rejectedHead?.decisionRevision !== 1) {
     throw new Error("rejected_review_provenance_invalid:" + JSON.stringify(persisted.rejected));
   }
@@ -326,7 +326,7 @@ try {
   await appendCorrection.click();
   await pucCard.getByText("Correction appended. The original Compliance record remains unchanged.", { exact: true }).waitFor();
   await pucCard.locator("details.compliance-correction-history > summary").click();
-  await pucCard.getByText("valid To · admin", { exact: true }).waitFor();
+  await pucCard.getByText("valid To · business", { exact: true }).waitFor();
 
   const correctionAudit = await page.evaluate(async ({ pucId }) => {
     const request = indexedDB.open("sam-travels-browser");
@@ -349,7 +349,7 @@ try {
   if (correctionAudit.original?.validTo !== seededDateOffset(seeded.today, -26) ||
       correctionAudit.correction?.beforeValue !== seededDateOffset(seeded.today, -26) ||
       correctionAudit.correction?.afterValue !== correctedValidTo ||
-      correctionAudit.correction?.actor?.role !== "admin" ||
+      correctionAudit.correction?.actor?.role !== "business" ||
       correctionAudit.correction?.reason !== "Corrected against the original PUC certificate.") {
     throw new Error("compliance_correction_audit_or_original_immutability_invalid:" + JSON.stringify(correctionAudit));
   }
