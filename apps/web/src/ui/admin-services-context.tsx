@@ -1,6 +1,5 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import type { AdminPresentationServices } from "../../../../packages/application/src";
-import type { AdminIdentityPresentationAdapter } from "../admin-identity-presentation-adapter";
 import type { MaintenanceExpenseCorrectionAdapter } from "../maintenance-expense-correction-runtime";
 import type { ComplianceHistoricalCorrectionAdapter } from "../compliance-historical-correction";
 import type { HistoricalTripBackfillServiceV1 } from "../../../../packages/application/src/historical-trip-backfill-service";
@@ -30,14 +29,12 @@ type AdminSectionAdapters = Readonly<{
 }>;
 
 const AdminServicesContext = createContext<AdminSectionAdapters | null>(null);
-const AdminIdentityContext = createContext<AdminIdentityPresentationAdapter | null>(null);
 const AdminMaintenanceCorrectionContext = createContext<MaintenanceExpenseCorrectionAdapter | null>(null);
 const AdminComplianceCorrectionContext = createContext<ComplianceHistoricalCorrectionAdapter | null>(null);
 const HistoricalTripBackfillContext = createContext<HistoricalTripBackfillServiceV1 | null>(null);
 
-export function AdminServicesProvider({ services, identityAdapter, maintenanceCorrections, complianceCorrections, historicalTripBackfills, children }: {
+export function AdminServicesProvider({ services, maintenanceCorrections, complianceCorrections, historicalTripBackfills, children }: {
   services: AdminPresentationServices;
-  identityAdapter: AdminIdentityPresentationAdapter;
   maintenanceCorrections: MaintenanceExpenseCorrectionAdapter;
   complianceCorrections: ComplianceHistoricalCorrectionAdapter;
   historicalTripBackfills?: HistoricalTripBackfillServiceV1;
@@ -66,11 +63,9 @@ export function AdminServicesProvider({ services, identityAdapter, maintenanceCo
   }), [services]);
 
   return <AdminServicesContext.Provider value={adapters}>
-    <AdminIdentityContext.Provider value={identityAdapter}>
-      <AdminMaintenanceCorrectionContext.Provider value={maintenanceCorrections}>
-        <AdminComplianceCorrectionContext.Provider value={complianceCorrections}><HistoricalTripBackfillContext.Provider value={historicalTripBackfills ?? null}>{children}</HistoricalTripBackfillContext.Provider></AdminComplianceCorrectionContext.Provider>
-      </AdminMaintenanceCorrectionContext.Provider>
-    </AdminIdentityContext.Provider>
+    <AdminMaintenanceCorrectionContext.Provider value={maintenanceCorrections}>
+      <AdminComplianceCorrectionContext.Provider value={complianceCorrections}><HistoricalTripBackfillContext.Provider value={historicalTripBackfills ?? null}>{children}</HistoricalTripBackfillContext.Provider></AdminComplianceCorrectionContext.Provider>
+    </AdminMaintenanceCorrectionContext.Provider>
   </AdminServicesContext.Provider>;
 }
 
@@ -90,12 +85,6 @@ export function useAdminWorkspaceServices(): WorkspaceServices { return useSecti
 export function useAdminFormRuntime(): FormRuntimeServices { return useSectionAdapters().forms; }
 export function useAdminFuelEntryServices(): FuelEntryServices { return useSectionAdapters().fuelEntry; }
 export function useAdminPerformanceServices(): PerformanceServices { return useSectionAdapters().performance; }
-
-export function useAdminIdentityAdapter(): AdminIdentityPresentationAdapter {
-  const adapter = useContext(AdminIdentityContext);
-  if (!adapter) throw new Error("Admin identity adapter was not supplied by the composition root.");
-  return adapter;
-}
 
 export function useAdminMaintenanceCorrectionAdapter(): MaintenanceExpenseCorrectionAdapter {
   const adapter = useContext(AdminMaintenanceCorrectionContext);
