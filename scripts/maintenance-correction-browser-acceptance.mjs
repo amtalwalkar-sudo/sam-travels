@@ -137,9 +137,9 @@ try {
     }));
   }));
 
-  const maintenanceSection = page.locator(".admin-replacement-section").filter({ hasText: "Maintenance" });
-  await maintenanceSection.locator(".admin-replacement-section-trigger").click();
-  await maintenanceSection.locator(".admin-replacement-section-content").waitFor();
+  await page.getByRole("button", { name: "Maintenance", exact: true }).click();
+  const maintenanceSection = page.locator("#admin-section-panel-maintenance");
+  await maintenanceSection.waitFor({ state: "visible" });
   const maintenancePanel = maintenanceSection.locator(".admin-capability-panel").filter({ hasText: "Record actual service visits" });
   await maintenancePanel.waitFor();
   await assertVisibleControlsAccessible(page, "Admin Maintenance records and actions");
