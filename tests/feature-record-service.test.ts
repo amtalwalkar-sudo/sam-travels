@@ -140,6 +140,41 @@ describe("atomic feature-owned record service", () => {
     })).rejects.toThrow("feature_record_stale_revision");
   });
 
+  it("keeps new business-wide records explicitly unassigned while preserving legacy authorship", async () => {
+    const { service, repository } = setup();
+    FeatureRecordService.setAuthorResolver(undefined);
+    const created = await service.create({
+      id: "feature:sample:business-wide",
+      data: { label: "Business-wide setting", amountPaise: 100 },
+      source: "web",
+    });
+    expect(created.createdBy).toBeUndefined();
+    const updated = await service.update({
+      id: created.id, expectedRevision: 1,
+      data: { label: "Updated business-wide setting", amountPaise: 150 },
+    });
+    expect(updated.createdBy).toBeUndefined();
+    expect(updated.updatedBy).toBeUndefined();
+
+    const legacyId = "feature:sample:legacy-authored";
+    const legacy = {
+      id: legacyId, schemaVersion: 1 as const,
+      createdAt: "2026-11-01T00:00:00.000Z", updatedAt: "2026-11-01T00:00:00.000Z",
+      source: "web" as const, revision: 4,
+      createdBy: { personId: "legacy-admin", role: "admin" as const },
+      updatedBy: { personId: "legacy-editor", role: "admin" as const },
+      data: { label: "Legacy business record", amountPaise: 200 },
+    };
+    await repository.put(legacy);
+    const migrated = await service.update({
+      id: legacyId, expectedRevision: 4,
+      data: { label: "Legacy business record corrected", amountPaise: 250 },
+    });
+    expect(migrated.createdBy).toEqual(legacy.createdBy);
+    expect(migrated.updatedBy).toEqual(legacy.updatedBy);
+    expect(migrated.revision).toBe(5);
+  });
+
   it("allows only one concurrent update to commit at a given revision", async () => {
     const { service } = setup();
     const created = await service.create({
