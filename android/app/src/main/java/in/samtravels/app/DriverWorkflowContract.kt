@@ -114,11 +114,12 @@ internal object DriverWorkflowContract {
 
         if (state.has("shiftAuthor")) {
             val author = state.optJSONObject("shiftAuthor") ?: error("invalid_driver_state_author")
-            require(author.keys().asSequence().toSet() == setOf("personId", "role") &&
-                author.optString("personId").matches(Regex("[A-Za-z0-9_-]{1,128}")) &&
-                author.optString("role") == "driver" && state.optString("state") != "idle") {
-                "invalid_driver_state_author"
-            }
+            val personAuthor = author.keys().asSequence().toSet() == setOf("personId", "role") &&
+                author.optString("personId").matches(Regex("[A-Za-z0-9_-]{1,128}"))
+            val driverAuthor = author.keys().asSequence().toSet() == setOf("driverId", "role") &&
+                author.optString("driverId").matches(Regex("[A-Za-z0-9_-]{1,128}"))
+            require((personAuthor || driverAuthor) && author.optString("role") == "driver" &&
+                state.optString("state") != "idle") { "invalid_driver_state_author" }
         }
         if(state.has("shiftContext")) {
             val c=state.optJSONObject("shiftContext")?:error("invalid_driver_state_context")
@@ -152,9 +153,11 @@ internal object DriverWorkflowContract {
         require((event.opt("eventId") as? String) == command.optString("eventId")) { "driver_event_identity_mismatch" }
         if (event.has("createdBy")) {
             val author = event.optJSONObject("createdBy") ?: error("invalid_driver_event_author")
-            val personId = author.optString("personId")
-            require(author.keys().asSequence().toSet() == setOf("personId", "role") &&
-                personId.matches(Regex("[A-Za-z0-9_-]{1,128}")) && author.optString("role") == "driver") {
+            val personAuthor = author.keys().asSequence().toSet() == setOf("personId", "role") &&
+                author.optString("personId").matches(Regex("[A-Za-z0-9_-]{1,128}"))
+            val driverAuthor = author.keys().asSequence().toSet() == setOf("driverId", "role") &&
+                author.optString("driverId").matches(Regex("[A-Za-z0-9_-]{1,128}"))
+            require((personAuthor || driverAuthor) && author.optString("role") == "driver") {
                 "invalid_driver_event_author"
             }
         }
