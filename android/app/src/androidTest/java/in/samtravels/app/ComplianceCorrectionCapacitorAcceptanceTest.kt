@@ -98,23 +98,10 @@ class ComplianceCorrectionCapacitorAcceptanceTest {
         "Array.from(document.querySelectorAll('.bottom-navigation-item')).some(node => node.textContent.trim() === 'Admin')", 10_000))
       readMaintenanceWebViewText(page, "Array.from(document.querySelectorAll('.bottom-navigation-item')).find(node => node.textContent.trim() === 'Admin')?.click()")
       assertTrue("Admin ready", awaitMaintenanceJavascript(page, "document.querySelector('.admin-replacement-shell') !== null", 15_000))
-      assertTrue("Admin identity fields", awaitMaintenanceJavascript(page,
-        "Array.from(document.querySelectorAll('label')).some(node => node.textContent.includes('Person name'))", 10_000))
-      assertTrue("Admin role checkbox", readMaintenanceWebViewText(page, """
-        (() => { const label = Array.from(document.querySelectorAll('label')).find(node => node.textContent.includes('Admin role')); const input = label?.querySelector('input[type=checkbox]'); if (!input) return false; input.click(); return true; })()
-      """))
-      assertTrue("Enroll admin fields", readMaintenanceWebViewText(page, """
-        (() => { const set = (name, value) => { const label = Array.from(document.querySelectorAll('label')).find(node => node.textContent.includes(name)); const input = label?.querySelector('input'); if (!input) return false; const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; setter.call(input, value); input.dispatchEvent(new Event('input', { bubbles: true })); return true; }; return set('Person name', 'Compliance Acceptance Admin'); })()
-      """))
-      readMaintenanceWebViewText(page, "Array.from(document.querySelectorAll('form button')).find(node => node.textContent.includes('Enroll person'))?.click()")
-      assertTrue("Admin enrolled", awaitMaintenanceJavascript(page, "document.querySelector('[role=status]')?.textContent.includes('Person enrolled')", 15_000))
-      assertTrue("Admin identity option loads", awaitMaintenanceJavascript(page,
-        "Array.from(Array.from(document.querySelectorAll('label')).find(node => node.textContent.includes('Select person'))?.querySelectorAll('select option') ?? []).some(option => option.textContent.trim() === 'Compliance Acceptance Admin')", 15_000))
-      assertTrue("Admin activation selection", readMaintenanceWebViewText(page, """
-        (() => { const label = Array.from(document.querySelectorAll('label')).find(node => node.textContent.includes('Select person')); const select = label?.querySelector('select'); if (!select) return false; const option = Array.from(select.options).find(item => item.textContent.trim() === 'Compliance Acceptance Admin'); if (!option) return false; select.value = option.value; select.dispatchEvent(new Event('input', { bubbles: true })); select.dispatchEvent(new Event('change', { bubbles: true })); const roleLabel = Array.from(document.querySelectorAll('label')).find(node => node.textContent.includes('Active role')); const role = roleLabel?.querySelector('select'); if (!role) return false; role.value = 'admin'; role.dispatchEvent(new Event('change', { bubbles: true })); return true; })()
-      """))
-      assertTrue("Activate admin", readMaintenanceWebViewText(page, "(() => { const button = Array.from(document.querySelectorAll('form button')).find(node => node.textContent.includes('Activate role')); if (!button) return false; button.click(); return true; })()"))
-      assertTrue("Admin active", awaitMaintenanceJavascript(page, "document.querySelector('[role=status]')?.textContent.includes('Role activated')", 15_000))
+      assertTrue("Single operator is automatically recognized as Admin for business management", awaitMaintenanceJavascript(page,
+        "Array.from(document.querySelectorAll('.admin-capability-panel')).some(node => node.textContent.includes('Admin:') && node.textContent.includes('Test Driver'))", 15_000))
+      assertTrue("No separate Admin/person enrollment is required", awaitMaintenanceJavascript(page,
+        "!Array.from(document.querySelectorAll('label')).some(node => node.textContent.includes('Person name') || node.textContent.includes('Select person'))", 10_000))
       readMaintenanceWebViewText(page, "document.getElementById('admin-section-trigger-compliance')?.click()")
       assertTrue("Compliance overview", awaitMaintenanceJavascript(page, "document.querySelector('.compliance-fleet-overview') !== null", 15_000))
       assertTrue("Compliance record", awaitMaintenanceJavascript(page,
