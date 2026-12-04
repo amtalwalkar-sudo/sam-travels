@@ -10,6 +10,7 @@ import {
 } from "../../../application/src/driver-workflow-service";
 import { accrueMaintenanceForCompletedWorkDay, consumeDriverEventOnce, dispatchCommittedFeatureEvent } from "../../../application/src";
 import { LOGBOOK_WORK_EVENT_INTEGRATION, rebuildTripHistoryProjection } from "../../logbook";
+import type { TimelineEnrichmentQueue } from "../../timeline";
 
 /** Dependencies for Work's durable cross-feature event and recovery orchestration. */
 export type WorkApplicationCoordinatorDependenciesV1 = Readonly<{
