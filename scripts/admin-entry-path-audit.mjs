@@ -1,6 +1,5 @@
 import { exerciseWorkIntentPersistenceFailure, exerciseWorkFinancialCommitFailure } from "./work-persistence-failure-acceptance.mjs";
 import assert from "node:assert/strict";
-
 export async function exerciseWorkShiftEntryPath(page) {
   await page.getByLabel("Shift-start odometer (km)").fill("1000");
   await page.getByRole("button", { name: "Start shift", exact: true }).click();
@@ -13,7 +12,6 @@ export async function exerciseWorkShiftEntryPath(page) {
   await page.getByRole("button", { name: "Start shift", exact: true }).waitFor({ state: "visible" });
   await page.getByText("1,050 km", { exact: true }).waitFor({ state: "visible" });
 }
-
 export async function exerciseComplianceRenewalEntryPath(page, monthDateOffset, complianceValidTo) {
   await page.getByRole("button", { name: "Add compliance / renewal", exact: true }).click();
   await page.getByLabel("Compliance type / name").fill("Acceptance Insurance");
@@ -27,7 +25,6 @@ export async function exerciseComplianceRenewalEntryPath(page, monthDateOffset, 
   await page.getByRole("status").filter({ hasText: "Compliance record saved." }).last().waitFor({ state: "visible" });
   await page.getByText("Renewal linked to previous record", { exact: true }).waitFor({ state: "visible" });
 }
-
 
 
 export async function enrollAndLinkDriverPerson(page, driverName) {
