@@ -66,7 +66,9 @@ internal object ComplianceOverlapReviewAcceptanceSupport {
     assertEquals("One append-only Room overlap review", 1, reviewEvents.size)
     val reviewData = JSONObject(reviewEvents.single().json).getJSONObject("data")
     assertEquals("confirmed", reviewData.getString("decision"))
-    assertEquals("admin", reviewData.getJSONObject("actor").getString("role"))
+    assertEquals("business", reviewData.getJSONObject("actor").getString("role"))
+    assertEquals("business", reviewData.getJSONObject("actor").getString("actorId"))
+    assertTrue("Business review is unassigned to a person", JSONObject(reviewEvents.single().json).isNull("createdBy"))
     assertEquals(rationale, reviewData.getString("rationale"))
     assertEquals(2, reviewData.getJSONArray("sourceRecords").length())
     assertTrue("Review binds original source revision", (0 until reviewData.getJSONArray("sourceRecords").length()).any {
