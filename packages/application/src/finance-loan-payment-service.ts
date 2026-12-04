@@ -336,7 +336,7 @@ export class FinanceLoanPaymentService {
       const reversal: FinancePaymentEntryV1 = { kind: "reversal", id: input.id,
         commandId: input.commandId, loanId: input.loanId, paymentId: input.paymentId, businessDate: input.businessDate,
         reason: input.reason.trim(), amountPaise: payment.amountPaise, createdAt, source: input.source,
-        createdBy, status: "committed" };
+        ...(createdBy ? { createdBy } : {}), status: "committed" };
       const data: FinancePaymentLedgerV1 = { schemaVersion: 1, loanId: input.loanId, entries: [...entries, reversal] };
       assertLedger(data, input.loanId);
       const id = ledgerId(input.loanId), next: RecordEnvelope<FinancePaymentLedgerV1> = {
