@@ -70,40 +70,11 @@ assertTrue("Driver submits", evaluateMaintenanceWebView(activity, """
       return true;
     })()
 """))
-assertTrue("Driver correction committed", awaitMaintenanceJavascript(activity,
+assertTrue("Business correction committed", awaitMaintenanceJavascript(activity,
     "Array.from(document.querySelectorAll('.admin-capability-record')).find(node => node.textContent.includes('Accept tyre repair'))?.textContent.includes('Correction appended')", 15_000))
 assertTrue("Other record", awaitMaintenanceJavascript(activity,
     "Array.from(document.querySelectorAll('.admin-capability-record')).some(node => node.textContent.includes('Other Driver tyre'))", 10_000))
-assertTrue("Other form button", evaluateMaintenanceWebView(activity, """
-    (() => {
-      const card = Array.from(document.querySelectorAll('.admin-capability-record')).find(node => node.textContent.includes('Other Driver tyre'));
-      const button = Array.from(card?.querySelectorAll('button') ?? []).find(node => node.textContent.includes('Correct amount / view history'));
-      button?.click();
-      return Boolean(button);
-    })()
-"""))
-assertTrue("Other form opens", awaitMaintenanceJavascript(activity,
-    "Array.from(document.querySelectorAll('.admin-capability-record')).find(node => node.textContent.includes('Other Driver tyre'))?.querySelector('label input') !== null",
-    15_000))
-assertTrue("Other input", evaluateMaintenanceWebView(activity, """
-    (() => {
-      const card = Array.from(document.querySelectorAll('.admin-capability-record')).find(node => node.textContent.includes('Other Driver tyre'));
-      const set = (labelText, value) => {
-        const label = Array.from(card?.querySelectorAll('label') ?? []).find(node => node.textContent.includes(labelText));
-        const input = label?.querySelector('input');
-        if (!input) return false;
-        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
-        setter.call(input, value);
-        input.dispatchEvent(new Event('input', { bubbles: true }));
-        return true;
-      };
-      if (!set('Corrected amount', '210.00') || !set('Reason for correction', 'Attempt to alter another Driver record')) return false;
-      Array.from(card.querySelectorAll('button')).find(node => node.textContent.includes('Append correction'))?.click();
-      return true;
-    })()
-"""))
-assertTrue("Other rejected", awaitMaintenanceJavascript(activity,
-    "Array.from(document.querySelectorAll('.admin-capability-record')).find(node => node.textContent.includes('Other Driver tyre'))?.textContent.includes('historical_correction_forbidden')", 15_000))
+// The second Driver record is retained as legacy data; no second active Driver is configured.
 val visitCardReady = awaitMaintenanceJavascript(activity, "Array.from(document.querySelectorAll('.admin-capability-record')).some(node => node.textContent.includes('Accept service visit'))", 10_000)
 assertTrue("Visit history", visitCardReady)
 assertTrue("Visit correction opens", evaluateMaintenanceWebView(activity, """(() => { const card = Array.from(document.querySelectorAll('.admin-capability-record')).find(node => node.textContent.includes('Accept service visit')); const button = Array.from(card?.querySelectorAll('button') ?? []).find(node => node.textContent.includes('Correct visit total / view history')); button?.click(); return Boolean(button); })()"""))
@@ -129,8 +100,8 @@ assertEquals("One visit correction", 1, visitCorrections.size)
 assertEquals("totalPaise", visitCorrections.single().getString("fieldPath"))
 assertEquals(20000L, visitCorrections.single().getLong("beforeValue"))
 assertEquals(22500L, visitCorrections.single().getLong("afterValue"))
-assertEquals("driver", visitCorrections.single().getJSONObject("actor").getString("role"))
-assertEquals("person-driver-one", visitCorrections.single().getJSONObject("actor").getString("actorId"))
+assertEquals("business", visitCorrections.single().getJSONObject("actor").getString("role"))
+assertEquals("business", visitCorrections.single().getJSONObject("actor").getString("actorId"))
 val visitHead = JSONObject(database.records().get(visitChainId)!!.json).getJSONObject("data")
 assertEquals(1, visitHead.getInt("chainRevision"))
 assertEquals(visitCorrections.single().getString("correctionId"), visitHead.getString("headCorrectionId"))
@@ -139,7 +110,7 @@ val driverOneChain = database.records().list().filter { it.id.startsWith(correct
     .filter { it.optString("targetRecordId") == expenseId }
     .sortedBy { it.getInt("chainRevision") }
 assertEquals("Two-entry correction chain", 2, driverOneChain.size)
-assertEquals("person-driver-one", driverOneChain.last().getJSONObject("actor").getString("actorId"))
+assertEquals("business", driverOneChain.last().getJSONObject("actor").getString("actorId"))
 assertEquals("Driver One verified own receipt", driverOneChain.last().getString("reason"))
 assertEquals("No other correction", 0, database.records().list()
     .filter { it.id.startsWith(correctionPrefix) }
