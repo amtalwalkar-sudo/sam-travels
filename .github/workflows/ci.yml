@@ -6,7 +6,7 @@ on:
   push:
     branches: [main, foundation/native-android-architecture, 'phase-*/*', fix/performance-calculation-contract-v1, 'docs/**']
 concurrency:
-  group: sam-travels-${{ github.event.pull_request.number || github.ref }}
+  group: sam-travels-main-ci-v2-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 permissions:
   contents: write
