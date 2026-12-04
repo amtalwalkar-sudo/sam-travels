@@ -230,11 +230,15 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
   if (!completedSaved || completedSaved.id !== completedPending.id ||
       completedSaved.data.farePaise !== 15000 || completedSaved.data.tollPaise !== 2000 ||
       completedSaved.data.tollPayer !== "driver" || completedSaved.data.parkingPaise !== 1000 ||
-      completedSaved.data.parkingPayer !== "customer" || completedSaved.createdBy !== undefined ||
-      completedSaved.updatedBy !== undefined ||
+      completedSaved.data.parkingPayer !== "customer" ||
+      completedSaved.createdBy?.driverId !== completedPending.data.tripContext.driverId ||
+      completedSaved.createdBy?.role !== "driver" ||
+      completedSaved.updatedBy?.driverId !== completedPending.data.tripContext.driverId ||
+      completedSaved.updatedBy?.role !== "driver" ||
+      completedSaved.createdBy?.personId !== undefined || completedSaved.updatedBy?.personId !== undefined ||
       completedSaved.data.tripContext?.driverId !== completedPending.data.tripContext.driverId ||
       completedSaved.data.tripContext?.vehicleId !== completedPending.data.tripContext.vehicleId) {
-    throw new Error("completed_trip_financial_entry_readback_or_unassigned_ownership_mismatch: " +
+    throw new Error("completed_trip_financial_entry_readback_or_driver_attribution_mismatch: " +
       JSON.stringify({id:completedSaved?.id,data:completedSaved?.data,createdBy:completedSaved?.createdBy,updatedBy:completedSaved?.updatedBy}));
   }
 
@@ -259,11 +263,15 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
     () => page.getByRole("button", { name: "Save cancellation fee", exact: true }).click(),
     () => waitForTripObligation(page, "cancellation_fee", "submitted"), "cancellation_fee");
   if (!cancellationSaved || cancellationSaved.id !== cancellationPending.id ||
-      cancellationSaved.data.feePaise !== 1250 || cancellationSaved.createdBy !== undefined ||
-      cancellationSaved.updatedBy !== undefined ||
+      cancellationSaved.data.feePaise !== 1250 ||
+      cancellationSaved.createdBy?.driverId !== cancellationPending.data.tripContext.driverId ||
+      cancellationSaved.createdBy?.role !== "driver" ||
+      cancellationSaved.updatedBy?.driverId !== cancellationPending.data.tripContext.driverId ||
+      cancellationSaved.updatedBy?.role !== "driver" ||
+      cancellationSaved.createdBy?.personId !== undefined || cancellationSaved.updatedBy?.personId !== undefined ||
       cancellationSaved.data.tripContext?.driverId !== cancellationPending.data.tripContext.driverId ||
       cancellationSaved.data.tripContext?.vehicleId !== cancellationPending.data.tripContext.vehicleId) {
-    throw new Error("cancellation_fee_entry_readback_or_unassigned_ownership_mismatch");
+    throw new Error("cancellation_fee_entry_readback_or_driver_attribution_mismatch");
   }
 
   // Cancellation-fee submission returns to shift_active and must not
