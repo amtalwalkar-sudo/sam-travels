@@ -107,47 +107,8 @@ export function DriverSection() {
     finally { setBusy(false); }
   }
 
-  async function configureOperatingPair(driver: Driver) {
-    if (driver.data.lifecycleState !== "active") return;
-    setBusy(true); setMessage("");
-    try {
-      if ((await workRuntime.snapshot()).state !== "idle") throw new Error("operating_configuration_locked_during_shift");
-      const [allDrivers, allVehicles] = await Promise.all([services.driverRecords.list(), services.vehicles.list()]);
-      const activeDrivers = allDrivers.filter(row => row.data.lifecycleState === "active");
-      const activeVehicles = allVehicles.filter(row => row.data.lifecycleState === "active");
-      if (activeDrivers.length !== 1 || activeDrivers[0].data.driverId !== driver.data.driverId) {
-        throw new Error("operating_driver_missing_or_ambiguous");
-      }
-      if (activeVehicles.length !== 1) throw new Error("operating_vehicle_missing_or_ambiguous");
-      const vehicle = activeVehicles[0];
-      const configuredAt = new Date().toISOString();
-      const histories = await services.driverAssignments.list();
-      for (const history of histories) {
-        const current = history.data.assignments.find(item => !item.unassignedAt);
-        if (current && history.data.driverId !== driver.data.driverId) {
-          await services.driverAssignments.unassign({
-            driverId: history.data.driverId, expectedRevision: history.revision, unassignedAt: configuredAt,
-          });
-        }
-      }
-      const history = await services.driverAssignments.getHistory(driver.data.driverId);
-      const current = history?.data.assignments.find(item => !item.unassignedAt);
-      if (!current || current.vehicleId !== vehicle.id) {
-        await services.driverAssignments.assign({
-          driverId: driver.data.driverId, vehicleId: vehicle.id, assignmentId: crypto.randomUUID(),
-          assignedAt: configuredAt, source: services.recordSource,
-        });
-      }
-      await services.workDriverSelection.selectDriver(driver.data.driverId, services.recordSource);
-      setSelectedWorkDriverId(driver.data.driverId);
-      window.dispatchEvent(new Event("work-operating-configuration-updated"));
-      setMessage(driver.data.name + " is configured with " + vehicle.data.registrationNumber + " for Work.");
-      await refresh();
-    } catch (e) { setMessage(e instanceof Error ? e.message : "Operating configuration could not be saved."); }
-    finally { setBusy(false); }
-  }
   return <div className="admin-capability-panel">
-    <p className="admin-hint">Configure one active Driver with the single active Vehicle. Assignment history is retained for reference; routine driver and vehicle reassignment is not part of daily operations.</p>
+    <p className="admin-hint">The single active Driver and Vehicle are paired automatically. Assignment history is retained for reference.</p>
     {!formOpen && <button className="admin-primary" type="button" onClick={() => { void startEdit(); }}>Add driver</button>}
     {formOpen && <form className="admin-capability-form" onSubmit={save}>
       <div className="loan-form-grid">
@@ -168,8 +129,7 @@ export function DriverSection() {
         <div style={{flex:1}}>
           <strong>{driver.data.name}</strong>
           <small>{driver.data.mobileNumber ?? "No mobile"} · Licence {driver.data.licenceNumber ?? "not recorded"}{driver.data.licenceExpiryDate ? " · Expires "+driver.data.licenceExpiryDate : ""}</small>
-          <small>{activeVehicle ? "Assigned: "+activeVehicle.data.registrationNumber : "No active vehicle assignment"} · {driver.data.lifecycleState}{selectedWorkDriverId === driver.data.driverId ? " · Configured for Work" : ""}</small>
-          {driver.data.lifecycleState === "active" && <button className="admin-secondary" type="button" disabled={busy} onClick={()=>void configureOperatingPair(driver)}>{selectedWorkDriverId === driver.data.driverId ? "Verify operating configuration" : "Configure for Work"}</button>}
+          <small>{activeVehicle ? "Assigned: "+activeVehicle.data.registrationNumber : "No active vehicle assignment"} · {driver.data.lifecycleState}{selectedWorkDriverId === driver.data.driverId ? " · Automatically configured for Work" : ""}</small>
           {history?.data.assignments.length ? <details className="loan-schedule"><summary>Assignment history ({history.data.assignments.length})</summary>{history.data.assignments.map(a=><small key={a.assignmentId}>{vehicles.find(v=>v.id===a.vehicleId)?.data.registrationNumber ?? a.vehicleId} · {a.assignedAt} → {a.unassignedAt ?? "Active"}</small>)}</details> : null}
         </div>
         <button className="admin-secondary" type="button" onClick={()=>{ void startEdit(driver); }}>Edit</button>
