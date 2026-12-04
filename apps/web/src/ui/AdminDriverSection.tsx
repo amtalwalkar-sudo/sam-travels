@@ -6,13 +6,10 @@ import { useWorkApplicationRuntime } from "./work-application-runtime-context";
 import "./AdminFormControls.css";
 
 type Driver = Awaited<ReturnType<AdminPresentationServices["driverRecords"]["list"]>>[number];
-type Vehicle = Awaited<ReturnType<AdminPresentationServices["vehicles"]["list"]>>[number];
 export function DriverSection() {
   const services = useAdminDriverServices();
   const workRuntime = useWorkApplicationRuntime();
   const [drivers, setDrivers] = useState<Driver[]>([]);
-  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
-  const [histories, setHistories] = useState<Record<string, Awaited<ReturnType<AdminPresentationServices["driverAssignments"]["getHistory"]>>>>({});
   const [editing, setEditing] = useState<Driver | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState({ name: "", licenceNumber: "", licenceExpiryDate: "", mobileNumber: "", lifecycleState: "active" as DriverRecordV1["lifecycleState"] });
@@ -24,10 +21,8 @@ export function DriverSection() {
   const [message, setMessage] = useState("");
   const refresh = useCallback(async () => {
     try {
-      const [d,v] = await Promise.all([services.driverRecords.list(), services.vehicles.list()]);
-      const selected = await services.workDriverSelection.getSelectedDriver().catch(() => undefined);
-      const hs = await Promise.all(d.map(async x => [x.data.driverId, await services.driverAssignments.getHistory(x.data.driverId)] as const));
-      setDrivers(d); setVehicles(v); setHistories(Object.fromEntries(hs)); setSelectedWorkDriverId(selected?.driverId ?? "");
+      const [d, selected] = await Promise.all([services.driverRecords.list(), services.workDriverSelection.getSelectedDriver().catch(() => undefined)]);
+      setDrivers(d); setSelectedWorkDriverId(selected?.driverId ?? "");
     } catch (e) { setMessage(e instanceof Error ? e.message : "Could not load drivers."); }
   }, [services]);
   useEffect(() => { void refresh(); }, [refresh]);
@@ -71,21 +66,6 @@ export function DriverSection() {
       const next = await services.formRuntime.update(DRIVER_FORM_V1, current, field, value);
       copyRef.current = next; setCopy(next);
     }).catch(error => setMessage(error instanceof Error ? error.message : "Driver draft could not be saved."));
-  }
-
-  async function retryAutomaticSetup() {
-    setBusy(true); setMessage("");
-    try {
-      await new Promise<void>((resolve, reject) => {
-        window.dispatchEvent(new CustomEvent("work-operating-configuration-updated", {
-          detail: { complete: (error?: unknown) => error ? reject(error) : resolve() },
-        }));
-      });
-      await refresh();
-      setMessage("Automatic Work setup completed.");
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Automatic Work setup could not be recovered.");
-    } finally { setBusy(false); }
   }
 
   function closeForm() {
@@ -137,13 +117,7 @@ export function DriverSection() {
   }
 
   return <div className="admin-capability-panel">
-    <p className="admin-hint">The single active Driver and Vehicle are paired automatically. Assignment history is retained for reference.</p>
-    {drivers.filter(row => row.data.lifecycleState === "active").length === 1 &&
-      vehicles.filter(row => row.data.lifecycleState === "active").length === 1 &&
-      selectedWorkDriverId !== drivers.find(row => row.data.lifecycleState === "active")?.data.driverId &&
-      <button className="admin-secondary" type="button" disabled={busy} onClick={() => void retryAutomaticSetup()}>
-        Retry automatic Work setup
-      </button>}
+    <p className="admin-hint">Driver profile, licence and contact details belong to the Driver. The single active Driver is used automatically for Work; no Admin person, role or manual driver selection is required.</p>
     {!formOpen && <button className="admin-primary" type="button" onClick={() => { void startEdit(); }}>Add driver</button>}
     {formOpen && <form className="admin-capability-form" onSubmit={save}>
       <div className="loan-form-grid">
@@ -156,16 +130,12 @@ export function DriverSection() {
       <div className="loan-form-actions"><button className="admin-primary" disabled={busy || !copy}>{busy ? "Saving…" : "Save driver"}</button><button className="admin-secondary" type="button" disabled={busy || copy?.status === "pending"} onClick={closeForm}>Cancel</button></div>
       {copy && <small className="admin-hint">Draft status · {copy.status.replaceAll("_", " ")} · revision {copy.revision}</small>}
     </form>}
-    {drivers.length===0 ? <p className="admin-hint">No driver records yet.</p> : drivers.map(driver=>{
-      const history=histories[driver.data.driverId];
-      const active=history?.data.assignments.find(x=>!x.unassignedAt);
-      const activeVehicle=vehicles.find(v=>v.id===active?.vehicleId);
+    {drivers.length===0 ? <p className="admin-hint">No driver records yet. Add the business’s single operating Driver here.</p> : drivers.map(driver=>{
       return <article className="admin-capability-record" key={driver.id}>
         <div style={{flex:1}}>
           <strong>{driver.data.name}</strong>
           <small>{driver.data.mobileNumber ?? "No mobile"} · Licence {driver.data.licenceNumber ?? "not recorded"}{driver.data.licenceExpiryDate ? " · Expires "+driver.data.licenceExpiryDate : ""}</small>
-          <small>{activeVehicle ? "Assigned: "+activeVehicle.data.registrationNumber : "No active vehicle assignment"} · {driver.data.lifecycleState}{selectedWorkDriverId === driver.data.driverId ? " · Automatically configured for Work" : ""}</small>
-          {history?.data.assignments.length ? <details className="loan-schedule"><summary>Assignment history ({history.data.assignments.length})</summary>{history.data.assignments.map(a=><small key={a.assignmentId}>{vehicles.find(v=>v.id===a.vehicleId)?.data.registrationNumber ?? a.vehicleId} · {a.assignedAt} → {a.unassignedAt ?? "Active"}</small>)}</details> : null}
+          <small>{driver.data.lifecycleState}{selectedWorkDriverId === driver.data.driverId ? " · Used automatically for Work" : ""}</small>
         </div>
         <button className="admin-secondary" type="button" onClick={()=>{ void startEdit(driver); }}>Edit</button>
       </article>;
