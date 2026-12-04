@@ -1694,7 +1694,7 @@
         "operationId": "fixture-trip-financial-operation-001",
         "submittedAt": "2026-11-01T06:05:00.000Z",
         "author": {
-          "personId": "synthetic-person-001",
+          "driverId": "driver-001",
           "role": "driver"
         },
         "draftEdits": [
