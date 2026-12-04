@@ -63,16 +63,16 @@ describe("FinanceLoanPaymentService", () => {
     expect(proposeFinancePaymentAllocationV1(loanData, [], 1, "2026-11-08", 25000))
       .toEqual([{ installmentNumber: 1, amountPaise: 10000 }]);
   });
-  it("fails closed when a Finance payment has no active Admin actor", async () => {
+  it("records a Finance payment without an Admin person and leaves person attribution unset", async () => {
     const repo = new MemoryRepository();
     await repo.put(loanEnvelope);
     const service = new FinanceLoanPaymentService(repo, {
       async get(id) { return id === loanId ? await repo.get<FinanceLoanRecordV1>(id) : undefined; },
     });
-    await expect(service.record({ ...base, id: "payment-no-admin", commandId: "payment-no-admin", allocations: [] }))
-      .rejects.toThrow("finance_admin_actor_required");
-    expect(await repo.get("feature:finance:payments:123e4567-e89b-42d3-a456-426614174000")).toBeUndefined();
-    expect((await repo.get<FinanceLoanRecordV1>(loanId))?.revision).toBe(1);
+    const payment = await service.record({ ...base, id: "payment-no-admin", commandId: "payment-no-admin", allocations: [] });
+    expect(payment.createdBy).toBeUndefined();
+    expect((await service.list(loanId))).toHaveLength(1);
+    expect((await repo.get<FinanceLoanRecordV1>(loanId))?.revision).toBe(2);
   });
   it("rejects a Driver session as Finance event author", async () => {
     const repo = new MemoryRepository();
@@ -219,7 +219,7 @@ describe("FinanceLoanPaymentService", () => {
       .rejects.toThrow("finance_loan_closed");
     expect((await service.list(loanId)).filter(entry => entry.kind === "settlement")).toHaveLength(1);
   });
-  it("does not close a Loan when settlement has no active Admin actor", async () => {
+  it("allows an unassigned business settlement without an Admin person", async () => {
     const repo = new MemoryRepository();
     await repo.put(loanEnvelope);
     const loans = { async get(id: string) { return id === loanId ? await repo.get<FinanceLoanRecordV1>(id) : undefined; } };
@@ -232,11 +232,11 @@ describe("FinanceLoanPaymentService", () => {
       businessDate: "2026-11-01", amountPaise: 10000, allocations: [{ installmentNumber: 1, amountPaise: 10000 }] });
     const settlement = new FinanceLoanSettlementService(repo, loans, schedules);
     const preview = await settlement.preview({ loanId, businessDate: "2026-11-01" });
-    await expect(settlement.commit({ id: "settlement-no-admin", commandId: "settlement-no-admin", loanId,
-      businessDate: "2026-11-01", method: "bank_transfer", source: "web", preview }))
-      .rejects.toThrow("finance_admin_actor_required");
-    expect((await repo.get<FinanceLoanRecordV1>(loanId))?.data.lifecycleState).not.toBe("closed");
-    expect((await payments.list(loanId)).filter(entry => entry.kind === "settlement")).toHaveLength(0);
+    const result = await settlement.commit({ id: "settlement-no-admin", commandId: "settlement-no-admin", loanId,
+      businessDate: "2026-11-01", method: "bank_transfer", source: "web", preview });
+    expect(result.createdBy).toBeUndefined();
+    expect((await repo.get<FinanceLoanRecordV1>(loanId))?.data.lifecycleState).toBe("closed");
+    expect((await payments.list(loanId)).filter(entry => entry.kind === "settlement")).toHaveLength(1);
   });
   it("rejects a settlement confirmation when the payment ledger changed after preview", async () => {
     const repo = new MemoryRepository();
