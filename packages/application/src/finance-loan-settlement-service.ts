@@ -183,7 +183,7 @@ export class FinanceLoanSettlementService {
         businessDate: input.businessDate, amountPaise: settlementRow.closingPrincipalPaise as number,
         method: input.method, ...(input.reference?.trim() ? { reference: input.reference.trim() } : {}),
         scheduleVersion: version, paidThroughInstallment: settlementRow.installmentNumber,
-        createdAt, source: input.source, createdBy, status: "committed",
+        createdAt, source: input.source, ...(createdBy ? { createdBy } : {}), status: "committed",
       };
       if (entries.some(entry => entry.id === input.id)) throw new Error("finance_payment_id_conflict");
       const data: FinancePaymentLedgerV1 = { schemaVersion: 1, loanId: input.loanId, entries: [...entries, settlement] };
