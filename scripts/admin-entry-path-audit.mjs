@@ -30,7 +30,6 @@ export async function exerciseComplianceRenewalEntryPath(page, monthDateOffset, 
 
 
 
-
 export async function enrollAndLinkDriverPerson(page, driverName) {
   await page.getByLabel("Person name").fill(driverName);
   await page.getByLabel("Driver role").check();
