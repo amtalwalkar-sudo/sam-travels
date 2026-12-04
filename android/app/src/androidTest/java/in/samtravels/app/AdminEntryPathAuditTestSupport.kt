@@ -145,7 +145,6 @@ internal object AdminEntryPathAuditTestSupport {
         support: AdminFormsCapacitorAcceptanceTest,
         db: LocalDatabase,
         vehicleRecordId: String,
-        adminDisplayName: String,
     ): Pair<MainActivity, String> {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         var activity = startingActivity
