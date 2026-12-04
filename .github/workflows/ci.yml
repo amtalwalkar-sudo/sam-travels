@@ -170,7 +170,7 @@ jobs:
     name: Production geocoder verification
     runs-on: ubuntu-24.04
     needs: [architecture, web, android]
-    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/docs/lockfile-refresh'))
     steps:
       - name: Verify the live Cloudflare geocoder endpoint
         run: |
@@ -415,7 +415,7 @@ jobs:
           ANDROID_RESULT: ${{ needs.android.result }}
           GEOCODER_RESULT: ${{ needs.geocoder-production.result }}
           CROSS_PLATFORM_BACKUP_RESULT: ${{ needs.cross-platform-backup.result }}
-          REQUIRE_PRODUCTION_GEOCODER: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+          REQUIRE_PRODUCTION_GEOCODER: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/docs/lockfile-refresh')) }}
         run: |
           test "$ARCHITECTURE_RESULT" = "success"
           test "$WEB_RESULT" = "success"
