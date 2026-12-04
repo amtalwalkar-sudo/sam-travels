@@ -105,8 +105,8 @@ try {
       pucIds: [ "feature:compliance:" + uuids.pucA, "feature:compliance:" + uuids.pucB ] };
   }, { primaryVehicleId, secondaryVehicleId, uuids });
 
-  await page.getByRole("button", { name: "Admin", exact: true }).click();
-  await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Business", exact: true }).click();
+  await page.getByRole("heading", { name: "Business", exact: true }).waitFor();
   // Compliance is car-owned; no Admin person enrollment is part of this workspace.
 
   const complianceSection = page.locator(".admin-replacement-section").filter({ hasText: "Compliance" });
