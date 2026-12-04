@@ -14,7 +14,7 @@ export function historicalTripOperationalDateFromInstant(instant: string): strin
 }
 
 export type HistoricalTripBackfillActorProviderV1 = Readonly<{
-  currentActor(): Promise<Readonly<{ role: "driver" | "admin"; actorId: string }>>;
+  currentActor(): Promise<Readonly<{ role: "admin" | "business"; actorId: string }>>;
 }>;
 
 export type SubmitHistoricalTripBackfillV1 = Readonly<{
@@ -71,7 +71,8 @@ export class HistoricalTripBackfillServiceV1 {
       throw new Error("historical_trip_backfill_operational_date_mismatch");
     }
     const actor = await this.actorProvider.currentActor();
-    if (!actor || actor.role !== "admin" || !/^[A-Za-z0-9_-]{1,128}$/.test(actor.actorId)) {
+    if (!actor || (actor.role !== "admin" && actor.role !== "business") || !/^[A-Za-z0-9_-]{1,128}$/.test(actor.actorId) ||
+        (actor.role === "business" && actor.actorId !== "business")) {
       throw new Error("historical_trip_backfill_admin_required");
     }
     const id = HISTORICAL_TRIP_BACKFILL_PREFIX + input.backfillId;
@@ -87,14 +88,14 @@ export class HistoricalTripBackfillServiceV1 {
       value.actor.role === actor.role && value.actor.actorId === actor.actorId;
     const data: HistoricalTripBackfillV1 = Object.freeze({
       schemaVersion: 1, kind: "historical_trip_backfill", backfillId: input.backfillId,
-      status: "submitted", attribution: "admin_declared",
+      status: "submitted", attribution: actor.role === "business" ? "business_declared" : "admin_declared",
       driverId: input.driverId.trim(), vehicleId: input.vehicleId.trim(),
       operationalDate: input.operationalDate, startedAt: new Date(start).toISOString(),
       endedAt: new Date(end).toISOString(), farePaise: input.farePaise,
       ...(input.tollPaise !== undefined ? { tollPaise: input.tollPaise, tollPayer: input.tollPayer! } : {}),
       ...(input.parkingPaise !== undefined ? { parkingPaise: input.parkingPaise, parkingPayer: input.parkingPayer! } : {}),
       reason: input.reason.trim(), recordedAt,
-      actor: Object.freeze({ role: "admin", actorId: actor.actorId }),
+      actor: Object.freeze({ role: actor.role, actorId: actor.actorId }),
     });
     assertHistoricalTripBackfillV1(data);
     if (existing) {
@@ -105,7 +106,7 @@ export class HistoricalTripBackfillServiceV1 {
     const envelope: RecordEnvelope<HistoricalTripBackfillV1> = {
       id, schemaVersion: RECORD_ENVELOPE_SCHEMA_VERSION, createdAt: recordedAt, updatedAt: recordedAt,
       businessDate: input.operationalDate, source: this.source, revision: 1,
-      createdBy: { personId: actor.actorId, role: "admin" }, data,
+      ...(actor.role === "business" ? {} : { createdBy: { personId: actor.actorId, role: "admin" as const } }), data,
     };
     if (!await this.records.compareAndSet(id, null, envelope)) {
       const replay = await this.records.get<HistoricalTripBackfillV1>(id);
