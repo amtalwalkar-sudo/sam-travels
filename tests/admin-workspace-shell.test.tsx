@@ -12,12 +12,14 @@ const sections = [
   { id: "maintenance", label: "Maintenance", content: createElement("p", null, "Maintenance records") },
 ];
 
-describe("replaceable Admin workspace shell", () => {
+describe("replaceable Business workspace shell", () => {
   it("renders the six section contributions without depending on their implementation", () => {
     const markup = renderToStaticMarkup(createElement(AdminWorkspaceShell, { sections }));
     for (const section of sections) expect(markup).toContain(`>${section.label}</span>`);
-    expect(markup).toContain('aria-label="Admin sections"');
+    expect(markup).toContain('aria-label="Business sections"');
     expect(markup).toContain("Manage business records and operations in one place.");
+    expect(markup).toContain("<h2>Business</h2>");
+    expect(markup).not.toContain("Admin identity");
   });
 
   it("preserves the single-expanded-section interaction contract", () => {
@@ -39,11 +41,10 @@ describe("replaceable Admin workspace shell", () => {
     expect(markup).not.toContain("Finance records");
   });
 
-  it("keeps cross-cutting identity presentation outside business section contributions", () => {
-    const markup = renderToStaticMarkup(createElement(AdminWorkspaceShell, {
-      sections, identityPanel: createElement("aside", { "data-identity-panel": "true" }, "Identity"),
-    }));
-    expect(markup).toContain('data-identity-panel="true"');
-    expect(markup.indexOf("data-identity-panel")).toBeLessThan(markup.indexOf('aria-label="Admin sections"'));
+  it("does not render a person identity or Admin setup panel", () => {
+    const markup = renderToStaticMarkup(createElement(AdminWorkspaceShell, { sections }));
+    expect(markup).not.toContain("identity-panel");
+    expect(markup).not.toContain("Admin identity");
+    expect(markup).toContain('aria-label="Business sections"');
   });
 });
