@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { AdminWorkspaceShell } from "../apps/web/src/ui/AdminWorkspaceShell";
 
@@ -39,6 +40,17 @@ describe("replaceable Business workspace shell", () => {
     }));
     expect((markup.match(/aria-expanded="true"/g) ?? [])).toHaveLength(0);
     expect(markup).not.toContain("Finance records");
+  });
+
+  it("presents Driver and Vehicle as domain-owned profiles without manual assignment UI", async () => {
+    const driver = await readFile("apps/web/src/ui/AdminDriverSection.tsx", "utf8");
+    const vehicle = await readFile("apps/web/src/ui/AdminVehicleSection.tsx", "utf8");
+    expect(driver).toContain("Driver profile, licence and contact details belong to the Driver");
+    expect(driver).toContain("used automatically for Work");
+    expect(driver).not.toContain("Assignment history");
+    expect(driver).not.toContain("Retry automatic Work setup");
+    expect(vehicle).toContain("vehicle-specific records belong to this Vehicle");
+    expect(vehicle).toContain("no vehicle selection is needed");
   });
 
   it("does not render a person identity or Admin setup panel", () => {
