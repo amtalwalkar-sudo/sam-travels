@@ -42,14 +42,18 @@ export function validateMaintenanceCorrectionSnapshot(records: readonly RecordEn
     if (data?.featureId !== "maintenance") continue;
     assertHistoricalCorrectionV1(record.data);
     const correction = record.data as {
-      correctionId: string; actor: { actorId: string; role: "admin" | "driver" };
+      correctionId: string; actor: { actorId: string; role: "admin" | "driver" | "business" };
     };
     const createdBy = record.createdBy;
+    const actorMatchesEnvelope = correction.actor.role === "business"
+      ? correction.actor.actorId === "business" && !createdBy
+      : !!createdBy && createdBy.role === correction.actor.role &&
+        (("personId" in createdBy && createdBy.personId === correction.actor.actorId) ||
+         ("driverId" in createdBy && createdBy.driverId === correction.actor.actorId));
     if (record.revision !== 1 || typeof data.targetRecordId !== "string" ||
         !isMaintenanceTarget(data.targetRecordId) ||
         record.id !== "historical-correction:" + correction.correctionId ||
-        !createdBy || createdBy.personId !== correction.actor.actorId ||
-        createdBy.role !== correction.actor.role) {
+        !actorMatchesEnvelope) {
       throw new Error("maintenance_correction_backup_identity_invalid");
     }
     const rows = correctionsByTarget.get(data.targetRecordId) ?? [];
