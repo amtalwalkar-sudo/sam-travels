@@ -75,7 +75,7 @@ export function DriverSection() {
     setBusy(true); setMessage("");
     try {
       await new Promise<void>((resolve, reject) => {
-        window.dispatchEvent(new CustomEvent("work-operating-configuration-ready", {
+        window.dispatchEvent(new CustomEvent("work-operating-configuration-updated", {
           detail: { complete: (error?: unknown) => error ? reject(error) : resolve() },
         }));
       });
@@ -114,7 +114,7 @@ export function DriverSection() {
       }
       await services.formRuntime.save(DRIVER_FORM_V1, current);
       await new Promise<void>((resolve, reject) => {
-        window.dispatchEvent(new CustomEvent("work-operating-configuration-ready", {
+        window.dispatchEvent(new CustomEvent("work-operating-configuration-updated", {
           detail: { complete: (error?: unknown) => error ? reject(error) : resolve() },
         }));
       });
