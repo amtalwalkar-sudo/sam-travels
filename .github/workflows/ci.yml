@@ -170,16 +170,16 @@ jobs:
     name: Production geocoder verification
     runs-on: ubuntu-24.04
     needs: [architecture, web, android]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     steps:
-      - name: Wait for the Cloudflare main-branch deployment and verify the live geocoder
+      - name: Verify the live Cloudflare geocoder endpoint
         run: |
           node --input-type=module <<'NODE'
           const endpoint = "https://sam-travels.amtalwalkar.workers.dev/reverse-geocode";
           let lastError = "no response";
-          // Cloudflare Workers Builds deploys the main commit independently of GitHub Actions.
-          // Retry for up to three minutes so this check validates the newly deployed version,
-          // rather than racing the deployment or silently testing the previous production version.
+          // On main pushes, Cloudflare Workers Builds deploys independently of GitHub Actions.
+          // On pull requests, verify the currently deployed service and its production credentials.
+          // Retry for up to three minutes so main does not race the new deployment.
           for (let attempt = 0; attempt < 18; attempt += 1) {
             try {
               const response = await fetch(endpoint, {
@@ -408,14 +408,14 @@ jobs:
     needs: [architecture, web, geocoder-production, android, cross-platform-backup]
     runs-on: ubuntu-24.04
     steps:
-      - name: Require PR checks and, on main, the post-deployment production geocoder check
+      - name: Require CI checks and production geocoder verification
         env:
           ARCHITECTURE_RESULT: ${{ needs.architecture.result }}
           WEB_RESULT: ${{ needs.web.result }}
           ANDROID_RESULT: ${{ needs.android.result }}
           GEOCODER_RESULT: ${{ needs.geocoder-production.result }}
           CROSS_PLATFORM_BACKUP_RESULT: ${{ needs.cross-platform-backup.result }}
-          REQUIRE_PRODUCTION_GEOCODER: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          REQUIRE_PRODUCTION_GEOCODER: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
         run: |
           test "$ARCHITECTURE_RESULT" = "success"
           test "$WEB_RESULT" = "success"
