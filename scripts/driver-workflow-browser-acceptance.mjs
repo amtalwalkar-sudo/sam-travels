@@ -5,11 +5,7 @@ import { assertVisibleControlsAccessible, exerciseVisibleDisclosureControls } fr
 import { exerciseWorkTripEntryPaths } from "./admin-entry-path-audit.mjs";
 import { exerciseDeferredBoundaryAfterFare } from "./driver-workflow-boundary-acceptance.mjs";
 import { installWorkflowBrowserHooks } from "./driver-workflow-browser-hooks.mjs";
-import {
-  exerciseAdminIdentityEnrollmentAndActivationFailure,
-  exerciseWorkDriverConfigurationFailure,
-  exerciseDriverIdentityLinkAndActivationFailure,
-} from "./admin-identity-failure-acceptance.mjs";
+import { saveSingleAdminIdentity, createSingleOperatorProfile } from "./single-operator-browser-setup.mjs";
 
 const baseUrl = "http://127.0.0.1:4175";
 const server = spawn("npm", ["run", "dev", "--", "--host", "127.0.0.1", "--port", "4175"], {
@@ -85,48 +81,28 @@ try {
   await exerciseSelectedNavigation(page);
   await page.getByRole("button", { name: "Admin", exact: true }).click();
   await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
-  await exerciseAdminIdentityEnrollmentAndActivationFailure(page, "Workflow Browser Admin");
+  await saveSingleAdminIdentity(page, "Workflow Browser Admin");
 
   await page.getByRole("button", { name: "Business setup", exact: true }).click();
   await page.getByLabel("Business start date").fill("2024-01-01");
   await page.getByRole("button", { name: /Set business start date|Save changes/, exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Business start date saved." }).waitFor({ state: "visible" });
 
-  await page.getByRole("button", { name: "Vehicle", exact: true }).click();
-  const vehicleRows = await readBrowserRecords(page);
-  const vehicles = vehicleRows.filter(row =>
-    row.id.startsWith("feature:vehicle:") && row.data?.lifecycleState === "active"
-  );
-  assert.equal(vehicles.length, 1, "Work acceptance must use the single imported active vehicle");
-  const vehicle = vehicles[0];
-  const vehicleId = vehicle.id;
-  const registration = vehicle.data.registrationNumber;
-  assert.equal(typeof registration, "string");
-  assert.ok(registration.length > 0);
-  await page.getByText(registration, { exact: true }).waitFor({ state: "visible" });
-
-  await page.getByRole("button", { name: "Driver", exact: true }).click();
-  const driverRows = await readBrowserRecords(page);
-  const drivers = driverRows.filter(row =>
-    row.id.startsWith("feature:driver-records:driver:") && row.data?.lifecycleState === "active"
-  );
-  assert.equal(drivers.length, 1, "Work acceptance must use the single imported active driver");
-  const driver = drivers[0];
-  const driverName = driver.data.name;
-  const driverCard = page.locator(".admin-capability-record").filter({ hasText: driverName });
-  await driverCard.waitFor({ state: "visible" });
-  await exerciseWorkDriverConfigurationFailure(page, driverCard, driver.data.driverId, driverName, registration);
+  const { vehicleId, registration, driverId, driverName } = await createSingleOperatorProfile(page, {
+    registration: "MH99WK0001", driverName: "Workflow Browser Driver",
+    licenceNumber: "WORKFLOW-ACCEPTANCE-1",
+  });
   const configuredPair = await readBrowserRecords(page);
   const selectedWorkDriver = configuredPair.find(row => row.id === "work:selected-driver");
-  assert.equal(selectedWorkDriver?.data?.driverId, driver.data.driverId,
-    "Admin must persist the canonical Work Driver selection");
+  assert.equal(selectedWorkDriver?.data?.driverId, driverId,
+    "the single Work Driver selection must be created automatically");
   const assignmentHistory = configuredPair.find(row =>
-    row.id.startsWith("feature:driver-records:assignment:") && row.id.endsWith(driver.data.driverId)
+    row.id.startsWith("feature:driver-records:assignment:") && row.id.endsWith(driverId)
   );
-  assert.ok(assignmentHistory, "Admin must persist the Driver assignment history");
+  assert.ok(assignmentHistory, "the automatic Driver assignment history must be persisted");
   const currentAssignments = assignmentHistory.data?.assignments?.filter(item => !item.unassignedAt) ?? [];
   assert.equal(currentAssignments.length, 1, "the configured Driver must have one current assignment");
-  assert.equal(currentAssignments[0].vehicleId, vehicleId, "the configured Driver must be paired with the sole active Vehicle");
+  assert.equal(currentAssignments[0].vehicleId, vehicleId, "the Driver must be paired with the sole active Vehicle");
 
   const configuredDriver = configuredPair.find(row =>
     row.id.startsWith("feature:driver-records:driver:") && row.data?.name === driverName
@@ -160,7 +136,6 @@ try {
     assert.equal(backfillRecord.data[key], undefined, "Admin backfill must not fabricate Work/GPS/odometer evidence: " + key);
   }
 
-  await exerciseDriverIdentityLinkAndActivationFailure(page, driverName, driver.data.driverId);
 
 
   await page.getByRole("button", { name: "Drive", exact: true }).click();
