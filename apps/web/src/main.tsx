@@ -34,7 +34,6 @@ import { createBusinessExpenseFormSubmissionHandler, getFuelLocationCaptureStatu
 import { createBusinessExpenseEnrichmentQueue, startAutomaticBusinessExpenseLocationEnrichment } from "./business-expense-enrichment-runtime";
 import { isNativeTimelineEnrichmentPlatform } from "./timeline-enrichment-native";
 import { createBusinessExpenseHistoricalCorrections } from "./business-expense-corrections";
-import { initializePersonIdentityRuntime, getPersonIdentityService } from "./person-identity-runtime";
 import { createAdminPresentationAdapters } from "./admin-presentation-adapters";
 import { WorkDriverSelectionService } from "../../../packages/application/src/work-driver-selection-service";
 import { createAdminFormRuntimeV1 } from "./admin-form-runtime";
@@ -52,7 +51,6 @@ async function bootstrap(): Promise<void> {
   const performanceAdminSettings = new PerformanceAdminSettingsServiceV1(repository);
   const businessExpenseEnrichmentQueue = createBusinessExpenseEnrichmentQueue(repository);
   await businessExpenseEnrichmentQueue.recoverInterruptedFuelLocationCaptures(isNativeTimelineEnrichmentPlatform());
-  const identityService = await initializePersonIdentityRuntime(repository, getPlatformRecordSource());
   const businessCorrectionActor = { currentActor: async () => ({ role: "business" as const, actorId: "business" }) };
   // Business-wide records are deliberately unassigned; operational records carry their car/driver IDs in domain data.
   FeatureRecordService.setAuthorResolver(undefined);
@@ -60,7 +58,7 @@ async function bootstrap(): Promise<void> {
   const driverRecords = initializeApplicationDriverRecordsService(repository, assertDriverRecordV1);
   const vehicles = initializeApplicationVehicleService(repository, assertVehicleRecordV1);
   const workDriverSelection = new WorkDriverSelectionService(repository);
-  const adminAdapters = createAdminPresentationAdapters({ identity: identityService, correctionActorProvider: businessCorrectionActor, records: repository, source: getPlatformRecordSource(), driverRecords, operatingConfiguration });
+  const adminAdapters = createAdminPresentationAdapters({ correctionActorProvider: businessCorrectionActor, records: repository, source: getPlatformRecordSource(), driverRecords, operatingConfiguration });
   const historicalCorrections = createBusinessExpenseHistoricalCorrections(
     repository, getApplicationRecordSource(), businessCorrectionActor,
   );
@@ -126,7 +124,7 @@ async function bootstrap(): Promise<void> {
   initializeApplicationComplianceService(repository, assertComplianceRecordV1, vehicles, undefined, operatingConfiguration);
   const complianceReviewEvents = new ComplianceOverlapReviewService(repository, businessCorrectionActor, getApplicationRecordSource());
   initializeApplicationComplianceAnalysisService(
-    getApplicationComplianceService(), complianceReviewEvents, getPersonIdentityService(), {
+    getApplicationComplianceService(), complianceReviewEvents, undefined, {
       analyzeCoverage: analyzeComplianceCoverage,
       resolveOverlap: resolveComplianceOverlapReview,
       calculateDailyCost: calculateDailyComplianceCost,
@@ -201,7 +199,7 @@ async function bootstrap(): Promise<void> {
   createRoot(document.getElementById("root")!).render(
     <React.StrictMode>
       <ApplicationErrorBoundary>
-        <AdminServicesProvider services={adminServices} identityAdapter={adminAdapters.identity} maintenanceCorrections={adminAdapters.maintenance} complianceCorrections={adminAdapters.compliance} historicalTripBackfills={historicalTripBackfills}>
+        <AdminServicesProvider services={adminServices} maintenanceCorrections={adminAdapters.maintenance} complianceCorrections={adminAdapters.compliance} historicalTripBackfills={historicalTripBackfills}>
           <App runtimeRegistry={runtimeRegistry} platformRepository={repository} fullCostBreakeven={fullCostBreakeven} performanceCalculation={performanceCalculation} timelineEnrichment={businessExpenseEnrichmentQueue} />
         </AdminServicesProvider>
       </ApplicationErrorBoundary>
