@@ -25,8 +25,6 @@ export async function exerciseComplianceRenewalEntryPath(page, monthDateOffset, 
   await page.getByRole("status").filter({ hasText: "Compliance record saved." }).last().waitFor({ state: "visible" });
   await page.getByText("Renewal linked to previous record", { exact: true }).waitFor({ state: "visible" });
 }
-
-
 export async function enrollAndLinkDriverPerson(page, driverName) {
   await page.getByLabel("Person name").fill(driverName);
   await page.getByLabel("Driver role").check();
