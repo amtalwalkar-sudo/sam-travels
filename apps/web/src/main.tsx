@@ -53,15 +53,16 @@ async function bootstrap(): Promise<void> {
   const businessExpenseEnrichmentQueue = createBusinessExpenseEnrichmentQueue(repository);
   await businessExpenseEnrichmentQueue.recoverInterruptedFuelLocationCaptures(isNativeTimelineEnrichmentPlatform());
   const identityService = await initializePersonIdentityRuntime(repository, getPlatformRecordSource());
+  const businessCorrectionActor = { currentActor: async () => ({ role: "business" as const, actorId: "business" }) };
   // Business-wide records are deliberately unassigned; operational records carry their car/driver IDs in domain data.
   FeatureRecordService.setAuthorResolver(undefined);
   initializeApplicationBusinessSettingsService(repository, assertBusinessSettingsRecordV1);
   const driverRecords = initializeApplicationDriverRecordsService(repository, assertDriverRecordV1);
   const vehicles = initializeApplicationVehicleService(repository, assertVehicleRecordV1);
   const workDriverSelection = new WorkDriverSelectionService(repository);
-  const adminAdapters = createAdminPresentationAdapters({ identity: identityService, records: repository, source: getPlatformRecordSource(), driverRecords, operatingConfiguration });
+  const adminAdapters = createAdminPresentationAdapters({ identity: identityService, correctionActorProvider: businessCorrectionActor, records: repository, source: getPlatformRecordSource(), driverRecords, operatingConfiguration });
   const historicalCorrections = createBusinessExpenseHistoricalCorrections(
-    repository, getApplicationRecordSource(), getPersonIdentityService(),
+    repository, getApplicationRecordSource(), businessCorrectionActor,
   );
   initializeApplicationBusinessExpensesService(repository, {
     validateRecord: assertBusinessExpenseRecordV1,
@@ -155,17 +156,12 @@ async function bootstrap(): Promise<void> {
     getApplicationFinanceLoanPaymentService(), undefined, repository, getApplicationRecordSource(),
   );
   const tripFinancialCorrections = new TripFinancialCorrectionServiceV1(
-    repository, getPersonIdentityService(), getApplicationRecordSource(),
+    repository, businessCorrectionActor, getApplicationRecordSource(),
   );
   const tripFinancials = new TripFinancialService(
     repository, getApplicationRecordSource(), undefined, undefined, tripFinancialCorrections,
   );
-  const historicalTripBackfills = new HistoricalTripBackfillServiceV1(repository, {
-    currentActor: async () => {
-      const actor = await getPersonIdentityService().currentActor();
-      return { role: actor.role, actorId: actor.actorId };
-    },
-  }, getApplicationRecordSource());
+  const historicalTripBackfills = new HistoricalTripBackfillServiceV1(repository, businessCorrectionActor, getApplicationRecordSource());
   const historicalTripBackfillCorrections = new HistoricalTripBackfillCorrectionServiceV1(
     repository, getPersonIdentityService(), getApplicationRecordSource(),
   );
