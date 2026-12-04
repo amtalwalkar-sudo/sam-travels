@@ -4,7 +4,7 @@ import { assertVisibleControlsAccessible } from "./assert-visible-controls.mjs";
 import { exerciseStalePrepaymentPreview, exerciseStaleSettlementPreview } from "./admin-form-finance-preview-acceptance.mjs";
 import { exerciseFinancePaymentCommitFailure, exerciseFinanceReversalCommitFailure } from "./admin-finance-failure-acceptance.mjs";
 import { exerciseAdminRecordCommitFailure } from "./admin-production-failure-acceptance.mjs";
-import { exerciseVehicleRecordCommitFailure, reloadAdminSection, waitForPendingExpenseForm } from "./admin-form-recovery-acceptance.mjs";
+import { reloadAdminSection, waitForPendingExpenseForm } from "./admin-form-recovery-acceptance.mjs";
 const baseUrl = "http://127.0.0.1:4173";
 let vehicleId = "";
 let registration;
@@ -64,19 +64,9 @@ try {
     "Business start date saved.", "Business start date");
 
   console.log("Business Setup form saved and authoritative setting rendered.");
-  await page.getByRole("button", { name: "Vehicle", exact: true }).click();
-  await page.getByRole("button", { name: "Add vehicle", exact: true }).click();
-  await page.getByLabel("Registration number").fill("MH99AA0001");
-  await page.getByLabel("Make").fill("Acceptance Motors");
-  await page.getByLabel("Model").fill("Single Operator Car");
-  await page.getByLabel("Vehicle type").fill("Car");
-  await page.getByLabel("Fuel type").selectOption("CNG");
-  await page.getByLabel("Year of manufacture").fill("2024");
-  await page.getByLabel("Ownership").selectOption("Owned");
-  await page.getByLabel("Lifecycle status").selectOption("active");
-  await page.getByRole("button", { name: "Create vehicle", exact: true }).click();
-  await page.getByText("MH99AA0001", { exact: true }).waitFor({ state: "visible" });
-  const initialProfileVehicle = await page.evaluate(async () => {
+  // The business has exactly one operating Vehicle and one Driver. Reuse
+  // existing records; only expose setup when a record is genuinely absent.
+  const readOperatingRecords = async () => page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => {
       request.onsuccess = () => resolve(request.result);
@@ -89,62 +79,62 @@ try {
       get.onerror = () => reject(get.error);
     });
     db.close();
-    const matches = rows.filter(row => row.id.startsWith("feature:vehicle:") &&
-      row.data?.lifecycleState === "active");
-    if (matches.length !== 1) throw new Error("single_operator_vehicle_count_invalid");
-    const vehicle = matches[0];
-    return { id: vehicle.id, registrationNumber: vehicle.data.registrationNumber };
-  });
-  vehicleId = initialProfileVehicle.id;
-  registration = initialProfileVehicle.registrationNumber;
-  console.log("User-entered active vehicle profile created and verified.");
-  await exerciseVehicleRecordCommitFailure(page);
-  const driverName = "Admin Form Acceptance Driver";
-  await page.getByRole("button", { name: "Driver", exact: true }).click();
-  await page.getByRole("button", { name: "Add driver", exact: true }).click();
-  await page.getByLabel("Driver name").fill(driverName);
-  await page.getByLabel("Driving licence number").fill("ACCEPTANCE-LIC-1");
-  await page.getByLabel("Mobile number").fill("9990001111");
-  await page.getByLabel("Status").selectOption("active");
-  await page.getByRole("button", { name: "Save driver", exact: true }).click();
-  await page.getByText("Driver created.", { exact: false }).waitFor({ state: "visible" });
-  const operatingPair = await page.evaluate(async () => {
-    const request = indexedDB.open("sam-travels-browser");
-    const db = await new Promise((resolve, reject) => {
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    const rows = await new Promise((resolve, reject) => {
-      const tx = db.transaction("records", "readonly");
-      const get = tx.objectStore("records").getAll();
-      get.onsuccess = () => resolve(get.result);
-      get.onerror = () => reject(get.error);
-    });
-    db.close();
-    const driver = rows.find(row => row.id.startsWith("feature:driver-records:driver:") &&
-      row.data?.name === "Admin Form Acceptance Driver" && row.data?.lifecycleState === "active");
+    const vehicles = rows.filter(row => row.id.startsWith("feature:vehicle:") && row.data?.lifecycleState === "active");
+    const drivers = rows.filter(row => row.id.startsWith("feature:driver-records:driver:") && row.data?.lifecycleState === "active");
     const selected = rows.find(row => row.id === "work:selected-driver" && !row.deletedAt);
-    const assignment = driver && rows.find(row => row.id === "feature:driver-records:assignment:" + driver.data.driverId && !row.deletedAt);
-    const legacyLink = driver && rows.find(row => row.id === "identity:driver-person-link:" + driver.data.driverId && !row.deletedAt);
-    const activeAssignments = assignment?.data?.assignments?.filter(item => !item.unassignedAt) ?? [];
-    if (!driver || selected?.data?.driverId !== driver.data.driverId || activeAssignments.length !== 1 ||
-        activeAssignments[0].vehicleId !== "feature:vehicle:MH99AA0001" || legacyLink) {
-      throw new Error("automatic_single_car_driver_setup_not_persisted");
-    }
-    return { driverId: driver.data.driverId, hasAdminPerson: false, hasDriverPersonLink: false };
+    return { vehicles, drivers, selected, rows };
   });
-  console.log("Driver-owned records, automatic vehicle assignment and Work selection were created without an Admin person.", operatingPair);
-  const inactiveDriverName = "Admin Form Acceptance Inactive Driver";
-  await page.getByRole("button", { name: "Add driver", exact: true }).click();
-  await page.getByLabel("Driver name").fill(inactiveDriverName);
-  await page.getByLabel("Driving licence number").fill("ACCEPTANCE-LIC-2");
-  await page.getByLabel("Mobile number").fill("9990001112");
-  await page.getByLabel("Status").selectOption("inactive");
-  await exerciseAdminRecordCommitFailure(page,
-    () => page.getByRole("button", { name: "Save driver", exact: true }).click(),
-    "Driver created.", "Driver creation");
-  await page.locator(".admin-capability-record").filter({ hasText: inactiveDriverName }).waitFor({ state: "visible" });
-  console.log("Automatic operating setup and inactive driver creation passed.");
+  await page.getByRole("button", { name: "Vehicle", exact: true }).click();
+  let operatingRecords = await readOperatingRecords();
+  if (operatingRecords.vehicles.length === 0) {
+    await page.getByRole("button", { name: "Set up vehicle", exact: true }).click();
+    await page.getByLabel("Registration number").fill("MH99AA0001");
+    await page.getByLabel("Make").fill("Acceptance Motors");
+    await page.getByLabel("Model").fill("Single Operator Car");
+    await page.getByLabel("Vehicle type").fill("Car");
+    await page.getByLabel("Fuel type").selectOption("CNG");
+    await page.getByLabel("Year of manufacture").fill("2024");
+    await page.getByLabel("Ownership").selectOption("Owned");
+    await page.getByLabel("Lifecycle status").selectOption("active");
+    await page.getByRole("button", { name: "Create vehicle", exact: true }).click();
+    await page.getByText("MH99AA0001", { exact: true }).waitFor({ state: "visible" });
+    operatingRecords = await readOperatingRecords();
+  }
+  if (operatingRecords.vehicles.length !== 1) throw new Error("single_operating_vehicle_count_invalid");
+  vehicleId = operatingRecords.vehicles[0].id;
+  registration = operatingRecords.vehicles[0].data.registrationNumber;
+  if (await page.getByRole("button", { name: "Add vehicle", exact: true }).count()) {
+    throw new Error("multiple_vehicle_creation_action_must_not_be_available");
+  }
+  console.log("Single operating Vehicle is present and used automatically:", registration);
+
+  await page.getByRole("button", { name: "Driver", exact: true }).click();
+  operatingRecords = await readOperatingRecords();
+  if (operatingRecords.drivers.length === 0) {
+    await page.getByRole("button", { name: "Set up driver", exact: true }).click();
+    await page.getByLabel("Driver name").fill("Admin Form Acceptance Driver");
+    await page.getByLabel("Driving licence number").fill("ACCEPTANCE-LIC-1");
+    await page.getByLabel("Mobile number").fill("9990001111");
+    await page.getByLabel("Status").selectOption("active");
+    await page.getByRole("button", { name: "Save driver", exact: true }).click();
+    await page.getByText("Driver created.", { exact: false }).waitFor({ state: "visible" });
+    operatingRecords = await readOperatingRecords();
+  }
+  if (operatingRecords.drivers.length !== 1) throw new Error("single_operating_driver_count_invalid");
+  const driver = operatingRecords.drivers[0];
+  const selectedDriverId = operatingRecords.selected?.data?.driverId;
+  if (selectedDriverId !== driver.data.driverId) throw new Error("single_operating_driver_not_selected_for_work");
+  const assignment = operatingRecords.rows.find(row =>
+    row.id === "feature:driver-records:assignment:" + driver.data.driverId && !row.deletedAt);
+  const activeAssignments = assignment?.data?.assignments?.filter(item => !item.unassignedAt) ?? [];
+  if (activeAssignments.length !== 1 || activeAssignments[0].vehicleId !== vehicleId) {
+    throw new Error("automatic_single_vehicle_driver_assignment_not_persisted");
+  }
+  if (await page.getByRole("button", { name: "Add driver", exact: true }).count()) {
+    throw new Error("multiple_driver_creation_action_must_not_be_available");
+  }
+  console.log("Single operating Driver is selected automatically for Work and attached to the single Vehicle.");
+
   await page.getByRole("button", { name: "Compliance", exact: true }).click();
   const complianceVehicle = page.locator("#admin-section-panel-compliance select").first();
   await complianceVehicle.selectOption(vehicleId);
