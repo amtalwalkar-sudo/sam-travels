@@ -118,7 +118,11 @@ export function VehicleSection() {
         }
       }
       await services.formRuntime.save(VEHICLE_FORM_V1, current);
-      window.dispatchEvent(new Event("work-operating-configuration-updated"));
+      await new Promise<void>((resolve, reject) => {
+        window.dispatchEvent(new CustomEvent("work-operating-configuration-updated", {
+          detail: { complete: (error?: unknown) => error ? reject(error) : resolve() },
+        }));
+      });
       closeForm();
       setMessage(editing ? "Vehicle details updated." : "Vehicle record created.");
       await refresh();
