@@ -68,11 +68,11 @@ class DriverCancellationFeeStoreTest {
         val state=JSONObject().put("schemaVersion",1).put("revision",1).put("state","shift_active")
             .put("shiftStartedAt",now).put("shiftStartOdometerKm",100).put("lastConfirmedOdometerKm",100).put("shiftId","shift-1").put("shiftContext",context)
         db.records().put(StoredRecord("driver-state",JSONObject().put("value",state).toString(),1,now))
+        DriverWorkflowIdentityTestFixtures.seed(db, "driver-1")
         val selected=JSONObject().put("id","work:selected-driver").put("schemaVersion",1)
             .put("createdAt",now).put("updatedAt",now).put("source","android").put("revision",1)
             .put("data",JSONObject().put("schemaVersion",1).put("driverId","driver-1").put("lockedShiftId","shift-1"))
         db.records().put(StoredRecord("work:selected-driver",selected.toString(),1,now))
-        DriverWorkflowIdentityTestFixtures.seed(db, "driver-1")
 
         val create=v2Command("trip-1","trip_create","shift_active",1,java.time.Instant.now().toString())
         DriverWorkflowStore.queue(db,create)
