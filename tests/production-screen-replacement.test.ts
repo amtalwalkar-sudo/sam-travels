@@ -46,7 +46,6 @@ const emptyService = new Proxy({}, {
   get: () => new Proxy({}, { get: () => async () => [] }),
 });
 const adminServices = emptyService as AdminPresentationServices;
-const adminIdentity = {} as Parameters<typeof AdminServicesProvider>[0]["identityAdapter"];
 const maintenanceCorrections = {} as Parameters<typeof AdminServicesProvider>[0]["maintenanceCorrections"];
 const complianceCorrections = {} as Parameters<typeof AdminServicesProvider>[0]["complianceCorrections"];
 
@@ -58,7 +57,7 @@ function renderProductionScreen(activeScreen: "Drive" | "Timeline" | "Performanc
     fullCostBreakeven: { calculate: async () => { throw new Error("not called during render"); } },
   });
   const provided = createElement(AdminServicesProvider, {
-    services: adminServices, identityAdapter: adminIdentity,
+    services: adminServices,
     maintenanceCorrections, complianceCorrections, children: composition,
   });
   return renderToStaticMarkup(createElement(ReplacementShell, null, provided));
