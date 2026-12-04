@@ -24,7 +24,7 @@ export function AdminWorkspaceShell({
       <div>
         <p className="admin-replacement-eyebrow">BUSINESS MANAGEMENT</p>
         <h2>Business</h2>
-        <p className="admin-replacement-description">Manage business records and operations in one place.</p>
+        <p className="admin-replacement-description">Business-wide records and corrections belong to the business, not a person. Vehicle records belong to the Vehicle; driving records belong to the Driver.</p>
       </div>
       <span className="admin-replacement-local">LOCAL RECORDS</span>
     </header>
