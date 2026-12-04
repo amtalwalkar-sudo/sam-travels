@@ -36,7 +36,7 @@ async function assertSelectedNavigation(page, label) {
 
 async function exerciseSelectedNavigation(page) {
   const navigation = page.getByRole("navigation", { name: "Primary navigation" });
-  for (const label of ["Drive", "Timeline", "Performance", "Admin"]) {
+  for (const label of ["Drive", "Timeline", "Performance", "Business"]) {
     await navigation.getByRole("button", { name: label, exact: true }).click();
     await assertSelectedNavigation(page, label);
   }
@@ -128,7 +128,7 @@ try {
   await backfillPanel.getByRole("status").filter({ hasText: "Historical trip recorded as an Admin-declared entry" }).waitFor({ state: "visible" });
   const afterBackfill = await readBrowserRecords(page);
   const backfillRecord = afterBackfill.find(row => row.id === "historical-trip-backfill:" + backfillReference);
-  assert.ok(backfillRecord, "Missing trip must be persisted through the Admin PWA entry path");
+  assert.ok(backfillRecord, "Missing trip must be persisted through the Business PWA entry path");
   assert.equal(backfillRecord.data.farePaise, 25000);
   assert.equal(backfillRecord.data.tollPaise, 1000);
   assert.equal(backfillRecord.data.tollPayer, "driver");
