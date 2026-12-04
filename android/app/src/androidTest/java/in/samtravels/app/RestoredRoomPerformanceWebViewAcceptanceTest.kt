@@ -38,7 +38,6 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
         val vehicleId = "feature:vehicle:MH01AB1234"; val businessStartDate = fixture.getJSONObject("input").getString("businessStartDate")
         val periodFrom = fixture.getJSONObject("input").getString("periodFrom")
         val targetDate = fixture.getJSONObject("input").getString("periodTo")
-        val adminMarker = "Performance Restore " + UUID.randomUUID().toString().take(8)
         val databaseName = "sam-travels.db"
 
         // Register the same production participants MainActivity uses before
@@ -195,10 +194,8 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
                 }.map { it.id }.sorted()
                 assertEquals("Web bootstrap must preserve the restored single active vehicle", listOf(vehicleId), activeAfterBootstrap)
             } finally { afterBootstrap.close() }
-            // Compliance's production overview is Admin-authorized. Establish
-            // the first Admin and activate its role through the same PIN-free
-            // identity UI used by the real application, not a test bypass.
-            stage = "open Admin identity"
+            // Restored business data is available without enrolling or activating an Admin person.
+            stage = "open business workspace without Admin identity"
             evaluate(webView, """
                 document.querySelectorAll(".bottom-navigation-item").forEach(item => {
                   if (item.textContent.trim() === "Admin") item.click();
@@ -206,64 +203,15 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
                 true
             """.trimIndent())
             waitFor(webView) {
-                it.getString("body").contains("Admin") &&
+                it.getString("body").contains("Business") &&
                     evaluate(webView, "Boolean(document.querySelector('.admin-replacement-shell'))") == "true"
             }
-            stage = "enroll first Admin"
-            val enrolled = evaluate(webView, """
-                (() => {
-                  const set = (labelText, value) => {
-                    const label = [...document.querySelectorAll("label")].find(node => node.textContent.includes(labelText));
-                    const input = label?.querySelector("input");
-                    if (!input) return false;
-                    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, value);
-                    input.dispatchEvent(new Event("input", { bubbles: true }));
-                    return true;
-                  };
-                  const role = [...document.querySelectorAll("label")].find(node => node.textContent.includes("Admin role"));
-                  const checkbox = role?.querySelector('input[type="checkbox"]');
-                  if (!checkbox) return false;
-                  if (!checkbox.checked) checkbox.click();
-                  return set("Person name", "$adminMarker Admin");
-                })()
+            val hasPersonSetup = evaluate(webView, """
+                [...document.querySelectorAll("label")].some(node =>
+                  node.textContent.includes("Person name") || node.textContent.includes("Select person") ||
+                  node.textContent.includes("Active role"))
             """.trimIndent())
-            assertEquals("Admin enrollment fields are available", "true", enrolled)
-            evaluate(webView, "document.querySelector('form button')?.click(); true")
-            waitFor(webView) { it.getString("body").contains("Person enrolled") }
-            stage = "wait for enrolled Admin identity to become selectable"
-            waitFor(webView, 30) { evaluate(webView, """[...document.querySelectorAll("select")].some(s=>[...s.options].some(o=>o.textContent.trim()==="$adminMarker Admin"))""") == "true" }
-            stage = "select Admin role"
-            val selectedAdmin = evaluate(webView, """
-                (() => {
-                  const find = text => [...document.querySelectorAll("label")].find(node => node.textContent.includes(text));
-                  const person = find("Select person")?.querySelector("select");
-                  const role = find("Active role")?.querySelector("select");
-                  if (!person || !role) return false;
-                  const set = (select, value) => {
-                    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(select, value);
-                    select.dispatchEvent(new Event("input", { bubbles: true }));
-                    select.dispatchEvent(new Event("change", { bubbles: true }));
-                  };
-                  const option = [...person.options].find(item => item.textContent.trim() === "$adminMarker Admin");
-                  if (!option) return false;
-                  set(person, option.value);
-                  set(role, "admin");
-                  return true;
-                })()
-            """.trimIndent())
-            assertEquals("Admin role can be selected for the enrolled person", "true", selectedAdmin)
-            stage = "activate PIN-free Admin"
-            val activated = evaluate(webView, """
-                (() => {
-                  const button = [...document.querySelectorAll("form button")]
-                    .find(node => node.textContent.includes("Activate role"));
-                  if (!button || button.disabled) return false;
-                  button.click();
-                  return true;
-                })()
-            """.trimIndent())
-            assertEquals("PIN-free Admin activation form submits", "true", activated)
-            waitFor(webView) { it.getString("body").contains("Role activated") }
+            assertEquals("Restored business workspace does not require an Admin person", "false", hasPersonSetup)
             stage = "open Performance screen"
             evaluate(webView, """
                 (() => {
