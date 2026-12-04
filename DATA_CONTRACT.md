@@ -1,5 +1,8 @@
 # Data Contract — Shared Data Semantics
 
+**Ownership amendment:** Apply [Single-Car / Single-Driver Business Ownership and Attribution Contract](docs/SINGLE_CAR_SINGLE_DRIVER_OWNERSHIP_CONTRACT.md) to every new and migrated record. Record ownership is car, driver, or business/unassigned; actor/source provenance is not ownership. No Admin person or role may be synthesized to populate authorship fields.
+
+
 ## Record envelope
 
 Persisted business records should use a common envelope:
