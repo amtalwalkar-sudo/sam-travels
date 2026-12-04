@@ -10,6 +10,8 @@ import {
 } from "../../../packages/features/work";
 import { createDriverWorkflow } from "./driver-workflow";
 import { TripFinancialContinuationRecoveryV1, TRIP_FINANCIAL_CONTINUATION_CREATED_EVENT } from "../../../packages/application/src/trip-financial-continuation-recovery";
+import { NetworkGateway } from "../../../packages/core/src/network";
+import { GeoapifyProxyReverseGeocoder, TimelineEnrichmentQueue } from "../../../packages/features/timeline";
 
 type WorkWorkflowFactoryV1 = typeof createDriverWorkflow;
 type WorkWorkflowResourcesV1 = Awaited<ReturnType<WorkWorkflowFactoryV1>>;
@@ -49,6 +51,9 @@ export class WorkApplicationRuntimeV1 {
       records: dependencies.records,
       maintenance: dependencies.maintenance,
       source: dependencies.source,
+      timelineEnrichment: new TimelineEnrichmentQueue(
+        dependencies.records, new NetworkGateway(), new GeoapifyProxyReverseGeocoder(),
+      ),
     };
     this.coordinator = new WorkApplicationCoordinatorV1(coordinatorDependencies);
     this.createWorkflowResources = dependencies.createWorkflowResources ?? createDriverWorkflow;
