@@ -36,4 +36,4 @@ Install dependencies with `npm install`, run checks with `npm run check:docs`, `
 
 The foundation is governed by the contracts linked from [ARCHITECTURE.md](ARCHITECTURE.md), including local persistence ownership, crash-safe transaction/recovery, event-scoped GPS and time integrity, user-controlled network access, Dropbox backup/recovery, modular feature boundaries, PWA lifecycle, runtime capability detection, Capacitor bridge compatibility, application lifecycle, WebView security, and platform acceptance. The seven-phase sequence and exit gates are in [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md). GPS policy v1 is 50 m / 30 s. Backup encryption v1 is AES-256-GCM with passphrase or recovery-key access; full backup workflows are scheduled for Phase 6.
 
-<!-- temporary lockfile refresh trigger; removed after generated lockfile commit -->
+<!-- temporary lockfile refresh trigger; removed after generated lockfile commit; PR sync -->
