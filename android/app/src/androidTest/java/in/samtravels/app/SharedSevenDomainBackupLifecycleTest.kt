@@ -133,7 +133,7 @@ class SharedSevenDomainBackupLifecycleTest {
             // Local selected-driver/person-link bindings survive replacement;
             // portable business records are restored from the TypeScript package.
             assertTrue(database.records().get("work:selected-driver") != null)
-            assertTrue(database.records().get("identity:driver-person-link:driver-001") != null)
+            assertNull("New Work records do not require a driver-person link", database.records().get("identity:driver-person-link:driver-001"))
             val restoredEnrichment = JSONObject(database.records().get("timeline-enrichment:event-shift-start-001")!!.json).getJSONObject("data")
             assertEquals("event-shift-start-001/pending/captured/2026-11-01T04:45:00.000Z",
                 listOf("eventId", "status", "captureStatus", "fixAt").joinToString("/") { restoredEnrichment.getString(it) })
