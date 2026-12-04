@@ -53,6 +53,21 @@ describe("separately attributed historical trip backfill", () => {
     expect(await service.list()).toHaveLength(1);
   });
 
+  it("stores business-declared trips without a person owner", async () => {
+    const records = new Records();
+    const service = new HistoricalTripBackfillServiceV1(records, {
+      currentActor: async () => ({ role: "business", actorId: "business" }),
+    }, "web", () => "2026-11-11T10:00:00.000Z");
+    const saved = await service.submit(input);
+    expect(saved.createdBy).toBeUndefined();
+    expect(saved.data).toMatchObject({
+      attribution: "business_declared",
+      actor: { role: "business", actorId: "business" },
+      driverId: "driver-1",
+      vehicleId: "vehicle-1",
+    });
+  });
+
   it("replays the same backfill command idempotently without changing its recorded timestamp", async () => {
     const records = new Records();
     let instant = "2026-11-11T10:00:00.000Z";
