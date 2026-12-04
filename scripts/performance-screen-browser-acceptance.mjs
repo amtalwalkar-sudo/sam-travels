@@ -137,10 +137,7 @@ try {
     .getByRole("button", { name: "Admin", exact: true }).click();
   await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
 
-  await identityPersonSelect.selectOption({ label: "Performance Screen Acceptance Admin" });
-  await identityPanel.getByLabel("Active role").selectOption("admin");
-  await identityPanel.getByRole("button", { name: "Activate role", exact: true }).click();
-  await identityPanel.getByRole("status").filter({ hasText: "Role activated." }).waitFor();
+  await saveSingleAdminIdentity(page, "Performance Screen Acceptance Admin");
 
   await adminSections.getByRole("button", { name: "Business setup", exact: true }).click();
   await page.getByLabel("Business start date").fill(businessStartDate);
