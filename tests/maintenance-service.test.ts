@@ -310,6 +310,7 @@ describe("MaintenanceService", () => {
       gps: { latitude: 19.076, longitude: 72.8777, horizontalAccuracyM: 8,
         fixAt: "2026-11-03T00:00:00.000Z", provider: "test" },
       committedAt: "2026-11-03T00:00:00.000Z", revision: 3,
+      createdBy: { driverId: "driver-001", role: "driver" },
     } as import("../packages/domain/src/driver-workflow").DriverEvent;
     const first = await accrueMaintenanceForCompletedWorkDay({
       event, records: repository, maintenance: service, source: "integration",
@@ -318,6 +319,7 @@ describe("MaintenanceService", () => {
       businessKm: 80, personalKm: 15, ratePaisePerKm: 300,
       amountPaise: 24000, personalAmountPaise: 4500, dailyBusinessKmRevision: 3,
     });
+    expect(first?.createdBy).toBeUndefined();
     const replay = await accrueMaintenanceForCompletedWorkDay({
       event, records: repository, maintenance: service, source: "integration",
     });
