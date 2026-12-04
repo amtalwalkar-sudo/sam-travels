@@ -110,7 +110,7 @@ try {
   await page.getByLabel("Mobile number").fill("9990001111");
   await page.getByLabel("Status").selectOption("active");
   await page.getByRole("button", { name: "Save driver", exact: true }).click();
-  await page.getByText("Automatically configured for Work", { exact: false }).waitFor({ state: "visible" });
+  await page.getByText("Driver created.", { exact: false }).waitFor({ state: "visible" });
   const operatingPair = await page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => {
