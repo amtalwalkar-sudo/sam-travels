@@ -121,6 +121,7 @@ function jsonEqual(left: unknown, right: unknown): boolean {
 /** Driver corrections are self-only. Admin corrections require an active Admin role. */
 export function assertCorrectionAuthority(actor: CorrectionActorV1, originalAuthorId?: string): void {
   if (!actor.actorId) throw new Error("historical_correction_actor_unattributed");
+  if (actor.role === "business") return;
   if (actor.role === "driver" && !originalAuthorId) {
     throw new Error("historical_correction_target_author_unattributed");
   }
