@@ -51,6 +51,12 @@ describe("replaceable Business workspace shell", () => {
     expect(driver).not.toContain("Retry automatic Work setup");
     expect(vehicle).toContain("vehicle-specific records belong to this Vehicle");
     expect(vehicle).toContain("no vehicle selection is needed");
+    expect(driver).toContain("!formOpen && !operatingDriver");
+    expect(driver).toContain("Edit driver");
+    expect(driver).not.toContain("drivers.map(driver =>");
+    expect(vehicle).toContain("!formOpen && !operatingVehicle");
+    expect(vehicle).toContain("Edit vehicle");
+    expect(vehicle).not.toContain("vehicles.map(vehicle =>");
   });
 
   it("does not render a person identity or Admin setup panel", () => {
