@@ -68,6 +68,7 @@ class MaintenanceCorrectionCapacitorAcceptanceTest {
     .put("totalPaise", 20000L).put("odometerKm", 45000L),
     JSONObject().put("personId", "person-driver-one").put("role", "driver"))
   lateinit var activity: MainActivity
+  var activityStarted = false
   try {
     previousAssignmentRecords.forEach { database.records().remove(it.id) }
     previousDriverRecords.forEach { database.records().remove(it.id) }
@@ -106,6 +107,7 @@ class MaintenanceCorrectionCapacitorAcceptanceTest {
     activity = instrumentation.startActivitySync(
       Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
     ) as MainActivity
+    activityStarted = true
     assertTrue("Drive; page=" + readMaintenanceWebViewText(activity, "document.body.innerText"),
         awaitMaintenanceJavascript(activity, "document.querySelector('.driver-card') !== null", 30_000))
     assertTrue("Admin nav", awaitMaintenanceJavascript(activity,
@@ -184,7 +186,7 @@ class MaintenanceCorrectionCapacitorAcceptanceTest {
       activity, database, visitId, visitChainId, correctionPrefix, expenseId, otherExpenseId, chainId,
     )
   } catch (error: Throwable) {
-    val page = if (::activity.isInitialized) runCatching { readMaintenanceWebViewText(activity, "document.body.innerText") }.getOrDefault("<unavailable>") else "<activity not started>"
+    val page = if (activityStarted) runCatching { readMaintenanceWebViewText(activity, "document.body.innerText") }.getOrDefault("<unavailable>") else "<activity not started>"
     throw AssertionError("Maintenance correction acceptance failed; page=$page", error)
   } finally {
     database.records().remove(expenseId)
