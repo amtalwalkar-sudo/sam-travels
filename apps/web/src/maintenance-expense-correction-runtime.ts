@@ -2,7 +2,7 @@ import type { AtomicRecordBatchRepository } from "../../../packages/core/src/rep
 import type { RecordEnvelope } from "../../../packages/core/src/types";
 import { HistoricalCorrectionService } from "../../../packages/application/src/historical-correction-service";
 import { projectHistoricalCorrectionsV1 } from "../../../packages/domain/src/historical-correction";
-import type { PersonIdentityService } from "../../../packages/application/src/person-identity-service";
+import type { HistoricalCorrectionActorProvider } from "../../../packages/application/src/historical-correction-service";
 import type { OperatingConfigurationServiceV1 } from "../../../packages/application/src/operating-configuration-service";
 
 export type MaintenanceExpenseCorrectionReferenceV1 = Readonly<{
@@ -36,11 +36,11 @@ export type MaintenanceExpenseCorrectionAdapter = Pick<HistoricalCorrectionServi
 export function createMaintenanceExpenseCorrectionAdapter(
   records: AtomicRecordBatchRepository,
   source: RecordEnvelope<unknown>["source"],
-  identity: PersonIdentityService,
+  actorProvider: HistoricalCorrectionActorProvider,
   operatingConfiguration?: Pick<OperatingConfigurationServiceV1, "get" | "assertCurrent"> &
     Partial<Pick<OperatingConfigurationServiceV1, "getVehicleForReadOnly" | "assertVehicleCurrentForReadOnly">>,
 ): MaintenanceExpenseCorrectionAdapter {
-  const corrections = new HistoricalCorrectionService(records, identity, {
+  const corrections = new HistoricalCorrectionService(records, actorProvider, {
     resolve: async (record: RecordEnvelope<unknown>) => {
       const data = record.data as Record<string, unknown>;
       if (record.id.startsWith("feature:maintenance:expense:") && data.kind === "expense" &&
