@@ -34,6 +34,10 @@ export class AuthoritativeRecordSnapshotBoundaryV1 {
         // capture/provider status must not invalidate a calculation over the
         // unchanged purchase, allocation and correction source records.
         !row.id.startsWith("timeline-enrichment:") &&
+        // In-progress form drafts are user input buffers, not authoritative
+        // financial sources. Opening/autosaving a form must not invalidate a
+        // calculation over unchanged committed records.
+        !row.id.startsWith("__sam_travels_form_working_copy__:") &&
         !row.id.startsWith("__sam_travels_recovery_checkpoint__:") &&
         !row.id.startsWith("__sam_travels_recovery_journal__:"))
       .map((row: RecordEnvelope<unknown>) => [
