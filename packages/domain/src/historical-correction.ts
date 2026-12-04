@@ -1,8 +1,8 @@
 import type { RecordEnvelope } from "../../core/src/types";
 
 export type CorrectionActorV1 = Readonly<{
-  role: "driver" | "admin";
-  /** Stable person ID, shared across all roles held by the same person. */
+  role: "driver" | "admin" | "business";
+  /** Stable person ID for people; the literal "business" identifies unassigned business provenance. */
   actorId: string;
 }>;
 
