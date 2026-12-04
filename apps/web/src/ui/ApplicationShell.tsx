@@ -9,7 +9,7 @@ export const primaryShellDefinition = defineApplicationShell({
     { screen: "Drive", label: "Drive", icon: "drive" },
     { screen: "Timeline", label: "Timeline", icon: "timeline" },
     { screen: "Performance", label: "Performance", icon: "performance" },
-    { screen: "Admin", label: "Admin", icon: "admin" },
+    { screen: "Admin", label: "Business", icon: "admin" },
   ] as const,
 });
 export type PrimaryScreen = typeof primaryShellDefinition.navigation[number]["screen"];
