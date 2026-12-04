@@ -80,8 +80,8 @@ try {
   await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
   await page.getByText("Local workspace ready", { exact: true }).waitFor({ timeout: 30000 });
   await exerciseSelectedNavigation(page);
-  await page.getByRole("button", { name: "Admin", exact: true }).click();
-  await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Business", exact: true }).click();
+  await page.getByRole("heading", { name: "Business", exact: true }).waitFor();
   await saveSingleAdminIdentity(page, "Workflow Browser Admin");
 
   await page.getByRole("button", { name: "Business setup", exact: true }).click();
