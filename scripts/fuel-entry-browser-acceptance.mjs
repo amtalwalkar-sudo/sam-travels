@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { chromium } from "playwright";
 import { assertVisibleControlsAccessible } from "./assert-visible-controls.mjs";
+import { saveSingleAdminIdentity, createSingleOperatorProfile } from "./single-operator-browser-setup.mjs";
 import { assertBrowserFuelPerformanceAndBackupJourney, assertBrowserWorkDistanceThroughUi } from "./stage3-browser-golden-journey.mjs";
 import {
   assertFuelLocationEvidenceForPurchases, assertFuelGpsFailureRetry, correctFuelPurchaseThroughUi,
@@ -28,66 +29,15 @@ try {
   await page.getByText("Local workspace ready", { exact: true }).waitFor({ timeout: 30000 });
   await page.getByRole("button", { name: "Admin", exact: true }).click();
   await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
-  await page.getByLabel("Person name").fill("Fuel Entry Browser Admin");
-  await page.getByLabel("Admin role").check();
-  await page.getByRole("button", { name: "Enroll person", exact: true }).click();
-  await page.getByRole("status").filter({ hasText: "Person enrolled." }).waitFor({ state: "visible" });
-  await page.locator("label").filter({ hasText: "Select person" }).locator("select").selectOption({ label: "Fuel Entry Browser Admin" });
-  await page.getByLabel("Active role").selectOption("admin");
-  await page.getByRole("button", { name: "Activate role", exact: true }).click();
-  await page.getByRole("status").filter({ hasText: "Role activated." }).waitFor({ state: "visible" });
+  await saveSingleAdminIdentity(page, "Fuel Entry Browser Admin");
   await page.getByRole("button", { name: "Business setup", exact: true }).click();
   await page.getByLabel("Business start date").fill("2024-01-01");
   await page.getByRole("button", { name: /Set business start date|Save changes/, exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Business start date saved." }).waitFor({ state: "visible" });
-  await page.getByRole("button", { name: "Vehicle", exact: true }).click();
-  const vehicleRows = await readBrowserRecords(page);
-  const vehicles = vehicleRows.filter(row =>
-    row.id.startsWith("feature:vehicle:") && row.data?.lifecycleState === "active"
-  );
-  assert.equal(vehicles.length, 1, "Fuel acceptance must use the single imported active vehicle");
-  const vehicleId = vehicles[0].id;
-  const registration = vehicles[0].data.registrationNumber;
-  assert.equal(typeof registration, "string");
-  assert.ok(registration.length > 0);
-  await page.getByText(registration, { exact: true }).waitFor({ state: "visible" });
-  await page.getByRole("button", { name: "Driver", exact: true }).click();
-  const driverRows = await readBrowserRecords(page);
-  const drivers = driverRows.filter(row =>
-    row.id.startsWith("feature:driver-records:driver:") && row.data?.lifecycleState === "active"
-  );
-  assert.equal(drivers.length, 1, "Fuel acceptance must use the single imported active driver");
-  const driver = drivers[0];
-  const driverName = driver.data.name;
-  const driverCard = page.locator(".admin-capability-record").filter({ hasText: driverName });
-  await driverCard.waitFor({ state: "visible" });
-  const configure = driverCard.getByRole("button", { name: "Configure for Work", exact: true });
-  if (await configure.count()) await configure.click();
-  else await driverCard.getByRole("button", { name: "Verify operating configuration", exact: true }).click();
-  await page.getByRole("status").filter({
-    hasText: driverName + " is configured with " + registration + " for Work.",
-  }).waitFor({ state: "visible" });
-  const configuredPair = await readBrowserRecords(page);
-  const selectedWorkDriver = configuredPair.find(row => row.id === "work:selected-driver");
-  assert.equal(selectedWorkDriver?.data?.driverId, driver.data.driverId,
-    "Admin must persist the canonical Work Driver selection");
-  const assignmentHistory = configuredPair.find(row =>
-    row.id.startsWith("feature:driver-records:assignment:") && row.id.endsWith(driver.data.driverId)
-  );
-  assert.ok(assignmentHistory, "Admin must persist the Driver assignment history");
-  const currentAssignments = assignmentHistory.data?.assignments?.filter(item => !item.unassignedAt) ?? [];
-  assert.equal(currentAssignments.length, 1, "the configured Driver must have one current assignment");
-  assert.equal(currentAssignments[0].vehicleId, vehicleId, "the configured Driver must be paired with the sole active Vehicle");
-  await page.getByLabel("Person name").fill(driverName);
-  await page.getByLabel("Driver role").check();
-  await page.getByRole("button", { name: "Enroll person", exact: true }).click();
-  await page.getByRole("status").filter({ hasText: "Person enrolled." }).waitFor({ state: "visible" });
-  await page.getByLabel("Link " + driverName + " to person").selectOption({ label: driverName });
-  await page.getByRole("status").filter({ hasText: "Driver profile link saved." }).waitFor({ state: "visible" });
-  await page.locator("label").filter({ hasText: "Select person" }).locator("select").selectOption({ label: driverName });
-  await page.getByLabel("Active role").selectOption("driver");
-  await page.getByRole("button", { name: "Activate role", exact: true }).click();
-  await page.getByRole("status").filter({ hasText: "Role activated." }).waitFor({ state: "visible" });
+  const { vehicleId, registration, driverId, driverName } = await createSingleOperatorProfile(page, {
+    registration: "MH99FU0001", driverName: "Fuel Entry Browser Driver",
+    licenceNumber: "FUEL-ACCEPTANCE-1",
+  });
   const initialShiftState = await page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => {
