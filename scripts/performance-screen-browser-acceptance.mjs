@@ -42,8 +42,8 @@ try {
   await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
   await page.getByText("Local workspace ready", { exact: true }).waitFor({ timeout: 30000 });
   await page.getByRole("navigation", { name: "Primary navigation" })
-    .getByRole("button", { name: "Admin", exact: true }).click();
-  await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
+    .getByRole("button", { name: "Business", exact: true }).click();
+  await page.getByRole("heading", { name: "Business", exact: true }).waitFor();
   await saveSingleAdminIdentity(page, "Performance Screen Acceptance Admin");
   const adminSections = page.getByRole("navigation", { name: "Admin sections" });
   const { vehicleId, registration, driverId, driverName } = await createSingleOperatorProfile(page, {
@@ -51,10 +51,10 @@ try {
     licenceNumber: "PERF-ACCEPTANCE-1",
   });
   await page.reload({ waitUntil: "domcontentloaded" });
-  await page.getByRole("heading", { name: "Admin", exact: true }).waitFor({ timeout: 30000 });
+  await page.getByRole("heading", { name: "Business", exact: true }).waitFor({ timeout: 30000 });
   await page.getByRole("navigation", { name: "Primary navigation" })
-    .getByRole("button", { name: "Admin", exact: true }).click();
-  await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
+    .getByRole("button", { name: "Business", exact: true }).click();
+  await page.getByRole("heading", { name: "Business", exact: true }).waitFor();
 
   await saveSingleAdminIdentity(page, "Performance Screen Acceptance Admin");
 
@@ -134,8 +134,8 @@ try {
   }
 
   await page.getByRole("navigation", { name: "Primary navigation" })
-    .getByRole("button", { name: "Admin", exact: true }).click();
-  await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
+    .getByRole("button", { name: "Business", exact: true }).click();
+  await page.getByRole("heading", { name: "Business", exact: true }).waitFor();
 
   await saveSingleAdminIdentity(page, "Performance Screen Acceptance Admin");
 
