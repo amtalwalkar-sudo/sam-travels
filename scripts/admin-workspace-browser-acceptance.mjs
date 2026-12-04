@@ -69,8 +69,8 @@ try {
 
   const sections = [
     { id: "business-setup", label: "Business setup", marker: "Business-wide settings are owned by Business Settings" },
-    { id: "vehicle", label: "Vehicle", marker: "Vehicle owns canonical registration identity and lifecycle" },
-    { id: "driver", label: "Driver", marker: "The single active Driver and Vehicle are paired automatically", extraMarker: "Correct submitted fare, toll and parking values" },
+    { id: "vehicle", label: "Vehicle", marker: "Registration, ownership and vehicle-specific records belong to this Vehicle" },
+    { id: "driver", label: "Driver", marker: "The single active Driver is used automatically for Work", extraMarker: "Correct submitted fare, toll and parking values" },
     { id: "compliance", label: "Compliance", marker: "Expiry warning is 15 calendar days" },
     { id: "finance", label: "Finance", marker: "Platform Fees" },
     { id: "maintenance", label: "Maintenance", marker: "Record actual service visits and itemised costs" },
