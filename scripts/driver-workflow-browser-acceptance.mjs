@@ -6,6 +6,7 @@ import { exerciseWorkTripEntryPaths } from "./admin-entry-path-audit.mjs";
 import { exerciseDeferredBoundaryAfterFare } from "./driver-workflow-boundary-acceptance.mjs";
 import { installWorkflowBrowserHooks } from "./driver-workflow-browser-hooks.mjs";
 import { saveSingleAdminIdentity, createSingleOperatorProfile } from "./single-operator-browser-setup.mjs";
+import { exerciseAutomaticWorkDriverSetupFailure } from "./admin-identity-failure-acceptance.mjs";
 
 const baseUrl = "http://127.0.0.1:4175";
 const server = spawn("npm", ["run", "dev", "--", "--host", "127.0.0.1", "--port", "4175"], {
@@ -103,6 +104,7 @@ try {
   const currentAssignments = assignmentHistory.data?.assignments?.filter(item => !item.unassignedAt) ?? [];
   assert.equal(currentAssignments.length, 1, "the configured Driver must have one current assignment");
   assert.equal(currentAssignments[0].vehicleId, vehicleId, "the Driver must be paired with the sole active Vehicle");
+  await exerciseAutomaticWorkDriverSetupFailure(page, driverId, vehicleId);
 
   const configuredDriver = configuredPair.find(row =>
     row.id.startsWith("feature:driver-records:driver:") && row.data?.name === driverName
