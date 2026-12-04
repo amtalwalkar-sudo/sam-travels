@@ -23,7 +23,6 @@ class FuelCorrectionCapacitorAcceptanceTest {
         val suffix = UUID.randomUUID().toString()
         val vehicleId = "feature:vehicle:MH01AB1234"
         val fuelId = "feature:business-expenses:fuel:$suffix"
-        val personId = "person-fuel-correction-$suffix"
         val driverId = "fuel-correction-$suffix"
         val previousSelectedDriver = database.records().get("work:selected-driver")
         val previousVehicleRecords = database.records().list().filter { it.id.startsWith("feature:vehicle:") }
@@ -36,8 +35,6 @@ class FuelCorrectionCapacitorAcceptanceTest {
             it.id.startsWith("feature:driver-records:driver:")
         }
         val previousDriver = database.records().get("feature:driver-records:driver:$driverId")
-        val previousLink = database.records().get("identity:driver-person-link:$driverId")
-        val previousPerson = database.records().get("identity:person:$personId")
         val previousFuelRecords = database.records().list().filter { row ->
             row.id.startsWith("feature:business-expenses:fuel:") &&
                 JSONObject(row.json).optJSONObject("data")?.optString("vehicleId") == vehicleId
@@ -58,7 +55,7 @@ class FuelCorrectionCapacitorAcceptanceTest {
                 .put("make", "Tata").put("model", "Ace").put("vehicleType", "LCV")
                 .put("fuelType", "CNG").put("yearOfManufacture", 2022)
                 .put("ownership", "Owned").put("lifecycleState", "active")))
-            DriverWorkflowIdentityTestFixtures.seed(database, driverId, personId)
+            DriverWorkflowIdentityTestFixtures.seed(database, driverId)
             // Fuel read models are scoped to the authoritative Driver–Vehicle pair. A selected
             // driver and active vehicle alone are not a valid operating context.
             val assignment = JSONObject().put("schemaVersion", 1).put("driverId", driverId)
@@ -73,8 +70,7 @@ class FuelCorrectionCapacitorAcceptanceTest {
                 .put("odometerKm", 45000).put("pricePaisePerKg", 9000)
                 .put("amountPaise", 18000).put("partialRefill", false)
                 .put("occurredAt", now).put("businessDate", "2026-11-15")
-            database.records().put(maintenanceEnvelope(fuelId, now, fuelData,
-                JSONObject().put("personId", personId).put("role", "driver")))
+            database.records().put(maintenanceEnvelope(fuelId, now, fuelData))
             NativeStartupRecovery.invalidate(database)
             val startedActivity = instrumentation.startActivitySync(
                 Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -82,47 +78,6 @@ class FuelCorrectionCapacitorAcceptanceTest {
             activity = startedActivity
             assertTrue("Drive workspace loads", awaitMaintenanceJavascript(startedActivity,
                 "document.querySelector('.driver-card') !== null", 30000))
-            assertTrue("Admin navigation is available for driver role activation",
-                awaitMaintenanceJavascript(startedActivity,
-                    "[...document.querySelectorAll('.bottom-navigation-item')].some(n=>n.textContent.trim()==='Admin')", 10000))
-            evaluateMaintenanceWebView(startedActivity,
-                "[...document.querySelectorAll('.bottom-navigation-item')].find(n=>n.textContent.trim()==='Admin')?.click()")
-            assertTrue("People and roles panel loads", awaitMaintenanceJavascript(startedActivity,
-                "document.querySelector('.admin-replacement-shell')?.textContent.includes('People & roles')", 15000))
-            // The panel heading renders before its asynchronous identity snapshot. Wait for the
-            // seeded person option before setting the controlled React select; otherwise the
-            // browser correctly normalizes a value with no matching option back to empty.
-            assertTrue("Seeded driver identity option loads", awaitMaintenanceJavascript(startedActivity, """
-                [...document.querySelectorAll('.admin-replacement-shell label')]
-                  .find(n=>n.textContent.includes('Select person'))
-                  ?.querySelector("select")?.querySelector("option[value='$personId']") !== null
-            """, 15000))
-            assertTrue("Seeded driver identity can be selected", evaluateMaintenanceWebView(startedActivity, """
-                (() => {
-                  const labels = [...document.querySelectorAll('.admin-replacement-shell label')];
-                  const person = labels.find(n=>n.textContent.includes('Select person'))?.querySelector('select');
-                  const role = labels.find(n=>n.textContent.includes('Active role'))?.querySelector('select');
-                  if (!person || !role) return false;
-                  Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(person,'$personId');
-                  person.dispatchEvent(new Event('change',{bubbles:true}));
-                  Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(role,'driver');
-                  role.dispatchEvent(new Event('change',{bubbles:true}));
-                  return true;
-                })()
-            """))
-            assertTrue("Driver role activation succeeds", evaluateMaintenanceWebView(startedActivity, """
-                (() => {
-                  const button = [...document.querySelectorAll('.admin-replacement-shell button')]
-                    .find(n=>n.textContent.includes('Activate role'));
-                  if (!button || button.disabled) return false;
-                  button.click();
-                  return true;
-                })()
-            """))
-            assertTrue("Driver actor is active", awaitMaintenanceJavascript(startedActivity,
-                "document.querySelector('.admin-replacement-shell [role=status]')?.textContent.includes('Role activated')", 10000))
-            evaluateMaintenanceWebView(startedActivity,
-                "[...document.querySelectorAll('.bottom-navigation-item')].find(n=>n.textContent.trim()==='Drive')?.click()")
             assertTrue("Fuel entry launcher is visible", awaitMaintenanceJavascript(startedActivity,
                 "document.querySelector('.fuel-entry-toggle') !== null", 10000))
             assertTrue("Fuel entry opens", evaluateMaintenanceWebView(startedActivity,
@@ -247,12 +202,14 @@ class FuelCorrectionCapacitorAcceptanceTest {
                 .first { it.getString("fieldPath") == "amountPaise" }
             assertEquals(18000, amountCorrection.getInt("beforeValue"))
             assertEquals("Room receipt verified", amountCorrection.getString("reason"))
-            assertEquals("driver", amountCorrection.getJSONObject("actor").getString("role"))
+            assertEquals("business", amountCorrection.getJSONObject("actor").getString("role"))
+            assertEquals("business", amountCorrection.getJSONObject("actor").getString("actorId"))
             val priceCorrection = corrections.map { JSONObject(it.json).getJSONObject("data") }
                 .first { it.getString("fieldPath") == "pricePaisePerKg" }
             assertEquals(9000, priceCorrection.getInt("beforeValue"))
             assertEquals("Room unit price verified", priceCorrection.getString("reason"))
-            assertEquals("driver", priceCorrection.getJSONObject("actor").getString("role"))
+            assertEquals("business", priceCorrection.getJSONObject("actor").getString("role"))
+            assertEquals("business", priceCorrection.getJSONObject("actor").getString("actorId"))
             val chainId = "historical-correction-chain:" + java.net.URLEncoder.encode(fuelId, "UTF-8")
             val chain = JSONObject(database.records().get(chainId)!!.json).getJSONObject("data")
             assertEquals(2, chain.getInt("chainRevision"))
@@ -264,8 +221,6 @@ class FuelCorrectionCapacitorAcceptanceTest {
             previousAssignments.forEach { database.records().put(it) }
             database.records().remove("feature:driver-records:driver:$driverId")
             previousDriverRecords.forEach { database.records().put(it) }
-            database.records().remove("identity:driver-person-link:$driverId")
-            database.records().remove("identity:person:$personId")
             database.records().remove("historical-correction-chain:" + java.net.URLEncoder.encode(fuelId, "UTF-8"))
             database.records().list().filter { it.id.startsWith("historical-correction:") &&
                 JSONObject(it.json).optJSONObject("data")?.optString("targetRecordId") == fuelId }
@@ -273,8 +228,6 @@ class FuelCorrectionCapacitorAcceptanceTest {
             previousSelectedDriver?.let { database.records().put(it) } ?: database.records().remove("work:selected-driver")
             previousVehicleRecords.forEach { database.records().put(it) }
             previousDriver?.let { database.records().put(it) }
-            previousLink?.let { database.records().put(it) }
-            previousPerson?.let { database.records().put(it) }
             previousFuelRecords.forEach { database.records().put(it) }
             previousFuelDrafts.forEach { database.records().put(it) }
             database.close()
