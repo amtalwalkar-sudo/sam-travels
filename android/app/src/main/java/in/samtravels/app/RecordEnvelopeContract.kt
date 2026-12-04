@@ -30,10 +30,12 @@ internal object RecordEnvelopeContract {
             val author = record.optJSONObject("createdBy")
                 ?: throw IllegalArgumentException("record_invalid_author_provenance")
             val personId = author.optString("personId")
-            require(Regex("^[A-Za-z0-9_-]{1,128}$").matches(personId) &&
-                (author.optString("role") == "driver" || author.optString("role") == "admin")) {
-                "record_invalid_author_provenance"
-            }
+            val driverId = author.optString("driverId")
+            val personAuthor = Regex("^[A-Za-z0-9_-]{1,128}$").matches(personId) &&
+                (author.optString("role") == "driver" || author.optString("role") == "admin")
+            val driverAuthor = Regex("^[A-Za-z0-9_-]{1,128}$").matches(driverId) &&
+                author.optString("role") == "driver"
+            require(personAuthor || driverAuthor) { "record_invalid_author_provenance" }
         }
 
         if (record.has("businessDate")) {
