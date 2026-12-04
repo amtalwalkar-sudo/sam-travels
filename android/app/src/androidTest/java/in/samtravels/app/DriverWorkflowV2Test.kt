@@ -58,7 +58,7 @@ class DriverWorkflowV2Test {
             db.records().put(StoredRecord(id,envelope.toString(),1,created))
         }
         putFeatureRecord("work:selected-driver",JSONObject().put("schemaVersion",1).put("driverId","driver-v2"))
-        DriverWorkflowIdentityTestFixtures.seed(db, "driver-v2", "person-v2")
+        DriverWorkflowIdentityTestFixtures.seed(db, "driver-v2")
         putFeatureRecord("feature:driver-records:driver:driver-v2",JSONObject().put("schemaVersion",1)
             .put("driverId","driver-v2").put("name","Driver V2").put("lifecycleState","active"))
         putFeatureRecord("feature:driver-records:assignment:driver-v2",JSONObject().put("schemaVersion",1)
@@ -87,7 +87,7 @@ class DriverWorkflowV2Test {
         val started=run("shift-v2","shift_start","idle",0)
         assertEquals("shift-v2",started.getString("shiftId"))
         assertEquals("driver-v2",started.getJSONObject("shiftContext").getString("driverId"))
-        assertEquals("person-v2",started.getJSONObject("shiftAuthor").getString("personId"))
+        assertEquals("driver-v2",started.getJSONObject("shiftAuthor").getString("driverId"))
         val selectedAfterStart=JSONObject(db.records().get("work:selected-driver")!!.json).getJSONObject("data")
         assertEquals("shift-v2",selectedAfterStart.getString("lockedShiftId"))
 
@@ -101,8 +101,8 @@ class DriverWorkflowV2Test {
 
         val pickup=run("trip-v2","trip_create","shift_active",1)
         assertEquals("going_to_pickup",pickup.getString("state"))
-        assertEquals("person-v2",DriverWorkflowStore.listEvents(db).first { it.optString("eventId") == "trip-v2" }
-            .getJSONObject("createdBy").getString("personId"))
+        assertEquals("driver-v2",DriverWorkflowStore.listEvents(db).first { it.optString("eventId") == "trip-v2" }
+            .getJSONObject("createdBy").getString("driverId"))
         assertEquals("shift-v2",pickup.getJSONObject("tripContext").getString("shiftId"))
         assertEquals("assignment-v2",pickup.getJSONObject("tripContext").getString("assignmentId"))
         assertTrue(pickup.getJSONObject("tripContext").getString("operationalDate").matches(Regex("\\d{4}-\\d{2}-\\d{2}")))
@@ -152,14 +152,13 @@ class DriverWorkflowV2Test {
     @Test fun allocatesTheGapBetweenConfirmedShiftsToPersonalKilometres() {
         val created = "2026-11-08T09:00:00.000Z"
         val driverId = "personal-gap-driver"
-        val personId = "personal-gap-person"
         val vehicleId = "feature:vehicle:MH01AB1234"
         fun putFeatureRecord(id: String, data: JSONObject) {
             val envelope = JSONObject().put("id", id).put("schemaVersion", 1).put("createdAt", created)
                 .put("updatedAt", created).put("source", "android").put("revision", 1).put("data", data)
             db.records().put(StoredRecord(id, envelope.toString(), 1, created))
         }
-        DriverWorkflowIdentityTestFixtures.seed(db, driverId, personId)
+        DriverWorkflowIdentityTestFixtures.seed(db, driverId)
         putFeatureRecord("work:selected-driver", JSONObject().put("schemaVersion", 1).put("driverId", driverId))
         putFeatureRecord("feature:driver-records:driver:$driverId", JSONObject().put("schemaVersion", 1)
             .put("driverId", driverId).put("name", "Personal Gap Driver").put("lifecycleState", "active"))
