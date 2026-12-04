@@ -16,7 +16,6 @@ internal object TripFinancialCorrectionAcceptanceSupport {
         driverId: String,
         vehicleId: String,
         assignmentRecordId: String,
-        adminDisplayName: String,
         verifyBackupRestore: Boolean = false,
     ): MainActivity {
         var activity = startingActivity
@@ -83,49 +82,18 @@ internal object TripFinancialCorrectionAcceptanceSupport {
         sourceEvent(endRideEventId, "end_ride", 3, "trip_active")
         val originalLogbookJson = db.records().get(logbookId)!!.json
         // Seeded Room records are written outside the WebView repository. Recreate the
-        // activity so the Room-backed store reloads those records before rendering the
-        // correction selector. Activity recreation also clears the in-memory actor session,
-        // so explicitly re-authenticate the Admin before submitting the correction.
+        // activity so the Room-backed store reloads them before rendering the correction selector.
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         activity.finish()
         instrumentation.waitForIdleSync()
         activity = instrumentation.startActivitySync(
             Intent(activity.applicationContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         ) as MainActivity
-        assertTrue("Admin navigation is available after Room refresh",
+        assertTrue("Business workspace is available after Room refresh",
             support.await(activity, "!!document.querySelector('.bottom-navigation-item')", 30000))
         support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Admin')n.click()})")
-        assertTrue("Admin workspace is available for trip correction",
+        assertTrue("Business workspace is available for trip correction",
             support.await(activity, "!!document.querySelector('.admin-replacement-shell')", 15000))
-        var adminPerson = db.records().list().firstOrNull { row ->
-            row.id.startsWith("identity:person:") &&
-                JSONObject(row.json).getJSONObject("data").optString("displayName") == adminDisplayName
-        }
-        // Business-only backup intentionally excludes local identity material.
-        // Re-enrol the acceptance Admin through the rendered form after restore.
-        if (adminPerson == null) {
-            support.eval(activity, """(()=>{const labels=[...document.querySelectorAll('label')];const role=labels.find(n=>n.textContent.includes('Admin role'))?.querySelector('input[type=checkbox]');if(!role)return false;if(!role.checked)role.click();return true})()""")
-            assertTrue("Admin identity enrollment controls render after selecting Admin role",
-                support.await(activity, "[...document.querySelectorAll('label')].some(n=>n.textContent.includes('Person name')&&n.querySelector('input'))", 10000))
-            val enrol = """(()=>{const labels=[...document.querySelectorAll('label')];const name=labels.find(n=>n.textContent.includes('Person name'))?.querySelector('input');const panel=document.querySelector('.admin-capability-panel');const form=panel?.querySelector('form');if(!name||!form)return 'identity enrollment controls missing';const set=(input,value)=>{const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;setter.call(input,value);input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}))};set(name,'$adminDisplayName');form.requestSubmit();return 'submitted'})()"""
-            val enrolResult = support.javascriptValue(activity, enrol)
-            check(enrolResult?.contains("submitted") == true) {
-                "Admin identity enrollment could not submit: " + (enrolResult ?: "no result")
-            }
-            assertTrue("Test Admin identity re-enrolled after business-only restore",
-                support.await(activity, "document.querySelector('[role=status]')?.textContent.includes('Person enrolled')", 15000))
-            adminPerson = db.records().list().firstOrNull { row ->
-                row.id.startsWith("identity:person:") &&
-                    JSONObject(row.json).getJSONObject("data").optString("displayName") == adminDisplayName
-            }
-        }
-        val adminPersonId = JSONObject(adminPerson?.json ?: error("trip_correction_admin_identity_missing"))
-            .getJSONObject("data").getString("personId")
-        support.set(activity, "Select person", adminPersonId)
-        support.set(activity, "Active role", "admin")
-        support.click(activity, "Activate role")
-        assertTrue("Admin actor is reactivated after Room-backed WebView refresh",
-            support.await(activity, "document.querySelector('[role=status]')?.textContent.includes('Role activated')", 15000))
         support.eval(activity, "(()=>{const b=document.getElementById('admin-section-trigger-driver');if(b&&b.getAttribute('aria-expanded')!=='true')b.click()})()")
         assertTrue("Driver correction section is expanded", support.await(activity,
             "(()=>{const p=document.getElementById('admin-section-panel-driver');return !!p&&!p.hidden})()", 10000))
@@ -156,7 +124,9 @@ internal object TripFinancialCorrectionAcceptanceSupport {
         assertEquals("farePaise", tripCorrectionData.getString("fieldPath"))
         assertEquals(15000, tripCorrectionData.getInt("beforeValue"))
         assertEquals(17500, tripCorrectionData.getInt("afterValue"))
-        assertEquals("admin", tripCorrectionData.getJSONObject("actor").getString("role"))
+        assertEquals("business", tripCorrectionData.getJSONObject("actor").getString("role"))
+        assertEquals("business", tripCorrectionData.getJSONObject("actor").getString("actorId"))
+        assertTrue("Business correction is not attributed to a person", JSONObject(tripCorrections.single().json).isNull("createdBy"))
         assertEquals("Verified against the original trip receipt", tripCorrectionData.getString("reason"))
 
         if (verifyBackupRestore) {
