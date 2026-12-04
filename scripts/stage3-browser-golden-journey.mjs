@@ -181,8 +181,9 @@ export async function assertBrowserWorkDistanceThroughUi(page) {
 
 export async function assertBrowserFuelPerformanceAndBackupJourney(page, purchases) {
   await page.getByRole("button", { name: "Admin", exact: true }).click();
-  await page.getByRole("region", { name: "Admin identity setup" })
-    .getByText("Fuel Entry Browser Admin", { exact: false }).waitFor({ state: "visible" });
+  if (await page.getByRole("region", { name: "Admin identity setup" }).count() !== 0) {
+    throw new Error("stage3_business_workspace_requires_no_admin_identity");
+  }
   await page.locator("#admin-section-trigger-performance").click();
   await page.getByLabel("Monthly Driver Target (₹)").fill("1000");
   await page.getByRole("button", { name: "Save monthly target", exact: true }).click();
