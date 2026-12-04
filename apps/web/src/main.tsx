@@ -163,7 +163,7 @@ async function bootstrap(): Promise<void> {
   );
   const historicalTripBackfills = new HistoricalTripBackfillServiceV1(repository, businessCorrectionActor, getApplicationRecordSource());
   const historicalTripBackfillCorrections = new HistoricalTripBackfillCorrectionServiceV1(
-    repository, getPersonIdentityService(), getApplicationRecordSource(),
+    repository, businessCorrectionActor, getApplicationRecordSource(),
   );
   const fullCostBreakeven = new FullCostBreakevenService(
     getApplicationVehicleService(), getApplicationMaintenanceService(),
