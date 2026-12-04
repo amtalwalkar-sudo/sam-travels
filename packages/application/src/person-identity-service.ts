@@ -70,7 +70,17 @@ export class PersonIdentityService {
   }
 
   async currentActor(): Promise<CorrectionActorV1> {
-    if (!this.activeActor) throw new Error("business_actor_not_active");
+    if (!this.activeActor) {
+      // The single-admin installation must recover its author identity after a
+      // PWA reload or Android process restart. Never guess when more than one
+      // active Admin exists; that workspace requires an explicit choice.
+      const people = await this.listPeople();
+      const admins = people.filter(person => person.status === "active" && person.roles.includes("admin"));
+      if (admins.length !== 1) throw new Error("business_actor_not_active");
+      this.activeActor = toCorrectionActorV1(admins[0], {
+        personId: admins[0].personId, role: "admin",
+      });
+    }
     const person = await this.people.get(this.activeActor.actorId);
     if (!person || person.status !== "active" || !person.roles.includes(this.activeActor.role)) {
       this.activeActor = undefined;
