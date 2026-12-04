@@ -328,8 +328,8 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
     const eventsBeforeCorrection = (await readBrowserDriverEvents(page))
       .map(event => ({ eventId: event.eventId, revision: event.revision, command: event.command, gps: event.gps }));
     await page.getByRole("button", { name: "Admin", exact: true }).click();
-    await page.getByRole("region", { name: "Admin identity setup" })
-      .getByText(adminName, { exact: false }).waitFor({ state: "visible" });
+    assert.equal(await page.getByRole("region", { name: "Admin identity setup" }).count(), 0,
+      "business management must not require an Admin person identity");
     await page.getByRole("button", { name: "Driver", exact: true }).click();
     const correctionPanel = page.getByRole("region", { name: "Trip financial corrections" });
     await correctionPanel.getByLabel("Submitted trip").selectOption(completedSaved.id);
@@ -353,7 +353,9 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
     assert.equal(correction?.data?.beforeValue, 15000);
     assert.equal(correction?.data?.afterValue, 17500);
     assert.equal(correction?.data?.reason, "Verified against the original trip receipt");
-    assert.equal(correction?.data?.actor?.role, "admin");
+    assert.equal(correction?.data?.actor?.role, "business");
+    assert.equal(correction?.data?.actor?.actorId, "business");
+    assert.equal(correction?.createdBy, undefined);
     assert.deepEqual((await readBrowserDriverEvents(page))
       .map(event => ({ eventId: event.eventId, revision: event.revision, command: event.command, gps: event.gps })), eventsBeforeCorrection,
     "trip financial correction must not mutate committed Work/GPS events");
@@ -386,13 +388,13 @@ export async function assertFinanceAdminActorProvenance(page) {
   const kinds = new Set(entries.map(entry => entry.kind));
   const eventsValid = entries.length > 0 &&
     ["payment", "reversal", "settlement"].every(kind => kinds.has(kind)) &&
-    entries.every(entry => entry.createdBy?.role === "admin" && !!entry.createdBy?.personId);
+    entries.every(entry => entry.createdBy === undefined);
   const prepaymentsValid = (audit?.revisions?.length ?? 0) > 0 &&
-    audit.revisions.every(revision => revision.createdBy?.role === "admin" && !!revision.createdBy?.personId);
+    audit.revisions.every(revision => revision.createdBy === undefined);
   if (!eventsValid || !prepaymentsValid) {
-    throw new Error("finance_admin_actor_provenance_missing_or_invalid: " +
+    throw new Error("finance_business_unassigned_provenance_missing_or_invalid: " +
       JSON.stringify({ entries: entries.map(entry => ({kind:entry.kind,createdBy:entry.createdBy})),
         revisions: audit?.revisions?.map(revision => revision.createdBy) }));
   }
-  console.log("Browser/Dexie readback verified Admin attribution on Finance payments, reversal, prepayment and settlement.");
+  console.log("Browser/Dexie readback verified Finance payments, reversal, prepayment and settlement are unassigned to a person.");
 }
