@@ -64,8 +64,8 @@ try {
   }
   await assertPrimaryDestinationSelected("Admin");
 
-  await page.getByRole("button", { name: "Admin", exact: true }).click();
-  await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Business", exact: true }).click();
+  await page.getByRole("heading", { name: "Business", exact: true }).waitFor();
 
   const sections = [
     { id: "business-setup", label: "Business setup", marker: "Business-wide settings are owned by Business Settings" },
