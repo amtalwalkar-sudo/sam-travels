@@ -16,11 +16,17 @@ import {
  dispatchCommittedFeatureEvent,
 } from "../packages/application/src";
 import { executeRegisteredCalculation } from "../packages/core/src/feature-contracts";
-import { assertDriverCommandContract, resolveDriverContextV1 } from "../packages/domain/src/driver-workflow";
+import { assertDriverCommandContract, assertDriverEventContract, resolveDriverContextV1 } from "../packages/domain/src/driver-workflow";
 
 const gps:GpsFix={latitude:19.076,longitude:72.8777,horizontalAccuracyM:8,fixAt:"2026-11-03T10:00:00.000Z",provider:"browser-geolocation"};
 describe("durable single-driver workflow",()=>{
  beforeEach(async()=>{await browserDatabase.delete();await browserDatabase.open()});
+ it("validates driver-event authorship by driver identity without requiring a person identity",()=>{
+  const command=createDriverCommand({schemaVersion:1,revision:1,state:"shift_active"},"trip_start","pwa","driver-author-contract","2026-11-08T10:00:00.000Z");
+  const event={eventId:command.eventId,command,gps,committedAt:"2026-11-08T10:00:00.000Z",revision:2,createdBy:{driverId:"driver-001",role:"driver" as const}};
+  expect(()=>assertDriverEventContract(event)).not.toThrow();
+  expect(()=>assertDriverEventContract({...event,createdBy:{personId:"person-001",role:"driver" as const}})).toThrow("invalid_driver_event_author");
+ });
  it("validates the exact immutable driverContext shape and event placement",()=>{
   const base=createDriverCommand({schemaVersion:1,revision:1,state:"shift_active"},"trip_start","pwa","trip-context","2026-11-08T10:00:00.000Z");
   const context={schemaVersion:1 as const,driverId:"driver-001",assignmentId:"assignment-001",vehicleId:"feature:vehicle:MH01AB1234"};
