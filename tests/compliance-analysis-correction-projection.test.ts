@@ -54,13 +54,14 @@ describe("Compliance historical correction projection", () => {
     expect(record.data.validTo).toBe("2026-01-31");
   });
 
-  it("allows the internal Performance allocation projection without an active Admin session", async () => {
+  it("allows business Compliance overview and Performance allocation without an Admin session", async () => {
     const analysis = service([correction], {
       async currentActor() { throw new Error("business_actor_not_active"); },
     });
-    await expect(analysis.getOverview()).rejects.toThrow("business_actor_not_active");
-    const overview = await analysis.getAllocationOverview();
+    const overview = await analysis.getOverview();
+    const allocation = await analysis.getAllocationOverview();
     expect(overview.records[0].data.validTo).toBe("2026-02-28");
+    expect(allocation.records[0].data.validTo).toBe("2026-02-28");
   });
 
   it("feeds corrected immutable premium amounts into Performance allocation reads", async () => {
