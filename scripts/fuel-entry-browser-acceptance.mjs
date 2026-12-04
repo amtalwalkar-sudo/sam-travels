@@ -133,8 +133,8 @@ try {
   assert.equal(purchases.length, 1, "the default full-tank purchase must commit once");
   assert.equal(purchases[0].data.odometerKm, 12345);
   assert.equal(purchases[0].data.partialRefill, false);
-  assert.equal(purchases[0].createdBy?.role, "driver", "Fuel purchase must retain the active Driver actor");
-  assert.equal(typeof purchases[0].createdBy?.personId, "string", "Fuel purchase must retain the linked Driver person identity");
+  assert.equal(purchases[0].createdBy, undefined, "Fuel purchase is car-owned and must not be attributed to a person");
+  assert.equal(purchases[0].data.vehicleId, vehicleId, "Fuel purchase must remain attached to the configured car");
   await assertFuelGpsFailureRetry(page, panel, purchases[0].id, vehicleId);
   committedRows = await readBrowserRecords(page);
   purchases = committedRows.filter(row =>
