@@ -35,12 +35,12 @@ describe("Admin presentation dependency boundaries", () => {
     expect(source("../apps/web/src/ui/AdminTrafficChallanSection.tsx")).toContain("TRAFFIC_CHALLAN_FORM_V1");
   });
 
-  it("keeps Person Identity persistence and session services behind its adapter", () => {
-    const panel = source("../apps/web/src/ui/PersonIdentityPanel.tsx");
-    for (const forbidden of ["AtomicRecordRepository", "getPlatformRecordSource", "getPersonIdentityService", "person-identity-adapters"]) {
-      expect(panel).not.toContain(forbidden);
-    }
-    expect(panel).toContain("AdminIdentityPresentationAdapter");
+  it("removes the obsolete Person Identity panel and adapter from the active workspace", () => {
+    const workspace = source("../apps/web/src/ui/AdminWorkspace.tsx");
+    const context = source("../apps/web/src/ui/admin-services-context.tsx");
+    expect(workspace).not.toContain("PersonIdentityPanel");
+    expect(context).not.toContain("useAdminIdentityAdapter");
+    expect(context).not.toContain("identityAdapter");
   });
 
   it("keeps Maintenance correction service construction outside React presentation", () => {
