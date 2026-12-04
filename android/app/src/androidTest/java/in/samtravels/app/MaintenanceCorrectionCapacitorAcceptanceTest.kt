@@ -118,6 +118,14 @@ class MaintenanceCorrectionCapacitorAcceptanceTest {
         "document.querySelector('.admin-replacement-shell') !== null", 15_000))
     assertTrue("Business management must not require or display an Admin identity", awaitMaintenanceJavascript(activity,
         "!document.querySelector('.admin-replacement-identity') && !Array.from(document.querySelectorAll('label')).some(node => node.textContent.includes('Person name') || node.textContent.includes('Select person'))", 10_000))
+    val existingDriverIdentity = JSONObject(database.records().get("identity:person:person-driver-one")!!.json)
+        .getJSONObject("data")
+    assertTrue("Existing driver remains driver-only",
+        !existingDriverIdentity.getJSONArray("roles").let { roles ->
+          (0 until roles.length()).any { roles.getString(it) == "admin" }
+        })
+    assertTrue("Startup does not create a synthetic Admin identity",
+        database.records().get("identity:person:operator-driver-one") == null)
     val adminSections = listOf("business-setup" to "Business start date", "vehicle" to "Add vehicle", "driver" to "Add driver", "compliance" to "Add compliance / renewal", "finance" to "Add loan", "maintenance" to "Maintenance")
     adminSections.forEach { (id, expected) ->
       readMaintenanceWebViewText(activity, "document.getElementById('admin-section-trigger-$id')?.click()")
