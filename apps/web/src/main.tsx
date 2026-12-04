@@ -139,8 +139,15 @@ async function bootstrap(): Promise<void> {
     }
   };
   await ensureSingleOperatorSetup().catch(error => console.error("Automatic operating setup recovery failed", error));
-  window.addEventListener("work-operating-configuration-updated", () => {
-    void ensureSingleOperatorSetup().catch(error => console.error("Automatic operating setup recovery failed", error));
+  window.addEventListener("work-operating-configuration-updated", event => {
+    const complete = (event as CustomEvent<{ complete?: (error?: unknown) => void }>).detail?.complete;
+    void ensureSingleOperatorSetup().then(
+      () => complete?.(),
+      error => {
+        console.error("Automatic operating setup recovery failed", error);
+        complete?.(error);
+      },
+    );
   });
   const handleBusinessExpenseSubmission = createBusinessExpenseFormSubmissionHandler(
     getApplicationBusinessExpensesService(), getApplicationRecordSource(), businessExpenseEnrichmentQueue,
