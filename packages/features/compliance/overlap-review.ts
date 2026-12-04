@@ -2,7 +2,7 @@ import { isComplianceCalendarDate } from "./records";
 
 export type ComplianceOverlapReviewActorV1 = Readonly<{
   actorId: string;
-  role: "admin" | "driver";
+  role: "admin" | "driver" | "business";
 }>;
 
 export type ComplianceOverlapReviewSourceV1 = Readonly<{
