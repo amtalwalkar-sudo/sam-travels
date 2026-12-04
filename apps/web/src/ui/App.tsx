@@ -70,7 +70,7 @@ function AppWorkspace({
 function AppWorkspaceContent({
   ShellRenderer = ApplicationShell, runtimeRegistry, platformRepository,
   fullCostBreakeven, performanceCalculation,
-}: AppProps) {
+}: Omit<AppProps, "timelineEnrichment">) {
   const [activeScreen, setActiveScreen] = useState<PrimaryScreen>(primaryShellDefinition.initialScreen);
   const workspace = useDriverWorkspace(runtimeRegistry, platformRepository);
 
