@@ -28,7 +28,7 @@ class DriverWorkflowStoreTest {
     @After fun closeDatabase() = db.close()
 
     private fun command(id: String, event: String = "shift_start", seedIdentity: Boolean = true): JSONObject {
-        if (seedIdentity) DriverWorkflowIdentityTestFixtures.seed(db, "driver-test", "person-test")
+        if (seedIdentity) DriverWorkflowIdentityTestFixtures.seed(db, "driver-test")
         return JSONObject()
             .put("schemaVersion", 1)
             .put("commandId", id)
@@ -59,7 +59,7 @@ class DriverWorkflowStoreTest {
         assertEquals("event-1", JSONObject(db.logBookEvents().list().single().json).getString("eventId"))
         val committedEvent = JSONObject(db.logBookEvents().list().single().json)
         assertEquals("native_overlay", committedEvent.getJSONObject("command").getString("originSurface"))
-        assertEquals("person-test", committedEvent.getJSONObject("createdBy").getString("personId"))
+        assertEquals("driver-test", committedEvent.getJSONObject("createdBy").getString("driverId"))
         assertEquals("driver", committedEvent.getJSONObject("createdBy").getString("role"))
         val outbox = JSONObject(db.records().get("driver-outbox:1")!!.json)
         assertEquals("logbook.work-driver-events.v1", outbox.getString("integrationId"))
