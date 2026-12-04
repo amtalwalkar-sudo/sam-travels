@@ -91,7 +91,11 @@ export function DriverSection() {
         }
       }
       await services.formRuntime.save(DRIVER_FORM_V1, current);
-      window.dispatchEvent(new Event("work-operating-configuration-updated"));
+      await new Promise<void>((resolve, reject) => {
+        window.dispatchEvent(new CustomEvent("work-operating-configuration-updated", {
+          detail: { complete: (error?: unknown) => error ? reject(error) : resolve() },
+        }));
+      });
       closeForm(); setMessage(editing ? "Driver updated." : "Driver created."); await refresh();
     } catch (e) {
       const current = copyRef.current;
