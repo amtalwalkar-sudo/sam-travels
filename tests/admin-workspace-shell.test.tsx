@@ -18,7 +18,8 @@ describe("replaceable Business workspace shell", () => {
     const markup = renderToStaticMarkup(createElement(AdminWorkspaceShell, { sections }));
     for (const section of sections) expect(markup).toContain(`>${section.label}</span>`);
     expect(markup).toContain('aria-label="Business sections"');
-    expect(markup).toContain("Manage business records and operations in one place.");
+    expect(markup).toContain("Business-wide records and corrections belong to the business, not a person.");
+    expect(markup).toContain("Vehicle records belong to the Vehicle; driving records belong to the Driver.");
     expect(markup).toContain("<h2>Business</h2>");
     expect(markup).not.toContain("Admin identity");
   });
