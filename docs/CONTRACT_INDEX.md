@@ -4,6 +4,10 @@
 **Repository-wide inventory and reconciliation record:** [Markdown Documentation Audit](MARKDOWN_DOCUMENTATION_AUDIT.md).  
 **Authority rule:** Each document owns only the responsibility explicitly assigned below. Supporting documents link to the owner rather than redefining its rules.
 
+## Current product ownership amendment (2026-12-04)
+
+- [Single-Car / Single-Driver Business Ownership and Attribution Contract](SINGLE_CAR_SINGLE_DRIVER_OWNERSHIP_CONTRACT.md) — authoritative business ownership, attribution, no-Admin, migration and acceptance rules. It supersedes conflicting legacy Admin/fleet assumptions.
+
 ## Six-area documentation navigation
 
 The repository is organised into six logical areas. Existing contract paths remain stable; this is a navigation and authority structure, not a mass file move.
