@@ -1,5 +1,8 @@
 # Admin Functional Specification
 
+> **Product amendment — 2026-12-04:** The former Admin-person and multi-vehicle/multi-driver model is retired for this product. Sam Travels is a single-business, single-car, single-driver app. Car-owned records attach to the stable car ID; driver-owned records attach to the stable driver ID; business-wide records remain explicitly unassigned and must not be attached to an Admin or substituted Driver. There is no Admin person, account or role. The normative ownership, attribution, migration and acceptance rules are in [Single-Car / Single-Driver Business Ownership and Attribution Contract](SINGLE_CAR_SINGLE_DRIVER_OWNERSHIP_CONTRACT.md), which supersedes conflicting sections below. The word “Admin” may remain as a legacy screen/module name temporarily, but it is not a business person, role, owner or authorization requirement.
+
+
 **Status:** Approved and frozen at the product-design level, subject only to explicit owner-approved policy amendments (latest: historical-record immutability, 2026-11-11)  
 **Approval date:** 2026-11-07; Compliance policy amendment approved 2026-11-12  
 **Implementation status:** Partial web workspace and section UI exist; end-to-end implementation and acceptance are not yet complete. This document authorizes product behaviour but does not itself prove runtime conformance.  
