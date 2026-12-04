@@ -38,7 +38,7 @@ try {
   };
 
   await assertPrimaryDestinationSelected("Drive");
-  for (const destination of ["Timeline", "Performance", "Admin"]) {
+  for (const destination of ["Timeline", "Performance", "Business"]) {
     await page.getByRole("button", { name: destination, exact: true }).click();
     await assertPrimaryDestinationSelected(destination);
   }
@@ -62,7 +62,7 @@ try {
       await settingsTrigger.evaluate(element => element.classList.contains("active"))) {
     throw new Error("Settings_selection_not_cleared_when_panel_closes");
   }
-  await assertPrimaryDestinationSelected("Admin");
+  await assertPrimaryDestinationSelected("Business");
 
   await page.getByRole("button", { name: "Business", exact: true }).click();
   await page.getByRole("heading", { name: "Business", exact: true }).waitFor();
