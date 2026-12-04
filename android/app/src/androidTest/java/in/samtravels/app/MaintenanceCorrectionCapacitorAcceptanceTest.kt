@@ -116,10 +116,8 @@ class MaintenanceCorrectionCapacitorAcceptanceTest {
     readMaintenanceWebViewText(activity, "Array.from(document.querySelectorAll('.bottom-navigation-item')).find(node => node.textContent.trim() === 'Admin')?.click()")
     assertTrue("Admin", awaitMaintenanceJavascript(activity,
         "document.querySelector('.admin-replacement-shell') !== null", 15_000))
-    assertTrue("Single operator is automatically recognized as Admin for business management", awaitMaintenanceJavascript(activity,
-        "Array.from(document.querySelectorAll('.admin-capability-panel')).some(node => node.textContent.includes('Admin:') && node.textContent.includes('Driver One'))", 15_000))
-    assertTrue("No separate Admin/person enrollment is required", awaitMaintenanceJavascript(activity,
-        "!Array.from(document.querySelectorAll('label')).some(node => node.textContent.includes('Person name') || node.textContent.includes('Select person'))", 10_000))
+    assertTrue("Business management must not require or display an Admin identity", awaitMaintenanceJavascript(activity,
+        "!document.querySelector('.admin-capability-panel') && !Array.from(document.querySelectorAll('label')).some(node => node.textContent.includes('Person name') || node.textContent.includes('Select person'))", 10_000))
     val adminSections = listOf("business-setup" to "Business start date", "vehicle" to "Add vehicle", "driver" to "Add driver", "compliance" to "Add compliance / renewal", "finance" to "Add loan", "maintenance" to "Maintenance")
     adminSections.forEach { (id, expected) ->
       readMaintenanceWebViewText(activity, "document.getElementById('admin-section-trigger-$id')?.click()")
