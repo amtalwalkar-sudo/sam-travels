@@ -45,6 +45,11 @@ export function AdminHistoricalTripBackfillSection() {
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not load historical trips."); }
   }, [service, driverRecords, vehicles]);
   useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    const refreshOperatingProfile = () => { void refresh(); };
+    window.addEventListener("work-operating-configuration-updated", refreshOperatingProfile);
+    return () => window.removeEventListener("work-operating-configuration-updated", refreshOperatingProfile);
+  }, [refresh]);
   function change(field: keyof typeof form, value: string) { setForm(previous => ({ ...previous, [field]: value })); }
   async function save(event: FormEvent) {
     event.preventDefault(); setBusy(true); setMessage("");
