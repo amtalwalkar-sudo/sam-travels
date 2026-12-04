@@ -68,6 +68,13 @@ describe("replaceable Work screen shell", () => {
     expect(source).not.toContain("FeatureScreenHost");
   });
 
+  it("does not ask the driver for an Admin identity or manual person selection", async () => {
+    const source = await readFile("packages/features/work/presentation/DriverWorkflowPanel.tsx", "utf8");
+    expect(source).not.toContain("Enter the Admin name");
+    expect(source).toContain("no Admin person, role or manual selection is required");
+    expect(source).toContain("Business → Driver and Vehicle");
+  });
+
   it("scopes responsive and touch-friendly styling to the Work shell", async () => {
     const css = await readFile("packages/features/work/presentation/work-screen.css", "utf8");
     expect(css).toContain(".work-screen-shell");
