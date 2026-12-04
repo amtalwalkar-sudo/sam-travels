@@ -8,7 +8,7 @@ export type ComplianceReviewEvent = Readonly<{
   eventId: string;
   sourceRecords: readonly [{ recordId: string; recordRevision: number }, { recordId: string; recordRevision: number }];
   from: string; to: string; decision: "confirmed" | "rejected"; decisionRevision: number; supersedesEventId?: string;
-  actor: { actorId: string; role: "admin" | "driver" }; rationale: string; recordedAt: string;
+  actor: { actorId: string; role: "admin" | "driver" | "business" }; rationale: string; recordedAt: string;
 }>;
 export interface ComplianceReviewEventPort {
   list(): Promise<ComplianceReviewEvent[]>;
