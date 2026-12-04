@@ -1,6 +1,6 @@
 const CACHE_PREFIX = "sam-travels-shell-";
-const CACHE = `${CACHE_PREFIX}2`;
-const CORE = ["/", "/manifest.webmanifest", "/icon.svg"];
+const CACHE = `${CACHE_PREFIX}3`;
+const CORE = ["/", "/manifest.webmanifest", "/icons/icon-192.svg", "/icons/icon-512.svg", "/icons/icon-maskable.svg"];
 
 function isShellAsset(request) {
   const url = new URL(request.url);
