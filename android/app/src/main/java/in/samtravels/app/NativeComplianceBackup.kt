@@ -166,7 +166,8 @@ internal object NativeComplianceBackup {
                 event.optString("rationale").isNotBlank()) { "compliance_overlap_review_invalid" }
             val actor = event.optJSONObject("actor") ?: error("compliance_overlap_review_actor_required")
             require(actor.optString("actorId").matches(Regex("[A-Za-z0-9_-]{1,128}")) &&
-                actor.optString("role") in setOf("admin", "driver")) {
+                actor.optString("role") in setOf("admin", "driver", "business") &&
+                (actor.optString("role") != "business" || actor.optString("actorId") == "business")) {
                 "compliance_overlap_review_actor_required"
             }
             runCatching { Instant.parse(event.optString("recordedAt")) }
