@@ -98,8 +98,8 @@ class ComplianceCorrectionCapacitorAcceptanceTest {
         "Array.from(document.querySelectorAll('.bottom-navigation-item')).some(node => node.textContent.trim() === 'Admin')", 10_000))
       readMaintenanceWebViewText(page, "Array.from(document.querySelectorAll('.bottom-navigation-item')).find(node => node.textContent.trim() === 'Admin')?.click()")
       assertTrue("Admin ready", awaitMaintenanceJavascript(page, "document.querySelector('.admin-replacement-shell') !== null", 15_000))
-      assertTrue("Single operator is automatically recognized as Admin for business management", awaitMaintenanceJavascript(page,
-        "Array.from(document.querySelectorAll('.admin-capability-panel')).some(node => node.textContent.includes('Admin:') && node.textContent.includes('Test Driver'))", 15_000))
+      assertTrue("Business management opens without an Admin identity", awaitMaintenanceJavascript(page,
+        "document.querySelector('.admin-replacement-shell') !== null && !document.querySelector('.admin-replacement-identity')", 15_000))
       assertTrue("No separate Admin/person enrollment is required", awaitMaintenanceJavascript(page,
         "!Array.from(document.querySelectorAll('label')).some(node => node.textContent.includes('Person name') || node.textContent.includes('Select person'))", 10_000))
       readMaintenanceWebViewText(page, "document.getElementById('admin-section-trigger-compliance')?.click()")
@@ -140,7 +140,9 @@ class ComplianceCorrectionCapacitorAcceptanceTest {
       assertEquals("totalCostPaise", corrections.single().getString("fieldPath"))
       assertEquals(36500L, corrections.single().getLong("beforeValue"))
       assertEquals(73000L, corrections.single().getLong("afterValue"))
-      assertEquals("admin", corrections.single().getJSONObject("actor").getString("role"))
+      assertEquals("business", corrections.single().getJSONObject("actor").getString("role"))
+      assertEquals("business", corrections.single().getJSONObject("actor").getString("actorId"))
+      assertTrue("Business correction must not carry a person author", JSONObject(database.records().get("historical-correction:" + corrections.single().getString("correctionId"))!!.json).isNull("createdBy"))
       val head = JSONObject(database.records().get(chainId)!!.json).getJSONObject("data")
       assertEquals(1, head.getInt("chainRevision"))
       assertEquals(corrections.single().getString("correctionId"), head.getString("headCorrectionId"))
