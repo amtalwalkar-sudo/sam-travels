@@ -178,3 +178,53 @@ export async function exerciseDriverIdentityLinkAndActivationFailure(page, displ
   await activate.click();
   await page.getByRole("status").filter({ hasText: "Role activated." }).waitFor({ state: "visible" });
 }
+
+
+/** A failed automatic assignment must leave no partial Work selection and remain retryable. */
+export async function exerciseAutomaticWorkDriverSetupFailure(page, driverId, vehicleId) {
+  const assignmentId = "feature:driver-records:assignment:" + driverId;
+  await page.evaluate(async ({ assignmentId }) => {
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction("records", "readwrite");
+      tx.objectStore("records").delete("work:selected-driver");
+      tx.objectStore("records").delete(assignmentId);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+    db.close();
+  }, { assignmentId });
+
+  await failNextPut(page, "assignment", "injected_automatic_assignment_failure", "__restoreAutomaticAssignmentPut");
+  const failure = await page.evaluate(() => new Promise(resolve => {
+    window.dispatchEvent(new CustomEvent("work-operating-configuration-updated", {
+      detail: { complete: error => resolve(error ? String(error) : "") },
+    }));
+  }));
+  assert.match(failure, /injected_automatic_assignment_failure/,
+    "the automatic setup attempt must surface the injected assignment failure");
+
+  const retry = page.getByRole("button", { name: "Retry automatic Work setup", exact: true });
+  await retry.waitFor({ state: "visible" });
+  const partial = await readRecords(page);
+  assert.equal(partial.some(row => row.id === "work:selected-driver" && !row.deletedAt), false,
+    "failed automatic assignment must not leave a selected Work Driver");
+  assert.equal(partial.some(row => row.id === assignmentId && !row.deletedAt), false,
+    "failed automatic assignment must not leave a partial assignment record");
+
+  await page.evaluate(() => window.__restoreAutomaticAssignmentPut?.());
+  await retry.click();
+  await page.getByRole("status").filter({ hasText: "Automatic Work setup completed." }).waitFor({ state: "visible" });
+  const recovered = await readRecords(page);
+  const selected = recovered.find(row => row.id === "work:selected-driver" && !row.deletedAt);
+  const assignment = recovered.find(row => row.id === assignmentId && !row.deletedAt);
+  const current = assignment?.data?.assignments?.filter(item => !item.unassignedAt) ?? [];
+  assert.equal(selected?.data?.driverId, driverId, "retry must persist the sole Work Driver selection");
+  assert.equal(current.length, 1, "retry must persist exactly one active assignment");
+  assert.equal(current[0].vehicleId, vehicleId, "retry must restore the sole Driver–Vehicle pair");
+}
