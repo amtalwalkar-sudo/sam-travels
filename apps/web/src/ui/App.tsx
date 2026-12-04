@@ -5,6 +5,7 @@ import { BackupPanel } from "./BackupPanel";
 import { getPlatformRecordSource } from "../native-store";
 import { createTripFinancialFormRuntimeV1 } from "../../../../packages/application/src/trip-financial-form-runtime";
 import { TripFinancialCorrectionServiceV1 } from "../../../../packages/application/src/trip-financial-correction-service";
+import { cancellationFeeObligationId } from "../../../../packages/application/src/trip-financial-service";
 import { TripFinancialFormRuntimeProvider } from "./trip-financial-form-context";
 import { DeviceReadinessPrompt } from "./DeviceReadinessPrompt";
 import { useDriverWorkspace } from "./use-driver-workspace";
@@ -42,8 +43,14 @@ export function App(props: AppProps) {
     const corrections = new TripFinancialCorrectionServiceV1(
       props.platformRepository, businessActor, getPlatformRecordSource(),
     );
+    const currentDriverAuthor = async (tripId: string) => {
+      const obligation = await props.platformRepository.get(cancellationFeeObligationId(tripId));
+      const driverId = (obligation?.data as { tripContext?: { driverId?: string } } | undefined)?.tripContext?.driverId;
+      if (typeof driverId !== "string" || !driverId.trim()) throw new Error("trip_financial_driver_context_missing");
+      return { driverId, role: "driver" as const };
+    };
     return createTripFinancialFormRuntimeV1(
-      props.platformRepository, getPlatformRecordSource(), undefined, corrections,
+      props.platformRepository, getPlatformRecordSource(), currentDriverAuthor, corrections,
     );
   }, [props.platformRepository]);
   return <TripFinancialFormRuntimeProvider value={tripFinancialForms}>
