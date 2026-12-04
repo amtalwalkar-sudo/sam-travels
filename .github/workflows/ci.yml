@@ -47,9 +47,9 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Persist generated lockfile on the pull request branch
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || github.event_name == 'workflow_dispatch'
         env:
-          PR_BRANCH: ${{ github.head_ref }}
+          PR_BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
         run: |
           set -euo pipefail
           cp package-lock.json "$RUNNER_TEMP/package-lock.json"
