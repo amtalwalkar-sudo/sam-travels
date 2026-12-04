@@ -124,12 +124,7 @@ async function bootstrap(): Promise<void> {
   initializeApplicationFinanceLoanPaymentService(repository, financeLoans, undefined, financePrepayments, undefined, operatingConfiguration);
   initializeApplicationFinanceLoanSettlementService(repository, financeLoans, financePrepayments, undefined, undefined, operatingConfiguration);
   initializeApplicationComplianceService(repository, assertComplianceRecordV1, vehicles, undefined, operatingConfiguration);
-  const complianceReviewEvents = new ComplianceOverlapReviewService(repository, {
-    currentActor: async () => {
-      const actor = await getPersonIdentityService().currentActor();
-      return { actorId: actor.actorId, role: actor.role };
-    },
-  }, getApplicationRecordSource());
+  const complianceReviewEvents = new ComplianceOverlapReviewService(repository, businessCorrectionActor, getApplicationRecordSource());
   initializeApplicationComplianceAnalysisService(
     getApplicationComplianceService(), complianceReviewEvents, getPersonIdentityService(), {
       analyzeCoverage: analyzeComplianceCoverage,
