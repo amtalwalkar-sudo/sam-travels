@@ -33,7 +33,6 @@ import { registerBrowserBackupParticipants } from "./register-browser-backup-par
 import { createBusinessExpenseFormSubmissionHandler, getFuelLocationCaptureStatusForPurchase, retryFuelLocationCaptureForPurchase, startAutomaticFuelLocationRetries } from "./business-expense-form-submission";
 import { createBusinessExpenseEnrichmentQueue, startAutomaticBusinessExpenseLocationEnrichment } from "./business-expense-enrichment-runtime";
 import { isNativeTimelineEnrichmentPlatform } from "./timeline-enrichment-native";
-import type { TimelineEnrichmentQueue } from "../../../packages/features/timeline";
 import { createBusinessExpenseHistoricalCorrections } from "./business-expense-corrections";
 import { initializePersonIdentityRuntime, getPersonIdentityService } from "./person-identity-runtime";
 import { createAdminPresentationAdapters } from "./admin-presentation-adapters";
