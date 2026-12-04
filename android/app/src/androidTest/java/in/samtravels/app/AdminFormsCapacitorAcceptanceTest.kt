@@ -229,7 +229,7 @@ class AdminFormsCapacitorAcceptanceTest {
                 .forEach { assertTrue("Room persists " + it, records.contains(it)) }
             activity = TripFinancialCorrectionAcceptanceSupport.assertTripFinancialCorrection(
                 activity, this, db, configuredDriverData.getString("driverId"), vehicleRecordId, assignmentHistory.id,
-                marker + " Admin", verifyBackupRestore = true,
+                verifyBackupRestore = true,
             )
             val backup = NativeBackupCoverage.exportBusinessRecords(db) { false }
             NativeBackupCoverage.validateBusinessRecords(backup)
