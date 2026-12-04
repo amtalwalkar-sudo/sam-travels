@@ -19,7 +19,7 @@ class DriverWorkflowIdentityAttributionTest {
     private fun gps() = JSONObject().put("latitude", 19.076).put("longitude", 72.8777)
         .put("horizontalAccuracyM", 8.0).put("fixAt", java.time.Instant.now().toString()).put("provider", "android-test")
 
-    @Test fun committedNativeEventCarriesLinkedPersonAuthorAndFailsClosedWithoutLink() {
+    @Test fun committedNativeEventCarriesDriverAuthorWithoutPersonLink() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java).allowMainThreadQueries().build()
         try {
@@ -28,7 +28,7 @@ class DriverWorkflowIdentityAttributionTest {
             DriverWorkflowStore.complete(db, "attributed-event", gps())
             val event = JSONObject(db.logBookEvents().list().single().json)
             assertEquals("native_overlay", event.getJSONObject("command").getString("originSurface"))
-            assertEquals("person-test", event.getJSONObject("createdBy").getString("personId"))
+            assertEquals("driver-test", event.getJSONObject("createdBy").getString("driverId"))
             assertEquals("driver", event.getJSONObject("createdBy").getString("role"))
         } finally { db.close() }
 
@@ -41,14 +41,13 @@ class DriverWorkflowIdentityAttributionTest {
                 .put("driverId", "driver-without-link").put("name", "Driver").put("lifecycleState", "active"))
             isolated.records().put(StoredRecord("feature:driver-records:driver:driver-without-link", driver.toString(), 1, now))
             DriverWorkflowStore.queue(isolated, command("unlinked-event"))
-            val failure = runCatching { DriverWorkflowStore.complete(isolated, "unlinked-event", gps()) }.exceptionOrNull()
-            assertEquals("driver_person_link_missing", failure?.message)
-            assertTrue(isolated.logBookEvents().list().isEmpty())
-            assertEquals("pending_location", JSONObject(isolated.records().get("driver-intent:unlinked-event")!!.json).getString("status"))
+            DriverWorkflowStore.complete(isolated, "unlinked-event", gps())
+            val unlinkedEvent = JSONObject(isolated.logBookEvents().list().single().json)
+            assertEquals("driver-without-link", unlinkedEvent.getJSONObject("createdBy").getString("driverId"))
         } finally { isolated.close() }
     }
 
-    @Test fun liveOverlayWorkflowV2AttributesShiftAndSubsequentOverlayEventsToLinkedPerson() {
+    @Test fun liveOverlayWorkflowV2AttributesShiftAndSubsequentOverlayEventsToDriver() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java).allowMainThreadQueries().build()
         try {
@@ -80,9 +79,9 @@ class DriverWorkflowIdentityAttributionTest {
             DriverWorkflowStore.complete(db, startId, gps())
             val firstEvent = JSONObject(db.logBookEvents().list().single().json)
             assertEquals("native_overlay", firstEvent.getJSONObject("command").getString("originSurface"))
-            assertEquals("person-live-overlay", firstEvent.getJSONObject("createdBy").getString("personId"))
-            assertEquals("person-live-overlay", DriverWorkflowStore.snapshot(db)
-                .getJSONObject("shiftAuthor").getString("personId"))
+            assertEquals(driverId, firstEvent.getJSONObject("createdBy").getString("driverId"))
+            assertEquals(driverId, DriverWorkflowStore.snapshot(db)
+                .getJSONObject("shiftAuthor").getString("driverId"))
 
             val endId = "live-overlay-shift-end"
             val end = JSONObject().put("schemaVersion", 1).put("commandId", endId)
@@ -95,7 +94,7 @@ class DriverWorkflowIdentityAttributionTest {
             val events = db.logBookEvents().list().map { JSONObject(it.json) }
             assertEquals(2, events.size)
             assertTrue(events.all { it.getJSONObject("command").getString("originSurface") == "native_overlay" })
-            assertTrue(events.all { it.getJSONObject("createdBy").getString("personId") == personId })
+            assertTrue(events.all { it.getJSONObject("createdBy").getString("driverId") == driverId })
             assertTrue(events.all { it.getJSONObject("createdBy").getString("role") == "driver" })
         } finally { db.close() }
     }
@@ -110,9 +109,9 @@ class DriverWorkflowIdentityAttributionTest {
             val envelope = JSONObject(row.json).put("deletedAt", java.time.Instant.now().toString())
             db.records().put(StoredRecord(row.id, envelope.toString(), row.schemaVersion, row.updatedAt))
             DriverWorkflowStore.queue(db, command("deleted-link-event"))
-            val failure = runCatching { DriverWorkflowStore.complete(db, "deleted-link-event", gps()) }.exceptionOrNull()
-            assertEquals("driver_person_link_missing", failure?.message)
-            assertTrue(db.logBookEvents().list().isEmpty())
+            DriverWorkflowStore.complete(db, "deleted-link-event", gps())
+            val event = JSONObject(db.logBookEvents().list().single().json)
+            assertEquals("driver-deleted-link", event.getJSONObject("createdBy").getString("driverId"))
         } finally { db.close() }
     }
 
