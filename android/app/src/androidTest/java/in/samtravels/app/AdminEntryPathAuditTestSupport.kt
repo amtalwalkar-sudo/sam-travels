@@ -7,9 +7,8 @@ import org.junit.Assert.assertNotNull
 import org.json.JSONObject
 import org.junit.Assert.assertTrue
 internal object AdminEntryPathAuditTestSupport {
-    fun assertAdminActor(actor: JSONObject?, label: String) {
-        assertTrue("$label actor", actor != null && actor.optString("personId").isNotBlank() &&
-            actor.optString("role") == "admin")
+    fun assertUnassignedActor(actor: JSONObject?, label: String) {
+        assertTrue("$label must not have a person author", actor == null)
     }
     fun clickEnabled(activity: MainActivity, support: AdminFormsCapacitorAcceptanceTest, label: String) {
         val safe = label.replace("'", "\\'")
@@ -47,7 +46,6 @@ internal object AdminEntryPathAuditTestSupport {
         support: AdminFormsCapacitorAcceptanceTest,
         db: LocalDatabase,
         marker: String,
-        adminDisplayName: String,
     ): Pair<MainActivity, String> {
         var activity = startingActivity
         support.eval(activity, "window.Capacitor?.Plugins?.RoomStore?.armWorkingCopyCompletionFailure?.().then(()=>window.__stage3AdminRoomFailureArmed=true)")
@@ -102,16 +100,6 @@ internal object AdminEntryPathAuditTestSupport {
         support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Admin')n.click()})")
         assertTrue("Admin workspace returns after restart",
             support.await(activity, "!!document.querySelector('.admin-replacement-shell')", 15000))
-        val adminPerson = db.records().list().firstOrNull { row ->
-            row.id.startsWith("identity:person:") &&
-                JSONObject(row.json).getJSONObject("data").optString("displayName") == adminDisplayName
-        } ?: error("stage3_admin_identity_missing")
-        val adminPersonId = JSONObject(adminPerson.json).getJSONObject("data").getString("personId")
-        support.set(activity, "Select person", adminPersonId)
-        support.set(activity, "Active role", "admin")
-        support.click(activity, "Activate role")
-        assertTrue("Admin session is reactivated after Platform Fee recovery restart",
-            support.await(activity, "document.querySelector('[role=status]')?.textContent.includes('Role activated')", 15000))
         support.eval(activity, "(()=>{const p=document.getElementById('admin-section-panel-finance');if(p?.hidden)document.getElementById('admin-section-trigger-finance')?.click()})()")
         assertTrue("Pending Platform Fee draft is recovered in the rendered Admin form",
             support.await(activity, """(()=>{const s=[...document.querySelectorAll('.admin-capability-panel')].find(n=>n.querySelector('h3')?.textContent==='Platform Fees');return s?.textContent.includes('Draft · pending')&&[...s.querySelectorAll('input')].some(i=>i.value==='FEE-$marker')})()""", 15000))
@@ -161,21 +149,6 @@ internal object AdminEntryPathAuditTestSupport {
     ): Pair<MainActivity, String> {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         var activity = startingActivity
-        val adminPerson = db.records().list().firstOrNull { row ->
-            row.id.startsWith("identity:person:") &&
-                JSONObject(row.json).getJSONObject("data").optString("displayName") == adminDisplayName
-        } ?: error("stage3_admin_identity_missing")
-        val adminPersonId = JSONObject(adminPerson.json).getJSONObject("data").getString("personId")
-        fun reactivateAdmin() {
-            support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Admin')n.click()})")
-            assertTrue("Admin workspace returns after WebView recreation",
-                support.await(activity, "!!document.querySelector('.admin-replacement-shell')", 15000))
-            support.set(activity, "Select person", adminPersonId)
-            support.set(activity, "Active role", "admin")
-            support.click(activity, "Activate role")
-            assertTrue("Admin session is reactivated after WebView recreation",
-                support.await(activity, "document.querySelector('[role=status]')?.textContent.includes('Role activated')", 15000))
-        }
         support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Drive')n.click()})")
         assertTrue("Work screen exposes Fuel Entry without an active shift",
             support.await(activity, "!!document.querySelector('.fuel-entry-toggle')", 15000))
@@ -228,7 +201,6 @@ internal object AdminEntryPathAuditTestSupport {
         ) as MainActivity
         assertTrue("WebView restarts and restores navigation; page=" + support.javascriptValue(activity, "document.body.innerText"),
             support.await(activity, "!!document.querySelector('.bottom-navigation-item')", 30000))
-        reactivateAdmin()
         support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Drive')n.click()})")
         assertTrue("Fuel launcher survives WebView recreation",
             support.await(activity, "!!document.querySelector('.fuel-entry-toggle')", 15000))
