@@ -70,7 +70,7 @@ try {
   const sections = [
     { id: "business-setup", label: "Business setup", marker: "Business-wide settings are owned by Business Settings" },
     { id: "vehicle", label: "Vehicle", marker: "Vehicle owns canonical registration identity and lifecycle" },
-    { id: "driver", label: "Driver", marker: "Configure one active Driver with the single active Vehicle", extraMarker: "Correct submitted fare, toll and parking values" },
+    { id: "driver", label: "Driver", marker: "The single active Driver and Vehicle are paired automatically", extraMarker: "Correct submitted fare, toll and parking values" },
     { id: "compliance", label: "Compliance", marker: "Expiry warning is 15 calendar days" },
     { id: "finance", label: "Finance", marker: "Platform Fees" },
     { id: "maintenance", label: "Maintenance", marker: "Record actual service visits and itemised costs" },
@@ -89,9 +89,9 @@ try {
     console.log("Admin section rendered:", section.label);
   }
 
-  const identity = page.getByRole("region", { name: "People and roles" });
-  await identity.getByLabel("Person name").waitFor({ state: "visible" });
-  console.log("Admin identity panel rendered outside section navigation.");
+  const identity = page.getByRole("region", { name: "Admin identity setup" });
+  await identity.getByLabel("Admin name").waitFor({ state: "visible" });
+  console.log("Single Admin name setup rendered outside section navigation.");
 
   // Revisit every Admin section at a narrow Android-sized viewport and verify
   // page-level fit, label association and keyboard focusability of visible fields.
