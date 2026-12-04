@@ -9,7 +9,7 @@ export const primaryShellDefinition = defineApplicationShell({
     { screen: "Drive", label: "Drive", icon: "drive" },
     { screen: "Timeline", label: "Timeline", icon: "timeline" },
     { screen: "Performance", label: "Performance", icon: "performance" },
-    { screen: "Admin", label: "Business", icon: "admin" },
+    { screen: "Admin", label: "Business", icon: "business" },
   ] as const,
 });
 export type PrimaryScreen = typeof primaryShellDefinition.navigation[number]["screen"];
@@ -26,8 +26,8 @@ export function NavigationIcon({ name }: { name: string }) {
       return <svg {...shared}><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M8 3v4M16 3v4M4 9h16M8 13h2M8 16h5" /></svg>;
     case "performance":
       return <svg {...shared}><path d="M4 19V5M4 19h17" /><path d="m7 15 4-4 3 2 5-6" /><path d="M16 7h3v3" /></svg>;
-    case "admin":
-      return <svg {...shared}><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z" /><path d="m9 12 2 2 4-4" /></svg>;
+    case "business":
+      return <svg {...shared}><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5M8 10h.01M12 10h.01M16 10h.01" /></svg>;
     default:
       return <span className="navigation-icon-fallback" aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>;
   }
