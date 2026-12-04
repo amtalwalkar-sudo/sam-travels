@@ -51,8 +51,10 @@ function validAuthor(value: unknown): value is RecordAuthorV1 {
 }
 export async function requireFinanceAdminAuthor(
   resolver?: () => Promise<RecordAuthorV1>,
-): Promise<RecordAuthorV1> {
-  if (!resolver) throw new Error("finance_admin_actor_required");
+): Promise<RecordAuthorV1 | undefined> {
+  // New single-operator installations have no Admin person. Finance records remain
+  // car-owned through loanId/vehicleId and deliberately omit person attribution.
+  if (!resolver) return undefined;
   const author = await resolver();
   if (!author || author.role !== "admin" ||
       typeof author.personId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(author.personId)) {
