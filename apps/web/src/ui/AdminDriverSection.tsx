@@ -116,9 +116,13 @@ export function DriverSection() {
     finally { setBusy(false); }
   }
 
+  const operatingDriver = drivers.find(driver => driver.data.driverId === selectedWorkDriverId)
+    ?? drivers.find(driver => driver.data.lifecycleState === "active")
+    ?? drivers[0];
+
   return <div className="admin-capability-panel">
     <p className="admin-hint">Driver profile, licence and contact details belong to the Driver. The single active Driver is used automatically for Work; no Admin person, role or manual driver selection is required.</p>
-    {!formOpen && <button className="admin-primary" type="button" onClick={() => { void startEdit(); }}>Add driver</button>}
+    {!formOpen && !operatingDriver && <button className="admin-primary" type="button" onClick={() => { void startEdit(); }}>Set up driver</button>}
     {formOpen && <form className="admin-capability-form" onSubmit={save}>
       <div className="loan-form-grid">
         <label>Driver name<input required maxLength={120} disabled={busy || copy?.status === "pending"} value={form.name} onChange={e=>updateField("name",e.target.value)} /></label>
@@ -130,16 +134,14 @@ export function DriverSection() {
       <div className="loan-form-actions"><button className="admin-primary" disabled={busy || !copy}>{busy ? "Saving…" : "Save driver"}</button><button className="admin-secondary" type="button" disabled={busy || copy?.status === "pending"} onClick={closeForm}>Cancel</button></div>
       {copy && <small className="admin-hint">Draft status · {copy.status.replaceAll("_", " ")} · revision {copy.revision}</small>}
     </form>}
-    {drivers.length===0 ? <p className="admin-hint">No driver records yet. Add the business’s single operating Driver here.</p> : drivers.map(driver=>{
-      return <article className="admin-capability-record" key={driver.id}>
-        <div style={{flex:1}}>
-          <strong>{driver.data.name}</strong>
-          <small>{driver.data.mobileNumber ?? "No mobile"} · Licence {driver.data.licenceNumber ?? "not recorded"}{driver.data.licenceExpiryDate ? " · Expires "+driver.data.licenceExpiryDate : ""}</small>
-          <small>{driver.data.lifecycleState}{selectedWorkDriverId === driver.data.driverId ? " · Used automatically for Work" : ""}</small>
-        </div>
-        <button className="admin-secondary" type="button" onClick={()=>{ void startEdit(driver); }}>Edit</button>
-      </article>;
-    })}
+    {!operatingDriver ? <p className="admin-hint">Set up the business’s single Driver profile to use Work.</p> : <article className="admin-capability-record">
+      <div style={{flex:1}}>
+        <strong>{operatingDriver.data.name}</strong>
+        <small>{operatingDriver.data.mobileNumber ?? "No mobile"} · Licence {operatingDriver.data.licenceNumber ?? "not recorded"}{operatingDriver.data.licenceExpiryDate ? " · Expires "+operatingDriver.data.licenceExpiryDate : ""}</small>
+        <small>{operatingDriver.data.lifecycleState} · Single Driver used for Work</small>
+      </div>
+      <button className="admin-secondary" type="button" onClick={()=>{ void startEdit(operatingDriver); }}>Edit driver</button>
+    </article>}
     {message && <p className="admin-message" role="status">{message}</p>}
   </div>;
 }
