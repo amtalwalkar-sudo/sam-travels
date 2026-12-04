@@ -128,9 +128,7 @@ try {
   await page.getByRole("button", { name: "Admin", exact: true }).click();
   await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
 
-  await page.getByLabel("Admin name").fill("Browser Acceptance Admin");
-  await page.getByRole("button", { name: "Save Admin name", exact: true }).click();
-  await page.getByRole("status").filter({ hasText: "Admin identity saved." }).waitFor();
+  // A single active Driver and Vehicle are sufficient; no Admin person enrollment is required.
   await page.evaluate(() => new Promise((resolve, reject) => {
     window.dispatchEvent(new CustomEvent("work-operating-configuration-updated", {
       detail: { complete: error => error ? reject(String(error)) : resolve() },
