@@ -49,7 +49,7 @@ export function App(props: AppProps) {
 }
 
 function AppWorkspace({
-  runtimeRegistry, platformRepository, fullCostBreakeven, performanceCalculation,
+  runtimeRegistry, platformRepository, fullCostBreakeven, performanceCalculation, timelineEnrichment,
 }: AppProps) {
   const { maintenance, recordSource } = useAdminMaintenanceServices();
   const workRuntime = useMemo(() => new WorkApplicationRuntimeV1({
@@ -62,14 +62,14 @@ function AppWorkspace({
 
   return <WorkApplicationRuntimeProvider value={workRuntime}>
     <AppWorkspaceContent {...{
-      runtimeRegistry, platformRepository, fullCostBreakeven, performanceCalculation, timelineEnrichment,
+      runtimeRegistry, platformRepository, fullCostBreakeven, performanceCalculation,
     }} />
   </WorkApplicationRuntimeProvider>;
 }
 
 function AppWorkspaceContent({
   ShellRenderer = ApplicationShell, runtimeRegistry, platformRepository,
-  fullCostBreakeven, performanceCalculation, timelineEnrichment,
+  fullCostBreakeven, performanceCalculation,
 }: AppProps) {
   const [activeScreen, setActiveScreen] = useState<PrimaryScreen>(primaryShellDefinition.initialScreen);
   const workspace = useDriverWorkspace(runtimeRegistry, platformRepository);
