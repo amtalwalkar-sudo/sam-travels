@@ -95,8 +95,13 @@ async function bootstrap(): Promise<void> {
       if (existingLink && !operator) throw new Error("single_operator_linked_person_missing");
       if (!operator) {
         const activeAdmins = people.filter(person => person.status === "active" && person.roles.includes("admin"));
-        if (activeAdmins.length > 1) throw new Error("single_operator_admin_identity_ambiguous");
-        operator = activeAdmins[0] ?? undefined;
+        if (activeAdmins.length > 1) {
+          const matchingAdmins = activeAdmins.filter(person => person.displayName.trim().toLocaleLowerCase() === driver.data.name.trim().toLocaleLowerCase());
+          if (matchingAdmins.length !== 1) throw new Error("single_operator_admin_identity_ambiguous");
+          operator = matchingAdmins[0];
+        } else {
+          operator = activeAdmins[0] ?? undefined;
+        }
         if (!operator) {
           const personId = ("operator-" + driver.data.driverId).replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 128);
           operator = people.find(person => person.personId === personId);
@@ -133,7 +138,7 @@ async function bootstrap(): Promise<void> {
       }
     }
   };
-  await ensureSingleOperatorSetup();
+  await ensureSingleOperatorSetup().catch(error => console.error("Automatic operating setup recovery failed", error));
   window.addEventListener("work-operating-configuration-updated", () => {
     void ensureSingleOperatorSetup().catch(error => console.error("Automatic operating setup recovery failed", error));
   });
