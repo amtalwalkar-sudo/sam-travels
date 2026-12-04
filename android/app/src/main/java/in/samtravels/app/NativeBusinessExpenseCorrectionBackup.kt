@@ -126,21 +126,24 @@ internal object NativeBusinessExpenseCorrectionBackup {
                 val actorId = actor.optString("actorId")
                 // Older backups may contain this metadata; it is never required or used for authority.
                 assertExactKeys(actor, setOf("role", "actorId"), setOf("adminPinVerifiedAt"))
-                require(safeId.matches(actorId) && (role == "driver" || role == "admin")) {
+                require(safeId.matches(actorId) && (role == "driver" || role == "admin" || role == "business") &&
+                    (role != "business" || actorId == "business")) {
                     "business_expense_correction_actor_invalid"
                 }
                 val createdBy = envelope.optJSONObject("createdBy")
-                require(createdBy != null && createdBy.optString("personId") == actorId &&
-                    createdBy.optString("role") == role) {
-                    "business_expense_correction_actor_envelope_mismatch"
-                }
+                val actorMatchesEnvelope = if (role == "business") createdBy == null
+                    else createdBy != null && createdBy.optString("role") == role &&
+                        (createdBy.optString("personId") == actorId || createdBy.optString("driverId") == actorId)
+                require(actorMatchesEnvelope) { "business_expense_correction_actor_envelope_mismatch" }
                 if (actor.has("adminPinVerifiedAt")) {
                     require(validInstant(actor.optString("adminPinVerifiedAt"))) {
                         "business_expense_correction_legacy_actor_metadata_invalid"
                     }
                 }
                 if (role == "driver") {
-                    require(targetEnvelope.optJSONObject("createdBy")?.optString("personId") == actorId) {
+                    val originalAuthor = targetEnvelope.optJSONObject("createdBy")
+                    require(originalAuthor?.optString("personId") == actorId ||
+                        originalAuthor?.optString("driverId") == actorId) {
                         "business_expense_correction_driver_authority_invalid"
                     }
                 }
