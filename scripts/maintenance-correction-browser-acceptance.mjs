@@ -59,14 +59,19 @@ try {
       get.onsuccess = () => resolve(get.result);
       get.onerror = () => reject(get.error);
     });
-    const vehicle = existingRecords.find(row => typeof row.id === "string" &&
+    const existingVehicle = existingRecords.find(row => typeof row.id === "string" &&
       row.id.startsWith("feature:vehicle:") && row.data?.lifecycleState === "active");
-    if (!vehicle) throw new Error("initial_profile_vehicle_not_seeded");
-    const vehicleId = vehicle.id;
-    const vehicleRegistration = vehicle.data.registrationNumber;
+    const vehicleId = existingVehicle?.id ?? "feature:vehicle:MH99MC0001";
+    const vehicleRegistration = existingVehicle?.data?.registrationNumber ?? "MH99MC0001";
     if (typeof vehicleRegistration !== "string" || !vehicleRegistration.trim()) {
-      throw new Error("initial_profile_vehicle_registration_missing");
+      throw new Error("acceptance_vehicle_registration_missing");
     }
+    const vehicleRecord = existingVehicle ? undefined : {
+      id: vehicleId, schemaVersion: 1, createdAt: timestamp, updatedAt: timestamp,
+      source: "web", revision: 1, data: { schemaVersion: 1, registrationNumber: vehicleRegistration,
+        make: "Acceptance Motors", model: "Maintenance Test Car", vehicleType: "Car",
+        fuelType: "CNG", yearOfManufacture: 2024, ownership: "Owned", lifecycleState: "active" },
+    };
     const expense = {
       id: expenseId, schemaVersion: 1, createdAt: timestamp, updatedAt: timestamp,
       source: "web", revision: 1, businessDate: "2026-10-10",
@@ -104,6 +109,7 @@ try {
     };
     await new Promise((resolve, reject) => {
       const tx = db.transaction("records", "readwrite");
+      if (vehicleRecord) tx.objectStore("records").put(vehicleRecord);
       tx.objectStore("records").put(driver);
       tx.objectStore("records").put(selection);
       tx.objectStore("records").put(assignment);
@@ -122,15 +128,14 @@ try {
   await page.getByRole("button", { name: "Admin", exact: true }).click();
   await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
 
-  await page.getByLabel("Person name").fill("Browser Acceptance Admin");
-  await page.getByLabel("Admin role").check();
-  await page.getByRole("button", { name: "Enroll person" }).click();
-  await page.getByRole("status").filter({ hasText: "Person enrolled" }).waitFor();
-
-  await page.locator("label").filter({ hasText: "Select person" }).locator("select").selectOption({ label: "Browser Acceptance Admin" });
-  await page.getByLabel("Active role").selectOption("admin");
-  await page.getByRole("button", { name: "Activate role" }).click();
-  await page.getByRole("status").filter({ hasText: "Role activated" }).waitFor();
+  await page.getByLabel("Admin name").fill("Browser Acceptance Admin");
+  await page.getByRole("button", { name: "Save Admin name", exact: true }).click();
+  await page.getByRole("status").filter({ hasText: "Admin identity saved." }).waitFor();
+  await new Promise((resolve, reject) => {
+    window.dispatchEvent(new CustomEvent("work-operating-configuration-updated", {
+      detail: { complete: error => error ? reject(error) : resolve() },
+    }));
+  });
 
   const maintenanceSection = page.locator(".admin-replacement-section").filter({ hasText: "Maintenance" });
   await maintenanceSection.locator(".admin-replacement-section-trigger").click();
