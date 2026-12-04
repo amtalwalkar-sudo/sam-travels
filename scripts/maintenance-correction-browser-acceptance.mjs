@@ -131,11 +131,11 @@ try {
   await page.getByLabel("Admin name").fill("Browser Acceptance Admin");
   await page.getByRole("button", { name: "Save Admin name", exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Admin identity saved." }).waitFor();
-  await new Promise((resolve, reject) => {
+  await page.evaluate(() => new Promise((resolve, reject) => {
     window.dispatchEvent(new CustomEvent("work-operating-configuration-updated", {
-      detail: { complete: error => error ? reject(error) : resolve() },
+      detail: { complete: error => error ? reject(String(error)) : resolve() },
     }));
-  });
+  }));
 
   const maintenanceSection = page.locator(".admin-replacement-section").filter({ hasText: "Maintenance" });
   await maintenanceSection.locator(".admin-replacement-section-trigger").click();
