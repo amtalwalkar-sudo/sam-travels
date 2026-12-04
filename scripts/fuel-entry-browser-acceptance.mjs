@@ -27,8 +27,8 @@ try {
   }));
   await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
   await page.getByText("Local workspace ready", { exact: true }).waitFor({ timeout: 30000 });
-  await page.getByRole("button", { name: "Admin", exact: true }).click();
-  await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Business", exact: true }).click();
+  await page.getByRole("heading", { name: "Business", exact: true }).waitFor();
   await saveSingleAdminIdentity(page, "Fuel Entry Browser Admin");
   await page.getByRole("button", { name: "Business setup", exact: true }).click();
   await page.getByLabel("Business start date").fill("2024-01-01");
@@ -198,8 +198,8 @@ try {
   assert.equal(Object.hasOwn(reloadedPurchase.data, "locationEvidence"), false,
     "Fuel GPS evidence is stored separately from the immutable purchase source record");
   await page.waitForTimeout(500);
-  await page.getByRole("button", { name: "Admin", exact: true }).click();
-  await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Business", exact: true }).click();
+  await page.getByRole("heading", { name: "Business", exact: true }).waitFor();
   await page.getByRole("button", { name: "Drive", exact: true }).click();
   await page.locator(".fuel-entry-toggle").waitFor({ state: "visible" });
   await page.locator(".fuel-entry-toggle").click();
