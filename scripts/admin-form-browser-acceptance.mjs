@@ -51,8 +51,8 @@ try {
   const page = await browser.newPage();
   await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
   await page.getByText("Local workspace ready", { exact: true }).waitFor({ timeout: 30000 });
-  await page.getByRole("button", { name: "Admin", exact: true }).click();
-  await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Business", exact: true }).click();
+  await page.getByRole("heading", { name: "Business", exact: true }).waitFor();
   await assertVisibleControlsAccessible(page, "Admin forms workspace");
   console.log("Business forms are available without an Admin person identity.");
   await page.getByRole("button", { name: "Business setup", exact: true }).click();
