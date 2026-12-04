@@ -1,16 +1,11 @@
 import assert from "node:assert/strict";
 
-/** Create or reuse the one Admin identity without exposing manual role/link selection. */
-export async function saveSingleAdminIdentity(page, displayName) {
-  const panel = page.getByRole("region", { name: "Admin identity setup" });
-  const nameInput = panel.getByLabel("Admin name");
-  if (await nameInput.count()) {
-    await nameInput.fill(displayName);
-    await panel.getByRole("button", { name: "Save Admin name", exact: true }).click();
-    await panel.getByRole("status").filter({ hasText: "Admin identity saved." }).waitFor({ state: "visible" });
-  } else {
-    await panel.getByText(displayName, { exact: false }).waitFor({ state: "visible" });
-  }
+/** Legacy test helper: assert the current workspace has no Admin person setup. */
+export async function saveSingleAdminIdentity(page, _displayName) {
+  assert.equal(await page.getByRole("region", { name: "Admin identity setup" }).count(), 0,
+    "the single-operator workspace must not render Admin identity enrollment");
+  assert.equal(await page.getByLabel("Admin name").count(), 0,
+    "business actions must not require an Admin person name");
 }
 
 /** Enter the single active Vehicle and Driver and assert the app pairs them automatically. */
@@ -63,18 +58,14 @@ export async function createSingleOperatorProfile(page, input) {
     row.id === "feature:driver-records:assignment:" + driver.data.driverId && !row.deletedAt);
   const link = driver && records.find(row =>
     row.id === "identity:driver-person-link:" + driver.data.driverId && !row.deletedAt);
-  const person = link && records.find(row =>
-    row.id === "identity:person:" + link.data.personId && !row.deletedAt);
   const activeAssignments = assignment?.data?.assignments?.filter(item => !item.unassignedAt) ?? [];
   assert.ok(vehicle, "the user-entered Vehicle must be persisted");
   assert.ok(driver, "the user-entered Driver must be persisted");
   assert.equal(selected?.data?.driverId, driver.data.driverId, "Work Driver selection must be automatic");
   assert.equal(activeAssignments.length, 1, "exactly one active Driver–Vehicle assignment must be persisted");
   assert.equal(activeAssignments[0].vehicleId, vehicle.id, "the active assignment must use the only active Vehicle");
-  assert.ok(person?.data?.roles?.includes("admin"), "the Admin identity must remain an Admin");
-  assert.ok(person?.data?.roles?.includes("driver"), "the same person must automatically receive Driver role");
+  assert.equal(link, undefined, "the Driver must not require a person identity link");
   return Object.freeze({
-    vehicleId: vehicle.id, registration, driverId: driver.data.driverId,
-    driverName, personId: person.data.personId,
+    vehicleId: vehicle.id, registration, driverId: driver.data.driverId, driverName,
   });
 }
