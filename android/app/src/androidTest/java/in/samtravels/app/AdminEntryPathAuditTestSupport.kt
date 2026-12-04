@@ -255,7 +255,6 @@ internal object AdminEntryPathAuditTestSupport {
         ) as MainActivity
         assertTrue("WebView restarts after the post-commit interruption",
             support.await(activity, "!!document.querySelector('.bottom-navigation-item')", 30000))
-        reactivateAdmin()
         support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Drive')n.click()})")
         assertTrue("Fuel launcher is available for pending submission recovery",
             support.await(activity, "!!document.querySelector('.fuel-entry-toggle')", 15000))
