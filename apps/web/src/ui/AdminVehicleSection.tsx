@@ -118,6 +118,7 @@ export function VehicleSection() {
         }
       }
       await services.formRuntime.save(VEHICLE_FORM_V1, current);
+      window.dispatchEvent(new Event("work-operating-configuration-updated"));
       closeForm();
       setMessage(editing ? "Vehicle details updated." : "Vehicle record created.");
       await refresh();
