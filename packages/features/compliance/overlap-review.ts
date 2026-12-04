@@ -92,7 +92,8 @@ export function assertComplianceOverlapReviewV1(value: unknown): asserts value i
   const actorRow = actor as Record<string, unknown>;
   if (Object.keys(actorRow).sort().join(",") !== "actorId,role" ||
       typeof actorRow.actorId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(actorRow.actorId) ||
-      (actorRow.role !== "admin" && actorRow.role !== "driver")) {
+      (actorRow.role !== "admin" && actorRow.role !== "driver" && actorRow.role !== "business") ||
+      (actorRow.role === "business" && actorRow.actorId !== "business")) {
     throw new Error("compliance_overlap_review_actor_required");
   }
 }
