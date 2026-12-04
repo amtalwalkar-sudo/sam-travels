@@ -1,4 +1,4 @@
-import { useMemo, useState, type ComponentType } from "react";
+import { useEffect, useMemo, useState, type ComponentType } from "react";
 import type { FullCostBreakevenService, PerformanceCalculationServiceV1 } from "../../../../packages/application/src";
 import type { AtomicRecordBatchRepository, RuntimeRegistry, RecordRepository } from "../../../../packages/core/src";
 import { BackupPanel } from "./BackupPanel";
@@ -18,6 +18,16 @@ import { useAdminMaintenanceServices } from "./admin-services-context";
 import { FuelEntryPanel } from "./FuelEntryPanel";
 import { ApplicationShell, primaryShellDefinition, type ApplicationShellProps, type PrimaryScreen } from "./ApplicationShell";
 import { PrimaryScreenComposition } from "./PrimaryScreenComposition";
+
+export function resolvePrimaryScreen(hash: string): PrimaryScreen {
+  const requested = hash.replace(/^#/, "").toLowerCase();
+  const match = primaryShellDefinition.navigation.find(item => item.screen.toLowerCase() === requested);
+  return match?.screen ?? primaryShellDefinition.initialScreen;
+}
+
+function screenFromLocation(): PrimaryScreen {
+  return resolvePrimaryScreen(window.location.hash);
+}
 
 export type AppProps = Readonly<{
   ShellRenderer?: ComponentType<ApplicationShellProps>;
@@ -71,12 +81,23 @@ function AppWorkspaceContent({
   ShellRenderer = ApplicationShell, runtimeRegistry, platformRepository,
   fullCostBreakeven, performanceCalculation,
 }: Omit<AppProps, "timelineEnrichment">) {
-  const [activeScreen, setActiveScreen] = useState<PrimaryScreen>(primaryShellDefinition.initialScreen);
+  const [activeScreen, setActiveScreen] = useState<PrimaryScreen>(() => screenFromLocation());
+  useEffect(() => {
+    const restore = () => setActiveScreen(screenFromLocation());
+    window.addEventListener("hashchange", restore);
+    window.addEventListener("popstate", restore);
+    return () => { window.removeEventListener("hashchange", restore); window.removeEventListener("popstate", restore); };
+  }, []);
+  const navigate = (screen: PrimaryScreen) => {
+    const nextHash = `#${screen.toLowerCase()}`;
+    if (window.location.hash !== nextHash) window.history.pushState({ screen }, "", nextHash);
+    setActiveScreen(screen);
+  };
   const workspace = useDriverWorkspace(runtimeRegistry, platformRepository);
 
   return (
     <>
-      <ShellRenderer shellDefinition={primaryShellDefinition} activeScreen={activeScreen} onNavigate={setActiveScreen}
+      <ShellRenderer shellDefinition={primaryShellDefinition} activeScreen={activeScreen} onNavigate={navigate}
         settingsContent={<BackupPanel />}>
         <PrimaryScreenComposition activeScreen={activeScreen} runtimeRegistry={runtimeRegistry} workspace={workspace}
           fullCostBreakeven={fullCostBreakeven}
