@@ -54,15 +54,10 @@ try {
   await page.getByRole("button", { name: "Admin", exact: true }).click();
   await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
   await assertVisibleControlsAccessible(page, "Admin forms workspace");
-  await page.getByLabel("Person name").fill("Admin Form Browser Admin");
-  await page.getByLabel("Admin role").check();
-  await page.getByRole("button", { name: "Enroll person", exact: true }).click();
-  await page.getByRole("status").filter({ hasText: "Person enrolled." }).waitFor({ state: "visible" });
-  await page.locator("label").filter({ hasText: "Select person" }).locator("select").selectOption({ label: "Admin Form Browser Admin" });
-  await page.getByLabel("Active role").selectOption("admin");
-  await page.getByRole("button", { name: "Activate role", exact: true }).click();
-  await page.getByRole("status").filter({ hasText: "Role activated." }).waitFor({ state: "visible" });
-  console.log("Admin identity enrolled and actor activated without a PIN.");
+  await page.getByLabel("Admin name").fill("Admin Form Browser Admin");
+  await page.getByRole("button", { name: "Save Admin name", exact: true }).click();
+  await page.getByRole("status").filter({ hasText: "Admin identity saved." }).waitFor({ state: "visible" });
+  console.log("Single Admin identity saved without manual role activation.");
   await page.getByRole("button", { name: "Business setup", exact: true }).click();
   await page.getByLabel("Business start date").waitFor({ state: "visible" });
   await assertVisibleControlsAccessible(page, "Business Setup form");
@@ -73,6 +68,17 @@ try {
 
   console.log("Business Setup form saved and authoritative setting rendered.");
   await page.getByRole("button", { name: "Vehicle", exact: true }).click();
+  await page.getByRole("button", { name: "Add vehicle", exact: true }).click();
+  await page.getByLabel("Registration number").fill("MH99AA0001");
+  await page.getByLabel("Make").fill("Acceptance Motors");
+  await page.getByLabel("Model").fill("Single Operator Car");
+  await page.getByLabel("Vehicle type").fill("Car");
+  await page.getByLabel("Fuel type").selectOption("CNG");
+  await page.getByLabel("Year of manufacture").fill("2024");
+  await page.getByLabel("Ownership").selectOption("Owned");
+  await page.getByLabel("Lifecycle status").selectOption("active");
+  await page.getByRole("button", { name: "Create vehicle", exact: true }).click();
+  await page.getByText("MH99AA0001", { exact: true }).waitFor({ state: "visible" });
   const initialProfileVehicle = await page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => {
@@ -88,22 +94,24 @@ try {
     db.close();
     const matches = rows.filter(row => row.id.startsWith("feature:vehicle:") &&
       row.data?.lifecycleState === "active");
-    if (matches.length !== 1) throw new Error("initial_profile_vehicle_count_invalid");
+    if (matches.length !== 1) throw new Error("single_operator_vehicle_count_invalid");
     const vehicle = matches[0];
-    const registrationNumber = vehicle.data.registrationNumber;
-    if (typeof registrationNumber !== "string" || !registrationNumber.trim()) {
-      throw new Error("initial_profile_vehicle_registration_missing");
-    }
-    return { id: vehicle.id, registrationNumber };
+    return { id: vehicle.id, registrationNumber: vehicle.data.registrationNumber };
   });
   vehicleId = initialProfileVehicle.id;
   registration = initialProfileVehicle.registrationNumber;
-  await page.getByText(registration, { exact: true }).waitFor({ state: "visible" });
-  console.log("Initial Admin vehicle profile rendered and verified.");
+  console.log("User-entered active vehicle profile created and verified.");
   await exerciseVehicleRecordCommitFailure(page);
   const driverName = "Admin Form Acceptance Driver";
   await page.getByRole("button", { name: "Driver", exact: true }).click();
-  const activeDriver = await page.evaluate(async () => {
+  await page.getByRole("button", { name: "Add driver", exact: true }).click();
+  await page.getByLabel("Driver name").fill(driverName);
+  await page.getByLabel("Driving licence number").fill("ACCEPTANCE-LIC-1");
+  await page.getByLabel("Mobile number").fill("9990001111");
+  await page.getByLabel("Status").selectOption("active");
+  await page.getByRole("button", { name: "Save driver", exact: true }).click();
+  await page.getByText("Automatically configured for Work", { exact: false }).waitFor({ state: "visible" });
+  const operatingPair = await page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => {
       request.onsuccess = () => resolve(request.result);
@@ -116,31 +124,32 @@ try {
       get.onerror = () => reject(get.error);
     });
     db.close();
-    const active = rows.filter(row => row.id.startsWith("feature:driver-records:driver:") &&
-      row.data?.lifecycleState === "active");
-    if (active.length !== 1) throw new Error("initial_profile_active_driver_count_invalid");
-    return { name: active[0].data.name, driverId: active[0].data.driverId };
+    const driver = rows.find(row => row.id.startsWith("feature:driver-records:driver:") &&
+      row.data?.name === "Admin Form Acceptance Driver" && row.data?.lifecycleState === "active");
+    const selected = rows.find(row => row.id === "work:selected-driver" && !row.deletedAt);
+    const assignment = driver && rows.find(row => row.id === "feature:driver-records:assignment:" + driver.data.driverId && !row.deletedAt);
+    const link = driver && rows.find(row => row.id === "identity:driver-person-link:" + driver.data.driverId && !row.deletedAt);
+    const person = link && rows.find(row => row.id === "identity:person:" + link.data.personId && !row.deletedAt);
+    const activeAssignments = assignment?.data?.assignments?.filter(item => !item.unassignedAt) ?? [];
+    if (!driver || selected?.data?.driverId !== driver.data.driverId || activeAssignments.length !== 1 ||
+        activeAssignments[0].vehicleId !== "feature:vehicle:MH99AA0001" ||
+        !person?.data?.roles?.includes("admin") || !person?.data?.roles?.includes("driver")) {
+      throw new Error("automatic_single_operator_setup_not_persisted");
+    }
+    return { driverId: driver.data.driverId, personId: person.data.personId };
   });
-  const activeDriverName = activeDriver.name;
-  const activeDriverCard = page.locator(".admin-capability-record").filter({ hasText: activeDriverName });
-  await activeDriverCard.waitFor({ state: "visible" });
-  const configure = activeDriverCard.getByRole("button", { name: "Configure for Work", exact: true });
-  if (await configure.count()) await configure.click();
-  else await activeDriverCard.getByRole("button", { name: "Verify operating configuration", exact: true }).click();
-  await page.getByRole("status").filter({
-    hasText: activeDriverName + " is configured with " + registration + " for Work.",
-  }).waitFor({ state: "visible" });
+  console.log("Driver identity, vehicle assignment and Work selection were created automatically.", operatingPair);
+  const inactiveDriverName = "Admin Form Acceptance Inactive Driver";
   await page.getByRole("button", { name: "Add driver", exact: true }).click();
-  await page.getByLabel("Driver name").fill(driverName);
-  await page.getByLabel("Driving licence number").fill("ACCEPTANCE-LIC-1");
-  await page.getByLabel("Mobile number").fill("9990001111");
+  await page.getByLabel("Driver name").fill(inactiveDriverName);
+  await page.getByLabel("Driving licence number").fill("ACCEPTANCE-LIC-2");
+  await page.getByLabel("Mobile number").fill("9990001112");
   await page.getByLabel("Status").selectOption("inactive");
   await exerciseAdminRecordCommitFailure(page,
     () => page.getByRole("button", { name: "Save driver", exact: true }).click(),
     "Driver created.", "Driver creation");
-
-  await page.locator(".admin-capability-record").filter({ hasText: driverName }).waitFor({ state: "visible" });
-  console.log("Seeded active driver assignment lifecycle and inactive driver creation passed.");
+  await page.locator(".admin-capability-record").filter({ hasText: inactiveDriverName }).waitFor({ state: "visible" });
+  console.log("Automatic operating setup and inactive driver creation passed.");
   await page.getByRole("button", { name: "Compliance", exact: true }).click();
   const complianceVehicle = page.locator("#admin-section-panel-compliance select").first();
   await complianceVehicle.selectOption(vehicleId);
