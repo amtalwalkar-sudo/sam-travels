@@ -121,7 +121,7 @@ async function bootstrap(): Promise<void> {
     repository, financeLoans, assertFinanceLoanPrepaymentStateV1, createLoanPrepaymentRevisionV1, undefined, undefined, operatingConfiguration,
   );
   initializeApplicationFinanceLoanPaymentService(repository, financeLoans, undefined, financePrepayments, undefined, operatingConfiguration);
-  initializeApplicationFinanceLoanSettlementService(repository, financeLoans, financePrepayments, undefined, currentAuthor, operatingConfiguration);
+  initializeApplicationFinanceLoanSettlementService(repository, financeLoans, financePrepayments, undefined, undefined, operatingConfiguration);
   initializeApplicationComplianceService(repository, assertComplianceRecordV1, vehicles, undefined, operatingConfiguration);
   const complianceReviewEvents = new ComplianceOverlapReviewService(repository, {
     currentActor: async () => {
