@@ -125,8 +125,8 @@ try {
   vehicleId = seededVehicle.vehicleId;
   vehicleRegistration = seededVehicle.vehicleRegistration;
 
-  await page.getByRole("button", { name: "Admin", exact: true }).click();
-  await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Business", exact: true }).click();
+  await page.getByRole("heading", { name: "Business", exact: true }).waitFor();
 
   // A single active Driver and Vehicle are sufficient; no Admin person enrollment is required.
   await page.evaluate(() => new Promise((resolve, reject) => {
