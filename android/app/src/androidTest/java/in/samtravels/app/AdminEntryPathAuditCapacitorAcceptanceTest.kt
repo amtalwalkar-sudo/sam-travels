@@ -31,6 +31,16 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
   val previousWorkSelection = db.records().get("work:selected-driver")
   val previousDriverState = db.records().get("driver-state")
   AdminTestUiControlSupport.resetDriverStateToIdle(db, java.time.Instant.now().toString())
+  // Historical backfill requires an inactive legacy driver, but the live setup
+  // still has exactly one active driver and one active vehicle.
+  val historicalDriverId = "historical-backfill-" + UUID.randomUUID().toString().replace("-", "").take(12)
+  val historicalAt = java.time.Instant.now().toString()
+  val historicalData = JSONObject().put("schemaVersion", 1).put("driverId", historicalDriverId)
+      .put("name", "Historical Driver").put("lifecycleState", "inactive")
+  val historicalEnvelope = JSONObject().put("id", "feature:driver-records:driver:$historicalDriverId")
+      .put("schemaVersion", 1).put("createdAt", historicalAt).put("updatedAt", historicalAt)
+      .put("source", "android").put("revision", 1).put("data", historicalData)
+  db.records().put(StoredRecord(historicalEnvelope.getString("id"), historicalEnvelope.toString(), 1, historicalAt))
   var activity = instrumentation.startActivitySync(
       Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
   ) as MainActivity
