@@ -271,7 +271,7 @@ export class FinanceLoanPrepaymentService {
       const createdBy = await requireFinanceAdminAuthor(this.currentAuthor);
       const committedRevision = {
         ...(createdAt === fresh.revision.createdAt ? fresh.revision : { ...fresh.revision, createdAt }),
-        createdBy,
+        ...(createdBy ? { createdBy } : {}),
       };
       const stateData: FinanceLoanPrepaymentStateV1 = {
         schemaVersion: 1, kind: "loan-prepayment-state", loanId: requested.loanId,
