@@ -38,7 +38,7 @@ import { initializePersonIdentityRuntime, getPersonIdentityService } from "./per
 import { createAdminPresentationAdapters } from "./admin-presentation-adapters";
 import { WorkDriverSelectionService } from "../../../packages/application/src/work-driver-selection-service";
 import { createAdminFormRuntimeV1 } from "./admin-form-runtime";
-import { seedInitialAdminProfile } from "./initial-admin-profile";
+import { getDriverPersonLink, saveDriverPersonLink } from "./person-identity-adapters";
 import { App } from "./ui/App";
 import { ApplicationErrorBoundary } from "./ui/ApplicationErrorBoundary";
 import { AdminServicesProvider } from "./ui/admin-services-context";
@@ -78,6 +78,62 @@ async function bootstrap(): Promise<void> {
   startAutomaticFuelLocationRetries(getApplicationBusinessExpensesService(), businessExpenseEnrichmentQueue);
   startAutomaticBusinessExpenseLocationEnrichment(businessExpenseEnrichmentQueue);
   initializeApplicationDriverAssignmentService(repository, driverRecords, vehicles);
+  // Recover the single-operator setup from durable records. This is deliberately
+  // idempotent: each successful step is detected before retrying the next one.
+  // Ambiguous multi-driver/vehicle workspaces are left untouched rather than guessed.
+  const [activeDrivers, activeVehicles] = await Promise.all([
+    driverRecords.list(), vehicles.list(),
+  ]);
+  const soleDrivers = activeDrivers.filter(row => row.data.lifecycleState === "active");
+  const soleVehicles = activeVehicles.filter(row => row.data.lifecycleState === "active");
+  if (soleDrivers.length === 1 && soleVehicles.length === 1) {
+    const driver = soleDrivers[0];
+    const vehicle = soleVehicles[0];
+    const people = await identityService.listPeople();
+    const existingLink = await getDriverPersonLink(repository, driver.data.driverId);
+    let operator = existingLink
+      ? people.find(person => person.personId === existingLink.personId)
+      : undefined;
+    if (existingLink && !operator) throw new Error("single_operator_linked_person_missing");
+    if (!operator) {
+      const activeAdmins = people.filter(person => person.status === "active" && person.roles.includes("admin"));
+      if (activeAdmins.length > 1) throw new Error("single_operator_admin_identity_ambiguous");
+      operator = activeAdmins[0] ?? undefined;
+      if (!operator) {
+        const personId = ("operator-" + driver.data.driverId).replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 128);
+        operator = people.find(person => person.personId === personId);
+        if (!operator) {
+          operator = await identityService.registerPerson({
+            schemaVersion: 1, personId, displayName: driver.data.name,
+            roles: ["driver", "admin"], status: "active",
+          });
+        }
+      }
+    }
+    if (operator.status !== "active") throw new Error("single_operator_identity_inactive");
+    const roles = [...new Set([...operator.roles, "driver" as const, "admin" as const])];
+    if (roles.length !== operator.roles.length) {
+      operator = await identityService.updatePerson({ ...operator, roles });
+    }
+    if (!existingLink) {
+      await saveDriverPersonLink(repository, getApplicationRecordSource(), driver.data.driverId, operator.personId);
+    }
+    await identityService.activate(operator.personId, "admin");
+    const assignments = getApplicationDriverAssignmentService();
+    const history = await assignments.getHistory(driver.data.driverId);
+    const currentAssignment = history?.data.assignments.find(item => !item.unassignedAt);
+    if (!currentAssignment || currentAssignment.vehicleId !== vehicle.id) {
+      await assignments.assign({
+        driverId: driver.data.driverId, vehicleId: vehicle.id,
+        assignmentId: crypto.randomUUID(), assignedAt: new Date().toISOString(),
+        source: getApplicationRecordSource(),
+      });
+    }
+    const selected = await workDriverSelection.getSelectedDriver();
+    if (selected?.driverId !== driver.data.driverId) {
+      await workDriverSelection.selectDriver(driver.data.driverId, getApplicationRecordSource());
+    }
+  }
   const handleBusinessExpenseSubmission = createBusinessExpenseFormSubmissionHandler(
     getApplicationBusinessExpensesService(), getApplicationRecordSource(), businessExpenseEnrichmentQueue,
   );
@@ -108,12 +164,6 @@ async function bootstrap(): Promise<void> {
     calculateMaintenanceVisitTotal, maintenanceBusinessDateFromInstant, undefined, operatingConfiguration,
   );
   initializeApplicationFeatureLifecycle(repository);
-  await seedInitialAdminProfile({
-    vehicles,
-    drivers: driverRecords,
-    compliance: getApplicationComplianceService(),
-    financeLoans,
-  });
   const formRuntime = createAdminFormRuntimeV1({
     repository,
     recordSource: getApplicationRecordSource(),
