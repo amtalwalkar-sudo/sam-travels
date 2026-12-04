@@ -7,7 +7,7 @@ import { createTripFinancialFormRuntimeV1 } from "../../../../packages/applicati
 import { cancellationFeeObligationId } from "../../../../packages/application/src/trip-financial-service";
 import { TripFinancialCorrectionServiceV1 } from "../../../../packages/application/src/trip-financial-correction-service";
 import { getPersonIdentityService } from "../person-identity-runtime";
-import { resolveDriverRecordAuthor } from "../person-identity-adapters";
+import { getDriverPersonLink, resolveDriverRecordAuthor } from "../person-identity-adapters";
 import { TripFinancialFormRuntimeProvider } from "./trip-financial-form-context";
 import { DeviceReadinessPrompt } from "./DeviceReadinessPrompt";
 import { useDriverWorkspace } from "./use-driver-workspace";
@@ -88,6 +88,31 @@ function AppWorkspaceContent({
     window.addEventListener("popstate", restore);
     return () => { window.removeEventListener("hashchange", restore); window.removeEventListener("popstate", restore); };
   }, []);
+  useEffect(() => {
+    let live = true;
+    const synchronizeActorRole = async () => {
+      try {
+        const identity = getPersonIdentityService();
+        if (activeScreen === "Drive") {
+          const selected = await platformRepository.get<{ schemaVersion: number; driverId: string }>("work:selected-driver");
+          if (!live || !selected || selected.deletedAt || !selected.data.driverId) return;
+          const link = await getDriverPersonLink(platformRepository, selected.data.driverId);
+          if (live && link) await identity.activate(link.personId, "driver");
+          return;
+        }
+        if (activeScreen === "Admin" || activeScreen === "Performance") {
+          const people = await identity.listPeople();
+          const admins = people.filter(person => person.status === "active" && person.roles.includes("admin"));
+          if (live && admins.length === 1) await identity.activate(admins[0].personId, "admin");
+        }
+      } catch (error) {
+        console.error("Automatic screen actor-role synchronization failed", error);
+      }
+    };
+    void synchronizeActorRole();
+    return () => { live = false; };
+  }, [activeScreen, platformRepository]);
+
   const navigate = (screen: PrimaryScreen) => {
     const nextHash = `#${screen.toLowerCase()}`;
     if (window.location.hash !== nextHash) window.history.pushState({ screen }, "", nextHash);
