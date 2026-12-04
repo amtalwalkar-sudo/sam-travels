@@ -48,7 +48,7 @@ export function ApplicationShell({ shellDefinition, activeScreen, onNavigate, se
     <header className="topbar">
       <div className="brand">
         <div className="brand-mark">ST</div>
-        <div><strong>Sam Travels</strong><span>{activeScreen}</span></div>
+        <div><strong>Sam Travels</strong><span>{activeScreen === "Admin" ? "Business" : activeScreen}</span></div>
       </div>
       <button className={settingsOpen ? "settings-trigger active" : "settings-trigger"} type="button" onClick={() => setSettingsOpen(open => !open)}
         aria-label="Settings" aria-expanded={settingsOpen} aria-controls="application-settings">
