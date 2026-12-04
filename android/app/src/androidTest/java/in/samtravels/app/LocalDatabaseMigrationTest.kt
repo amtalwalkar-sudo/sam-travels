@@ -87,6 +87,21 @@ class LocalDatabaseMigrationTest {
             assertEquals(1, row.schemaVersion)
             assertEquals("2026-11-04T10:00:00Z", row.updatedAt)
             assertEquals("{\"id\":\"historical-record-v2\",\"schemaVersion\":1,\"createdAt\":\"2026-11-04T10:00:00Z\",\"updatedAt\":\"2026-11-04T10:00:00Z\",\"source\":\"import\",\"revision\":1,\"data\":{\"value\":\"kept\"}}", row.json)
+            val legacyBusiness = migrated.records().get("feature:business-settings:business")
+            assertNotNull(legacyBusiness)
+            assertEquals(
+                "{\"id\":\"feature:business-settings:business\",\"schemaVersion\":1,\"createdAt\":\"2026-11-01T00:00:00Z\",\"updatedAt\":\"2026-11-02T00:00:00Z\",\"source\":\"web\",\"revision\":2,\"createdBy\":{\"personId\":\"legacy-admin\",\"role\":\"admin\"},\"data\":{\"schemaVersion\":1,\"businessStartDate\":\"2026-01-01\"}}",
+                legacyBusiness!!.json,
+            )
+            val legacyCorrection = migrated.records().get("historical-correction:legacy-business-fix")
+            assertNotNull(legacyCorrection)
+            assertTrue(legacyCorrection!!.json.contains("\"actor\":{\"role\":\"admin\",\"actorId\":\"legacy-admin\"}"))
+            assertTrue(legacyCorrection.json.contains("\"createdBy\":{\"personId\":\"legacy-admin\",\"role\":\"admin\"}"))
+            val legacyCorrectionHead = migrated.records().get(
+                "historical-correction-chain:feature%3Abusiness-settings%3Abusiness",
+            )
+            assertNotNull(legacyCorrectionHead)
+            assertTrue(legacyCorrectionHead!!.json.contains("\"headCorrectionId\":\"legacy-business-fix\""))
         } finally {
             migrated.close()
             context.deleteDatabase(name)
