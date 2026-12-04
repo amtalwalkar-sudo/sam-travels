@@ -294,7 +294,7 @@ export class FinanceLoanPaymentService {
         ...(input.reference?.trim() ? { reference: input.reference.trim() } : {}),
         ...(input.note?.trim() ? { note: input.note.trim() } : {}),
         scheduleVersion: input.scheduleVersion, createdAt, source: input.source,
-        createdBy, allocations,
+        ...(createdBy ? { createdBy } : {}), allocations,
         unallocatedCreditPaise: input.amountPaise - allocatedSum, status: "committed" };
       if (entries.some(entry => entry.id === input.id)) throw new Error("finance_payment_id_conflict");
       const data: FinancePaymentLedgerV1 = { schemaVersion: 1, loanId: input.loanId, entries: [...entries, payment] };
