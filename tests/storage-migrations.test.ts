@@ -47,6 +47,35 @@ async function createVersionFourDatabase() {
     revision: 7,
     data: { principalPaise: 25000000, label: "legacy-v4" },
   });
+  await legacy.table("records").put({
+    id: "feature:business-settings:business", schemaVersion: 1,
+    createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-02T00:00:00Z",
+    source: "web", revision: 2,
+    createdBy: { personId: "legacy-admin", role: "admin" },
+    data: { schemaVersion: 1, businessStartDate: "2026-01-01" },
+  });
+  await legacy.table("records").put({
+    id: "historical-correction:legacy-business-fix", schemaVersion: 1,
+    createdAt: "2026-11-02T00:00:00Z", updatedAt: "2026-11-02T00:00:00Z",
+    source: "web", revision: 1,
+    createdBy: { personId: "legacy-admin", role: "admin" },
+    data: {
+      schemaVersion: 1, correctionId: "legacy-business-fix",
+      targetRecordId: "feature:business-settings:business", targetRecordRevision: 2,
+      featureId: "business-settings", chainRevision: 1, fieldPath: "businessStartDate",
+      beforeValue: "2026-01-01", afterValue: "2026-01-02",
+      reason: "Legacy audited correction",
+      actor: { role: "admin", actorId: "legacy-admin" },
+      recordedAt: "2026-11-02T00:00:00Z",
+    },
+  });
+  await legacy.table("records").put({
+    id: "historical-correction-chain:feature%3Abusiness-settings%3Abusiness",
+    schemaVersion: 1, createdAt: "2026-11-02T00:00:00Z", updatedAt: "2026-11-02T00:00:00Z",
+    source: "web", revision: 1,
+    data: { schemaVersion: 1, targetRecordId: "feature:business-settings:business",
+      chainRevision: 1, headCorrectionId: "legacy-business-fix" },
+  });
   await legacy.table("driverState").put({ id: "driver-state", value: { revision: 12 } });
   await legacy.table("driverIntents").put({
     command: { eventId: "intent-legacy-v4" },
@@ -139,6 +168,22 @@ describe("browser IndexedDB schema upgrades", () => {
       revision: 7,
       data: { principalPaise: 25000000 },
     });
+    expect(await migrationDatabase.records.get("feature:business-settings:business")).toMatchObject({
+      revision: 2,
+      createdBy: { personId: "legacy-admin", role: "admin" },
+      data: { businessStartDate: "2026-01-01" },
+    });
+    expect(await migrationDatabase.records.get("historical-correction:legacy-business-fix")).toMatchObject({
+      createdBy: { personId: "legacy-admin", role: "admin" },
+      data: {
+        correctionId: "legacy-business-fix",
+        actor: { role: "admin", actorId: "legacy-admin" },
+        reason: "Legacy audited correction",
+      },
+    });
+    expect(await migrationDatabase.records.get(
+      "historical-correction-chain:feature%3Abusiness-settings%3Abusiness",
+    )).toMatchObject({ data: { chainRevision: 1, headCorrectionId: "legacy-business-fix" } });
     expect(await migrationDatabase.driverState.get("driver-state")).toMatchObject({
       value: { revision: 12 },
     });
