@@ -132,7 +132,7 @@ export function VehicleSection() {
   }
 
   return <div className="admin-capability-panel">
-    <p className="admin-hint">Vehicle owns canonical registration identity and lifecycle. Registration number cannot be changed after creation.</p>
+    <p className="admin-hint">This is the business’s operating car. Registration, ownership and vehicle-specific records belong to this Vehicle, not to a person. Work uses the single active Vehicle automatically; no vehicle selection is needed. Registration number cannot be changed after creation.</p>
     {!formOpen && <button className="admin-primary" type="button" onClick={() => { void beginForm(); }}>Add vehicle</button>}
     {formOpen && <form className="admin-capability-form" onSubmit={save}>
       <div className="loan-form-grid">
