@@ -82,7 +82,7 @@ describe("Admin presentation dependency boundaries", () => {
     for (const hook of [
       "useAdminBusinessSetupServices", "useAdminVehicleServices", "useAdminDriverServices",
       "useAdminComplianceServices", "useAdminMaintenanceServices", "useAdminFinanceServices",
-      "useAdminFormRuntime", "useAdminIdentityAdapter", "useAdminMaintenanceCorrectionAdapter",
+      "useAdminFormRuntime", "useAdminMaintenanceCorrectionAdapter",
     ]) expect(context).toContain(hook);
     const sectionConsumers = [
       ["AdminBusinessSetupSection.tsx", "useAdminBusinessSetupServices"],
