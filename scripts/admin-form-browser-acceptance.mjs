@@ -125,17 +125,15 @@ try {
       row.data?.name === "Admin Form Acceptance Driver" && row.data?.lifecycleState === "active");
     const selected = rows.find(row => row.id === "work:selected-driver" && !row.deletedAt);
     const assignment = driver && rows.find(row => row.id === "feature:driver-records:assignment:" + driver.data.driverId && !row.deletedAt);
-    const link = driver && rows.find(row => row.id === "identity:driver-person-link:" + driver.data.driverId && !row.deletedAt);
-    const person = link && rows.find(row => row.id === "identity:person:" + link.data.personId && !row.deletedAt);
+    const legacyLink = driver && rows.find(row => row.id === "identity:driver-person-link:" + driver.data.driverId && !row.deletedAt);
     const activeAssignments = assignment?.data?.assignments?.filter(item => !item.unassignedAt) ?? [];
     if (!driver || selected?.data?.driverId !== driver.data.driverId || activeAssignments.length !== 1 ||
-        activeAssignments[0].vehicleId !== "feature:vehicle:MH99AA0001" ||
-        !person?.data?.roles?.includes("admin") || !person?.data?.roles?.includes("driver")) {
-      throw new Error("automatic_single_operator_setup_not_persisted");
+        activeAssignments[0].vehicleId !== "feature:vehicle:MH99AA0001" || legacyLink) {
+      throw new Error("automatic_single_car_driver_setup_not_persisted");
     }
-    return { driverId: driver.data.driverId, personId: person.data.personId };
+    return { driverId: driver.data.driverId, hasAdminPerson: false, hasDriverPersonLink: false };
   });
-  console.log("Driver identity, vehicle assignment and Work selection were created automatically.", operatingPair);
+  console.log("Driver-owned records, automatic vehicle assignment and Work selection were created without an Admin person.", operatingPair);
   const inactiveDriverName = "Admin Form Acceptance Inactive Driver";
   await page.getByRole("button", { name: "Add driver", exact: true }).click();
   await page.getByLabel("Driver name").fill(inactiveDriverName);
