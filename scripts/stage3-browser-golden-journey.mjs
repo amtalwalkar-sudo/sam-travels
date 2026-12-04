@@ -181,10 +181,8 @@ export async function assertBrowserWorkDistanceThroughUi(page) {
 
 export async function assertBrowserFuelPerformanceAndBackupJourney(page, purchases) {
   await page.getByRole("button", { name: "Admin", exact: true }).click();
-  await page.getByLabel("Select person").selectOption({ label: "Fuel Entry Browser Admin" });
-  await page.getByLabel("Active role").selectOption("admin");
-  await page.getByRole("button", { name: "Activate role", exact: true }).click();
-  await page.getByRole("status").filter({ hasText: "Role activated." }).waitFor({ state: "visible" });
+  await page.getByRole("region", { name: "Admin identity setup" })
+    .getByText("Fuel Entry Browser Admin", { exact: false }).waitFor({ state: "visible" });
   await page.locator("#admin-section-trigger-performance").click();
   await page.getByLabel("Monthly Driver Target (₹)").fill("1000");
   await page.getByRole("button", { name: "Save monthly target", exact: true }).click();
