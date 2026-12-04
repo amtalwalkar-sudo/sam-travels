@@ -89,7 +89,7 @@ export class PersonIdentityService {
       });
     }
     const person = await this.people.get(this.activeActor.actorId);
-    if (!person || person.status !== "active" || !person.roles.includes(this.activeActor.role)) {
+    if (!person || this.activeActor.role === "business" || person.status !== "active" || !person.roles.includes(this.activeActor.role)) {
       this.activeActor = undefined;
       throw new Error("business_actor_not_active");
     }
