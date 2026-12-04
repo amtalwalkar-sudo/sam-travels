@@ -230,11 +230,12 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
   if (!completedSaved || completedSaved.id !== completedPending.id ||
       completedSaved.data.farePaise !== 15000 || completedSaved.data.tollPaise !== 2000 ||
       completedSaved.data.tollPayer !== "driver" || completedSaved.data.parkingPaise !== 1000 ||
-      completedSaved.data.parkingPayer !== "customer" || !completedSaved.createdBy?.personId ||
-      completedSaved.createdBy.personId === completedPending.data.tripContext.driverId ||
-      completedSaved.updatedBy?.personId !== await readDriverPersonLink(page, completedPending.data.tripContext.driverId)) {
-    throw new Error("completed_trip_financial_entry_readback_or_actor_provenance_mismatch: " +
-      JSON.stringify({id:completedSaved?.id,data:completedSaved?.data,createdBy:completedSaved?.createdBy}));
+      completedSaved.data.parkingPayer !== "customer" || completedSaved.createdBy !== undefined ||
+      completedSaved.updatedBy !== undefined ||
+      completedSaved.data.tripContext?.driverId !== completedPending.data.tripContext.driverId ||
+      completedSaved.data.tripContext?.vehicleId !== completedPending.data.tripContext.vehicleId) {
+    throw new Error("completed_trip_financial_entry_readback_or_unassigned_ownership_mismatch: " +
+      JSON.stringify({id:completedSaved?.id,data:completedSaved?.data,createdBy:completedSaved?.createdBy,updatedBy:completedSaved?.updatedBy}));
   }
 
   // Fare submission completes the financial task only. Work returns to
@@ -258,10 +259,11 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
     () => page.getByRole("button", { name: "Save cancellation fee", exact: true }).click(),
     () => waitForTripObligation(page, "cancellation_fee", "submitted"), "cancellation_fee");
   if (!cancellationSaved || cancellationSaved.id !== cancellationPending.id ||
-      cancellationSaved.data.feePaise !== 1250 || !cancellationSaved.createdBy?.personId ||
-      cancellationSaved.createdBy.personId === cancellationPending.data.tripContext.driverId ||
-      cancellationSaved.updatedBy?.personId !== await readDriverPersonLink(page, cancellationPending.data.tripContext.driverId)) {
-    throw new Error("cancellation_fee_entry_readback_or_actor_provenance_mismatch");
+      cancellationSaved.data.feePaise !== 1250 || cancellationSaved.createdBy !== undefined ||
+      cancellationSaved.updatedBy !== undefined ||
+      cancellationSaved.data.tripContext?.driverId !== cancellationPending.data.tripContext.driverId ||
+      cancellationSaved.data.tripContext?.vehicleId !== cancellationPending.data.tripContext.vehicleId) {
+    throw new Error("cancellation_fee_entry_readback_or_unassigned_ownership_mismatch");
   }
 
   // Cancellation-fee submission returns to shift_active and must not
