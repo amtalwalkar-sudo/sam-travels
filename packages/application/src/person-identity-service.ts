@@ -53,8 +53,15 @@ export class PersonIdentityService {
   async updatePerson(person: BusinessPersonV1): Promise<BusinessPersonV1> {
     assertBusinessPersonV1(person);
     if (!this.people.save) throw new Error("business_person_repository_read_only");
-    await this.requireAdmin();
-    if (!await this.people.get(person.personId)) throw new Error("business_person_not_found");
+    const current = await this.people.get(person.personId);
+    if (!current) throw new Error("business_person_not_found");
+    const activeAdmins = (await this.listPeople()).filter(existing =>
+      existing.status === "active" && existing.roles.includes("admin"));
+    if (activeAdmins.length > 0) {
+      await this.requireAdmin();
+    } else if (person.status !== "active" || !person.roles.includes("admin")) {
+      throw new Error("business_initial_admin_required");
+    }
     return this.people.save(person);
   }
 
