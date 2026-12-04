@@ -89,9 +89,11 @@ try {
     console.log("Admin section rendered:", section.label);
   }
 
-  const identity = page.getByRole("region", { name: "Admin identity setup" });
-  await identity.getByLabel("Admin name").waitFor({ state: "visible" });
-  console.log("Single Admin name setup rendered outside section navigation.");
+  if (await page.getByRole("region", { name: "Admin identity setup" }).count() !== 0 ||
+      await page.getByLabel("Admin name").count() !== 0) {
+    throw new Error("obsolete_admin_identity_setup_is_still_visible");
+  }
+  console.log("Business workspace renders without an Admin identity or person enrollment.");
 
   // Revisit every Admin section at a narrow Android-sized viewport and verify
   // page-level fit, label association and keyboard focusability of visible fields.
