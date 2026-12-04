@@ -25,7 +25,8 @@ describe("durable single-driver workflow",()=>{
   const command=createDriverCommand({schemaVersion:1,revision:1,state:"shift_active"},"trip_start","pwa","driver-author-contract","2026-11-08T10:00:00.000Z");
   const event={eventId:command.eventId,command,gps,committedAt:"2026-11-08T10:00:00.000Z",revision:2,createdBy:{driverId:"driver-001",role:"driver" as const}};
   expect(()=>assertDriverEventContract(event)).not.toThrow();
-  expect(()=>assertDriverEventContract({...event,createdBy:{personId:"person-001",role:"driver" as const}})).toThrow("invalid_driver_event_author");
+  expect(()=>assertDriverEventContract({...event,createdBy:{personId:"person-001",role:"driver" as const}})).not.toThrow();
+  expect(()=>assertDriverEventContract({...event,createdBy:{personId:"person-001",driverId:"driver-001",role:"driver" as const}})).toThrow("invalid_driver_event_author");
  });
  it("validates the exact immutable driverContext shape and event placement",()=>{
   const base=createDriverCommand({schemaVersion:1,revision:1,state:"shift_active"},"trip_start","pwa","trip-context","2026-11-08T10:00:00.000Z");
