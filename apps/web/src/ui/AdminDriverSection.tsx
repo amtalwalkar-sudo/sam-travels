@@ -64,6 +64,21 @@ export function DriverSection() {
     }).catch(error => setMessage(error instanceof Error ? error.message : "Driver draft could not be saved."));
   }
 
+  async function retryAutomaticSetup() {
+    setBusy(true); setMessage("");
+    try {
+      await new Promise<void>((resolve, reject) => {
+        window.dispatchEvent(new CustomEvent("work-operating-configuration-updated", {
+          detail: { complete: (error?: unknown) => error ? reject(error) : resolve() },
+        }));
+      });
+      await refresh();
+      setMessage("Automatic Work setup completed.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Automatic Work setup could not be recovered.");
+    } finally { setBusy(false); }
+  }
+
   function closeForm() {
     setEditing(null); setForm({ name: "", licenceNumber: "", licenceExpiryDate: "", mobileNumber: "", lifecycleState: "active" });
     setFormOpen(false); setCopy(undefined); copyRef.current = undefined;
@@ -114,6 +129,12 @@ export function DriverSection() {
 
   return <div className="admin-capability-panel">
     <p className="admin-hint">The single active Driver and Vehicle are paired automatically. Assignment history is retained for reference.</p>
+    {drivers.filter(row => row.data.lifecycleState === "active").length === 1 &&
+      vehicles.filter(row => row.data.lifecycleState === "active").length === 1 &&
+      selectedWorkDriverId !== drivers.find(row => row.data.lifecycleState === "active")?.data.driverId &&
+      <button className="admin-secondary" type="button" disabled={busy} onClick={() => void retryAutomaticSetup()}>
+        Retry automatic Work setup
+      </button>}
     {!formOpen && <button className="admin-primary" type="button" onClick={() => { void startEdit(); }}>Add driver</button>}
     {formOpen && <form className="admin-capability-form" onSubmit={save}>
       <div className="loan-form-grid">
