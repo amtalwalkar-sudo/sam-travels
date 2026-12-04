@@ -160,7 +160,7 @@ class MaintenanceCorrectionCapacitorAcceptanceTest {
     """)
     assertTrue("Saved", awaitMaintenanceJavascript(activity,
         "document.body.textContent.includes('appended')", 15_000))
-    assertTrue("Admin correction ready", awaitMaintenanceJavascript(activity,
+    assertTrue("Business correction ready", awaitMaintenanceJavascript(activity,
         "Array.from(document.querySelectorAll('.loan-schedule article.admin-capability-record')).find(node => node.textContent.includes('Accept tyre repair'))?.querySelector('button')?.disabled === false",
         15_000))
     val original = JSONObject(database.records().get(expenseId)!!.json)
@@ -173,7 +173,9 @@ class MaintenanceCorrectionCapacitorAcceptanceTest {
     assertEquals(10000L, correction.getLong("beforeValue"))
     assertEquals(15000L, correction.getLong("afterValue"))
     assertEquals("Receipt verified", correction.getString("reason"))
-    assertEquals("admin", correction.getJSONObject("actor").getString("role"))
+    assertEquals("business", correction.getJSONObject("actor").getString("role"))
+    assertEquals("business", correction.getJSONObject("actor").getString("actorId"))
+    assertTrue("Business correction has no person owner", correctionRows.single().isNull("createdBy"))
     assertEquals(1, correction.getInt("chainRevision"))
     val head = JSONObject(database.records().get(chainId)!!.json).getJSONObject("data")
     assertEquals(1, head.getInt("chainRevision"))
