@@ -5,7 +5,7 @@ import org.json.JSONObject
 /** Seeds the shared fixture's committed, acknowledged, pending and recoverable Work states through Room. */
 internal object SharedFixtureWorkSeeder {
     fun seed(database: LocalDatabase, workFixture: JSONObject) {
-        DriverWorkflowIdentityTestFixtures.seed(database, "driver-001", "synthetic-person-001")
+        DriverWorkflowIdentityTestFixtures.seed(database, "driver-001")
         val transitionsJson = workFixture.getJSONArray("committedTransitions")
         val transitions = (0 until transitionsJson.length()).map { index ->
             val item = transitionsJson.getJSONObject(index)
