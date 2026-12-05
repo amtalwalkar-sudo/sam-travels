@@ -1,5 +1,6 @@
 import type { PerformanceDailyCostInputV1, PerformanceCompletenessV1 } from "../../domain/src/performance-calculation-v1";
 import type { FullCostBreakevenService } from "./full-cost-breakeven-service";
+import { calculateFullCostBreakevenV1, type BreakevenPeriodResultV1 } from "../../domain/src/full-cost-breakeven";
 import type {
   PerformanceOperatingCostReadModel,
   PerformanceOperatingCostKindV1,
@@ -62,8 +63,25 @@ export class PerformanceOperatingCostAdapterV1 implements PerformanceOperatingCo
   }
 
   private async projection(from: string, to: string) {
-    if (this.snapshot?.from === from && this.snapshot.to === to) return this.snapshot.value;
+    if (this.snapshot && this.snapshot.from <= from && this.snapshot.to >= to) return this.snapshot.value;
     return this.fullCost.getSourceProjection(from, to);
+  }
+
+  /** Calculates Full-Cost from the exact projection already captured for this Performance run. */
+  async calculateFullCost(from: string, to: string): Promise<BreakevenPeriodResultV1> {
+    const projection = await this.projection(from, to);
+    return calculateFullCostBreakevenV1({
+      from, to,
+      dailyActivity: projection.dailyActivity,
+      datedCosts: projection.datedCosts,
+      completeness: projection.completeness,
+      businessStartDate: projection.businessStartDate,
+      ...(projection.businessStartDate && projection.businessSettingsSourceId && projection.businessSettingsRevision
+        ? { businessStartDateSourceRef: {
+            sourceId: projection.businessSettingsSourceId, revision: projection.businessSettingsRevision,
+          } } : {}),
+      vehicleIdentity: projection.vehicleIdentity,
+    });
   }
 
   async listDailyCosts(from: string, to: string): Promise<readonly Readonly<{
