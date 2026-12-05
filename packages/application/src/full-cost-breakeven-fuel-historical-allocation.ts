@@ -1,5 +1,3 @@
-import type { FuelIntervalV1, FuelPurchaseV1 } from "../../features/business-expenses";
-
 export type FuelHistoricalShiftSegmentV1 = Readonly<{
   shiftId?: string;
   shiftStartEventId?: string;
@@ -23,7 +21,9 @@ export type FuelHistoricalDailyAllocationV1 = Readonly<{
   shiftEventIds: readonly string[];
 }>;
 
-type FuelPurchaseSnapshot = Readonly<{ id: string; revision: number; kind: "fuel_purchase"; vehicleId: string; occurredAt: string; odometerKm: number; partialRefill: boolean }> ;\ntype FuelIntervalSnapshot = Readonly<{ status: string; endCheckpointId?: string; startCheckpointId: string; distanceKm?: number; spendPaise?: number; sourcePurchaseIds: readonly string[]; sourceRevisions: readonly number[] }>;\ntype PurchaseEnvelope = Readonly<{ id: string; revision: number; data: FuelPurchaseSnapshot }>;
+type FuelPurchaseSnapshot = Readonly<{ id: string; revision: number; kind: "fuel_purchase"; vehicleId: string; occurredAt: string; odometerKm: number; partialRefill: boolean }> ;
+type FuelIntervalSnapshot = Readonly<{ status: string; endCheckpointId?: string; startCheckpointId: string; distanceKm?: number; spendPaise?: number; sourcePurchaseIds: readonly string[]; sourceRevisions: readonly number[] }>;
+type PurchaseEnvelope = Readonly<{ id: string; revision: number; data: FuelPurchaseSnapshot }>;
 type DailyDistance = Readonly<{
   date: string;
   complete: boolean;
