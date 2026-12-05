@@ -190,7 +190,7 @@ try {
     await assertVisibleControlsAccessible(page, "Calculated Performance dashboard");
   const sourceReadiness = page.locator(".performance-source-readiness");
   await sourceReadiness.getByRole("heading", { name: "Source results", exact: true }).waitFor();
-  if (await sourceReadiness.locator("li").count() !== 8) {
+  if (await sourceReadiness.locator("li").count() !== 9) {
     throw new Error("performance_source_readiness_components_not_rendered");
   }
   if (!(await sourceReadiness.innerText()).includes("Sources:")) {
