@@ -48,6 +48,26 @@ describe("Performance operating cost adapter v1", () => {
     ]);
   });
 
+  it("preserves the paid challan payment date when projecting Performance daily costs", async () => {
+    const projection: FullCostBreakevenSourceProjectionV1 = {
+      dailyActivity: [],
+      datedCosts: [{
+        date: "2026-11-16", amountPaise: 1200, kind: "traffic-challan",
+        sourceId: "paid-challan-payment-day", sourceRevision: 1,
+      }],
+      completeness: [],
+    };
+    const adapter = new PerformanceOperatingCostAdapterV1({
+      getSourceProjection: async () => projection,
+    });
+    await expect(adapter.listDailyCosts("2026-11-16", "2026-11-16")).resolves.toEqual([
+      expect.objectContaining({
+        date: "2026-11-16", kind: "traffic-challan", amountPaise: 1200,
+        sourceRefs: [{ sourceId: "paid-challan-payment-day", revision: 1 }],
+      }),
+    ]);
+  });
+
   it("combines completeness from independent source owners", async () => {
     const composite = new PerformanceCompletenessCompositeV1([
       { getCompleteness: async () => [{ source: "operating", status: "complete" }] },
