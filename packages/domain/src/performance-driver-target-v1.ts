@@ -9,7 +9,8 @@ import type {
 type FullCostPairV1 = Readonly<{
   period?: BreakevenPeriodResultV1;
   lifetime?: BreakevenPeriodResultV1;
-  failureReason?: string;
+  periodFailureReason?: string;
+  lifetimeFailureReason?: string;
 }>;
 
 function uniqueRefs(refs: readonly CalculationSourceRevisionV1[]): readonly CalculationSourceRevisionV1[] {
@@ -153,8 +154,8 @@ export function applyPerformanceFullCostDriverTargetV1(input: {
   const recovery = recoveryByDate(result);
   const periodIssues = fullCostIssues(fullCost.period, result.periodFrom, result.periodTo);
   const lifetimeIssues = fullCostIssues(fullCost.lifetime, result.businessStartDate, result.periodTo);
-  let periodReason = periodIssues?.reason ?? fullCost.failureReason;
-  let lifetimeReason = lifetimeIssues?.reason ?? fullCost.failureReason;
+  let periodReason = periodIssues?.reason ?? fullCost.periodFailureReason;
+  let lifetimeReason = lifetimeIssues?.reason ?? fullCost.lifetimeFailureReason;
   let periodStatus: "incomplete" | "unavailable" = periodIssues?.status ?? "unavailable";
   let lifetimeStatus: "incomplete" | "unavailable" = lifetimeIssues?.status ?? "unavailable";
 
