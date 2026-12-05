@@ -73,6 +73,7 @@ export class FullCostBreakevenService {
         Promise.resolve().then(() => this.recordRepository ? this.recordRepository.list<unknown>() : undefined),
         Promise.resolve().then(() => this.expenses.listFuelPurchases()),
         Promise.resolve().then(() => this.expenses.listFuelCostRateHistory()),
+        Promise.resolve().then(() => this.expenses.listFuelIntervalOutputs ? this.expenses.listFuelIntervalOutputs() : []),
       ] as const);
     // Vehicle identity and the fixed-cost allocation snapshot are shared prerequisites;
     // never turn either failed read into an apparently valid zero-cost projection.
