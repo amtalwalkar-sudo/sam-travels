@@ -409,3 +409,228 @@ The inspected trip-revenue adapter reports trip-financial completeness when it f
 | INV-04 | Expense-category completeness and explicit empty confirmation | Open | Requires source and UI/caller verification |
 | INV-05 | Cross-calculation source failure isolation | Open | Requires full dependency graph and failure-path tests |
 | INV-06 | Remaining fixed-cost, revenue, target and other calculation dependencies | Partially inspected | Business Start Date and monthly Driver Target are confirmed Performance requirements; remaining source/caller requirements still need verification |
+
+
+## Evidence baseline 4 — business-expense completeness and empty-category meaning
+
+**Repository revision inspected:** `main` at `51414c51563fb184ac91b298d1f11d565ce145d8`.
+
+**Additional files directly inspected:**
+- `packages/application/src/business-expenses-service.ts`
+- `packages/features/business-expenses/calculations.ts`
+- `packages/application/src/full-cost-breakeven-service.ts`
+- `packages/application/src/admin-form-definitions.ts`
+- `apps/web/src/ui/AdminExpenseEntryForm.tsx`
+- `apps/web/src/ui/AdminPlatformFeeSection.tsx`
+- `apps/web/src/ui/AdminTrafficChallanSection.tsx`
+- `apps/web/src/ui/AdminMiscBusinessExpenseSection.tsx`
+- `tests/business-expenses-calculations.test.ts`
+- `tests/business-expenses-service.test.ts`
+- `tests/business-expense-form-submission.test.ts`
+- `tests/full-cost-breakeven-service.test.ts`
+
+### Finding 19 — expense records are source facts, but there is no per-category review/empty confirmation
+
+The business-expense record schema has three non-fuel categories: `platform_fee`, `traffic_challan`, and `miscellaneous`. The Admin forms create individual expense entries. Neither the record schema nor the inspected form definitions include a daily/period/category declaration that the category was reviewed and had no expenses.
+
+The daily expense calculator creates a date row only when it sees a fuel purchase or a recognized paid expense. It does not create rows for dates/categories with no records. Full-Cost Breakeven initializes the overall `business-expenses` completeness item as `complete`; it adds review/incomplete states for particular malformed or withheld records, but does not require evidence that each expense category was reviewed.
+
+- **Classification:** confirmed completeness gap in the inspected source, service, and form paths.
+- **Meaning:** no platform-fee record, no paid challan record, or no miscellaneous record is currently interpreted as zero expense/complete by this calculation path, even though the code cannot establish whether the user reviewed the category or simply has not entered the expense.
+- **Important boundary:** this does not mean the app should force a separate zero entry for every category/date. The investigation has established the missing evidence distinction; the eventual workflow and granularity remain design decisions.
+- **Required distinction for later design:** explicitly reviewed/no expense, not yet reviewed/entry may be missing, and source unavailable/failed must not collapse into the same empty array.
+
+### Finding 20 — category-specific expense treatment
+
+**Platform fees**
+- The service requires a vehicle and a settlement/trip reference. The form asks for actual fee amount and reference; there is no automatic fee-percentage estimate in the inspected path.
+- Platform fees are added to normal operating expense and full-cost expense. The calculation rejects a fee marked `alreadyNettedFromIncome`; gross fares are treated as authoritative and the fee is a separate cost.
+- **Form/help-text mismatch:** the Platform Fees section says to mark fees already deducted from income, but the inspected form has no such field and the service rejects `alreadyNettedFromIncome: true`. This is a UI-contract inconsistency, not a completeness mechanism.
+
+**Traffic challans**
+- A challan requires a vehicle, reason or reference, and explicit `paid`/`unpaid` status.
+- Unpaid challans remain source obligations but are omitted from daily recognized expense totals. Paid challans are included in full-cost expense and excluded from normal operating expense, matching the stated cost taxonomy.
+- **Date ambiguity:** the form labels the date “Issue date”, while the calculation comment says the business date must be the actual payment date before the challan enters the daily expense projection. The record has one `businessDate` field. The intended distinction between issue date and payment/recognition date is not represented clearly in the form contract.
+- **Classification:** paid/unpaid recognition behaviour is confirmed; date semantics require a product decision before implementation.
+
+**Miscellaneous expenses**
+- A category is required; vehicle and driver attribution are optional.
+- Miscellaneous entries are included in normal operating and full-cost expense.
+- Toll/parking entries require explicit standalone vs already-in-trip-closeout treatment. Linked duplicates are checked against the submitted trip financial source; invalid links and legacy toll/parking entries without treatment are withheld and mark Business Expenses `review-required`.
+- This is a useful safeguard, but it does not prove that other miscellaneous categories have been reviewed when no record exists.
+
+### Finding 21 — reversals and corrections do not supply category completeness
+
+Expense entries support charge/reversal relationships, and historical correction projections are applied before read models are calculated. Invalid correction projections fail the relevant read. Reversals are validated against the original source and duplicate reversals are rejected.
+
+- **Classification:** confirmed source integrity safeguards.
+- **Meaning:** these protect records that exist; they do not establish that all applicable expense entries have been entered.
+- **No change proposed here:** do not weaken reversal, duplicate, correction, attribution, or trip-closeout safeguards to make calculations more tolerant of missing inputs.
+
+### Finding 22 — expense category conclusions
+
+| Category | Current no-record behaviour | Current accounting treatment | Completeness conclusion |
+|---|---|---|---|
+| Platform fee | No record contributes zero; no explicit review marker | Actual fee contributes to normal and full cost | Cannot distinguish confirmed none from not entered |
+| Traffic challan | No record contributes zero; unpaid record is retained but not recognized in daily costs | Paid challan contributes to full cost only | Cannot distinguish no challan from missing entry; issue/payment date semantics unclear |
+| Miscellaneous | No record contributes zero; legacy toll/parking without treatment is review-required | Valid standalone expense contributes to normal and full cost; linked trip duplicate is suppressed | Some invalid/legacy records are caught, but no category review confirmation exists |
+
+## Evidence baseline 5 — source failure isolation
+
+**Additional files directly inspected:**
+- `packages/application/src/full-cost-breakeven-service.ts`
+- `packages/application/src/business-expenses-service.ts`
+- `packages/application/src/business-start-date-cost-allocation-service.ts`
+- `packages/application/src/compliance-analysis-service.ts`
+- `packages/application/src/performance-calculation-service.ts`
+- `packages/application/src/performance-operating-cost-adapter.ts`
+- `packages/application/src/performance-fixed-cost-allocation-adapter.ts`
+- `packages/application/src/performance-trip-revenue-adapter.ts`
+- `tests/full-cost-breakeven-service.test.ts`
+- `tests/performance-calculation-service.test.ts`
+- `tests/performance-operating-cost-adapter.test.ts`
+- `tests/performance-fixed-cost-allocation-adapter.test.ts`
+- `tests/performance-trip-revenue-adapter.test.ts`
+
+### Finding 23 — Full-Cost Breakeven is currently an all-or-nothing source projection
+
+The Full-Cost service reads vehicles, expense entries, daily expense outputs, fuel purchases, fuel rate history, the canonical fixed-cost allocation report, submitted trip financials, and the shared authoritative record repository in one `Promise.all`. It then performs additional dependent reads for historical backfills, correction references, Maintenance vehicle records, and operating context.
+
+- **Classification:** confirmed orchestration-level failure coupling.
+- **Current effect:** rejection from any participating read rejects the Full-Cost source projection. The Full-Cost screen receives an error instead of a partial projection; Performance's operating-cost adapter also calls this projection, so the same failure can block Performance.
+- **Genuinely dependent calculations:** the full-cost total cannot claim completeness if one of its required categories failed to load. However, a failed Maintenance read need not prevent independently sourced EMI/Compliance or platform-fee amounts from being calculated and clearly labelled partial; likewise a failed fuel-rate read need not erase dated EMI/Compliance amounts.
+- **Not yet established:** exact safe partial-result boundaries and whether the current read-model interfaces can expose category-level errors without losing snapshot consistency.
+
+### Finding 24 — source failures are also coupled below Full-Cost
+
+- `BusinessExpensesService.listDailyExpenseOutputs()` and `listFuelReadModels()` read fuel purchases and expense entries with `Promise.all`; either read failure rejects that combined read model.
+- `BusinessExpensesService.listExpenseEntries()` reads the shared record list and then operating vehicle/driver context. It tolerates a small set of known missing Work-driver assignment errors for business-wide entries, but propagates other context failures.
+- `BusinessStartDateCostAllocationService.getReport()` reads Business Settings, Compliance allocation overview, and Loans with `Promise.all`. A failure in one blocks the canonical allocation report, including the other fixed-cost category.
+- `ComplianceAnalysisService.buildAllocationOverview()` reads Compliance records and review events together; a failure in either blocks the overview. Historical correction projection failures also reject the Compliance projection.
+- Per-loan schedule-history and payment reads are combined; a failure for one loan currently rejects the full allocation report.
+- **Classification:** confirmed lower-level failure coupling in these inspected paths.
+
+### Finding 25 — Performance calculation is currently all-or-nothing across its source ports
+
+After Business Start Date is read and source snapshots are prepared, Performance reads monthly Driver Target, revenue, operating costs, EMI allocations, Compliance allocations, manual pre-business costs, and completeness in one `Promise.all`. Snapshot preparation and identity reads are also grouped with `Promise.all`. Any rejection aborts the whole Performance calculation.
+
+- **Classification:** confirmed orchestration-level failure coupling.
+- **Current effect:** a failure in revenue, target, EMI, Compliance, or any operating-cost/completeness read prevents all Performance results from being returned.
+- **Genuine hard blockers in the current contract:** Business Start Date and monthly Driver Target are required to construct the current Performance period and target. The service currently throws if either is missing. This does not establish that every other source failure must erase every independently supported figure.
+- **Snapshot safeguard:** shared snapshot identity, source revision, and repository-fence checks intentionally reject mixed or concurrently changing source sets. Any future isolation must preserve coherent per-result snapshots and must not publish a result assembled from incompatible revisions.
+
+### Finding 26 — what can safely continue is identifiable, but not implemented as isolated results
+
+| Failed source/read | Current affected result(s) | Independently supportable data that should be considered for later partial output |
+|---|---|---|
+| Fuel purchases or fuel-rate history | Full-Cost projection; Performance operating-cost adapter | Dated fixed costs, platform fees, challans and miscellaneous expenses, provided their own reads succeed |
+| Maintenance vehicle records/rate history | Full-Cost projection; Performance operating-cost adapter | Fuel cost when its rate/distance are verified; fixed costs and dated expenses |
+| Expense entries/daily expense projection | Full-Cost projection; Performance operating-cost adapter | Fuel consumption cost, Maintenance accruals, EMI/Compliance and revenue |
+| Compliance records/review events/corrections | Canonical allocation report; Full-Cost and Performance | EMI allocation and operating costs/revenue, if read through independent consistent snapshots |
+| Loan/schedule/payment read | Canonical allocation report; Full-Cost and Performance | Compliance allocation and operating costs/revenue |
+| Work shared-record repository | Full-Cost distance provenance; Full-Cost and Performance operating costs | Dated fixed costs, revenue and entered expenses, with distance-dependent components unavailable |
+| Trip financials/backfills | Full-Cost active-day classification and Performance revenue; possibly toll/parking matching | Non-trip expense records, fuel/Maintenance if their own source evidence is valid |
+| Revenue adapter | Performance | Independently sourced costs and configured target |
+| EMI allocation adapter | Performance | Revenue, operating costs, Compliance and manual recovery |
+| Driver Target | Entire current Performance calculation | Full-Cost and non-Performance calculations are not dependent on this target |
+| Business Start Date | Current Full-Cost and Performance paths via canonical allocation/time basis | Expense/fuel source records can still be recorded; a calculation without the canonical date is not currently supported |
+
+- **Important qualification:** this table describes logical independence, not a claim that the current service can return these partial results. Current orchestration generally rejects the combined result.
+- **Tests inspected:** the existing tests cover source revision mismatch, concurrent repository mutation, snapshot preparation/release, source validation, and completeness propagation. No test execution was performed, and the inspected test set does not demonstrate a general “one source read rejects while unrelated outputs still return” contract.
+
+## Evidence baseline 6 — remaining Performance and fixed-cost dependencies
+
+### Finding 27 — EMI: no loan records are currently treated as a complete empty allocation
+
+The canonical allocation report iterates the loans returned by `FinanceLoanService.list()`. With no loan records, it creates no EMI allocation sources. The fixed-cost Performance adapter filters allocated EMI sources and its completeness check reports `complete` when it finds no overlap, missing period, incomplete daily rows, or historical-without-eligible-days issue.
+
+- **Classification:** confirmed current empty-source behaviour in the inspected allocation and adapter paths.
+- **Meaning:** the code cannot tell whether the business has no loan, or whether the required loan details have not yet been entered. There is no explicit “no active loan / no EMI applicable” confirmation in the inspected allocation completeness contract.
+- **Safeguard already present:** once a loan exists, canonical EMI schedule rows, schedule versions, settlement cutoffs, and allocation provenance are consumed; the Performance adapter does not rebuild them.
+
+### Finding 28 — Compliance: no records and coverage gaps are not promoted into Performance incompleteness
+
+Compliance analysis computes coverage gaps and overlaps for groups formed from existing Compliance records. The allocation service uses the records and unresolved overlaps to create or withhold cost allocations; the inspected `getReport()` path does not convert `overview.gaps` into a completeness issue. If there are no Compliance records, there are no groups from which to derive a coverage gap. The fixed-cost adapter reports complete for an empty source set unless one of its existing allocation integrity checks fails.
+
+- **Classification:** confirmed behaviour in the inspected path; whether every business requires a particular Compliance record is not encoded here.
+- **Meaning:** no Compliance record can mean either “none applicable” or “not entered”; the current calculation cannot distinguish these states. Existing record coverage gaps are calculated for the Admin overview but are not reflected in the inspected Performance completeness adapter.
+- **Open product/accounting decision:** define which compliance types are expected for the operating vehicle and whether a missing/expired coverage interval should block, warn, or be represented as a separate non-cost compliance issue. Do not invent an expected compliance catalogue from the current empty records.
+
+### Finding 29 — Revenue: empty submitted-trip source can be reported complete without an explicit no-trip close
+
+The Performance revenue adapter derives revenue from submitted Work trip financial records and submitted historical backfills. It reports `complete` when it finds no unresolved submitted financial records or invalid backfills. With no submitted records and no invalid backfills, the adapter returns complete; there is no explicit daily “no completed trip / no revenue” confirmation in the inspected interface.
+
+- **Classification:** confirmed empty-source behaviour; whether a separate no-trip confirmation is needed depends on the Work trip lifecycle and closeout contract, which must be checked before choosing a fix.
+- **Meaning:** no revenue rows may mean no trips occurred, or that expected trip financial closeouts have not been submitted. The adapter's current completeness check catches malformed/unattributed submitted records, but an empty set alone cannot prove there was no revenue to record.
+- **Safeguard already present:** submitted records without valid immutable trip context or amount are excluded from verified revenue and marked incomplete; historical backfills retain distinct Admin-declared provenance.
+
+### Finding 30 — Driver Target and Business Start Date are different from missing transaction sources
+
+- A missing monthly Driver Target settings record throws `performance_driver_target_not_configured`; a configured target of zero is valid.
+- Missing Business Start Date throws `business_start_date_not_configured` in both the Performance settings adapter and canonical allocation report.
+- These are explicit configuration prerequisites, not empty transaction collections. Current Performance does not return a partial result without them.
+- The investigation does not recommend silently defaulting either value.
+
+### Finding 31 — fixed-cost safeguards must remain hard gates for affected allocations
+
+The canonical allocation report withholds unresolved Compliance overlaps, flags missing source periods and incomplete daily allocation rows in the Performance fixed-cost adapter, and preserves schedule-version provenance for EMI. Historical sources with no eligible post-start allocation days are review-required in Performance completeness.
+
+- **Classification:** confirmed safeguards.
+- **Requirement for later design:** source isolation may let EMI continue when Compliance fails (or vice versa), but must not include the failed/withheld category as zero-complete or bypass canonical allocation, overlap review, schedule history, settlement, or provenance rules.
+
+## Evidence baseline 7 — calculation result presentation and completeness cues
+
+**Additional files directly inspected:**
+- `apps/web/src/ui/FullCostBreakevenPanel.tsx`
+- `packages/features/performance/presentation/PerformanceScreen.tsx`
+- `packages/features/performance/presentation/performance-screen-model.ts`
+- `packages/domain/src/full-cost-breakeven.ts`
+- `packages/domain/src/performance-calculation-v1.ts`
+- `packages/application/src/performance-operating-cost-adapter.ts`
+- `packages/application/src/performance-fixed-cost-allocation-adapter.ts`
+
+### Finding 32 — Full-Cost exposes completeness text but still presents partial totals as ordinary totals
+
+The Full-Cost domain sets each daily row's `complete` flag based on whether every supplied completeness item is `complete`; distance summary completeness is separately derived. The Full-Cost panel displays the total cost and category totals even when provenance contains `incomplete`, `unavailable`, or `review-required` entries. It prints the source status lines, but does not label the headline total as provisional/partial or gate the ordinary total presentation. It also does not show the daily `complete` flag in its daily detail list.
+
+- **Classification:** confirmed presentation risk.
+- **Meaning:** a user can see a prominent rupee total while the component list below says some sources are unavailable or need review. The status is technically present, but the headline is not clearly qualified.
+- **Recommendation for later design:** give each result an explicit completeness state and visible provisional/unavailable label adjacent to the total; show which components were omitted/withheld and why. Keep supported component amounts visible, but never style a partial total as the verified complete total.
+
+### Finding 33 — Performance has a useful provisional banner, but its correctness depends on source completeness
+
+Performance filters provenance completeness entries. If any are not complete, it displays “Provisional · … source checks need review”; otherwise it displays “Completeness checks passed”. Daily rows also show Complete/Review based on the domain's date-scoped completeness. If a source read throws, the screen shows a calculation error rather than a result.
+
+- **Classification:** confirmed presentation safeguards, with an upstream empty-source weakness.
+- **Meaning:** when adapters correctly report incompleteness, the user gets a clear global provisional banner and daily review status. But the empty EMI, Compliance, expense and revenue cases identified above can currently be marked complete, so the banner may say “Completeness checks passed” despite expected records not having been entered.
+- **Additional risk:** period/lifetime KPI totals remain displayed as ordinary figures under a provisional banner; the banner is useful but is not repeated next to every KPI. Whether that is acceptable is a product presentation decision for the later plan.
+- **Distance:** Performance has a separate distance projection error message; its absence does not necessarily invalidate independently calculated monetary outputs, but the screen currently derives some distance/fuel-per-km display values with zero fallbacks. Verify those display states during implementation planning.
+
+### Finding 34 — an unavailable result and a partial numeric result need separate presentation states
+
+The current service APIs primarily either return a result with a completeness list or throw and return no result. They do not yet provide a uniform component-level result model that distinguishes:
+- verified amount (including a verified zero);
+- partial amount with one or more missing/failed source categories;
+- unavailable amount because its essential input is not established;
+- review-required amount withheld due to a reconciliation/provenance issue.
+
+- **Classification:** confirmed contract-level gap across the inspected calculation/result surfaces.
+- **Recommendation for later design:** standardize per-component status and reason alongside amounts, while preserving calculation provenance and the distinction between a legitimate zero and unknown. A failed read must not be converted into an empty collection or zero.
+
+## Updated investigation ledger — baselines 4–7
+
+| ID | Area | Status | Outcome |
+|---|---|---|---|
+| INV-01 | Calculation service/domain dependency baseline | Partially inspected | Key service/domain paths inspected; full caller/UI failure audit now substantially expanded in baselines 5 and 7 |
+| INV-02 | Work starting odometer and first daily-distance lifecycle | Source and test paths inspected | First v2 shift requires explicit baseline; distance requires confirmed end/rotation and fully allocated reconciled daily projection |
+| INV-03 | Fuel full-tank interval and first effective rate | Core calculation, UI, contract and unit tests inspected | First full refill is baseline; second valid full refill closes first interval; rate starts next Asia/Kolkata business date |
+| INV-04 | Expense-category completeness and explicit empty confirmation | Source, forms, service and tests inspected | No per-category reviewed/confirmed-empty state; paid challans only enter daily expense; issue/payment date mismatch identified |
+| INV-05 | Cross-calculation source failure isolation | Main orchestration paths inspected | Full-Cost and Performance use all-or-nothing Promise.all orchestration; logical independent outputs identified but not implemented |
+| INV-06 | Remaining fixed-cost, revenue, target and other calculation dependencies | Main adapters and tests inspected | Missing EMI/Compliance/revenue records can be treated as complete empty sources; missing target and Business Start Date are hard errors |
+| INV-07 | Calculation presentation and completeness cues | Full-Cost and Performance presentation paths inspected | Performance has a provisional banner; Full-Cost displays unqualified totals alongside status text; empty-source false-complete risks remain |
+
+## Investigation execution notes
+
+- These baselines are source inspections and test-file reviews. No tests were executed as part of this investigation update.
+- No application source, calculation, schema, persistence, or UI code was changed.
+- No implementation phases have been selected. The remaining work is to close any targeted call-graph questions, reconcile the explicit business-rule decisions (especially challan date and what constitutes an expected EMI/Compliance/revenue/expense source), and then prepare the phased plan for review.
