@@ -40,7 +40,7 @@ export function createPerformanceCalculationServiceV1(
   );
   const completeness = new PerformanceCompletenessCompositeV1([
     operatingCosts, fixedCosts, revenue,
-  ]);
+  ], ["operating-costs", "fixed-costs", "revenue"]);
   return new PerformanceCalculationServiceV1({
     businessSettings: new PerformanceBusinessSettingsAdapterV1(dependencies.businessSettings),
     driverTarget: dependencies.adminSettings,
