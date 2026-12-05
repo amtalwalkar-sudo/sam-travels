@@ -104,16 +104,20 @@ export class FullCostBreakevenService {
         record.id.startsWith("work:daily-business-km:")) ?? [],
       tripFinancialRecords, vehicleId, from, to,
     });
-    if (activeDaySourceIssues.length) {
+    if (!authoritativeRecords) {
+      completeness.push({ source: "active-driving-day-distance", status: "unavailable",
+        detail: "The shared Work record repository was not supplied to verify finalized daily-distance provenance." });
+    } else if (activeDaySourceIssues.length) {
       completeness.push({
         source: "active-driving-day-distance", status: "incomplete",
         detail: activeDaySourceIssues.length +
           " Work/Trip source record(s) need review. Active-day classification uses immutable trip context; unconfirmed distance is withheld.",
       });
-    }
-    if (!authoritativeRecords) {
+    } else if (distanceByDate.size > 0) {
+      completeness.push({ source: "active-driving-day-distance", status: "complete" });
+    } else {
       completeness.push({ source: "active-driving-day-distance", status: "unavailable",
-        detail: "The shared Work record repository was not supplied to verify finalized daily-distance provenance." });
+        detail: "No confirmed Work daily-distance records exist in the selected period." });
     }
     const accruedOperationalDates = new Set<string>();
     const maintenanceReads = await Promise.allSettled(
