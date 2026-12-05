@@ -961,6 +961,14 @@ Retain the original Full-Cost composition requirements, with these additions:
 
 **Additional acceptance:** no complete breakeven is shown while a required cost component is still building/incomplete; once Fuel backfill completes, the affected historical breakeven periods are recalculated and provenance is inspectable.
 
+Additional source-failure acceptance for Full-Cost composition:
+- Settle dated business-expense, trip-financial, Work record/snapshot, Fuel, Maintenance, correction-reference and historical trip-backfill reads independently.
+- Preserve vehicle identity and Business Start Date allocation as shared prerequisites; a failure in either must fail closed rather than be replaced with an empty/default result.
+- A failed trip-financial read withholds trip-dependent miscellaneous cost and active-working-day classification, but does not erase independently confirmed Work distance or other cost components.
+- A failed Work snapshot/read withholds confirmed distance and active-day readiness while independent dated/fixed cost components remain inspectable.
+- A failed component must retain its source failure reason and must not render a numeric amount as verified. Rendered Performance Full-Cost readiness must continue to show successful independent components.
+- These rules do not authorize Fuel historical backfill; that work remains deferred until the cross-cutting acceptance gaps are closed.
+
 ### Phase 4 — Performance composition: profit/loss and Driver Target
 
 Retain the original Performance composition requirements, with these additions:
