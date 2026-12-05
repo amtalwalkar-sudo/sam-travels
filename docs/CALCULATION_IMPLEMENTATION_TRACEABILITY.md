@@ -33,30 +33,64 @@ This ledger is updated with each implementation phase. Statuses are independent:
 | Browser and Android/Room cancellation flow parity; zero-fee submission atomic and recoverable | Existing browser Work/Room implementations and transaction boundary | `tests/driver-workflow-v2.test.ts`; `tests/trip-financial-service.test.ts`; `android/app/src/androidTest/java/in/samtravels/app/DriverCancellationFeeStoreTest.kt`; `android/app/src/androidTest/java/in/samtravels/app/PerformanceActiveDrivingDayRoomParityTest.kt` | Browser and Android Room/WebView parity plus backup reliability gate passed in CI run #6742 |
 | No-trip shift remains non-working; submitted zero-fee pickup cancellation is working | Existing active-day source rules require submitted trip closeout; pending closeout excluded | `tests/full-cost-breakeven-service.test.ts`; `tests/performance-trip-revenue-adapter.test.ts`; Android Room active-day parity test | Passed rendered Performance dashboard acceptance in CI run #6742 |
 
-## Phase 2 — independent source reads and Fuel historical backfill
+## Phase 2 — independent source reads, readiness and Driver Target
 
-**Status: implementation in progress.** The Business Start Date allocation service now exposes independent EMI-only and Compliance-only reports. EMI reads Business Settings, Loans, schedule history, prepayments and payments without calling the Compliance overview or correction chain. Compliance reads Business Settings and Compliance records/corrections without listing loans or reading EMI schedules/payments. Component-only reports do not write a partial result into the canonical combined-allocation provenance history. Performance fixed-cost adapter now consumes the two reports independently while retaining a shared Business Start Date revision check.
+**Status: implementation and automated regression coverage are present on current head `caeb56458ed92fc909187f8c0bb2024dcf177cbb`. Exact-head CI run #7059 (push) and #7060 (pull request) both completed successfully.** The browser job includes rendered acceptance for Work, Fuel entry, Maintenance correction/history, Admin forms, Full-Cost readiness and Performance. Admin calculation-diagnostics presentation is not yet separately verified; do not infer it from unit diagnostics tests.
 
-| Requirement | Implementation | Automated test | UI-verified |
+| Requirement | Implementation | Automated regression coverage | Status / evidence |
 |---|---|---|---|
-| EMI allocation does not depend on Compliance reads | `getEmiReport()` in `packages/application/src/business-start-date-cost-allocation-service.ts` | New isolation regression in `tests/business-start-date-cost-allocation-service.test.ts` | Pending; Performance UI verification follows source orchestration integration |
-| Compliance allocation does not depend on EMI/loan reads | `getComplianceReport()` in same service | New isolation regression in `tests/business-start-date-cost-allocation-service.test.ts` | Pending |
-| Performance adapter consumes independent allocation reports and preserves source revision identity | `packages/application/src/performance-fixed-cost-allocation-adapter.ts` | Updated `tests/performance-fixed-cost-allocation-adapter.test.ts` | Pending |
-| Component reports do not masquerade as complete combined allocation provenance | Component-only reads skip canonical combined provenance persistence | `tests/business-start-date-cost-allocation-service.test.ts` asserts no partial provenance write | Pending |
-| Full-Cost domain exposes independent readiness results for Fuel, Maintenance, dated cost categories and confirmed business distance; withheld components carry a reason and no value | `packages/domain/src/full-cost-breakeven.ts` | `tests/full-cost-breakeven.test.ts` adds Fuel-unavailable/Maintenance-available regression; exact-head CI pending | Pending rendered Full-Cost and Maintenance history verification |
-| Performance independent reads: Revenue, Fuel, Maintenance, dated operating costs, EMI, Compliance, manual pre-business costs, source completeness and Driver Target now carry separate typed readiness outcomes with value/reason/provenance semantics through the domain result. Fuel readiness is derived independently from Maintenance readiness; a Fuel-rate failure leaves confirmed Maintenance available. | `packages/application/src/performance-calculation-service.ts`; `packages/domain/src/performance-source-readiness-v1.ts`; `packages/features/performance/presentation/PerformanceSourceReadinessPanel.tsx` | `tests/performance-source-readiness.test.ts`; `tests/performance-calculation-service.test.ts` | Rendered Performance acceptance now asserts all nine source outcomes and provenance; pending exact-head CI |
-| Performance independent reads: Revenue, operating costs, EMI, Compliance and manual pre-business costs can fail independently; failed reads contribute unavailable completeness without erasing other successful source rows. Fixed-cost EMI/Compliance snapshot capture and identity checks now tolerate one failed component while retaining shared Business Start Date checks. | `packages/application/src/performance-calculation-service.ts`; `packages/application/src/performance-fixed-cost-allocation-adapter.ts` | `tests/performance-calculation-service.test.ts` covers Revenue failure with verified costs retained and EMI failure with Compliance retained; exact-head CI pending | Pending rendered Performance verification. Legacy aggregate fields still require explicit unavailable-result propagation / suppression before this is end-to-end accepted. |
+| EMI allocation does not depend on Compliance reads | `getEmiReport()` in `packages/application/src/business-start-date-cost-allocation-service.ts` | `tests/business-start-date-cost-allocation-service.test.ts` | Implemented and tested; exact-head web/CI passed |
+| Compliance allocation does not depend on EMI/loan reads | `getComplianceReport()` in same service | Same isolation test file | Implemented and tested; exact-head web/CI passed |
+| Performance consumes independent allocation reports and preserves shared Business Start Date identity | `packages/application/src/performance-fixed-cost-allocation-adapter.ts` | `tests/performance-fixed-cost-allocation-adapter.test.ts`; service integration tests | Implemented and tested; exact-head CI passed |
+| Component-only reports do not persist as complete combined-allocation provenance | Component-only reads skip canonical combined provenance persistence | `tests/business-start-date-cost-allocation-service.test.ts` | Implemented and tested; exact-head CI passed |
+| Full-Cost has independent Fuel, Maintenance, dated-cost and distance readiness; withheld results have reasons and no numeric value | `packages/domain/src/full-cost-breakeven.ts`; rendered `PerformanceFullCostReadinessPanel` | `tests/full-cost-breakeven.test.ts`; zero-distance and source-failure regressions | Implemented, tested and rendered in Performance browser acceptance |
+| Performance source reads fail independently and retain successful source rows | `packages/application/src/performance-calculation-service.ts`; typed source readiness domain/panel | `tests/performance-source-readiness.test.ts`; `tests/performance-calculation-service.test.ts` | Implemented and tested; rendered Performance acceptance checks nine source outcomes and provenance |
+| Fuel failure does not withhold independently verified Maintenance; Maintenance failure does not erase independently supported Fuel/other costs | Full-Cost source-specific readiness and Performance orchestration | Full-Cost and Performance source-isolation regressions | Implemented and tested; rendered Full-Cost panel verifies withheld components do not leak numeric values |
+| Revenue, EMI, Compliance and manual pre-business-cost failures remain independent | Performance orchestration settles independent reads and records unavailable reasons | `tests/performance-calculation-service.test.ts` | Implemented and tested; Performance failure/retry acceptance is part of web CI |
+| Driver Target uses real selected-period and lifetime Full-Cost, not an aggregate-cost substitute | `PerformanceOperatingCostAdapterV1.calculateFullCost()`; `performance-driver-target-v1.ts` | `tests/performance-operating-cost-adapter.test.ts`; `tests/performance-calculation-driver-target-service.test.ts` | Implemented and tested; rendered Performance dashboard acceptance passed |
+| Driver Target requires all Full-Cost components, shared Business Start Date, vehicle identity, confirmed distance and verified revenue | Driver Target readiness projection and Full-Cost prerequisite/component panel | `tests/performance-driver-target-v1.test.ts`; service integration tests | Implemented and tested; rendered Performance acceptance checks three shared prerequisites and nine cost components |
+| Active working days use authoritative Work/Shift and submitted ride/cancellation evidence, preserving 04:00 operational dates | Full-Cost active-day component matches submitted trip context to finalized Work daily-distance shift identity/date | Full-Cost boundary/shift mismatch tests; Driver Target service tests; Android Room active-day parity | Implemented and tested; rendered Performance acceptance shows active-day source/provenance |
+| Missing active-day evidence differs from verified zero active days | Explicit active-day readiness; complete Work evidence may prove zero | `tests/performance-driver-target-v1.test.ts`; `tests/full-cost-breakeven-zero-distance-maintenance.test.ts` | Implemented and tested; exact-head CI passed |
+| Monthly target remains fixed monthly rupee surplus above Full-Cost; only selected range/calendar-day proration applies | Driver Target domain projection and Performance target presentation | `tests/performance-driver-target-v1.test.ts`; browser target calendar-proration assertions | Implemented, tested and rendered |
+| Daily/lifetime Full-Cost reconciliation and source-revision/schedule mismatch rejection | Driver Target readiness reconciliation and snapshot identity checks | `tests/performance-driver-target-v1.test.ts`; `tests/performance-calculation-driver-target-service.test.ts` | Implemented and tested; exact-head CI passed |
+| Passbook surplus uses verified revenue less Full-Cost and withholds claims when dependencies are unavailable | Performance Passbook projection from Full-Cost daily/monthly results | Driver Target domain/service tests; rendered Passbook unavailable assertion | Implemented, tested and rendered |
+| Maintenance correction history displays corrected expense and visit values | `scripts/maintenance-correction-browser-acceptance.mjs` | Maintenance correction service and provenance tests | Rendered Maintenance correction/history acceptance passed in exact-head web CI |
+| Fuel form can be opened without an active shift; draft resumes; purchase is retry-safe | `scripts/fuel-entry-browser-acceptance.mjs`; `scripts/fuel-submission-state-browser-acceptance.mjs` | Fuel purchase, draft recovery and submission-state tests | Rendered Fuel acceptance passed in exact-head web CI |
+| Work shift and trip transitions preserve closeout/operational-day evidence | `scripts/driver-workflow-browser-acceptance.mjs`; `scripts/driver-workflow-boundary-acceptance.mjs` | Work workflow, 04:00 boundary and Room parity tests | Rendered Work acceptance and Android gates passed in exact-head CI |
+| Admin Challan uses Payment date and unpaid obligation is not treated as paid cost | `scripts/admin-form-browser-acceptance.mjs` | Paid/unpaid date projection and Full-Cost/Performance adapter tests | Rendered Admin Challan form acceptance passed in exact-head web CI |
+| Admin calculation diagnostics are presented in the rendered Admin UI with calculation-specific source state | No dedicated rendered acceptance identified in this audit | `tests/local-diagnostics.test.ts` covers local diagnostics behavior, not the required rendered calculation-diagnostics surface | **Pending** — inspect the intended Admin diagnostics screen and add/execute a rendered acceptance assertion before closure |
 
-## Later phases — not yet implemented
+### Screen acceptance matrix — exact head `caeb56458ed92fc909187f8c0bb2024dcf177cbb`
 
-| Phase | Required scope | Implementation | Tests | UI verification |
-|---|---|---|---|---|
-| 1 | Challan payment-date semantics; zero-fee cancellation closeout and working-day evidence | Complete on `5b9bd70ccecc00770b885e77156e4f0aa578d963` | Passed CI run #6742, including Android Room/WebView parity and integrated regression gate | Admin Challan Payment date form and Performance dashboard acceptance passed in CI run #6742 |
-| 2 | Independent source reads; Fuel interval maturation and automatic historical backfill; Maintenance independence | In progress: EMI/Compliance allocation source reads split; Full-Cost/Performance failure isolation and Fuel backfill remain | Pending exact-head CI and expanded regression suite | Fuel, Maintenance history, Full-Cost and Performance pending |
-| 3 | Partial/complete Full-Cost composition and breakeven | Pending | Pending | Full-Cost and relevant breakeven presentation pending |
-| 4 | Performance revenue/cost/P&L/Driver Target dependency composition | Pending | Pending | Performance pending |
-| 5 | Calculation-specific driver status and Admin diagnostics | Pending | Pending | Work and Admin diagnostics pending |
-| 6 | Cross-platform, backup/restore, recovery, parity and release regression | Pending | Pending | Browser/Android verification pending; physical phone testing reserved for final stage |
+| Screen / surface | Rendered acceptance evidence | Status |
+|---|---|---|
+| Work / Shift | `driver-workflow-browser-acceptance.mjs` plus 04:00 boundary acceptance; Android Room/workflow gates | Passed exact-head CI |
+| Fuel entry | `fuel-entry-browser-acceptance.mjs` and `fuel-submission-state-browser-acceptance.mjs` | Passed exact-head CI |
+| Admin Challan | `admin-form-browser-acceptance.mjs` verifies Payment date form label and submission | Passed exact-head CI |
+| Maintenance history | `maintenance-correction-browser-acceptance.mjs` verifies corrected expense and visit values/history | Passed exact-head CI |
+| Full-Cost Breakeven | Rendered Performance Full-Cost readiness panel verifies shared prerequisites, nine components, active-day provenance and withheld-value behavior | Passed exact-head CI |
+| Performance / Driver Target / Passbook | `performance-screen-browser-acceptance.mjs` verifies nine source outcomes, Full-Cost, active days, calendar-day target proration, Passbook withholding and provenance | Passed exact-head CI |
+| Admin calculation diagnostics | No dedicated rendered acceptance found; unit-level local diagnostics test is not a substitute | **Pending** |
+
+### Cross-cutting acceptance still requiring explicit closure
+
+- Verify both snapshot fences directly in the relevant service and tests: repository-wide before/after revision fence and per-source revision fence. Mixed snapshots must be rejected, not merely hidden in the UI.
+- Verify source failure isolation for Fuel versus Maintenance and EMI versus Compliance at both adapter and orchestration boundaries; preserve successful independent results.
+- Verify shared prerequisites (Business Start Date, vehicle identity and confirmed business distance) are represented as explicit readiness results with provenance, and that incomplete prerequisites do not produce a complete-looking target.
+- Keep Fuel historical interval maturation/backfill deferred. Its absence is not a blocker to the current acceptance phase if Fuel remains explicitly incomplete/unavailable where no effective rate exists.
+
+## Later phases — current status
+
+| Scope | Status | Evidence / remaining work |
+|---|---|---|
+| Contract, typed readiness and dependency graph | Complete on Phase 0 exact head | Earlier evidence retained below |
+| Challan Payment date and submitted cancellation/active-day semantics | Complete on Phase 1 exact head | Earlier evidence retained below |
+| Independent source reads and typed Full-Cost/Performance readiness | Implemented and regression-tested on current head | Exact-head CI green; finish cross-cutting snapshot-fence audit |
+| Driver Target Full-Cost and active-day integration | Implemented and regression-tested on current head | Exact-head CI green; rendered Performance acceptance passed |
+| Work, Fuel, Challan, Maintenance, Full-Cost and Performance screen acceptance | Passed on current head | See screen matrix above |
+| Admin calculation-diagnostics rendered acceptance | Pending | Identify the actual Admin surface and add a focused browser assertion |
+| Fuel historical maturation and automatic historical backfill | Deferred by explicit scope decision | Do not start until the preceding acceptance matrix is closed |
+| Physical phone testing | Deferred to final stage | Not represented as completed by browser/Android CI |
 
 ## Evidence log
 
@@ -103,3 +137,13 @@ Phase 1 is closed. The final tested implementation head is `5b9bd70ccecc00770b88
 | Verify Maintenance history after correction | Browser acceptance now checks corrected expense and visit values in the rendered Maintenance history, not only persistence and aggregate total | `scripts/maintenance-correction-browser-acceptance.mjs` | Pending exact-head CI |
 
 Fuel historical maturation and automatic backfill remain explicitly deferred. If Fuel readiness is incomplete, Full-Cost and Driver Target remain withheld rather than substituting a partial cost total.
+
+
+## Exact-head acceptance evidence — 2026-12-05
+
+- Tested PR head: `caeb56458ed92fc909187f8c0bb2024dcf177cbb`.
+- Push CI run #7059 / run ID `47545546997`: web, architecture, Android, cross-platform encrypted backup restore and integrated regression gate succeeded; production geocoder verification was skipped for the push event.
+- Pull-request CI run #7060 / run ID `47545554676`: web, architecture, Android, cross-platform encrypted backup restore, production geocoder verification and integrated regression gate succeeded.
+- The web workflow includes rendered PWA acceptance for Maintenance correction/history, Compliance overview, Admin workspace/forms and persistence retry, Fuel draft/submission recovery, Work shift transitions, Performance calculations/dashboard and Performance refresh failure/retry.
+- These CI results close the exact-head automated gates; they do not close the separately identified Admin calculation-diagnostics rendered acceptance or the explicit two-fence code/test audit above.
+- PR #115 remains draft and unmerged. No merge authorization is implied.
