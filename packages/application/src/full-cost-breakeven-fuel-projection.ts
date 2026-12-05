@@ -2,7 +2,7 @@ import type { BusinessExpensesService } from "./business-expenses-service";
 import type { BreakevenCompletenessV1 } from "../../domain/src/full-cost-breakeven";
 import type { FullCostWorkDistanceProjectionV1 } from "./full-cost-breakeven-work-distance";
 import { ratioAmount } from "./full-cost-breakeven-source-projection";
-import { calculateFuelIntervals } from "../../features/business-expenses/calculations";
+import { calculateFuelIntervals } from "../../features/business-expenses";
 import { projectFuelHistoricalDailyAllocationsV1 } from "./full-cost-breakeven-fuel-historical-allocation";
 
 type FuelPurchaseV1 = Awaited<ReturnType<BusinessExpensesService["listFuelPurchases"]>>[number];
