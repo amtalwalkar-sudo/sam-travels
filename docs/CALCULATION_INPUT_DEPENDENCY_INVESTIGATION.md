@@ -204,3 +204,122 @@ The next investigation should inspect actual code and tests, not infer behaviour
 - No silent default values for missing data.
 - No weakening of odometer, fuel interval, allocation, provenance, correction, or reconciliation rules.
 - No implementation sequencing decisions based solely on the first partial inspection.
+
+
+## Evidence baseline 2 — Work first odometer and fuel interval lifecycle
+
+**Repository revision inspected:** `main` at `51414c51563fb184ac91b298d1f11d565ce145d8`.
+
+**Additional files directly inspected:**
+- `packages/features/work/presentation/DriverWorkflowPanel.tsx`
+- `packages/domain/src/driver-workflow.ts`
+- `packages/domain/src/work-distance-rules.ts`
+- `packages/application/src/driver-workflow-service.ts`
+- `packages/application/src/full-cost-breakeven-work-distance.ts`
+- `packages/application/src/business-expenses-service.ts`
+- `packages/features/business-expenses/calculations.ts`
+- `packages/features/business-expenses/fuel-cost-rate-history.ts`
+- `apps/web/src/ui/FuelEntryPanel.tsx`
+- `contracts/work-distance-rules-v1.json`
+- `docs/WORK_SHIFT_ODOMETER_AND_DAILY_DISTANCE_CONTRACT.md`
+- `docs/FUEL_ENTRY_AND_BUSINESS_EXPENSE_CALCULATION_CONTRACT.md`
+- `tests/work-distance-rules-parity.test.ts`
+- `tests/driver-workflow-v2.test.ts`
+- `tests/driver-workflow-parity.test.ts`
+- `tests/business-expenses-calculations.test.ts`
+- Android Work workflow contract and instrumentation test paths, including `DriverWorkflowContract.kt`, `DriverWorkflowV2Test.kt`, and `DriverWorkflowPersonalDistanceParityTest.kt`.
+
+This remains a source-and-test inspection. Tests were inspected but not executed as part of this documentation investigation.
+
+### Finding 9 — first Work shift requires an explicit baseline reading
+
+The Work panel shows "Not available yet" when no confirmed odometer exists. On the first shift it leaves the shift-start odometer field empty, explains that personal kilometres are unavailable, and disables Start shift until a reading is entered. The user-entered reading is a non-negative whole kilometre value.
+
+The domain rule accepts the first reading only when there is no previous confirmed reading and no supplied previous-reading/personal-distance fields. It becomes the shift's baseline; it does not create business distance or personal distance by itself.
+
+- **Classification:** confirmed startup prerequisite for the current v2 Work shift flow.
+- **Practical effect:** before the first baseline reading is entered, the driver cannot start a v2 Work shift and cannot generate shift-derived business kilometres. The app does not infer the reading from GPS or another source.
+- **Important distinction:** this does not mean all other business records or calculations must be blocked. Fuel purchases can be entered separately subject to their own validation and vehicle setup.
+- **Subsequent shifts:** the start reading cannot be lower than the last confirmed reading. Any positive gap is recorded as personal kilometres, not business kilometres.
+
+### Finding 10 — Work business distance is only known after a confirmed shift end/rotation
+
+The shift-end rule calculates business kilometres as the confirmed end reading minus the confirmed start reading. A lower end reading is rejected. Equal readings are valid and represent a confirmed zero-business-kilometre shift.
+
+The daily Work projection is derived from committed shift events. Full-Cost Breakeven's distance projection includes a daily record's business kilometres only when the record identity/schema, entry set, allocation status, unallocated total, and reconciled total all validate. Otherwise the contribution is withheld from the confirmed distance total and the source is marked incomplete.
+
+- **Classification:** confirmed accounting boundary.
+- **Practical effect:** a starting reading alone is not enough for distance-based costs. A completed shift or rotation must provide the second confirmed reading and a fully allocated daily projection.
+- **Zero versus unknown:** a confirmed equal start/end reading is a real zero-distance contribution. A missing end reading, missing daily projection, or pending/unallocated contribution is not a confirmed zero-distance day.
+- **Boundary:** an unconfirmed 04:00 cross-boundary contribution remains unallocated and excluded until the approved rotation confirms it. Maintenance must not accrue on it.
+
+### Finding 11 — Fuel purchases are independent of an active Work shift, but currently require their own odometer entry
+
+The Fuel Entry UI says a purchase can be recorded at any time without an active shift or trip. It requires an active operating vehicle and requires the user to enter an odometer reading, price/kg, and amount paid. The purchase contract also requires a positive whole-kilometre odometer value.
+
+The panel's "latest recorded odometer" hint is derived from prior fuel purchases. It does not prefill the new odometer value from the Work shift baseline. A lower-than-latest-fuel-purchase reading produces a warning in the UI but is not blocked there; the interval calculation later withholds invalid full-checkpoint distance.
+
+- **Classification:** confirmed independent entry path with a separate required measurement.
+- **Practical effect:** fuel purchases can be recorded before the first Work shift, but not without entering an odometer value in the current UI/schema. Fuel entry is therefore not blocked by absence of a Work shift baseline, but it has its own odometer requirement.
+- **Open requirement alignment:** the current Fuel Entry UI and contract require a manually entered odometer. This should be reconciled with the previously discussed simplified entry requirement before implementation work; do not silently change either contract or form as part of this investigation.
+- **Not established by this inspection:** whether the intended future UI should derive/suggest the fuel odometer from the latest confirmed Work reading, retain a separate manually entered reading, or use another approved approach.
+
+### Finding 12 — the first full-tank refill is a baseline, not a completed consumption interval
+
+The fuel interval algorithm pairs consecutive non-partial (full-tank) purchases for each vehicle.
+
+- The first full-tank purchase establishes the opening checkpoint.
+- With only one full-tank checkpoint, the algorithm emits an explicit incomplete interval with `awaiting_full_checkpoint`; it does not publish km/kg, effective cost/kg, or cost/km.
+- Partial purchases after the opening checkpoint and up to and including the next full-tank closing checkpoint contribute their calculated quantity and spend to that interval.
+- The opening baseline purchase is not included in the interval it opens.
+- Two full-tank checkpoints are therefore the minimum for the first interval, provided the odometer delta is positive and source timestamps/ordering are valid.
+- If there are no full-tank checkpoints, partial-only purchases do not establish an interval. The purchases remain source records, but no consumption rate can be calculated.
+
+- **Classification:** confirmed algorithm behaviour.
+- **Practical effect:** before the first full-tank purchase, there is no interval baseline. After the first full-tank purchase, the baseline exists but the interval is still incomplete. After the next valid full-tank purchase, the first interval can become available.
+
+### Finding 13 — fuel rate is prospective and begins after the closing checkpoint's business date
+
+The rate-history builder uses available intervals with positive distance and spend. It accumulates interval spend and distance into a weighted average. For each completion business date, the resulting rate's `effectiveFrom` is the following calendar date. The fuel business date is derived using the Asia/Kolkata calendar.
+
+- **Classification:** confirmed effective-date rule in the inspected implementation.
+- **Practical effect:** completing the first interval does not backdate its cost/km rate to the opening checkpoint or the interval period. It becomes effective from the day after the closing refill's business date.
+- **Safeguard:** periods before the first effective date have no established rate from this history. They must remain explicitly incomplete where confirmed business distance needs fuel costing; do not retroactively fill them with the later rate.
+
+### Finding 14 — invalid full-checkpoint distance is withheld, not estimated
+
+The interval algorithm marks an interval `needs_attention` when the closing odometer does not exceed the opening checkpoint, when another purchase makes the checkpoint timestamp ambiguous, or when the interval source ordering is invalid. It does not publish mileage or cost/km for that interval. The rate-history builder only consumes available intervals.
+
+- **Classification:** confirmed accounting safeguard for the inspected cases.
+- **Open verification:** confirm how corrections, reversals, out-of-order historical entries, partial-refill odometer regressions, and restored data affect the interval projection and its provenance.
+
+## Startup behaviour established by this investigation
+
+| Startup state | What the current code establishes | What can still proceed |
+|---|---|---|
+| Operating Driver/Vehicle configured; no Work baseline reading | Work shift start remains disabled until a non-negative first odometer is entered | Fuel entry can be opened independently if an active operating vehicle exists, but it requires its own odometer entry; other source records have their own requirements |
+| First Work baseline entered; no shift end yet | Shift is active, but no shift-derived business distance has yet been finalized | Revenue and independent expense/fixed-cost sources may still be recorded/calculated where their own requirements are met |
+| Shift ended with equal start/end readings | Confirmed zero business km | Other supported cost/revenue components can still calculate; distance-based costs use confirmed zero only if the daily projection is complete |
+| One full-tank purchase only | Opening fuel checkpoint exists; interval is incomplete | Fuel purchase remains recorded; no consumption rate is available |
+| Partial purchases after first full tank, before next full tank | Purchases are retained and await interval closure | No completed rate until the next valid full-tank checkpoint |
+| Two valid full-tank checkpoints | First completed interval can establish a rate | Rate is effective from the day after the closing purchase's Asia/Kolkata business date |
+| Pending/unconfirmed 04:00 rotation | Cross-boundary distance remains unallocated and excluded from confirmed distance | Independent calculations/sources may proceed; Maintenance must wait for fully allocated daily km |
+
+## New open questions from baseline 2
+
+1. Fuel Entry currently requires a separate odometer value even though it can be used before a Work shift. Confirm the intended product rule for how this reading relates to Work's authoritative odometer.
+2. Confirm the desired UI location and driver access for Fuel Entry against the current implementation; this investigation only traced the existing Fuel Entry panel and its service dependencies.
+3. Verify whether partial-refill odometer anomalies are validated consistently, not only the opening-to-closing full-checkpoint delta.
+4. Trace fuel corrections/reversals and out-of-order historical edits through rate-history rebuild, Breakeven and Performance, including whether earlier rate snapshots are intentionally recomputed or retained.
+5. Verify Android Room and browser parity for the fuel calculation lifecycle, not just Work odometer rules. The feature calculation module is platform-neutral, but a full Room read/write integration trace remains outstanding.
+
+## Investigation ledger update
+
+| ID | Area | Status | Outcome |
+|---|---|---|---|
+| INV-01 | Calculation service/domain dependency baseline | Partially inspected | Findings 1–8 above; callers/adapters/tests not exhaustively traced |
+| INV-02 | Work starting odometer and first daily-distance lifecycle | Source and test paths inspected | First v2 shift requires explicit baseline; distance requires confirmed end/rotation and fully allocated reconciled daily projection; Android/browser parity test paths exist |
+| INV-03 | Fuel full-tank interval and first effective rate | Core calculation, UI, contract and unit tests inspected | First full refill is baseline; second valid full refill closes first interval; rate starts next Asia/Kolkata business date; Fuel UI independently requires an odometer |
+| INV-04 | Expense-category completeness and explicit empty confirmation | Open | Requires source and UI/caller verification |
+| INV-05 | Cross-calculation source failure isolation | Open | Requires full dependency graph and failure-path tests |
+| INV-06 | Remaining fixed-cost, revenue, target and other calculation dependencies | Open | Scope to be established from actual call graph |
