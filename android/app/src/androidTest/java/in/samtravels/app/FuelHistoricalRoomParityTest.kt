@@ -26,6 +26,33 @@ class FuelHistoricalRoomParityTest {
             NativePerformanceBackup.register(),
         )
         try {
+            // Fuel purchases reference a real Vehicle-owned record. Keep that
+            // prerequisite in the Room backup graph so relationship validation
+            // exercises the same complete snapshot as production restore.
+            val vehicleId = "feature:vehicle:MH01AB1234"
+            val vehicleAt = "2026-11-02T07:00:00.000Z"
+            val vehicleEnvelope = JSONObject()
+                .put("id", vehicleId)
+                .put("schemaVersion", 1)
+                .put("createdAt", vehicleAt)
+                .put("updatedAt", vehicleAt)
+                .put("source", "web")
+                .put("revision", 1)
+                .put("data", JSONObject()
+                    .put("schemaVersion", 1)
+                    .put("registrationNumber", "MH01AB1234")
+                    .put("make", "Tata")
+                    .put("model", "Ace")
+                    .put("vehicleType", "LCV")
+                    .put("fuelType", "CNG")
+                    .put("yearOfManufacture", 2022)
+                    .put("ownership", "Owned")
+                    .put("lifecycleState", "active"))
+            RecordEnvelopeContract.validate(vehicleEnvelope)
+            db.records().put(StoredRecord(
+                vehicleId, vehicleEnvelope.toString(), 1, vehicleAt,
+            ))
+
             for (index in 0 until records.length()) {
                 val source = records.getJSONObject(index)
                 RecordEnvelopeContract.validate(source)
@@ -50,6 +77,8 @@ class FuelHistoricalRoomParityTest {
                 assertEquals(source.getJSONObject("data").toString(), envelope.getJSONObject("data").toString())
                 restored[id] = envelope
             }
+
+            assertNotNull("Room backup restore lost the Fuel vehicle prerequisite", db.records().get(vehicleId))
 
             val purchaseIds = expected.getJSONArray("sourcePurchaseIds")
             val purchaseRevisions = expected.getJSONArray("sourcePurchaseRevisions")
