@@ -46,7 +46,7 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
   ) as MainActivity
   try {
       assertTrue("Drive loads", support.await(activity, "!!document.querySelector('.driver-card')", 30000))
-      support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Admin')n.click()})")
+      support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Business')n.click()})")
       assertTrue("Admin shell", support.await(activity, "!!document.querySelector('.admin-replacement-shell')", 15000))
       assertTrue("Business workspace has no Admin identity setup", support.await(activity,
     "!Array.from(document.querySelectorAll('label')).some(n=>n.textContent.includes('Person name') || n.textContent.includes('Select person') || n.textContent.includes('Active role'))", 10000))
