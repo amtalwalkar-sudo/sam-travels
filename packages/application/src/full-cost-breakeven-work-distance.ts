@@ -18,6 +18,12 @@ export type FullCostWorkDistanceRecordV1 = Readonly<{
     businessKm: number;
     personalKm?: number;
     allocationStatus: string;
+    shiftStartEventId?: string;
+    shiftEndEventId?: string;
+    shiftStartedAt?: string;
+    shiftEndedAt?: string;
+    startOdometerKm?: number;
+    endOdometerKm?: number;
   }>;
   complete: boolean;
 }>;
