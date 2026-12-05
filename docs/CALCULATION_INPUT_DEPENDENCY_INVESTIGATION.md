@@ -323,3 +323,89 @@ The interval algorithm marks an interval `needs_attention` when the closing odom
 | INV-04 | Expense-category completeness and explicit empty confirmation | Open | Requires source and UI/caller verification |
 | INV-05 | Cross-calculation source failure isolation | Open | Requires full dependency graph and failure-path tests |
 | INV-06 | Remaining fixed-cost, revenue, target and other calculation dependencies | Open | Scope to be established from actual call graph |
+
+
+## Evidence baseline 3 — calculation outputs before Work distance exists
+
+**Repository revision inspected:** `main` at `51414c51563fb184ac91b298d1f11d565ce145d8`.
+
+**Additional files directly inspected:**
+- `packages/application/src/full-cost-breakeven-service.ts`
+- `packages/domain/src/full-cost-breakeven.ts`
+- `packages/application/src/business-start-date-cost-allocation-service.ts`
+- `packages/application/src/performance-calculation-service.ts`
+- `packages/application/src/performance-admin-settings-service.ts`
+- `packages/application/src/performance-operating-cost-adapter.ts`
+- `packages/application/src/performance-trip-revenue-adapter.ts`
+
+### Finding 15 — Business Start Date is also a hard dependency for Full-Cost Breakeven
+
+The Full-Cost Breakeven service calls the canonical Business Start Date cost-allocation report. That report throws `business_start_date_not_configured` when the Business Start Date setting is absent.
+
+- **Classification:** confirmed hard dependency for the current Full-Cost Breakeven path, in addition to its exactly-one-eligible-vehicle requirement.
+- **Meaning:** even if the user has some expenses or distance records, the current service cannot produce its Full-Cost result without the Business Start Date used by EMI/Compliance allocation.
+- **Safeguard:** do not invent a date or reconstruct fixed-cost allocations outside their owning service.
+
+### Finding 16 — Performance also requires a configured monthly Driver Target
+
+The Performance service reads the monthly Driver Target as a required source. `PerformanceAdminSettingsServiceV1.getMonthlyTargetPaise()` throws `performance_driver_target_not_configured` if the settings record does not exist. A configured target of zero is valid; absence of the settings record is not treated as zero.
+
+- **Classification:** confirmed hard dependency in the current Performance service.
+- **Meaning:** Performance currently cannot run before both Business Start Date and the monthly Driver Target are configured.
+- **Not a reason to block:** a target explicitly configured as zero is valid and distinct from a missing target.
+
+### Finding 17 — Full-Cost Breakeven can still calculate dated costs without any Work distance, but its distance completeness can be misleading
+
+When the authoritative Work repository is available but contains no daily-distance records and no trip-context records in the selected period, the inspected projection produces no activity rows and no active-day source issues. The domain distance-completeness check uses `every(...)` over the active-driving-day-distance completeness entries; with no such entries, it evaluates as complete.
+
+The domain calculation then:
+- emits daily rows for the selected date range;
+- defaults business kilometres to zero when there is no activity row;
+- continues adding dated costs such as EMI, Compliance and entered business expenses;
+- returns `null` for average business kilometres per active driving day when no active days qualify.
+
+Separately, the service marks Maintenance accruals unavailable when there are no committed daily business-kilometre accruals and no positive confirmed distance.
+
+- **Classification:** confirmed empty-source completeness gap in the distance summary.
+- **Risk:** a brand-new installation with no starting odometer or Work activity can expose a distance summary of zero kilometres marked complete, even though no baseline/distance evidence has yet been established. This conflates "no distance data yet" with "confirmed zero distance."
+- **Important nuance:** the overall daily cost completeness is still affected by Maintenance being unavailable; the misleading status is specifically the distance summary's completeness.
+- **Recommendation for later design:** represent "not yet established" separately from a verified zero-distance day. A confirmed zero-distance shift (equal start/end readings and a valid fully allocated daily projection) must remain distinguishable from no Work distance records at all.
+- **Positive behaviour:** fixed/date-based costs can still be projected without Work distance. The calculation does not need to block all dated-cost contributions merely because fuel/maintenance distance inputs are not yet available.
+
+### Finding 18 — Performance emits zero-valued daily rows when individual source rows are absent, with completeness supplied separately
+
+The Performance domain calculation creates daily rows from Business Start Date through the requested period end. When no verified revenue or cost row exists for a date, the corresponding amount bucket defaults to zero. Unverified rows are excluded and add incomplete completeness entries. Daily `complete` is derived from the supplied global/date-scoped completeness entries.
+
+The inspected trip-revenue adapter reports trip-financial completeness when it finds no unresolved submitted trip financial records or invalid backfills. The operating-cost adapter forwards Full-Cost source completeness.
+
+- **Classification:** confirmed domain defaulting behaviour; correctness depends on completeness adapters and source workflow guarantees.
+- **Meaning:** zero in a daily bucket is not, by itself, proof that all possible revenue/cost entries were made. The provenance/completeness result must be read with it.
+- **Open verification:** inspect the full Performance screen/read-model presentation to ensure incomplete/unavailable results are not rendered as authoritative zero profit or target position.
+
+### Updated startup calculation behaviour
+
+| Startup configuration/data | Full-Cost Breakeven | Performance |
+|---|---|---|
+| No Business Start Date | Blocked by canonical allocation report | Blocked by Business Settings adapter |
+| Business Start Date present, no eligible operating vehicle | Blocked by current exactly-one-vehicle scope | Vehicle dependency is not directly required by the pure Performance domain, but its operating-cost adapter obtains costs through Full-Cost projection |
+| Business Start Date and vehicle present, no Work distance records | Dated costs can still be calculated; distance summary currently risks reporting zero as complete; Maintenance marked unavailable | Can calculate domain rows only if monthly Driver Target is also configured; Work-distance-derived costs are absent and inherited completeness matters |
+| Business Start Date present, Driver Target absent | Not a direct Full-Cost requirement | Blocked by `performance_driver_target_not_configured` |
+| Business Start Date and Driver Target present, no verified revenue/cost rows | Not applicable | Domain can produce zero-valued daily rows; completeness determines whether those zeros can be interpreted as complete |
+
+## Corrections to earlier baseline wording
+
+- Finding 2 is expanded: Business Start Date is a confirmed hard dependency for both the inspected Performance path and Full-Cost Breakeven's canonical allocation report.
+- The initial Full-Cost vehicle requirement remains confirmed.
+- The Performance monthly Driver Target is an additional confirmed hard dependency; it was not fully captured in baseline 1.
+- Finding 17 is a stronger and more specific issue than the initial empty-distance concern: the Full-Cost distance summary can mark an entirely absent Work distance source as complete zero. This must be considered separately from the expense-category completeness gap.
+
+## Investigation ledger update
+
+| ID | Area | Status | Outcome |
+|---|---|---|---|
+| INV-01 | Calculation service/domain dependency baseline | Partially inspected | Findings 1–8 and 15–18; key service/domain paths inspected, but full caller/UI failure audit remains |
+| INV-02 | Work starting odometer and first daily-distance lifecycle | Source and test paths inspected | First v2 shift requires explicit baseline; distance requires confirmed end/rotation and fully allocated reconciled daily projection; Android/browser parity test paths exist |
+| INV-03 | Fuel full-tank interval and first effective rate | Core calculation, UI, contract and unit tests inspected | First full refill is baseline; second valid full refill closes first interval; rate starts next Asia/Kolkata business date; Fuel UI independently requires an odometer |
+| INV-04 | Expense-category completeness and explicit empty confirmation | Open | Requires source and UI/caller verification |
+| INV-05 | Cross-calculation source failure isolation | Open | Requires full dependency graph and failure-path tests |
+| INV-06 | Remaining fixed-cost, revenue, target and other calculation dependencies | Partially inspected | Business Start Date and monthly Driver Target are confirmed Performance requirements; remaining source/caller requirements still need verification |
