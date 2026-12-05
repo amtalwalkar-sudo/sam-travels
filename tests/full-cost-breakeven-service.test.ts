@@ -133,7 +133,6 @@ describe("FullCostBreakevenService source integration", () => {
       detail: expect.stringContaining("Legacy toll/parking expense legacy-parking-unclear"),
     }));
   });
-
 ;
 
   it("uses immutable trip operational date and rejects a ride assigned to a different finalized shift", async () => {
