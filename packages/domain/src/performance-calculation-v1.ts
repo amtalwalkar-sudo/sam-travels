@@ -6,13 +6,7 @@ import {
   type PerformancePassbookV1,
   type PerformancePassbookSourceRefV1,
 } from "./performance-passbook-v1";
-/**
- * Performance Calculation Contract v1.0.
- *
- * Platform-neutral calculation only. Inputs are verified, immutable source
- * projections supplied by owning application modules; no storage, UI, network,
- * or native dependencies are permitted here.
- */
+/** Performance Calculation Contract v1.0: pure calculation over verified, immutable application-owned source projections. */
 export const PERFORMANCE_CALCULATION_ID_V1 = "performance.calculation.v1" as const; export const PERFORMANCE_CALCULATION_VERSION_V1 = 1 as const;
 export const PERFORMANCE_BUSINESS_DAY_BOUNDARY = "04:00" as const;
 export const PRE_BUSINESS_RECOVERY_MONTHS_V1 = 18 as const;
