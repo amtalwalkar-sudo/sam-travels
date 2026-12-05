@@ -360,17 +360,12 @@ export function calculateFullCostBreakevenV1(input: BreakevenInputV1): Breakeven
         value: confirmedBusinessKm,
         period: { from: input.from, to: input.to }, provenance: distanceProvenance,
       });
-  const activeDrivingDaysResult = distanceResult.status === "available"
-    ? Object.freeze({
-        componentId: "active-driving-days", status: "available" as const,
-        value: activeDrivingDayCount, period: { from: input.from, to: input.to },
-        provenance: distanceProvenance,
-      })
-    : Object.freeze({
-        componentId: "active-driving-days", status: distanceResult.status,
+  const activeDrivingDaysResult = Object.freeze(distanceResult.status === "available"
+    ? { componentId: "active-driving-days", status: "available" as const, value: activeDrivingDayCount,
+        period: { from: input.from, to: input.to }, provenance: distanceProvenance }
+    : { componentId: "active-driving-days", status: distanceResult.status,
         reason: distanceResult.reason || "Authoritative active-working-day evidence is incomplete.",
-        period: { from: input.from, to: input.to }, provenance: distanceProvenance,
-      });
+        period: { from: input.from, to: input.to }, provenance: distanceProvenance });
   const sharedPrerequisites = buildFullCostSharedPrerequisitesV1({
     businessStartDate: input.businessStartDate,
     businessStartDateSourceRef: input.businessStartDateSourceRef,
