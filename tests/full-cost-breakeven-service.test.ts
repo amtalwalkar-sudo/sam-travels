@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { FullCostBreakevenService } from "../packages/application/src/full-cost-breakeven-service";
-import { calculateFuelIntervals } from "../packages/features/business-expenses";
 describe("FullCostBreakevenService source integration", () => {
   it("joins per-vehicle fuel rates, maintenance accruals, dated expenses and annual allocation rows", async () => {
     const vehicleId = "feature:vehicle:MH01AB1234";
