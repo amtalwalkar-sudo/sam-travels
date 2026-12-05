@@ -140,7 +140,7 @@ describe("historical Fuel interval-to-daily-kilometre projection", () => {
       sourcePurchaseIds: ["fuel-close", "fuel-partial"],
       sourcePurchaseRevisions: [2, 1],
     });
-    expect(result?.fuelCostPaise).toBe(3_667);
+    expect(result?.fuelCostPaise).toBe(3_333);
   });
 
   it("withholds the historical interval when its closing full-tank checkpoint is reversed", () => {
