@@ -315,8 +315,8 @@ export function calculateFullCostBreakevenV1(input: BreakevenInputV1): Breakeven
       ? input.dailyActivity.flatMap(activity => activity.sourceRefs ?? [
           { sourceId: activity.distanceSourceId, revision: activity.distanceSourceRevision },
         ]).filter(ref => definition.costKind === "fuel"
-          ? /fuel|distance/i.test(ref.sourceId)
-          : /maintenance|distance/i.test(ref.sourceId))
+          ? /fuel|distance|daily-business-km/i.test(ref.sourceId)
+          : /maintenance|distance|daily-business-km/i.test(ref.sourceId))
       : input.datedCosts.filter(cost => cost.kind === definition.costKind)
           .flatMap(cost => cost.sourceRefs?.length ? cost.sourceRefs : [
             { sourceId: cost.sourceId, revision: cost.sourceRevision },
