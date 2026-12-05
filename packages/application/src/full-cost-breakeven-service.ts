@@ -10,6 +10,7 @@ import type { FullCostBreakevenSourceActivityV1, FullCostBreakevenSourceProjecti
 export type { FullCostBreakevenSourceActivityV1, FullCostBreakevenSourceProjectionV1 } from "./full-cost-breakeven-source-projection";
 import { buildFullCostWorkDistanceProjectionV1 } from "./full-cost-breakeven-work-distance";
 import { applyFullCostFuelProjectionV1 } from "./full-cost-breakeven-fuel-projection";
+import { applyFullCostMaintenanceProjectionV1 } from "./full-cost-breakeven-maintenance-projection";
 import {
   listProjectedHistoricalTripBackfillsV1,
   projectHistoricalTripBackfillCostsV1,
@@ -181,91 +182,14 @@ export class FullCostBreakevenService {
     } else {
       completeness.push({ source: "active-driving-day-classification", status: "complete" });
     }
-    const accruedOperationalDates = new Set<string>();
-    const maintenanceReads = await Promise.allSettled(
-      operatingVehicles.map(vehicle => this.maintenance.listVehicleRecords(vehicle.id)),
-    );
-    for (const [vehicleIndex, maintenanceRead] of maintenanceReads.entries()) {
-      const vehicle = operatingVehicles[vehicleIndex];
-      applyFullCostFuelProjectionV1({
-        vehicleId: vehicle.id, fuelPurchases, fuelRates, distanceByDate, activityByDate,
-        correctionRefsBySourceId, completeness,
-      });
-      if (maintenanceRead.status === "rejected") {
-        const maintenanceIndex = completeness.findIndex(item => item.source === "maintenance-accruals");
-        completeness[maintenanceIndex] = {
-          source: "maintenance-accruals", status: "unavailable",
-          detail: "Maintenance source read failed: " +
-            (maintenanceRead.reason instanceof Error ? maintenanceRead.reason.message : String(maintenanceRead.reason)),
-        };
-        continue;
-      }
-      const records = maintenanceRead.value;
-      for (const accrual of records.accruals) {
-        const date = accrual.data.operationalDate;
-        if (date < from || date > to) continue;
-        const distance = distanceByDate.get(date);
-        const bucket = activityByDate.get(date) ?? {
-          businessKm: 0, fuelCostPaise: 0, maintenanceCostPaise: 0, activeDrivingDay: false,
-          refs: [], fuelRefs: [], maintenanceRefs: [],
-        };
-        const personalKm = distance?.entries.reduce((sum, entry) => sum + (entry.personalKm ?? 0), 0) ?? 0;
-        const effectiveRate = records.rateHistory.filter(item => item.effectiveFrom <= date).slice(-1)[0];
-        const expectedAmount = distance && distance.complete
-          ? distance.businessKm * accrual.data.ratePaisePerKm : -1;
-        const sourceMatches = !!distance && distance.complete &&
-          accrual.data.dailyBusinessKmRecordId === distance.record.id &&
-          accrual.data.dailyBusinessKmRevision === distance.record.revision &&
-          accrual.data.businessKm === distance.businessKm;
-        const rateMatches = !!effectiveRate &&
-          accrual.data.rateEffectiveFrom === effectiveRate.effectiveFrom &&
-          accrual.data.ratePaisePerKm === effectiveRate.ratePaisePerKm;
-        const amountMatches = Number.isSafeInteger(expectedAmount) &&
-          accrual.data.amountPaise === expectedAmount &&
-          (accrual.data.personalKm ?? 0) === personalKm &&
-          (accrual.data.personalAmountPaise ?? 0) === personalKm * accrual.data.ratePaisePerKm;
-        if (!sourceMatches || !rateMatches || !amountMatches) {
-          completeness.push({ source: "maintenance-accruals", status: "incomplete",
-            detail: "Maintenance accrual " + accrual.id +
-              " does not reconcile to the finalized Work distance and effective operational-date rate." });
-          continue;
-        }
-        accruedOperationalDates.add(date);
-        bucket.maintenanceCostPaise += accrual.data.amountPaise;
-        const accrualRef = { sourceId: accrual.id, revision: accrual.revision };
-        bucket.refs.push(accrualRef);
-        bucket.maintenanceRefs.push(accrualRef);
-        if (records.rateHistoryRecord) {
-          const rateRef = { sourceId: records.rateHistoryRecord.id, revision: records.rateHistoryRecord.revision };
-          bucket.refs.push(rateRef);
-          bucket.maintenanceRefs.push(rateRef);
-        } else {
-          const vehicleRef = { sourceId: vehicle.id, revision: vehicle.revision };
-          bucket.refs.push(vehicleRef);
-          bucket.maintenanceRefs.push(vehicleRef);
-        }
-        const distanceRef = { sourceId: distance!.record.id, revision: distance!.record.revision };
-        bucket.maintenanceRefs.push(distanceRef);
-        if (![bucket.businessKm, bucket.fuelCostPaise, bucket.maintenanceCostPaise].every(Number.isSafeInteger)) {
-          throw new Error("breakeven_activity_total_overflow");
-        }
-        activityByDate.set(date, bucket);
-      }
-    }
-    for (const [date, distance] of distanceByDate) {
-      if (distance.complete && distance.businessKm > 0 && !accruedOperationalDates.has(date)) {
-        completeness.push({ source: "maintenance-accruals", status: "incomplete",
-          detail: "Confirmed business distance on " + date + " has no matching immutable Maintenance accrual." });
-      }
-    }
-    if (![...accruedOperationalDates].some(date => date >= from && date <= to) &&
-        ![...distanceByDate.values()].some(distance => distance.complete && distance.businessKm > 0) &&
-        ![...activityByDate.values()].some(activity => activity.activeDrivingDay) &&
-        !(distanceStatus.status === "complete" && distanceByDate.size > 0)) {
-      const maintenanceIndex = completeness.findIndex(item => item.source === "maintenance-accruals");
-      completeness[maintenanceIndex] = { source: "maintenance-accruals", status: "unavailable",
-        detail: "No committed daily business-kilometre maintenance accruals exist and there is no complete Work distance evidence for the selected period." };
-    }
+    applyFullCostFuelProjectionV1({
+      vehicleId, fuelPurchases, fuelRates, distanceByDate, activityByDate,
+      correctionRefsBySourceId, completeness,
+    });
+    await applyFullCostMaintenanceProjectionV1({
+      maintenance: this.maintenance, operatingVehicles, from, to, distanceStatus,
+      distanceByDate, activityByDate, completeness,
+    });
     const dailyActivity: FullCostBreakevenSourceActivityV1[] = [...activityByDate].map(([date, value]) => ({
       date, businessKm: value.businessKm, activeDrivingDay: value.activeDrivingDay,
       fuelCostPaise: value.fuelCostPaise, maintenanceCostPaise: value.maintenanceCostPaise,
