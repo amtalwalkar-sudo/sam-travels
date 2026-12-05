@@ -18,6 +18,7 @@ export function applyFullCostFuelProjectionV1(input: {
   correctionRefsBySourceId: ReadonlyMap<string, readonly Readonly<{ sourceId: string; revision: number }>[]>;
   completeness: BreakevenCompletenessV1[];
 }): void {
+  try {
   const intervals = calculateFuelIntervals(input.fuelPurchases.map(item => item.data));
   const historical = projectFuelHistoricalDailyAllocationsV1({
     purchases: input.fuelPurchases.map(item => ({ id: item.id, revision: item.revision, data: item.data })),
