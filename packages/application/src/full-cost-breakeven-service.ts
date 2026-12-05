@@ -384,7 +384,12 @@ export class FullCostBreakevenService {
     );
     return Object.freeze({
       businessStartDate: allocationReport.businessStartDate,
+      businessSettingsSourceId: allocationReport.businessSettingsSourceId,
       businessSettingsRevision: allocationReport.businessSettingsRevision,
+      vehicleIdentity: Object.freeze({
+        vehicleId: operatingVehicles[0].id,
+        vehicleRevision: operatingVehicles[0].revision,
+      }),
       dailyActivity: Object.freeze(dailyActivity),
       datedCosts: Object.freeze(datedCosts),
       completeness: Object.freeze(completeness),
@@ -395,6 +400,12 @@ export class FullCostBreakevenService {
     return calculateFullCostBreakevenV1({
       from, to, dailyActivity: projection.dailyActivity,
       datedCosts: projection.datedCosts, completeness: projection.completeness,
+      businessStartDate: projection.businessStartDate,
+      ...(projection.businessStartDate && projection.businessSettingsSourceId && projection.businessSettingsRevision
+        ? { businessStartDateSourceRef: {
+            sourceId: projection.businessSettingsSourceId, revision: projection.businessSettingsRevision,
+          } } : {}),
+      vehicleIdentity: projection.vehicleIdentity,
     });
   }
 }
