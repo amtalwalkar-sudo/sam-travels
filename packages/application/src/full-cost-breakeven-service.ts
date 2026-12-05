@@ -52,21 +52,17 @@ export class FullCostBreakevenService {
     const operatingVehicle = operating
       ? { schemaVersion: 1 as const, vehicleId: operating.vehicleId, vehicleRevision: operating.vehicleRevision }
       : await this.operatingConfiguration?.getVehicleForReadOnly();
-    const [vehiclesRead, expensesRead, dailyExpensesRead, allocationRead, tripFinancialsRead, authoritativeRecordsRead, fuelReads] = await Promise.all([
-      Promise.resolve().then(() => this.vehicles.list()),
-      Promise.resolve().then(() => this.expenses.listExpenseEntries()),
-      Promise.resolve().then(() => this.expenses.listDailyExpenseOutputs()),
-      Promise.resolve().then(() => this.allocation.getReport()),
-      Promise.resolve().then(() => this.tripFinancials.submittedTripFinancialRecords()),
-      Promise.resolve().then(() => this.recordRepository ? this.recordRepository.list<unknown>() : undefined),
-      Promise.allSettled([
+    const [vehiclesRead, expensesRead, dailyExpensesRead, allocationRead, tripFinancialsRead, authoritativeRecordsRead, fuelPurchasesRead, fuelRatesRead] =
+      await Promise.allSettled([
+        this.vehicles.list(),
+        this.expenses.listExpenseEntries(),
+        this.expenses.listDailyExpenseOutputs(),
+        this.allocation.getReport(),
+        this.tripFinancials.submittedTripFinancialRecords(),
+        this.recordRepository ? this.recordRepository.list<unknown>() : Promise.resolve(undefined),
         this.expenses.listFuelPurchases(),
         this.expenses.listFuelCostRateHistory(),
-      ]),
-    ].map(async read => {
-      try { return { status: "fulfilled" as const, value: await read }; }
-      catch (reason) { return { status: "rejected" as const, reason }; }
-    }));
+      ] as const);
     const readFailure = (reason: unknown) => reason instanceof Error ? reason.message : String(reason);
     // Vehicle identity and the fixed-cost allocation snapshot are shared prerequisites;
     // never turn either failed read into an apparently valid zero-cost projection.
@@ -84,10 +80,11 @@ export class FullCostBreakevenService {
     const tripReadFailure = tripFinancialsRead.status === "rejected" ? readFailure(tripFinancialsRead.reason) : undefined;
     const authoritativeReadFailure = authoritativeRecordsRead.status === "rejected"
       ? readFailure(authoritativeRecordsRead.reason) : undefined;
-    // Fuel failures must not prevent independent Maintenance and dated-cost projections.
-    const fuelPurchases = fuelReads[0].status === "fulfilled" ? fuelReads[0].value : [];
-    const fuelRates = fuelReads[1].status === "fulfilled" ? fuelReads[1].value : [];
-    const fuelReadFailure = fuelReads.find(read => read.status === "rejected");
+    // Each fuel source retains its own failure reason while fuel remains isolated from other components.
+    const fuelPurchases = fuelPurchasesRead.status === "fulfilled" ? fuelPurchasesRead.value : [];
+    const fuelRates = fuelRatesRead.status === "fulfilled" ? fuelRatesRead.value : [];
+    const fuelReadFailure = fuelPurchasesRead.status === "rejected" ? fuelPurchasesRead
+      : fuelRatesRead.status === "rejected" ? fuelRatesRead : undefined;
     const projectedHistoricalBackfills = await listProjectedHistoricalTripBackfillsV1(
       this.historicalTripBackfills, this.historicalTripBackfillCorrections,
     );
