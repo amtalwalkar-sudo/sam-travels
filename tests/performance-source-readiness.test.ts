@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { PerformanceCalculationServiceV1, type PerformanceCalculationReadModelsV1 } from "../packages/application/src/performance-calculation-service";
+import { PerformanceCompletenessCompositeV1 } from "../packages/application/src/performance-operating-cost-adapter";
 
 function sources(): PerformanceCalculationReadModelsV1 {
   return {
@@ -23,6 +24,17 @@ describe("Performance source readiness propagation", () => {
     expect(result.sourceReadiness.fuel).toHaveProperty("value", 0);
   });
 
+  it("isolates completeness failures by source while retaining other completeness results", async () => {
+    const composite = new PerformanceCompletenessCompositeV1([
+      { getCompleteness: async () => { throw new Error("operating_completeness_unavailable"); } },
+      { getCompleteness: async () => [{ source: "revenue-records", status: "complete" as const }] },
+    ], ["operating-costs", "revenue"]);
+    const result = await composite.getCompleteness("2026-03-16", "2026-03-16");
+    expect(result).toEqual(expect.arrayContaining([
+      expect.objectContaining({ source: "source-completeness:operating-costs", status: "unavailable" }),
+      expect.objectContaining({ source: "revenue-records", status: "complete" }),
+    ]));
+  });
   it("keeps Maintenance available when Fuel readiness is unavailable", async () => {
     const readModels = sources();
     readModels.operatingCosts.listDailyCosts = async () => [
