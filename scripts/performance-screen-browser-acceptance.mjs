@@ -197,12 +197,25 @@ try {
     throw new Error("performance_source_readiness_provenance_not_rendered");
   }
   const fullCostReadiness = page.locator(".performance-full-cost-readiness");
+  await fullCostReadiness.getByRole("heading", { name: "Shared prerequisites", exact: true }).waitFor();
+  const prerequisiteRows = fullCostReadiness.locator("ul").nth(0).locator("li");
+  if (await prerequisiteRows.count() !== 3) {
+    throw new Error("full_cost_shared_prerequisites_not_rendered");
+  }
+  for (const label of ["Business Start Date", "Operating vehicle identity"]) {
+    const prerequisiteRow = prerequisiteRows.filter({ has: page.locator("strong", { hasText: label }) });
+    const rowText = await prerequisiteRow.innerText();
+    if (!rowText.includes("available") || !rowText.includes("Sources:")) {
+      throw new Error("full_cost_shared_prerequisite_missing_value_or_provenance:" + label);
+    }
+  }
   await fullCostReadiness.getByRole("heading", { name: "Full-Cost component results", exact: true }).waitFor();
-  if (await fullCostReadiness.locator("li").count() !== 8) {
+  const costComponentRows = fullCostReadiness.locator("ul").nth(1).locator("li");
+  if (await costComponentRows.count() !== 8) {
     throw new Error("full_cost_component_readiness_not_rendered");
   }
   for (const label of ["Fuel", "Maintenance"]) {
-    const componentRow = fullCostReadiness.locator("li").filter({
+    const componentRow = costComponentRows.filter({
       has: page.locator("strong", { hasText: label }),
     });
     const rowText = await componentRow.innerText();
