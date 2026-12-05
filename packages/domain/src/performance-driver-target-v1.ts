@@ -59,9 +59,11 @@ function sourceRevisionIssue(
   result: PerformanceCalculationResultV1,
   breakeven: BreakevenPeriodResultV1,
 ): string | undefined {
-  const performance = new Map(result.provenance.sourceRefs.map(ref => [ref.sourceId, {
-    revision: ref.revision, scheduleVersion: ref.scheduleVersion,
-  }]));
+  const performance = new Map<string, { revision: number; scheduleVersion?: number }>(
+    result.provenance.sourceRefs.map(ref => [ref.sourceId, {
+      revision: ref.revision, scheduleVersion: ref.scheduleVersion,
+    }] as const),
+  );
   for (const ref of breakeven.provenance.sourceRevisions) {
     const previous = performance.get(ref.sourceId);
     if (previous && (previous.revision !== ref.revision ||
@@ -87,7 +89,7 @@ function reconcilePeriodCosts(
   recovery: ReadonlyMap<string, number>,
 ): string | undefined {
   if (result.daily.length !== breakeven.daily.length) return "Performance and Full-Cost daily periods have different coverage.";
-  const fullCostByDate = new Map(breakeven.daily.map(row => [row.date, row.totalCostPaise]));
+  const fullCostByDate = new Map<string, number>(breakeven.daily.map(row => [row.date, row.totalCostPaise] as const));
   for (const row of result.daily) {
     const comparable = row.totalCostPaise - (recovery.get(row.date) ?? 0);
     if (!Number.isSafeInteger(comparable) || comparable < 0 || fullCostByDate.get(row.date) !== comparable) {
@@ -109,7 +111,9 @@ function reconcileLifetimeCosts(
     revenueByDate.set(row.date, (revenueByDate.get(row.date) ?? 0) +
       row.grossFarePaise + row.cancellationFeePaise);
   }
-  const passbookByDate = new Map(result.passbook.daily.map(row => [row.date, row]));
+  const passbookByDate = new Map<string, (typeof result.passbook.daily)[number]>(
+    result.passbook.daily.map(row => [row.date, row] as const),
+  );
   if (passbookByDate.size !== breakeven.daily.length) {
     return "Performance and lifetime Full-Cost daily periods have different coverage.";
   }
@@ -184,9 +188,11 @@ export function applyPerformanceFullCostDriverTargetV1(input: {
     if (lifetimeReason) lifetimeStatus = "incomplete";
   }
   if (fullCost.period && fullCost.lifetime) {
-    const revisions = new Map(fullCost.lifetime.provenance.sourceRevisions.map(ref => [ref.sourceId, {
-      revision: ref.revision, scheduleVersion: ref.scheduleVersion,
-    }]));
+    const revisions = new Map<string, { revision: number; scheduleVersion?: number }>(
+      fullCost.lifetime.provenance.sourceRevisions.map(ref => [ref.sourceId, {
+        revision: ref.revision, scheduleVersion: ref.scheduleVersion,
+      }] as const),
+    );
     const mismatch = fullCost.period.provenance.sourceRevisions.some(ref => {
       const previous = revisions.get(ref.sourceId);
       return !!previous && (previous.revision !== ref.revision ||
@@ -227,7 +233,9 @@ export function applyPerformanceFullCostDriverTargetV1(input: {
       if (row.verified) revenueByDate.set(row.date, (revenueByDate.get(row.date) ?? 0) +
         row.grossFarePaise + row.cancellationFeePaise);
     }
-    const previousRefs = new Map(result.passbook.daily.map(row => [row.date, row.sourceRefs]));
+    const previousRefs = new Map<string, (typeof result.passbook.daily)[number]["sourceRefs"]>(
+      result.passbook.daily.map(row => [row.date, row.sourceRefs] as const),
+    );
     const manualRecoveryIds = new Set(result.recovery.daily.flatMap(row => [
       row.sourceId, ...(row.sourceRefs ?? []).map(ref => ref.sourceId),
     ]));
