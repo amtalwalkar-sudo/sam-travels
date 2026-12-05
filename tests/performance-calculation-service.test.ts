@@ -65,6 +65,9 @@ describe("PerformanceCalculationServiceV1", () => {
       detail: expect.stringContaining("trip_financial_store_unavailable"),
     }));
     expect(result.daily[0].complete).toBe(false);
+    expect(result.period.profitReadiness.status).toBe("unavailable");
+    expect("value" in result.period.profitReadiness).toBe(false);
+    expect(result.lifetime.targetAchievementReadiness.status).toBe("unavailable");
   });
   it("composes separately owned EMI and Compliance sources without merging their identities", async () => {
     const readModels = sources();
@@ -73,6 +76,8 @@ describe("PerformanceCalculationServiceV1", () => {
     expect(readModels.compliance.listDailyComplianceAllocations).toHaveBeenCalledWith("2026-03-15", "2026-03-16");
     expect(result.daily[0].costs.emi).toBe(2_000);
     expect(result.daily[0].costs.compliance).toBe(500);
+    expect(result.period.profitReadiness).toMatchObject({ status: "available", value: 6_000 });
+    expect(result.daily[0].profitReadiness).toMatchObject({ status: "available", value: 6_000 });
     expect(result.daily[0].costs["pre-business-manual-recovery"]).toBeGreaterThan(0);
     expect(result.recovery.daily.every(row => row.origin === "manual")).toBe(true);
     expect(result.provenance.sourceRefs.map(row => row.sourceId)).toContain("emi");
@@ -92,6 +97,8 @@ describe("PerformanceCalculationServiceV1", () => {
       detail: expect.stringContaining("loan_allocation_store_unavailable"),
     }));
     expect(result.daily[0].complete).toBe(false);
+    expect(result.period.profitReadiness.status).toBe("unavailable");
+    expect("value" in result.period.profitReadiness).toBe(false);
   });
 
   it("keeps canonical pre-start EMI and Compliance daily allocations out of Performance recovery", async () => {
