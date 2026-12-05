@@ -51,6 +51,7 @@ describe("calculation readiness contract v1", () => {
     expect(fuelAffected).toEqual([
       "driver-target-achievement",
       "driver-target-threshold",
+      "fuel",
       "full-cost-breakeven",
       "full-costs",
       "operating-breakeven",
