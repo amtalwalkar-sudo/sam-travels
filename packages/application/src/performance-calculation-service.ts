@@ -252,11 +252,14 @@ export class PerformanceCalculationServiceV1 {
       emi: resultFor("emi", emiRead, emiCosts.reduce((sum, row) => sum + row.amountPaise, 0), refsFor(emiCosts)),
       compliance: resultFor("compliance", complianceRead, complianceCosts.reduce((sum, row) => sum + row.amountPaise, 0), refsFor(complianceCosts)),
       manualPreBusinessCosts: resultFor("manual-pre-business-costs", manualRecoveryRead, preBusinessRecovery.reduce((sum, row) => sum + row.amountPaise, 0), refsForRecovery),
-      sourceCompleteness: completenessRead.status === "fulfilled" && completenessRead.value.some(item => item.status !== "complete")
-        ? { componentId: "source-completeness", status: "incomplete" as const,
-            reason: "One or more source completeness checks require review.",
+      sourceCompleteness: completenessRead.status === "rejected"
+        ? { componentId: "source-completeness", status: "unavailable" as const,
+            reason: completenessRead.reason instanceof Error ? completenessRead.reason.message : String(completenessRead.reason),
             provenance: [], period }
-        : resultFor("source-completeness", completenessRead, 0, []),
+        : completenessRead.value.some(item => item.status !== "complete")
+          ? { componentId: "source-completeness", status: "incomplete" as const,
+              reason: "One or more source completeness checks require review.", provenance: [], period }
+          : { componentId: "source-completeness", status: "available" as const, value: true, provenance: [], period },
       driverTarget: resultFor("driver-target", monthlyTargetRead, monthlyDriverTargetPaise, []),
     });
     const input: PerformanceCalculationInputV1 = {
