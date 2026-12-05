@@ -95,8 +95,8 @@ class ComplianceCorrectionCapacitorAcceptanceTest {
       val info = readWebViewStartupDiagnostics(page)
       assertTrue("Work ready; WebView=" + info, awaitMaintenanceJavascript(page, "document.querySelector('.driver-card') !== null", 30_000))
       assertTrue("Admin navigation", awaitMaintenanceJavascript(page,
-        "Array.from(document.querySelectorAll('.bottom-navigation-item')).some(node => node.textContent.trim() === 'Admin')", 10_000))
-      readMaintenanceWebViewText(page, "Array.from(document.querySelectorAll('.bottom-navigation-item')).find(node => node.textContent.trim() === 'Admin')?.click()")
+        "Array.from(document.querySelectorAll('.bottom-navigation-item')).some(node => node.textContent.trim() === 'Business')", 10_000))
+      readMaintenanceWebViewText(page, "Array.from(document.querySelectorAll('.bottom-navigation-item')).find(node => node.textContent.trim() === 'Business')?.click()")
       assertTrue("Admin ready", awaitMaintenanceJavascript(page, "document.querySelector('.admin-replacement-shell') !== null", 15_000))
       assertTrue("Business management opens without an Admin identity", awaitMaintenanceJavascript(page,
         "document.querySelector('.admin-replacement-shell') !== null && !document.querySelector('.admin-replacement-identity')", 15_000))
