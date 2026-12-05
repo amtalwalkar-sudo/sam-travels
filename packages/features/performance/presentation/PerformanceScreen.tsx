@@ -38,7 +38,7 @@ const categories = result ? aggregateCosts(result) : [];
 const months = result ? monthlyTotals(result) : [];
 const incomplete = result?.provenance.completeness.filter(item => item.status !== "complete") ?? [];
 const revenueSourceAvailable = result?.sourceReadiness.revenue.status === "available";
-const costsSourceAvailable = result ? [result.sourceReadiness.operatingCosts, result.sourceReadiness.emi, result.sourceReadiness.compliance, result.sourceReadiness.manualPreBusinessCosts].every(item => item.status === "available") : false;
+const costsSourceAvailable = result ? [result.sourceReadiness.fuel, result.sourceReadiness.maintenance, result.sourceReadiness.datedOperatingCosts, result.sourceReadiness.emi, result.sourceReadiness.compliance, result.sourceReadiness.manualPreBusinessCosts].every(item => item.status === "available") : false;
 const profitAvailable = result?.period.profitReadiness.status === "available";
 const lifetimeProfitAvailable = result?.lifetime.profitReadiness.status === "available";
 const targetAchievementAvailable = result?.period.targetAchievementReadiness.status === "available";
