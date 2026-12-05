@@ -25,8 +25,9 @@ export function applyFullCostFuelProjectionV1(input: {
     const bucket = input.activityByDate.get(date)!;
     const rate = rates.filter(item => item.effectiveFrom <= date).slice(-1)[0];
     if (!rate) {
-      if (input.completeness[2].status === "complete") {
-        input.completeness[2] = { source: "fuel-rate-history", status: "incomplete",
+      const fuelIndex = input.completeness.findIndex(item => item.source === "fuel-rate-history");
+      if (fuelIndex >= 0 && input.completeness[fuelIndex].status === "complete") {
+        input.completeness[fuelIndex] = { source: "fuel-rate-history", status: "incomplete",
           detail: "No effective fuel cost rate for " + input.vehicleId + " on " + date };
       }
       continue;
