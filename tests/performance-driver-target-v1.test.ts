@@ -163,6 +163,25 @@ describe("Full-Cost Driver Target integration", () => {
     expect("value" in integrated.period.targetAchievementReadiness).toBe(false);
   });
 
+  it("withholds target achievement when the configured monthly target source fails", () => {
+    const result = performance();
+    const unavailableTarget = {
+      ...result,
+      sourceReadiness: {
+        ...result.sourceReadiness,
+        driverTarget: { componentId: "driver-target", status: "unavailable" as const,
+          reason: "admin target settings unavailable", provenance: [], period: { from, to } },
+      },
+    };
+    const breakeven = fullCost();
+    const integrated = applyPerformanceFullCostDriverTargetV1({
+      result: unavailableTarget, revenue: [], fullCost: { period: breakeven, lifetime: breakeven },
+    });
+    expect(integrated.period.targetAchievementReadiness.status).toBe("unavailable");
+    expect(integrated.period.targetAchievementReadiness.reason).toContain("admin target settings unavailable");
+    expect("value" in integrated.period.targetAchievementReadiness).toBe(false);
+  });
+
   it("rejects daily cost mismatches and mixed period/lifetime source revisions", () => {
     const result = performance();
     const mismatchedCosts = fullCost([1_001, 500]);
