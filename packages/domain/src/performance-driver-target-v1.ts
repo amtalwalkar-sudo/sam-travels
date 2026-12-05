@@ -59,11 +59,15 @@ function sourceRevisionIssue(
   result: PerformanceCalculationResultV1,
   breakeven: BreakevenPeriodResultV1,
 ): string | undefined {
-  const performance = new Map(result.provenance.sourceRefs.map(ref => [ref.sourceId, ref.revision]));
+  const performance = new Map(result.provenance.sourceRefs.map(ref => [ref.sourceId, {
+    revision: ref.revision, scheduleVersion: ref.scheduleVersion,
+  }]));
   for (const ref of breakeven.provenance.sourceRevisions) {
-    const revision = performance.get(ref.sourceId);
-    if (revision !== undefined && revision !== ref.revision) {
-      return "Source " + ref.sourceId + " changed revision between Performance and Full-Cost reads.";
+    const previous = performance.get(ref.sourceId);
+    if (previous && (previous.revision !== ref.revision ||
+        (previous.scheduleVersion !== undefined && ref.scheduleVersion !== undefined &&
+         previous.scheduleVersion !== ref.scheduleVersion))) {
+      return "Source " + ref.sourceId + " changed revision or schedule between Performance and Full-Cost reads.";
     }
   }
   return undefined;
@@ -180,9 +184,15 @@ export function applyPerformanceFullCostDriverTargetV1(input: {
     if (lifetimeReason) lifetimeStatus = "incomplete";
   }
   if (fullCost.period && fullCost.lifetime) {
-    const revisions = new Map(fullCost.lifetime.provenance.sourceRevisions.map(ref => [ref.sourceId, ref.revision]));
-    const mismatch = fullCost.period.provenance.sourceRevisions.some(ref =>
-      revisions.has(ref.sourceId) && revisions.get(ref.sourceId) !== ref.revision);
+    const revisions = new Map(fullCost.lifetime.provenance.sourceRevisions.map(ref => [ref.sourceId, {
+      revision: ref.revision, scheduleVersion: ref.scheduleVersion,
+    }]));
+    const mismatch = fullCost.period.provenance.sourceRevisions.some(ref => {
+      const previous = revisions.get(ref.sourceId);
+      return !!previous && (previous.revision !== ref.revision ||
+        (previous.scheduleVersion !== undefined && ref.scheduleVersion !== undefined &&
+         previous.scheduleVersion !== ref.scheduleVersion));
+    });
     if (mismatch) {
       periodReason = lifetimeReason = "Selected-period and lifetime Full-Cost results use mixed source revisions.";
       periodStatus = lifetimeStatus = "incomplete";
