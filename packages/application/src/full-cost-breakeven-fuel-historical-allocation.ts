@@ -125,14 +125,7 @@ export function projectFuelHistoricalDailyAllocationsV1(input: {
   const output = new Map<string, FuelHistoricalDailyAllocationV1>();
   for (const daily of input.dailyDistances) {
     const row = mutable.get(daily.date);
-    if (!daily.complete) {
-      output.set(daily.date, Object.freeze({ businessKm: 0, fuelCostPaise: 0, complete: false,
-        reason: "Work daily distance is not fully allocated and reconciled",
-        sourcePurchaseIds: Object.freeze([]), sourcePurchaseRevisions: Object.freeze([]),
-        shiftIds: Object.freeze([]), shiftEventIds: Object.freeze([]) }));
-      continue;
-    }
-    if (daily.businessKm === 0) continue;
+    if (!row || !daily.complete || daily.businessKm === 0) continue;
     const covered = row?.coveredKm ?? 0;
     const complete = covered === daily.businessKm;
     output.set(daily.date, Object.freeze({
