@@ -76,7 +76,9 @@ export class FullCostBreakevenService {
               throw new Error("both EMI and Compliance allocation reads failed: " +
                 readFailure(emiRead.reason) + "; " + readFailure(complianceRead.reason));
             }
-            const baseline = emiRead.status === "fulfilled" ? emiRead.value : complianceRead.value;
+            const baseline = emiRead.status === "fulfilled" ? emiRead.value
+              : complianceRead.status === "fulfilled" ? complianceRead.value : undefined;
+            if (!baseline) throw new Error("both EMI and Compliance allocation reads failed");
             if (emiRead.status === "fulfilled" && complianceRead.status === "fulfilled" &&
                 (emiRead.value.businessStartDate !== complianceRead.value.businessStartDate ||
                  emiRead.value.businessSettingsSourceId !== complianceRead.value.businessSettingsSourceId ||
