@@ -116,6 +116,35 @@ describe("Full-Cost Driver Target integration", () => {
     expect(noActiveDays.activeDrivingDayCount).toBe(0);
   });
 
+  it("withholds target achievement when active-working-day evidence is missing", () => {
+    const result = performance();
+    const complete = fullCost();
+    const missingDistance = {
+      ...complete,
+      componentResults: {
+        ...complete.componentResults,
+        "confirmed-business-distance": {
+          componentId: "confirmed-business-distance", status: "unavailable" as const,
+          reason: "Work distance evidence missing", provenance: [],
+        },
+      },
+      sharedPrerequisites: {
+        ...complete.sharedPrerequisites,
+        confirmedBusinessDistance: {
+          componentId: "confirmed-business-distance", status: "unavailable" as const,
+          reason: "Work distance evidence missing", provenance: [],
+        },
+      },
+      distanceSummary: { ...complete.distanceSummary, complete: false },
+    } as BreakevenPeriodResultV1;
+    const integrated = applyPerformanceFullCostDriverTargetV1({
+      result, revenue: [], fullCost: { period: missingDistance, lifetime: missingDistance },
+    });
+    expect(integrated.period.targetAchievementReadiness.status).toBe("unavailable");
+    expect("value" in integrated.period.targetAchievementReadiness).toBe(false);
+    expect(integrated.period.targetAchievementReadiness.reason).toContain("Work distance evidence missing");
+  });
+
   it("withholds target achievement when revenue is unavailable", () => {
     const result = performance();
     const unavailableRevenue = {
