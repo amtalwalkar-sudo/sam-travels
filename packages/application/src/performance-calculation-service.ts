@@ -255,7 +255,11 @@ export class PerformanceCalculationServiceV1 {
       emi: resultFor("emi", emiRead, emiCosts.reduce((sum, row) => sum + row.amountPaise, 0), refsFor(emiCosts)),
       compliance: resultFor("compliance", complianceRead, complianceCosts.reduce((sum, row) => sum + row.amountPaise, 0), refsFor(complianceCosts)),
       manualPreBusinessCosts: resultFor("manual-pre-business-costs", manualRecoveryRead, preBusinessRecovery.reduce((sum, row) => sum + row.amountPaise, 0), refsForRecovery),
-      sourceCompleteness: resultFor("source-completeness", completenessRead, 0, []),
+      sourceCompleteness: completenessRead.status === "fulfilled" && completenessRead.value.some(item => item.status !== "complete")
+        ? { componentId: "source-completeness", status: "incomplete" as const,
+            reason: "One or more source completeness checks require review.",
+            provenance: [], period }
+        : resultFor("source-completeness", completenessRead, 0, []),
       driverTarget: performanceSourceResultV1("driver-target", monthlyDriverTargetPaise, undefined, [], period),
     });
     const input: PerformanceCalculationInputV1 = {
