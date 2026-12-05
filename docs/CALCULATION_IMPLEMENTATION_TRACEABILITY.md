@@ -70,7 +70,7 @@ This ledger is updated with each implementation phase. Statuses are independent:
 | Maintenance history | `maintenance-correction-browser-acceptance.mjs` verifies corrected expense and visit values/history | Passed exact-head CI |
 | Full-Cost Breakeven | Rendered Performance Full-Cost readiness panel verifies shared prerequisites, nine components, active-day provenance and withheld-value behavior | Passed exact-head CI |
 | Performance / Driver Target / Passbook | `performance-screen-browser-acceptance.mjs` verifies nine source outcomes, Full-Cost, active days, calendar-day target proration, Passbook withholding and provenance | Passed exact-head CI |
-| Admin calculation diagnostics | No dedicated rendered acceptance found; unit-level local diagnostics test is not a substitute | **Pending** |
+| Admin calculation diagnostics | `AdminPerformanceSettingsSection` renders read-only calculation source readiness, active-driving-day and Driver Target dependency states, snapshot identity and source revisions; `admin-form-browser-acceptance.mjs` exercises the rendered panel | Implemented; browser acceptance added in this slice; exact-head CI pending |
 
 ### Cross-cutting acceptance still requiring explicit closure
 
@@ -154,3 +154,13 @@ Fuel historical maturation and automatic backfill remain explicitly deferred. If
 - Snapshot-fence audit completed against `packages/application/src/performance-calculation-service.ts`, `packages/application/src/authoritative-record-snapshot-boundary.ts`, and `tests/performance-calculation-service.test.ts`. Both the repository-wide before/after fence and per-source identity/revision fences have direct regression coverage.
 - Added the missing reverse-direction Maintenance failure isolation regression at commit `761c5e8b5b42cf854c9092f8665de0d87c5f6d8a`: a Maintenance accrual readiness failure must not withhold a verified Fuel result or dated platform-fee result. Exact-head CI is pending for this addition.
 - Admin calculation-diagnostics rendered acceptance remains open. Existing `tests/local-diagnostics.test.ts` verifies privacy-safe local diagnostic persistence/export, not a rendered Admin calculation-readiness/diagnostics screen.
+
+
+## Admin calculation diagnostics slice — 2026-12-05
+
+- Added a read-only **Business → Performance → Calculation diagnostics** panel; no new accordion section or Admin restructuring.
+- Admin can select an operational calendar date and refresh the authoritative Performance calculation.
+- The panel renders per-source readiness and withheld reasons, active-driving-day and Driver Target readiness, snapshot identity, and source revision references. It does not mutate records or block Work.
+- Browser acceptance now exercises the rendered panel, including source readiness, source revisions, active-day and target dependency rows.
+- Unit-level local diagnostics remain a separate privacy-safe event store; this panel presents calculation-specific source state rather than exposing raw diagnostic payloads.
+- Implemented on the PR branch; exact-head CI and rendered acceptance execution are pending.
