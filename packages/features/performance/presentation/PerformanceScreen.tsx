@@ -99,7 +99,7 @@ onClick={event => { event.preventDefault(); void calculate(); }}>
 <button type="button" className="performance-kpi performance-number-action" aria-label="Explain Eligible period costs" onClick={() => setSelectedInsight("period-cost")}><small>{costsSourceAvailable ? "Eligible period costs" : "Verified cost subtotal"}</small><strong>{money(result.period.costPaise)}</strong><span>{costsSourceAvailable ? "Including recovery allocations" : "Partial: cost source unavailable"}</span></button>
 <button type="button" className="performance-kpi performance-number-action" aria-label="Explain Period net position" onClick={() => setSelectedInsight("period-net")}><small>Period net position</small><strong className={profitAvailable ? (result.period.profitReadiness.value! >= 0 ? "positive" : "negative") : ""}>{profitAvailable ? signedMoney(result.period.profitReadiness.value!) : "Unavailable"}</strong><span>{profitAvailable ? "Revenue minus eligible costs" : "Withheld because required source data is incomplete"}</span></button>
 <button type="button" className="performance-kpi performance-number-action" aria-label="Explain selected-period Driver Target" onClick={() => setSelectedInsight("monthly-target")}><small>Target for selected period</small><strong>{result.period.targetPaise === undefined ? "Unavailable" : money(result.period.targetPaise)}</strong><span>{result.period.targetPaise === undefined ? "Target setting unavailable" : "Configured prorated monthly target"}</span>
-{isMonthToDateSelected ? <span>Month-to-date surplus above Full-Cost: {targetAchievementAvailable ? signedMoney(result.period.targetAchievementReadiness.value! + result.period.targetPaise!) : "Unavailable"}{monthToDateAchievementPercent === undefined ? "" : " · " + monthToDateAchievementPercent + "% of target"}</span>
+{isMonthToDateSelected ? <span>Surplus vs Full-Cost: {targetAchievementAvailable ? signedMoney(result.period.targetAchievementReadiness.value! + result.period.targetPaise!) : "Unavailable"}{monthToDateAchievementPercent === undefined ? "" : " · " + monthToDateAchievementPercent + "% of target"}</span>
 : <span>Select This month for month-to-date achievement.</span>}</button>
 <button type="button" className="performance-kpi performance-number-action" aria-label="Explain Business distance" onClick={() => setSelectedInsight("business-distance")}><small>Business distance</small><strong>{businessKm.toLocaleString("en-IN", { maximumFractionDigits: 1 })} km</strong><span>Confirmed allocated business kilometres</span></button>
 <button type="button" className="performance-kpi performance-number-action" aria-label="Explain Fuel cost per business km" onClick={() => setSelectedInsight("fuel-per-km")}><small>Fuel cost per business km</small><strong>{fuelCostPerBusinessKmPaise === undefined ? "—" : money(fuelCostPerBusinessKmPaise)}</strong><span>{businessKm > 0 ? "Selected-period fuel cost ÷ confirmed business km" : "Unavailable without confirmed distance"}</span></button>
@@ -118,7 +118,7 @@ onClick={event => { event.preventDefault(); void calculate(); }}>
 <button type="button" onClick={() => setSelectedInsight("lifetime-target")}><small>Accumulated target</small><strong>{result.lifetime.targetPaise === undefined ? "Unavailable" : money(result.lifetime.targetPaise)}</strong></button>
 <button type="button" onClick={() => setSelectedInsight("target-month-count")}><small>Target months counted</small><strong>{result.lifetime.elapsedCalendarMonths}</strong></button>
 </div>
-<p className="performance-explainer">Target position is verified revenue minus Full-Cost Breakeven and the configured monthly surplus target. The target is prorated by calendar dates only; active working days support classification and averages, not target proration.</p>
+<p className="performance-explainer">Target position = verified revenue − Full-Cost − the calendar-day-prorated monthly surplus target. Active days do not prorate it.</p>
 </section>
 </section>
 <section className="performance-understand" aria-labelledby="performance-understand-title">
@@ -143,7 +143,7 @@ onClick={event => { event.preventDefault(); void calculate(); }}>
 </table></div>}
 {activeView === "distance" && <PerformanceDistanceHistory summary={distanceSummary}/>}
 {activeView === "monthly" && <div className="performance-table-wrap"><table className="performance-table">
-<caption>Monthly revenue, Performance cost subtotal and net for the included dates; target position uses Full-Cost Breakeven and the calendar-day-prorated monthly surplus target.</caption>
+<caption>Monthly revenue, costs and net; target position uses Full-Cost and the calendar-day-prorated surplus target.</caption>
 <thead><tr><th>Month</th><th>Revenue subtotal</th><th>Cost subtotal</th><th>Net</th><th>Monthly target</th><th>Target position</th></tr></thead>
 <tbody>{months.map(row => <tr key={row.month}><td><button type="button" className="performance-table-number" onClick={() => setSelectedInsight("monthly-net")}>{row.month}</button></td>
 <td><button type="button" className="performance-table-number" onClick={() => setSelectedInsight("monthly-revenue")}>{money(row.revenue)}</button></td>
@@ -152,7 +152,7 @@ onClick={event => { event.preventDefault(); void calculate(); }}>
 <td><button type="button" className="performance-table-number" onClick={() => setSelectedInsight("monthly-target")}>{row.target === undefined ? "Unavailable" : money(row.target)}</button></td>
 <td><button type="button" className={"performance-table-number " + (targetAchievementAvailable && row.targetPosition !== undefined ? (row.targetPosition >= 0 ? "positive" : "negative") : "")} onClick={() => setSelectedInsight("monthly-target-position")}>{targetAchievementAvailable && row.targetPosition !== undefined ? signedMoney(row.targetPosition) : "Unavailable"}</button></td></tr>)}</tbody>
 </table></div>}
-{activeView === "passbook" && !lifetimeTargetAchievementAvailable && <p className="performance-readiness-notice" role="status">Driver Passbook achievement is unavailable because Full-Cost components or active-working-day evidence are incomplete. Verified source amounts remain available above.</p>}
+{activeView === "passbook" && !lifetimeTargetAchievementAvailable && <p className="performance-readiness-notice" role="status">Driver Passbook unavailable: Full-Cost or active-day evidence is incomplete. Verified amounts remain above.</p>}
 {activeView === "passbook" && lifetimeTargetAchievementAvailable && <div className="performance-recovery">
 <div className="performance-recovery-summary">
 <span>Expected cumulative surplus <strong>{money(result.passbook.expectedCumulativeTargetPaise)}</strong></span>
