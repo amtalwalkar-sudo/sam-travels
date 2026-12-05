@@ -12,6 +12,7 @@ import { buildFullCostWorkDistanceProjectionV1 } from "./full-cost-breakeven-wor
 import { applyFullCostFuelProjectionV1 } from "./full-cost-breakeven-fuel-projection";
 import { applyFullCostMaintenanceProjectionV1 } from "./full-cost-breakeven-maintenance-projection";
 import { readFullCostAllocationV1 } from "./full-cost-breakeven-allocation-read";
+import { buildFullCostSourceCompletenessV1 } from "./full-cost-breakeven-source-completeness";
 import {
   listProjectedHistoricalTripBackfillsV1,
   projectHistoricalTripBackfillCostsV1,
@@ -140,43 +141,19 @@ export class FullCostBreakevenService {
       throw new Error("breakeven_single_vehicle_scope_requires_exactly_one_vehicle");
     }
     const configuredDriverId = operating?.driverId;
-    const completeness: BreakevenCompletenessV1[] = [
-      { source: "emi-allocation", status: allocationRead.value.emiFailure ? "unavailable" : "complete",
-        ...(allocationRead.value.emiFailure ? { detail: "EMI allocation source read failed: " + allocationRead.value.emiFailure } : {}) },
-      { source: "compliance-allocation", status: allocationRead.value.complianceFailure ? "unavailable" : "complete",
-        ...(allocationRead.value.complianceFailure ? { detail: "Compliance allocation source read failed: " + allocationRead.value.complianceFailure } : {}) },
-      { source: "business-expenses", status: expenseReadFailure ? "unavailable" : "complete",
-        ...(expenseReadFailure ? { detail: "Business expense source read failed: " + expenseReadFailure } : {}) },
-      { source: "platform-fee-corrections",
-        status: correctionFailuresByExpenseKind.has("platform_fee") ? "unavailable" : "complete",
-        ...(correctionFailuresByExpenseKind.has("platform_fee") ? {
-          detail: "Platform-fee correction-reference read failed: " + correctionFailuresByExpenseKind.get("platform_fee")!.join("; "),
-        } : {}) },
-      { source: "traffic-challan-corrections",
-        status: correctionFailuresByExpenseKind.has("traffic_challan") ? "unavailable" : "complete",
-        ...(correctionFailuresByExpenseKind.has("traffic_challan") ? {
-          detail: "Traffic-challan correction-reference read failed: " + correctionFailuresByExpenseKind.get("traffic_challan")!.join("; "),
-        } : {}) },
-      { source: "miscellaneous-expense-corrections",
-        status: correctionFailuresByExpenseKind.has("miscellaneous") ? "unavailable" : "complete",
-        ...(correctionFailuresByExpenseKind.has("miscellaneous") ? {
-          detail: "Miscellaneous-expense correction-reference read failed: " + correctionFailuresByExpenseKind.get("miscellaneous")!.join("; "),
-        } : {}) },
-      { source: "trip-financials", status: tripReadFailure ? "unavailable" : "complete",
-        ...(tripReadFailure ? { detail: "Trip financial source read failed: " + tripReadFailure } : {}) },
-      { source: "historical-trip-backfills", status: historicalBackfillReadFailure ? "unavailable" : "complete",
-        ...(historicalBackfillReadFailure ? { detail: "Historical trip backfill source read failed: " + historicalBackfillReadFailure } : {}) },
-      { source: "fuel-rate-history",
-        status: fuelReadFailures.length > 0 || [...correctionReadFailures.keys()].some(id => fuelPurchases.some(record => record.id === id)) ? "unavailable" : "complete",
-        ...((fuelReadFailures.length > 0 || [...correctionReadFailures.keys()].some(id => fuelPurchases.some(record => record.id === id))) ? {
-          detail: [
-            ...fuelReadFailures.map(read => read.source + " read failed: " + readFailure(read.reason)),
-            ...[...correctionReadFailures].filter(([id]) => fuelPurchases.some(record => record.id === id))
-              .map(([id, reason]) => "Fuel correction-reference read failed for " + id + ": " + reason),
-          ].join("; "),
-        } : {}) },
-      { source: "maintenance-accruals", status: "complete" },
-    ];
+    const fuelCorrectionFailures = [...correctionReadFailures]
+      .filter(([id]) => fuelPurchases.some(record => record.id === id))
+      .map(([id, reason]) => "Fuel correction-reference read failed for " + id + ": " + reason);
+    const completeness = buildFullCostSourceCompletenessV1({
+      emiFailure: allocationRead.value.emiFailure,
+      complianceFailure: allocationRead.value.complianceFailure,
+      expenseReadFailure, correctionFailuresByExpenseKind,
+      tripReadFailure, historicalBackfillReadFailure,
+      fuelReadFailures: fuelReadFailures.map(read => ({
+        source: read.source, reason: readFailure(read.reason),
+      })),
+      fuelCorrectionFailures,
+    });
     const vehicleId = operatingVehicles[0].id;
     const {
       activityByDate, distanceByDate, activeDaySourceIssues,
