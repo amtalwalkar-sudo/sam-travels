@@ -52,15 +52,38 @@ export class FullCostBreakevenService {
     const operatingVehicle = operating
       ? { schemaVersion: 1 as const, vehicleId: operating.vehicleId, vehicleRevision: operating.vehicleRevision }
       : await this.operatingConfiguration?.getVehicleForReadOnly();
-    const [vehicles, expenses, dailyExpenseOutputs, allocationReport, tripFinancialRecords, authoritativeRecords, fuelReads] = await Promise.all([
-      this.vehicles.list(), this.expenses.listExpenseEntries(), this.expenses.listDailyExpenseOutputs(),
-      this.allocation.getReport(), this.tripFinancials.submittedTripFinancialRecords(),
-      this.recordRepository ? this.recordRepository.list<unknown>() : Promise.resolve(undefined),
+    const [vehiclesRead, expensesRead, dailyExpensesRead, allocationRead, tripFinancialsRead, authoritativeRecordsRead, fuelReads] = await Promise.all([
+      Promise.resolve().then(() => this.vehicles.list()),
+      Promise.resolve().then(() => this.expenses.listExpenseEntries()),
+      Promise.resolve().then(() => this.expenses.listDailyExpenseOutputs()),
+      Promise.resolve().then(() => this.allocation.getReport()),
+      Promise.resolve().then(() => this.tripFinancials.submittedTripFinancialRecords()),
+      Promise.resolve().then(() => this.recordRepository ? this.recordRepository.list<unknown>() : undefined),
       Promise.allSettled([
         this.expenses.listFuelPurchases(),
         this.expenses.listFuelCostRateHistory(),
       ]),
-    ]);
+    ].map(async read => {
+      try { return { status: "fulfilled" as const, value: await read }; }
+      catch (reason) { return { status: "rejected" as const, reason }; }
+    }));
+    const readFailure = (reason: unknown) => reason instanceof Error ? reason.message : String(reason);
+    // Vehicle identity and the fixed-cost allocation snapshot are shared prerequisites;
+    // never turn either failed read into an apparently valid zero-cost projection.
+    if (vehiclesRead.status === "rejected") throw new Error("full_cost_vehicle_identity_read_unavailable: " + readFailure(vehiclesRead.reason));
+    if (allocationRead.status === "rejected") throw new Error("full_cost_business_start_date_allocation_read_unavailable: " + readFailure(allocationRead.reason));
+    const vehicles = vehiclesRead.value;
+    const allocationReport = allocationRead.value;
+    const expenses = expensesRead.status === "fulfilled" ? expensesRead.value : [];
+    const dailyExpenseOutputs = dailyExpensesRead.status === "fulfilled" ? dailyExpensesRead.value : [];
+    const tripFinancialRecords = tripFinancialsRead.status === "fulfilled" ? tripFinancialsRead.value : [];
+    const authoritativeRecords = authoritativeRecordsRead.status === "fulfilled" ? authoritativeRecordsRead.value : undefined;
+    const expenseReadFailure = expensesRead.status === "rejected" || dailyExpensesRead.status === "rejected"
+      ? [expensesRead, dailyExpensesRead].filter(read => read.status === "rejected").map(read => readFailure(read.reason)).join("; ")
+      : undefined;
+    const tripReadFailure = tripFinancialsRead.status === "rejected" ? readFailure(tripFinancialsRead.reason) : undefined;
+    const authoritativeReadFailure = authoritativeRecordsRead.status === "rejected"
+      ? readFailure(authoritativeRecordsRead.reason) : undefined;
     // Fuel failures must not prevent independent Maintenance and dated-cost projections.
     const fuelPurchases = fuelReads[0].status === "fulfilled" ? fuelReads[0].value : [];
     const fuelRates = fuelReads[1].status === "fulfilled" ? fuelReads[1].value : [];
@@ -90,7 +113,10 @@ export class FullCostBreakevenService {
     const configuredDriverId = operating?.driverId;
     const completeness: BreakevenCompletenessV1[] = [
       { source: "finance-and-compliance-allocation", status: "complete" },
-      { source: "business-expenses", status: "complete" },
+      { source: "business-expenses", status: expenseReadFailure ? "unavailable" : "complete",
+        ...(expenseReadFailure ? { detail: "Business expense source read failed: " + expenseReadFailure } : {}) },
+      { source: "trip-financials", status: tripReadFailure ? "unavailable" : "complete",
+        ...(tripReadFailure ? { detail: "Trip financial source read failed: " + tripReadFailure } : {}) },
       { source: "fuel-rate-history",
         status: fuelReadFailure ? "unavailable" : "complete",
         ...(fuelReadFailure ? { detail: "Fuel purchase or rate-history read failed: " +
@@ -106,7 +132,9 @@ export class FullCostBreakevenService {
       tripFinancialRecords, vehicleId, from, to,
     });
     const distanceStatus: BreakevenCompletenessV1 = !authoritativeRecords
-      ? { source: "active-driving-day-distance", status: "unavailable", detail: "The shared Work record repository was not supplied to verify finalized daily-distance provenance." }
+      ? { source: "active-driving-day-distance", status: "unavailable", detail: authoritativeReadFailure
+          ? "The shared Work record repository read failed: " + authoritativeReadFailure
+          : "The shared Work record repository was not supplied to verify finalized daily-distance provenance." }
       : activeDaySourceIssues.length
         ? { source: "active-driving-day-distance", status: "incomplete", detail: activeDaySourceIssues.length +
             " Work/Trip source record(s) need review. Active-day classification uses immutable trip context; unconfirmed distance is withheld." }
@@ -114,6 +142,12 @@ export class FullCostBreakevenService {
           ? { source: "active-driving-day-distance", status: "complete" }
           : { source: "active-driving-day-distance", status: "unavailable", detail: "No confirmed Work daily-distance records exist in the selected period." };
     completeness.push(distanceStatus);
+    if (tripReadFailure) {
+      completeness.push({ source: "active-driving-day-classification", status: "unavailable",
+        detail: "Active-working-day classification could not read submitted trip financial records: " + tripReadFailure });
+    } else {
+      completeness.push({ source: "active-driving-day-classification", status: "complete" });
+    }
     const accruedOperationalDates = new Set<string>();
     const maintenanceReads = await Promise.allSettled(
       operatingVehicles.map(vehicle => this.maintenance.listVehicleRecords(vehicle.id)),
