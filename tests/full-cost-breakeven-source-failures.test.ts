@@ -142,4 +142,19 @@ describe("FullCostBreakevenService source failure isolation", () => {
       .rejects.toThrow("full_cost_business_start_date_allocation_read_unavailable: allocation_snapshot_unavailable");
   });
 
+  it("fails closed when the shared repository snapshot cannot be captured", async () => {
+    const vehicleId = "feature:vehicle:MH01AB1234";
+    const service = new FullCostBreakevenService(
+      { list: async () => [{ id: vehicleId, revision: 1, data: { lifecycleState: "active" } }] } as never,
+      { listVehicleRecords: async () => ({ accruals: [], visits: [], expenses: [], rateHistory: [] }) } as never,
+      { listExpenseEntries: async () => [], listDailyExpenseOutputs: async () => [],
+        listFuelPurchases: async () => [], listFuelCostRateHistory: async () => [] } as never,
+      { getReport: async () => ({ result: { sources: [] } }) } as never,
+      { submittedTripFinancialRecords: async () => [] } as never,
+      { list: async () => { throw new Error("repository_snapshot_read_unavailable"); } } as never,
+    );
+    await expect(service.calculate("2026-11-01", "2026-11-01"))
+      .rejects.toThrow("full_cost_repository_snapshot_unavailable: repository_snapshot_read_unavailable");
+  });
+
 });
