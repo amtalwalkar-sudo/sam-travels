@@ -205,7 +205,8 @@ try {
   for (const label of ["Business Start Date", "Operating vehicle identity"]) {
     const prerequisiteRow = prerequisiteRows.filter({ has: page.locator("strong", { hasText: label }) });
     const rowText = await prerequisiteRow.innerText();
-    if (!rowText.includes("available") || !rowText.includes("Sources:")) {
+    const valueText = await prerequisiteRow.locator("span").innerText();
+    if (!valueText.trim() || /(unavailable|incomplete|review-required)/.test(valueText) || !rowText.includes("Sources:")) {
       throw new Error("full_cost_shared_prerequisite_missing_value_or_provenance:" + label);
     }
   }
