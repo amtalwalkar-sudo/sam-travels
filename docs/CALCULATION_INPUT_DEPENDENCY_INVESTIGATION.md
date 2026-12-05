@@ -862,3 +862,140 @@ Examples:
 - Zero-fee pickup cancellation is supported through pending obligation → explicit zero submission → atomic continuation, with browser and Room test coverage.
 - No application code was changed and no tests were executed during this investigation.
 - **Implementation gate:** wait for the user's review and approval of the phased plan above.
+
+## User-approved architecture and first-use decisions
+
+The following decisions were reviewed and explicitly approved by the user after the evidence baselines above. They are now design requirements for the implementation plan, not merely recommendations.
+
+### A. Dependency-aware calculation pipeline
+
+1. Each independently meaningful calculation component declares its required source records, upstream calculation dependencies, period/effective-date rules, integrity checks, and snapshot/revision requirements.
+2. A component validates its own complete dependency bundle, calculates only when those inputs are sufficient, and returns a structured result containing its amount (when established), status, period, provenance/source revisions, and any calculation-specific reason it is incomplete or unavailable.
+3. Downstream calculations consume component results through an explicit dependency graph. A changed source invalidates/recalculates only the components that depend on it and their downstream consumers. It must not force unrelated revenue, expense, or fixed-cost calculations to be repeated or withheld.
+4. Source reads may be isolated only where the dependency graph proves independence. Every component's own related evidence must still be read and validated as a coherent bundle. Snapshot/revision consistency, attribution, correction chains, duplicate prevention, effective-date rules, and reconciliation remain fail-closed safeguards.
+5. Partial amounts may be returned for independently verified components. Any subtotal or aggregate that omits a required component must be visibly marked incomplete and must identify the omitted component. A partial subtotal must never be described as complete profit, loss, breakeven, or target.
+
+### B. Calculation-specific diagnostics only — explicit scope boundary
+
+The user does **not** want a general missing-data tracker, expense-entry monitor, event monitor, or data-entry error reporting system.
+
+The app's detection and explanation scope is limited to evidence and dependencies that affect a calculation already being performed or presented:
+- A required source read fails.
+- A required calculation input, effective rate, allocation, or source record is unavailable.
+- A calculation's correction/reconciliation chain or attribution is invalid.
+- The component cannot establish a coherent source revision/snapshot.
+- A dependent result is consequently incomplete or unavailable.
+
+The app is not expected to detect expenses or events that were never entered and for which it has no independent evidence. Do not create new driver entry obligations, generic alerts, or workflows to confirm empty categories.
+
+When a calculation shown to the driver is incomplete/unavailable, explain only that calculation's consequence in plain language. Admin-facing diagnostics may show the technical dependency and affected outputs. Do not flood the driver with unrelated historical calculation issues. A calculation failure must not block normal Work or trip operation unless an existing operational integrity rule independently requires it.
+
+### C. First-use and progressive calculation readiness
+
+The app must be useful from the first operational day without pretending that all lifetime costs are already known.
+
+1. Valid empty transaction collections for the user-approved categories remain valid zero (including revenue, platform fees, paid challans, miscellaneous expenses, EMI and Compliance where no applicable records exist). A failed read is never an empty collection.
+2. Independently supportable revenue and entered expense components can be calculated as soon as their own records and date rules permit.
+3. Fuel purchase records remain valid expense evidence. A verified fuel cost-per-kilometre/consumption result is not available until the qualifying full-tank interval and its required distance/purchase evidence are established.
+4. Maintenance rate configuration alone does not create an accrual. Daily Maintenance accrual begins only from confirmed, fully allocated business kilometres and the rate effective on that operational date.
+5. EMI and Compliance can be calculated from their own applicable records and Business Start Date allocation rules. If there is no applicable loan or Compliance record, the user-approved empty-source rule applies; if a required setting/source cannot be read or validated, the affected component is not a verified zero.
+6. Operating breakeven may be calculated from its verified required operating-cost components. Full-Cost breakeven requires all of its defined cost components. Neither may silently omit an unavailable required component.
+7. Profit/loss requires revenue and the required costs for the same reporting period and coherent source snapshot. Verified revenue and verified cost components may still be shown separately; any difference computed while a required component is missing is provisional/incomplete, not actual profit/loss.
+8. Driver Target is a fixed Admin-set rupee uplift above breakeven, not a percentage and not an expense. Revenue does not depend on the target. Target achievement requires verified revenue, a complete applicable breakeven/target threshold, the target setting, and a valid working-day/period basis. Missing target data must not block revenue, cost, breakeven, or profit/loss.
+9. First-use states should distinguish at least: `available` (including a verified zero), `building` (evidence is legitimately accumulating, such as the first full-tank interval), `incomplete` (some inputs exist but a required dependency is unavailable/invalid), and `unavailable` (the calculation cannot currently be established). `not_applicable` may be used where a component genuinely does not apply. Do not use a generic error state for normal startup accumulation.
+10. A first-use provisional difference may be displayed only with explicit incomplete/provisional status. Do not publish a complete Full-Cost breakeven, complete profit/loss, or Driver Target achievement until its required inputs are established. Normal Work and trip operations continue.
+
+### D. Retrospective fuel-cost backfill — approved requirement
+
+The user explicitly requires that business kilometres driven before the fuel rate becomes calculable must not be permanently excluded from fuel costing.
+
+1. When the qualifying full-tank interval becomes complete and its fuel quantity, purchase, odometer, and confirmed business-distance evidence validates, the app must automatically establish the supported fuel consumption/cost rate using the existing fuel calculation contract.
+2. The app must then retrospectively calculate fuel cost for all eligible, confirmed business kilometres within the evidence-supported interval, including earlier operational dates when the rate was still in the `building` state.
+3. Allocate the backfilled cost to the correct historical operational dates and business-distance records. Recalculate only affected downstream results: Fuel component, relevant operating/Full-Cost breakeven, period profit/loss, and Driver Target/achievement where applicable.
+4. The driver must not need to edit old shifts, re-enter odometer readings, or manually trigger a recalculation.
+5. The newly established rate must not be indiscriminately applied to dates outside the interval supported by its evidence. Distance before the first valid interval baseline, or distance outside a valid measured interval, remains unverified unless another valid rate interval supports it. Do not fabricate fuel consumption for those dates.
+6. Partial refills remain valid fuel expense records, but are excluded from the full-tank mileage/rate measurement as already agreed. The implementation must preserve the existing purchase-versus-consumption accounting contract: a purchase must not be counted once as a purchase expense and again as a second consumption expense. Purchase evidence and consumption allocation must reconcile, with no double counting.
+7. Backfill must be deterministic, idempotent, correction-aware, and safe under retries, out-of-order source arrival, app restart, offline/online synchronization, and browser/Room execution. A correction to an input interval must invalidate and recompute only the affected interval and dependent results, preserving prior provenance/history.
+8. A backfilled result must retain the rate/evidence interval, contributing fuel purchase IDs and revisions, confirmed daily distance IDs/revisions, operational dates, calculation version, and the reason it was previously `building` and is now available. Historical results must be reproducible.
+
+**Fuel backfill acceptance:** with a valid first-to-second qualifying full-tank interval, every eligible confirmed business kilometre inside that interval receives its correct historical fuel-cost allocation automatically when the interval becomes valid; no eligible kilometre is omitted, no unsupported outside-interval kilometre is costed, no partial refill contaminates the mileage rate, and no fuel cost is double-counted. Browser and Android/Room produce equivalent results after retry/reopen/offline recovery.
+
+## Implementation plan — revised after user review
+
+The original phased plan remains the baseline, with the following refinements and additional acceptance criteria. This is still a documentation/plan change only; no application code is authorized by this update.
+
+### Phase 0 — Freeze the calculation contract and dependency graph
+
+Add to the original Phase 0:
+1. Define the component result contract and status vocabulary: `available`, `building`, `incomplete`, `unavailable`, and where needed `not_applicable`.
+2. Define component-level source provenance, source revisions, reporting period, effective date, withholding reason, and downstream invalidation rules.
+3. Define which aggregates can show a provisional difference and the exact rule preventing it from being represented as complete.
+4. Freeze the calculation dependency graph for Revenue, expense categories, Fuel, Maintenance, EMI, Compliance, active-day classification, Operating breakeven, Full-Cost breakeven, Profit/Loss, Driver Target and target achievement.
+5. Explicitly exclude general missing-entry/event tracking and generic data-entry alerts.
+
+**Additional acceptance:** each source failure, legitimate empty source, first-use/building state, and invalid-integrity case maps to the exact components withheld and components still calculable.
+
+### Phase 1 — Correct source semantics and closeout evidence
+
+Retain the existing Phase 1 requirements for challan payment date and zero-fee cancellation closeout. Preserve the user's distinction between a valid empty collection and a failed source read. Do not introduce generic missing-entry obligations.
+
+### Phase 2 — Independent source boundaries and historical rate maturation
+
+Add:
+1. Keep Fuel purchase evidence, full-tank interval evidence, confirmed Work distance, rate derivation and historical daily allocation within a coherent Fuel dependency bundle.
+2. Represent the period before the first valid rate as `building`, not as verified zero fuel cost.
+3. On the first valid full-tank interval, trigger deterministic automatic backfill of eligible historical confirmed business kilometres within that interval.
+4. Persist or otherwise reproducibly derive the rate interval and daily allocations with provenance and idempotency. The chosen storage strategy must not create a second authoritative source or double-count purchase and consumption views.
+5. Reconcile corrections, reversals, out-of-order fuel records, odometer corrections, distance reallocation, retries, and browser/Room offline recovery. Recompute only the affected interval and its downstream consumers.
+6. Preserve Maintenance's separate rule: only confirmed daily allocated kilometres accrue Maintenance at the rate effective on that operational date. Do not use Fuel readiness as a Maintenance dependency.
+
+**Additional acceptance:** before the interval is complete, Fuel is `building`; once complete, eligible earlier dates in that measured interval are automatically backfilled; dates outside the evidence-supported interval remain withheld; Maintenance and unrelated expense/revenue calculations are not blocked by Fuel readiness.
+
+### Phase 3 — Full-Cost composition
+
+Retain the original Full-Cost composition requirements, with these additions:
+1. First-use results can expose verified component amounts while Fuel is `building` and/or Maintenance is awaiting confirmed kilometres.
+2. Operating breakeven and Full-Cost breakeven apply their separately agreed cost definitions and completeness rules. Traffic challans remain included in Full-Cost and excluded from normal operating breakeven.
+3. Any backfilled Fuel allocation invalidates and recalculates affected breakeven periods, without rewriting unrelated source records or mixing source revisions.
+
+**Additional acceptance:** no complete breakeven is shown while a required cost component is still building/incomplete; once Fuel backfill completes, the affected historical breakeven periods are recalculated and provenance is inspectable.
+
+### Phase 4 — Performance composition: profit/loss and Driver Target
+
+Retain the original Performance composition requirements, with these additions:
+1. Revenue and verified costs remain independently available when the other side is incomplete.
+2. A revenue-minus-cost difference with any required source missing is labelled provisional/incomplete and is never represented as actual profit/loss.
+3. Driver Target remains a fixed rupee uplift above complete applicable breakeven, not a cost or percentage. Revenue and profit/loss do not depend on the target setting.
+4. Target achievement is withheld until revenue, target setting, complete breakeven/threshold and valid working-day/period basis are available.
+5. Historical Fuel backfill recalculates affected historical profit/loss and target outputs deterministically.
+
+**Additional acceptance:** a missing Driver Target does not block Revenue, costs, breakeven or profit/loss; incomplete breakeven prevents a complete target threshold/achievement; fuel backfill updates the affected historical outputs without user re-entry.
+
+### Phase 5 — Calculation-specific status and diagnostics
+
+1. Show calculation status to the driver only when a calculation presented to them is `building`, incomplete or unavailable; use plain language and explain the affected calculation, not technical source internals.
+2. Provide Admin diagnostics identifying the failed dependency, affected component/downstream outputs, source revisions and reason.
+3. Retain calculation-specific provenance/history sufficient to reproduce prior results and explain later backfills/corrections.
+4. Do not build a general missing-data tracker, expense-entry monitor, event monitor, or generic data-entry error alert system. Do not flood the driver with unrelated historical calculation issues.
+5. Do not block normal Work or trip operation solely because a financial calculation is incomplete.
+
+**Acceptance:** only calculation-dependent status is surfaced; no generic data-entry monitoring or unrelated alerts are introduced; driver-facing wording is actionable and non-technical.
+
+### Phase 6 — Regression, parity and rollout
+
+Add explicit tests for:
+- First use with no operating history, valid empty collections, and configured/unconfigured Business Start Date or target settings.
+- First odometer baseline, first confirmed business-distance day, and pending/unallocated distance.
+- Fuel with zero qualifying full-tank fills, one fill, the second qualifying fill, partial refills between fills, and evidence arriving out of order.
+- Automatic historical backfill of all eligible confirmed business kilometres in the measured interval, including earlier dates, with no unsupported dates or double counting.
+- Idempotent retry, app restart/reopen, offline-to-online recovery, corrected/reversed fuel purchases, corrected odometer/distance allocation, and historical recalculation provenance.
+- Maintenance accrual independent of Fuel readiness.
+- Partial versus complete operating breakeven, Full-Cost breakeven, profit/loss, Driver Target and target achievement.
+- Source-read fault injection proving independent components survive unrelated failures and true dependencies fail closed.
+- Browser IndexedDB, Android Room instrumentation, backup/restore and cross-surface parity.
+
+**Acceptance:** all supported first-use and backfill cases produce deterministic equivalent browser and Android/Room results; corrections/retries preserve provenance; CI is green before merge.
+
+## Updated implementation gate
+
+The user has approved the dependency-aware architecture, calculation-only diagnostics scope, progressive first-use behaviour, and retrospective Fuel backfill requirement. This document records those decisions and the revised implementation sequence. It does not authorize application-code changes by itself. Begin implementation only after the user has reviewed and explicitly approved this revised phased plan.
