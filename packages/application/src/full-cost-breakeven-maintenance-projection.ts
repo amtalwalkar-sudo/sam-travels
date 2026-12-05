@@ -92,7 +92,6 @@ export async function applyFullCostMaintenanceProjectionV1(input: {
   }
   if (![...accruedOperationalDates].some(date => date >= input.from && date <= input.to) &&
       ![...input.distanceByDate.values()].some(distance => distance.complete && distance.businessKm > 0) &&
-      ![...input.activityByDate.values()].some(activity => activity.activeDrivingDay) &&
       !(input.distanceStatus.status === "complete" && input.distanceByDate.size > 0)) {
     const maintenanceIndex = input.completeness.findIndex(item => item.source === "maintenance-accruals");
     input.completeness[maintenanceIndex] = { source: "maintenance-accruals", status: "unavailable",
