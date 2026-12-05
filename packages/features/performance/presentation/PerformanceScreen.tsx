@@ -3,6 +3,7 @@ import type { BreakevenPeriodResultV1 } from "../../../domain/src/full-cost-brea
 import type { PerformanceCalculationResultV1, PerformanceCostKindV1 } from "../../../domain/src/performance-calculation-v1";
 import type { PerformanceScreenContextV1 } from "./performance-screen-model";
 import { PerformanceDistanceHistory } from "./PerformanceDistanceHistory";
+import { PerformanceSourceReadinessPanel } from "./PerformanceSourceReadinessPanel";
 import { aggregateCosts, CATEGORY_LABELS, INSIGHT_DEFINITIONS, money, monthlyTotals, offsetDate, operationalToday, signedMoney } from "./performance-screen-model";
 import "./performance-screen.css";
 export function PerformanceScreen({ context }: { context: PerformanceScreenContextV1 }) {
@@ -36,7 +37,6 @@ async function calculate(event?: FormEvent) {
 const categories = result ? aggregateCosts(result) : [];
 const months = result ? monthlyTotals(result) : [];
 const incomplete = result?.provenance.completeness.filter(item => item.status !== "complete") ?? [];
-const sourceReadinessRows = result ? Object.values(result.sourceReadiness) : [];
 const revenueSourceAvailable = result?.sourceReadiness.revenue.status === "available";
 const costsSourceAvailable = result ? [result.sourceReadiness.operatingCosts, result.sourceReadiness.emi, result.sourceReadiness.compliance, result.sourceReadiness.manualPreBusinessCosts].every(item => item.status === "available") : false;
 const profitAvailable = result?.period.profitReadiness.status === "available";
@@ -93,15 +93,7 @@ return <section className="performance-dashboard" aria-labelledby="performance-d
       <a className={incomplete.length > 0 ? "performance-completeness-banner review" : "performance-completeness-banner complete"} href="#performance-provenance">
         {incomplete.length > 0 ? "Provisional · " + incomplete.length + " source checks need review" : "Completeness checks passed"}
       </a></div>
-    <section className="performance-source-readiness" aria-label="Independent calculation source readiness">
-      <h3>Source results</h3>
-      <ul>{sourceReadinessRows.map(item => <li key={item.componentId}>
-        <strong>{item.componentId}</strong>
-        <span>{item.status === "available" ? money(item.value!) : item.status}</span>
-        {item.reason && <small>{item.reason}</small>}
-        {item.provenance.length > 0 && <small>Sources: {item.provenance.map(ref => ref.sourceId + " · r" + ref.revision).join(", ")}</small>}
-      </li>)}</ul>
-    </section>
+    <PerformanceSourceReadinessPanel readiness={result.sourceReadiness} />
     <section className="performance-kpi-grid" aria-label="Selected period results">
       <button type="button" className="performance-kpi performance-number-action" aria-label="Explain Period revenue" onClick={() => setSelectedInsight("period-revenue")}><small>{revenueSourceAvailable ? "Period revenue" : "Verified revenue subtotal"}</small><strong>{money(result.period.revenuePaise)}</strong><span>{revenueSourceAvailable ? "Verified fares + cancellation fees" : "Partial: revenue source unavailable"}</span></button>
       <button type="button" className="performance-kpi performance-number-action" aria-label="Explain Eligible period costs" onClick={() => setSelectedInsight("period-cost")}><small>{costsSourceAvailable ? "Eligible period costs" : "Verified cost subtotal"}</small><strong>{money(result.period.costPaise)}</strong><span>{costsSourceAvailable ? "Including recovery allocations" : "Partial: one or more cost sources unavailable"}</span></button>
