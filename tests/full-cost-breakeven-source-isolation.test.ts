@@ -73,8 +73,14 @@ describe("Full-Cost independent Fuel and Maintenance reads", () => {
           trafficChallansPaise: 0, miscellaneousPaise: 0,
           sourceIds: ["platform-fee-source"], sourceRevisions: [1],
         }],
-        listFuelPurchases: async () => [],
-        listFuelCostRateHistory: async () => [],
+        listFuelPurchases: async () => [{
+          id: "fuel-purchase-independent", revision: 1,
+          data: { kind: "fuel_purchase", vehicleId },
+        }],
+        listFuelCostRateHistory: async () => [{
+          effectiveFrom: "2026-10-31", costPaisePerKm: 30,
+          sourcePurchaseIds: ["fuel-purchase-independent"], sourceRevisions: [1],
+        }],
       } as never,
       { getReport: async () => ({ result: { sources: [] } }) } as never,
       { submittedTripFinancialRecords: async () => [] } as never,
@@ -93,6 +99,12 @@ describe("Full-Cost independent Fuel and Maintenance reads", () => {
 
     expect(result.datedCosts).toContainEqual(expect.objectContaining({
       date: operationalDate, kind: "platform-fee", amountPaise: 1_500,
+    }));
+    expect(result.dailyActivity).toContainEqual(expect.objectContaining({
+      date: operationalDate, fuelCostPaise: 3_000,
+      fuelSourceRefs: expect.arrayContaining([
+        expect.objectContaining({ sourceId: "fuel-purchase-independent", revision: 1 }),
+      ]),
     }));
     expect(result.completeness).toContainEqual(expect.objectContaining({
       source: "maintenance-accruals", status: "unavailable",
