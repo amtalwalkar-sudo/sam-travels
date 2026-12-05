@@ -103,11 +103,11 @@ export function projectFuelHistoricalDailyAllocationsV1(input: {
             Date.parse(shift.shiftStartedAt!) >= Date.parse(shift.shiftEndedAt!) ||
             Date.parse(shift.shiftStartedAt!) >= Date.parse(closing.data.occurredAt) ||
             Date.parse(shift.shiftEndedAt!) <= Date.parse(opening.data.occurredAt)) continue;
+        const row = ensure(daily.date);
         const overlapStart = Math.max(shift.startOdometerKm!, opening.data.odometerKm);
         const overlapEnd = Math.min(shift.endOdometerKm!, closing.data.odometerKm);
         const overlapKm = Math.max(0, overlapEnd - overlapStart);
         if (overlapKm === 0) continue;
-        const row = ensure(daily.date);
         row.businessKm = safeAdd(row.businessKm, overlapKm);
         row.coveredKm = safeAdd(row.coveredKm, overlapKm);
         row.fuelCostPaise = safeAdd(row.fuelCostPaise,
