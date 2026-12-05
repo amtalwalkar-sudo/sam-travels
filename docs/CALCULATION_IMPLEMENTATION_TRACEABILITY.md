@@ -252,3 +252,21 @@ The approved phase plan at `docs/CALCULATION_INPUT_DEPENDENCY_INVESTIGATION.md` 
 - Phase 2 remains OPEN until PR #116's full acceptance is complete: correction/reversal and retry coverage, rendered Full-Cost/Performance historical values and withheld states, explicit browser–Room parity, explicit encrypted backup/restore recomputation from restored Fuel + Work facts, updated acceptance evidence, and green exact-head CI.
 - Phase 3 must not begin before those gates are closed. Physical phone testing remains deferred to the final stage and is not represented as completed by CI.
 - Earlier entries in this ledger that label PR #116 as Phase 3 or declare overall Phase 2 closed are superseded by this correction.
+
+## Phase 2 — Fuel historical maturation closeout update — 2026-12-06
+
+This section supersedes the older ledger headings above that label PR #116 as Phase 3. The authoritative phase plan includes historical Fuel rate maturation in Phase 2. Phase 2 is **still open** pending the latest shared-fixture Android Room parity CI.
+
+| Requirement | Implementation / evidence | Automated verification | Status |
+|---|---|---|---|
+| Historical daily Fuel allocation from completed full-to-full intervals and exact confirmed Work odometer overlap | `packages/application/src/full-cost-breakeven-fuel-historical-allocation.ts` integrated through Full-Cost Fuel projection | `tests/full-cost-breakeven-fuel-historical-allocation.test.ts` | Passed run #47576446433 on exact head `6b68596e8ce20277833f2ea8d5979283f97fb73a` |
+| Multiple intervals, purchase correction/reversal, odometer regression, Work-distance correction and deterministic retry | Same derived projection; no second persisted authority | Historical allocation regression suite | Passed run #475764 |
+| Fuel-only failure isolation from Maintenance | Fuel projection readiness is scoped to Fuel; Maintenance accrual remains independent | `tests/full-cost-breakeven-fuel-service-integration.test.ts` and source-isolation suite | Passed run #475764 |
+| Rendered historical amount, withheld state and component-specific provenance | `PerformanceFullCostReadinessPanel` consumes Full-Cost component results and distinct Fuel/Work refs | `tests/full-cost-breakeven-readiness-panel.test.tsx` | Passed run #475764 |
+| Encrypted browser backup/restore recomputes historical allocation from restored Fuel + Work source facts | Browser snapshot export/encrypt/decrypt/restore then re-runs the historical projection | `tests/business-expenses-backup.test.ts` | Passed run #475764 |
+| Browser–Android/Room parity over identical canonical Fuel + Work facts | Shared fixture `android/app/src/androidTest/assets/fuel-historical-projection-v1.json`; TypeScript projection test and Android Room round-trip/backup-restore test consume it | `tests/full-cost-breakeven-fuel-room-parity.test.ts`; `FuelHistoricalRoomParityTest.kt` | Added at `30168c6`; exact-head CI pending |
+| Physical device operation | Deferred until final stage by explicit project decision | Manual phone test | Deferred; not a CI gate |
+
+**Exact-head CI evidence:** run #47576446433 passed all six required jobs on `6b68596e8ce20277833f2ea8d5979283f97fb73a`: web, architecture, Android, production geocoder verification, cross-platform encrypted backup/restore, and integrated regression. This does not yet cover the newly added shared-fixture Room parity test at `30168c6`.
+
+**Phase boundary:** PR #116 remains the Phase 2 Fuel-maturation/backfill slice, not Phase 3. Keep Phase 3 paused until the shared fixture's browser and Android tests pass on the same exact head, all six required CI jobs are green on that head, and the acceptance matrix is updated with that evidence. PR #116 remains draft and unmerged.
