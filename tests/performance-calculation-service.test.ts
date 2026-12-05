@@ -90,7 +90,6 @@ describe("PerformanceCalculationServiceV1", () => {
     });
     const result = await new PerformanceCalculationServiceV1(readModels)
       .calculate("2026-03-16", "2026-03-16");
-
     expect(result.daily[0].costs.compliance).toBe(500);
     expect(result.provenance.completeness).toContainEqual(expect.objectContaining({
       source: "emi", status: "unavailable",
@@ -120,7 +119,6 @@ describe("PerformanceCalculationServiceV1", () => {
         sourceRefs: [{ sourceId: "compliance-current", revision: 1 }] },
     ]);
     const result = await new PerformanceCalculationServiceV1(readModels).calculate("2026-03-15", "2026-04-14");
-
     // The owning Business Start Date allocation service has already created
     // the 18-month daily rows. Performance must consume those rows verbatim;
     // its own recovery schedule is reserved for manual Admin entries only.
@@ -129,7 +127,6 @@ describe("PerformanceCalculationServiceV1", () => {
     expect(new Set(result.recovery.daily.map(row => row.origin))).toEqual(new Set(["manual"]));
     expect(result.recovery.daily.some(row => row.sourceId === "emi-before-start" ||
       row.sourceId === "compliance-before-start")).toBe(false);
-
     expect(result.daily.find(row => row.date === "2026-03-15")?.costs.emi).toBe(100);
     expect(result.daily.find(row => row.date === "2026-03-15")?.costs.compliance).toBe(200);
     expect(result.daily.find(row => row.date === "2026-03-16")?.costs.emi).toBe(2_100);
@@ -141,7 +138,6 @@ describe("PerformanceCalculationServiceV1", () => {
       sourceId: "emi-before-start", revision: 2, scheduleVersion: 3,
     }));
   });
-
   it("rejects EMI or Compliance totals supplied through the manual recovery port", async () => {
     const readModels = sources();
     readModels.manualPreBusinessCosts.listEntries = vi.fn(async () => [
@@ -151,7 +147,6 @@ describe("PerformanceCalculationServiceV1", () => {
     await expect(new PerformanceCalculationServiceV1(readModels).calculate("2026-03-16", "2026-03-16"))
       .rejects.toThrow("performance_manual_pre_business_recovery_source_kind_invalid");
   });
-
   it("rejects cross-category source leakage instead of silently double counting", async () => {
     const readModels = sources();
     vi.mocked(readModels.operatingCosts.listDailyCosts).mockResolvedValue([
@@ -163,7 +158,6 @@ describe("PerformanceCalculationServiceV1", () => {
     await expect(new PerformanceCalculationServiceV1(readModels).calculate("2026-03-16", "2026-03-16"))
       .rejects.toThrow("performance_emi_read_model_kind_invalid");
   });
-
   it("prepares and releases a shared source snapshot once for the full calculation", async () => {
     const base = sources();
     const snapshotIdentity = "business-settings:3:2026-03-15";
@@ -188,7 +182,6 @@ describe("PerformanceCalculationServiceV1", () => {
     expect(fixed.prepareSnapshot).toHaveBeenCalledWith("2026-03-15", "2026-03-16");
     expect(fixed.releaseSnapshot).toHaveBeenCalledTimes(1);
   });
-
   it("rejects one source appearing at two revisions inside a single calculation", async () => {
     const readModels = sources();
     vi.mocked(readModels.operatingCosts.listDailyCosts).mockResolvedValue([
@@ -202,7 +195,6 @@ describe("PerformanceCalculationServiceV1", () => {
     await expect(new PerformanceCalculationServiceV1(readModels).calculate("2026-03-16", "2026-03-16"))
       .rejects.toThrow("performance_source_revision_conflict");
   });
-
   it("rejects fixed-cost and operating projections captured from different business-settings revisions", async () => {
     const base = sources();
     const readModels: PerformanceCalculationReadModelsV1 = {
@@ -220,7 +212,6 @@ describe("PerformanceCalculationServiceV1", () => {
     await expect(new PerformanceCalculationServiceV1(readModels).calculate("2026-03-16", "2026-03-16"))
       .rejects.toThrow("performance_source_snapshot_revision_mismatch");
   });
-
   it("rejects a source snapshot identity that changes while the calculation is reading", async () => {
     const base = sources();
     let identityRead = 0;
@@ -234,12 +225,10 @@ describe("PerformanceCalculationServiceV1", () => {
         getSourceSnapshotIdentity,
       },
     };
-
     await expect(new PerformanceCalculationServiceV1(readModels).calculate("2026-03-16", "2026-03-16"))
       .rejects.toThrow("performance_source_snapshot_changed_during_calculation");
     expect(getSourceSnapshotIdentity).toHaveBeenCalledTimes(2);
   });
-
   it("rejects cross-source reads when the shared record repository changes mid-calculation", async () => {
     const repository = new MemoryRepository();
     const original: RecordEnvelope<{ value: string }> = {
@@ -269,7 +258,6 @@ describe("PerformanceCalculationServiceV1", () => {
       .calculate("2026-03-16", "2026-03-16"))
       .rejects.toThrow("performance_global_source_snapshot_changed_during_calculation");
   });
-
   it("ignores restore checkpoint and journal churn but still fences business-record revisions", async () => {
     const repository = new MemoryRepository();
     const timestamp = "2026-03-16T00:00:00.000Z";
@@ -287,16 +275,13 @@ describe("PerformanceCalculationServiceV1", () => {
     });
     const boundary = new PerformanceCalculationSnapshotBoundaryV1(repository);
     const before = await boundary.capture();
-
     await repository.put(internal("__sam_travels_recovery_checkpoint__:restore-1", 2));
     await repository.put(internal("__sam_travels_recovery_journal__:restore-1", 2));
     await repository.put(internal("timeline-enrichment:fuel:feature:business-expenses:fuel:source-1", 2));
     const afterNonFinancialEnrichment = await boundary.capture();
     expect(afterNonFinancialEnrichment.identity).toBe(before.identity);
-
     const afterRecoveryMetadata = await boundary.capture();
     expect(afterRecoveryMetadata.identity).toBe(before.identity);
-
     const businessRecord = await repository.get<{ status: string }>("feature:business-expenses:fuel:source-1");
     expect(businessRecord).toBeDefined();
     await repository.put({
@@ -306,7 +291,6 @@ describe("PerformanceCalculationServiceV1", () => {
     const afterBusinessWrite = await boundary.capture();
     expect(afterBusinessWrite.identity).not.toBe(before.identity);
   });
-
   it("reconciles a corrected trip revenue revision on the next calculation snapshot", async () => {
     let record: RecordEnvelope<CompletedTripFinancialObligation> = {
       id: "work:trip-financial-obligation:corrected-trip", schemaVersion: 1,
@@ -345,7 +329,6 @@ describe("PerformanceCalculationServiceV1", () => {
       sourceId: record.id, revision: 2,
     });
   });
-
   it("recovers one idempotently persisted Admin entry through the exact 18-month anniversary", async () => {
     const repository = new MemoryRepository();
     const admin = new PerformanceAdminSettingsServiceV1(repository);
@@ -358,7 +341,6 @@ describe("PerformanceCalculationServiceV1", () => {
     ]);
     expect(created.id).toBe(retried.id);
     expect(await admin.listEntries()).toHaveLength(1);
-
     const base = sources();
     const readModels: PerformanceCalculationReadModelsV1 = {
       ...base,
@@ -379,7 +361,6 @@ describe("PerformanceCalculationServiceV1", () => {
     expect(result.daily[0].costs["pre-business-manual-recovery"]).toBe(0);
     expect(result.lifetime.costPaise).toBe(18_000);
   });
-
   it("binds Driver Target to the revisioned Admin settings snapshot", async () => {
     const repository = new MemoryRepository();
     const admin = new PerformanceAdminSettingsServiceV1(repository);
@@ -393,7 +374,6 @@ describe("PerformanceCalculationServiceV1", () => {
     expect(result.provenance.sourceSnapshotId)
       .toContain("performance-driver-target:feature:performance:settings@1");
   });
-
   it("keeps the monthly target configuration read-only and unprorated for date filters", async () => {
     const readModels = sources();
     const result = await new PerformanceCalculationServiceV1(readModels).calculate("2026-03-16", "2026-03-16");

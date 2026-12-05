@@ -12,3 +12,24 @@ export function performanceProfitReadinessV1(
     ? { componentId, status: unavailableStatus, reason, provenance, period }
     : { componentId, status: "available", value, provenance, period });
 }
+
+export function performanceProfitReadinessSetV1(input: {
+  completeness: readonly Readonly<{ source: string; status: string; detail?: string }>[];
+  sourceRefs: readonly Readonly<{ sourceId: string; revision: number }>[];
+  periodFrom: string; periodTo: string; periodProfitPaise: number; lifetimeProfitPaise: number;
+  periodTargetPaise: number; lifetimeTargetPaise: number;
+}) {
+  const unavailable = input.completeness.filter(item => item.status !== "complete");
+  const reason = unavailable.length
+    ? "Actual profit is withheld because required source data is incomplete: " +
+      unavailable.map(item => item.source + (item.detail ? " (" + item.detail + ")" : "")).join("; ")
+    : undefined;
+  const provenance = Object.freeze(input.sourceRefs.map(ref => Object.freeze({ sourceId: ref.sourceId, revision: ref.revision })));
+  const period = Object.freeze({ from: input.periodFrom, to: input.periodTo });
+  return Object.freeze({
+    periodProfitReadiness: performanceProfitReadinessV1("period-profit-loss", input.periodProfitPaise, reason, provenance, period),
+    lifetimeProfitReadiness: performanceProfitReadinessV1("lifetime-profit-loss", input.lifetimeProfitPaise, reason, provenance, period),
+    targetAchievementReadiness: performanceProfitReadinessV1("period-driver-target-achievement", input.periodProfitPaise - input.periodTargetPaise, reason, provenance, period),
+    lifetimeTargetAchievementReadiness: performanceProfitReadinessV1("lifetime-driver-target-achievement", input.lifetimeProfitPaise - input.lifetimeTargetPaise, reason, provenance, period),
+  });
+}

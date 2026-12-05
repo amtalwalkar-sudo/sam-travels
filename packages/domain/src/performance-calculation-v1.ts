@@ -1,5 +1,5 @@
 import type { CalculationComponentResultV1 } from "./calculation-readiness-v1";
-import { performanceProfitReadinessV1 } from "./performance-calculation-readiness";
+import { performanceProfitReadinessV1, performanceProfitReadinessSetV1 } from "./performance-calculation-readiness";
 import {
   buildPerformancePassbookV1,
   proratedDriverTargetForRangeV1,
@@ -117,7 +117,6 @@ export type PerformanceCalculationResultV1 = Readonly<{
     sourceSnapshotId?: string;
   }>;
 }>;
-
 const DAY_MS = 86_400_000;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const COST_KINDS: readonly PerformanceCostKindV1[] = Object.freeze([
@@ -125,7 +124,6 @@ const COST_KINDS: readonly PerformanceCostKindV1[] = Object.freeze([
   "traffic-challan", "toll-parking", "miscellaneous",
   "pre-business-manual-recovery",
 ]);
-
 function assertDate(value: string): number {
   if (!DATE.test(value)) throw new Error("performance_date_invalid");
   const time = Date.parse(value + "T00:00:00.000Z");
@@ -159,7 +157,6 @@ function validateRefs(refs: readonly PerformanceSourceRefV1[]): void {
     throw new Error("performance_source_provenance_invalid");
   }
 }
-
 /** Recovers the aggregate eligible pre-business pool in 18 monthly instalments with source-level provenance. */
 export function allocatePreBusinessRecoveryV1(
   businessStartDate: string,
@@ -197,7 +194,6 @@ export function allocatePreBusinessRecoveryV1(
   }
   const daily: { date: string; amountPaise: number; sourceId: string; revision: number; origin: "manual" | "emi" | "compliance"; note: string; scheduleVersion?: number; sourceRefs?: readonly PerformanceSourceRefV1[] }[] = [];
   if (totalPaise === 0) return Object.freeze({ from: businessStartDate, toExclusive, totalPaise, daily: Object.freeze(daily) });
-
   // Cumulative source apportionment preserves provenance while each monthly pool instalment reconciles exactly.
   const monthlyBase = Math.floor(totalPaise / PRE_BUSINESS_RECOVERY_MONTHS_V1), monthlyRemainder = totalPaise % PRE_BUSINESS_RECOVERY_MONTHS_V1;
   const monthTotal = (monthIndex: number): number => monthlyBase + (monthIndex < monthlyRemainder ? 1 : 0);
@@ -245,7 +241,6 @@ export function allocatePreBusinessRecoveryV1(
     daily: Object.freeze(daily.map(row => Object.freeze(row))),
   });
 }
-
 export function calculatePerformanceV1(input: PerformanceCalculationInputV1): PerformanceCalculationResultV1 {
   const businessStartDay = assertDate(input.businessStartDate);
   const periodFromDay = assertDate(input.periodFrom);
@@ -253,9 +248,7 @@ export function calculatePerformanceV1(input: PerformanceCalculationInputV1): Pe
   if (periodToDay < periodFromDay) throw new Error("performance_period_invalid");
   if (periodToDay < businessStartDay) throw new Error("performance_period_before_business_start");
   safeAmount(input.monthlyDriverTargetPaise, "performance_monthly_target_invalid");
-
   const recovery = allocatePreBusinessRecoveryV1(input.businessStartDate, input.preBusinessRecovery);
-
   const revenueByDate = new Map<string, number>();
   const refs: PerformanceSourceRefV1[] = [];
   const passbookSourceRefsByDate = new Map<string, PerformancePassbookSourceRefV1[]>();
@@ -281,7 +274,6 @@ export function calculatePerformanceV1(input: PerformanceCalculationInputV1): Pe
     refs.push(...row.sourceRefs);
     addPassbookSourceRefs(row.date, row.sourceRefs);
   }
-
   const costsByDate = new Map<string, Record<PerformanceCostKindV1, number>>();
   for (const row of input.costs) {
     const day = assertDate(row.date);
@@ -312,7 +304,6 @@ export function calculatePerformanceV1(input: PerformanceCalculationInputV1): Pe
       ...(source.scheduleVersion !== undefined ? { scheduleVersion: source.scheduleVersion } : {}) });
     refs.push(...(source.sourceRefs ?? []));
   }
-
   const lifetimeTo = input.periodTo;
   const lifetimeDays = assertDate(lifetimeTo) - businessStartDay + 1;
   if (lifetimeDays > 36600) throw new Error("performance_period_too_large");
@@ -356,7 +347,6 @@ export function calculatePerformanceV1(input: PerformanceCalculationInputV1): Pe
       }));
     }
   }
-
   const elapsedCalendarMonths = (() => {
     const [sy, sm] = input.businessStartDate.split("-").map(Number);
     const [ey, em] = input.periodTo.split("-").map(Number);
@@ -372,20 +362,12 @@ export function calculatePerformanceV1(input: PerformanceCalculationInputV1): Pe
   );
   safeAmount(lifetimeTargetPaise, "performance_target_overflow");
   safeAmount(periodTargetPaise, "performance_target_overflow");
-
   const lifetimeProfitPaise = lifetimeRevenuePaise - lifetimeCostPaise;
   const periodProfitPaise = periodRevenuePaise - periodCostPaise;
-  const unavailableInputs = completeness.filter(item => item.status !== "complete");
-  const profitReason = unavailableInputs.length
-    ? "Actual profit is withheld because required source data is incomplete: " +
-      unavailableInputs.map(item => item.source + (item.detail ? " (" + item.detail + ")" : "")).join("; ")
-    : undefined;
-  const readinessPeriod = Object.freeze({ from: input.periodFrom, to: input.periodTo });
-  const periodProfitReadiness = performanceProfitReadinessV1("period-profit-loss", periodProfitPaise, profitReason, componentProvenance, readinessPeriod);
-  const lifetimeProfitReadiness = performanceProfitReadinessV1("lifetime-profit-loss", lifetimeProfitPaise, profitReason, componentProvenance, readinessPeriod);
-  const targetAchievementReadiness = performanceProfitReadinessV1("period-driver-target-achievement", periodProfitPaise - periodTargetPaise, profitReason, componentProvenance, readinessPeriod);
-  const lifetimeTargetAchievementReadiness = performanceProfitReadinessV1("lifetime-driver-target-achievement", lifetimeProfitPaise - lifetimeTargetPaise, profitReason, componentProvenance, readinessPeriod);
-
+  const readiness = performanceProfitReadinessSetV1({
+    completeness, sourceRefs: refs, periodFrom: input.periodFrom, periodTo: input.periodTo,
+    periodProfitPaise, lifetimeProfitPaise, periodTargetPaise, lifetimeTargetPaise,
+  });
   return Object.freeze({
     calculationId: PERFORMANCE_CALCULATION_ID_V1,
     calculationVersion: PERFORMANCE_CALCULATION_VERSION_V1,
@@ -396,15 +378,15 @@ export function calculatePerformanceV1(input: PerformanceCalculationInputV1): Pe
     period: Object.freeze({
       revenuePaise: periodRevenuePaise, costPaise: periodCostPaise,
       profitPaise: periodProfitPaise,
-      profitReadiness: periodProfitReadiness,
-      targetAchievementReadiness,
+      profitReadiness: readiness.periodProfitReadiness,
+      targetAchievementReadiness: readiness.targetAchievementReadiness,
       monthlyDriverTargetPaise: input.monthlyDriverTargetPaise,
       targetPaise: periodTargetPaise,
     }),
     lifetime: Object.freeze({
       revenuePaise: lifetimeRevenuePaise, costPaise: lifetimeCostPaise,
-      profitPaise: lifetimeProfitPaise, profitReadiness: lifetimeProfitReadiness,
-      targetAchievementReadiness: lifetimeTargetAchievementReadiness,
+      profitPaise: lifetimeProfitPaise, profitReadiness: readiness.lifetimeProfitReadiness,
+      targetAchievementReadiness: readiness.lifetimeTargetAchievementReadiness,
       targetPaise: lifetimeTargetPaise,
       targetPositionPaise: lifetimeProfitPaise - lifetimeTargetPaise,
       elapsedCalendarMonths,
