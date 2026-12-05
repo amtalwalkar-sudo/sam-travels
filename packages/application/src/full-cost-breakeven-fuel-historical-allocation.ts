@@ -1,4 +1,4 @@
-import type { FuelIntervalV1, FuelPurchaseV1 } from "../../features/business-expenses/calculations";
+import type { FuelIntervalV1, FuelPurchaseV1 } from "../../features/business-expenses";
 
 export type FuelHistoricalShiftSegmentV1 = Readonly<{
   shiftId: string;
