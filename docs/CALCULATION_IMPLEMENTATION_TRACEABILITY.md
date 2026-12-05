@@ -205,3 +205,17 @@ Fuel historical maturation and automatic backfill remain explicitly deferred. If
 - Extended `scripts/performance-screen-browser-acceptance.mjs` to inspect all seven cost-component rows and reject numeric values for any unavailable/incomplete component.
 - Exact-head CI, including typecheck/build, architecture limits, unit tests and rendered browser acceptance, is pending. This slice is not complete until CI is green and any failures are corrected.
 - Fuel historical backfill and physical phone testing remain deferred; PR #115 remains draft and unmerged.
+
+
+## Full-Cost component source isolation — implementation complete, exact-head CI pending
+
+- FullCostBreakevenService now settles independent business-expense, trip-financial, Work-record, Fuel purchase/rate, and allocation reads separately. Maintenance, correction-reference, and historical trip-backfill reads also retain component-specific failures.
+- EMI and Compliance now use their independent getEmiReport() and getComplianceReport() paths. A failed EMI read withholds EMI only; a failed Compliance read withholds Compliance only. Both reports must agree on Business Start Date, settings source identity, and settings revision. If neither report is available, or the identities disagree, the shared allocation prerequisite fails closed.
+- Business-expense correction-reference failures are scoped to platform fees, paid traffic challans, or miscellaneous expenses. Fuel correction failures remain scoped to Fuel. A failed expense-entry/daily-output read withholds all dated expense categories because both are required to build that projection.
+- Confirmed Work distance is a shared prerequisite for Fuel and Maintenance. Fuel readiness does not depend on Maintenance accrual readiness, and Maintenance readiness does not depend on Fuel rate readiness. Active-working-day classification is separately gated by trip-financial reads.
+- A Work record read failure after a coherent snapshot has been captured withholds confirmed distance, Fuel and Maintenance while preserving independently verified dated expenses and fixed allocations. Failure to capture or verify the shared repository snapshot, vehicle identity, operating configuration, or Business Start Date allocation remains fail-closed.
+- Maintenance reconciliation was extracted to packages/application/src/full-cost-breakeven-maintenance-projection.ts; fixed allocation reads and component readiness mapping are isolated in packages/application/src/full-cost-breakeven-allocation-read.ts and packages/application/src/full-cost-breakeven-source-completeness.ts to preserve architecture size limits.
+- Service regressions in tests/full-cost-breakeven-source-failures.test.ts cover expense, trip, Work, shared prerequisite, independent EMI/Compliance, and per-category correction-reference failures. tests/full-cost-breakeven-readiness-panel.test.tsx verifies rendered failure reasons, withheld numeric amounts, and surviving independent values.
+- scripts/performance-screen-browser-acceptance.mjs checks all seven cost-component rows and rejects numeric amounts for unavailable/incomplete components.
+- The latest source head passed web regression/build/rendered PWA and architecture gates. Android and dependent backup/restore gates were still running at the time of this documentation update; exact-head CI must be rerun after this documentation commit.
+- Fuel historical backfill and physical phone testing remain deferred. PR #115 remains draft and unmerged.
