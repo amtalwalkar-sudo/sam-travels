@@ -45,7 +45,13 @@ export class FullCostBreakevenService {
   }
   async getSourceProjection(from: string, to: string): Promise<FullCostBreakevenSourceProjectionV1> {
     // Fence direct Full-Cost reads against mixed-revision projections.
-    const repositorySnapshotBefore = await this.snapshotBoundary?.capture();
+    let repositorySnapshotBefore: Awaited<ReturnType<AuthoritativeRecordSnapshotBoundaryV1["capture"]>> | undefined;
+    try {
+      repositorySnapshotBefore = await this.snapshotBoundary?.capture();
+    } catch (error) {
+      throw new Error("full_cost_repository_snapshot_unavailable: " +
+        (error instanceof Error ? error.message : String(error)));
+    }
     const operating = await this.operatingConfiguration?.getForReadOnly().catch(error => {
       if (error instanceof Error && error.message === "work_driver_not_selected") return undefined;
       throw error;
