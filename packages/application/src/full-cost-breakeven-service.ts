@@ -166,7 +166,8 @@ export class FullCostBreakevenService {
         correctionRefsBySourceId, completeness,
       });
       if (maintenanceRead.status === "rejected") {
-        completeness[3] = {
+        const maintenanceIndex = completeness.findIndex(item => item.source === "maintenance-accruals");
+        completeness[maintenanceIndex] = {
           source: "maintenance-accruals", status: "unavailable",
           detail: "Maintenance source read failed: " +
             (maintenanceRead.reason instanceof Error ? maintenanceRead.reason.message : String(maintenanceRead.reason)),
@@ -235,7 +236,8 @@ export class FullCostBreakevenService {
         ![...distanceByDate.values()].some(distance => distance.complete && distance.businessKm > 0) &&
         ![...activityByDate.values()].some(activity => activity.activeDrivingDay) &&
         !(distanceStatus.status === "complete" && distanceByDate.size > 0)) {
-      completeness[3] = { source: "maintenance-accruals", status: "unavailable",
+      const maintenanceIndex = completeness.findIndex(item => item.source === "maintenance-accruals");
+      completeness[maintenanceIndex] = { source: "maintenance-accruals", status: "unavailable",
         detail: "No committed daily business-kilometre maintenance accruals exist and there is no complete Work distance evidence for the selected period." };
     }
     const dailyActivity: FullCostBreakevenSourceActivityV1[] = [...activityByDate].map(([date, value]) => ({
