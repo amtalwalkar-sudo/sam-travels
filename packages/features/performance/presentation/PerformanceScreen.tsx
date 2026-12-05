@@ -152,7 +152,7 @@ onClick={event => { event.preventDefault(); void calculate(); }}>
 <td><button type="button" className="performance-table-number" onClick={() => setSelectedInsight("monthly-target")}>{row.target === undefined ? "Unavailable" : money(row.target)}</button></td>
 <td><button type="button" className={"performance-table-number " + (targetAchievementAvailable && row.targetPosition !== undefined ? (row.targetPosition >= 0 ? "positive" : "negative") : "")} onClick={() => setSelectedInsight("monthly-target-position")}>{targetAchievementAvailable && row.targetPosition !== undefined ? signedMoney(row.targetPosition) : "Unavailable"}</button></td></tr>)}</tbody>
 </table></div>}
-{activeView === "passbook" && !lifetimeTargetAchievementAvailable && <p className="performance-readiness-notice" role="status">Driver Passbook achievement is unavailable because required revenue or cost sources are incomplete. Verified source amounts remain available above.</p>}
+{activeView === "passbook" && !lifetimeTargetAchievementAvailable && <p className="performance-readiness-notice" role="status">Driver Passbook achievement is unavailable because Full-Cost components or active-working-day evidence are incomplete. Verified source amounts remain available above.</p>}
 {activeView === "passbook" && lifetimeTargetAchievementAvailable && <div className="performance-recovery">
 <div className="performance-recovery-summary">
 <span>Expected cumulative surplus <strong>{money(result.passbook.expectedCumulativeTargetPaise)}</strong></span>
