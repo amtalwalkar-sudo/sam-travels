@@ -1,5 +1,4 @@
 import { buildFullCostSharedPrerequisitesV1 } from "./full-cost-breakeven-prerequisites";
-
 /**
  * Full-cost breakeven calculation v1.
  *
@@ -8,11 +7,9 @@ import { buildFullCostSharedPrerequisitesV1 } from "./full-cost-breakeven-prereq
  */
 export const FULL_COST_BREAKEVEN_ID = "performance.full-cost-breakeven.v1" as const;
 export const FULL_COST_BREAKEVEN_VERSION = 1 as const;
-
 export type BreakevenCostKindV1 =
   | "fuel" | "maintenance" | "platform-fee" | "traffic-challan"
   | "miscellaneous" | "compliance" | "emi";
-
 export type BreakevenDailyCostV1 = Readonly<{
   date: string;
   amountPaise: number;
@@ -22,7 +19,6 @@ export type BreakevenDailyCostV1 = Readonly<{
   scheduleVersion?: number;
   sourceRefs?: readonly Readonly<{ sourceId: string; revision: number }>[];
 }>;
-
 export type BreakevenDailyActivityV1 = Readonly<{
   date: string;
   businessKm: number;
@@ -36,13 +32,11 @@ export type BreakevenDailyActivityV1 = Readonly<{
   distanceSourceId: string;
   distanceSourceRevision: number;
 }>;
-
 export type BreakevenCompletenessV1 = Readonly<{
   source: string;
   status: "complete" | "incomplete" | "unavailable" | "review-required";
   detail?: string;
 }>;
-
 export type BreakevenInputV1 = Readonly<{
   from: string;
   to: string;
@@ -53,7 +47,6 @@ export type BreakevenInputV1 = Readonly<{
   businessStartDateSourceRef?: Readonly<{ sourceId: string; revision: number }>;
   vehicleIdentity?: Readonly<{ vehicleId: string; vehicleRevision: number }>;
 }>;
-
 export type BreakevenDailyResultV1 = Readonly<{
   date: string;
   totalCostPaise: number;
@@ -62,7 +55,6 @@ export type BreakevenDailyResultV1 = Readonly<{
   activeDrivingDay: boolean;
   complete: boolean;
 }>;
-
 export type BreakevenDistanceBucketV1 = Readonly<{
   period: string;
   from: string;
@@ -72,7 +64,6 @@ export type BreakevenDistanceBucketV1 = Readonly<{
   averageBusinessKmPerActiveDrivingDay: number | null;
   complete: boolean;
 }>;
-
 export type BreakevenDistanceSummaryV1 = Readonly<{
   totalBusinessKm: number;
   activeDrivingDayCount: number;
@@ -88,7 +79,6 @@ export type BreakevenDistanceSummaryV1 = Readonly<{
   weekly: readonly BreakevenDistanceBucketV1[];
   monthly: readonly BreakevenDistanceBucketV1[];
 }>;
-
 export type BreakevenPeriodResultV1 = Readonly<{
   /** Independent verified component outcomes; withheld components never carry a numeric value. */
   componentResults: Readonly<Record<"fuel" | "maintenance" | "platform-fees" | "paid-challans" | "miscellaneous-expenses" | "compliance" | "emi" | "confirmed-business-distance" | "active-driving-days", import("./calculation-readiness-v1").CalculationComponentResultV1<number>>>;
@@ -117,7 +107,6 @@ export type BreakevenPeriodResultV1 = Readonly<{
     completeness: readonly BreakevenCompletenessV1[];
   }>;
 }>;
-
 const DAY_MS = 86_400_000;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const KINDS: readonly BreakevenCostKindV1[] = Object.freeze([
@@ -157,7 +146,6 @@ function ratioCost(km: number, ratio?: Readonly<{ numerator: string; denominator
   if (result > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("breakeven_amount_overflow");
   return Number(result);
 }
-
 /** Calculates a date-inclusive period; all summaries are sums of canonical daily rows. */
 export function calculateFullCostBreakevenV1(input: BreakevenInputV1): BreakevenPeriodResultV1 {
   const periodDays = days(input.from, input.to);
