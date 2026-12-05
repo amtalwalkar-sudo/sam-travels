@@ -21,14 +21,9 @@ import {
   type BreakevenCompletenessV1,
   type BreakevenPeriodResultV1,
 } from "../../domain/src/full-cost-breakeven";
-/**
- * Read-only adapter over owning application services. Annual-first fixed-cost
- * allocation remains owned by BusinessStartDateCostAllocationService; every
- * requested view is a projection of its canonical daily allocation rows.
- */
+/** Read-only projection over owning services; canonical daily allocations remain owned by the allocation service. */
 export class FullCostBreakevenService {
   private readonly snapshotBoundary?: AuthoritativeRecordSnapshotBoundaryV1;
-
   constructor(
     private readonly vehicles: Pick<VehicleService, "list">,
     private readonly maintenance: Pick<MaintenanceService, "listVehicleRecords">,
@@ -46,11 +41,8 @@ export class FullCostBreakevenService {
       ? new AuthoritativeRecordSnapshotBoundaryV1(recordRepository)
       : undefined;
   }
-
   async getSourceProjection(from: string, to: string): Promise<FullCostBreakevenSourceProjectionV1> {
-    // Full-Cost Breakeven is also queried directly by its own screen, outside
-    // Performance orchestration. Fence its complete source read independently
-    // so a concurrent correction cannot publish a mixed-revision projection.
+    // Fence direct Full-Cost reads against mixed-revision projections.
     const repositorySnapshotBefore = await this.snapshotBoundary?.capture();
     const operating = await this.operatingConfiguration?.getForReadOnly().catch(error => {
       if (error instanceof Error && error.message === "work_driver_not_selected") return undefined;
@@ -59,7 +51,6 @@ export class FullCostBreakevenService {
     const operatingVehicle = operating
       ? { schemaVersion: 1 as const, vehicleId: operating.vehicleId, vehicleRevision: operating.vehicleRevision }
       : await this.operatingConfiguration?.getVehicleForReadOnly();
-
     const [vehicles, expenses, dailyExpenseOutputs, allocationReport, tripFinancialRecords, authoritativeRecords, fuelReads] = await Promise.all([
       this.vehicles.list(), this.expenses.listExpenseEntries(), this.expenses.listDailyExpenseOutputs(),
       this.allocation.getReport(), this.tripFinancials.submittedTripFinancialRecords(),
@@ -69,9 +60,7 @@ export class FullCostBreakevenService {
         this.expenses.listFuelCostRateHistory(),
       ]),
     ]);
-    // Fuel evidence is an independent component. A failed purchase/rate read
-    // must not prevent Maintenance accruals or unrelated dated costs from
-    // being projected from their own authoritative sources.
+    // Fuel failures must not prevent independent Maintenance and dated-cost projections.
     const fuelPurchases = fuelReads[0].status === "fulfilled" ? fuelReads[0].value : [];
     const fuelRates = fuelReads[1].status === "fulfilled" ? fuelReads[1].value : [];
     const fuelReadFailure = fuelReads.find(read => read.status === "rejected");
@@ -169,7 +158,6 @@ export class FullCostBreakevenService {
           }
         });
       }
-
       for (const accrual of records.accruals) {
         const date = accrual.data.operationalDate;
         if (date < from || date > to) continue;
@@ -221,21 +209,18 @@ export class FullCostBreakevenService {
         activityByDate.set(date, bucket);
       }
     }
-
     for (const [date, distance] of distanceByDate) {
       if (distance.complete && distance.businessKm > 0 && !accruedOperationalDates.has(date)) {
         completeness.push({ source: "maintenance-accruals", status: "incomplete",
           detail: "Confirmed business distance on " + date + " has no matching immutable Maintenance accrual." });
       }
     }
-
     if (![...accruedOperationalDates].some(date => date >= from && date <= to) &&
         ![...distanceByDate.values()].some(distance => distance.complete && distance.businessKm > 0) &&
         ![...activityByDate.values()].some(activity => activity.activeDrivingDay)) {
       completeness[3] = { source: "maintenance-accruals", status: "unavailable",
         detail: "No committed daily business-kilometre maintenance accruals exist in the selected period." };
     }
-
     const dailyActivity: FullCostBreakevenSourceActivityV1[] = [...activityByDate].map(([date, value]) => ({
       date, businessKm: value.businessKm, activeDrivingDay: value.activeDrivingDay,
       fuelCostPaise: value.fuelCostPaise, maintenanceCostPaise: value.maintenanceCostPaise,
@@ -245,7 +230,6 @@ export class FullCostBreakevenService {
       fuelSourceRefs: value.fuelRefs,
       maintenanceSourceRefs: value.maintenanceRefs,
     }));
-
     const datedCosts: BreakevenDailyCostV1[] = [];
     const expenseById = new Map(expenses.map(record => [record.id, record]));
     const tripFinancialById = new Map(tripFinancialRecords.map(record => [record.id, record]));
@@ -350,7 +334,6 @@ export class FullCostBreakevenService {
         });
       }
     }
-
     for (const record of tripFinancialRecords) {
       if (record.data.kind !== "completed_ride_financials") continue;
       const context = record.data.tripContext;
@@ -371,11 +354,9 @@ export class FullCostBreakevenService {
         ],
       });
     }
-
     datedCosts.push(...projectHistoricalTripBackfillCostsV1(
       projectedHistoricalBackfills, vehicleId, from, to,
     ));
-
     for (const source of allocationReport.result.sources) {
       if (source.disposition === "overlap_review_required" &&
           (source.eligibleFrom === undefined || source.eligibleFrom <= to) &&
@@ -392,14 +373,11 @@ export class FullCostBreakevenService {
         });
       }
     }
-
     if (operating) await this.operatingConfiguration?.assertCurrentForReadOnly?.(operating);
     else if (operatingVehicle) await this.operatingConfiguration?.assertVehicleCurrentForReadOnly?.(operatingVehicle);
-
     await this.snapshotBoundary?.assertUnchanged(
       repositorySnapshotBefore, "full_cost_breakeven_source_snapshot_changed_during_calculation",
     );
-
     return Object.freeze({
       businessStartDate: allocationReport.businessStartDate,
       businessSettingsRevision: allocationReport.businessSettingsRevision,
@@ -408,7 +386,6 @@ export class FullCostBreakevenService {
       completeness: Object.freeze(completeness),
     });
   }
-
   async calculate(from: string, to: string): Promise<BreakevenPeriodResultV1> {
     const projection = await this.getSourceProjection(from, to);
     return calculateFullCostBreakevenV1({
