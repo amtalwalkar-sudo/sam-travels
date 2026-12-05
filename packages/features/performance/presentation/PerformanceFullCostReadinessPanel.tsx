@@ -42,7 +42,7 @@ export function PerformanceFullCostReadinessPanel({ result }: { result: Breakeve
       return <li key={key}>
         <strong>{label}</strong><span>{displayValue}</span>
         {prerequisite.reason && <small>{prerequisite.reason}</small>}
-        {prerequisite.provenance.length > 0 && <small>Sources: {prerequisite.provenance.map(ref =>
+        {prerequisite.provenance.length > 0 && <small>Sources: {uniqueProvenance(prerequisite.provenance).map(ref =>
           ref.sourceId + " · r" + ref.revision).join(", ")}</small>}
       </li>;
     })}</ul>
@@ -56,7 +56,7 @@ export function PerformanceFullCostReadinessPanel({ result }: { result: Breakeve
           : key === "active-driving-days" ? component.value!.toLocaleString("en-IN") + " days"
           : money(component.value!)) : component.status}</span>
         {component.reason && <small>{component.reason}</small>}
-        {component.provenance.length > 0 && <small>Sources: {component.provenance.map(ref =>
+        {component.provenance.length > 0 && <small>Sources: {uniqueProvenance(component.provenance).map(ref =>
           ref.sourceId + " · r" + ref.revision).join(", ")}</small>}
       </li>;
     })}</ul>
