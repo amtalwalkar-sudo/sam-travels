@@ -267,7 +267,8 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
                 })()
             """.trimIndent())
             val calculated = waitFor(webView, 90) {
-                it.getString("lifetime").contains("Lifetime eligible costs") ||
+                (it.getString("lifetime").contains("Lifetime eligible costs") ||
+                    it.getString("lifetime").contains("Verified lifetime cost subtotal")) ||
                     it.getString("error").isNotBlank()
             }
             assertTrue("Actual Android Performance calculation failed: ${calculated.optString("error")}",
