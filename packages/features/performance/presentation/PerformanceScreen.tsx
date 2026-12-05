@@ -39,6 +39,8 @@ export function PerformanceScreen({ context }: { context: PerformanceScreenConte
   const categories = result ? aggregateCosts(result) : [];
   const months = result ? monthlyTotals(result) : [];
   const incomplete = result?.provenance.completeness.filter(item => item.status !== "complete") ?? [];
+  const profitAvailable = result?.period.profitReadiness.status === "available";
+  const lifetimeProfitAvailable = result?.lifetime.profitReadiness.status === "available";
   const distanceSummary = distanceProjection?.distanceSummary;
   const businessKm = distanceSummary?.totalBusinessKm ??
     distanceProjection?.daily.reduce((sum, row) => sum + row.businessKm, 0) ?? 0;
@@ -46,7 +48,7 @@ export function PerformanceScreen({ context }: { context: PerformanceScreenConte
   const fuelCostPerBusinessKmPaise = businessKm > 0 ? fuelCostPaise / businessKm : undefined;
   const currentOperationalDate = operationalToday();
   const isMonthToDateSelected = !!result && from === currentOperationalDate.slice(0, 7) + "-01" && to === currentOperationalDate;
-  const monthToDateAchievementPercent = isMonthToDateSelected && result.period.targetPaise > 0
+  const monthToDateAchievementPercent = isMonthToDateSelected && profitAvailable && result.period.targetPaise > 0
     ? Math.round(result.period.profitPaise / result.period.targetPaise * 100)
     : undefined;
   const insight = INSIGHT_DEFINITIONS[selectedInsight] ?? {
@@ -96,9 +98,9 @@ export function PerformanceScreen({ context }: { context: PerformanceScreenConte
       <section className="performance-kpi-grid" aria-label="Selected period results">
         <button type="button" className="performance-kpi performance-number-action" aria-label="Explain Period revenue" onClick={() => setSelectedInsight("period-revenue")}><small>Period revenue</small><strong>{money(result.period.revenuePaise)}</strong><span>Verified fares + cancellation fees</span></button>
         <button type="button" className="performance-kpi performance-number-action" aria-label="Explain Eligible period costs" onClick={() => setSelectedInsight("period-cost")}><small>Eligible period costs</small><strong>{money(result.period.costPaise)}</strong><span>Including recovery allocations</span></button>
-        <button type="button" className="performance-kpi performance-number-action" aria-label="Explain Period net position" onClick={() => setSelectedInsight("period-net")}><small>Period net position</small><strong className={result.period.profitPaise >= 0 ? "positive" : "negative"}>{signedMoney(result.period.profitPaise)}</strong><span>Revenue minus eligible costs</span></button>
+        <button type="button" className="performance-kpi performance-number-action" aria-label="Explain Period net position" onClick={() => setSelectedInsight("period-net")}><small>Period net position</small><strong className={result.period.profitPaise >= 0 ? "positive" : "negative"}>{profitAvailable ? signedMoney(result.period.profitReadiness.value) : "Unavailable"}</strong><span>{profitAvailable ? "Revenue minus eligible costs" : "Withheld because required source data is incomplete"}</span></button>
         <button type="button" className="performance-kpi performance-number-action" aria-label="Explain selected-period Driver Target" onClick={() => setSelectedInsight("monthly-target")}><small>Target for selected period</small><strong>{money(result.period.targetPaise)}</strong><span>Configured monthly surplus target, prorated by calendar days</span>
-          {isMonthToDateSelected ? <span>Month-to-date net: {signedMoney(result.period.profitPaise)}{monthToDateAchievementPercent === undefined ? "" : " · " + monthToDateAchievementPercent + "% of target"}</span>
+          {isMonthToDateSelected ? <span>Month-to-date net: {profitAvailable ? signedMoney(result.period.profitReadiness.value) : "Unavailable"}{monthToDateAchievementPercent === undefined ? "" : " · " + monthToDateAchievementPercent + "% of target"}</span>
             : <span>Select This month to view month-to-date achievement.</span>}</button>
         <button type="button" className="performance-kpi performance-number-action" aria-label="Explain Business distance" onClick={() => setSelectedInsight("business-distance")}><small>Business distance</small><strong>{businessKm.toLocaleString("en-IN", { maximumFractionDigits: 1 })} km</strong><span>Confirmed allocated business kilometres</span></button>
         <button type="button" className="performance-kpi performance-number-action" aria-label="Explain Fuel cost per business km" onClick={() => setSelectedInsight("fuel-per-km")}><small>Fuel cost per business km</small><strong>{fuelCostPerBusinessKmPaise === undefined ? "—" : money(fuelCostPerBusinessKmPaise)}</strong><span>{businessKm > 0 ? "Selected-period fuel cost ÷ confirmed business km" : "Unavailable without confirmed distance"}</span></button>
@@ -110,11 +112,11 @@ export function PerformanceScreen({ context }: { context: PerformanceScreenConte
       <div className="performance-story-title"><small>THE BUSINESS STORY</small><h3>Am I ahead of breakeven?</h3></div>
       <section className="performance-lifetime" aria-labelledby="performance-lifetime-title">
         <header><div><small>FROM BUSINESS START DATE THROUGH PERIOD END</small><h3 id="performance-lifetime-title">Lifetime breakeven & target position</h3></div>
-          <button type="button" className={result.lifetime.targetPositionPaise >= 0 ? "performance-position performance-number-action positive" : "performance-position performance-number-action negative"} aria-label="Explain Lifetime target position" onClick={() => setSelectedInsight("lifetime-target-position")}>{signedMoney(result.lifetime.targetPositionPaise)}</button></header>
+          <button type="button" className={result.lifetime.targetPositionPaise >= 0 ? "performance-position performance-number-action positive" : "performance-position performance-number-action negative"} aria-label="Explain Lifetime target position" onClick={() => setSelectedInsight("lifetime-target-position")}>{lifetimeProfitAvailable ? signedMoney(result.lifetime.targetAchievementReadiness.value) : "Unavailable"}</button></header>
         <div className="performance-lifetime-grid">
           <button type="button" onClick={() => setSelectedInsight("lifetime-revenue")}><small>Lifetime revenue</small><strong>{money(result.lifetime.revenuePaise)}</strong></button>
           <button type="button" onClick={() => setSelectedInsight("lifetime-cost")}><small>Lifetime eligible costs</small><strong>{money(result.lifetime.costPaise)}</strong></button>
-          <button type="button" onClick={() => setSelectedInsight("lifetime-net")}><small>Lifetime net</small><strong className={result.lifetime.profitPaise >= 0 ? "positive" : "negative"}>{signedMoney(result.lifetime.profitPaise)}</strong></button>
+          <button type="button" onClick={() => setSelectedInsight("lifetime-net")}><small>Lifetime net</small><strong className={result.lifetime.profitPaise >= 0 ? "positive" : "negative"}>{lifetimeProfitAvailable ? signedMoney(result.lifetime.profitReadiness.value) : "Unavailable"}</strong></button>
           <button type="button" onClick={() => setSelectedInsight("lifetime-target")}><small>Accumulated target</small><strong>{money(result.lifetime.targetPaise)}</strong></button>
           <button type="button" onClick={() => setSelectedInsight("target-month-count")}><small>Target months counted</small><strong>{result.lifetime.elapsedCalendarMonths}</strong></button>
         </div>
@@ -138,7 +140,7 @@ export function PerformanceScreen({ context }: { context: PerformanceScreenConte
           <tbody>{result.daily.slice().reverse().map(row => <tr key={row.date}>
             <td>{row.date}</td><td><button type="button" className="performance-table-number" onClick={() => setSelectedInsight("daily-revenue")}>{money(row.grossRevenuePaise)}</button></td>
             <td><button type="button" className="performance-table-number" onClick={() => setSelectedInsight("daily-cost")}>{money(row.totalCostPaise)}</button></td>
-            <td><button type="button" className={"performance-table-number " + (row.profitPaise >= 0 ? "positive" : "negative")} onClick={() => setSelectedInsight("daily-net")}>{signedMoney(row.profitPaise)}</button></td>
+            <td><button type="button" className={"performance-table-number " + (row.profitPaise >= 0 ? "positive" : "negative")} onClick={() => setSelectedInsight("daily-net")}>{row.profitReadiness.status === "available" ? signedMoney(row.profitReadiness.value) : "Unavailable"}</button></td>
             <td><button type="button" className={"performance-table-number " + (row.complete ? "positive" : "negative")} onClick={() => setSelectedInsight("daily-completeness")}><span className={row.complete ? "performance-status complete" : "performance-status review"}>{row.complete ? "Complete" : "Review"}</span></button></td>
           </tr>)}</tbody>
         </table></div>}
@@ -149,11 +151,12 @@ export function PerformanceScreen({ context }: { context: PerformanceScreenConte
           <tbody>{months.map(row => <tr key={row.month}><td><button type="button" className="performance-table-number" onClick={() => setSelectedInsight("monthly-net")}>{row.month}</button></td>
             <td><button type="button" className="performance-table-number" onClick={() => setSelectedInsight("monthly-revenue")}>{money(row.revenue)}</button></td>
             <td><button type="button" className="performance-table-number" onClick={() => setSelectedInsight("monthly-cost")}>{money(row.cost)}</button></td>
-            <td><button type="button" className={"performance-table-number " + (row.profit >= 0 ? "positive" : "negative")} onClick={() => setSelectedInsight("monthly-net")}>{signedMoney(row.profit)}</button></td>
+            <td><button type="button" className={"performance-table-number " + (row.profit >= 0 ? "positive" : "negative")} onClick={() => setSelectedInsight("monthly-net")}>{profitAvailable ? signedMoney(row.profit) : "Unavailable"}</button></td>
             <td><button type="button" className="performance-table-number" onClick={() => setSelectedInsight("monthly-target")}>{money(row.target)}</button></td>
-            <td><button type="button" className={"performance-table-number " + (row.targetPosition >= 0 ? "positive" : "negative")} onClick={() => setSelectedInsight("monthly-target-position")}>{signedMoney(row.targetPosition)}</button></td></tr>)}</tbody>
+            <td><button type="button" className={"performance-table-number " + (row.targetPosition >= 0 ? "positive" : "negative")} onClick={() => setSelectedInsight("monthly-target-position")}>{profitAvailable ? signedMoney(row.targetPosition) : "Unavailable"}</button></td></tr>)}</tbody>
         </table></div>}
-        {activeView === "passbook" && <div className="performance-recovery">
+        {activeView === "passbook" && !lifetimeProfitAvailable && <p className="performance-loading" role="status">Driver Passbook achievement is unavailable because required revenue or cost sources are incomplete. Verified source amounts remain available above.</p>}
+        {activeView === "passbook" && lifetimeProfitAvailable && <div className="performance-recovery">
           <div className="performance-recovery-summary">
             <span>Expected cumulative surplus <strong>{money(result.passbook.expectedCumulativeTargetPaise)}</strong></span>
             <span>Actual cumulative surplus <strong>{money(result.passbook.actualEligibleSurplusPaise)}</strong></span>
