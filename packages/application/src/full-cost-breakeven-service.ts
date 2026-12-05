@@ -93,10 +93,12 @@ export class FullCostBreakevenService {
       ? readFailure(authoritativeRecordsRead.reason) : undefined;
     // Each fuel source retains its own failure reason while fuel remains isolated from other components.
     const fuelPurchases = fuelPurchasesRead.status === "fulfilled" ? fuelPurchasesRead.value : [];
-    const fuelRates = fuelRatesRead.status === "fulfilled" ? fuelRatesRead.value : [];\n    const fuelIntervals = fuelIntervalsRead.status === "fulfilled" ? fuelIntervalsRead.value : [];
+    const fuelRates = fuelRatesRead.status === "fulfilled" ? fuelRatesRead.value : [];
+    const fuelIntervals = fuelIntervalsRead.status === "fulfilled" ? fuelIntervalsRead.value : [];
     const fuelReadFailures = [
       ...(fuelPurchasesRead.status === "rejected" ? [{ source: "Fuel purchase", reason: fuelPurchasesRead.reason }] : []),
-      ...(fuelRatesRead.status === "rejected" ? [{ source: "Fuel rate-history", reason: fuelRatesRead.reason }] : []),\n      ...(fuelIntervalsRead.status === "rejected" ? [{ source: "Fuel interval", reason: fuelIntervalsRead.reason }] : []),
+      ...(fuelRatesRead.status === "rejected" ? [{ source: "Fuel rate-history", reason: fuelRatesRead.reason }] : []),
+      ...(fuelIntervalsRead.status === "rejected" ? [{ source: "Fuel interval", reason: fuelIntervalsRead.reason }] : []),
     ];
     let projectedHistoricalBackfills: Awaited<ReturnType<typeof listProjectedHistoricalTripBackfillsV1>> = [];
     let historicalBackfillReadFailure: string | undefined;
