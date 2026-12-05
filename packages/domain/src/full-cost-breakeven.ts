@@ -306,8 +306,11 @@ export function calculateFullCostBreakevenV1(input: BreakevenInputV1): Breakeven
     { id: "emi", costKind: "emi", completenessSource: "finance-and-compliance-allocation" },
   ] as const;
   const componentResults = Object.fromEntries(componentDefinitions.map(definition => {
-    const sourceState = input.completeness.find(item => item.source === definition.completenessSource);
-    const ready = sourceState?.status === undefined || sourceState.status === "complete";
+    const aliases = definition.completenessSource === "fuel-rate-history" ? ["fuel"] :
+      definition.completenessSource === "finance-and-compliance-allocation" ? ["finance"] : [];
+    const sourceState = input.completeness.find(item => item.source === definition.completenessSource) ??
+      input.completeness.find(item => aliases.includes(item.source));
+    const ready = sourceState?.status === "complete";
     const provenance = definition.costKind === "fuel" || definition.costKind === "maintenance"
       ? input.dailyActivity.flatMap(activity => activity.sourceRefs ?? [
           { sourceId: activity.distanceSourceId, revision: activity.distanceSourceRevision },
@@ -330,17 +333,17 @@ export function calculateFullCostBreakevenV1(input: BreakevenInputV1): Breakeven
     })];
     return [definition.id, Object.freeze({
       ...base,
-      status: sourceState?.status === "unavailable" ? "unavailable" as const : "incomplete" as const,
-      reason: sourceState?.detail?.trim() || "The source could not establish a complete value for this period.",
+      status: !sourceState || sourceState.status === "unavailable" ? "unavailable" as const : "incomplete" as const,
+      reason: sourceState?.detail?.trim() || "No successful source-read readiness evidence exists for this component and period.",
     })];
   })) as BreakevenPeriodResultV1["componentResults"];
   const distanceState = input.completeness.find(item => item.source === "active-driving-day-distance");
   const distanceProvenance = sourceRevisions.filter(ref => ref.sourceId.includes("daily-business-km") || ref.sourceId.includes("distance"));
-  const distanceResult = distanceState?.status === "unavailable" || distanceState?.status === "incomplete" || distanceState?.status === "review-required"
+  const distanceResult = !distanceState || distanceState.status === "unavailable" || distanceState.status === "incomplete" || distanceState.status === "review-required"
     ? Object.freeze({
-        componentId: "confirmed-business-distance", status: distanceState.status === "unavailable" ? "unavailable" as const : "incomplete" as const,
+        componentId: "confirmed-business-distance", status: !distanceState || distanceState.status === "unavailable" ? "unavailable" as const : "incomplete" as const,
         period: { from: input.from, to: input.to }, provenance: distanceProvenance,
-        reason: distanceState.detail?.trim() || "Confirmed business distance is not complete for this period.",
+        reason: distanceState?.detail?.trim() || "No successful confirmed-distance source read exists for this period.",
       })
     : Object.freeze({
         componentId: "confirmed-business-distance", status: "available" as const,
