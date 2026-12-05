@@ -188,6 +188,14 @@ try {
   try {
     await page.getByText("Lifetime breakeven & target position", { exact: true }).waitFor({ timeout: 30000 });
     await assertVisibleControlsAccessible(page, "Calculated Performance dashboard");
+  const sourceReadiness = page.locator(".performance-source-readiness");
+  await sourceReadiness.getByRole("heading", { name: "Source results", exact: true }).waitFor();
+  if (await sourceReadiness.locator("li").count() !== 7) {
+    throw new Error("performance_source_readiness_components_not_rendered");
+  }
+  if (!(await sourceReadiness.innerText()).includes("Sources:")) {
+    throw new Error("performance_source_readiness_provenance_not_rendered");
+  }
   } catch (error) {
     console.log("Performance dashboard present:", (await page.locator(".performance-dashboard").count()) === 1);
     console.log("Performance input count:", await period.locator("input").count());
