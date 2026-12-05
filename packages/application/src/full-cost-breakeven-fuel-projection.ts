@@ -81,4 +81,12 @@ export function applyFullCostFuelProjectionV1(input: {
       }
     });
   }
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    const fuelIndex = input.completeness.findIndex(item => item.source === "fuel-rate-history");
+    const failure: BreakevenCompletenessV1 = { source: "fuel-rate-history", status: "incomplete",
+      detail: "Fuel historical projection failed and was withheld: " + detail };
+    if (fuelIndex >= 0) input.completeness[fuelIndex] = failure;
+    else input.completeness.push(failure);
+  }
 }
