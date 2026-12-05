@@ -41,6 +41,8 @@ export function PerformanceScreen({ context }: { context: PerformanceScreenConte
   const incomplete = result?.provenance.completeness.filter(item => item.status !== "complete") ?? [];
   const profitAvailable = result?.period.profitReadiness.status === "available";
   const lifetimeProfitAvailable = result?.lifetime.profitReadiness.status === "available";
+  const targetAchievementAvailable = result?.period.targetAchievementReadiness.status === "available";
+  const lifetimeTargetAchievementAvailable = result?.lifetime.targetAchievementReadiness.status === "available";
   const distanceSummary = distanceProjection?.distanceSummary;
   const businessKm = distanceSummary?.totalBusinessKm ??
     distanceProjection?.daily.reduce((sum, row) => sum + row.businessKm, 0) ?? 0;
@@ -48,7 +50,7 @@ export function PerformanceScreen({ context }: { context: PerformanceScreenConte
   const fuelCostPerBusinessKmPaise = businessKm > 0 ? fuelCostPaise / businessKm : undefined;
   const currentOperationalDate = operationalToday();
   const isMonthToDateSelected = !!result && from === currentOperationalDate.slice(0, 7) + "-01" && to === currentOperationalDate;
-  const monthToDateAchievementPercent = isMonthToDateSelected && profitAvailable && result.period.targetPaise > 0
+  const monthToDateAchievementPercent = isMonthToDateSelected && profitAvailable && targetAchievementAvailable && result.period.targetPaise > 0
     ? Math.round(result.period.profitReadiness.value! / result.period.targetPaise * 100)
     : undefined;
   const insight = INSIGHT_DEFINITIONS[selectedInsight] ?? {
@@ -112,7 +114,7 @@ export function PerformanceScreen({ context }: { context: PerformanceScreenConte
       <div className="performance-story-title"><small>THE BUSINESS STORY</small><h3>Am I ahead of breakeven?</h3></div>
       <section className="performance-lifetime" aria-labelledby="performance-lifetime-title">
         <header><div><small>FROM BUSINESS START DATE THROUGH PERIOD END</small><h3 id="performance-lifetime-title">Lifetime breakeven & target position</h3></div>
-          <button type="button" className={"performance-position performance-number-action " + (lifetimeProfitAvailable ? (result.lifetime.targetAchievementReadiness.value! >= 0 ? "positive" : "negative") : "")} aria-label="Explain Lifetime target position" onClick={() => setSelectedInsight("lifetime-target-position")}>{lifetimeProfitAvailable ? signedMoney(result.lifetime.targetAchievementReadiness.value!) : "Unavailable"}</button></header>
+          <button type="button" className={"performance-position performance-number-action " + (lifetimeProfitAvailable ? (result.lifetime.targetAchievementReadiness.value! >= 0 ? "positive" : "negative") : "")} aria-label="Explain Lifetime target position" onClick={() => setSelectedInsight("lifetime-target-position")}>{lifetimeTargetAchievementAvailable ? signedMoney(result.lifetime.targetAchievementReadiness.value!) : "Unavailable"}</button></header>
         <div className="performance-lifetime-grid">
           <button type="button" onClick={() => setSelectedInsight("lifetime-revenue")}><small>Lifetime revenue</small><strong>{money(result.lifetime.revenuePaise)}</strong></button>
           <button type="button" onClick={() => setSelectedInsight("lifetime-cost")}><small>Lifetime eligible costs</small><strong>{money(result.lifetime.costPaise)}</strong></button>
@@ -155,8 +157,8 @@ export function PerformanceScreen({ context }: { context: PerformanceScreenConte
             <td><button type="button" className="performance-table-number" onClick={() => setSelectedInsight("monthly-target")}>{money(row.target)}</button></td>
             <td><button type="button" className={"performance-table-number " + (profitAvailable ? (row.targetPosition >= 0 ? "positive" : "negative") : "")} onClick={() => setSelectedInsight("monthly-target-position")}>{profitAvailable ? signedMoney(row.targetPosition) : "Unavailable"}</button></td></tr>)}</tbody>
         </table></div>}
-        {activeView === "passbook" && !lifetimeProfitAvailable && <p className="performance-loading" role="status">Driver Passbook achievement is unavailable because required revenue or cost sources are incomplete. Verified source amounts remain available above.</p>}
-        {activeView === "passbook" && lifetimeProfitAvailable && <div className="performance-recovery">
+        {activeView === "passbook" && !lifetimeTargetAchievementAvailable && <p className="performance-loading" role="status">Driver Passbook achievement is unavailable because required revenue or cost sources are incomplete. Verified source amounts remain available above.</p>}
+        {activeView === "passbook" && lifetimeTargetAchievementAvailable && <div className="performance-recovery">
           <div className="performance-recovery-summary">
             <span>Expected cumulative surplus <strong>{money(result.passbook.expectedCumulativeTargetPaise)}</strong></span>
             <span>Actual cumulative surplus <strong>{money(result.passbook.actualEligibleSurplusPaise)}</strong></span>

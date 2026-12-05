@@ -29,7 +29,9 @@ export function performanceProfitReadinessSetV1(input: {
   return Object.freeze({
     periodProfitReadiness: performanceProfitReadinessV1("period-profit-loss", input.periodProfitPaise, reason, provenance, period),
     lifetimeProfitReadiness: performanceProfitReadinessV1("lifetime-profit-loss", input.lifetimeProfitPaise, reason, provenance, period),
-    targetAchievementReadiness: performanceProfitReadinessV1("period-driver-target-achievement", input.periodProfitPaise - input.periodTargetPaise, reason, provenance, period),
-    lifetimeTargetAchievementReadiness: performanceProfitReadinessV1("lifetime-driver-target-achievement", input.lifetimeProfitPaise - input.lifetimeTargetPaise, reason, provenance, period),
+    targetAchievementReadiness: performanceProfitReadinessV1("period-driver-target-achievement", 0,
+      "Driver Target achievement is withheld until confirmed breakeven and active-working-day dependencies are integrated.", provenance, period),
+    lifetimeTargetAchievementReadiness: performanceProfitReadinessV1("lifetime-driver-target-achievement", 0,
+      "Lifetime Driver Target achievement is withheld until lifetime breakeven and active-working-day dependencies are integrated.", provenance, period),
   });
 }
