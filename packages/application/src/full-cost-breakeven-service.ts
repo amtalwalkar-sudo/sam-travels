@@ -63,14 +63,14 @@ export class FullCostBreakevenService {
       : await this.operatingConfiguration?.getVehicleForReadOnly();
     const [vehiclesRead, expensesRead, dailyExpensesRead, allocationRead, tripFinancialsRead, authoritativeRecordsRead, fuelPurchasesRead, fuelRatesRead] =
       await Promise.allSettled([
-        this.vehicles.list(),
-        this.expenses.listExpenseEntries(),
-        this.expenses.listDailyExpenseOutputs(),
-        this.allocation.getReport(),
-        this.tripFinancials.submittedTripFinancialRecords(),
-        this.recordRepository ? this.recordRepository.list<unknown>() : Promise.resolve(undefined),
-        this.expenses.listFuelPurchases(),
-        this.expenses.listFuelCostRateHistory(),
+        Promise.resolve().then(() => this.vehicles.list()),
+        Promise.resolve().then(() => this.expenses.listExpenseEntries()),
+        Promise.resolve().then(() => this.expenses.listDailyExpenseOutputs()),
+        Promise.resolve().then(() => this.allocation.getReport()),
+        Promise.resolve().then(() => this.tripFinancials.submittedTripFinancialRecords()),
+        Promise.resolve().then(() => this.recordRepository ? this.recordRepository.list<unknown>() : undefined),
+        Promise.resolve().then(() => this.expenses.listFuelPurchases()),
+        Promise.resolve().then(() => this.expenses.listFuelCostRateHistory()),
       ] as const);
     const readFailure = (reason: unknown) => reason instanceof Error ? reason.message : String(reason);
     // Vehicle identity and the fixed-cost allocation snapshot are shared prerequisites;
