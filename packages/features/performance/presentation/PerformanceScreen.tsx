@@ -148,7 +148,7 @@ return <section className="performance-dashboard" aria-labelledby="performance-d
           <td><button type="button" className="performance-table-number" onClick={() => setSelectedInsight("monthly-target")}>{money(row.target)}</button></td>
           <td><button type="button" className={"performance-table-number " + (targetAchievementAvailable ? (row.targetPosition >= 0 ? "positive" : "negative") : "")} onClick={() => setSelectedInsight("monthly-target-position")}>{targetAchievementAvailable ? signedMoney(row.targetPosition) : "Unavailable"}</button></td></tr>)}</tbody>
       </table></div>}
-      {activeView === "passbook" && !lifetimeTargetAchievementAvailable && <p className="performance-loading" role="status">Driver Passbook achievement is unavailable because required revenue or cost sources are incomplete. Verified source amounts remain available above.</p>}
+      {activeView === "passbook" && !lifetimeTargetAchievementAvailable && <p className="performance-readiness-notice" role="status">Driver Passbook achievement is unavailable because required revenue or cost sources are incomplete. Verified source amounts remain available above.</p>}
       {activeView === "passbook" && lifetimeTargetAchievementAvailable && <div className="performance-recovery">
         <div className="performance-recovery-summary">
           <span>Expected cumulative surplus <strong>{money(result.passbook.expectedCumulativeTargetPaise)}</strong></span>
