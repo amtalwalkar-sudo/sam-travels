@@ -188,7 +188,7 @@ try {
   try {
     await page.getByText("Lifetime breakeven & target position", { exact: true }).waitFor({ timeout: 30000 });
     await assertVisibleControlsAccessible(page, "Calculated Performance dashboard");
-  const sourceReadiness = page.locator(".performance-source-readiness");
+  const sourceReadiness = page.locator('[aria-label="Independent calculation source readiness"]');
   await sourceReadiness.getByRole("heading", { name: "Source results", exact: true }).waitFor();
   if (await sourceReadiness.locator("li").count() !== 9) {
     throw new Error("performance_source_readiness_components_not_rendered");
