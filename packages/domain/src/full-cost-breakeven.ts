@@ -304,8 +304,7 @@ export function calculateFullCostBreakevenV1(input: BreakevenInputV1): Breakeven
   ] as const;
   const componentResults = Object.fromEntries(componentDefinitions.map(definition => {
     const aliases = definition.completenessSources.flatMap(source =>
-      source === "fuel-rate-history" ? ["fuel"] :
-      source === "emi-allocation" || source === "compliance-allocation"
+      source === "fuel-rate-history" ? ["fuel"] : source === "emi-allocation" || source === "compliance-allocation"
         ? ["finance-and-compliance-allocation", "finance"] : []);
     const sourceStates = [
       ...definition.completenessSources.map(source =>
