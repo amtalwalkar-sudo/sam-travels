@@ -44,7 +44,16 @@ export class FullCostBreakevenService {
   }
   async getSourceProjection(from: string, to: string): Promise<FullCostBreakevenSourceProjectionV1> {
     // Fence direct Full-Cost reads against mixed-revision projections.
-    const repositorySnapshotBefore = await this.snapshotBoundary?.capture();
+    let repositorySnapshotBefore: Awaited<ReturnType<AuthoritativeRecordSnapshotBoundaryV1["capture"]>> | undefined;
+    let snapshotCaptureFailure: string | undefined;
+    try {
+      repositorySnapshotBefore = await this.snapshotBoundary?.capture();
+    } catch (error) {
+      // The fence and the Work record read share one repository dependency. If
+      // its initial snapshot cannot be captured, retain other costs but withhold
+      // Work-derived distance instead of aborting independent components.
+      snapshotCaptureFailure = error instanceof Error ? error.message : String(error);
+    }
     const operating = await this.operatingConfiguration?.getForReadOnly().catch(error => {
       if (error instanceof Error && error.message === "work_driver_not_selected") return undefined;
       throw error;
@@ -73,13 +82,14 @@ export class FullCostBreakevenService {
     const expenses = expensesRead.status === "fulfilled" ? expensesRead.value : [];
     const dailyExpenseOutputs = dailyExpensesRead.status === "fulfilled" ? dailyExpensesRead.value : [];
     const tripFinancialRecords = tripFinancialsRead.status === "fulfilled" ? tripFinancialsRead.value : [];
-    const authoritativeRecords = authoritativeRecordsRead.status === "fulfilled" ? authoritativeRecordsRead.value : undefined;
+    const authoritativeRecords = !snapshotCaptureFailure && authoritativeRecordsRead.status === "fulfilled"
+      ? authoritativeRecordsRead.value : undefined;
     const expenseReadFailure = expensesRead.status === "rejected" || dailyExpensesRead.status === "rejected"
       ? [expensesRead, dailyExpensesRead].filter(read => read.status === "rejected").map(read => readFailure(read.reason)).join("; ")
       : undefined;
     const tripReadFailure = tripFinancialsRead.status === "rejected" ? readFailure(tripFinancialsRead.reason) : undefined;
-    const authoritativeReadFailure = authoritativeRecordsRead.status === "rejected"
-      ? readFailure(authoritativeRecordsRead.reason) : undefined;
+    const authoritativeReadFailure = snapshotCaptureFailure ??
+      (authoritativeRecordsRead.status === "rejected" ? readFailure(authoritativeRecordsRead.reason) : undefined);
     // Each fuel source retains its own failure reason while fuel remains isolated from other components.
     const fuelPurchases = fuelPurchasesRead.status === "fulfilled" ? fuelPurchasesRead.value : [];
     const fuelRates = fuelRatesRead.status === "fulfilled" ? fuelRatesRead.value : [];
@@ -402,9 +412,11 @@ export class FullCostBreakevenService {
     }
     if (operating) await this.operatingConfiguration?.assertCurrentForReadOnly?.(operating);
     else if (operatingVehicle) await this.operatingConfiguration?.assertVehicleCurrentForReadOnly?.(operatingVehicle);
-    await this.snapshotBoundary?.assertUnchanged(
-      repositorySnapshotBefore, "full_cost_breakeven_source_snapshot_changed_during_calculation",
-    );
+    if (repositorySnapshotBefore !== undefined) {
+      await this.snapshotBoundary?.assertUnchanged(
+        repositorySnapshotBefore, "full_cost_breakeven_source_snapshot_changed_during_calculation",
+      );
+    }
     return Object.freeze({
       businessStartDate: allocationReport.businessStartDate,
       businessSettingsSourceId: allocationReport.businessSettingsSourceId,
