@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateFuelIntervals, type FuelPurchaseV1 } from "../packages/features/business-expenses/calculations";
+import { calculateFuelIntervals, type FuelPurchaseV1 } from "../packages/features/business-expenses";
 import { projectFuelHistoricalDailyAllocationsV1 } from "../packages/application/src/full-cost-breakeven-fuel-historical-allocation";
 
 const vehicleId = "feature:vehicle:MH01AB1234";
