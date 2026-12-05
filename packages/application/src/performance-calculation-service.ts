@@ -246,9 +246,24 @@ export class PerformanceCalculationServiceV1 {
         outcome.status === "rejected" ? (outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason)) : undefined,
         refs.map(ref => ({ sourceId: ref.sourceId, revision: ref.revision })), period,
       );
+    const operatingComponent = (id: string, kind: PerformanceOperatingCostKindV1, source: string) => {
+      const rows = operatingCosts.filter(row => row.kind === kind);
+      const refs = refsFor(rows);
+      if (operatingCostsRead.status === "rejected") return resultFor(id, operatingCostsRead, 0, refs);
+      if (completenessRead.status === "rejected") return performanceSourceResultV1(id, undefined,
+        "Source completeness could not be verified.", refs, period);
+      const issue = completenessRead.value.find(item => item.source === source && item.status !== "complete");
+      if (issue) return Object.freeze({
+        componentId: id, status: issue.status === "unavailable" ? "unavailable" as const : "incomplete" as const,
+        reason: issue.detail || "The source requires review.", provenance: refs.map(ref => ({ sourceId: ref.sourceId, revision: ref.revision })), period,
+      });
+      return resultFor(id, operatingCostsRead, rows.reduce((sum, row) => sum + row.amountPaise, 0), refs);
+    };
     const sourceReadiness = Object.freeze({
       revenue: resultFor("revenue", revenueRead, revenue.reduce((sum, row) => sum + row.grossFarePaise + row.cancellationFeePaise, 0), refsFor(revenue)),
-      operatingCosts: resultFor("operating-costs", operatingCostsRead, operatingCosts.reduce((sum, row) => sum + row.amountPaise, 0), refsFor(operatingCosts)),
+      fuel: operatingComponent("fuel", "fuel", "fuel-rate-history"),
+      maintenance: operatingComponent("maintenance", "maintenance", "maintenance-accruals"),
+      datedOperatingCosts: operatingComponent("dated-operating-costs", "platform-fee", "business-expenses"),
       emi: resultFor("emi", emiRead, emiCosts.reduce((sum, row) => sum + row.amountPaise, 0), refsFor(emiCosts)),
       compliance: resultFor("compliance", complianceRead, complianceCosts.reduce((sum, row) => sum + row.amountPaise, 0), refsFor(complianceCosts)),
       manualPreBusinessCosts: resultFor("manual-pre-business-costs", manualRecoveryRead, preBusinessRecovery.reduce((sum, row) => sum + row.amountPaise, 0), refsForRecovery),
