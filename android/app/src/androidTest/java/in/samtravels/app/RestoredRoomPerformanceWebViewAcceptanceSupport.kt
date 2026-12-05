@@ -68,7 +68,7 @@ internal open class RestoredRoomPerformanceWebViewAcceptanceSupport {
                 (() => ({
                   ready: document.readyState,
                   body: document.body?.innerText || "",
-                  performance: document.querySelector("#performance-dashboard-title")?.innerText || "",
+                  performance: document.querySelector("#performance-title")?.innerText || "",
                   lifetime: document.querySelector(".performance-lifetime-grid")?.innerText || "",
                   error: document.querySelector(".performance-error")?.innerText || ""
                 }))()
