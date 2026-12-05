@@ -42,7 +42,7 @@ This ledger is updated with each implementation phase. Statuses are independent:
 | EMI allocation does not depend on Compliance reads | `getEmiReport()` in `packages/application/src/business-start-date-cost-allocation-service.ts` | New isolation regression in `tests/business-start-date-cost-allocation-service.test.ts` | Pending; Performance UI verification follows source orchestration integration |
 | Compliance allocation does not depend on EMI/loan reads | `getComplianceReport()` in same service | New isolation regression in `tests/business-start-date-cost-allocation-service.test.ts` | Pending |
 | Performance adapter consumes independent allocation reports and preserves source revision identity | `packages/application/src/performance-fixed-cost-allocation-adapter.ts` | Updated `tests/performance-fixed-cost-allocation-adapter.test.ts` | Pending |
-| Component reports do not masquerade as complete combined allocation provenance | Component-only reads skip canonical combined provenance persistence | Covered by focused service contract review; add direct provenance assertion before Phase 2 closeout | Pending |
+| Component reports do not masquerade as complete combined allocation provenance | Component-only reads skip canonical combined provenance persistence | `tests/business-start-date-cost-allocation-service.test.ts` asserts no partial provenance write | Pending |
 | Independent Full-Cost/Performance source failure handling; Fuel interval historical backfill; Maintenance independence | Not yet implemented | Pending | Pending |
 
 ## Later phases — not yet implemented
@@ -77,4 +77,4 @@ This ledger is updated with each implementation phase. Statuses are independent:
 
 Phase 1 is closed. The final tested implementation head is `5b9bd70ccecc00770b885e77156e4f0aa578d963` (CI run #6742, all required jobs successful). The traceability rows above record implementation, automated test, and rendered-screen evidence separately. Phase 2 may now begin under the approved scope; no PR merge is authorized or performed.
 
-| 2026-12-05 | `77d77f9009fc48ae2e52fac5846c8b95641f75f4` | Phase 2 implementation: independent EMI-only/Compliance-only allocation reports, Performance adapter consumption, source-isolation regressions, and component-only provenance protection | Awaiting exact-head CI; Phase 2 remains in progress |
+| 2026-12-05 | `70c68142fef74e43ebddb40b43a249f5d617ef65` | Added direct regression proving EMI-only reports do not call Compliance reads, Compliance-only reports do not call loan reads, and component-only reports do not persist as canonical combined provenance. Performance adapter now consumes separate reports. | Awaiting exact-head CI; Phase 2 remains in progress |
