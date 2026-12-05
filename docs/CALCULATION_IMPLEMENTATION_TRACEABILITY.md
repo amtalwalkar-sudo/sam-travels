@@ -10,12 +10,12 @@ This ledger is updated with each implementation phase. Statuses are independent:
 | Requirement | Implementation | Automated test | Affected screen | Implemented | Tested | UI-verified |
 |---|---|---|---|---|---|---|
 | Shared result status vocabulary and typed component result | `packages/domain/src/calculation-readiness-v1.ts` | `tests/calculation-readiness-v1.test.ts` | No direct UI yet; consumed by later phases | Yes | Pending CI | N/A |
-| Available result may contain verified zero; withheld result cannot contain an amount and needs a reason | Same as above | Same as above | Later consumer screens | Yes | Pending CI | Pending integration |
-| Source revision provenance and reporting period validation | Same as above | Same as above | Later consumer screens | Yes | Pending CI | Pending integration |
-| Explicit calculation dependency graph | Same as above | Same as above | No direct UI; drives invalidation | Yes | Pending CI | N/A |
+| Available result may contain verified zero; withheld result cannot contain an amount and needs a reason | Same as above | Same as above | Later consumer screens | Yes | Passed CI run #6708 on `6e46b572e5aecd254a0f2d56334162362a4ddbcb` | Pending integration |
+| Source revision provenance and reporting period validation | Same as above | Same as above | Later consumer screens | Yes | Passed CI run #6708 on `6e46b572e5aecd254a0f2d56334162362a4ddbcb` | Pending integration |
+| Explicit calculation dependency graph | Same as above | Same as above | No direct UI; drives invalidation | Yes | Passed CI run #6708 on `6e46b572e5aecd254a0f2d56334162362a4ddbcb` | N/A |
 | Deterministic transitive downstream invalidation | Same as above | Same as above | Full-Cost and Performance consumers in later phases | Yes | Pending CI | Pending integration |
-| Graph reference and cycle validation | Same as above | Same as above | N/A | Yes | Pending CI | N/A |
-| Binding scope, phase, test, UI and PR guardrails | `docs/CALCULATION_IMPLEMENTATION_GUARDRAILS.md` | Review against PR acceptance | All affected existing screens | Yes | Review pending | Pending |
+| Graph reference and cycle validation | Same as above | Same as above | N/A | Yes | Passed CI run #6708 on `6e46b572e5aecd254a0f2d56334162362a4ddbcb` | N/A |
+| Binding scope, phase, test, UI and PR guardrails | `docs/CALCULATION_IMPLEMENTATION_GUARDRAILS.md` | Review against PR acceptance | All affected existing screens | Yes | Reviewed | Pending phase-specific UI verification |
 | End-to-end user-facing presentation acceptance | Contract + guardrails | Screen-specific tests to be linked in later phases | Work, Fuel entry, Challan, Maintenance history, Full-Cost, Performance, Admin diagnostics | Documented | Pending | Pending |
 
 ## Later phases — not yet implemented
@@ -33,4 +33,6 @@ This ledger is updated with each implementation phase. Statuses are independent:
 
 | Date | Commit / PR head | Evidence | Result |
 |---|---|---|---|
-| 2026-12-05 | Phase 0 initial implementation | CI run initiated for PR branch; see PR #115 | Awaiting completion; no green claim |
+| 2026-12-05 | `6e46b572e5aecd254a0f2d56334162362a4ddbcb` | CI run #6708 completed successfully: web, Android, architecture, encrypted backup/restore and integrated regression gate passed; production geocoder verification skipped | Green for this exact Phase 0 head |
+
+| 2026-12-05 | `b14a8a63f316aaa28d5af6068ec73e14f9a25c88` | Phase 1 started: Admin Challan form date relabelled to Payment date; projection comment and form-mapping assertion updated | New head requires fresh CI; rendered UI verification and cancellation/workday integration evidence remain pending |
