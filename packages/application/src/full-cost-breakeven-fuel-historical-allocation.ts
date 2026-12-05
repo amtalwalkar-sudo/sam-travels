@@ -97,7 +97,9 @@ export function projectFuelHistoricalDailyAllocationsV1(input: {
             !Number.isSafeInteger(shift.businessKm) || shift.businessKm < 0 ||
             !Number.isSafeInteger(shift.startOdometerKm) ||
             !Number.isSafeInteger(shift.endOdometerKm) ||
-            shift.endOdometerKm - shift.startOdometerKm !== shift.businessKm ||
+            shift.endOdometerKm! - shift.startOdometerKm! !== shift.businessKm ||
+            !Number.isFinite(Date.parse(shift.shiftStartedAt!)) ||
+            !Number.isFinite(Date.parse(shift.shiftEndedAt!)) ||
             Date.parse(shift.shiftStartedAt!) >= Date.parse(shift.shiftEndedAt!) ||
             Date.parse(shift.shiftStartedAt!) >= Date.parse(closing.data.occurredAt) ||
             Date.parse(shift.shiftEndedAt!) <= Date.parse(opening.data.occurredAt)) continue;
