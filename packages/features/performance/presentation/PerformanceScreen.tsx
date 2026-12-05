@@ -4,7 +4,6 @@ import type { PerformanceCalculationResultV1, PerformanceCostKindV1 } from "../.
 import type { PerformanceScreenContextV1 } from "./performance-screen-model";
 import { PerformanceDistanceHistory } from "./PerformanceDistanceHistory";
 import { PerformanceSourceReadinessPanel } from "./PerformanceSourceReadinessPanel";
-import { PerformanceFullCostReadinessPanel } from "./PerformanceFullCostReadinessPanel";
 import { aggregateCosts, CATEGORY_LABELS, INSIGHT_DEFINITIONS, money, monthlyTotals, offsetDate, operationalToday, signedMoney } from "./performance-screen-model";
 import "./performance-screen.css";
 export function PerformanceScreen({ context }: { context: PerformanceScreenContextV1 }) {
@@ -94,8 +93,7 @@ onClick={event => { event.preventDefault(); void calculate(); }}>
 <a className={incomplete.length > 0 ? "performance-completeness-banner review" : "performance-completeness-banner complete"} href="#performance-provenance">
 {incomplete.length > 0 ? "Provisional · " + incomplete.length + " source checks need review" : "Completeness checks passed"}
 </a></div>
-<PerformanceSourceReadinessPanel readiness={result.sourceReadiness} />
-{distanceProjection && <PerformanceFullCostReadinessPanel result={distanceProjection} />}
+<PerformanceSourceReadinessPanel readiness={result.sourceReadiness} fullCostResult={distanceProjection} />
 <section className="performance-kpi-grid" aria-label="Period results">
 <button type="button" className="performance-kpi performance-number-action" aria-label="Explain Period revenue" onClick={() => setSelectedInsight("period-revenue")}><small>{revenueSourceAvailable ? "Period revenue" : "Verified revenue subtotal"}</small><strong>{money(result.period.revenuePaise)}</strong><span>{revenueSourceAvailable ? "Verified fares and fees" : "Partial revenue"}</span></button>
 <button type="button" className="performance-kpi performance-number-action" aria-label="Explain Eligible period costs" onClick={() => setSelectedInsight("period-cost")}><small>{costsSourceAvailable ? "Eligible period costs" : "Verified cost subtotal"}</small><strong>{money(result.period.costPaise)}</strong><span>{costsSourceAvailable ? "Including recovery allocations" : "Partial: cost source unavailable"}</span></button>
