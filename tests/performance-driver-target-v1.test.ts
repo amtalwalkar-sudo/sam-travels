@@ -82,6 +82,8 @@ describe("Full-Cost Driver Target integration", () => {
     expect(integrated.period.targetAchievementReadiness.value)
       .toBe(result.period.revenuePaise - breakeven.totalCostPaise - result.period.targetPaise!);
     expect(integrated.lifetime.targetAchievementReadiness.status).toBe("available");
+    expect(integrated.period.activeDrivingDayReadiness?.status).toBe("available");
+    expect(integrated.period.activeDrivingDayCount).toBe(1);
     expect(integrated.passbook.actualEligibleSurplusPaise).toBe(9_500);
   });
 
@@ -115,6 +117,8 @@ describe("Full-Cost Driver Target integration", () => {
     expect(integrated.period.targetAchievementReadiness.status).toBe("available");
     expect(integrated.period.targetPaise).toBe(result.period.targetPaise);
     expect(noActiveDays.activeDrivingDayCount).toBe(0);
+    expect(integrated.period.activeDrivingDayReadiness?.status).toBe("available");
+    expect(integrated.period.activeDrivingDayCount).toBe(0);
   });
 
   it("withholds target achievement when active-working-day evidence is missing", () => {
