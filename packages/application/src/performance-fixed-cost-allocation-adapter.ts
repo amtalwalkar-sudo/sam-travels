@@ -78,9 +78,6 @@ implements PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceC
         compliance.value.businessSettingsRevision !== emi.value.businessSettingsRevision) {
       throw new Error("performance_allocation_snapshot_business_start_date_mismatch");
     }
-    if (compliance.status === "rejected" && emi.status === "rejected") {
-      throw new Error("performance_allocation_sources_unavailable");
-    }
   }
 
   releaseSnapshot(): void {
@@ -88,13 +85,11 @@ implements PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceC
     this.emiSnapshot = undefined;
   }
 
-  async getSnapshotIdentity(): Promise<string> {
+  async getSnapshotIdentity(): Promise<string | undefined> {
     const [compliance, emi] = await Promise.allSettled([this.report("compliance"), this.report("emi")]);
-    const available = [compliance, emi].filter(
-      (item): item is PromiseFulfilledResult<Awaited<ReturnType<typeof this.report>>> =>
-        item.status === "fulfilled",
-    ).map(item => item.value);
-    if (!available.length) throw new Error("performance_allocation_sources_unavailable");
+    const available = [compliance, emi].flatMap(item =>
+      item.status === "fulfilled" ? [item.value] : []);
+    if (!available.length) return undefined;
     if (available.some(report => report.businessSettingsRevision !== available[0].businessSettingsRevision ||
         report.businessStartDate !== available[0].businessStartDate)) {
       throw new Error("performance_allocation_snapshot_business_start_date_mismatch");
@@ -108,7 +103,7 @@ implements PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceC
       ...(compliance.status === "fulfilled" ? [{ kind: "compliance", report: compliance.value }] : []),
       ...(emi.status === "fulfilled" ? [{ kind: "emi", report: emi.value }] : []),
     ];
-    if (!reports.length) throw new Error("performance_allocation_sources_unavailable");
+    if (!reports.length) return "performance-fixed-cost-sources:unavailable";
     const sources = reports.flatMap(({ kind, report }) => {
       const correctionRefs = kind === "compliance" ? report.sourceCorrectionRefs ?? [] : [];
       return report.result.sources.map(source => {
