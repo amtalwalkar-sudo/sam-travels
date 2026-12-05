@@ -36,6 +36,9 @@ async function calculate(event?: FormEvent) {
 const categories = result ? aggregateCosts(result) : [];
 const months = result ? monthlyTotals(result) : [];
 const incomplete = result?.provenance.completeness.filter(item => item.status !== "complete") ?? [];
+const sourceReadinessRows = result ? Object.values(result.sourceReadiness) : [];
+const revenueSourceAvailable = result?.sourceReadiness.revenue.status === "available";
+const costsSourceAvailable = result ? [result.sourceReadiness.operatingCosts, result.sourceReadiness.emi, result.sourceReadiness.compliance, result.sourceReadiness.manualPreBusinessCosts].every(item => item.status === "available") : false;
 const profitAvailable = result?.period.profitReadiness.status === "available";
 const lifetimeProfitAvailable = result?.lifetime.profitReadiness.status === "available";
 const targetAchievementAvailable = result?.period.targetAchievementReadiness.status === "available";
@@ -90,9 +93,17 @@ return <section className="performance-dashboard" aria-labelledby="performance-d
       <a className={incomplete.length > 0 ? "performance-completeness-banner review" : "performance-completeness-banner complete"} href="#performance-provenance">
         {incomplete.length > 0 ? "Provisional · " + incomplete.length + " source checks need review" : "Completeness checks passed"}
       </a></div>
+    <section className="performance-source-readiness" aria-label="Independent calculation source readiness">
+      <h3>Source results</h3>
+      <ul>{sourceReadinessRows.map(item => <li key={item.componentId}>
+        <strong>{item.componentId}</strong>
+        <span>{item.status === "available" ? money(item.value!) : item.status}</span>
+        {item.reason && <small>{item.reason}</small>}
+      </li>)}</ul>
+    </section>
     <section className="performance-kpi-grid" aria-label="Selected period results">
-      <button type="button" className="performance-kpi performance-number-action" aria-label="Explain Period revenue" onClick={() => setSelectedInsight("period-revenue")}><small>Period revenue</small><strong>{money(result.period.revenuePaise)}</strong><span>Verified fares + cancellation fees</span></button>
-      <button type="button" className="performance-kpi performance-number-action" aria-label="Explain Eligible period costs" onClick={() => setSelectedInsight("period-cost")}><small>Eligible period costs</small><strong>{money(result.period.costPaise)}</strong><span>Including recovery allocations</span></button>
+      <button type="button" className="performance-kpi performance-number-action" aria-label="Explain Period revenue" onClick={() => setSelectedInsight("period-revenue")}><small>{revenueSourceAvailable ? "Period revenue" : "Verified revenue subtotal"}</small><strong>{money(result.period.revenuePaise)}</strong><span>{revenueSourceAvailable ? "Verified fares + cancellation fees" : "Partial: revenue source unavailable"}</span></button>
+      <button type="button" className="performance-kpi performance-number-action" aria-label="Explain Eligible period costs" onClick={() => setSelectedInsight("period-cost")}><small>{costsSourceAvailable ? "Eligible period costs" : "Verified cost subtotal"}</small><strong>{money(result.period.costPaise)}</strong><span>{costsSourceAvailable ? "Including recovery allocations" : "Partial: one or more cost sources unavailable"}</span></button>
       <button type="button" className="performance-kpi performance-number-action" aria-label="Explain Period net position" onClick={() => setSelectedInsight("period-net")}><small>Period net position</small><strong className={profitAvailable ? (result.period.profitReadiness.value! >= 0 ? "positive" : "negative") : ""}>{profitAvailable ? signedMoney(result.period.profitReadiness.value!) : "Unavailable"}</strong><span>{profitAvailable ? "Revenue minus eligible costs" : "Withheld because required source data is incomplete"}</span></button>
       <button type="button" className="performance-kpi performance-number-action" aria-label="Explain selected-period Driver Target" onClick={() => setSelectedInsight("monthly-target")}><small>Target for selected period</small><strong>{money(result.period.targetPaise)}</strong><span>Configured monthly surplus target, prorated by calendar days</span>
         {isMonthToDateSelected ? <span>Month-to-date net: {profitAvailable ? signedMoney(result.period.profitReadiness.value!) : "Unavailable"}{monthToDateAchievementPercent === undefined ? "" : " · " + monthToDateAchievementPercent + "% of target"}</span>
