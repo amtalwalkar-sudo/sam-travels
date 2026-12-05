@@ -22,23 +22,23 @@ This ledger is updated with each implementation phase. Statuses are independent:
 
 ## Phase 1 — source semantics and closeout evidence
 
-**Status: implementation and targeted regression coverage in progress; current head CI has not yet passed.**
+**Status: complete on tested implementation head `5b9bd70ccecc00770b885e77156e4f0aa578d963`; CI run #6742 passed all jobs, including Android Room/workflow coordination/backup reliability and the final integrated regression gate.**
 
 | Requirement | Implementation / evidence | Automated regression coverage | UI-verified |
 |---|---|---|---|
-| Challan date is Payment date, not Issue date; preserve existing `businessDate` storage | `packages/application/src/admin-form-definitions.ts`; `packages/features/business-expenses/calculations.ts`; `scripts/admin-form-browser-acceptance.mjs` | `tests/business-expense-form-submission.test.ts`; rendered Admin form acceptance selector now targets Payment date | Pending fresh rendered PWA run |
-| Paid challan recognized on its payment date; unpaid challan excluded | Existing daily expense source projection; explicit payment-date regression | `tests/business-expenses-calculations.test.ts`; `tests/full-cost-breakeven-challan-payment-date.test.ts`; `tests/performance-operating-cost-adapter.test.ts` | Pending Full-Cost/Performance rendered projection verification |
-| Pickup/approach cancellation remains pending until explicit closeout; explicit ₹0 is valid | Existing Work v2 and TripFinancialService flow; no business rule change | `tests/driver-workflow-v2.test.ts`; `tests/trip-financial-service.test.ts` | Pending rendered Work acceptance |
-| Pending cancellation is not a submitted revenue/working-day source | `TripFinancialService.submittedTripFinancialRecords()` filters pending records | `tests/trip-financial-service.test.ts`; `tests/full-cost-breakeven-service.test.ts` | Pending Performance rendered verification |
-| Browser and Android/Room cancellation flow parity; zero-fee submission atomic and recoverable | Existing browser Work/Room implementations and transaction boundary | `tests/driver-workflow-v2.test.ts`; `tests/trip-financial-service.test.ts`; `android/app/src/androidTest/java/in/samtravels/app/DriverCancellationFeeStoreTest.kt`; `android/app/src/androidTest/java/in/samtravels/app/PerformanceActiveDrivingDayRoomParityTest.kt` | Automated Room/PWA parity evidence pending current CI |
-| No-trip shift remains non-working; submitted zero-fee pickup cancellation is working | Existing active-day source rules require submitted trip closeout; pending closeout excluded | `tests/full-cost-breakeven-service.test.ts`; `tests/performance-trip-revenue-adapter.test.ts`; Android Room active-day parity test | Pending Performance rendered verification |
+| Challan date is Payment date, not Issue date; preserve existing `businessDate` storage | `packages/application/src/admin-form-definitions.ts`; `packages/features/business-expenses/calculations.ts`; `scripts/admin-form-browser-acceptance.mjs` | `tests/business-expense-form-submission.test.ts`; rendered Admin form acceptance selector now targets Payment date | Passed rendered Admin Challan form acceptance with Payment date label in CI run #6742 |
+| Paid challan recognized on its payment date; unpaid challan excluded | Existing daily expense source projection; explicit payment-date regression | `tests/business-expenses-calculations.test.ts`; `tests/full-cost-breakeven-challan-payment-date.test.ts`; `tests/performance-operating-cost-adapter.test.ts` | Passed rendered Performance dashboard acceptance in CI run #6742; source-date projection regressions passed |
+| Pickup/approach cancellation remains pending until explicit closeout; explicit ₹0 is valid | Existing Work v2 and TripFinancialService flow; no business rule change | `tests/driver-workflow-v2.test.ts`; `tests/trip-financial-service.test.ts` | Browser workflow regression passed; Android Room workflow/closeout gate passed in CI run #6742 |
+| Pending cancellation is not a submitted revenue/working-day source | `TripFinancialService.submittedTripFinancialRecords()` filters pending records | `tests/trip-financial-service.test.ts`; `tests/full-cost-breakeven-service.test.ts` | Passed rendered Performance dashboard acceptance in CI run #6742 |
+| Browser and Android/Room cancellation flow parity; zero-fee submission atomic and recoverable | Existing browser Work/Room implementations and transaction boundary | `tests/driver-workflow-v2.test.ts`; `tests/trip-financial-service.test.ts`; `android/app/src/androidTest/java/in/samtravels/app/DriverCancellationFeeStoreTest.kt`; `android/app/src/androidTest/java/in/samtravels/app/PerformanceActiveDrivingDayRoomParityTest.kt` | Browser and Android Room/WebView parity plus backup reliability gate passed in CI run #6742 |
+| No-trip shift remains non-working; submitted zero-fee pickup cancellation is working | Existing active-day source rules require submitted trip closeout; pending closeout excluded | `tests/full-cost-breakeven-service.test.ts`; `tests/performance-trip-revenue-adapter.test.ts`; Android Room active-day parity test | Passed rendered Performance dashboard acceptance in CI run #6742 |
 
 ## Later phases — not yet implemented
 
 | Phase | Required scope | Implementation | Tests | UI verification |
 |---|---|---|---|---|
-| 1 | Challan payment-date semantics; zero-fee cancellation closeout and working-day evidence | In progress — see Phase 1 ledger | Regression coverage added/identified; exact-head CI pending | Admin Challan selector corrected; rendered verification pending |
-| 2 | Independent source reads; Fuel interval maturation and automatic historical backfill; Maintenance independence | Pending | Pending | Fuel, Maintenance history, Full-Cost and Performance pending |
+| 1 | Challan payment-date semantics; zero-fee cancellation closeout and working-day evidence | Complete on `5b9bd70ccecc00770b885e77156e4f0aa578d963` | Passed CI run #6742, including Android Room/WebView parity and integrated regression gate | Admin Challan Payment date form and Performance dashboard acceptance passed in CI run #6742 |
+| 2 | Independent source reads; Fuel interval maturation and automatic historical backfill; Maintenance independence | Ready to start after Phase 1 closeout | Pending | Fuel, Maintenance history, Full-Cost and Performance pending |
 | 3 | Partial/complete Full-Cost composition and breakeven | Pending | Pending | Full-Cost and relevant breakeven presentation pending |
 | 4 | Performance revenue/cost/P&L/Driver Target dependency composition | Pending | Pending | Performance pending |
 | 5 | Calculation-specific driver status and Admin diagnostics | Pending | Pending | Work and Admin diagnostics pending |
@@ -55,6 +55,12 @@ This ledger is updated with each implementation phase. Statuses are independent:
 | 2026-12-05 | `84e86d7918bedceaea010e87e277294f8e636126` | Updated rendered Admin form acceptance selector to Payment date | Awaiting new CI |
 | 2026-12-05 | `8dbb9c6a6f784fba4e14d8f3aab2da408117709c` | Added daily paid/unpaid payment-date test and pending cancellation source exclusion test | Awaiting new CI |
 | 2026-12-05 | `6b4bce63d580488e7833636ec0a7a7f3821f4936` | Added Full-Cost paid challan payment-date projection test and Performance adapter date/provenance test | Awaiting new CI |
-| 2026-12-05 | `6339bf8663b4fd3f1c4ce81f44236b53a41e72f7` | Explicit zero-fee cancellation asserted as an active day in Full-Cost browser service test and Android Room/WebView parity projection | Awaiting new exact-head CI; UI acceptance remains pending |
+| 2026-12-05 | `6339bf8663b4fd3f1c4ce81f44236b53a41e72f7` | Explicit zero-fee cancellation asserted as an active day in Full-Cost browser service test and Android Room/WebView parity projection | Included in final green CI run #6742 |
+| 2026-12-05 | `5b9bd70ccecc00770b885e77156e4f0aa578d963` | Corrected stale rendered Admin Challan selector from Issue date to Payment date; CI run #6742 completed successfully: architecture, full web regression/build and rendered acceptance, Android Gradle/unit/instrumentation plus required Room/workflow/backup gate, production geocoder, cross-platform encrypted backup restore, and integrated regression gate all passed | Phase 1 closed on this exact tested implementation head |
 
 | 2026-12-05 | `de683773d604630c47cf57e19e439e2b999cfeb6` | Isolated Full-Cost challan payment-date test into a focused file to preserve the repository's 400-line test-file architecture limit | Awaiting exact-head CI |
+
+
+## Phase 1 closeout decision
+
+Phase 1 is closed. The final tested implementation head is `5b9bd70ccecc00770b885e77156e4f0aa578d963` (CI run #6742, all required jobs successful). The traceability rows above record implementation, automated test, and rendered-screen evidence separately. Phase 2 may now begin under the approved scope; no PR merge is authorized or performed.
