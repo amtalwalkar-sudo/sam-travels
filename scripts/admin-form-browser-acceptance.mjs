@@ -340,7 +340,7 @@ try {
   }
   await page.getByText("Target for selected period", { exact: true }).first().waitFor({ state: "visible" });
   await page.getByRole("tab", { name: "Monthly roll-up", exact: true }).click();
-  await page.getByRole("columnheader", { name: "Eligible costs", exact: true }).waitFor({ state: "visible" });
+  await page.getByRole("columnheader", { name: "Cost subtotal", exact: true }).waitFor({ state: "visible" });
   await page.getByRole("tab", { name: "Pre-business recovery", exact: true }).click();
   await page.getByText("Recovery window", { exact: false }).waitFor({ state: "visible" });
   await page.locator(".performance-provenance > summary").click();
