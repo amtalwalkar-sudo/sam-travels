@@ -86,3 +86,20 @@ Phase 1 is closed. The final tested implementation head is `5b9bd70ccecc00770b88
 
 
 | 2026-12-05 | `3579206158ab04e3fd5418211474b4b8a29a2557` | Added typed per-source Performance readiness for Revenue, Fuel, Maintenance, dated operating costs, EMI, Compliance, manual recovery, source completeness and Driver Target; added isolated source failure, verified-zero, incomplete-source and Fuel/Maintenance independence regressions; rendered Performance acceptance checks all eight components and provenance | Awaiting exact-head CI and rendered PWA result; broader Phase 2 remains in progress |
+
+
+## Driver Target — Full-Cost and active-working-day integration
+
+**Status: implementation committed on the current PR branch; exact-head automated CI and rendered acceptance are pending.** This slice preserves the frozen monthly target rule: the configured rupee amount is a fixed monthly surplus above Full-Cost Breakeven. Active-working-day evidence is required for classification and averages, but never prorates the target.
+
+| Requirement | Implementation | Automated coverage | Rendered verification |
+|---|---|---|---|
+| Use actual Full-Cost for selected period and lifetime target position | `PerformanceOperatingCostAdapterV1.calculateFullCost()` calculates both periods from the same prepared Full-Cost source projection; `PerformanceCalculationServiceV1` passes both results to the domain target projection | `tests/performance-operating-cost-adapter.test.ts`; `tests/performance-calculation-driver-target-service.test.ts` | Pending exact-head CI |
+| Require all Full-Cost components and shared Business Start Date, vehicle and confirmed-distance prerequisites | `performance-driver-target-v1.ts` withholds target values and reasons when any Full-Cost component/prerequisite is incomplete or unavailable | `tests/performance-driver-target-v1.test.ts` | Existing rendered Performance Full-Cost readiness panel acceptance; exact-head CI pending |
+| Require authoritative active-working-day evidence; preserve 04:00 shift/trip assignment | Consumes Full-Cost's active-day result built from submitted trip/cancellation context matched to finalized Work daily-distance shift IDs and immutable operational dates | Existing `tests/full-cost-breakeven-service.test.ts` boundary/shift mismatch cases; new zero-distance Maintenance coverage | Existing rendered distance history and active-day acceptance; exact-head CI pending |
+| Distinguish missing active-day evidence from a valid zero-active-day period | Target requires complete distance evidence; zero qualifying days is valid when Work distance evidence is complete. Maintenance cost is verified zero when complete distance evidence proves zero business km | `tests/performance-driver-target-v1.test.ts`; `tests/full-cost-breakeven-zero-distance-maintenance.test.ts` | Pending exact-head CI |
+| Reconcile Full-Cost with Performance daily/lifetime costs and reject mixed source revisions/schedules | Target readiness verifies date-level and lifetime totals excluding manual pre-business recovery, plus overlapping source revisions and schedule versions across period/lifetime projections | `tests/performance-driver-target-v1.test.ts`; `tests/performance-calculation-driver-target-service.test.ts` | Pending exact-head CI |
+| Calculate Passbook surplus from gross verified revenue less Full-Cost | When lifetime target readiness is available, the Passbook is rebuilt from the same Full-Cost daily results; monthly positions use Full-Cost monthly totals | `tests/performance-driver-target-v1.test.ts`; `tests/performance-calculation-driver-target-service.test.ts` | Pending exact-head CI |
+| Verify Maintenance history after correction | Browser acceptance now checks corrected expense and visit values in the rendered Maintenance history, not only persistence and aggregate total | `scripts/maintenance-correction-browser-acceptance.mjs` | Pending exact-head CI |
+
+Fuel historical maturation and automatic backfill remain explicitly deferred. If Fuel readiness is incomplete, Full-Cost and Driver Target remain withheld rather than substituting a partial cost total.
