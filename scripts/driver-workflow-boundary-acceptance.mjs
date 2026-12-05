@@ -69,7 +69,41 @@ export async function exerciseDeferredBoundaryAfterFare(page) {
     "04:00 odometer confirmation must not interrupt an active ride");
 
   await page.locator('input[type="range"][aria-label="Swipe to End trip"]').press("End");
-  await page.getByText("Fare and trip financials required", { exact: true }).waitFor({ state: "visible" });
+  try {
+    await page.getByText("Fare and trip financials required", { exact: true }).waitFor({ state: "visible", timeout: 15000 });
+  } catch (cause) {
+    const diagnostic = await page.evaluate(async () => {
+      const request = indexedDB.open("sam-travels-browser");
+      const db = await new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const read = (store, key) => new Promise((resolve, reject) => {
+        const req = key === undefined ? db.transaction(store, "readonly").objectStore(store).getAll()
+          : db.transaction(store, "readonly").objectStore(store).get(key);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      const [state, intents, events, records] = await Promise.all([
+        read("driverState", "driver-state"), read("driverIntents"), read("driverEvents"), read("records"),
+      ]);
+      db.close();
+      return {
+        driverMessage: document.querySelector(".driver-message")?.textContent ?? "",
+        driverState: state?.value ?? null,
+        pendingIntents: intents.filter(item => item.status !== "recorded").map(item => ({
+          eventType: item.command?.eventType, status: item.status, reason: item.reason,
+        })),
+        latestEvents: events.slice(-4).map(item => ({
+          eventType: item.command?.eventType, revision: item.revision, committedAt: item.committedAt,
+        })),
+        financialObligations: records.filter(item => item.id?.startsWith("work:trip-financial-obligation:"))
+          .map(item => ({ id: item.id, kind: item.data?.kind, status: item.data?.status, endRideEventId: item.data?.endRideEventId })),
+      };
+    });
+    throw new Error("Completed-ride financial obligation was not rendered after end_ride: " +
+      JSON.stringify(diagnostic) + "; original=" + (cause instanceof Error ? cause.message : String(cause)));
+  }
   await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
   assert.equal(await page.getByText("04:00 operational-day boundary reached", { exact: true }).count(), 0,
     "04:00 odometer confirmation must remain deferred while the required Fare is unsaved");
