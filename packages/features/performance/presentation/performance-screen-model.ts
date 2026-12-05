@@ -76,11 +76,13 @@ export function aggregateCosts(result: PerformanceCalculationResultV1) {
     .sort((a, b) => b.amount - a.amount);
 }
 export function monthlyTotals(result: PerformanceCalculationResultV1) {
-  const totals = new Map<string, { revenue: number; cost: number; profit: number }>();
+  const totals = new Map<string, { revenue: number; cost: number; profit: number; complete: boolean }>();
   for (const row of result.daily) {
     const month = row.date.slice(0, 7);
-    const item = totals.get(month) ?? { revenue: 0, cost: 0, profit: 0 };
-    item.revenue += row.grossRevenuePaise; item.cost += row.totalCostPaise; item.profit += row.profitPaise;
+    const item = totals.get(month) ?? { revenue: 0, cost: 0, profit: 0, complete: true };
+    item.revenue += row.grossRevenuePaise; item.cost += row.totalCostPaise;
+    if (row.profitPaise === undefined) item.complete = false;
+    else item.profit += row.profitPaise;
     totals.set(month, item);
   }
   return [...totals].map(([month, item]) => {
@@ -91,6 +93,8 @@ export function monthlyTotals(result: PerformanceCalculationResultV1) {
       (BigInt(result.period.monthlyDriverTargetPaise) * BigInt(includedDays) * 2n + BigInt(monthDays)) /
       (2n * BigInt(monthDays)),
     );
-    return { month, ...item, target, targetPosition: item.profit - target };
+    const { complete, profit, ...verifiedTotals } = item;
+    return { month, ...verifiedTotals, target,
+      ...(complete ? { profit, targetPosition: profit - target } : {}) };
   });
 }
