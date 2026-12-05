@@ -1,7 +1,7 @@
 {
   "records": [
     {
-      "id": "feature:business-expenses:fuel:phase2-open",
+      "id": "feature:business-expenses:fuel:11111111-1111-4111-8111-111111111111",
       "schemaVersion": 1,
       "createdAt": "2026-11-02T07:00:00.000Z",
       "updatedAt": "2026-11-02T07:00:00.000Z",
@@ -10,7 +10,6 @@
       "data": {
         "schemaVersion": 1,
         "kind": "fuel_purchase",
-        "id": "feature:business-expenses:fuel:phase2-open",
         "revision": 1,
         "businessDate": "2026-11-02",
         "occurredAt": "2026-11-02T07:00:00.000Z",
@@ -22,17 +21,16 @@
       }
     },
     {
-      "id": "feature:business-expenses:fuel:phase2-partial",
+      "id": "feature:business-expenses:fuel:22222222-2222-4222-8222-222222222222",
       "schemaVersion": 1,
       "createdAt": "2026-11-02T09:00:00.000Z",
       "updatedAt": "2026-11-02T09:00:00.000Z",
       "source": "web",
-      "revision": 2,
+      "revision": 1,
       "data": {
         "schemaVersion": 1,
         "kind": "fuel_purchase",
-        "id": "feature:business-expenses:fuel:phase2-partial",
-        "revision": 2,
+        "revision": 1,
         "businessDate": "2026-11-02",
         "occurredAt": "2026-11-02T09:00:00.000Z",
         "vehicleId": "feature:vehicle:MH01AB1234",
@@ -43,7 +41,7 @@
       }
     },
     {
-      "id": "feature:business-expenses:fuel:phase2-close",
+      "id": "feature:business-expenses:fuel:33333333-3333-4333-8333-333333333333",
       "schemaVersion": 1,
       "createdAt": "2026-11-02T12:00:00.000Z",
       "updatedAt": "2026-11-02T12:00:00.000Z",
@@ -52,7 +50,6 @@
       "data": {
         "schemaVersion": 1,
         "kind": "fuel_purchase",
-        "id": "feature:business-expenses:fuel:phase2-close",
         "revision": 1,
         "businessDate": "2026-11-02",
         "occurredAt": "2026-11-02T12:00:00.000Z",
@@ -99,12 +96,12 @@
     "fuelCostPaise": 4000,
     "complete": true,
     "sourcePurchaseIds": [
-      "feature:business-expenses:fuel:phase2-close",
-      "feature:business-expenses:fuel:phase2-partial"
+      "feature:business-expenses:fuel:33333333-3333-4333-8333-333333333333",
+      "feature:business-expenses:fuel:22222222-2222-4222-8222-222222222222"
     ],
     "sourcePurchaseRevisions": [
       1,
-      2
+      1
     ],
     "dailyBusinessKmRecordId": "work:daily-business-km:feature%3Avehicle%3AMH01AB1234:2026-11-02",
     "dailyBusinessKmRevision": 7,
