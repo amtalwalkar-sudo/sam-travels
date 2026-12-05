@@ -53,6 +53,8 @@ describe("replaceable Business workspace shell", () => {
     expect(vehicle).toContain("vehicle-specific records belong to this Vehicle");
     expect(vehicle).toContain("no vehicle selection is needed");
     expect(driver).toContain("!formOpen && !operatingDriver");
+    expect(driver).toContain("driver.data.lifecycleState === \"active\"");
+    expect(driver).not.toContain("?? drivers[0]");
     expect(driver).toContain("Edit driver");
     expect(driver).not.toContain("drivers.map(driver =>");
     expect(vehicle).toContain("!formOpen && !operatingVehicle");

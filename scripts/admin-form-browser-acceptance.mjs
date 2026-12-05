@@ -149,7 +149,7 @@ try {
     "Compliance record saved.", "Compliance create/renew");
 
   await page.getByRole("heading", { name: "Traffic Challans", exact: true }).waitFor({ state: "visible" });
-  await page.getByLabel("Issue date").fill(today);
+  await page.getByLabel("Payment date").fill(today);
   await page.getByLabel("Vehicle", { exact: true }).fill(vehicleId);
   await page.getByLabel("Challan amount (₹)").fill("500");
   await page.getByLabel("Reason").fill("Signal violation");
@@ -326,6 +326,15 @@ try {
     "Pre-business cost entry saved.", "Pre-business cost");
 
   await page.getByText("Pre-launch vehicle registration", { exact: true }).waitFor({ state: "visible" });
+  await page.getByLabel("Operational date").fill(today);
+  await page.getByRole("button", { name: "Refresh calculation diagnostics", exact: true }).click();
+  await page.getByRole("heading", { name: "Calculation diagnostics", exact: true }).waitFor({ state: "visible" });
+  await page.getByRole("list", { name: "Calculation source readiness" }).waitFor({ state: "visible", timeout: 30000 });
+  await page.getByRole("list", { name: "Calculation source revisions" }).waitFor({ state: "visible" });
+  await page.getByText("active-driving-days", { exact: true }).waitFor({ state: "visible" });
+  await page.getByText("driver-target-achievement", { exact: true }).waitFor({ state: "visible" });
+  await page.getByText("Affected calculations:", { exact: false }).first().waitFor({ state: "visible" });
+  console.log("Admin calculation diagnostics rendered source readiness, active-day/target dependency states and source revisions.");
   console.log("Performance monthly Driver Target and multiple-entry pre-business cost Admin forms passed.");
   await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Performance", exact: true }).click();
   await page.getByRole("heading", { name: "Performance overview", exact: true }).waitFor({ state: "visible" });
@@ -340,7 +349,7 @@ try {
   }
   await page.getByText("Target for selected period", { exact: true }).first().waitFor({ state: "visible" });
   await page.getByRole("tab", { name: "Monthly roll-up", exact: true }).click();
-  await page.getByRole("columnheader", { name: "Eligible costs", exact: true }).waitFor({ state: "visible" });
+  await page.getByRole("columnheader", { name: "Cost subtotal", exact: true }).waitFor({ state: "visible" });
   await page.getByRole("tab", { name: "Pre-business recovery", exact: true }).click();
   await page.getByText("Recovery window", { exact: false }).waitFor({ state: "visible" });
   await page.locator(".performance-provenance > summary").click();

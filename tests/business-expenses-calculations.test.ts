@@ -183,6 +183,21 @@ describe("Daily expense aggregation", () => {
     });
   });
 
+  it("recognizes a paid challan only on its recorded payment date and excludes unpaid obligations", () => {
+    const result = calculateDailyBusinessExpenses([], [
+      expense("paid-on-16", "traffic_challan", 1_200, {
+        businessDate: "2026-11-16", paymentStatus: "paid",
+      }),
+      expense("unpaid-on-15", "traffic_challan", 2_500, {
+        businessDate: "2026-11-15", paymentStatus: "unpaid",
+      }),
+    ]);
+    expect(result).toEqual([expect.objectContaining({
+      businessDate: "2026-11-16", trafficChallansPaise: 1_200,
+      normalOperatingExpensePaise: 0, fullCostExpensePaise: 1_200,
+    })]);
+  });
+
   it("fails closed for a platform charge marked as already netted from gross fare", () => {
     expect(() => calculateDailyBusinessExpenses([], [
       expense("fee-netted", "platform_fee", 5_000, { vehicleId, alreadyNettedFromIncome: true }),

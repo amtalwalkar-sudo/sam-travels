@@ -27,9 +27,19 @@ export function FullCostBreakevenPanel({ service }: { service: Pick<FullCostBrea
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const categoryTotals = result ? costCategories.map(([key, label]) => ({
-    key, label, amountPaise: result.daily.reduce((sum, row) => sum + row.costs[key], 0),
-  })) : [];
+  const readinessIdByKind = {
+    fuel: "fuel", maintenance: "maintenance", emi: "emi", compliance: "compliance",
+    "platform-fee": "platform-fees", "traffic-challan": "paid-challans",
+    miscellaneous: "miscellaneous-expenses",
+  } as const;
+  const categoryTotals = result ? costCategories.map(([key, label]) => {
+    const readiness = result.componentResults[readinessIdByKind[key]];
+    return { key, label, readiness,
+      amountPaise: readiness.status === "available" ? readiness.value : undefined };
+  }) : [];
+  const allCostComponentsAvailable = categoryTotals.every(item => item.readiness.status === "available");
+  const verifiedCostSubtotalPaise = categoryTotals.reduce((sum, item) =>
+    sum + (item.amountPaise ?? 0), 0);
 
   async function calculate() {
     setLoading(true); setError("");
@@ -56,8 +66,21 @@ export function FullCostBreakevenPanel({ service }: { service: Pick<FullCostBrea
     {error && <p role="alert">{error}</p>}
     {result && <>
       <div className="status-foot">
-        <strong>Total cost: {rupees(result.totalCostPaise)}</strong>
+        <strong>{allCostComponentsAvailable ? "Total cost" : "Verified cost subtotal"}: {rupees(verifiedCostSubtotalPaise)}</strong>
         <span>{result.from} to {result.to}</span>
+      </div>
+      <h3>Independent component readiness</h3>
+      <div className="pending-list">
+        {categoryTotals.map(item => <div className="pending-row" key={item.key}>
+          <span><strong>{item.label}</strong>
+            {item.readiness.status !== "available" && <>
+              <small>{item.readiness.status}: {item.readiness.reason}</small>
+              {item.readiness.provenance.length > 0 && <small>Sources: {item.readiness.provenance.map(ref =>
+                ref.sourceId + " · r" + ref.revision).join(", ")}</small>}
+            </>}
+          </span>
+          <strong>{item.amountPaise === undefined ? item.readiness.status : rupees(item.amountPaise)}</strong>
+        </div>)}
       </div>
       <p>Calculation {result.calculationId} · version {result.calculationVersion}</p>
       {result.provenance.completeness.map(item => <p key={item.source}>
@@ -66,9 +89,10 @@ export function FullCostBreakevenPanel({ service }: { service: Pick<FullCostBrea
       <h3>Cost breakdown</h3>
       <div className="pending-list">
         {categoryTotals.map(category => <div className="pending-row" key={category.key}>
-          <span>{category.label}</span><strong>{rupees(category.amountPaise)}</strong>
+          <span>{category.label}</span><strong>{category.amountPaise === undefined
+            ? category.readiness.status : rupees(category.amountPaise)}</strong>
         </div>)}
-        <div className="pending-row"><strong>All categories</strong><strong>{rupees(categoryTotals.reduce((sum, item) => sum + item.amountPaise, 0))}</strong></div>
+        <div className="pending-row"><strong>{allCostComponentsAvailable ? "All categories" : "Verified subtotal"}</strong><strong>{rupees(verifiedCostSubtotalPaise)}</strong></div>
       </div>
       <h3>Period reconciliation</h3>
       <p>Daily {result.daily.length} days · Weekly {result.weekly.length} weeks · Monthly {result.monthly.length} months · Yearly {result.yearly.length} years</p>
@@ -85,7 +109,10 @@ export function FullCostBreakevenPanel({ service }: { service: Pick<FullCostBrea
           {result.daily.slice(-14).map(row => <div key={row.date}>
             <div className="pending-row"><span>{row.date} · {row.businessKm} business km</span>
               <strong>{rupees(row.totalCostPaise)}</strong></div>
-            <small>{costCategories.map(([key, label]) => `${label}: ${rupees(row.costs[key])}`).join(" · ")}</small>
+            <small>{costCategories.map(([key, label]) => {
+              const readiness = result.componentResults[readinessIdByKind[key]];
+              return readiness.status === "available" ? `${label}: ${rupees(row.costs[key])}` : `${label}: ${readiness.status}`;
+            }).join(" · ")}</small>
           </div>)}
         </div>
       </details>

@@ -183,7 +183,8 @@ describe("Admin business expense form submission mapping", () => {
     }))).rejects.toThrow("business_expense_trip_financial_source_required");
   });
 
-  it("maps Traffic Challan to its separate vehicle and payment-state record", async () => {
+  it("maps Traffic Challan payment date to the recognized business date", async () => {
+    expect(TRAFFIC_CHALLAN_FORM_V1.fields.find(field => field.id === "businessDate")?.label).toBe("Payment date");
     const { createExpenseEntry, submit, command, source } = setup();
     await submit(command(TRAFFIC_CHALLAN_FORM_V1.id, {
       businessDate: "2026-11-12", vehicleId: "vehicle-2", driverId: "driver-2",

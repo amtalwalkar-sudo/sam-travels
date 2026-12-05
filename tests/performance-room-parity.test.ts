@@ -76,12 +76,12 @@ describe("Performance browser and Room shared parity fixture", () => {
       costPaise: fixture.expected.periodCostPaise,
       profitPaise: fixture.expected.periodProfitPaise,
     });
+    expect(result.lifetime).not.toHaveProperty("targetPositionPaise");
     expect(result.lifetime).toMatchObject({
       revenuePaise: fixture.expected.lifetimeRevenuePaise,
       costPaise: fixture.expected.lifetimeCostPaise,
       profitPaise: fixture.expected.lifetimeProfitPaise,
       targetPaise: fixture.expected.lifetimeTargetPaise,
-      targetPositionPaise: fixture.expected.lifetimeTargetPositionPaise,
       elapsedCalendarMonths: fixture.expected.elapsedCalendarMonths,
     });
     expect(result.recovery).toMatchObject({
@@ -190,10 +190,10 @@ describe("Performance browser and Room shared parity fixture", () => {
       expect(result.recovery.totalPaise).toBe(fixture.expected.recoveryTotalPaise);
       expect(result.recovery.daily.reduce((sum, row) => sum + row.amountPaise, 0)).toBe(23_400);
       expect(result.recovery.daily.at(-1)?.date).toBe(fixture.expected.recoveryLastDate);
+      expect(result.lifetime).not.toHaveProperty("targetPositionPaise");
       expect(result.lifetime).toMatchObject({
         costPaise: fixture.expected.lifetimeCostPaise,
         profitPaise: fixture.expected.lifetimeProfitPaise,
-        targetPositionPaise: fixture.expected.lifetimeTargetPositionPaise,
       });
       expect(result.provenance.sourceRefs.map(ref => ref.sourceId)).toEqual(
         expect.arrayContaining(fixture.input.preBusinessRecovery.map(source => source.sourceId)),

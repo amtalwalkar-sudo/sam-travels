@@ -16,7 +16,7 @@ export const INSIGHT_DEFINITIONS: Readonly<Record<string, PerformanceInsightDefi
   "period-revenue": { label: "Period revenue", formula: "Verified gross completed fares + verified cancellation fees, summed over the selected operational dates. Unverified revenue is excluded." },
   "period-cost": { label: "Eligible period costs", formula: "Sum of verified operating costs, separately allocated EMI and Compliance, and manual pre-business recovery. Costs are not duplicated across source modules." },
   "period-net": { label: "Period net position", formula: "Selected-period revenue − selected-period full eligible costs." },
-  "monthly-target": { label: "Driver Target for selected period", formula: "The fixed monthly rupee surplus configured in Admin, prorated by the selected calendar days in each month. Month-to-date achievement = selected-period net profit ÷ the prorated target for those dates." },
+  "monthly-target": { label: "Driver Target for selected period", formula: "The fixed monthly rupee surplus configured in Admin above Full-Cost Breakeven, prorated by calendar days only. Month-to-date achievement = verified revenue minus Full-Cost Breakeven, divided by the prorated target. Active working days do not prorate the target." },
   "business-distance": { label: "Business distance", formula: "Sum of confirmed allocated daily business kilometres in the selected period. Unallocated distance is not included." },
   "fuel-per-km": { label: "Fuel cost per business km", formula: "Verified fuel cost in the selected period ÷ confirmed allocated business kilometres. It is unavailable when distance is zero or not confirmed." },
   "active-driving-days": { label: "Active driving days", formula: "Count only operational dates with an authoritative Work/Online shift and at least one submitted completed-ride or cancellation-fee closeout record whose immutable trip context names that exact shift and operational date. A shift without a ride and a ride without its matching shift do not qualify." },
@@ -25,7 +25,7 @@ export const INSIGHT_DEFINITIONS: Readonly<Record<string, PerformanceInsightDefi
   "lifetime-cost": { label: "Lifetime eligible costs", formula: "Verified eligible costs and recovery allocations summed from actual business start date through selected period end." },
   "lifetime-net": { label: "Lifetime net", formula: "Lifetime verified revenue − lifetime eligible costs." },
   "lifetime-target": { label: "Accumulated target", formula: "Configured monthly Driver Target prorated by calendar days from the Business Start Date through the selected period end, summing each calendar month independently." },
-  "lifetime-target-position": { label: "Lifetime target position", formula: "Lifetime net profit − accumulated target. Positive means ahead of the accumulated target; negative means shortfall." },
+  "lifetime-target-position": { label: "Lifetime target position", formula: "Lifetime verified revenue − lifetime Full-Cost Breakeven − accumulated target. Manual pre-business recovery is not part of this target basis. Positive means ahead; negative means shortfall." },
   "target-month-count": { label: "Target months counted", formula: "Calendar month count from business start month through selected period-to month, inclusive." },
   "daily-revenue": { label: "Daily revenue", formula: "Verified completed-ride gross fare + verified cancellation fees for this operational date." },
   "daily-cost": { label: "Daily eligible costs", formula: "All verified eligible costs and allocated recoveries recorded for this operational date; EMI and Compliance remain separate categories." },
@@ -34,7 +34,7 @@ export const INSIGHT_DEFINITIONS: Readonly<Record<string, PerformanceInsightDefi
   "monthly-revenue": { label: "Monthly revenue", formula: "Verified revenue aggregated for the dates included in the selected period for this calendar month." },
   "monthly-cost": { label: "Monthly eligible costs", formula: "Eligible costs aggregated for the dates included in the selected period for this calendar month." },
   "monthly-net": { label: "Monthly net position", formula: "Monthly aggregate revenue − monthly aggregate eligible costs." },
-  "monthly-target-position": { label: "Monthly target position", formula: "Net position for the included dates in the month − the configured monthly Driver Target prorated by the included calendar days in that month." },
+  "monthly-target-position": { label: "Monthly target position", formula: "Verified revenue for the included dates − Full-Cost Breakeven for those dates − the configured monthly Driver Target prorated by included calendar days. Active working days do not change the target." },
   "recovery-allocation": { label: "Pre-business recovery allocation", formula: "Manual pre-business cost entries are allocated over the documented 18-month recovery schedule. EMI and Compliance carry-forward is included once in canonical daily allocations from the Business Start Date allocation service." },
   "recovery-source-revision": { label: "Recovery source revision", formula: "The immutable revision identifier for the manual pre-business cost record used in this recovery allocation." },
 };
@@ -76,21 +76,30 @@ export function aggregateCosts(result: PerformanceCalculationResultV1) {
     .sort((a, b) => b.amount - a.amount);
 }
 export function monthlyTotals(result: PerformanceCalculationResultV1) {
-  const totals = new Map<string, { revenue: number; cost: number; profit: number }>();
+  const totals = new Map<string, { revenue: number; cost: number; profit: number; complete: boolean }>();
   for (const row of result.daily) {
     const month = row.date.slice(0, 7);
-    const item = totals.get(month) ?? { revenue: 0, cost: 0, profit: 0 };
-    item.revenue += row.grossRevenuePaise; item.cost += row.totalCostPaise; item.profit += row.profitPaise;
+    const item = totals.get(month) ?? { revenue: 0, cost: 0, profit: 0, complete: true };
+    item.revenue += row.grossRevenuePaise; item.cost += row.totalCostPaise;
+    if (row.profitPaise === undefined) item.complete = false;
+    else item.profit += row.profitPaise;
     totals.set(month, item);
   }
+  const fullCostPositions = new Map<string, number>(
+    (result.period.monthlyTargetPositions ?? []).map(row => [row.month, row.positionPaise] as const),
+  );
   return [...totals].map(([month, item]) => {
     const [year, monthNumber] = month.split("-").map(Number);
     const monthDays = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
     const includedDays = result.daily.filter(row => row.date.startsWith(month + "-")).length;
-    const target = Number(
+    const target = result.period.monthlyDriverTargetPaise === undefined ? undefined : Number(
       (BigInt(result.period.monthlyDriverTargetPaise) * BigInt(includedDays) * 2n + BigInt(monthDays)) /
       (2n * BigInt(monthDays)),
     );
-    return { month, ...item, target, targetPosition: item.profit - target };
+    const { complete, profit, ...verifiedTotals } = item;
+    const targetPosition = fullCostPositions.get(month);
+    return { month, ...verifiedTotals, ...(target !== undefined ? { target } : {}),
+      ...(complete && target !== undefined ? { profit } : {}),
+      ...(targetPosition !== undefined ? { targetPosition } : {}) };
   });
 }

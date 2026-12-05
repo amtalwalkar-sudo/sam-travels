@@ -1,3 +1,4 @@
+import { buildFullCostSharedPrerequisitesV1 } from "./full-cost-breakeven-prerequisites";
 /**
  * Full-cost breakeven calculation v1.
  *
@@ -6,11 +7,9 @@
  */
 export const FULL_COST_BREAKEVEN_ID = "performance.full-cost-breakeven.v1" as const;
 export const FULL_COST_BREAKEVEN_VERSION = 1 as const;
-
 export type BreakevenCostKindV1 =
   | "fuel" | "maintenance" | "platform-fee" | "traffic-challan"
   | "miscellaneous" | "compliance" | "emi";
-
 export type BreakevenDailyCostV1 = Readonly<{
   date: string;
   amountPaise: number;
@@ -20,7 +19,6 @@ export type BreakevenDailyCostV1 = Readonly<{
   scheduleVersion?: number;
   sourceRefs?: readonly Readonly<{ sourceId: string; revision: number }>[];
 }>;
-
 export type BreakevenDailyActivityV1 = Readonly<{
   date: string;
   businessKm: number;
@@ -34,21 +32,21 @@ export type BreakevenDailyActivityV1 = Readonly<{
   distanceSourceId: string;
   distanceSourceRevision: number;
 }>;
-
 export type BreakevenCompletenessV1 = Readonly<{
   source: string;
   status: "complete" | "incomplete" | "unavailable" | "review-required";
   detail?: string;
 }>;
-
 export type BreakevenInputV1 = Readonly<{
   from: string;
   to: string;
   dailyActivity: readonly BreakevenDailyActivityV1[];
   datedCosts: readonly BreakevenDailyCostV1[];
   completeness: readonly BreakevenCompletenessV1[];
+  businessStartDate?: string;
+  businessStartDateSourceRef?: Readonly<{ sourceId: string; revision: number }>;
+  vehicleIdentity?: Readonly<{ vehicleId: string; vehicleRevision: number }>;
 }>;
-
 export type BreakevenDailyResultV1 = Readonly<{
   date: string;
   totalCostPaise: number;
@@ -57,7 +55,6 @@ export type BreakevenDailyResultV1 = Readonly<{
   activeDrivingDay: boolean;
   complete: boolean;
 }>;
-
 export type BreakevenDistanceBucketV1 = Readonly<{
   period: string;
   from: string;
@@ -67,7 +64,6 @@ export type BreakevenDistanceBucketV1 = Readonly<{
   averageBusinessKmPerActiveDrivingDay: number | null;
   complete: boolean;
 }>;
-
 export type BreakevenDistanceSummaryV1 = Readonly<{
   totalBusinessKm: number;
   activeDrivingDayCount: number;
@@ -83,8 +79,14 @@ export type BreakevenDistanceSummaryV1 = Readonly<{
   weekly: readonly BreakevenDistanceBucketV1[];
   monthly: readonly BreakevenDistanceBucketV1[];
 }>;
-
 export type BreakevenPeriodResultV1 = Readonly<{
+  /** Independent verified component outcomes; withheld components never carry a numeric value. */
+  componentResults: Readonly<Record<"fuel" | "maintenance" | "platform-fees" | "paid-challans" | "miscellaneous-expenses" | "compliance" | "emi" | "confirmed-business-distance" | "active-driving-days", import("./calculation-readiness-v1").CalculationComponentResultV1<number>>>;
+  sharedPrerequisites: Readonly<{
+    businessStartDate: import("./calculation-readiness-v1").CalculationComponentResultV1<string>;
+    vehicleIdentity: import("./calculation-readiness-v1").CalculationComponentResultV1<string>;
+    confirmedBusinessDistance: import("./calculation-readiness-v1").CalculationComponentResultV1<number>;
+  }>;
   from: string;
   to: string;
   totalCostPaise: number;
@@ -105,7 +107,6 @@ export type BreakevenPeriodResultV1 = Readonly<{
     completeness: readonly BreakevenCompletenessV1[];
   }>;
 }>;
-
 const DAY_MS = 86_400_000;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const KINDS: readonly BreakevenCostKindV1[] = Object.freeze([
@@ -145,7 +146,6 @@ function ratioCost(km: number, ratio?: Readonly<{ numerator: string; denominator
   if (result > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("breakeven_amount_overflow");
   return Number(result);
 }
-
 /** Calculates a date-inclusive period; all summaries are sums of canonical daily rows. */
 export function calculateFullCostBreakevenV1(input: BreakevenInputV1): BreakevenPeriodResultV1 {
   const periodDays = days(input.from, input.to);
@@ -264,7 +264,6 @@ export function calculateFullCostBreakevenV1(input: BreakevenInputV1): Breakeven
     weeklyBucket.businessKm = safeAdd(weeklyBucket.businessKm, row.businessKm);
     if (row.activeDrivingDay) weeklyBucket.activeDrivingDayCount++;
     distanceWeekly.set(week, weeklyBucket);
-
     const month = row.date.slice(0, 7);
     const monthlyBucket = distanceMonthly.get(month) ?? {
       from: row.date, to: row.date, businessKm: 0, activeDrivingDayCount: 0,
@@ -294,7 +293,93 @@ export function calculateFullCostBreakevenV1(input: BreakevenInputV1): Breakeven
     weekly: Object.freeze(toDistanceBuckets(distanceWeekly)),
     monthly: Object.freeze(toDistanceBuckets(distanceMonthly)),
   });
+  const componentDefinitions = [
+    { id: "fuel", costKind: "fuel", completenessSources: ["fuel-rate-history", "active-driving-day-distance"] },
+    { id: "maintenance", costKind: "maintenance", completenessSources: ["maintenance-accruals", "active-driving-day-distance"] },
+    { id: "platform-fees", costKind: "platform-fee", completenessSources: ["business-expenses"], optionalCompletenessSources: ["platform-fee-corrections"] },
+    { id: "paid-challans", costKind: "traffic-challan", completenessSources: ["business-expenses"], optionalCompletenessSources: ["traffic-challan-corrections"] },
+    { id: "miscellaneous-expenses", costKind: "miscellaneous", completenessSources: ["business-expenses", "trip-financials"], optionalCompletenessSources: ["historical-trip-backfills", "miscellaneous-expense-corrections"] },
+    { id: "compliance", costKind: "compliance", completenessSources: ["compliance-allocation"] },
+    { id: "emi", costKind: "emi", completenessSources: ["emi-allocation"] },
+  ] as const;
+  const componentResults = Object.fromEntries(componentDefinitions.map(definition => {
+    const aliases = definition.completenessSources.flatMap(source =>
+      source === "fuel-rate-history" ? ["fuel"] : source === "emi-allocation" || source === "compliance-allocation"
+        ? ["finance-and-compliance-allocation", "finance"] : []);
+    const sourceStates = [
+      ...definition.completenessSources.map(source =>
+        input.completeness.find(item => item.source === source) ??
+        input.completeness.find(item => aliases.includes(item.source))),
+      ...(("optionalCompletenessSources" in definition ? definition.optionalCompletenessSources : []) ?? [])
+        .map(source => input.completeness.find(item => item.source === source)).filter(Boolean),
+    ];
+    const sourceState = sourceStates.find(state => state && state.status !== "complete") ?? sourceStates[0];
+    const ready = sourceStates.every(state => state?.status === "complete");
+    const provenance = definition.costKind === "fuel" || definition.costKind === "maintenance"
+      ? input.dailyActivity.flatMap(activity => activity.sourceRefs ?? [
+          { sourceId: activity.distanceSourceId, revision: activity.distanceSourceRevision },
+        ]).filter(ref => definition.costKind === "fuel"
+          ? /fuel|distance|daily-business-km/i.test(ref.sourceId)
+          : /maintenance|distance|daily-business-km/i.test(ref.sourceId))
+      : input.datedCosts.filter(cost => cost.kind === definition.costKind)
+          .flatMap(cost => cost.sourceRefs?.length ? cost.sourceRefs : [
+            { sourceId: cost.sourceId, revision: cost.sourceRevision },
+          ]);
+    const base = {
+      componentId: definition.id,
+      currency: "INR" as const,
+      period: { from: input.from, to: input.to },
+      provenance,
+    };
+    if (ready) return [definition.id, Object.freeze({
+      ...base, status: "available" as const,
+      value: daily.reduce((sum, row) => safeAdd(sum, row.costs[definition.costKind]), 0),
+    })];
+    return [definition.id, Object.freeze({
+      ...base,
+      status: !sourceState || sourceState.status === "unavailable" ? "unavailable" as const : "incomplete" as const,
+      reason: sourceStates.filter(state => state && state.status !== "complete")
+        .map(state => state?.detail?.trim()).filter(Boolean).join(" ") ||
+        "No successful source-read readiness evidence exists for this component and period.",
+    })];
+  })) as BreakevenPeriodResultV1["componentResults"];
+  const distanceState = input.completeness.find(item => item.source === "active-driving-day-distance");
+  const distanceProvenance = sourceRevisions.filter(ref => ref.sourceId.includes("daily-business-km") || ref.sourceId.includes("distance"));
+  const distanceResult = !distanceState || distanceState.status === "unavailable" || distanceState.status === "incomplete" || distanceState.status === "review-required"
+    ? Object.freeze({
+        componentId: "confirmed-business-distance", status: !distanceState || distanceState.status === "unavailable" ? "unavailable" as const : "incomplete" as const,
+        period: { from: input.from, to: input.to }, provenance: distanceProvenance,
+        reason: distanceState?.detail?.trim() || "No successful confirmed-distance source read exists for this period.",
+      })
+    : Object.freeze({
+        componentId: "confirmed-business-distance", status: "available" as const,
+        value: confirmedBusinessKm,
+        period: { from: input.from, to: input.to }, provenance: distanceProvenance,
+      });
+  const activeDayClassificationState = input.completeness.find(item => item.source === "active-driving-day-classification");
+  const activeDrivingDaysResult = Object.freeze(distanceResult.status !== "available"
+    ? { componentId: "active-driving-days", status: distanceResult.status,
+        reason: distanceResult.reason || "Authoritative confirmed-distance evidence is incomplete.",
+        period: { from: input.from, to: input.to }, provenance: distanceProvenance }
+    : activeDayClassificationState && activeDayClassificationState.status !== "complete"
+      ? { componentId: "active-driving-days", status: activeDayClassificationState.status === "unavailable" ? "unavailable" as const : "incomplete" as const,
+          reason: activeDayClassificationState.detail || "Authoritative active-working-day classification is incomplete.",
+          period: { from: input.from, to: input.to }, provenance: distanceProvenance }
+      : { componentId: "active-driving-days", status: "available" as const, value: activeDrivingDayCount,
+          period: { from: input.from, to: input.to }, provenance: distanceProvenance });
+  const sharedPrerequisites = buildFullCostSharedPrerequisitesV1({
+    businessStartDate: input.businessStartDate,
+    businessStartDateSourceRef: input.businessStartDateSourceRef,
+    vehicleIdentity: input.vehicleIdentity,
+    confirmedBusinessDistance: distanceResult,
+  });
   return Object.freeze({
+    componentResults: Object.freeze({
+      ...componentResults,
+      "confirmed-business-distance": distanceResult,
+      "active-driving-days": activeDrivingDaysResult,
+    }),
+    sharedPrerequisites,
     from: input.from, to: input.to,
     totalCostPaise: daily.reduce((sum, row) => safeAdd(sum, row.totalCostPaise), 0),
     activeDrivingDayCount,

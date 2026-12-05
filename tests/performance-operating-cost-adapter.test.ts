@@ -48,6 +48,62 @@ describe("Performance operating cost adapter v1", () => {
     ]);
   });
 
+  it("preserves the paid challan payment date when projecting Performance daily costs", async () => {
+    const projection: FullCostBreakevenSourceProjectionV1 = {
+      dailyActivity: [],
+      datedCosts: [{
+        date: "2026-11-16", amountPaise: 1200, kind: "traffic-challan",
+        sourceId: "paid-challan-payment-day", sourceRevision: 1,
+      }],
+      completeness: [],
+    };
+    const adapter = new PerformanceOperatingCostAdapterV1({
+      getSourceProjection: async () => projection,
+    });
+    await expect(adapter.listDailyCosts("2026-11-16", "2026-11-16")).resolves.toEqual([
+      expect.objectContaining({
+        date: "2026-11-16", kind: "traffic-challan", amountPaise: 1200,
+        sourceRefs: [{ sourceId: "paid-challan-payment-day", revision: 1 }],
+      }),
+    ]);
+  });
+
+  it("calculates selected Full-Cost periods from the prepared lifetime projection", async () => {
+    let reads = 0;
+    const adapter = new PerformanceOperatingCostAdapterV1({
+      getSourceProjection: async () => {
+        reads++;
+        return {
+          businessStartDate: "2026-01-01",
+          businessSettingsSourceId: "business-settings:primary",
+          businessSettingsRevision: 3,
+          vehicleIdentity: { vehicleId: "vehicle-1", vehicleRevision: 2 },
+          dailyActivity: [{
+            date: "2026-01-15", businessKm: 0, activeDrivingDay: false,
+            distanceSourceId: "work:daily-business-km:vehicle-1:2026-01-15",
+            distanceSourceRevision: 1, sourceRefs: [],
+            fuelSourceRefs: [], maintenanceSourceRefs: [],
+          }],
+          datedCosts: [],
+          completeness: [
+            { source: "finance-and-compliance-allocation", status: "complete" },
+            { source: "business-expenses", status: "complete" },
+            { source: "fuel-rate-history", status: "complete" },
+            { source: "maintenance-accruals", status: "complete" },
+            { source: "active-driving-day-distance", status: "complete" },
+          ],
+        };
+      },
+    });
+    await adapter.prepareSnapshot("2026-01-01", "2026-01-31");
+    const selected = await adapter.calculateFullCost("2026-01-15", "2026-01-16");
+    const lifetime = await adapter.calculateFullCost("2026-01-01", "2026-01-31");
+    expect(reads).toBe(1);
+    expect(selected).toMatchObject({ from: "2026-01-15", to: "2026-01-16", totalCostPaise: 0 });
+    expect(lifetime).toMatchObject({ from: "2026-01-01", to: "2026-01-31", totalCostPaise: 0 });
+    adapter.releaseSnapshot();
+  });
+
   it("combines completeness from independent source owners", async () => {
     const composite = new PerformanceCompletenessCompositeV1([
       { getCompleteness: async () => [{ source: "operating", status: "complete" }] },

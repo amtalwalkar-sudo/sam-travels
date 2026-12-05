@@ -23,7 +23,8 @@ const rows = [
   { installmentNumber: 2, dueDate: "2026-02-01", installmentAmountPaise: 2_800 },
   { installmentNumber: 3, dueDate: "2026-03-01", installmentAmountPaise: 3_100 },
 ];
-function createService(options: { settlement?: boolean; overlap?: boolean; records?: typeof complianceRecord[] } = {}, provenanceRepository?: unknown) {
+function createService(options: { settlement?: boolean; overlap?: boolean; records?: typeof complianceRecord[];
+  onComplianceRead?: () => void; onLoanRead?: () => void } = {}, provenanceRepository?: unknown) {
   const overview = {
     records: options.records ?? (options.overlap ? [complianceRecord, {
       ...complianceRecord, id: "feature:compliance:123e4567-e89b-42d3-a456-426614174002",
@@ -42,14 +43,14 @@ function createService(options: { settlement?: boolean; overlap?: boolean; recor
     { async get() { return { id: "feature:business-settings:business", revision: 7,
       data: { schemaVersion: 1, businessStartDate: "2026-02-15" } }; } } as never,
     {
-      async getAllocationOverview() { return overview; },
+      async getAllocationOverview() { options.onComplianceRead?.(); return overview; },
       async listCorrectionReferences(targetRecordId: string) {
         return targetRecordId === complianceRecord.id
           ? [{ sourceId: "historical-correction:compliance-premium", revision: 1 }]
           : [];
       },
     } as never,
-    { async list() { return [loan]; } } as never,
+    { async list() { options.onLoanRead?.(); return [loan]; } } as never,
     { async getScheduleHistory() { return {
       currentScheduleVersion: 2,
       versions: [
@@ -74,6 +75,44 @@ function createService(options: { settlement?: boolean; overlap?: boolean; recor
 }
 
 describe("BusinessStartDateCostAllocationService", () => {
+  it("reads EMI allocation without touching Compliance records or correction chains", async () => {
+    let complianceReads = 0;
+    const report = await createService({
+      onComplianceRead: () => { complianceReads++; throw new Error("compliance_source_unavailable"); },
+    }).getEmiReport();
+    expect(complianceReads).toBe(0);
+    expect(report.result.sources.every(source => source.sourceKind === "emi" || source.sourceKind === "pre-business-pool"))
+      .toBe(true);
+    expect(report.result.sources.some(source => source.sourceKind === "emi")).toBe(true);
+  });
+
+  it("does not persist a component-only report as canonical combined allocation provenance", async () => {
+    const records = new Map<string, any>();
+    const repository = {
+      async get(id: string) { return records.get(id); },
+      async list() { return [...records.values()]; },
+      async compareAndSet(id: string, expectedRevision: number | null, next: any) {
+        if (expectedRevision === null ? records.has(id) : records.get(id)?.revision !== expectedRevision) return false;
+        records.set(id, next);
+        return true;
+      },
+    };
+    const report = await createService({}, repository).getEmiReport();
+    expect(report.provenance).toBeUndefined();
+    expect(report.provenanceHistory).toBeUndefined();
+    expect(records.size).toBe(0);
+  });
+
+  it("reads Compliance allocation without touching loans, prepayments, or EMI payments", async () => {
+    let loanReads = 0;
+    const report = await createService({
+      onLoanRead: () => { loanReads++; throw new Error("loan_source_unavailable"); },
+    }).getComplianceReport();
+    expect(loanReads).toBe(0);
+    expect(report.result.sources.every(source => source.sourceKind === "compliance" || source.sourceKind === "pre-business-pool"))
+      .toBe(true);
+    expect(report.result.sources.some(source => source.sourceKind === "compliance")).toBe(true);
+  });
   it("ignores concurrent non-financial form-draft updates while fencing committed source records", async () => {
     const draftId = "__sam_travels_form_working_copy__:admin.misc-business-expense:123e4567-e89b-42d3-a456-426614174099";
     const draft = {

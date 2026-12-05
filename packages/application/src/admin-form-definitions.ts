@@ -235,7 +235,7 @@ export const TRAFFIC_CHALLAN_FORM_V1 = Object.freeze<FormDefinition>({
   purpose: "Record a vehicle traffic challan and payment state",
   primaryAction: "save",
   fields: [
-    { id: "businessDate", label: "Issue date", type: "date", required: true },
+    { id: "businessDate", label: "Payment date", type: "date", required: true },
     { id: "vehicleId", label: "Vehicle", type: "text", required: true, maxLength: 160 },
     { id: "driverId", label: "Driver", type: "text", maxLength: 160 },
     { id: "amountRupees", label: "Challan amount (₹)", type: "number", required: true },
