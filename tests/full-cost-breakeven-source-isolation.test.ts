@@ -110,5 +110,9 @@ describe("Full-Cost independent Fuel and Maintenance reads", () => {
       source: "maintenance-accruals", status: "unavailable",
       detail: expect.stringContaining("maintenance_store_unavailable"),
     }));
+    const calculated = await service.calculate(operationalDate, operationalDate);
+    expect(calculated.componentResults.fuel).toMatchObject({ status: "available", value: 3_000 });
+    expect(calculated.componentResults.maintenance.status).toBe("unavailable");
+    expect("value" in calculated.componentResults.maintenance).toBe(false);
   });
 });
