@@ -142,13 +142,31 @@ export class BusinessStartDateCostAllocationService {
   }
 
   async getReport(): Promise<BusinessStartDateCostAllocationReportV1> {
+    return this.getReportForSources("all");
+  }
+
+  /** Reads only Compliance-owned inputs; a loan/prepayment/payment read cannot block Compliance. */
+  async getComplianceReport(): Promise<BusinessStartDateCostAllocationReportV1> {
+    return this.getReportForSources("compliance");
+  }
+
+  /** Reads only EMI-owned inputs; a Compliance overview/correction read cannot block EMI. */
+  async getEmiReport(): Promise<BusinessStartDateCostAllocationReportV1> {
+    return this.getReportForSources("emi");
+  }
+
+  private async getReportForSources(
+    mode: "all" | "compliance" | "emi",
+  ): Promise<BusinessStartDateCostAllocationReportV1> {
     const repositorySnapshotBefore = await this.snapshotBoundary?.capture();
     const [settings, overview, loans] = await Promise.all([
-      this.settings.get(), this.complianceAnalysis.getAllocationOverview(), this.loans.list(),
+      this.settings.get(),
+      mode !== "emi" ? this.complianceAnalysis.getAllocationOverview() : Promise.resolve(undefined),
+      mode !== "compliance" ? this.loans.list() : Promise.resolve(undefined),
     ]);
     if (!settings) throw new Error("business_start_date_not_configured");
     const businessStartDate = settings.data.businessStartDate;
-    const sourceCorrectionRefs = this.complianceAnalysis.listCorrectionReferences
+    const sourceCorrectionRefs = overview && this.complianceAnalysis.listCorrectionReferences
       ? (await Promise.all(overview.records.map(async record => ({
           sourceId: record.id,
           refs: await this.complianceAnalysis.listCorrectionReferences!(record.id),
@@ -156,8 +174,8 @@ export class BusinessStartDateCostAllocationService {
       : [];
     const sources = [];
 
-    for (const record of overview.records) {
-      const related = overview.overlaps.filter(item =>
+    for (const record of overview?.records ?? []) {
+      const related = (overview?.overlaps ?? []).filter(item =>
         (item.firstRecordId === record.id || item.secondRecordId === record.id) &&
         item.reviewStatus !== "confirmed");
       const input: ComplianceAllocationInputV1 = {
@@ -214,7 +232,7 @@ export class BusinessStartDateCostAllocationService {
       }));
     }
 
-    const loanHistories = await Promise.all(loans.map(async loan => ({
+    const loanHistories = await Promise.all((loans ?? []).map(async loan => ({
       loan, history: await this.prepayments.getScheduleHistory(loan.id),
       payments: await this.payments.list(loan.id),
     })));
