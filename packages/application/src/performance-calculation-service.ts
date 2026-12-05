@@ -1,4 +1,6 @@
 import { performanceSourceResultV1 } from "../../domain/src/performance-source-readiness-v1";
+import { applyPerformanceFullCostDriverTargetV1 } from "../../domain/src/performance-driver-target-v1";
+import type { BreakevenPeriodResultV1 } from "../../domain/src/full-cost-breakeven";
 import {
   calculatePerformanceV1,
   type PerformanceCalculationInputV1,
@@ -33,6 +35,7 @@ export interface PerformanceRevenueReadModel extends PerformanceSnapshotReadMode
   listVerifiedDailyRevenue(from: string, to: string): Promise<readonly PerformanceDailyRevenueInputV1[]>;
 }
 export interface PerformanceOperatingCostReadModel extends PerformanceSnapshotReadModel {
+  calculateFullCost?(from: string, to: string): Promise<BreakevenPeriodResultV1>;
   listDailyCosts(from: string, to: string): Promise<readonly Readonly<{
     date: string; kind: PerformanceOperatingCostKindV1; amountPaise: number; verified: boolean;
     sourceRefs: PerformanceDailyCostInputV1["sourceRefs"];
@@ -121,6 +124,15 @@ export class PerformanceCalculationServiceV1 {
       this.sources.manualPreBusinessCosts.listEntries(),
       this.sources.completeness.getCompleteness(businessStartDate, periodTo),
     ]);
+    // Both Full-Cost periods are calculated from the operating-cost adapter's
+    // already-prepared projection. This keeps Fuel, Maintenance, expenses and
+    // active-day evidence on the same source snapshot as Performance costs.
+    const fullCostRead = this.sources.operatingCosts.calculateFullCost
+      ? await Promise.allSettled([
+          this.sources.operatingCosts.calculateFullCost(periodFrom, periodTo),
+          this.sources.operatingCosts.calculateFullCost(businessStartDate, periodTo),
+        ])
+      : undefined;
     const monthlyDriverTargetPaise = monthlyTargetRead.status === "fulfilled"
       ? monthlyTargetRead.value : 0;
     const revenue = revenueRead.status === "fulfilled" ? revenueRead.value : [];
@@ -292,7 +304,23 @@ export class PerformanceCalculationServiceV1 {
       costs: [...operatingCosts, ...emiCosts, ...complianceCosts],
       preBusinessRecovery, completeness, sourceSnapshotId, sourceReadiness,
     };
-      return calculatePerformanceV1(input);
+      const result = calculatePerformanceV1(input);
+      const periodFullCost = fullCostRead?.[0];
+      const lifetimeFullCost = fullCostRead?.[1];
+      return applyPerformanceFullCostDriverTargetV1({
+        result,
+        revenue,
+        fullCost: {
+          ...(periodFullCost?.status === "fulfilled" ? { period: periodFullCost.value } : {}),
+          ...(lifetimeFullCost?.status === "fulfilled" ? { lifetime: lifetimeFullCost.value } : {}),
+          ...(periodFullCost?.status === "rejected" ? {
+            periodFailureReason: periodFullCost.reason instanceof Error ? periodFullCost.reason.message : String(periodFullCost.reason),
+          } : {}),
+          ...(lifetimeFullCost?.status === "rejected" ? {
+            lifetimeFailureReason: lifetimeFullCost.reason instanceof Error ? lifetimeFullCost.reason.message : String(lifetimeFullCost.reason),
+          } : {}),
+        },
+      });
     } finally {
       preparedSources.forEach(source =>
         (source as PerformanceSnapshotReadModel).releaseSnapshot?.());
