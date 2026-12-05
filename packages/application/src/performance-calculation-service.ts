@@ -257,7 +257,7 @@ export class PerformanceCalculationServiceV1 {
             reason: "One or more source completeness checks require review.",
             provenance: [], period }
         : resultFor("source-completeness", completenessRead, 0, []),
-      driverTarget: performanceSourceResultV1("driver-target", monthlyDriverTargetPaise, undefined, [], period),
+      driverTarget: resultFor("driver-target", monthlyTargetRead, monthlyDriverTargetPaise, []),
     });
     const input: PerformanceCalculationInputV1 = {
       businessStartDate, periodFrom, periodTo, monthlyDriverTargetPaise,
