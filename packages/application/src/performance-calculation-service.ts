@@ -104,10 +104,14 @@ export class PerformanceCalculationServiceV1 {
         (source as PerformanceSnapshotReadModel).getSourceSnapshotIdentity?.()));
       const identitySet = new Set(snapshotIdentities.filter((value): value is string => Boolean(value)));
       if (identitySet.size > 1) throw new Error("performance_source_snapshot_revision_mismatch");
+    // Keep source reads independent. A rejected read contributes an explicit
+    // unavailable completeness entry and no rows; it must not erase unrelated
+    // verified source results. The monthly target remains a hard prerequisite
+    // for the target/passbook calculation and is therefore not defaulted.
     const [
-      monthlyDriverTargetPaise, revenue, operatingCosts, emiCosts, complianceCosts,
-      manualRecovery, completeness,
-    ] = await Promise.all([
+      monthlyTargetRead, revenueRead, operatingCostsRead, emiRead,
+      complianceRead, manualRecoveryRead, completenessRead,
+    ] = await Promise.allSettled([
       this.sources.driverTarget.getMonthlyTargetPaise(),
       this.sources.revenue.listVerifiedDailyRevenue(businessStartDate, periodTo),
       this.sources.operatingCosts.listDailyCosts(businessStartDate, periodTo),
@@ -116,6 +120,32 @@ export class PerformanceCalculationServiceV1 {
       this.sources.manualPreBusinessCosts.listEntries(),
       this.sources.completeness.getCompleteness(businessStartDate, periodTo),
     ]);
+    if (monthlyTargetRead.status === "rejected") {
+      throw new Error("performance_driver_target_unavailable:" +
+        (monthlyTargetRead.reason instanceof Error ? monthlyTargetRead.reason.message : String(monthlyTargetRead.reason)));
+    }
+    const monthlyDriverTargetPaise = monthlyTargetRead.value;
+    const revenue = revenueRead.status === "fulfilled" ? revenueRead.value : [];
+    const operatingCosts = operatingCostsRead.status === "fulfilled" ? operatingCostsRead.value : [];
+    const emiCosts = emiRead.status === "fulfilled" ? emiRead.value : [];
+    const complianceCosts = complianceRead.status === "fulfilled" ? complianceRead.value : [];
+    const manualRecovery = manualRecoveryRead.status === "fulfilled" ? manualRecoveryRead.value : [];
+    const completeness: PerformanceCompletenessV1[] = [
+      ...(completenessRead.status === "fulfilled" ? completenessRead.value : []),
+      ...([
+        ["revenue", revenueRead],
+        ["operating-costs", operatingCostsRead],
+        ["emi", emiRead],
+        ["compliance", complianceRead],
+        ["manual-pre-business-costs", manualRecoveryRead],
+        ["source-completeness", completenessRead],
+      ] as const).flatMap(([source, outcome]) => outcome.status === "rejected" ? [{
+        source,
+        status: "unavailable" as const,
+        detail: "Source read failed: " +
+          (outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason)),
+      }] : []),
+    ];
 
     const sourceSnapshotIdentitiesAfter = await Promise.all(preparedSources.map(source =>
       (source as PerformanceSnapshotReadModel).getSourceSnapshotIdentity?.()));
