@@ -1,3 +1,5 @@
+import { buildFullCostSharedPrerequisitesV1 } from "./full-cost-breakeven-prerequisites";
+
 /**
  * Full-cost breakeven calculation v1.
  *
@@ -358,37 +360,10 @@ export function calculateFullCostBreakevenV1(input: BreakevenInputV1): Breakeven
         value: confirmedBusinessKm,
         period: { from: input.from, to: input.to }, provenance: distanceProvenance,
       });
-  const validBusinessStartDate = (() => {
-    if (!input.businessStartDate) return false;
-    try { assertDate(input.businessStartDate); return true; } catch { return false; }
-  })();
-  const businessStartDateResult = validBusinessStartDate && input.businessStartDateSourceRef
-    ? Object.freeze({
-        componentId: "business-start-date", status: "available" as const,
-        value: input.businessStartDate!,
-        provenance: [input.businessStartDateSourceRef],
-      })
-    : Object.freeze({
-        componentId: "business-start-date", status: "unavailable" as const,
-        reason: "A verified Business Start Date and its settings revision are required for canonical EMI and Compliance allocation.",
-        provenance: [],
-      });
-  const vehicleIdentityResult = input.vehicleIdentity &&
-      input.vehicleIdentity.vehicleId.trim() &&
-      Number.isSafeInteger(input.vehicleIdentity.vehicleRevision) && input.vehicleIdentity.vehicleRevision > 0
-    ? Object.freeze({
-        componentId: "vehicle-identity", status: "available" as const,
-        value: input.vehicleIdentity.vehicleId,
-        provenance: [{ sourceId: input.vehicleIdentity.vehicleId, revision: input.vehicleIdentity.vehicleRevision }],
-      })
-    : Object.freeze({
-        componentId: "vehicle-identity", status: "unavailable" as const,
-        reason: "A single active operating vehicle identity and revision are required for Work distance, Fuel and Maintenance.",
-        provenance: [],
-      });
-  const sharedPrerequisites = Object.freeze({
-    businessStartDate: businessStartDateResult,
-    vehicleIdentity: vehicleIdentityResult,
+  const sharedPrerequisites = buildFullCostSharedPrerequisitesV1({
+    businessStartDate: input.businessStartDate,
+    businessStartDateSourceRef: input.businessStartDateSourceRef,
+    vehicleIdentity: input.vehicleIdentity,
     confirmedBusinessDistance: distanceResult,
   });
   return Object.freeze({
