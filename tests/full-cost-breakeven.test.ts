@@ -104,6 +104,27 @@ describe("Full-cost breakeven calculation v1", () => {
         distanceSourceId: "d", distanceSourceRevision: 1 }],
     }))).toThrow("breakeven_fuel_rate_unavailable");
   });
+
+  it("withholds an unavailable Fuel component without withholding verified Maintenance", () => {
+    const result = calculateFullCostBreakevenV1(fixture({
+      dailyActivity: [{
+        date: "2026-11-01", businessKm: 10, fuelCostPaise: 0, maintenanceCostPaise: 200,
+        distanceSourceId: "distance-verified", distanceSourceRevision: 2,
+        sourceRefs: [{ sourceId: "maintenance-accrual-1", revision: 3 }],
+      }],
+      completeness: [
+        { source: "fuel-rate-history", status: "unavailable", detail: "No qualifying full-tank interval is available." },
+        { source: "maintenance-accruals", status: "complete" },
+      ],
+    }));
+    expect(result.componentResults.fuel).toMatchObject({
+      status: "unavailable",
+      reason: "No qualifying full-tank interval is available.",
+    });
+    expect("value" in result.componentResults.fuel).toBe(false);
+    expect(result.componentResults.maintenance).toMatchObject({ status: "available", value: 200 });
+  });
+
   it("accepts explicit daily source amounts and preserves every source revision", () => {
     const result = calculateFullCostBreakevenV1(fixture({
       dailyActivity: [{
