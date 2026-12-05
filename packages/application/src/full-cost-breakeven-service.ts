@@ -30,7 +30,8 @@ export class FullCostBreakevenService {
     private readonly vehicles: Pick<VehicleService, "list">,
     private readonly maintenance: Pick<MaintenanceService, "listVehicleRecords">,
     private readonly expenses: Pick<BusinessExpensesService, "listExpenseEntries" | "listDailyExpenseOutputs" | "listFuelPurchases" | "listFuelCostRateHistory"> & Partial<Pick<BusinessExpensesService, "listCorrectionReferences">>,
-    private readonly allocation: Pick<BusinessStartDateCostAllocationService, "getReport">,
+    private readonly allocation: Pick<BusinessStartDateCostAllocationService, "getReport"> &
+      Partial<Pick<BusinessStartDateCostAllocationService, "getEmiReport" | "getComplianceReport">>,
     private readonly tripFinancials: Pick<TripFinancialService, "submittedTripFinancialRecords">,
     /** Shared authoritative records repository used to verify Work daily shift projections. */
     private readonly recordRepository?: Pick<RecordRepository, "list">,
@@ -64,7 +65,38 @@ export class FullCostBreakevenService {
         Promise.resolve().then(() => this.vehicles.list()),
         Promise.resolve().then(() => this.expenses.listExpenseEntries()),
         Promise.resolve().then(() => this.expenses.listDailyExpenseOutputs()),
-        Promise.resolve().then(() => this.allocation.getReport()),
+        Promise.resolve().then(async () => {
+          if (this.allocation.getEmiReport && this.allocation.getComplianceReport) {
+            const [emiRead, complianceRead] = await Promise.allSettled([
+              this.allocation.getEmiReport(),
+              this.allocation.getComplianceReport(),
+            ]);
+            if (emiRead.status === "rejected" && complianceRead.status === "rejected") {
+              throw new Error("both EMI and Compliance allocation reads failed: " +
+                readFailure(emiRead.reason) + "; " + readFailure(complianceRead.reason));
+            }
+            const baseline = emiRead.status === "fulfilled" ? emiRead.value : complianceRead.value;
+            if (emiRead.status === "fulfilled" && complianceRead.status === "fulfilled" &&
+                (emiRead.value.businessStartDate !== complianceRead.value.businessStartDate ||
+                 emiRead.value.businessSettingsSourceId !== complianceRead.value.businessSettingsSourceId ||
+                 emiRead.value.businessSettingsRevision !== complianceRead.value.businessSettingsRevision)) {
+              throw new Error("full_cost_business_start_date_allocation_snapshot_mismatch");
+            }
+            return {
+              report: {
+                ...baseline,
+                result: { ...baseline.result, sources: [
+                  ...(emiRead.status === "fulfilled" ? emiRead.value.result.sources : []),
+                  ...(complianceRead.status === "fulfilled" ? complianceRead.value.result.sources : []),
+                ] },
+              },
+              emiFailure: emiRead.status === "rejected" ? readFailure(emiRead.reason) : undefined,
+              complianceFailure: complianceRead.status === "rejected" ? readFailure(complianceRead.reason) : undefined,
+            };
+          }
+          const report = await this.allocation.getReport();
+          return { report, emiFailure: undefined, complianceFailure: undefined };
+        }),
         Promise.resolve().then(() => this.tripFinancials.submittedTripFinancialRecords()),
         Promise.resolve().then(() => this.recordRepository ? this.recordRepository.list<unknown>() : undefined),
         Promise.resolve().then(() => this.expenses.listFuelPurchases()),
@@ -76,7 +108,7 @@ export class FullCostBreakevenService {
     if (vehiclesRead.status === "rejected") throw new Error("full_cost_vehicle_identity_read_unavailable: " + readFailure(vehiclesRead.reason));
     if (allocationRead.status === "rejected") throw new Error("full_cost_business_start_date_allocation_read_unavailable: " + readFailure(allocationRead.reason));
     const vehicles = vehiclesRead.value;
-    const allocationReport = allocationRead.value;
+    const allocationReport = allocationRead.value.report;
     const expenses = expensesRead.status === "fulfilled" ? expensesRead.value : [];
     const dailyExpenseOutputs = dailyExpensesRead.status === "fulfilled" ? dailyExpensesRead.value : [];
     const tripFinancialRecords = tripFinancialsRead.status === "fulfilled" ? tripFinancialsRead.value : [];
@@ -129,7 +161,10 @@ export class FullCostBreakevenService {
     }
     const configuredDriverId = operating?.driverId;
     const completeness: BreakevenCompletenessV1[] = [
-      { source: "finance-and-compliance-allocation", status: "complete" },
+      { source: "emi-allocation", status: allocationRead.value.emiFailure ? "unavailable" : "complete",
+        ...(allocationRead.value.emiFailure ? { detail: "EMI allocation source read failed: " + allocationRead.value.emiFailure } : {}) },
+      { source: "compliance-allocation", status: allocationRead.value.complianceFailure ? "unavailable" : "complete",
+        ...(allocationRead.value.complianceFailure ? { detail: "Compliance allocation source read failed: " + allocationRead.value.complianceFailure } : {}) },
       { source: "business-expenses", status: expenseReadFailure || [...correctionReadFailures.keys()].some(id => expenses.some(record => record.id === id)) ? "unavailable" : "complete",
         ...((expenseReadFailure || [...correctionReadFailures.keys()].some(id => expenses.some(record => record.id === id))) ? {
           detail: [
@@ -326,7 +361,8 @@ export class FullCostBreakevenService {
       if (source.disposition === "overlap_review_required" &&
           (source.eligibleFrom === undefined || source.eligibleFrom <= to) &&
           (source.eligibleTo === undefined || source.eligibleTo >= from)) {
-        completeness[0] = { source: "finance-and-compliance-allocation", status: "review-required",
+        const complianceIndex = completeness.findIndex(item => item.source === "compliance-allocation");
+        completeness[complianceIndex] = { source: "compliance-allocation", status: "review-required",
           detail: "Compliance overlap requires review: " + source.sourceId };
       }
       for (const row of source.daily) {
