@@ -236,3 +236,10 @@ Fuel historical maturation and automatic backfill remain explicitly deferred. If
 | Browser–Android/Room parity | Shared Work source facts are preserved; native projection parity has not yet been implemented/verified | Pending | Pending |
 | Encrypted backup/restore and restored recomputation | Existing Work/Fuel source backup coverage; historical derived projection is recomputed, not persisted | Pending | Pending |
 
+## Phase 2 closeout — 2026-12-06
+
+**Status: closed on PR #115 head `aaaa7d2257323fb23ffbb51e90baa0f82c4677bb`.** Exact-head pull-request CI run #7290 (run ID `47565920753`) passed all six required jobs: web regression/build/rendered PWA acceptance, architecture, Android Room/workflow/backup reliability, production geocoder verification, cross-platform encrypted backup restore, and integrated regression gate. The web acceptance includes the rendered Admin calculation-diagnostics panel, Full-Cost readiness, Performance/Driver Target/Passbook, Work/Shift, Fuel entry, Maintenance history and Admin forms.
+
+This closeout supersedes older Phase 2 entries above that say the Admin diagnostics browser acceptance or exact-head Android/backup gates are pending. Physical phone testing remains deferred to the final stage. PR #115 remains draft and unmerged.
+
+**Phase numbering:** this repository-wide ledger defines independent source reads/readiness, Full-Cost composition and Driver Target as Phase 2 (PR #115). Fuel historical maturation/backfill is Phase 3 (PR #116); the Fuel implementation plan's local sequence numbering does not rename the repository-wide phases.
