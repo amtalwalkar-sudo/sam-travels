@@ -116,9 +116,8 @@ export function DriverSection() {
     finally { setBusy(false); }
   }
 
-  const operatingDriver = drivers.find(driver => driver.data.driverId === selectedWorkDriverId)
-    ?? drivers.find(driver => driver.data.lifecycleState === "active")
-    ?? drivers[0];
+  const operatingDriver = drivers.find(driver => driver.data.driverId === selectedWorkDriverId && driver.data.lifecycleState === "active")
+    ?? drivers.find(driver => driver.data.lifecycleState === "active");
 
   return <div className="admin-capability-panel">
     <p className="admin-hint">Driver profile, licence and contact details belong to the Driver. The single active Driver is used automatically for Work; no Admin person, role or manual driver selection is required.</p>
