@@ -211,7 +211,7 @@ describe("FullCostBreakevenService source integration", () => {
       { getReport: async () => ({ result: { sources: [] } }) } as never,
       { submittedTripFinancialRecords: async () => [{
         id: "work:trip-financial-obligation:distance-pending-trip", revision: 1,
-        data: { kind: "cancellation_fee", status: "submitted",
+        data: { kind: "cancellation_fee", status: "submitted", feePaise: 0,
           tripContext: { schemaVersion: 1, shiftId: "shift-a", driverId: "driver-1",
             assignmentId: "assignment-1", vehicleId, operationalDate } },
       }] } as never,
