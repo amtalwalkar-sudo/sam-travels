@@ -93,8 +93,10 @@ export class FullCostBreakevenService {
     // Each fuel source retains its own failure reason while fuel remains isolated from other components.
     const fuelPurchases = fuelPurchasesRead.status === "fulfilled" ? fuelPurchasesRead.value : [];
     const fuelRates = fuelRatesRead.status === "fulfilled" ? fuelRatesRead.value : [];
-    const fuelReadFailure = fuelPurchasesRead.status === "rejected" ? fuelPurchasesRead
-      : fuelRatesRead.status === "rejected" ? fuelRatesRead : undefined;
+    const fuelReadFailures = [
+      ...(fuelPurchasesRead.status === "rejected" ? [{ source: "Fuel purchase", reason: fuelPurchasesRead.reason }] : []),
+      ...(fuelRatesRead.status === "rejected" ? [{ source: "Fuel rate-history", reason: fuelRatesRead.reason }] : []),
+    ];
     let projectedHistoricalBackfills: Awaited<ReturnType<typeof listProjectedHistoricalTripBackfillsV1>> = [];
     let historicalBackfillReadFailure: string | undefined;
     try {
@@ -132,19 +134,25 @@ export class FullCostBreakevenService {
     const completeness: BreakevenCompletenessV1[] = [
       { source: "finance-and-compliance-allocation", status: "complete" },
       { source: "business-expenses", status: expenseReadFailure || [...correctionReadFailures.keys()].some(id => expenses.some(record => record.id === id)) ? "unavailable" : "complete",
-        ...((expenseReadFailure || [...correctionReadFailures].find(([id]) => expenses.some(record => record.id === id))) ? {
-          detail: expenseReadFailure ? "Business expense source read failed: " + expenseReadFailure
-            : "Business expense correction-reference read failed: " + [...correctionReadFailures].find(([id]) => expenses.some(record => record.id === id))?.[1],
+        ...((expenseReadFailure || [...correctionReadFailures.keys()].some(id => expenses.some(record => record.id === id))) ? {
+          detail: [
+            ...(expenseReadFailure ? ["Business expense source read failed: " + expenseReadFailure] : []),
+            ...[...correctionReadFailures].filter(([id]) => expenses.some(record => record.id === id))
+              .map(([id, reason]) => "Business expense correction-reference read failed for " + id + ": " + reason),
+          ].join("; "),
         } : {}) },
       { source: "trip-financials", status: tripReadFailure ? "unavailable" : "complete",
         ...(tripReadFailure ? { detail: "Trip financial source read failed: " + tripReadFailure } : {}) },
       { source: "historical-trip-backfills", status: historicalBackfillReadFailure ? "unavailable" : "complete",
         ...(historicalBackfillReadFailure ? { detail: "Historical trip backfill source read failed: " + historicalBackfillReadFailure } : {}) },
       { source: "fuel-rate-history",
-        status: fuelReadFailure || [...correctionReadFailures.keys()].some(id => fuelPurchases.some(record => record.id === id)) ? "unavailable" : "complete",
-        ...((fuelReadFailure || [...correctionReadFailures].find(([id]) => fuelPurchases.some(record => record.id === id))) ? {
-          detail: fuelReadFailure ? "Fuel purchase or rate-history read failed: " + readFailure(fuelReadFailure.reason)
-            : "Fuel correction-reference read failed: " + [...correctionReadFailures].find(([id]) => fuelPurchases.some(record => record.id === id))?.[1],
+        status: fuelReadFailures.length > 0 || [...correctionReadFailures.keys()].some(id => fuelPurchases.some(record => record.id === id)) ? "unavailable" : "complete",
+        ...((fuelReadFailures.length > 0 || [...correctionReadFailures.keys()].some(id => fuelPurchases.some(record => record.id === id))) ? {
+          detail: [
+            ...fuelReadFailures.map(read => read.source + " read failed: " + readFailure(read.reason)),
+            ...[...correctionReadFailures].filter(([id]) => fuelPurchases.some(record => record.id === id))
+              .map(([id, reason]) => "Fuel correction-reference read failed for " + id + ": " + reason),
+          ].join("; "),
         } : {}) },
       { source: "maintenance-accruals", status: "complete" },
     ];
