@@ -69,7 +69,7 @@ describe("historical Fuel interval-to-daily-kilometre projection", () => {
       date: "2026-11-02", complete: false, businessKm: 0,
       entries: [shift({ allocationStatus: "awaiting_operational_boundary" })],
     }]).get("2026-11-02");
-    expect(result).toMatchObject({ businessKm: 0, fuelCostPaise: 0, complete: false });
+    expect(result).toBeUndefined();
   });
 
   it("rebuilds corrected interval spend deterministically across retries", () => {
