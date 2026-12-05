@@ -17,7 +17,7 @@ export type PerformanceCalculationRuntimeDependenciesV1 = Readonly<{
   adminSettings: Pick<PerformanceAdminSettingsServiceV1,
     "getMonthlyTargetPaise" | "getSourceSnapshotIdentity" | "listEntries" | "prepareSnapshot" | "releaseSnapshot">;
   fullCost: Pick<FullCostBreakevenService, "getSourceProjection">;
-  allocation: Pick<BusinessStartDateCostAllocationService, "getReport">;
+  allocation: Pick<BusinessStartDateCostAllocationService, "getComplianceReport" | "getEmiReport">;
   tripFinancials: Pick<TripFinancialService, "submittedTripFinancialRecords">;
   historicalTripBackfills?: HistoricalTripBackfillRevenueReaderV1;
   historicalTripBackfillCorrections?: HistoricalTripBackfillCorrectionReaderV1;
