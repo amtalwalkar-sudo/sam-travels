@@ -31,7 +31,7 @@ describe("shared browser–Room historical Fuel parity fixture", () => {
       complete: expected.complete,
       sourcePurchaseIds: expected.sourcePurchaseIds,
       sourcePurchaseRevisions: expected.sourcePurchaseRevisions,
-      shiftEventIds: expected.shiftEventIds,
+      shiftEventIds: [...expected.shiftEventIds].sort(),
     });
   });
 });
