@@ -64,6 +64,15 @@ describe("historical Fuel interval-to-daily-kilometre projection", () => {
     expect(result).toMatchObject({ businessKm: 0, fuelCostPaise: 0, complete: false });
   });
 
+  it("withholds a measured operational date when shift odometer evidence is missing", () => {
+    const result = project([baseline, partial, closing], [{
+      date: "2026-11-02", complete: true, businessKm: 40,
+      entries: [shift({ startOdometerKm: undefined, endOdometerKm: undefined })],
+    }]).get("2026-11-02");
+    expect(result).toMatchObject({ businessKm: 0, fuelCostPaise: 0, complete: false });
+    expect(result?.reason).toContain("does not cover all confirmed business kilometres");
+  });
+
   it("keeps unallocated Work contributions withheld", () => {
     const result = project([baseline, partial, closing], [{
       date: "2026-11-02", complete: false, businessKm: 0,
