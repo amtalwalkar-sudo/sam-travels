@@ -61,7 +61,7 @@ formula: selectedInsight.startsWith("cost-kind:")
 };;
 return <section className="performance-dashboard" aria-labelledby="performance-dashboard-title">
 <header className="performance-dashboard-heading">
-<div><small>BUSINESS HEALTH</small><h2 id="performance-dashboard-title">Performance overview</h2>
+<div><small>BUSINESS</small><h2 id="performance-dashboard-title">Performance overview</h2>
 <p>Explore costs and source details using verified records from your business start date.</p></div>
 <span className="performance-version">Calculation v{result?.calculationVersion ?? 1}</span>
 </header>
@@ -107,7 +107,7 @@ onClick={event => { event.preventDefault(); void calculate(); }}>
 <button type="button" className="performance-kpi performance-number-action" aria-label="Explain average business kilometres per active driving day" onClick={() => setSelectedInsight("average-km-active-day")}><small>Average km per active day</small><strong>{distanceProjection?.averageBusinessKmPerActiveDrivingDay == null ? "—" : distanceProjection.averageBusinessKmPerActiveDrivingDay.toLocaleString("en-IN", { maximumFractionDigits: 2 }) + " km"}</strong><span>Confirmed business km ÷ qualifying active driving days</span></button>
 </section>
 <section className="performance-story" aria-labelledby="performance-lifetime-title">
-<div className="performance-story-title"><small>THE BUSINESS STORY</small><h3>Am I ahead of breakeven?</h3></div>
+<div className="performance-story-title"><small>BUSINESS STORY</small><h3>Am I ahead of breakeven?</h3></div>
 <section className="performance-lifetime" aria-labelledby="performance-lifetime-title">
 <header><div><small>FROM BUSINESS START DATE THROUGH PERIOD END</small><h3 id="performance-lifetime-title">Lifetime breakeven & target position</h3></div>
 <button type="button" className={"performance-position performance-number-action " + (lifetimeTargetAchievementAvailable ? (result.lifetime.targetAchievementReadiness.value! >= 0 ? "positive" : "negative") : "")} aria-label="Explain Lifetime target position" onClick={() => setSelectedInsight("lifetime-target-position")}>{lifetimeTargetAchievementAvailable ? signedMoney(result.lifetime.targetAchievementReadiness.value!) : "Unavailable"}</button></header>
@@ -122,7 +122,7 @@ onClick={event => { event.preventDefault(); void calculate(); }}>
 </section>
 </section>
 <section className="performance-understand" aria-labelledby="performance-understand-title">
-<header><small>UNDERSTAND MY BUSINESS</small><h3 id="performance-understand-title">Where the money goes</h3></header>
+<header><small>UNDERSTAND MY BUSINESS</small><h3 id="performance-understand-title">Money breakdown</h3></header>
 <section className="performance-category-panel" aria-labelledby="performance-cost-breakdown-title">
 <h3 id="performance-cost-breakdown-title">Explore performance by period</h3>
 <div className="performance-tabs" role="tablist" aria-label="Performance detail views">
@@ -196,7 +196,7 @@ onClick={event => { event.preventDefault(); void calculate(); }}>
 </section>
 </section>
 <section className="performance-check-numbers" aria-labelledby="performance-check-numbers-title">
-<header><small>CHECK MY NUMBERS</small><h3 id="performance-check-numbers-title">How each figure was calculated</h3></header>
+<header><small>CHECK MY NUMBERS</small><h3 id="performance-check-numbers-title">Figure calculations</h3></header>
 <div className="performance-insight" aria-live="polite"><h4>{insight.label}</h4><p className="performance-formula">{insight.formula}</p><details><summary>Source-record path ({result.provenance.sourceRefs.length} source references)</summary><p>These immutable source IDs and revisions are passed through the Performance calculation provenance from their owning modules. Use the owning module's record/history view to inspect or correct source data; Performance is read-only.</p><ul>{result.provenance.sourceRefs.map((ref, index) => <li key={ref.sourceId + ":" + ref.revision + ":" + index}>{ref.sourceId} · revision {ref.revision}</li>)}</ul></details></div>
 <details className="performance-provenance" id="performance-provenance"><summary>Calculation completeness & source provenance ({result.provenance.sourceRefs.length} source references)</summary>
 {incomplete.length === 0 ? <p>All supplied completeness checks are complete.</p> : <ul>{incomplete.map((item, index) =>
