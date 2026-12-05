@@ -649,3 +649,84 @@ The following decisions must be made explicitly during the phased-plan review ra
 6. How should the Full-Cost and Performance screens label verified zero, partial, unavailable, and review-required figures?
 
 After these decisions are reviewed, prepare the phased execution plan with dependency order, data/migration safety, tests, acceptance criteria, and rollout strategy. Until that plan is reviewed and approved, do not change application code.
+
+
+## Evidence baseline 8 — dependency-based failure isolation and clarified business rules
+
+**User decisions recorded on 2026-12-05 (scope clarification):**
+- Empty platform-fee, traffic-challan, miscellaneous-expense, EMI, Compliance, or revenue collections are acceptable as zero. Do not add “reviewed no expense / no loan / no compliance / no revenue” confirmation workflows solely to distinguish empty from populated sources.
+- A traffic challan is recognized on its **payment date**. An unpaid challan is not yet a paid cost; when paid, use the payment date for expense recognition.
+- A shift that starts and ends without a trip is a non-working day.
+- A driver who proceeds to pickup and then cancels, even with zero cancellation fee, has worked and the day is a working zero-revenue day.
+- Whether another calculation can continue after a source failure must be determined by its actual dependencies.
+- The Full-Cost headline may remain visible with drill-down detail; the desired drill-down layers are a future presentation step. Do not make headline re-labelling a prerequisite for this dependency-isolation work.
+
+### Finding 35 — dependency graph for Full-Cost Breakeven
+
+The current Full-Cost source projection combines multiple reads before building the output. The dependency map below separates the *logical calculation dependency* from the current implementation's unnecessarily broad orchestration dependency.
+
+| Result/component | Data it actually depends on | If this source fails, what should remain calculable |
+|---|---|---|
+| Platform fees, paid challans, miscellaneous costs | Business expense entries and their daily projection/correction/reversal data; vehicle/driver attribution rules where present | These three entered-expense categories are affected. Fuel, Maintenance, EMI, Compliance and other independently loaded categories should remain available. |
+| Fuel cost | Confirmed allocated Work business km for the operational date; effective fuel cost/km rate; fuel purchase/correction provenance used to establish that rate | Fuel cost and fuel-per-km outputs are unavailable/incomplete. Entered expenses, EMI, Compliance and Maintenance should remain calculable if their own inputs are sound. |
+| Maintenance cost | Confirmed allocated Work business km; immutable daily Maintenance accrual; effective Maintenance rate and source/revision reconciliation | Maintenance cost is unavailable/incomplete. Fuel, entered expenses, EMI and Compliance should remain calculable if their own inputs are sound. |
+| EMI | Business Start Date; loan records; prepayment schedule history; payment/settlement records; canonical EMI daily allocation | EMI component is unavailable/incomplete. Compliance and operating expenses should remain calculable. |
+| Compliance | Business Start Date; Compliance records, review/overlap state and correction history; canonical Compliance daily allocation | Compliance component is unavailable/incomplete. EMI and operating expenses should remain calculable. |
+| Active-driving-day count / active-day classification | Work online-shift and trip/closeout context for the same operational date and shift | Active-day count/averages are unavailable or incomplete. This must not erase independently calculated monetary costs. |
+| Trip-linked toll/parking duplicate validation | Submitted trip financial closeout plus the linked expense/reversal record | The affected linked toll/parking entry must remain withheld/review-required if its duplicate status cannot be proven. Unrelated expense categories and other calculations should continue. |
+| Business distance totals | Authoritative Work daily-distance record with all contributions allocated and reconciled | Distance and distance-dependent Fuel/Maintenance are unavailable/incomplete. Date-based entered expenses and fixed costs remain calculable. |
+| Total Full-Cost amount | Sum of the independently available components above | A complete total requires all applicable component reads for that total. If a component source fails, the service may still return the sum of available components only if it explicitly identifies the omitted component and marks the aggregate incomplete; it must not silently treat the failed component as zero. |
+
+**Current implementation coupling confirmed:** `FullCostBreakevenService.getSourceProjection()` uses one initial `Promise.all` for vehicle list, expense entries, daily expense outputs, fuel purchases, fuel rates, canonical fixed-cost allocation report, submitted trip financials, and the shared Work record repository. It then performs dependent reads for historical backfills, expense/fuel correction references, and Maintenance records. Any rejection currently rejects the whole source projection. The coupling is broader than the table's logical dependencies.
+
+**Additional genuine shared prerequisites:** the current Full-Cost service requires exactly one eligible operating vehicle and obtains Business Start Date through the canonical fixed-cost allocation report. Those are current service-wide gates. The vehicle identity is materially required for vehicle-scoped Work distance, fuel and Maintenance. Business Start Date is materially required for canonical EMI/Compliance allocation. Later isolation should decide whether the screen can still show date-based entered expenses when fixed-cost allocation cannot be built; it must not fabricate EMI/Compliance allocations without the date.
+
+### Finding 36 — dependency graph for Performance
+
+| Performance result | Actual dependencies | Source failure effect that should be isolated |
+|---|---|---|
+| Revenue | Submitted completed-ride financials, submitted cancellation-fee closeouts, historical trip backfills/corrections | Revenue is unavailable/incomplete. Cost categories and target configuration remain independently calculable. |
+| Operating costs: platform fee, challan, miscellaneous | Business expense entries/daily projection and correction/reversal validation | Affected entered-expense categories unavailable/incomplete; revenue, fixed costs and target remain calculable. |
+| Operating costs: Fuel | Same Fuel + confirmed Work-distance dependencies as Full-Cost | Fuel component unavailable/incomplete; other costs/revenue/target remain calculable. |
+| Operating costs: Maintenance | Same Work distance + Maintenance accrual/rate dependencies as Full-Cost | Maintenance component unavailable/incomplete; other costs/revenue/target remain calculable. |
+| EMI | Loan/schedule/payment inputs and canonical Business Start Date allocation | EMI component unavailable/incomplete; Compliance, operating costs and revenue remain calculable. |
+| Compliance | Compliance records/review/correction inputs and canonical Business Start Date allocation | Compliance component unavailable/incomplete; EMI, operating costs and revenue remain calculable. |
+| Pre-business manual recovery | Manual pre-business cost entries and their provenance | Recovery component unavailable/incomplete; current-period source costs/revenue remain calculable. |
+| Driver Target | Monthly Driver Target settings | Revenue, costs and net profit do not mathematically depend on target. Target amount, target achievement and target-position outputs do. Current service nevertheless rejects the entire Performance result when target read fails. |
+| Business Start Date | Business settings; date boundary for Performance lifetime, target proration, fixed-cost allocations and pre-business recovery | Current Performance contract treats it as a hard prerequisite. Do not invent a date. A future design may separately expose explicitly date-bounded raw revenue/operating-cost figures, but those must not be labelled as the current canonical Performance/lifetime result. |
+| Completeness/provenance read | Source status and calculation provenance | A failure here should not erase independently calculated amounts if source snapshots are still coherent; affected result status must say completeness could not be verified. |
+| Snapshot identity/revision fence | Shared source snapshot identity, per-source snapshot identity, before/after source revisions and authoritative repository fence | This is an integrity dependency, not an optional data category. If consistency cannot be established, do not publish a mixed-snapshot calculation as valid. |
+
+**Current implementation coupling confirmed:** `PerformanceCalculationService.calculate()` groups Driver Target, revenue, operating costs, EMI, Compliance, manual pre-business costs and completeness in one `Promise.all`. It also prepares snapshots and checks shared/source identities. Any read rejection currently aborts the whole result. The operating-cost adapter delegates to the coupled Full-Cost source projection. The EMI and Compliance adapters both call the same canonical allocation report; that report itself reads Business Settings, Compliance overview and Loans in one `Promise.all`, and later reads loan schedule histories and payment lists. Thus EMI and Compliance are logically separable, but not currently independently loadable at the report boundary.
+
+### Finding 37 — zero-revenue day versus non-working day
+
+The user's business rule is now explicit:
+- **Non-working day:** the driver starts an Online shift and ends it without creating/attempting a trip. It is not counted as an active driving day.
+- **Working zero-revenue day:** the driver creates/proceeds with a pickup/approach and then cancels, and the cancellation fee is zero. It is counted as an active driving day, with zero revenue.
+
+The inspected Full-Cost distance projection and Performance screen currently define an active driving day using an authoritative Online shift plus a submitted completed-ride or cancellation-fee financial closeout tied to that exact shift and operational date. The Performance screen explanatory text currently says “Online shift plus at least one recorded ride.” The revenue adapter accepts a submitted cancellation-fee record with fee amount zero and emits a verified zero-revenue row. The distance projection treats a submitted cancellation-fee closeout as evidence of an active driving day.
+
+- **Fit to rule:** the existing data model can represent the working-zero-revenue case if cancellation of the pickup creates a cancellation-fee obligation and the driver submits the zero fee closeout. A shift with no trip has no such closeout and remains non-working.
+- **Open verification:** inspect and test the complete event-to-obligation-to-submission lifecycle on Android/Room and browser to prove that every pickup cancellation, including a zero-fee cancellation, produces the submitted closeout needed by both Performance and Full-Cost. The current inspected service code confirms zero is a valid submitted fee value and that submitted cancellation-fee records are read; this baseline does not claim the end-to-end lifecycle test has been run.
+- **Do not infer working time from shift start alone.** Preserve the user's distinction between an online shift with no trip and an attempted pickup that was cancelled.
+
+### Finding 38 — isolation boundary: what must still fail closed
+
+The implementation should isolate *data-source failures*, not relax accounting integrity:
+1. A missing/failed category read may mark that category unavailable while unrelated category amounts continue from their own valid source snapshots.
+2. If a failed source is required to validate a particular linked record (for example, a trip-linked toll/parking expense), withhold that record rather than guessing whether it is a duplicate.
+3. A Work-distance failure withholds distance-dependent Fuel and Maintenance, not date-based expense or fixed-cost categories.
+4. A Loan read failure must not turn EMI into a verified zero if loans could not be read; it should mark EMI unavailable while Compliance remains calculable.
+5. A Compliance read failure must not turn Compliance into a verified zero if records could not be read; EMI remains calculable.
+6. Snapshot mismatch, concurrent mutation, revision conflict, invalid correction chain, duplicate allocation, invalid schedule provenance, unresolved overlap, or failed reconciliation remain fail-closed for the affected component. If the shared snapshot boundary itself cannot prove consistency for the data used in a result, reject that result rather than publishing mixed revisions.
+7. A completeness/status read failure should be visible as “completeness could not be checked”; it should not silently erase independently computed amounts or be converted to a clean/complete status.
+
+### Updated decisions and remaining verification
+
+- **Resolved by user:** empty transaction sources are acceptable as zero; no explicit “none” confirmation workflow for expenses, EMI, Compliance or revenue.
+- **Resolved by user:** traffic challan recognition date is payment date.
+- **Resolved by user:** shift with no trip is non-working; pickup cancellation with zero fee is working zero-revenue.
+- **Resolved by user:** isolate source failures according to actual calculation dependencies; retain a drill-down explanation layer as a later presentation feature rather than blocking current totals on headline styling.
+- **Still requires code/test verification:** challan persistence/form currently has one date field labelled “Issue date”; confirm the write path can unambiguously store payment date before changing it. Verify zero-fee pickup cancellation event creates and submits a cancellation-fee closeout in both runtimes.
+- **Still requires design review:** exact result contract for partial aggregates, category error/status shape, and snapshot strategy that allows independent category reads without accepting inconsistent revisions.
