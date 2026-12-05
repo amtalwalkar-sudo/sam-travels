@@ -266,7 +266,7 @@ export class PerformanceCalculationServiceV1 {
         refs, [source, "source-completeness:operating-costs"]);
     };
     const sourceReadiness = Object.freeze({
-      revenue: resultForCheckedSource("revenue", revenueRead, revenue.reduce((sum, row) => sum + row.grossFarePaise + row.cancellationFeePaise, 0), refsFor(revenue), ["source-completeness:revenue"]),
+      revenue: resultForCheckedSource("revenue", revenueRead, revenue.reduce((sum, row) => sum + row.grossFarePaise + row.cancellationFeePaise, 0), refsFor(revenue), ["trip-financials", "trip-financials-and-backfills", "historical-trip-backfills", "source-completeness:revenue"]),
       fuel: operatingComponent("fuel", operatingCosts.filter(row => row.kind === "fuel"), "fuel-rate-history"),
       maintenance: operatingComponent("maintenance", operatingCosts.filter(row => row.kind === "maintenance"), "maintenance-accruals"),
       datedOperatingCosts: operatingComponent("dated-operating-costs", operatingCosts.filter(row => row.kind !== "fuel" && row.kind !== "maintenance"), "business-expenses"),
