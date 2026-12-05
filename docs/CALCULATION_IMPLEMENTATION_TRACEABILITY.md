@@ -243,3 +243,12 @@ Fuel historical maturation and automatic backfill remain explicitly deferred. If
 This closeout supersedes older Phase 2 entries above that say the Admin diagnostics browser acceptance or exact-head Android/backup gates are pending. Physical phone testing remains deferred to the final stage. PR #115 remains draft and unmerged.
 
 **Phase numbering:** this repository-wide ledger defines independent source reads/readiness, Full-Cost composition and Driver Target as Phase 2 (PR #115). Fuel historical maturation/backfill is Phase 3 (PR #116); the Fuel implementation plan's local sequence numbering does not rename the repository-wide phases.
+
+## Phase boundary correction — authoritative plan checked 2026-12-06
+
+The approved phase plan at `docs/CALCULATION_INPUT_DEPENDENCY_INVESTIGATION.md` defines **Phase 2** as independent source boundaries **and historical Fuel rate maturation** (Phase 2, items 1–6 at lines 943–953). Therefore:
+- PR #115 closes the source-isolation implementation slice only; its exact-head CI run #7290 / `47565920753` passed all six required jobs.
+- PR #116 is the remaining Phase 2 Fuel-maturation/backfill slice. It is not Phase 3.
+- Phase 2 remains OPEN until PR #116's full acceptance is complete: correction/reversal and retry coverage, rendered Full-Cost/Performance historical values and withheld states, explicit browser–Room parity, explicit encrypted backup/restore recomputation from restored Fuel + Work facts, updated acceptance evidence, and green exact-head CI.
+- Phase 3 must not begin before those gates are closed. Physical phone testing remains deferred to the final stage and is not represented as completed by CI.
+- Earlier entries in this ledger that label PR #116 as Phase 3 or declare overall Phase 2 closed are superseded by this correction.
