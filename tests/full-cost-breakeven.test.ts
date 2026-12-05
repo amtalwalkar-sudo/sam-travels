@@ -184,4 +184,17 @@ describe("Full-cost breakeven calculation v1", () => {
     expect(result.yearly).toEqual([{ year: "2024", totalCostPaise: 300 }]);
   });
 
+  it("withholds shared prerequisites with reasons and no values when their source identities are missing", () => {
+    const result = calculateFullCostBreakevenV1(fixture({
+      dailyActivity: [],
+      datedCosts: [],
+      completeness: [],
+    }));
+    for (const prerequisite of Object.values(result.sharedPrerequisites)) {
+      expect(prerequisite.status).toBe("unavailable");
+      expect("value" in prerequisite).toBe(false);
+      expect(prerequisite.reason).toBeTruthy();
+    }
+  });
+
 });
