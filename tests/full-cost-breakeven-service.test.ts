@@ -10,7 +10,7 @@ describe("FullCostBreakevenService source integration", () => {
         rateEffectiveFrom: "2026-10-31", ratePaisePerKm: 20,
         dailyBusinessKmRecordId: dailyId, dailyBusinessKmRevision: 4 },
     };
-    const fuelPurchase = { id: "fuel-purchase-1", data: { kind: "fuel_purchase", vehicleId } };
+    const fuelPurchase = { id: "fuel-purchase-1", revision: 1, data: { schemaVersion: 1, kind: "fuel_purchase",\n      id: "fuel-purchase-1", revision: 1, businessDate: "2026-11-01",\n      occurredAt: "2026-11-01T09:00:00.000Z", vehicleId, odometerKm: 100,\n      pricePaisePerKg: 10_000, amountPaise: 25_000, partialRefill: false } };
     const service = new FullCostBreakevenService(
       { list: async () => [{ id: vehicleId, revision: 1 }] } as never,
       { listVehicleRecords: async () => ({ accruals: [accrual], visits: [], expenses: [],
