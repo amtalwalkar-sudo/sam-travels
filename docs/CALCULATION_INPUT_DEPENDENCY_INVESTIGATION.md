@@ -1,10 +1,10 @@
-# Calculation Input Dependency Investigation
+# Calculation Input Dependency Investigation and End-to-End Implementation Contract
 
 ## Purpose
 
 Establish which inputs are genuinely essential to each business calculation, how calculations behave when source data is absent or unavailable, and how results should mature while the business is first collecting data.
 
-This is an investigation record, not an implementation contract. Findings below describe code inspected on the referenced revision. Proposed behaviours are explicitly labelled as recommendations or open decisions. No implementation changes are authorized by this document.
+This document is the authoritative end-to-end calculation implementation contract. Historical investigation findings below describe code inspected on the referenced revisions; user-approved decisions and the approved implementation plan are binding requirements. Implementation is authorized by the user's explicit approval in the conversation. Binding execution rules are in [CALCULATION_IMPLEMENTATION_GUARDRAILS.md](./CALCULATION_IMPLEMENTATION_GUARDRAILS.md).
 
 ## Working principles
 
@@ -19,8 +19,9 @@ This is an investigation record, not an implementation contract. Findings below 
 ## Investigation status
 
 - Baseline investigation: complete for the four requested areas (expense completeness, source failure isolation, remaining Performance/fixed-cost dependencies, and result presentation), with open product decisions recorded below.
-- Implementation: not started; this branch remains documentation-only.
-- Execution plan: next step is to prepare a phased plan for joint review. No implementation begins until that plan is reviewed and approved.
+- Investigation: completed for the areas recorded in the evidence baselines; implementation must still validate assumptions against current source and tests.
+- Implementation: authorized by the user; Phase 0 is beginning on this branch.
+- Execution plan: approved. Follow the binding guardrails and maintain requirement traceability through implementation, tests, and UI verification.
 
 ## Evidence baseline 1 — calculation services and domain logic
 
@@ -996,6 +997,29 @@ Add explicit tests for:
 
 **Acceptance:** all supported first-use and backfill cases produce deterministic equivalent browser and Android/Room results; corrections/retries preserve provenance; CI is green before merge.
 
-## Updated implementation gate
+## Updated implementation gate and presentation acceptance
 
-The user has approved the dependency-aware architecture, calculation-only diagnostics scope, progressive first-use behaviour, and retrospective Fuel backfill requirement. This document records those decisions and the revised implementation sequence. It does not authorize application-code changes by itself. Begin implementation only after the user has reviewed and explicitly approved this revised phased plan.
+The user has explicitly approved the dependency-aware architecture, calculation-only diagnostics scope, progressive first-use behaviour, retrospective Fuel backfill requirement, revised phased plan, and strengthened end-to-end presentation requirements. Implementation is authorized.
+
+Every calculation change must be verified in each affected existing user-facing screen. Acceptance includes correct amount/sign, period and effective date, component breakdown, completeness state, appropriate explanation, historical recalculation, absence of stale/contradictory values, and browser–Android/Room parity. Backend implementation without affected-screen verification is not complete. This does not authorize unrelated UI redesign.
+
+The binding scope, traceability, phase discipline, testing, PR, and definition-of-done rules are in [CALCULATION_IMPLEMENTATION_GUARDRAILS.md](./CALCULATION_IMPLEMENTATION_GUARDRAILS.md).
+
+
+## Binding implementation guardrails and user-facing acceptance
+
+The companion [Calculation Implementation Guardrails](./CALCULATION_IMPLEMENTATION_GUARDRAILS.md) is part of this contract. It is mandatory for every implementation PR. The implementation traceability ledger must map each approved requirement to code, tests, affected screen(s), and verification evidence, with separate implemented/tested/UI-verified states.
+
+### Explicit user-facing screen acceptance
+
+The implementation must inspect and verify the actual existing screens, not assume service changes automatically appear:
+
+- **Work:** fuel entry remains available before shift start; financial calculation incompleteness does not block normal work; only relevant calculation status is shown.
+- **Fuel entry:** amount paid, price per kg, calculated quantity, full/partial selection, offline-first persistence and draft recovery follow the approved Fuel contract.
+- **Admin Traffic Challan:** date is labelled and interpreted as Payment date; paid cost appears in the correct operational period.
+- **Maintenance history:** daily accruals reflect confirmed allocated business km and the effective daily rate, independently of Fuel readiness.
+- **Full-Cost Breakeven:** component breakdown, completeness, withheld components and historical Fuel backfill are reflected accurately; partial results are never represented as complete.
+- **Performance:** revenue, operating costs, Full-Cost costs, breakeven, provisional/complete P&L, Driver Target and target achievement reflect their true dependencies and update after historical backfill.
+- **Admin calculation diagnostics:** technical dependency, affected outputs and reasons are available without introducing generic missing-entry/event monitoring.
+
+For every affected screen, verify displayed values, period/date, breakdown, status, explanation, historical updates, and browser/Android parity. If a screen is unaffected, record the reason in the traceability ledger.
