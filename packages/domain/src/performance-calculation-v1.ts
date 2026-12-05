@@ -63,7 +63,7 @@ export type PerformanceDailyResultV1 = Readonly<{
   grossRevenuePaise: number;
   costs: Readonly<Record<PerformanceCostKindV1, number>>;
   totalCostPaise: number;
-  profitPaise: number;
+  profitPaise?: number;
   profitReadiness: CalculationComponentResultV1<number>;
   complete: boolean;
 }>;
@@ -77,7 +77,7 @@ export type PerformanceCalculationResultV1 = Readonly<{
   period: Readonly<{
     revenuePaise: number;
     costPaise: number;
-    profitPaise: number;
+    profitPaise?: number;
     profitReadiness: CalculationComponentResultV1<number>;
     targetAchievementReadiness: CalculationComponentResultV1<number>;
     /** Configured Admin monthly surplus target, before date-range proration. */
@@ -88,12 +88,12 @@ export type PerformanceCalculationResultV1 = Readonly<{
   lifetime: Readonly<{
     revenuePaise: number;
     costPaise: number;
-    profitPaise: number;
+    profitPaise?: number;
     profitReadiness: CalculationComponentResultV1<number>;
     targetAchievementReadiness: CalculationComponentResultV1<number>;
     targetPaise: number;
     /** Positive is ahead; negative is a cumulative shortfall. */
-    targetPositionPaise: number;
+    targetPositionPaise?: number;
     elapsedCalendarMonths: number;
   }>;
   /** Cumulative surplus-versus-target ledger from Business Start Date through periodTo. */
@@ -331,7 +331,8 @@ export function calculatePerformanceV1(input: PerformanceCalculationInputV1): Pe
         !isDateScopedSource(item.source) && item.status !== "complete");
       daily.push(Object.freeze({
         date, grossRevenuePaise: revenuePaise, costs: Object.freeze({ ...costs }),
-        totalCostPaise, profitPaise,
+        totalCostPaise,
+        ...(!dateScopedIssue && !globalIssue ? { profitPaise } : {}),
         profitReadiness: performanceProfitReadinessV1("daily-profit-loss", profitPaise,
           !dateScopedIssue && !globalIssue ? undefined : "Daily profit is withheld because required source records need review.",
           componentProvenance, Object.freeze({ from: date, to: date }), "incomplete"),
@@ -369,7 +370,7 @@ export function calculatePerformanceV1(input: PerformanceCalculationInputV1): Pe
     daily: Object.freeze(daily),
     period: Object.freeze({
       revenuePaise: periodRevenuePaise, costPaise: periodCostPaise,
-      profitPaise: periodProfitPaise,
+      ...(readiness.periodProfitReadiness.status === "available" ? { profitPaise: periodProfitPaise } : {}),
       profitReadiness: readiness.periodProfitReadiness,
       targetAchievementReadiness: readiness.targetAchievementReadiness,
       monthlyDriverTargetPaise: input.monthlyDriverTargetPaise,
@@ -377,10 +378,12 @@ export function calculatePerformanceV1(input: PerformanceCalculationInputV1): Pe
     }),
     lifetime: Object.freeze({
       revenuePaise: lifetimeRevenuePaise, costPaise: lifetimeCostPaise,
-      profitPaise: lifetimeProfitPaise, profitReadiness: readiness.lifetimeProfitReadiness,
+      ...(readiness.lifetimeProfitReadiness.status === "available" ? { profitPaise: lifetimeProfitPaise } : {}),
+      profitReadiness: readiness.lifetimeProfitReadiness,
       targetAchievementReadiness: readiness.lifetimeTargetAchievementReadiness,
       targetPaise: lifetimeTargetPaise,
-      targetPositionPaise: lifetimeProfitPaise - lifetimeTargetPaise,
+      ...(readiness.lifetimeTargetAchievementReadiness.status === "available"
+        ? { targetPositionPaise: lifetimeProfitPaise - lifetimeTargetPaise } : {}),
       elapsedCalendarMonths,
     }),
     passbook: buildPerformancePassbookV1({
