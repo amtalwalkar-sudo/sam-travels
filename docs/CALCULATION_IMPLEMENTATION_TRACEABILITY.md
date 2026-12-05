@@ -7,6 +7,8 @@ This ledger is updated with each implementation phase. Statuses are independent:
 
 ## Phase 0 — Contract and dependency foundation
 
+**Status: complete on `6e46b572e5aecd254a0f2d56334162362a4ddbcb`; CI run #6708 passed.** The graph was reviewed against the current Full-Cost and Performance adapters. Its source dependencies distinguish the logical requirements from the existing broad `Promise.all` implementation: EMI and Compliance remain independent; Fuel and Maintenance share confirmed business distance but not each other's rate/accrual readiness; paid challans are included only downstream of Full-Cost; active-day evidence is tied to submitted trip closeouts and finalized Work shift/distance integrity. This is the contract baseline; service isolation remains later-phase work.
+
 | Requirement | Implementation | Automated test | Affected screen | Implemented | Tested | UI-verified |
 |---|---|---|---|---|---|---|
 | Shared result status vocabulary and typed component result | `packages/domain/src/calculation-readiness-v1.ts` | `tests/calculation-readiness-v1.test.ts` | No direct UI yet; consumed by later phases | Yes | Pending CI | N/A |
@@ -36,3 +38,4 @@ This ledger is updated with each implementation phase. Statuses are independent:
 | 2026-12-05 | `6e46b572e5aecd254a0f2d56334162362a4ddbcb` | CI run #6708 completed successfully: web, Android, architecture, encrypted backup/restore and integrated regression gate passed; production geocoder verification skipped | Green for this exact Phase 0 head |
 
 | 2026-12-05 | `b14a8a63f316aaa28d5af6068ec73e14f9a25c88` | Phase 1 started: Admin Challan form date relabelled to Payment date; projection comment and form-mapping assertion updated | New head requires fresh CI; rendered UI verification and cancellation/workday integration evidence remain pending |
+| 2026-12-05 | `2c29cc229461edcc88b65dbe2468cf09a430637c` | Phase 0 graph review and closeout recorded; Phase 1 Challan date semantics changes included | Phase 0 was green on its exact head; current Phase 1 head CI run #6715 queued at time of update |
