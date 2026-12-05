@@ -37,6 +37,9 @@ describe("Full-Cost zero-distance Maintenance readiness", () => {
     expect(result.componentResults["confirmed-business-distance"]).toMatchObject({
       status: "available", value: 0,
     });
+    expect(result.componentResults["active-driving-days"]).toMatchObject({
+      status: "available", value: 0,
+    });
     expect(result.componentResults.maintenance).toMatchObject({
       status: "available", value: 0,
     });
