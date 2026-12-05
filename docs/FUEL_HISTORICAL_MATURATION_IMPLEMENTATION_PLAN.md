@@ -1,6 +1,6 @@
 # Fuel Historical Maturation and Automatic Backfill — Implementation Plan
 
-**Status:** Phase 2 implementation started; source-evidence mapping complete.
+**Status:** Historical interval-to-daily projection and Full-Cost integration committed; exact-head CI, rendered screens, Room parity and backup/restore verification pending.
 **Parent:** PR #115 — Calculation readiness contract and implementation guardrails.
 **Branch:** `feature/fuel-historical-maturation`
 **Scope:** Complete the explicitly deferred Phase 2 Fuel historical maturation/backfill slice. Do not redesign Performance or Admin UI.
@@ -41,14 +41,15 @@ A shift contribution awaiting 04:00 boundary confirmation is not eligible. Perso
 
 | Requirement | Implementation | Tests | UI verification |
 |---|---|---|---|
-| First checkpoint establishes baseline only | Pending | Pending | Pending |
-| Open interval remains building/incomplete, not zero | Pending | Pending | Pending |
-| First completed interval backfills eligible confirmed business km | Pending | Pending | Pending |
-| Partial refills and closing full refill included; opening baseline excluded | Existing interval calculation; integration pending | Pending | Pending |
-| Dates outside measured evidence interval remain withheld | Pending | Pending | Pending |
-| Corrections/reversals/retries recompute deterministically with provenance | Pending | Pending | Pending |
-| Fuel failure remains isolated from Maintenance and unrelated costs | Existing source isolation; integration pending | Pending | Pending |
-| Browser–Android/Room parity and backup/restore | Pending | Pending | Pending |
-| Rendered Full-Cost/Performance historical values and readiness | Pending | Pending | Pending |
+| First checkpoint establishes baseline only | Existing interval calculation; projection added | Added through incomplete-interval regression; CI pending | Pending |
+| Open interval remains building/incomplete, not zero | Existing interval status consumed by projection | Added through incomplete-interval regression; CI pending | Pending |
+| First completed interval backfills eligible confirmed business km | `full-cost-breakeven-fuel-historical-allocation.ts`; integrated in Fuel projection | Exact-overlap regression added; CI pending | Pending |
+| Partial refills and closing full refill included; opening baseline excluded | Existing interval calculation consumed by historical projection | Spend/baseline provenance regression added; CI pending | Pending |
+| Dates outside measured evidence interval remain withheld | Historical allocation returns explicit incomplete reason when daily km is not fully covered | Unsupported/open-interval regressions added; CI pending | Pending |
+| Corrections/reversals/retries recompute deterministically with provenance | Derived projection rebuilds from corrected purchase revisions and Work source snapshot | Correction/retry regression added; reversal/odometer/Work correction cases pending | Pending |
+| Fuel failure remains isolated from Maintenance and unrelated costs | Fuel projection catches its own calculation failures; Maintenance remains a separate subsequent projection | Existing source-isolation tests plus new integration coverage pending CI | Pending |
+| Browser–Android/Room parity and backup/restore | Existing source schemas retained; projection parity work pending | Pending | Pending |
+| Rendered Full-Cost/Performance historical values and readiness | Full-Cost service integration committed | Pending | Pending |
 
 Physical phone testing remains deferred to the agreed final stage.
+\n\n## Implementation notes (current branch head)\n\n- `projectFuelHistoricalDailyAllocationsV1` derives daily Fuel cost from completed intervals and confirmed Work shift segments. It intersects odometer ranges, validates shift/checkpoint timestamp order, excludes opening-baseline spend and personal gaps, and withholds a date unless every confirmed business kilometre is covered exactly once.\n- Full-Cost consumes the historical projection before the existing prospective rate timeline. Fuel projection exceptions are converted to Fuel-only incomplete readiness so Maintenance processing can continue.\n- Source purchase revisions, correction references, Work daily-record revision and immutable shift event IDs are carried into Full-Cost provenance. No daily allocation is persisted as a second authority.\n- Current automated tests cover exact overlap, partial-day withholding, open intervals, unallocated Work distance, corrected purchase revision/retry determinism and personal-gap exclusion. The suite has not yet passed exact-head CI.\n- Rendered Full-Cost/Performance verification, Android Room parity, encrypted backup/restore and the remaining correction/reversal cases are still pending.\n
