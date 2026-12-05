@@ -1,6 +1,6 @@
 # Fuel Historical Maturation and Automatic Backfill — Implementation Plan
 
-**Status:** Phase 2 implementation started; design review before calculation changes.
+**Status:** Phase 2 implementation started; source-evidence mapping complete.
 **Parent:** PR #115 — Calculation readiness contract and implementation guardrails.
 **Branch:** `feature/fuel-historical-maturation`
 **Scope:** Complete the explicitly deferred Phase 2 Fuel historical maturation/backfill slice. Do not redesign Performance or Admin UI.
@@ -27,15 +27,15 @@
 5. Verify rendered Full-Cost and Performance surfaces show matured historical dates, correct amounts/effective periods, provenance and withheld states; verify browser–Room parity and encrypted backup/restore.
 6. Update the calculation dependency contract and traceability ledger with implemented/tested/UI-verified states. Keep this PR draft and unmerged until exact-head CI and acceptance pass.
 
-## Boundary-day allocation decision required before coding
+## Boundary-day allocation — resolved from authoritative Work evidence
 
-Fuel checkpoints are timestamped instants, while authoritative Work distance is currently projected as fully allocated daily totals on the 04:00 operational-date boundary. A full-to-full interval can begin or end part-way through an operational day. The daily total alone cannot prove how many business kilometres occurred after the opening checkpoint or before the closing checkpoint.
+The Work daily-distance projection is not merely an aggregate daily total. Each v2 contribution carries the immutable shift-start/end event IDs, shift timestamps, start/end odometer readings, exact business-kilometre delta and allocation status. Fuel checkpoints carry their own immutable timestamp and odometer reading.
 
-**Safe options:**
-- Allocate only complete 04:00 operational days wholly contained inside the measured full-to-full interval; leave partial boundary-day kilometres unallocated/withheld unless shift-level evidence can prove the in-interval portion.
-- Use authoritative shift-level timestamps and distance evidence to split boundary days exactly, but only where the source records prove the split; otherwise withhold that boundary portion.
+Use these facts to intersect each fully allocated shift's odometer segment with the full-to-full Fuel interval's odometer segment. Attribute only the exact overlap to that shift's existing 04:00 operational date. This supports a checkpoint occurring part-way through an operational day without elapsed-time proration.
 
-Do not prorate a boundary day's distance by elapsed time or infer a distance split. That would fabricate precision. The chosen rule must be explicit in tests and UI explanations.
+For a shift segment `[shiftStartOdometer, shiftEndOdometer]` and a Fuel interval `[openingCheckpointOdometer, closingCheckpointOdometer]`, the candidate business kilometres in the interval are the positive intersection length. Validate timestamp/odometer ordering and source-event linkage before accepting it. If the checkpoint/shift evidence is missing, contradictory, regressing, duplicated, or cannot be reconciled, withhold the affected allocation and expose a specific incomplete/needs-attention reason. Never infer a split from elapsed time.
+
+A shift contribution awaiting 04:00 boundary confirmation is not eligible. Personal odometer gaps between shifts are not business kilometres and are never allocated to Fuel. Daily output remains complete only when all of that day's confirmed business kilometres have a supported interval/prospective rate; do not show a partial daily fuel amount as verified.
 
 ## Acceptance matrix
 
