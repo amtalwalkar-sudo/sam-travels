@@ -333,6 +333,7 @@ try {
   await page.getByRole("list", { name: "Calculation source revisions" }).waitFor({ state: "visible" });
   await page.getByText("active-driving-days", { exact: true }).waitFor({ state: "visible" });
   await page.getByText("driver-target-achievement", { exact: true }).waitFor({ state: "visible" });
+  await page.getByText("Affected calculations:", { exact: false }).first().waitFor({ state: "visible" });
   console.log("Admin calculation diagnostics rendered source readiness, active-day/target dependency states and source revisions.");
   console.log("Performance monthly Driver Target and multiple-entry pre-business cost Admin forms passed.");
   await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Performance", exact: true }).click();
