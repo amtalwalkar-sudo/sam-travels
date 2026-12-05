@@ -310,7 +310,7 @@ export function calculateFullCostBreakevenV1(input: BreakevenInputV1): Breakeven
       ...definition.completenessSources.map(source =>
         input.completeness.find(item => item.source === source) ??
         input.completeness.find(item => aliases.includes(item.source))),
-      ...(definition.optionalCompletenessSources ?? [])
+      ...(("optionalCompletenessSources" in definition ? definition.optionalCompletenessSources : []) ?? [])
         .map(source => input.completeness.find(item => item.source === source)).filter(Boolean),
     ];
     const sourceState = sourceStates.find(state => state && state.status !== "complete") ?? sourceStates[0];
