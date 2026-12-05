@@ -15,6 +15,26 @@ function sources(): PerformanceCalculationReadModelsV1 {
 }
 
 describe("Performance source readiness propagation", () => {
+  it("distinguishes a successfully read empty collection from an unavailable source", async () => {
+    const readModels = sources();
+    readModels.operatingCosts.listDailyCosts = async () => [];
+    const result = await new PerformanceCalculationServiceV1(readModels).calculate("2026-03-16", "2026-03-16");
+    expect(result.sourceReadiness.operatingCosts).toMatchObject({ status: "available", value: 0 });
+    expect(result.sourceReadiness.operatingCosts).toHaveProperty("value", 0);
+  });
+
+  it("marks a successfully read but incomplete source as incomplete without a value", async () => {
+    const readModels = sources();
+    readModels.completeness.getCompleteness = async () => [
+      { source: "maintenance", status: "incomplete", detail: "Daily accrual pending" },
+    ];
+    const result = await new PerformanceCalculationServiceV1(readModels).calculate("2026-03-16", "2026-03-16");
+    expect(result.sourceReadiness.sourceCompleteness).toMatchObject({
+      status: "incomplete", reason: "One or more source completeness checks require review.",
+    });
+    expect(result.sourceReadiness.sourceCompleteness).not.toHaveProperty("value");
+    expect(result.sourceReadiness.revenue.status).toBe("available");
+  });
   it("keeps revenue and cost results when the Driver Target setting is unavailable", async () => {
     const readModels = sources();
     readModels.driverTarget.getMonthlyTargetPaise = vi.fn(async () => { throw new Error("driver_target_unavailable"); });
