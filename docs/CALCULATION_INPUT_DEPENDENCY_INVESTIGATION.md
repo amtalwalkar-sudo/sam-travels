@@ -730,3 +730,135 @@ The implementation should isolate *data-source failures*, not relax accounting i
 - **Resolved by user:** isolate source failures according to actual calculation dependencies; retain a drill-down explanation layer as a later presentation feature rather than blocking current totals on headline styling.
 - **Still requires code/test verification:** challan persistence/form currently has one date field labelled “Issue date”; confirm the write path can unambiguously store payment date before changing it. Verify zero-fee pickup cancellation event creates and submits a cancellation-fee closeout in both runtimes.
 - **Still requires design review:** exact result contract for partial aggregates, category error/status shape, and snapshot strategy that allows independent category reads without accepting inconsistent revisions.
+
+
+## Evidence baseline 9 — challan payment date and zero-fee pickup cancellation
+
+**Repository revision inspected:** `main` at `51414c51563fb184ac91b298d1f11d565ce145d8`.
+
+### Finding 9 — challan form stores one date, currently labelled as issue date
+
+Inspected:
+- `packages/application/src/admin-form-definitions.ts`
+- `apps/web/src/ui/AdminTrafficChallanSection.tsx`
+- `apps/web/src/business-expense-form-submission.ts`
+- `packages/application/src/business-expenses-service.ts`
+- `packages/features/business-expenses/calculations.ts`
+
+Confirmed:
+- `TRAFFIC_CHALLAN_FORM_V1` has a single required date field named `businessDate`, labelled **Issue date**.
+- The form submission reads that same `values.businessDate` and persists it directly as the expense record's `businessDate`. There is no separate issue-date field or payment-date field in the record.
+- Daily expense projection excludes unpaid challans. For a paid challan, it recognizes the amount on the stored `businessDate`. The calculation source comment explicitly says that this date must be the actual payment date before the entry enters the daily projection.
+- Therefore the storage shape already supports the user's intended rule without a schema migration: the existing date value must be entered and labelled as **Payment date**, and the service/form contract must make that meaning explicit. The current UI label is misleading and creates the exact ambiguity the user identified.
+- Do not add an issue-date dependency to expense recognition. If issue date is ever needed for informational/legal display, it should be a separate optional field and must not drive the cost date.
+
+**Classification:** payment date is an essential accounting input for the challan's recognized daily cost. Issue date is not an input to that calculation. Current field naming/presentation is incorrect, while the persisted single-date field can represent payment date.
+
+### Finding 10 — pickup cancellation creates a pending obligation; zero-fee submission is supported
+
+Inspected:
+- `packages/domain/src/driver-workflow.ts`
+- `packages/application/src/trip-financial-service.ts`
+- `packages/application/src/driver-form-definitions.ts`
+- `apps/web/src/ui/use-cancellation-fee-workspace.ts`
+- `tests/driver-workflow-v2.test.ts`
+- `tests/trip-financial-service.test.ts`
+- `android/app/src/main/java/in/samtravels/app/DriverWorkflowStore.kt`
+- `android/app/src/main/java/in/samtravels/app/DriverCancellationFeeStore.kt`
+- `android/app/src/androidTest/java/in/samtravels/app/DriverCancellationFeeStoreTest.kt`
+
+Confirmed in the browser/application path:
+- A `cancel_ride` transition from the pickup/approach state returns Work to the active-shift state and creates a pending `cancellation_fee` obligation with the cancellation event and captured trip context.
+- The browser Work v2 test asserts that the obligation exists, is pending, and carries the exact cancellation event and trip context.
+- The cancellation-fee form accepts zero paise (non-negative integer validation); the browser workspace explicitly tells the driver ₹0 is allowed.
+- `TripFinancialService.submitCancellationFee` commits the submitted obligation and a linked financial continuation together using compare-and-set batch semantics. It preserves event linkage and operation idempotency.
+- The service test explicitly submits zero, verifies a submitted zero-fee record, verifies replay idempotency, and verifies the linked continuation.
+- The Work v2 flow test submits zero and verifies the shift can then end. A pending cancellation obligation blocks shift end until it is submitted.
+
+Confirmed in Android/Room:
+- The Room workflow test exercises `trip_create` followed by `cancel_ride`, then asserts that the cancellation-fee obligation is pending and tied to the cancellation event.
+- It verifies shift end is blocked while that obligation remains pending.
+- It then saves and submits a zero-fee closeout, verifies the submitted amount is exactly zero, verifies the linked continuation references the cancellation event, and then successfully ends the shift.
+- The Android test also verifies pending obligation and zero-valued draft recovery across database reopen, and that fee submission plus continuation creation are one Room transaction.
+
+**Classification:** the zero-fee pickup-cancellation lifecycle is represented and covered in both browser and Android/Room test paths. A zero fee is not equivalent to no cancellation: the submitted zero-valued closeout is the evidence that the pickup cancellation was financially reviewed and is a working zero-revenue event.
+
+**Important boundary:** the cancellation event creates a *pending* obligation, not a submitted closeout automatically. Until the driver submits the fee amount (including explicit zero), downstream revenue/active-day calculations must not treat it as a verified zero-revenue closeout. This is intentional fail-closed behaviour.
+
+**Verification limitation:** source and checked-in test assertions were inspected; tests were not executed in this investigation session. The evidence supports implementation and test coverage, not a fresh green CI claim.
+
+## Phased implementation plan for joint review
+
+The plan below is deliberately sequenced to establish trustworthy component contracts before changing calculation orchestration. It does not authorize implementation; application code remains untouched until the user approves this plan.
+
+### Phase 0 — Freeze dependency and result semantics
+
+1. Turn the provisional dependency table into a versioned calculation contract.
+2. Define each component state distinctly: `available`, `incomplete`, `unavailable`, `needs_attention`, and `not_applicable` (or an equivalent minimal vocabulary). An empty collection is a valid zero only for source categories the user has explicitly accepted as empty-is-zero.
+3. Define partial aggregate semantics: return independently verified component amounts; list unavailable/withheld components and reasons; mark the aggregate incomplete whenever any required component is absent. Never label a partial sum as a complete total.
+4. Keep hard integrity gates: source identity, vehicle/shift/trip attribution, correction chain, immutable revision, schedule/effective-date validity, duplicate prevention, daily distance allocation, and snapshot consistency.
+5. Keep Business Start Date as a hard prerequisite for calculations whose time allocation mathematically depends on it (canonical EMI/Compliance and current lifetime Performance/target proration). Do not invent a date. Do not let that prerequisite block date-independent components that can be accurately reported outside the canonical lifetime result.
+
+**Acceptance:** a reviewed dependency matrix and status/result contract, including which figures can still be returned for every source failure scenario.
+
+### Phase 1 — Correct source semantics and closeout evidence
+
+1. Change the challan date label/contract to **Payment date** while retaining the existing persisted `businessDate` field as the payment date. No separate issue-date field is required for cost calculation.
+2. Preserve unpaid challans as obligations but exclude them from recognized expense totals; on payment, record the payment date as the recognized cost date. Ensure edits/corrections/reversals retain provenance and do not rewrite historical dates silently.
+3. Make zero-fee cancellation closeout explicit in both runtimes: pending obligation remains pending until submitted; zero is accepted; submission plus continuation remains atomic/idempotent.
+4. Verify the submitted zero-fee closeout is consumed as a working zero-revenue day by both Performance and Full-Cost active-day/distance classification. A shift with no trip remains non-working.
+5. Add or strengthen browser/Room parity tests for the complete lifecycle, including cancellation, zero submission, interruption/reopen, retry/replay, and downstream classification.
+
+**Acceptance:** paid challans land on payment date; unpaid challans are excluded; zero-fee pickup cancellation is working zero-revenue only after submitted closeout; no-trip shift is non-working.
+
+### Phase 2 — Establish independent source-read boundaries
+
+1. Replace broad all-or-nothing reads with source-specific read groups aligned to the dependency matrix.
+2. Keep each component's complete dependency bundle together. For example, Fuel must not be returned as verified unless its purchase/correction/rate evidence and confirmed allocated Work distance are coherent; Maintenance must retain accrual/rate/distance reconciliation.
+3. Separate EMI and Compliance read paths even if they currently share a canonical allocation report. Reuse the canonical allocation logic and its safeguards; do not duplicate/reimplement allocation formulas to gain isolation.
+4. Separate revenue, expense categories, fuel, maintenance, fixed costs, active-day classification, and target calculation where their dependencies are independent.
+5. Distinguish source-read failure from a valid empty source. A failed read produces unavailable, never zero.
+6. If the system cannot establish one coherent revision/snapshot for a component's source bundle, withhold that component. Do not combine a newer source with an older dependent projection.
+
+**Acceptance:** fault-injection tests prove one category's read failure does not erase unrelated independently verified figures, while a failure in a true dependency withholds the dependent figure.
+
+### Phase 3 — Full-Cost and Performance partial calculation composition
+
+1. Refactor Full-Cost to compose available components rather than aborting on every source failure. Preserve its eligible-vehicle and Business Start Date requirements for components that need them.
+2. Refactor Performance to compose revenue, each operating-cost component, EMI, Compliance, pre-business recovery, active-day metrics, and Driver Target according to their actual dependencies.
+3. A missing Driver Target should withhold target achievement/position only; it should not mathematically erase revenue, costs, or net profit. Business Start Date remains required for canonical lifetime/target proration unless a separately labelled date-bounded result is designed and approved.
+4. Preserve the user's chosen expense semantics: paid challans in Full-Cost but not normal operating cost; platform fees and miscellaneous expenses in their defined categories; zero revenue remains a real zero only when the submitted closeout proves it.
+5. Do not silently call an incomplete component zero. Aggregate totals must carry their incomplete status and identify omitted components.
+6. Keep the Full-Cost headline presentation stable for this pass; make the returned component/provenance data available for the later drill-down UI rather than expanding this phase into a screen redesign.
+
+**Acceptance:** component-level source failures produce accurate partial results and explicit completeness; no unsupported total is presented as complete; no unrelated component is blocked.
+
+### Phase 4 — Provenance, drill-down and regression hardening
+
+1. Expose component-level inputs, source IDs/revisions, effective dates, allocation periods, and withholding reasons in the calculation result contract.
+2. Add the later drill-down presentation so the user can see how each figure was built. Do not make the headline styling a prerequisite for calculation correctness.
+3. Test corrections, reversals, effective-rate changes, historical schedule/prepayment changes, payment-date challans, toll/parking duplicate handling, missing/failed reads, empty sources, and mixed-revision races.
+4. Run domain/service tests, browser IndexedDB integration tests, Android Room instrumentation tests, backup/restore tests, and cross-surface parity tests. Confirm CI green before merge.
+5. Keep the PRs small and sequenced: source semantics/closeout contract first, independent source reads second, Full-Cost composition third, Performance composition fourth, then drill-down UI as a separate pass if needed.
+
+**Acceptance:** same authoritative records produce equivalent browser and Android results; all correction/retry/recovery paths preserve provenance; CI is green; no UI redesign or unrelated Admin changes are included.
+
+## Dependency necessity — explicit decision rule
+
+A dependency is **absolutely necessary** only when removing it would prevent the calculation from establishing the correct amount, date, attribution, eligibility, or coherent source revision. A dependency is **not absolutely necessary** merely because the current implementation reads it in the same method or `Promise.all`.
+
+Examples:
+- Business Start Date is necessary for date allocation of EMI/Compliance and the canonical lifetime Performance result; it is not necessary to add two unrelated, correctly dated expense entries.
+- Confirmed business kilometres and the effective rate are both necessary for verified Fuel cost/km; they are not necessary for platform-fee or challan totals.
+- Confirmed business kilometres and the matching immutable accrual/rate are necessary for verified Maintenance accrual; they are not necessary for EMI or revenue.
+- Submitted trip financial closeout is necessary to prove a pickup cancellation is a working zero-revenue day; an online shift alone is insufficient.
+- Payment date is necessary for a paid challan's daily cost placement; issue date is not.
+- A coherent snapshot/revision boundary is necessary wherever records and projections must reconcile. This is not an optional convenience dependency and must not be weakened to gain availability.
+
+## Investigation outcome and implementation gate
+
+- The two targeted checks are complete at source/test-inspection level.
+- The challan field can retain its existing storage shape; its label and documented meaning must change to payment date.
+- Zero-fee pickup cancellation is supported through pending obligation → explicit zero submission → atomic continuation, with browser and Room test coverage.
+- No application code was changed and no tests were executed during this investigation.
+- **Implementation gate:** wait for the user's review and approval of the phased plan above.
