@@ -219,3 +219,20 @@ Fuel historical maturation and automatic backfill remain explicitly deferred. If
 - scripts/performance-screen-browser-acceptance.mjs checks all seven cost-component rows and rejects numeric amounts for unavailable/incomplete components.
 - The latest source head passed web regression/build/rendered PWA and architecture gates. Android and dependent backup/restore gates were still running at the time of this documentation update; exact-head CI must be rerun after this documentation commit.
 - Fuel historical backfill and physical phone testing remain deferred. PR #115 remains draft and unmerged.
+
+
+## Phase 3 — Fuel historical maturation (PR #116)
+
+**Status:** Implementation in progress on `feature/fuel-historical-maturation`. The historical interval projection and Full-Cost integration are committed; exact-head CI and all cross-platform/UI acceptance gates remain pending. Do not mark this phase complete until they pass.
+
+| Requirement | Implementation | Automated regression coverage | Status |
+|---|---|---|---|
+| Derive daily historical Fuel from completed full-to-full intervals and exact Work odometer overlap | `packages/application/src/full-cost-breakeven-fuel-historical-allocation.ts`; `full-cost-breakeven-fuel-projection.ts` | `tests/full-cost-breakeven-fuel-historical-allocation.test.ts` | Implemented; CI pending |
+| Exclude opening baseline and personal odometer gaps; include partial and closing purchases | Existing `calculateFuelIntervals` consumed by historical allocation | Historical allocation regression suite | Implemented; CI pending |
+| Withhold open intervals, incomplete Work allocations and unsupported dates | Historical allocation emits incomplete daily status/reason; Fuel readiness updated independently | Open interval, unallocated Work and partial coverage cases | Implemented; CI pending |
+| Recompute from corrected source revisions and remain deterministic on retry | Projection rebuilt from corrected purchase snapshot; correction refs retained by Full-Cost | Corrected purchase revision and retry determinism case | Implemented; CI pending |
+| Fuel failures do not prevent Maintenance processing | Fuel projection catches calculation errors and marks only Fuel readiness incomplete; Maintenance projection remains separately invoked | Existing source-isolation suite; targeted regression pending | Implemented; CI pending |
+| Rendered Full-Cost/Performance values and readiness | Existing rendered Performance surfaces consume Full-Cost projection | Pending | Pending |
+| Browser–Android/Room parity | Shared Work source facts are preserved; native projection parity has not yet been implemented/verified | Pending | Pending |
+| Encrypted backup/restore and restored recomputation | Existing Work/Fuel source backup coverage; historical derived projection is recomputed, not persisted | Pending | Pending |
+
