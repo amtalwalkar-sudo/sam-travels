@@ -86,6 +86,23 @@ describe("BusinessStartDateCostAllocationService", () => {
     expect(report.result.sources.some(source => source.sourceKind === "emi")).toBe(true);
   });
 
+  it("does not persist a component-only report as canonical combined allocation provenance", async () => {
+    const records = new Map<string, any>();
+    const repository = {
+      async get(id: string) { return records.get(id); },
+      async list() { return [...records.values()]; },
+      async compareAndSet(id: string, expectedRevision: number | null, next: any) {
+        if (expectedRevision === null ? records.has(id) : records.get(id)?.revision !== expectedRevision) return false;
+        records.set(id, next);
+        return true;
+      },
+    };
+    const report = await createService({}, repository).getEmiReport();
+    expect(report.provenance).toBeUndefined();
+    expect(report.provenanceHistory).toBeUndefined();
+    expect(records.size).toBe(0);
+  });
+
   it("reads Compliance allocation without touching loans, prepayments, or EMI payments", async () => {
     let loanReads = 0;
     const report = await createService({
