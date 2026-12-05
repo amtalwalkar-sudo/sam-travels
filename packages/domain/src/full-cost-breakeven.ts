@@ -29,9 +29,7 @@ export type BreakevenDailyActivityV1 = Readonly<{
   fuelCostPaise?: number;
   maintenanceCostPaise?: number;
   sourceRefs?: readonly Readonly<{ sourceId: string; revision: number }>[];
-  /** Fuel-specific source lineage includes the purchase/correction, Work daily record and immutable shift events. */
   fuelSourceRefs?: readonly Readonly<{ sourceId: string; revision: number }>[];
-  /** Maintenance retains its own accrual/rate lineage independently from Fuel. */
   maintenanceSourceRefs?: readonly Readonly<{ sourceId: string; revision: number }>[];
   distanceSourceId: string;
   distanceSourceRevision: number;
@@ -321,12 +319,8 @@ export function calculateFullCostBreakevenV1(input: BreakevenInputV1): Breakeven
     const ready = sourceStates.every(state => state?.status === "complete");
     const provenance = definition.costKind === "fuel" || definition.costKind === "maintenance"
       ? input.dailyActivity.flatMap(activity => definition.costKind === "fuel"
-          ? activity.fuelSourceRefs ?? activity.sourceRefs ?? [
-              { sourceId: activity.distanceSourceId, revision: activity.distanceSourceRevision },
-            ]
-          : activity.maintenanceSourceRefs ?? activity.sourceRefs ?? [
-              { sourceId: activity.distanceSourceId, revision: activity.distanceSourceRevision },
-            ])
+        ? activity.fuelSourceRefs ?? activity.sourceRefs ?? [{ sourceId: activity.distanceSourceId, revision: activity.distanceSourceRevision }]
+        : activity.maintenanceSourceRefs ?? activity.sourceRefs ?? [{ sourceId: activity.distanceSourceId, revision: activity.distanceSourceRevision }])
       : input.datedCosts.filter(cost => cost.kind === definition.costKind)
           .flatMap(cost => cost.sourceRefs?.length ? cost.sourceRefs : [
             { sourceId: cost.sourceId, revision: cost.sourceRevision },
