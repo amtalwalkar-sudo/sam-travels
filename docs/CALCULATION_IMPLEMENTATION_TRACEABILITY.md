@@ -43,6 +43,7 @@ This ledger is updated with each implementation phase. Statuses are independent:
 | Compliance allocation does not depend on EMI/loan reads | `getComplianceReport()` in same service | New isolation regression in `tests/business-start-date-cost-allocation-service.test.ts` | Pending |
 | Performance adapter consumes independent allocation reports and preserves source revision identity | `packages/application/src/performance-fixed-cost-allocation-adapter.ts` | Updated `tests/performance-fixed-cost-allocation-adapter.test.ts` | Pending |
 | Component reports do not masquerade as complete combined allocation provenance | Component-only reads skip canonical combined provenance persistence | `tests/business-start-date-cost-allocation-service.test.ts` asserts no partial provenance write | Pending |
+| Full-Cost domain exposes independent readiness results for Fuel, Maintenance, dated cost categories and confirmed business distance; withheld components carry a reason and no value | `packages/domain/src/full-cost-breakeven.ts` | `tests/full-cost-breakeven.test.ts` adds Fuel-unavailable/Maintenance-available regression; exact-head CI pending | Pending rendered Full-Cost and Maintenance history verification |
 | Independent Full-Cost/Performance source failure handling; Fuel interval historical backfill; Maintenance independence | Not yet implemented | Pending | Pending |
 
 ## Later phases — not yet implemented
