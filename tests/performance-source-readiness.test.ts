@@ -62,7 +62,7 @@ describe("Performance source readiness propagation", () => {
     });
     expect(result.sourceReadiness.driverTarget).not.toHaveProperty("value");
     expect(result.sourceReadiness.revenue).toMatchObject({ status: "available", value: 10_500 });
-    expect(result.sourceReadiness.operatingCosts).toMatchObject({ status: "available", value: 1_000 });
+    expect(result.sourceReadiness.fuel).toMatchObject({ status: "available", value: 1_000 });
     expect(result.period.profitReadiness.status).toBe("available");
     expect(result.period).not.toHaveProperty("targetPaise");
     expect(result.lifetime).not.toHaveProperty("targetPaise");
@@ -71,8 +71,8 @@ describe("Performance source readiness propagation", () => {
     const operating = sources();
     operating.operatingCosts.listDailyCosts = vi.fn(async () => { throw new Error("operating_unavailable"); });
     const operatingResult = await new PerformanceCalculationServiceV1(operating).calculate("2026-03-16", "2026-03-16");
-    expect(operatingResult.sourceReadiness.operatingCosts).toMatchObject({ status: "unavailable", reason: "operating_unavailable" });
-    expect(operatingResult.sourceReadiness.operatingCosts).not.toHaveProperty("value");
+    expect(operatingResult.sourceReadiness.fuel).toMatchObject({ status: "unavailable", reason: "operating_unavailable" });
+    expect(operatingResult.sourceReadiness.fuel).not.toHaveProperty("value");
     expect(operatingResult.sourceReadiness.emi).toMatchObject({ status: "available", value: 2_000 });
     expect(operatingResult.sourceReadiness.compliance).toMatchObject({ status: "available", value: 500 });
     expect(operatingResult.period.profitReadiness.status).toBe("unavailable");
