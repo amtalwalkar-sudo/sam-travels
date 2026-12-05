@@ -41,7 +41,7 @@ function breakeven(from: string, to: string): BreakevenPeriodResultV1 {
     distanceSummary: { totalBusinessKm: 0, activeDrivingDayCount: 0,
       averageBusinessKmPerActiveDrivingDay: null, complete: true,
       daily: [], weekly: [], monthly: [] },
-    daily, weekly: [], monthly: [], yearly: [],
+    daily, weekly: [], monthly: [{ month: "2026-03", totalCostPaise: 3_500 }], yearly: [],
     calculationId: "performance.full-cost-breakeven.v1", calculationVersion: 1,
     provenance: { sourceIds: sourceRevisions.map(ref => ref.sourceId), sourceRevisions, completeness: [] },
   } as BreakevenPeriodResultV1;
