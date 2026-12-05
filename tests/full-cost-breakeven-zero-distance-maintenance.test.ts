@@ -21,7 +21,8 @@ function service(withDistance: boolean) {
     }) } as never,
     { submittedTripFinancialRecords: async () => [] } as never,
     { list: async () => withDistance ? [{
-      id: dailyId, revision: 1,
+      id: dailyId, schemaVersion: 1, createdAt: date + "T05:00:00.000Z",
+      updatedAt: date + "T05:00:00.000Z", source: "web", revision: 1,
       data: { schemaVersion: 1, kind: "daily_business_kilometres", vehicleId,
         operationalDate: date, totalBusinessKm: 0, unallocatedBusinessKm: 0,
         entries: [{ shiftId: "shift-no-rides", businessKm: 0, personalKm: 0, allocationStatus: "allocated" }] },
