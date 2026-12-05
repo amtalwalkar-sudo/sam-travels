@@ -125,8 +125,7 @@ function assertDate(value: string): number {
   }
   return time / DAY_MS;
 }
-function dateAt(day: number): string { return new Date(day * DAY_MS).toISOString().slice(0, 10); }
-function addMonthsClamped(value: string, months: number): string {
+function dateAt(day: number): string { return new Date(day * DAY_MS).toISOString().slice(0, 10); } function addMonthsClamped(value: string, months: number): string {
   const [year, month, day] = value.split("-").map(Number);
   const targetMonthIndex = year * 12 + (month - 1) + months;
   const targetYear = Math.floor(targetMonthIndex / 12);
@@ -136,13 +135,11 @@ function addMonthsClamped(value: string, months: number): string {
 }
 function safeAmount(value: number, code: string): void {
   if (!Number.isSafeInteger(value) || value < 0) throw new Error(code);
-}
-function add(a: number, b: number): number {
+} function add(a: number, b: number): number {
   const result = a + b;
   if (!Number.isSafeInteger(result)) throw new Error("performance_amount_overflow");
   return result;
-}
-function validateRefs(refs: readonly PerformanceSourceRefV1[]): void {
+} function validateRefs(refs: readonly PerformanceSourceRefV1[]): void {
   if (!Array.isArray(refs) || refs.some(ref =>
     !ref.sourceId.trim() || !Number.isSafeInteger(ref.revision) || ref.revision < 1 ||
     (ref.scheduleVersion !== undefined && (!Number.isSafeInteger(ref.scheduleVersion) || ref.scheduleVersion < 1)) ||
