@@ -1,6 +1,16 @@
 import type { BreakevenPeriodResultV1 } from "../../../domain/src/full-cost-breakeven";
 import { money } from "./performance-screen-model";
 
+function uniqueProvenance(refs: readonly Readonly<{ sourceId: string; revision: number }>[]): readonly Readonly<{ sourceId: string; revision: number }>[] {
+  const seen = new Set<string>();
+  return refs.filter(ref => {
+    const key = ref.sourceId + ":" + ref.revision;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 const COMPONENTS = [
   ["fuel", "Fuel"],
   ["maintenance", "Maintenance"],
