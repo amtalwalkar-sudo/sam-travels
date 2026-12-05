@@ -82,9 +82,9 @@ export type PerformanceCalculationResultV1 = Readonly<{
     profitReadiness: CalculationComponentResultV1<number>;
     targetAchievementReadiness: CalculationComponentResultV1<number>;
     /** Configured Admin monthly surplus target, before date-range proration. */
-    monthlyDriverTargetPaise: number;
+    monthlyDriverTargetPaise?: number;
     /** Sum of calendar-day prorated target amounts for the selected date range. */
-    targetPaise: number;
+    targetPaise?: number;
   }>;
   lifetime: Readonly<{
     revenuePaise: number;
@@ -92,7 +92,7 @@ export type PerformanceCalculationResultV1 = Readonly<{
     profitPaise?: number;
     profitReadiness: CalculationComponentResultV1<number>;
     targetAchievementReadiness: CalculationComponentResultV1<number>;
-    targetPaise: number;
+    targetPaise?: number;
     /** Positive is ahead; negative is a cumulative shortfall. */
     targetPositionPaise?: number;
     elapsedCalendarMonths: number;
