@@ -103,7 +103,26 @@ describe("PerformanceCalculationServiceV1", () => {
     expect(result.daily[0].complete).toBe(false);
     expect(result.period.profitReadiness.status).toBe("unavailable");
     expect("value" in result.period.profitReadiness).toBe(false);
-  });  it("keeps canonical pre-start EMI and Compliance daily allocations out of Performance recovery", async () => {
+  });
+
+  it("retains EMI when the independent Compliance allocation read is unavailable", async () => {
+    const readModels = sources();
+    readModels.compliance.listDailyComplianceAllocations = vi.fn(async () => {
+      throw new Error("compliance_allocation_store_unavailable");
+    });
+    const result = await new PerformanceCalculationServiceV1(readModels)
+      .calculate("2026-03-16", "2026-03-16");
+    expect(result.daily[0].costs.emi).toBe(2_000);
+    expect(result.provenance.completeness).toContainEqual(expect.objectContaining({
+      source: "compliance", status: "unavailable",
+      detail: expect.stringContaining("compliance_allocation_store_unavailable"),
+    }));
+    expect(result.daily[0].complete).toBe(false);
+    expect(result.period.profitReadiness.status).toBe("unavailable");
+    expect("value" in result.period.profitReadiness).toBe(false);
+  });
+
+  it("keeps canonical pre-start EMI and Compliance daily allocations out of Performance recovery", async () => {
     const readModels = sources();
     readModels.emi.listDailyEmiAllocations = vi.fn(async () => [
       { date: "2026-03-15", kind: "emi" as const, amountPaise: 100, verified: true,
