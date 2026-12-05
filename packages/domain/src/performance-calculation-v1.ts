@@ -368,8 +368,7 @@ export function calculatePerformanceV1(input: PerformanceCalculationInputV1): Pe
       ...(readiness.periodProfitReadiness.status === "available" ? { profitPaise: periodProfitPaise } : {}),
       profitReadiness: readiness.periodProfitReadiness,
       targetAchievementReadiness: readiness.targetAchievementReadiness,
-      monthlyDriverTargetPaise: input.monthlyDriverTargetPaise,
-      targetPaise: periodTargetPaise,
+      ...(driverTargetAvailable ? { monthlyDriverTargetPaise: input.monthlyDriverTargetPaise, targetPaise: periodTargetPaise } : {}),
     }),
     lifetime: Object.freeze({
       revenuePaise: lifetimeRevenuePaise, costPaise: lifetimeCostPaise,
