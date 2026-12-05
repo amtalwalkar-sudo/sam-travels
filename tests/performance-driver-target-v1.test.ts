@@ -128,6 +128,10 @@ describe("Full-Cost Driver Target integration", () => {
           componentId: "confirmed-business-distance", status: "unavailable" as const,
           reason: "Work distance evidence missing", provenance: [],
         },
+        "active-driving-days": {
+          componentId: "active-driving-days", status: "unavailable" as const,
+          reason: "Work distance evidence missing", provenance: [],
+        },
       },
       sharedPrerequisites: {
         ...complete.sharedPrerequisites,
