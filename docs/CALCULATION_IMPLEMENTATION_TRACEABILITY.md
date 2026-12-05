@@ -192,3 +192,16 @@ Fuel historical maturation and automatic backfill remain explicitly deferred. If
 - Active-driving-day readiness shows the downstream calculation impact of Work shift evidence.
 - Browser acceptance now asserts that the affected-calculation explanation is rendered alongside source readiness, reasons and revision references.
 - Exact-head CI is pending for this refinement.
+
+
+## Full-Cost source-read isolation and rendered readiness — implementation added, CI pending
+
+- `packages/application/src/full-cost-breakeven-service.ts` now settles independent source reads separately. Business-expense entries/output, trip financials, Work authoritative records/snapshot capture, Fuel purchase/rate history, Maintenance, correction references and historical trip backfills retain their own failure reasons.
+- Vehicle identity and the Business Start Date allocation remain shared prerequisites and fail closed with explicit prerequisite errors; operating-configuration and final snapshot-consistency fences remain in force.
+- Failed expense reads withhold dated expense components without erasing independent EMI/Compliance, Fuel or Maintenance results. Failed trip reads withhold miscellaneous trip-dependent costs and active-working-day classification while preserving confirmed Work distance and unrelated components. Failed Work reads withhold confirmed distance/active-day readiness without erasing independently readable dated/fixed costs.
+- `packages/domain/src/full-cost-breakeven.ts` now requires every declared source dependency for each component. Miscellaneous expenses require business-expense, trip-financial and historical-trip-backfill readiness; active-working-day classification has its own readiness state, separate from confirmed distance.
+- Added focused service regressions in `tests/full-cost-breakeven-source-failures.test.ts` for expense failure, trip failure, Work snapshot/read failure and shared-prerequisite fail-closed behavior.
+- Added a rendered component regression in `tests/full-cost-breakeven-readiness-panel.test.tsx` proving the failed component reason is shown, its amount is withheld, and independent EMI remains numeric.
+- Extended `scripts/performance-screen-browser-acceptance.mjs` to inspect all seven cost-component rows and reject numeric values for any unavailable/incomplete component.
+- Exact-head CI, including typecheck/build, architecture limits, unit tests and rendered browser acceptance, is pending. This slice is not complete until CI is green and any failures are corrected.
+- Fuel historical backfill and physical phone testing remain deferred; PR #115 remains draft and unmerged.
