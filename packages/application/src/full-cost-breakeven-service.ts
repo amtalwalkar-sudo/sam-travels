@@ -60,6 +60,7 @@ export class FullCostBreakevenService {
     const operatingVehicle = operating
       ? { schemaVersion: 1 as const, vehicleId: operating.vehicleId, vehicleRevision: operating.vehicleRevision }
       : await this.operatingConfiguration?.getVehicleForReadOnly();
+    const readFailure = (reason: unknown) => reason instanceof Error ? reason.message : String(reason);
     const [vehiclesRead, expensesRead, dailyExpensesRead, allocationRead, tripFinancialsRead, authoritativeRecordsRead, fuelPurchasesRead, fuelRatesRead] =
       await Promise.allSettled([
         Promise.resolve().then(() => this.vehicles.list()),
@@ -102,7 +103,6 @@ export class FullCostBreakevenService {
         Promise.resolve().then(() => this.expenses.listFuelPurchases()),
         Promise.resolve().then(() => this.expenses.listFuelCostRateHistory()),
       ] as const);
-    const readFailure = (reason: unknown) => reason instanceof Error ? reason.message : String(reason);
     // Vehicle identity and the fixed-cost allocation snapshot are shared prerequisites;
     // never turn either failed read into an apparently valid zero-cost projection.
     if (vehiclesRead.status === "rejected") throw new Error("full_cost_vehicle_identity_read_unavailable: " + readFailure(vehiclesRead.reason));
