@@ -9,6 +9,7 @@ import { AuthoritativeRecordSnapshotBoundaryV1 } from "./authoritative-record-sn
 import { ratioAmount, type FullCostBreakevenSourceActivityV1, type FullCostBreakevenSourceProjectionV1 } from "./full-cost-breakeven-source-projection";
 export type { FullCostBreakevenSourceActivityV1, FullCostBreakevenSourceProjectionV1 } from "./full-cost-breakeven-source-projection";
 import { buildFullCostWorkDistanceProjectionV1 } from "./full-cost-breakeven-work-distance";
+import { applyFullCostFuelProjectionV1 } from "./full-cost-breakeven-fuel-projection";
 import {
   listProjectedHistoricalTripBackfillsV1,
   projectHistoricalTripBackfillCostsV1,
@@ -119,38 +120,10 @@ export class FullCostBreakevenService {
     );
     for (const [vehicleIndex, maintenanceRead] of maintenanceReads.entries()) {
       const vehicle = operatingVehicles[vehicleIndex];
-      // Fuel is a separate source dependency. Calculate it before inspecting
-      // the Maintenance outcome so a failed Maintenance store cannot suppress
-      // an otherwise verified fuel-rate contribution.
-      const rates = fuelRates.filter(rate => rate.sourcePurchaseIds.some(id => {
-        const purchase = fuelPurchases.find(item => item.id === id);
-        return purchase?.data.kind === "fuel_purchase" && purchase.data.vehicleId === vehicle.id;
-      }));
-      for (const [date, distance] of distanceByDate) {
-        if (!distance.complete || distance.businessKm === 0) continue;
-        const bucket = activityByDate.get(date)!;
-        const rate = rates.filter(item => item.effectiveFrom <= date).slice(-1)[0];
-        if (!rate) {
-          if (completeness[2].status === "complete") {
-            completeness[2] = { source: "fuel-rate-history", status: "incomplete",
-              detail: "No effective fuel cost rate for " + vehicle.id + " on " + date };
-          }
-          continue;
-        }
-        bucket.fuelCostPaise += ratioAmount(distance.businessKm, rate.costPaisePerKm);
-        const distanceRef = { sourceId: distance.record.id, revision: distance.record.revision };
-        bucket.refs.push(distanceRef);
-        bucket.fuelRefs.push(distanceRef);
-        rate.sourcePurchaseIds.forEach((sourceId, index) => {
-          const ref = { sourceId, revision: rate.sourceRevisions[index] ?? 1 };
-          bucket.refs.push(ref);
-          bucket.fuelRefs.push(ref);
-          for (const correctionRef of correctionRefsBySourceId.get(sourceId) ?? []) {
-            bucket.refs.push(correctionRef);
-            bucket.fuelRefs.push(correctionRef);
-          }
-        });
-      }
+      applyFullCostFuelProjectionV1({
+        vehicleId: vehicle.id, fuelPurchases, fuelRates, distanceByDate, activityByDate,
+        correctionRefsBySourceId, completeness,
+      });
       if (maintenanceRead.status === "rejected") {
         completeness[3] = {
           source: "maintenance-accruals", status: "unavailable",
