@@ -99,6 +99,7 @@ return <section className="performance-dashboard" aria-labelledby="performance-d
         <strong>{item.componentId}</strong>
         <span>{item.status === "available" ? money(item.value!) : item.status}</span>
         {item.reason && <small>{item.reason}</small>}
+        {item.provenance.length > 0 && <small>Sources: {item.provenance.map(ref => ref.sourceId + " · r" + ref.revision).join(", ")}</small>}
       </li>)}</ul>
     </section>
     <section className="performance-kpi-grid" aria-label="Selected period results">
@@ -119,8 +120,8 @@ return <section className="performance-dashboard" aria-labelledby="performance-d
       <header><div><small>FROM BUSINESS START DATE THROUGH PERIOD END</small><h3 id="performance-lifetime-title">Lifetime breakeven & target position</h3></div>
         <button type="button" className={"performance-position performance-number-action " + (lifetimeTargetAchievementAvailable ? (result.lifetime.targetAchievementReadiness.value! >= 0 ? "positive" : "negative") : "")} aria-label="Explain Lifetime target position" onClick={() => setSelectedInsight("lifetime-target-position")}>{lifetimeTargetAchievementAvailable ? signedMoney(result.lifetime.targetAchievementReadiness.value!) : "Unavailable"}</button></header>
       <div className="performance-lifetime-grid">
-        <button type="button" onClick={() => setSelectedInsight("lifetime-revenue")}><small>Lifetime revenue</small><strong>{money(result.lifetime.revenuePaise)}</strong></button>
-        <button type="button" onClick={() => setSelectedInsight("lifetime-cost")}><small>Lifetime eligible costs</small><strong>{money(result.lifetime.costPaise)}</strong></button>
+        <button type="button" onClick={() => setSelectedInsight("lifetime-revenue")}><small>{revenueSourceAvailable ? "Lifetime revenue" : "Verified lifetime revenue subtotal"}</small><strong>{money(result.lifetime.revenuePaise)}</strong></button>
+        <button type="button" onClick={() => setSelectedInsight("lifetime-cost")}><small>{costsSourceAvailable ? "Lifetime eligible costs" : "Verified lifetime cost subtotal"}</small><strong>{money(result.lifetime.costPaise)}</strong></button>
         <button type="button" onClick={() => setSelectedInsight("lifetime-net")}><small>Lifetime net</small><strong className={lifetimeProfitAvailable ? (result.lifetime.profitReadiness.value! >= 0 ? "positive" : "negative") : ""}>{lifetimeProfitAvailable ? signedMoney(result.lifetime.profitReadiness.value!) : "Unavailable"}</strong></button>
         <button type="button" onClick={() => setSelectedInsight("lifetime-target")}><small>Accumulated target</small><strong>{money(result.lifetime.targetPaise)}</strong></button>
         <button type="button" onClick={() => setSelectedInsight("target-month-count")}><small>Target months counted</small><strong>{result.lifetime.elapsedCalendarMonths}</strong></button>
@@ -140,7 +141,7 @@ return <section className="performance-dashboard" aria-labelledby="performance-d
         <button type="button" role="tab" aria-selected={activeView === "recovery"} className={activeView === "recovery" ? "active" : ""} onClick={() => setActiveView("recovery")}>Pre-business recovery</button>
       </div>
       {activeView === "daily" && <div className="performance-table-wrap"><table className="performance-table">
-        <thead><tr><th>Operational date</th><th>Revenue</th><th>Costs</th><th>Net</th><th>Record status</th></tr></thead>
+        <thead><tr><th>Operational date</th><th>Revenue subtotal</th><th>Cost subtotal</th><th>Net</th><th>Record status</th></tr></thead>
         <tbody>{result.daily.slice().reverse().map(row => <tr key={row.date}>
           <td>{row.date}</td><td><button type="button" className="performance-table-number" onClick={() => setSelectedInsight("daily-revenue")}>{money(row.grossRevenuePaise)}</button></td>
           <td><button type="button" className="performance-table-number" onClick={() => setSelectedInsight("daily-cost")}>{money(row.totalCostPaise)}</button></td>
@@ -151,7 +152,7 @@ return <section className="performance-dashboard" aria-labelledby="performance-d
       {activeView === "distance" && <PerformanceDistanceHistory summary={distanceSummary}/>}
       {activeView === "monthly" && <div className="performance-table-wrap"><table className="performance-table">
         <caption>Monthly revenue, full-cost expense, net and calendar-day-prorated target for the dates included in each month.</caption>
-        <thead><tr><th>Month</th><th>Revenue</th><th>Eligible costs</th><th>Net</th><th>Monthly target</th><th>Target position</th></tr></thead>
+        <thead><tr><th>Month</th><th>Revenue subtotal</th><th>Cost subtotal</th><th>Net</th><th>Monthly target</th><th>Target position</th></tr></thead>
         <tbody>{months.map(row => <tr key={row.month}><td><button type="button" className="performance-table-number" onClick={() => setSelectedInsight("monthly-net")}>{row.month}</button></td>
           <td><button type="button" className="performance-table-number" onClick={() => setSelectedInsight("monthly-revenue")}>{money(row.revenue)}</button></td>
           <td><button type="button" className="performance-table-number" onClick={() => setSelectedInsight("monthly-cost")}>{money(row.cost)}</button></td>
