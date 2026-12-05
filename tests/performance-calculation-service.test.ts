@@ -53,6 +53,24 @@ function sources(): PerformanceCalculationReadModelsV1 {
 }
 
 describe("PerformanceCalculationServiceV1", () => {
+  it("retains independent verified costs when Revenue read is unavailable", async () => {
+    const readModels = sources();
+    readModels.revenue.listVerifiedDailyRevenue = vi.fn(async () => {
+      throw new Error("trip_financial_store_unavailable");
+    });
+    const result = await new PerformanceCalculationServiceV1(readModels)
+      .calculate("2026-03-16", "2026-03-16");
+
+    expect(result.daily[0].costs.fuel).toBe(1_000);
+    expect(result.daily[0].costs.emi).toBe(2_000);
+    expect(result.daily[0].costs.compliance).toBe(500);
+    expect(result.provenance.completeness).toContainEqual(expect.objectContaining({
+      source: "revenue", status: "unavailable",
+      detail: expect.stringContaining("trip_financial_store_unavailable"),
+    }));
+    expect(result.daily[0].complete).toBe(false);
+  });
+
   it("composes separately owned EMI and Compliance sources without merging their identities", async () => {
     const readModels = sources();
     const result = await new PerformanceCalculationServiceV1(readModels).calculate("2026-03-16", "2026-03-16");
