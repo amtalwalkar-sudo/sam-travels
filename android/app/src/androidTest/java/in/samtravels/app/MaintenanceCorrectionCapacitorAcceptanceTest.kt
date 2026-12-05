@@ -111,9 +111,9 @@ class MaintenanceCorrectionCapacitorAcceptanceTest {
     assertTrue("Drive; page=" + readMaintenanceWebViewText(activity, "document.body.innerText"),
         awaitMaintenanceJavascript(activity, "document.querySelector('.driver-card') !== null", 30_000))
     assertTrue("Admin nav", awaitMaintenanceJavascript(activity,
-        "Array.from(document.querySelectorAll('.bottom-navigation-item')).some(node => node.textContent.trim() === 'Admin')",
+        "Array.from(document.querySelectorAll('.bottom-navigation-item')).some(node => node.textContent.trim() === 'Business')",
         10_000))
-    readMaintenanceWebViewText(activity, "Array.from(document.querySelectorAll('.bottom-navigation-item')).find(node => node.textContent.trim() === 'Admin')?.click()")
+    readMaintenanceWebViewText(activity, "Array.from(document.querySelectorAll('.bottom-navigation-item')).find(node => node.textContent.trim() === 'Business')?.click()")
     assertTrue("Admin", awaitMaintenanceJavascript(activity,
         "document.querySelector('.admin-replacement-shell') !== null", 15_000))
     assertTrue("Business management must not require or display an Admin identity", awaitMaintenanceJavascript(activity,
