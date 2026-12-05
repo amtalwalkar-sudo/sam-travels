@@ -36,5 +36,5 @@ describe("Full-Cost challan payment-date projection", () => {
     });
     expect(result.provenance.sourceIds).toContain("paid-challan-payment-day");
     expect(result.provenance.sourceIds).not.toContain("unpaid-challan-not-recognized");
-  }
+  });
 });
