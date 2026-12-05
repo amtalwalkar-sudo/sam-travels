@@ -74,7 +74,7 @@ internal object Stage3AndroidUiBackupAcceptance {
             .put("revision", 1).put("data", accrualData)
         db.records().put(StoredRecord(accrualId, accrualEnvelope.toString(), 1, timestamp))
         // A real Performance calculation requires the Admin-configured monthly Driver Target.
-        evaluate("document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Admin'&&!n.classList.contains('active'))n.click()})")
+        evaluate("document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Business'&&!n.classList.contains('active'))n.click()})")
         org.junit.Assert.assertTrue("Admin workspace remains available for Performance setup",
             waitFor("!!document.querySelector('.admin-replacement-shell')", 20000))
         evaluate("""(()=>{const b=document.getElementById('admin-section-trigger-performance');if(b&&b.getAttribute('aria-expanded')!=='true')b.click()})()""")
