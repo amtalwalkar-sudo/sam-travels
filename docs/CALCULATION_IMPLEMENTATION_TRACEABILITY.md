@@ -33,12 +33,24 @@ This ledger is updated with each implementation phase. Statuses are independent:
 | Browser and Android/Room cancellation flow parity; zero-fee submission atomic and recoverable | Existing browser Work/Room implementations and transaction boundary | `tests/driver-workflow-v2.test.ts`; `tests/trip-financial-service.test.ts`; `android/app/src/androidTest/java/in/samtravels/app/DriverCancellationFeeStoreTest.kt`; `android/app/src/androidTest/java/in/samtravels/app/PerformanceActiveDrivingDayRoomParityTest.kt` | Browser and Android Room/WebView parity plus backup reliability gate passed in CI run #6742 |
 | No-trip shift remains non-working; submitted zero-fee pickup cancellation is working | Existing active-day source rules require submitted trip closeout; pending closeout excluded | `tests/full-cost-breakeven-service.test.ts`; `tests/performance-trip-revenue-adapter.test.ts`; Android Room active-day parity test | Passed rendered Performance dashboard acceptance in CI run #6742 |
 
+## Phase 2 — independent source reads and Fuel historical backfill
+
+**Status: implementation in progress.** The Business Start Date allocation service now exposes independent EMI-only and Compliance-only reports. EMI reads Business Settings, Loans, schedule history, prepayments and payments without calling the Compliance overview or correction chain. Compliance reads Business Settings and Compliance records/corrections without listing loans or reading EMI schedules/payments. Component-only reports do not write a partial result into the canonical combined-allocation provenance history. Performance fixed-cost adapter now consumes the two reports independently while retaining a shared Business Start Date revision check.
+
+| Requirement | Implementation | Automated test | UI-verified |
+|---|---|---|---|
+| EMI allocation does not depend on Compliance reads | `getEmiReport()` in `packages/application/src/business-start-date-cost-allocation-service.ts` | New isolation regression in `tests/business-start-date-cost-allocation-service.test.ts` | Pending; Performance UI verification follows source orchestration integration |
+| Compliance allocation does not depend on EMI/loan reads | `getComplianceReport()` in same service | New isolation regression in `tests/business-start-date-cost-allocation-service.test.ts` | Pending |
+| Performance adapter consumes independent allocation reports and preserves source revision identity | `packages/application/src/performance-fixed-cost-allocation-adapter.ts` | Updated `tests/performance-fixed-cost-allocation-adapter.test.ts` | Pending |
+| Component reports do not masquerade as complete combined allocation provenance | Component-only reads skip canonical combined provenance persistence | Covered by focused service contract review; add direct provenance assertion before Phase 2 closeout | Pending |
+| Independent Full-Cost/Performance source failure handling; Fuel interval historical backfill; Maintenance independence | Not yet implemented | Pending | Pending |
+
 ## Later phases — not yet implemented
 
 | Phase | Required scope | Implementation | Tests | UI verification |
 |---|---|---|---|---|
 | 1 | Challan payment-date semantics; zero-fee cancellation closeout and working-day evidence | Complete on `5b9bd70ccecc00770b885e77156e4f0aa578d963` | Passed CI run #6742, including Android Room/WebView parity and integrated regression gate | Admin Challan Payment date form and Performance dashboard acceptance passed in CI run #6742 |
-| 2 | Independent source reads; Fuel interval maturation and automatic historical backfill; Maintenance independence | Ready to start after Phase 1 closeout | Pending | Fuel, Maintenance history, Full-Cost and Performance pending |
+| 2 | Independent source reads; Fuel interval maturation and automatic historical backfill; Maintenance independence | In progress: EMI/Compliance allocation source reads split; Full-Cost/Performance failure isolation and Fuel backfill remain | Pending exact-head CI and expanded regression suite | Fuel, Maintenance history, Full-Cost and Performance pending |
 | 3 | Partial/complete Full-Cost composition and breakeven | Pending | Pending | Full-Cost and relevant breakeven presentation pending |
 | 4 | Performance revenue/cost/P&L/Driver Target dependency composition | Pending | Pending | Performance pending |
 | 5 | Calculation-specific driver status and Admin diagnostics | Pending | Pending | Work and Admin diagnostics pending |
@@ -64,3 +76,5 @@ This ledger is updated with each implementation phase. Statuses are independent:
 ## Phase 1 closeout decision
 
 Phase 1 is closed. The final tested implementation head is `5b9bd70ccecc00770b885e77156e4f0aa578d963` (CI run #6742, all required jobs successful). The traceability rows above record implementation, automated test, and rendered-screen evidence separately. Phase 2 may now begin under the approved scope; no PR merge is authorized or performed.
+
+| 2026-12-05 | `77d77f9009fc48ae2e52fac5846c8b95641f75f4` | Phase 2 implementation: independent EMI-only/Compliance-only allocation reports, Performance adapter consumption, source-isolation regressions, and component-only provenance protection | Awaiting exact-head CI; Phase 2 remains in progress |
