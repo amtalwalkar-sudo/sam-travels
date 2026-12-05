@@ -143,6 +143,8 @@ try {
   await assertVisibleControlsAccessible(page, "Admin Maintenance records and actions");
   await exerciseVisibleDisclosureControls(page, "Admin Maintenance records and actions");
   await maintenancePanel.locator(".admin-vehicle-context").filter({ hasText: vehicleRegistration }).waitFor();
+  await maintenancePanel.locator(".loan-metrics").getByText("Business Maintenance accrual", { exact: true }).waitFor();
+  await maintenancePanel.locator(".loan-metrics").getByText("Personal Maintenance attribution", { exact: true }).waitFor();
   await maintenancePanel.locator("details.loan-schedule > summary").click();
   await page.getByText("Browser acceptance repair", { exact: false }).waitFor();
   const expenseCard = page.locator(".admin-capability-record").filter({ hasText: "Browser acceptance repair" });
