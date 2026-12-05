@@ -262,17 +262,19 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
                 (() => ({
                   selected: document.querySelector(".performance-kpi-grid")?.innerText || "",
                   lifetime: document.querySelector(".performance-lifetime-grid")?.innerText || "",
+                  lifetimePosition: document.querySelector(".performance-position")?.innerText || "",
                   provenance: document.querySelector(".performance-provenance")?.textContent || "",
                   recoveryWindow: document.querySelector(".performance-meta")?.innerText || ""
                 }))()
             """.trimIndent()))
             assertTrue("Selected period revenue should be ₹200.00: " + output.getString("selected"), output.getString("selected").contains("${expectedRupees("periodRevenuePaise")}"))
             assertTrue("Selected period cost should be ₹10.00: " + output.getString("selected"), output.getString("selected").contains("${expectedRupees("periodCostPaise")}"))
-            assertTrue("Selected period net should be ₹190.00: " + output.getString("selected"), output.getString("selected").contains("${expectedRupees("periodProfitPaise")}"))
+            assertTrue("Selected period net must be withheld while required source readiness is incomplete: " + output.getString("selected"), output.getString("selected").contains("Unavailable"))
             assertTrue("Lifetime revenue should be ₹300.00: " + output.getString("lifetime"), output.getString("lifetime").contains("${expectedRupees("lifetimeRevenuePaise")}"))
             assertTrue("Lifetime eligible cost should be ₹274.00: " + output.getString("lifetime"), output.getString("lifetime").contains("${expectedRupees("lifetimeCostPaise")}"))
-            assertTrue("Lifetime profit should be ₹26.00: " + output.getString("lifetime"), output.getString("lifetime").contains("${expectedRupees("lifetimeProfitPaise")}"))
-            assertTrue("Lifetime target should be ₹9,024.19: " + output.getString("lifetime"), output.getString("lifetime").contains("${expectedRupees("lifetimeTargetPaise")}"))
+            assertTrue("Lifetime net must be withheld while required source readiness is incomplete: " + output.getString("lifetime"), output.getString("lifetime").contains("Unavailable"))
+            assertTrue("Lifetime target accumulation remains visible: " + output.getString("lifetime"), output.getString("lifetime").contains("${expectedRupees("lifetimeTargetPaise")}"))
+            assertTrue("Lifetime target achievement must be withheld until breakeven and working-day dependencies are available: " + output.getString("lifetimePosition"), output.getString("lifetimePosition").contains("Unavailable"))
             assertTrue("Performance output retains manual source provenance", output.getString("provenance").contains("feature:performance:pre-business-cost:123e4567-e89b-42d3-a456-426614174091"))
             assertTrue("Performance output retains EMI schedule provenance", output.getString("provenance").contains("feature:finance:loan:123e4567-e89b-42d3-a456-426614174092:emi:1:v1"))
             assertTrue("Performance output retains Compliance source provenance", output.getString("provenance").contains("feature:compliance:123e4567-e89b-42d3-a456-426614174093"))
