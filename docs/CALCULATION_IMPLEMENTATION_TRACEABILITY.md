@@ -70,7 +70,7 @@ This ledger is updated with each implementation phase. Statuses are independent:
 | Maintenance history | `maintenance-correction-browser-acceptance.mjs` verifies corrected expense and visit values/history | Passed exact-head CI |
 | Full-Cost Breakeven | Rendered Performance Full-Cost readiness panel verifies shared prerequisites, nine components, active-day provenance and withheld-value behavior | Passed exact-head CI |
 | Performance / Driver Target / Passbook | `performance-screen-browser-acceptance.mjs` verifies nine source outcomes, Full-Cost, active days, calendar-day target proration, Passbook withholding and provenance | Passed exact-head CI |
-| Admin calculation diagnostics | `AdminPerformanceSettingsSection` renders read-only calculation source readiness, active-driving-day and Driver Target dependency states, snapshot identity and source revisions; `admin-form-browser-acceptance.mjs` exercises the rendered panel | Implemented; rendered Admin diagnostics browser acceptance passed on exact head `5785aa5557c670a99f496e9c6d01a9b679b71ed4`; Android and integrated gates pending |
+| Admin calculation diagnostics | `AdminPerformanceSettingsSection` renders read-only calculation source readiness/reasons, affected downstream calculations from the dependency graph, active-driving-day and Driver Target dependency states, snapshot identity and source revisions; `admin-form-browser-acceptance.mjs` exercises these rendered details | Implemented; rendered Admin diagnostics browser acceptance passed on exact head `5785aa5557c670a99f496e9c6d01a9b679b71ed4`; Android and integrated gates pending |
 
 ### Cross-cutting acceptance still requiring explicit closure
 
@@ -184,3 +184,11 @@ Fuel historical maturation and automatic backfill remain explicitly deferred. If
 - Exact-head web regression, build, and rendered PWA acceptance passed. This includes the Admin calculation diagnostics panel, Performance dashboard and retry, Work, Fuel entry/recovery, Maintenance correction/history, Compliance overview, Admin forms, Timeline, and encrypted BackupPanel browser acceptance.
 - Android Room-backed instrumentation and dependent cross-platform backup/restore plus integrated regression gates are still running. Do not mark the full CI matrix green until those gates finish.
 - The prior Android failure on `06abd678` was traced to the Admin heading selector ambiguity; fixed by making Calculation diagnostics a subordinate heading. The reverse EMI/Compliance regression was moved into the existing source-failure suite to remain within the architecture file-size gate.
+
+
+## Admin affected-calculation diagnostics refinement — 2026-12-05
+
+- The Admin diagnostics panel now computes and displays downstream affected calculation components for each mapped failed/incomplete source dependency using the shared calculation dependency graph.
+- Active-driving-day readiness shows the downstream calculation impact of Work shift evidence.
+- Browser acceptance now asserts that the affected-calculation explanation is rendered alongside source readiness, reasons and revision references.
+- Exact-head CI is pending for this refinement.
