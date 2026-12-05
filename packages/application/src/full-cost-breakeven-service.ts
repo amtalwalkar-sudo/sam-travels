@@ -11,6 +11,7 @@ export type { FullCostBreakevenSourceActivityV1, FullCostBreakevenSourceProjecti
 import { buildFullCostWorkDistanceProjectionV1 } from "./full-cost-breakeven-work-distance";
 import { applyFullCostFuelProjectionV1 } from "./full-cost-breakeven-fuel-projection";
 import { applyFullCostMaintenanceProjectionV1 } from "./full-cost-breakeven-maintenance-projection";
+import { readFullCostAllocationV1 } from "./full-cost-breakeven-allocation-read";
 import {
   listProjectedHistoricalTripBackfillsV1,
   projectHistoricalTripBackfillCostsV1,
@@ -66,40 +67,7 @@ export class FullCostBreakevenService {
         Promise.resolve().then(() => this.vehicles.list()),
         Promise.resolve().then(() => this.expenses.listExpenseEntries()),
         Promise.resolve().then(() => this.expenses.listDailyExpenseOutputs()),
-        Promise.resolve().then(async () => {
-          if (this.allocation.getEmiReport && this.allocation.getComplianceReport) {
-            const [emiRead, complianceRead] = await Promise.allSettled([
-              this.allocation.getEmiReport(),
-              this.allocation.getComplianceReport(),
-            ]);
-            if (emiRead.status === "rejected" && complianceRead.status === "rejected") {
-              throw new Error("both EMI and Compliance allocation reads failed: " +
-                readFailure(emiRead.reason) + "; " + readFailure(complianceRead.reason));
-            }
-            const baseline = emiRead.status === "fulfilled" ? emiRead.value
-              : complianceRead.status === "fulfilled" ? complianceRead.value : undefined;
-            if (!baseline) throw new Error("both EMI and Compliance allocation reads failed");
-            if (emiRead.status === "fulfilled" && complianceRead.status === "fulfilled" &&
-                (emiRead.value.businessStartDate !== complianceRead.value.businessStartDate ||
-                 emiRead.value.businessSettingsSourceId !== complianceRead.value.businessSettingsSourceId ||
-                 emiRead.value.businessSettingsRevision !== complianceRead.value.businessSettingsRevision)) {
-              throw new Error("full_cost_business_start_date_allocation_snapshot_mismatch");
-            }
-            return {
-              report: {
-                ...baseline,
-                result: { ...baseline.result, sources: [
-                  ...(emiRead.status === "fulfilled" ? emiRead.value.result.sources : []),
-                  ...(complianceRead.status === "fulfilled" ? complianceRead.value.result.sources : []),
-                ] },
-              },
-              emiFailure: emiRead.status === "rejected" ? readFailure(emiRead.reason) : undefined,
-              complianceFailure: complianceRead.status === "rejected" ? readFailure(complianceRead.reason) : undefined,
-            };
-          }
-          const report = await this.allocation.getReport();
-          return { report, emiFailure: undefined, complianceFailure: undefined };
-        }),
+        Promise.resolve().then(() => readFullCostAllocationV1(this.allocation)),
         Promise.resolve().then(() => this.tripFinancials.submittedTripFinancialRecords()),
         Promise.resolve().then(() => this.recordRepository ? this.recordRepository.list<unknown>() : undefined),
         Promise.resolve().then(() => this.expenses.listFuelPurchases()),
