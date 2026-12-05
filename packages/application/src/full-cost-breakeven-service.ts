@@ -107,6 +107,7 @@ export class FullCostBreakevenService {
     }
     const correctionRefsBySourceId = new Map<string, readonly Readonly<{ sourceId: string; revision: number }>[]>();
     const correctionReadFailures = new Map<string, string>();
+    const correctionFailuresByExpenseKind = new Map<string, string[]>();
     if (this.expenses.listCorrectionReferences) {
       const correctionTargets = [...new Set([
         ...expenses.map(record => record.id),
@@ -118,7 +119,16 @@ export class FullCostBreakevenService {
       correctionEntries.forEach((entry, index) => {
         const sourceId = correctionTargets[index];
         if (entry.status === "fulfilled") correctionRefsBySourceId.set(sourceId, entry.value[1]);
-        else correctionReadFailures.set(sourceId, readFailure(entry.reason));
+        else {
+          const reason = readFailure(entry.reason);
+          correctionReadFailures.set(sourceId, reason);
+          const source = expenses.find(record => record.id === sourceId);
+          if (source) {
+            const failures = correctionFailuresByExpenseKind.get(source.data.sourceKind) ?? [];
+            failures.push(sourceId + ": " + reason);
+            correctionFailuresByExpenseKind.set(source.data.sourceKind, failures);
+          }
+        }
       });
     }
     const operatingVehicles = operatingVehicle
@@ -135,13 +145,22 @@ export class FullCostBreakevenService {
         ...(allocationRead.value.emiFailure ? { detail: "EMI allocation source read failed: " + allocationRead.value.emiFailure } : {}) },
       { source: "compliance-allocation", status: allocationRead.value.complianceFailure ? "unavailable" : "complete",
         ...(allocationRead.value.complianceFailure ? { detail: "Compliance allocation source read failed: " + allocationRead.value.complianceFailure } : {}) },
-      { source: "business-expenses", status: expenseReadFailure || [...correctionReadFailures.keys()].some(id => expenses.some(record => record.id === id)) ? "unavailable" : "complete",
-        ...((expenseReadFailure || [...correctionReadFailures.keys()].some(id => expenses.some(record => record.id === id))) ? {
-          detail: [
-            ...(expenseReadFailure ? ["Business expense source read failed: " + expenseReadFailure] : []),
-            ...[...correctionReadFailures].filter(([id]) => expenses.some(record => record.id === id))
-              .map(([id, reason]) => "Business expense correction-reference read failed for " + id + ": " + reason),
-          ].join("; "),
+      { source: "business-expenses", status: expenseReadFailure ? "unavailable" : "complete",
+        ...(expenseReadFailure ? { detail: "Business expense source read failed: " + expenseReadFailure } : {}) },
+      { source: "platform-fee-corrections",
+        status: correctionFailuresByExpenseKind.has("platform_fee") ? "unavailable" : "complete",
+        ...(correctionFailuresByExpenseKind.has("platform_fee") ? {
+          detail: "Platform-fee correction-reference read failed: " + correctionFailuresByExpenseKind.get("platform_fee")!.join("; "),
+        } : {}) },
+      { source: "traffic-challan-corrections",
+        status: correctionFailuresByExpenseKind.has("traffic_challan") ? "unavailable" : "complete",
+        ...(correctionFailuresByExpenseKind.has("traffic_challan") ? {
+          detail: "Traffic-challan correction-reference read failed: " + correctionFailuresByExpenseKind.get("traffic_challan")!.join("; "),
+        } : {}) },
+      { source: "miscellaneous-expense-corrections",
+        status: correctionFailuresByExpenseKind.has("miscellaneous") ? "unavailable" : "complete",
+        ...(correctionFailuresByExpenseKind.has("miscellaneous") ? {
+          detail: "Miscellaneous-expense correction-reference read failed: " + correctionFailuresByExpenseKind.get("miscellaneous")!.join("; "),
         } : {}) },
       { source: "trip-financials", status: tripReadFailure ? "unavailable" : "complete",
         ...(tripReadFailure ? { detail: "Trip financial source read failed: " + tripReadFailure } : {}) },
