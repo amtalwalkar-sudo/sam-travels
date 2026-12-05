@@ -21,8 +21,6 @@ describe("shared browser–Room historical Fuel parity fixture", () => {
         complete: dailyRecord.data.unallocatedBusinessKm === 0,
         businessKm: dailyRecord.data.totalBusinessKm,
         entries: dailyRecord.data.entries,
-        sourceId: dailyRecord.id,
-        sourceRevision: dailyRecord.revision,
       }],
     }).get(expected.operationalDate);
     expect(actual).toMatchObject({
