@@ -22,7 +22,7 @@ export function PerformanceFullCostReadinessPanel({ result }: { result: Breakeve
       return <li key={key}>
         <strong>{label}</strong>
         <span>{component.status === "available" ? (key === "confirmed-business-distance"
-          ? component.value.toLocaleString("en-IN") + " km" : money(component.value)) : component.status}</span>
+          ? component.value!.toLocaleString("en-IN") + " km" : money(component.value!)) : component.status}</span>
         {component.reason && <small>{component.reason}</small>}
         {component.provenance.length > 0 && <small>Sources: {component.provenance.map(ref =>
           ref.sourceId + " · r" + ref.revision).join(", ")}</small>}
