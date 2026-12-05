@@ -229,6 +229,7 @@ export function allocatePreBusinessRecoveryV1(
   });
 }
 export function calculatePerformanceV1(input: PerformanceCalculationInputV1): PerformanceCalculationResultV1 {
+  const driverTargetAvailable = input.sourceReadiness === undefined || input.sourceReadiness.driverTarget.status === "available";
   const businessStartDay = assertDate(input.businessStartDate);
   const periodFromDay = assertDate(input.periodFrom);
   const periodToDay = assertDate(input.periodTo);
@@ -375,7 +376,7 @@ export function calculatePerformanceV1(input: PerformanceCalculationInputV1): Pe
       ...(readiness.lifetimeProfitReadiness.status === "available" ? { profitPaise: lifetimeProfitPaise } : {}),
       profitReadiness: readiness.lifetimeProfitReadiness,
       targetAchievementReadiness: readiness.lifetimeTargetAchievementReadiness,
-      targetPaise: lifetimeTargetPaise,
+      ...(driverTargetAvailable ? { targetPaise: lifetimeTargetPaise } : {}),
       ...(readiness.lifetimeTargetAchievementReadiness.status === "available"
         ? { targetPositionPaise: lifetimeProfitPaise - lifetimeTargetPaise } : {}),
       elapsedCalendarMonths,
