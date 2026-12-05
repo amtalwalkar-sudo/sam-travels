@@ -294,8 +294,8 @@ export function calculateFullCostBreakevenV1(input: BreakevenInputV1): Breakeven
     monthly: Object.freeze(toDistanceBuckets(distanceMonthly)),
   });
   const componentDefinitions = [
-    { id: "fuel", costKind: "fuel", completenessSources: ["fuel-rate-history"] },
-    { id: "maintenance", costKind: "maintenance", completenessSources: ["maintenance-accruals"] },
+    { id: "fuel", costKind: "fuel", completenessSources: ["fuel-rate-history", "active-driving-day-distance"] },
+    { id: "maintenance", costKind: "maintenance", completenessSources: ["maintenance-accruals", "active-driving-day-distance"] },
     { id: "platform-fees", costKind: "platform-fee", completenessSources: ["business-expenses"] },
     { id: "paid-challans", costKind: "traffic-challan", completenessSources: ["business-expenses"] },
     { id: "miscellaneous-expenses", costKind: "miscellaneous", completenessSources: ["business-expenses", "trip-financials"], optionalCompletenessSources: ["historical-trip-backfills"] },
