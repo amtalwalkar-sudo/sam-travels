@@ -14,7 +14,11 @@ function fixture(overrides: Partial<BreakevenInputV1> = {}): BreakevenInputV1 {
       { date: "2026-11-01", amountPaise: 500, kind: "emi", sourceId: "emi-row-1", sourceRevision: 2, scheduleVersion: 3 },
       { date: "2026-11-02", amountPaise: 100, kind: "compliance", sourceId: "compliance-1", sourceRevision: 4 },
     ],
-    completeness: [{ source: "finance", status: "complete" }, { source: "fuel", status: "complete" }],
+    completeness: [
+      { source: "finance", status: "complete" }, { source: "fuel", status: "complete" },
+      { source: "active-driving-day-distance", status: "complete" },
+      { source: "maintenance-accruals", status: "complete" },
+    ],
     ...overrides,
   };
 }
@@ -89,7 +93,10 @@ describe("Full-cost breakeven calculation v1", () => {
 
   it("retains source revisions and marks periods incomplete when a source is not complete", () => {
     const result = calculateFullCostBreakevenV1(fixture({
-      completeness: [{ source: "fuel", status: "incomplete", detail: "awaiting full checkpoint" }],
+      completeness: [
+        { source: "fuel", status: "incomplete", detail: "awaiting full checkpoint" },
+        { source: "active-driving-day-distance", status: "complete" },
+      ],
     }));
     expect(result.provenance.sourceIds).toContain("emi-row-1");
     expect(result.provenance.sourceRevisions).toContainEqual({ sourceId: "emi-row-1", revision: 2, scheduleVersion: 3 });
@@ -115,6 +122,7 @@ describe("Full-cost breakeven calculation v1", () => {
       completeness: [
         { source: "fuel-rate-history", status: "unavailable", detail: "No qualifying full-tank interval is available." },
         { source: "maintenance-accruals", status: "complete" },
+        { source: "active-driving-day-distance", status: "complete" },
       ],
     }));
     expect(result.componentResults.fuel).toMatchObject({
@@ -133,7 +141,12 @@ describe("Full-cost breakeven calculation v1", () => {
         sourceRefs: [{ sourceId: "accrual-a", revision: 2 }, { sourceId: "fuel-purchase-a", revision: 3 }],
       }],
       datedCosts: [],
-      completeness: [{ source: "annual-allocation", status: "complete" }],
+      completeness: [
+        { source: "annual-allocation", status: "complete" },
+        { source: "fuel-rate-history", status: "complete" },
+        { source: "maintenance-accruals", status: "complete" },
+        { source: "active-driving-day-distance", status: "complete" },
+      ],
     }));
     expect(result.daily[0].costs.fuel).toBe(1250);
     expect(result.daily[0].costs.maintenance).toBe(300);
