@@ -100,4 +100,21 @@ describe("Performance readiness source failures", () => {
     expect(result.period.profitReadiness.status).toBe("unavailable");
     expect("value" in result.period.profitReadiness).toBe(false);
   });
+  it("retains EMI when the independent Compliance allocation read is unavailable", async () => {
+    const readModels = sources();
+    readModels.compliance.listDailyComplianceAllocations = vi.fn(async () => {
+      throw new Error("compliance_allocation_store_unavailable");
+    });
+    const result = await new PerformanceCalculationServiceV1(readModels)
+      .calculate("2026-03-16", "2026-03-16");
+    expect(result.sourceReadiness.emi).toMatchObject({ status: "available", value: 2_000 });
+    expect(result.sourceReadiness.compliance).toMatchObject({
+      status: "unavailable", reason: expect.stringContaining("compliance_allocation_store_unavailable"),
+    });
+    expect(result.daily[0].costs.emi).toBe(2_000);
+    expect(result.daily[0].complete).toBe(false);
+    expect(result.period.profitReadiness.status).toBe("unavailable");
+    expect("value" in result.period.profitReadiness).toBe(false);
+  });
+
 });
