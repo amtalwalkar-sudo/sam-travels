@@ -8,14 +8,16 @@ const LABELS: Readonly<Record<string, string>> = { revenue: "Revenue", fuel: "Fu
 export function PerformanceSourceReadinessPanel({ readiness, fullCostResult }: {
   readiness: PerformanceSourceReadinessV1; fullCostResult?: BreakevenPeriodResultV1;
 }) {
-  return <section className="performance-source-readiness" aria-label="Independent calculation source readiness">
-    <h3>Source results</h3>
-    <ul>{Object.values(readiness).map(item => <li key={item.componentId}>
-      <strong>{LABELS[item.componentId] ?? item.componentId}</strong>
-      <span>{item.status === "available" ? (item.componentId === "source-completeness" ? "Complete" : money(item.value as number)) : item.status}</span>
-      {item.reason && <small>{item.reason}</small>}
-      {item.provenance.length > 0 && <small>Sources: {item.provenance.map(ref => ref.sourceId + " · r" + ref.revision).join(", ")}</small>}
-    </li>)}</ul>
+  return <>
+    <section className="performance-source-readiness" aria-label="Independent calculation source readiness">
+      <h3>Source results</h3>
+      <ul>{Object.values(readiness).map(item => <li key={item.componentId}>
+        <strong>{LABELS[item.componentId] ?? item.componentId}</strong>
+        <span>{item.status === "available" ? (item.componentId === "source-completeness" ? "Complete" : money(item.value as number)) : item.status}</span>
+        {item.reason && <small>{item.reason}</small>}
+        {item.provenance.length > 0 && <small>Sources: {item.provenance.map(ref => ref.sourceId + " · r" + ref.revision).join(", ")}</small>}
+      </li>)}</ul>
+    </section>
     {fullCostResult && <PerformanceFullCostReadinessPanel result={fullCostResult} />}
-  </section>;
+  </>;
 }
