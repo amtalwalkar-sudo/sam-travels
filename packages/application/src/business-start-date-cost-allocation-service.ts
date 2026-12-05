@@ -281,10 +281,13 @@ export class BusinessStartDateCostAllocationService {
       repositorySnapshotBefore,
       "business_start_date_cost_allocation_source_snapshot_changed_during_calculation",
     );
-    const provenance = await this.retainProvenance(
-      businessStartDate, settings.revision, result, generatedAt, sourceCorrectionRefs,
-    );
-    const provenanceHistory = await this.getProvenanceHistory();
+    // Only the combined report is a canonical whole-allocation provenance
+    // snapshot. Component-only reads must not be persisted as if they covered
+    // both EMI and Compliance inputs.
+    const provenance = mode === "all"
+      ? await this.retainProvenance(businessStartDate, settings.revision, result, generatedAt, sourceCorrectionRefs)
+      : undefined;
+    const provenanceHistory = mode === "all" ? await this.getProvenanceHistory() : undefined;
     return Object.freeze({
       businessStartDate,
       businessSettingsRevision: settings.revision,
