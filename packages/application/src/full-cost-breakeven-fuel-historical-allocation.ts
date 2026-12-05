@@ -23,7 +23,7 @@ export type FuelHistoricalDailyAllocationV1 = Readonly<{
   shiftEventIds: readonly string[];
 }>;
 
-type PurchaseEnvelope = Readonly<{ id: string; revision: number; data: FuelPurchaseV1 }>;
+type FuelPurchaseSnapshot = Readonly<{ id: string; revision: number; kind: "fuel_purchase"; vehicleId: string; occurredAt: string; odometerKm: number; partialRefill: boolean }> ;\ntype FuelIntervalSnapshot = Readonly<{ status: string; endCheckpointId?: string; startCheckpointId: string; distanceKm?: number; spendPaise?: number; sourcePurchaseIds: readonly string[]; sourceRevisions: readonly number[] }>;\ntype PurchaseEnvelope = Readonly<{ id: string; revision: number; data: FuelPurchaseSnapshot }>;
 type DailyDistance = Readonly<{
   date: string;
   complete: boolean;
@@ -54,7 +54,7 @@ function amountForKm(km: number, spend: number, distance: number): number {
  */
 export function projectFuelHistoricalDailyAllocationsV1(input: {
   purchases: readonly PurchaseEnvelope[];
-  intervals: readonly FuelIntervalV1[];
+  intervals: readonly FuelIntervalSnapshot[];
   dailyDistances: readonly DailyDistance[];
 }): ReadonlyMap<string, FuelHistoricalDailyAllocationV1> {
   const purchaseById = new Map(input.purchases.map(item => [item.id, item]));
