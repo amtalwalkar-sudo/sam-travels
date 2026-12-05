@@ -144,7 +144,7 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
       val renewal = renewalRows.single()
       assertEquals("Renewal keeps immutable predecessor link", initialCompliance.id,
           JSONObject(renewal.json).getJSONObject("data").getString("renewedFromRecordId"))
-      AdminEntryPathAuditTestSupport.setInPanel(activity, support, "section.admin-capability-panel", "Traffic Challans", "Issue date", "2026-11-15")
+      AdminEntryPathAuditTestSupport.setInPanel(activity, support, "section.admin-capability-panel", "Traffic Challans", "Payment date", "2026-11-15")
       AdminEntryPathAuditTestSupport.setInPanel(activity, support, "section.admin-capability-panel", "Traffic Challans", "Vehicle", vehicleRecordId!!)
       AdminEntryPathAuditTestSupport.setInPanel(activity, support, "section.admin-capability-panel", "Traffic Challans", "Challan amount (₹)", "300")
       AdminEntryPathAuditTestSupport.setInPanel(activity, support, "section.admin-capability-panel", "Traffic Challans", "Reason", marker + " traffic challan")
