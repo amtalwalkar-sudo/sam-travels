@@ -308,11 +308,16 @@ export function calculateFullCostBreakevenV1(input: BreakevenInputV1): Breakeven
   const componentResults = Object.fromEntries(componentDefinitions.map(definition => {
     const sourceState = input.completeness.find(item => item.source === definition.completenessSource);
     const ready = sourceState?.status === undefined || sourceState.status === "complete";
-    const provenance = sourceRevisions.filter(ref => {
-      if (definition.costKind === "fuel") return ref.sourceId.startsWith("fuel:") || ref.sourceId.includes("fuel");
-      if (definition.costKind === "maintenance") return ref.sourceId.startsWith("maintenance:") || ref.sourceId.includes("maintenance");
-      return true;
-    }).map(ref => ({ sourceId: ref.sourceId, revision: ref.revision }));
+    const provenance = definition.costKind === "fuel" || definition.costKind === "maintenance"
+      ? input.dailyActivity.flatMap(activity => activity.sourceRefs ?? [
+          { sourceId: activity.distanceSourceId, revision: activity.distanceSourceRevision },
+        ]).filter(ref => definition.costKind === "fuel"
+          ? /fuel|distance/i.test(ref.sourceId)
+          : /maintenance|distance/i.test(ref.sourceId))
+      : input.datedCosts.filter(cost => cost.kind === definition.costKind)
+          .flatMap(cost => cost.sourceRefs?.length ? cost.sourceRefs : [
+            { sourceId: cost.sourceId, revision: cost.sourceRevision },
+          ]);
     const base = {
       componentId: definition.id,
       currency: "INR" as const,
@@ -339,7 +344,7 @@ export function calculateFullCostBreakevenV1(input: BreakevenInputV1): Breakeven
       })
     : Object.freeze({
         componentId: "confirmed-business-distance", status: "available" as const,
-        value: confirmedBusinessKm, currency: "INR" as const,
+        value: confirmedBusinessKm,
         period: { from: input.from, to: input.to }, provenance: distanceProvenance,
       });
   return Object.freeze({
