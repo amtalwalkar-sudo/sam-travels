@@ -1039,3 +1039,19 @@ The implementation must inspect and verify the actual existing screens, not assu
 - **Admin calculation diagnostics:** technical dependency, affected outputs and reasons are available without introducing generic missing-entry/event monitoring.
 
 For every affected screen, verify displayed values, period/date, breakdown, status, explanation, historical updates, and browser/Android parity. If a screen is unaffected, record the reason in the traceability ledger.
+
+
+## Approved Fuel historical maturation contract (PR #116)
+
+A completed full-to-full Fuel interval is measured consumption evidence, not merely a prospective rate checkpoint. Once the closing full refill is committed, the interval may mature historical confirmed Work business kilometres that fall inside its odometer range.
+
+- The opening full-tank checkpoint is a baseline and its purchase spend is excluded. Partial purchases after it and the closing full refill are included in interval spend.
+- For each fully allocated Work shift contribution, intersect its odometer segment with each completed Fuel interval's odometer segment. Attribute the positive intersection to the shift's immutable 04:00 operational date. Do not use elapsed-time proration.
+- Validate the linked shift start/end event IDs, timestamps, odometer readings and business-kilometre delta. Missing, contradictory, duplicate, regressing, unallocated or unreconciled evidence is withheld with an explicit incomplete/needs-attention reason.
+- Personal kilometres between shifts are never eligible business kilometres. Do not allocate them to Fuel.
+- A daily Fuel amount is verified only if every confirmed business kilometre for that operational date is covered exactly once by measured interval evidence or an independently valid prospective rate. Never present a partial daily Fuel allocation as complete.
+- Rebuild the derived projection from the corrected Fuel purchase and Work snapshots on every read/retry. Retain source purchase revisions, correction references, Work daily-record revision and shift-event provenance. Do not persist a second authoritative daily Fuel allocation.
+- Fuel projection failures affect Fuel readiness only. They must not block Maintenance, which continues to consume the independently confirmed Work daily distance and its own effective Maintenance rate.
+- Browser–Room parity, rendered Full-Cost/Performance acceptance and encrypted backup/restore remain release gates. Derived Fuel allocation is recomputed after restore from preserved authoritative source facts.
+
+Implementation status is tracked in [Calculation Implementation Traceability](./CALCULATION_IMPLEMENTATION_TRACEABILITY.md) and [Fuel Historical Maturation Plan](./FUEL_HISTORICAL_MATURATION_IMPLEMENTATION_PLAN.md). The PR remains draft until exact-head CI and all acceptance gates pass.
