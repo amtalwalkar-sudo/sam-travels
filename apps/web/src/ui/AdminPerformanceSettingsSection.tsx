@@ -3,8 +3,24 @@ import {
   PERFORMANCE_DRIVER_TARGET_FORM_V1,
   PRE_BUSINESS_COST_FORM_V1,
 } from "../../../../packages/application/src";
+import { affectedCalculationComponentsV1 } from "../../../../packages/domain/src/calculation-readiness-v1";
 import { useAdminPerformanceServices } from "./admin-services-context";
 import "./AdminFormControls.css";
+
+const DIAGNOSTIC_SOURCE_DEPENDENCIES: Readonly<Record<string, string>> = Object.freeze({
+  revenue: "submitted-trip-financials",
+  fuel: "fuel-rate-history",
+  maintenance: "maintenance-daily-accruals",
+  datedOperatingCosts: "business-expense-entries",
+  emi: "loan-records",
+  compliance: "compliance-records",
+  driverTarget: "driver-target-setting",
+});
+
+function affectedCalculations(sourceKey: string): readonly string[] {
+  const dependency = DIAGNOSTIC_SOURCE_DEPENDENCIES[sourceKey];
+  return dependency ? affectedCalculationComponentsV1([dependency]) : [];
+}
 
 function rupees(paise: number): string {
   return (paise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -197,12 +213,14 @@ export function AdminPerformanceSettingsSection() {
             <strong>{component.componentId}</strong>
             <span>{component.status === "available" ? "Available" : component.status.replaceAll("_", " ")}</span>
             {component.reason && <small>{component.reason}</small>}
+            <small>Affected calculations: {affectedCalculations(component.componentId === "revenue" ? "revenue" : component.componentId === "fuel" ? "fuel" : component.componentId === "maintenance" ? "maintenance" : component.componentId === "dated-operating-costs" ? "datedOperatingCosts" : component.componentId === "emi" ? "emi" : component.componentId === "compliance" ? "compliance" : component.componentId === "driver-target" ? "driverTarget" : "").join(", ") || "None mapped from this source"}</small>
             <small>{component.provenance.length} source revision(s)</small>
           </li>)}
           <li>
             <strong>active-driving-days</strong>
             <span>{diagnostics.period.activeDrivingDayReadiness?.status ?? "unavailable"}</span>
             {diagnostics.period.activeDrivingDayReadiness?.reason && <small>{diagnostics.period.activeDrivingDayReadiness.reason}</small>}
+            <small>Affected calculations: {affectedCalculationComponentsV1(["work-shift-records"]).join(", ")}</small>
             <small>{diagnostics.period.activeDrivingDayReadiness?.provenance.length ?? 0} source revision(s)</small>
           </li>
           <li>
