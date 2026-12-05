@@ -74,8 +74,8 @@ This ledger is updated with each implementation phase. Statuses are independent:
 
 ### Cross-cutting acceptance still requiring explicit closure
 
-- Verify both snapshot fences directly in the relevant service and tests: repository-wide before/after revision fence and per-source revision fence. Mixed snapshots must be rejected, not merely hidden in the UI.
-- Verify source failure isolation for Fuel versus Maintenance and EMI versus Compliance at both adapter and orchestration boundaries; preserve successful independent results.
+- **Snapshot fences audited and covered:** repository-wide before/after revision fence is captured around source preparation/reads and rejects changed business-record revisions (`AuthoritativeRecordSnapshotBoundaryV1`; `tests/performance-calculation-service.test.ts`, including restore-journal churn exclusion). Per-source snapshot identities are compared before/after; Business Start Date/fixed-cost identities must match; repeated source IDs at conflicting revisions/schedule versions are rejected (`performance_source_snapshot_changed_during_calculation`, `performance_source_snapshot_revision_mismatch`, `performance_source_revision_conflict`). Exact-head CI passed these regressions on `caeb564`.
+- **Source failure isolation:** EMI versus Compliance is covered in both directions; Fuel-unavailable with Maintenance available is covered. A reverse Maintenance-unavailable/Fuel-available regression has now been added in `tests/performance-source-readiness.test.ts` on `761c5e8`; exact-head CI is running and must pass before this row is closed.
 - Verify shared prerequisites (Business Start Date, vehicle identity and confirmed business distance) are represented as explicit readiness results with provenance, and that incomplete prerequisites do not produce a complete-looking target.
 - Keep Fuel historical interval maturation/backfill deferred. Its absence is not a blocker to the current acceptance phase if Fuel remains explicitly incomplete/unavailable where no effective rate exists.
 
@@ -147,3 +147,10 @@ Fuel historical maturation and automatic backfill remain explicitly deferred. If
 - The web workflow includes rendered PWA acceptance for Maintenance correction/history, Compliance overview, Admin workspace/forms and persistence retry, Fuel draft/submission recovery, Work shift transitions, Performance calculations/dashboard and Performance refresh failure/retry.
 - These CI results close the exact-head automated gates; they do not close the separately identified Admin calculation-diagnostics rendered acceptance or the explicit two-fence code/test audit above.
 - PR #115 remains draft and unmerged. No merge authorization is implied.
+
+
+## Acceptance-matrix follow-up — 2026-12-05
+
+- Snapshot-fence audit completed against `packages/application/src/performance-calculation-service.ts`, `packages/application/src/authoritative-record-snapshot-boundary.ts`, and `tests/performance-calculation-service.test.ts`. Both the repository-wide before/after fence and per-source identity/revision fences have direct regression coverage.
+- Added the missing reverse-direction Maintenance failure isolation regression at commit `761c5e8b5b42cf854c9092f8665de0d87c5f6d8a`: a Maintenance accrual readiness failure must not withhold a verified Fuel result or dated platform-fee result. Exact-head CI is pending for this addition.
+- Admin calculation-diagnostics rendered acceptance remains open. Existing `tests/local-diagnostics.test.ts` verifies privacy-safe local diagnostic persistence/export, not a rendered Admin calculation-readiness/diagnostics screen.
