@@ -83,6 +83,7 @@ describe("FullCostBreakevenService source failure isolation", () => {
 
   it("withholds Work distance after a snapshot/read failure without erasing dated and fixed costs", async () => {
     const vehicleId = "feature:vehicle:MH01AB1234";
+    let calls = 0;
     const service = new FullCostBreakevenService(
       { list: async () => [{ id: vehicleId, revision: 1, data: { lifecycleState: "active" } }] } as never,
       { listVehicleRecords: async () => ({ accruals: [], visits: [], expenses: [], rateHistory: [] }) } as never,
@@ -100,7 +101,11 @@ describe("FullCostBreakevenService source failure isolation", () => {
           disposition: "allocated", daily: [{ date: "2026-11-01", amountPaise: 500,
             sourceId: "loan:emi:1", sourceKind: "emi", sourceVersion: 1 }] }] } }) } as never,
       { submittedTripFinancialRecords: async () => [] } as never,
-      { list: async () => { throw new Error("work_records_unavailable"); } } as never,
+      { list: async () => {
+        calls += 1;
+        if (calls === 2) throw new Error("work_records_unavailable");
+        return [];
+      } } as never,
     );
     const result = await service.calculate("2026-11-01", "2026-11-01");
     expect(result.componentResults["platform-fees"]).toMatchObject({ status: "available", value: 100 });
