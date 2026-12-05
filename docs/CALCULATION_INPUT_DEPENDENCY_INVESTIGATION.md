@@ -199,7 +199,7 @@ The next investigation should inspect actual code and tests, not infer behaviour
 - Do not change application code as part of the investigation-only work.
 - When all relevant investigations are complete, prepare a phased execution plan with scope, dependencies, migration/data safety, tests, acceptance criteria, and rollout order. Review that plan before implementation begins.
 
-## Explicit non-goals until investigation is complete
+## Historical non-goals recorded during investigation (superseded for the approved implementation)
 
 - No changes to calculation algorithms, source adapters, UI, schemas, or persistence.
 - No silent default values for missing data.
@@ -862,7 +862,7 @@ Examples:
 - The challan field can retain its existing storage shape; its label and documented meaning must change to payment date.
 - Zero-fee pickup cancellation is supported through pending obligation → explicit zero submission → atomic continuation, with browser and Room test coverage.
 - No application code was changed and no tests were executed during this investigation.
-- **Implementation gate:** wait for the user's review and approval of the phased plan above.
+- **Historical gate superseded:** the user subsequently approved the revised phased plan and explicitly authorized implementation. The current binding gate is the approved contract and companion implementation guardrails.
 
 ## User-approved architecture and first-use decisions
 
@@ -923,7 +923,7 @@ The user explicitly requires that business kilometres driven before the fuel rat
 
 ## Implementation plan — revised after user review
 
-The original phased plan remains the baseline, with the following refinements and additional acceptance criteria. This is still a documentation/plan change only; no application code is authorized by this update.
+The original phased plan remains the baseline, with the following refinements and additional acceptance criteria. The user explicitly approved this plan and authorized implementation; the current phase and verification status are tracked in the companion traceability ledger.
 
 ### Phase 0 — Freeze the calculation contract and dependency graph
 
