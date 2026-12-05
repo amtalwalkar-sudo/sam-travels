@@ -60,7 +60,7 @@ describe("Performance source readiness propagation", () => {
     ];
     const result = await new PerformanceCalculationServiceV1(readModels).calculate("2026-03-16", "2026-03-16");
     expect(result.sourceReadiness.sourceCompleteness).toMatchObject({
-      status: "incomplete", reason: "One or more source completeness checks require review.",
+      status: "incomplete", reason: "maintenance: Daily accrual pending",
     });
     expect(result.sourceReadiness.sourceCompleteness).not.toHaveProperty("value");
     expect(result.sourceReadiness.revenue.status).toBe("available");
