@@ -270,3 +270,24 @@ This section supersedes the older ledger headings above that label PR #116 as Ph
 **Exact-head CI evidence:** run #47576446433 passed all six required jobs on `6b68596e8ce20277833f2ea8d5979283f97fb73a`: web, architecture, Android, production geocoder verification, cross-platform encrypted backup/restore, and integrated regression. This does not yet cover the newly added shared-fixture Room parity test at `30168c6`.
 
 **Phase boundary:** PR #116 remains the Phase 2 Fuel-maturation/backfill slice, not Phase 3. Keep Phase 3 paused until the shared fixture's browser and Android tests pass on the same exact head, all six required CI jobs are green on that head, and the acceptance matrix is updated with that evidence. PR #116 remains draft and unmerged.
+
+
+## Phase 2 Fuel historical maturation — final exact-head verification — 2026-12-06
+
+**Automated acceptance: complete.** Exact-head CI run #47582143758 passed all six required jobs on `ecfecff777976fe739cba70587102d7b018bd3e7`.
+
+| Requirement | Evidence | Status |
+|---|---|---|
+| Historical interval projection, corrections/reversals, deterministic retry and exact Work odometer overlap | `tests/full-cost-breakeven-fuel-historical-allocation.test.ts`; web regression on exact head | Passed |
+| Fuel-only failure isolation; Maintenance remains independent | `tests/full-cost-breakeven-fuel-service-integration.test.ts` and source-isolation suite | Passed |
+| Rendered Full-Cost historical amount, withheld states and Fuel/Work provenance | `tests/full-cost-breakeven-readiness-panel.test.tsx`; rendered browser acceptance on exact head | Passed |
+| Browser encrypted backup/restore recomputes from restored Fuel + Work source facts | `tests/business-expenses-backup.test.ts`; cross-platform encrypted backup restore gate | Passed |
+| Shared browser–Android Room parity using identical canonical fixture | `tests/full-cost-breakeven-fuel-room-parity.test.ts`; `FuelHistoricalRoomParityTest.kt` | Passed |
+| Android Room snapshot export, clear, restore and source-envelope/provenance verification | `FuelHistoricalRoomParityTest.kt`; Android job on exact head | Passed |
+| Architecture, web/rendered PWA, Android, production geocoder, encrypted cross-platform restore, integrated regression | CI run #47582143758 on `ecfecff777976fe739cba70587102d7b018bd3e7` | All six passed |
+
+The Android failure on the preceding head was a test-fixture defect: Fuel purchases referenced a Vehicle record that the fixture omitted. The test graph now contains the valid Vehicle-owned envelope and asserts it survives Room restore. Native relationship validation remains strict and unchanged.
+
+**Remaining non-CI item:** physical phone testing remains deferred to the agreed final stage. This does not invalidate the six green automated gates and is not represented as completed.
+
+**Phase boundary:** PR #116 completes the remaining Phase 2 Fuel historical maturation/backfill automated acceptance. Phase 3 remains paused until explicit project closeout authorization. PR #116 remains draft and unmerged.
