@@ -91,7 +91,7 @@ internal object TripFinancialCorrectionAcceptanceSupport {
         ) as MainActivity
         assertTrue("Business workspace is available after Room refresh",
             support.await(activity, "!!document.querySelector('.bottom-navigation-item')", 30000))
-        support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Admin')n.click()})")
+        support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Business')n.click()})")
         assertTrue("Business workspace is available for trip correction",
             support.await(activity, "!!document.querySelector('.admin-replacement-shell')", 15000))
         support.eval(activity, "(()=>{const b=document.getElementById('admin-section-trigger-driver');if(b&&b.getAttribute('aria-expanded')!=='true')b.click()})()")
