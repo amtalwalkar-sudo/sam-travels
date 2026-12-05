@@ -232,7 +232,7 @@ try {
       throw new Error("full_cost_component_readiness_row_missing:" + label);
     }
     const rowText = await componentRow.innerText();
-    if (/(unavailable|incomplete|review-required)/.test(rowText) && /₹[\\d,]+\\.\\d{2}/.test(rowText)) {
+    if (/(unavailable|incomplete|review-required)/.test(rowText) && /₹[\d,]+\.\d{2}/.test(rowText)) {
       throw new Error("full_cost_withheld_component_leaked_numeric_value:" + label);
     }
     if (/(unavailable|incomplete|review-required)/.test(rowText) && !/(reason|failed|missing|unavailable|incomplete|review)/i.test(rowText)) {
