@@ -3,7 +3,7 @@
 **Status:** Historical interval-to-daily projection and Full-Cost integration committed; exact-head CI passed on `484dd4d6ffa2d2601e10418e9a597f6af3d71ba2` (run #47568994621, all six required jobs). Rendered screens, expanded correction/reversal coverage, Room parity and backup/restore evidence remain pending.
 **Parent:** PR #115 — Calculation readiness contract and implementation guardrails.
 **Branch:** `feature/fuel-historical-maturation`
-**Scope:** Complete the explicitly deferred Phase 2 Fuel historical maturation/backfill slice. Do not redesign Performance or Admin UI.
+**Repository phase:** Phase 3 (Fuel historical maturation/backfill), following the Phase 2 calculation-readiness and source-isolation closeout in PR #115. The numbered implementation sequence below is local to this plan and does not redefine repository phase numbering. Do not redesign Performance or Admin UI.
 
 ## Approved behavior to preserve
 
