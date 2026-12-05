@@ -62,7 +62,7 @@ formula: selectedInsight.startsWith("cost-kind:")
 return <section className="performance-dashboard" aria-labelledby="performance-title">
 <header className="performance-dashboard-heading">
 <div><small>BUSINESS</small><h2 id="performance-title">Performance overview</h2>
-<p>Explore costs and source details using verified records from your business start date.</p></div>
+<p>Explore verified costs and source details.</p></div>
 <span className="performance-version">Calculation v{result?.calculationVersion ?? 1}</span>
 </header>
 <div className="performance-range-presets" role="group" aria-label="Performance date range presets">
