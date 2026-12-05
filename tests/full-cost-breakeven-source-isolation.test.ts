@@ -78,7 +78,7 @@ describe("Full-Cost independent Fuel and Maintenance reads", () => {
           data: { kind: "fuel_purchase", vehicleId },
         }],
         listFuelCostRateHistory: async () => [{
-          effectiveFrom: "2026-10-31", costPaisePerKm: 30,
+          effectiveFrom: "2026-10-31", costPaisePerKm: { numerator: "30", denominator: "1" },
           sourcePurchaseIds: ["fuel-purchase-independent"], sourceRevisions: [1],
         }],
       } as never,
