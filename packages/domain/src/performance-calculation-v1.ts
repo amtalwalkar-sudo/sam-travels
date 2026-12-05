@@ -1,3 +1,4 @@
+import type { CalculationComponentResultV1 } from "./calculation-readiness-v1";
 import {
   buildPerformancePassbookV1,
   proratedDriverTargetForRangeV1,
@@ -69,6 +70,7 @@ export type PerformanceDailyResultV1 = Readonly<{
   costs: Readonly<Record<PerformanceCostKindV1, number>>;
   totalCostPaise: number;
   profitPaise: number;
+  profitReadiness: CalculationComponentResultV1<number>;
   complete: boolean;
 }>;
 export type PerformanceCalculationResultV1 = Readonly<{
@@ -82,6 +84,8 @@ export type PerformanceCalculationResultV1 = Readonly<{
     revenuePaise: number;
     costPaise: number;
     profitPaise: number;
+    profitReadiness: CalculationComponentResultV1<number>;
+    targetAchievementReadiness: CalculationComponentResultV1<number>;
     /** Configured Admin monthly surplus target, before date-range proration. */
     monthlyDriverTargetPaise: number;
     /** Sum of calendar-day prorated target amounts for the selected date range. */
@@ -91,6 +95,8 @@ export type PerformanceCalculationResultV1 = Readonly<{
     revenuePaise: number;
     costPaise: number;
     profitPaise: number;
+    profitReadiness: CalculationComponentResultV1<number>;
+    targetAchievementReadiness: CalculationComponentResultV1<number>;
     targetPaise: number;
     /** Positive is ahead; negative is a cumulative shortfall. */
     targetPositionPaise: number;
@@ -339,6 +345,12 @@ export function calculatePerformanceV1(input: PerformanceCalculationInputV1): Pe
       daily.push(Object.freeze({
         date, grossRevenuePaise: revenuePaise, costs: Object.freeze({ ...costs }),
         totalCostPaise, profitPaise,
+        profitReadiness: (!dateScopedIssue && !globalIssue)
+          ? Object.freeze({ componentId: "daily-profit-loss", status: "available", value: profitPaise,
+              provenance: componentProvenance, period: Object.freeze({ from: date, to: date }) })
+          : Object.freeze({ componentId: "daily-profit-loss", status: "incomplete",
+              reason: "Daily profit is withheld because required source records need review.",
+              provenance: componentProvenance, period: Object.freeze({ from: date, to: date }) }),
         complete: !dateScopedIssue && !globalIssue,
       }));
     }
@@ -362,6 +374,25 @@ export function calculatePerformanceV1(input: PerformanceCalculationInputV1): Pe
 
   const lifetimeProfitPaise = lifetimeRevenuePaise - lifetimeCostPaise;
   const periodProfitPaise = periodRevenuePaise - periodCostPaise;
+  const unavailableInputs = completeness.filter(item => item.status !== "complete");
+  const profitReason = unavailableInputs.length
+    ? "Actual profit is withheld because required source data is incomplete: " +
+      unavailableInputs.map(item => item.source + (item.detail ? " (" + item.detail + ")" : "")).join("; ")
+    : undefined;
+  const componentProvenance = Object.freeze(refs.map(ref => Object.freeze({
+    sourceId: ref.sourceId, revision: ref.revision,
+  })));
+  const profitReadiness = (componentId, value) => Object.freeze(profitReason
+    ? { componentId, status: "unavailable", reason: profitReason, provenance: componentProvenance,
+        period: Object.freeze({ from: input.periodFrom, to: input.periodTo }) }
+    : { componentId, status: "available", value, provenance: componentProvenance,
+        period: Object.freeze({ from: input.periodFrom, to: input.periodTo }) });
+  const periodProfitReadiness = profitReadiness("period-profit-loss", periodProfitPaise);
+  const lifetimeProfitReadiness = profitReadiness("lifetime-profit-loss", lifetimeProfitPaise);
+  const targetAchievementReadiness = profitReadiness("period-driver-target-achievement",
+    periodProfitPaise - periodTargetPaise);
+  const lifetimeTargetAchievementReadiness = profitReadiness("lifetime-driver-target-achievement",
+    lifetimeProfitPaise - lifetimeTargetPaise);
 
   return Object.freeze({
     calculationId: PERFORMANCE_CALCULATION_ID_V1,
@@ -373,12 +404,16 @@ export function calculatePerformanceV1(input: PerformanceCalculationInputV1): Pe
     period: Object.freeze({
       revenuePaise: periodRevenuePaise, costPaise: periodCostPaise,
       profitPaise: periodProfitPaise,
+      profitReadiness: periodProfitReadiness,
+      targetAchievementReadiness,
       monthlyDriverTargetPaise: input.monthlyDriverTargetPaise,
       targetPaise: periodTargetPaise,
     }),
     lifetime: Object.freeze({
       revenuePaise: lifetimeRevenuePaise, costPaise: lifetimeCostPaise,
-      profitPaise: lifetimeProfitPaise, targetPaise: lifetimeTargetPaise,
+      profitPaise: lifetimeProfitPaise, profitReadiness: lifetimeProfitReadiness,
+      targetAchievementReadiness: lifetimeTargetAchievementReadiness,
+      targetPaise: lifetimeTargetPaise,
       targetPositionPaise: lifetimeProfitPaise - lifetimeTargetPaise,
       elapsedCalendarMonths,
     }),
