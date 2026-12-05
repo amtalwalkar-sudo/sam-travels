@@ -70,6 +70,32 @@ describe("Performance source readiness propagation", () => {
     expect(result.sourceReadiness.maintenance).toMatchObject({ status: "available", value: 2_000 });
     expect(result.sourceReadiness.datedOperatingCosts).toMatchObject({ status: "available", value: 300 });
   });
+  it("keeps Fuel available when Maintenance accrual readiness is unavailable", async () => {
+    const readModels = sources();
+    readModels.operatingCosts.listDailyCosts = async () => [
+      { date: "2026-03-16", kind: "fuel", amountPaise: 1_000, verified: true,
+        sourceRefs: [{ sourceId: "fuel", revision: 2 }] },
+      { date: "2026-03-16", kind: "maintenance", amountPaise: 0, verified: true,
+        sourceRefs: [] },
+      { date: "2026-03-16", kind: "platform-fee", amountPaise: 300, verified: true,
+        sourceRefs: [{ sourceId: "platform", revision: 1 }] },
+    ];
+    readModels.completeness.getCompleteness = async () => [
+      { source: "maintenance-accruals", status: "unavailable", detail: "Maintenance accrual store unavailable" },
+      { source: "fuel-rate-history", status: "complete" },
+      { source: "business-expenses", status: "complete" },
+    ];
+    const result = await new PerformanceCalculationServiceV1(readModels).calculate(
+      "2026-03-16", "2026-03-16",
+    );
+    expect(result.sourceReadiness.maintenance).toMatchObject({
+      status: "unavailable", reason: "Maintenance accrual store unavailable",
+    });
+    expect(result.sourceReadiness.maintenance).not.toHaveProperty("value");
+    expect(result.sourceReadiness.fuel).toMatchObject({ status: "available", value: 1_000 });
+    expect(result.sourceReadiness.datedOperatingCosts).toMatchObject({ status: "available", value: 300 });
+  });
+
   it("marks a successfully read but incomplete source as incomplete without a value", async () => {
     const readModels = sources();
     readModels.completeness.getCompleteness = async () => [
