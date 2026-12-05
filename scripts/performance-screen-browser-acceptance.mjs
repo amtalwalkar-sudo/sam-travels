@@ -196,6 +196,23 @@ try {
   if (!(await sourceReadiness.innerText()).includes("Sources:")) {
     throw new Error("performance_source_readiness_provenance_not_rendered");
   }
+  const fullCostReadiness = page.locator(".performance-full-cost-readiness");
+  await fullCostReadiness.getByRole("heading", { name: "Full-Cost component results", exact: true }).waitFor();
+  if (await fullCostReadiness.locator("li").count() !== 8) {
+    throw new Error("full_cost_component_readiness_not_rendered");
+  }
+  for (const label of ["Fuel", "Maintenance"]) {
+    const componentRow = fullCostReadiness.locator("li").filter({
+      has: page.locator("strong", { hasText: label }),
+    });
+    const rowText = await componentRow.innerText();
+    if (/(unavailable|incomplete|review-required)/.test(rowText) && rowText.includes("₹")) {
+      throw new Error("full_cost_withheld_component_leaked_numeric_value:" + label);
+    }
+    if (/(unavailable|incomplete|review-required)/.test(rowText) && !rowText.includes("Sources:")) {
+      throw new Error("full_cost_withheld_component_missing_provenance:" + label);
+    }
+  }
   } catch (error) {
     console.log("Performance dashboard present:", (await page.locator(".performance-dashboard").count()) === 1);
     console.log("Performance input count:", await period.locator("input").count());
