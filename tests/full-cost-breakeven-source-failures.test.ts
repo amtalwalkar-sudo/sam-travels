@@ -217,4 +217,41 @@ describe("FullCostBreakevenService source failure isolation", () => {
     expect(result.daily[0].costs.emi).toBe(500);
   });
 
+  it("scopes a correction-reference read failure to its own dated expense category", async () => {
+    const vehicleId = "feature:vehicle:MH01AB1234";
+    const service = new FullCostBreakevenService(
+      { list: async () => [{ id: vehicleId, revision: 1, data: { lifecycleState: "active" } }] } as never,
+      { listVehicleRecords: async () => ({ accruals: [], visits: [], expenses: [], rateHistory: [] }) } as never,
+      {
+        listExpenseEntries: async () => [{
+          id: "platform-fee-1", revision: 1,
+          data: { sourceKind: "platform_fee", businessDate: "2026-11-01", amountPaise: 100,
+            effect: "charge", alreadyNettedFromIncome: false },
+        }, {
+          id: "paid-challan-1", revision: 1,
+          data: { sourceKind: "traffic_challan", businessDate: "2026-11-01", amountPaise: 50,
+            effect: "charge", paymentStatus: "paid" },
+        }],
+        listDailyExpenseOutputs: async () => [{
+          businessDate: "2026-11-01", platformFeesPaise: 100, trafficChallansPaise: 50,
+          miscellaneousPaise: 0, sourceIds: ["platform-fee-1", "paid-challan-1"], sourceRevisions: [1, 1],
+        }],
+        listFuelPurchases: async () => [], listFuelCostRateHistory: async () => [],
+        listCorrectionReferences: async (sourceId: string) => {
+          if (sourceId === "platform-fee-1") throw new Error("platform_fee_correction_unavailable");
+          return [];
+        },
+      } as never,
+      { getReport: async () => ({ businessStartDate: "2026-01-01",
+        businessSettingsSourceId: "business-settings:primary", businessSettingsRevision: 1,
+        result: { sources: [] } }) } as never,
+      { submittedTripFinancialRecords: async () => [] } as never,
+    );
+    const result = await service.calculate("2026-11-01", "2026-11-01");
+    expect(result.componentResults["platform-fees"]).toMatchObject({
+      status: "unavailable", reason: expect.stringContaining("platform_fee_correction_unavailable"),
+    });
+    expect(result.componentResults["paid-challans"]).toMatchObject({ status: "available", value: 50 });
+  });
+
 });
