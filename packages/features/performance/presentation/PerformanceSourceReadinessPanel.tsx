@@ -3,6 +3,16 @@ import { money } from "./performance-screen-model";
 import type { BreakevenPeriodResultV1 } from "../../../domain/src/full-cost-breakeven";
 import { PerformanceFullCostReadinessPanel } from "./PerformanceFullCostReadinessPanel";
 
+function uniqueProvenance(refs: readonly Readonly<{ sourceId: string; revision: number }>[]): readonly Readonly<{ sourceId: string; revision: number }>[] {
+  const seen = new Set<string>();
+  return refs.filter(ref => {
+    const key = ref.sourceId + ":" + ref.revision;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 const LABELS: Readonly<Record<string, string>> = { revenue: "Revenue", fuel: "Fuel", maintenance: "Maintenance", "dated-operating-costs": "Other operating costs", emi: "Loan EMI", compliance: "Compliance", "manual-pre-business-costs": "Pre-business costs", "source-completeness": "Source completeness", "driver-target": "Driver Target" };
 
 export function PerformanceSourceReadinessPanel({ readiness, fullCostResult }: {
@@ -15,7 +25,7 @@ export function PerformanceSourceReadinessPanel({ readiness, fullCostResult }: {
         <strong>{LABELS[item.componentId] ?? item.componentId}</strong>
         <span>{item.status === "available" ? (item.componentId === "source-completeness" ? "Complete" : money(item.value as number)) : item.status}</span>
         {item.reason && <small>{item.reason}</small>}
-        {item.provenance.length > 0 && <small>Sources: {item.provenance.map(ref => ref.sourceId + " · r" + ref.revision).join(", ")}</small>}
+        {item.provenance.length > 0 && <small>Sources: {uniqueProvenance(item.provenance).map(ref => ref.sourceId + " · r" + ref.revision).join(", ")}</small>}
       </li>)}</ul>
     </section>
     {fullCostResult && <PerformanceFullCostReadinessPanel result={fullCostResult} />}
