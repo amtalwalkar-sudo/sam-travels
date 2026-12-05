@@ -296,9 +296,9 @@ export function calculateFullCostBreakevenV1(input: BreakevenInputV1): Breakeven
   const componentDefinitions = [
     { id: "fuel", costKind: "fuel", completenessSources: ["fuel-rate-history", "active-driving-day-distance"] },
     { id: "maintenance", costKind: "maintenance", completenessSources: ["maintenance-accruals", "active-driving-day-distance"] },
-    { id: "platform-fees", costKind: "platform-fee", completenessSources: ["business-expenses"] },
-    { id: "paid-challans", costKind: "traffic-challan", completenessSources: ["business-expenses"] },
-    { id: "miscellaneous-expenses", costKind: "miscellaneous", completenessSources: ["business-expenses", "trip-financials"], optionalCompletenessSources: ["historical-trip-backfills"] },
+    { id: "platform-fees", costKind: "platform-fee", completenessSources: ["business-expenses"], optionalCompletenessSources: ["platform-fee-corrections"] },
+    { id: "paid-challans", costKind: "traffic-challan", completenessSources: ["business-expenses"], optionalCompletenessSources: ["traffic-challan-corrections"] },
+    { id: "miscellaneous-expenses", costKind: "miscellaneous", completenessSources: ["business-expenses", "trip-financials"], optionalCompletenessSources: ["historical-trip-backfills", "miscellaneous-expense-corrections"] },
     { id: "compliance", costKind: "compliance", completenessSources: ["compliance-allocation"] },
     { id: "emi", costKind: "emi", completenessSources: ["emi-allocation"] },
   ] as const;
