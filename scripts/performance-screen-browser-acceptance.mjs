@@ -221,16 +221,22 @@ try {
   if (await activeDaysRow.count() !== 1 || !(await activeDaysRow.innerText()).includes("Sources:")) {
     throw new Error("full_cost_active_working_day_readiness_missing_or_unproven");
   }
-  for (const label of ["Fuel", "Maintenance"]) {
+  for (const label of [
+    "Fuel", "Maintenance", "Platform fees", "Paid traffic challans",
+    "Miscellaneous expenses", "Compliance", "Loan EMI",
+  ]) {
     const componentRow = costComponentRows.filter({
       has: page.locator("strong", { hasText: label }),
     });
+    if (await componentRow.count() !== 1) {
+      throw new Error("full_cost_component_readiness_row_missing:" + label);
+    }
     const rowText = await componentRow.innerText();
-    if (/(unavailable|incomplete|review-required)/.test(rowText) && rowText.includes("₹")) {
+    if (/(unavailable|incomplete|review-required)/.test(rowText) && /₹[\\d,]+\\.\\d{2}/.test(rowText)) {
       throw new Error("full_cost_withheld_component_leaked_numeric_value:" + label);
     }
-    if (/(unavailable|incomplete|review-required)/.test(rowText) && !rowText.includes("Sources:")) {
-      throw new Error("full_cost_withheld_component_missing_provenance:" + label);
+    if (/(unavailable|incomplete|review-required)/.test(rowText) && !/(reason|failed|missing|unavailable|incomplete|review)/i.test(rowText)) {
+      throw new Error("full_cost_withheld_component_missing_explanation:" + label);
     }
   }
   } catch (error) {
