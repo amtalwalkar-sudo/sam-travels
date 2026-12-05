@@ -2,12 +2,12 @@ import type { FuelIntervalV1, FuelPurchaseV1 } from "../../features/business-exp
 
 export type FuelHistoricalShiftSegmentV1 = Readonly<{
   shiftId: string;
-  shiftStartEventId: string;
-  shiftEndEventId: string;
-  shiftStartedAt: string;
-  shiftEndedAt: string;
-  startOdometerKm: number;
-  endOdometerKm: number;
+  shiftStartEventId?: string;
+  shiftEndEventId?: string;
+  shiftStartedAt?: string;
+  shiftEndedAt?: string;
+  startOdometerKm?: number;
+  endOdometerKm?: number;
   businessKm: number;
   allocationStatus: string;
 }>;
@@ -84,25 +84,25 @@ export function projectFuelHistoricalDailyAllocationsV1(input: {
       throw new Error("fuel_historical_interval_checkpoint_evidence_invalid");
     }
     for (const id of interval.sourcePurchaseIds) {
-      const purchase = purchaseById.get(id);
-      if (!purchase) throw new Error("fuel_historical_interval_purchase_missing");
-      mutable.forEach(row => {
-        if (row.issue) return;
-      });
+      if (!purchaseById.has(id)) throw new Error("fuel_historical_interval_purchase_missing");
     }
     for (const daily of input.dailyDistances) {
       if (!daily.complete) continue;
       for (const shift of daily.entries) {
         if (shift.allocationStatus !== "allocated" ||
+            typeof shift.shiftId !== "string" || !shift.shiftId ||
+            typeof shift.shiftStartEventId !== "string" || typeof shift.shiftEndEventId !== "string" ||
+            typeof shift.shiftStartedAt !== "string" || typeof shift.shiftEndedAt !== "string" ||
+            !Number.isSafeInteger(shift.startOdometerKm) || !Number.isSafeInteger(shift.endOdometerKm) ||
             !Number.isSafeInteger(shift.businessKm) || shift.businessKm < 0 ||
             !Number.isSafeInteger(shift.startOdometerKm) ||
             !Number.isSafeInteger(shift.endOdometerKm) ||
             shift.endOdometerKm - shift.startOdometerKm !== shift.businessKm ||
-            Date.parse(shift.shiftStartedAt) >= Date.parse(shift.shiftEndedAt) ||
-            Date.parse(shift.shiftStartedAt) >= Date.parse(closing.data.occurredAt) ||
-            Date.parse(shift.shiftEndedAt) <= Date.parse(opening.data.occurredAt)) continue;
-        const overlapStart = Math.max(shift.startOdometerKm, opening.data.odometerKm);
-        const overlapEnd = Math.min(shift.endOdometerKm, closing.data.odometerKm);
+            Date.parse(shift.shiftStartedAt!) >= Date.parse(shift.shiftEndedAt!) ||
+            Date.parse(shift.shiftStartedAt!) >= Date.parse(closing.data.occurredAt) ||
+            Date.parse(shift.shiftEndedAt!) <= Date.parse(opening.data.occurredAt)) continue;
+        const overlapStart = Math.max(shift.startOdometerKm!, opening.data.odometerKm);
+        const overlapEnd = Math.min(shift.endOdometerKm!, closing.data.odometerKm);
         const overlapKm = Math.max(0, overlapEnd - overlapStart);
         if (overlapKm === 0) continue;
         const row = ensure(daily.date);
@@ -111,8 +111,8 @@ export function projectFuelHistoricalDailyAllocationsV1(input: {
         row.fuelCostPaise = safeAdd(row.fuelCostPaise,
           amountForKm(overlapKm, interval.spendPaise!, interval.distanceKm!));
         row.shiftIds.add(shift.shiftId);
-        row.eventIds.add(shift.shiftStartEventId);
-        row.eventIds.add(shift.shiftEndEventId);
+        row.eventIds.add(shift.shiftStartEventId!);
+        row.eventIds.add(shift.shiftEndEventId!);
         interval.sourcePurchaseIds.forEach((id, index) => {
           const purchase = purchaseById.get(id)!;
           row.purchaseRevisions.set(id, interval.sourceRevisions[index] ?? purchase.revision);
