@@ -299,16 +299,20 @@ export function calculateFullCostBreakevenV1(input: BreakevenInputV1): Breakeven
     { id: "maintenance", costKind: "maintenance", completenessSources: ["maintenance-accruals"] },
     { id: "platform-fees", costKind: "platform-fee", completenessSources: ["business-expenses"] },
     { id: "paid-challans", costKind: "traffic-challan", completenessSources: ["business-expenses"] },
-    { id: "miscellaneous-expenses", costKind: "miscellaneous", completenessSources: ["business-expenses", "trip-financials", "historical-trip-backfills"] },
+    { id: "miscellaneous-expenses", costKind: "miscellaneous", completenessSources: ["business-expenses", "trip-financials"], optionalCompletenessSources: ["historical-trip-backfills"] },
     { id: "compliance", costKind: "compliance", completenessSources: ["finance-and-compliance-allocation"] },
     { id: "emi", costKind: "emi", completenessSources: ["finance-and-compliance-allocation"] },
   ] as const;
   const componentResults = Object.fromEntries(componentDefinitions.map(definition => {
     const aliases = definition.completenessSources.flatMap(source =>
       source === "fuel-rate-history" ? ["fuel"] : source === "finance-and-compliance-allocation" ? ["finance"] : []);
-    const sourceStates = definition.completenessSources.map(source =>
-      input.completeness.find(item => item.source === source) ??
-      input.completeness.find(item => aliases.includes(item.source)));
+    const sourceStates = [
+      ...definition.completenessSources.map(source =>
+        input.completeness.find(item => item.source === source) ??
+        input.completeness.find(item => aliases.includes(item.source))),
+      ...(definition.optionalCompletenessSources ?? [])
+        .map(source => input.completeness.find(item => item.source === source)).filter(Boolean),
+    ];
     const sourceState = sourceStates.find(state => state && state.status !== "complete") ?? sourceStates[0];
     const ready = sourceStates.every(state => state?.status === "complete");
     const provenance = definition.costKind === "fuel" || definition.costKind === "maintenance"
