@@ -20,9 +20,27 @@ describe("Performance source readiness propagation", () => {
     readModels.operatingCosts.listDailyCosts = async () => [];
     const result = await new PerformanceCalculationServiceV1(readModels).calculate("2026-03-16", "2026-03-16");
     expect(result.sourceReadiness.fuel).toMatchObject({ status: "available", value: 0 });
-    expect(result.sourceReadiness.operatingCosts).toHaveProperty("value", 0);
+    expect(result.sourceReadiness.fuel).toHaveProperty("value", 0);
   });
 
+  it("keeps Maintenance available when Fuel readiness is unavailable", async () => {
+    const readModels = sources();
+    readModels.operatingCosts.listDailyCosts = async () => [
+      { date: "2026-03-16", kind: "fuel", amountPaise: 0, verified: true, sourceRefs: [] },
+      { date: "2026-03-16", kind: "maintenance", amountPaise: 2_000, verified: true, sourceRefs: [{ sourceId: "maintenance", revision: 1 }] },
+      { date: "2026-03-16", kind: "platform-fee", amountPaise: 300, verified: true, sourceRefs: [{ sourceId: "platform", revision: 1 }] },
+    ];
+    readModels.completeness.getCompleteness = async () => [
+      { source: "fuel-rate-history", status: "unavailable", detail: "Fuel rate history unavailable" },
+      { source: "maintenance-accruals", status: "complete" },
+      { source: "business-expenses", status: "complete" },
+    ];
+    const result = await new PerformanceCalculationServiceV1(readModels).calculate("2026-03-16", "2026-03-16");
+    expect(result.sourceReadiness.fuel).toMatchObject({ status: "unavailable", reason: "Fuel rate history unavailable" });
+    expect(result.sourceReadiness.fuel).not.toHaveProperty("value");
+    expect(result.sourceReadiness.maintenance).toMatchObject({ status: "available", value: 2_000 });
+    expect(result.sourceReadiness.datedOperatingCosts).toMatchObject({ status: "available", value: 300 });
+  });
   it("marks a successfully read but incomplete source as incomplete without a value", async () => {
     const readModels = sources();
     readModels.completeness.getCompleteness = async () => [
