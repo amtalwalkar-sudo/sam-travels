@@ -89,21 +89,19 @@ export function projectFuelHistoricalDailyAllocationsV1(input: {
     for (const daily of input.dailyDistances) {
       if (!daily.complete) continue;
       for (const shift of daily.entries) {
+        if (typeof shift.shiftStartedAt !== "string" || typeof shift.shiftEndedAt !== "string" ||
+            !Number.isFinite(Date.parse(shift.shiftStartedAt)) ||
+            !Number.isFinite(Date.parse(shift.shiftEndedAt)) ||
+            Date.parse(shift.shiftStartedAt) >= Date.parse(shift.shiftEndedAt) ||
+            Date.parse(shift.shiftStartedAt) >= Date.parse(closing.data.occurredAt) ||
+            Date.parse(shift.shiftEndedAt) <= Date.parse(opening.data.occurredAt)) continue;
+        const row = ensure(daily.date);
         if (shift.allocationStatus !== "allocated" ||
             typeof shift.shiftId !== "string" || !shift.shiftId ||
             typeof shift.shiftStartEventId !== "string" || typeof shift.shiftEndEventId !== "string" ||
-            typeof shift.shiftStartedAt !== "string" || typeof shift.shiftEndedAt !== "string" ||
             !Number.isSafeInteger(shift.startOdometerKm) || !Number.isSafeInteger(shift.endOdometerKm) ||
             !Number.isSafeInteger(shift.businessKm) || shift.businessKm < 0 ||
-            !Number.isSafeInteger(shift.startOdometerKm) ||
-            !Number.isSafeInteger(shift.endOdometerKm) ||
-            shift.endOdometerKm! - shift.startOdometerKm! !== shift.businessKm ||
-            !Number.isFinite(Date.parse(shift.shiftStartedAt!)) ||
-            !Number.isFinite(Date.parse(shift.shiftEndedAt!)) ||
-            Date.parse(shift.shiftStartedAt!) >= Date.parse(shift.shiftEndedAt!) ||
-            Date.parse(shift.shiftStartedAt!) >= Date.parse(closing.data.occurredAt) ||
-            Date.parse(shift.shiftEndedAt!) <= Date.parse(opening.data.occurredAt)) continue;
-        const row = ensure(daily.date);
+            shift.endOdometerKm! - shift.startOdometerKm! !== shift.businessKm) continue;
         const overlapStart = Math.max(shift.startOdometerKm!, opening.data.odometerKm);
         const overlapEnd = Math.min(shift.endOdometerKm!, closing.data.odometerKm);
         const overlapKm = Math.max(0, overlapEnd - overlapStart);
