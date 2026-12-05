@@ -15,6 +15,20 @@ function sources(): PerformanceCalculationReadModelsV1 {
 }
 
 describe("Performance source readiness propagation", () => {
+  it("keeps revenue and cost results when the Driver Target setting is unavailable", async () => {
+    const readModels = sources();
+    readModels.driverTarget.getMonthlyTargetPaise = vi.fn(async () => { throw new Error("driver_target_unavailable"); });
+    const result = await new PerformanceCalculationServiceV1(readModels).calculate("2026-03-16", "2026-03-16");
+    expect(result.sourceReadiness.driverTarget).toMatchObject({
+      status: "unavailable", reason: "driver_target_unavailable",
+    });
+    expect(result.sourceReadiness.driverTarget).not.toHaveProperty("value");
+    expect(result.sourceReadiness.revenue).toMatchObject({ status: "available", value: 10_500 });
+    expect(result.sourceReadiness.operatingCosts).toMatchObject({ status: "available", value: 1_000 });
+    expect(result.period.profitReadiness.status).toBe("available");
+    expect(result.period).not.toHaveProperty("targetPaise");
+    expect(result.lifetime).not.toHaveProperty("targetPaise");
+  });
   it("keeps independent source outcomes and withholds only dependent aggregates", async () => {
     const operating = sources();
     operating.operatingCosts.listDailyCosts = vi.fn(async () => { throw new Error("operating_unavailable"); });
