@@ -1,4 +1,5 @@
 import type { CalculationComponentResultV1 } from "./calculation-readiness-v1";
+import type { PerformanceSourceReadinessV1 } from "./performance-source-readiness-v1";
 import { performanceProfitReadinessV1, performanceProfitReadinessSetV1 } from "./performance-calculation-readiness";
 import {
   buildPerformancePassbookV1,
@@ -57,6 +58,7 @@ export type PerformanceCalculationInputV1 = Readonly<{
   completeness: readonly PerformanceCompletenessV1[];
   /** Shared Business Start Date source revision identity captured for this calculation. */
   sourceSnapshotId?: string;
+  sourceReadiness?: PerformanceSourceReadinessV1;
 }>;
 export type PerformanceDailyResultV1 = Readonly<{
   date: string;
@@ -104,6 +106,7 @@ export type PerformanceCalculationResultV1 = Readonly<{
     totalPaise: number;
     daily: readonly Readonly<{ date: string; amountPaise: number; sourceId: string; revision: number; origin: "manual" | "emi" | "compliance"; note: string; scheduleVersion?: number; sourceRefs?: readonly PerformanceSourceRefV1[] }>[];
   }>;
+  sourceReadiness: PerformanceSourceReadinessV1;
   provenance: Readonly<{
     sourceRefs: readonly PerformanceSourceRefV1[];
     completeness: readonly PerformanceCompletenessV1[];
@@ -390,6 +393,15 @@ export function calculatePerformanceV1(input: PerformanceCalculationInputV1): Pe
       daily: lifetimeDailySurplus,
     }),
     recovery,
+    sourceReadiness: input.sourceReadiness ?? Object.freeze({
+      revenue: { componentId: "revenue", status: "available", value: input.revenue.reduce((sum, row) => sum + row.grossFarePaise + row.cancellationFeePaise, 0), provenance: componentProvenance, period: { from: input.periodFrom, to: input.periodTo } },
+      operatingCosts: { componentId: "operating-costs", status: "available", value: input.costs.filter(row => row.kind !== "emi" && row.kind !== "compliance").reduce((sum, row) => sum + row.amountPaise, 0), provenance: componentProvenance, period: { from: input.periodFrom, to: input.periodTo } },
+      emi: { componentId: "emi", status: "available", value: input.costs.filter(row => row.kind === "emi").reduce((sum, row) => sum + row.amountPaise, 0), provenance: componentProvenance, period: { from: input.periodFrom, to: input.periodTo } },
+      compliance: { componentId: "compliance", status: "available", value: input.costs.filter(row => row.kind === "compliance").reduce((sum, row) => sum + row.amountPaise, 0), provenance: componentProvenance, period: { from: input.periodFrom, to: input.periodTo } },
+      manualPreBusinessCosts: { componentId: "manual-pre-business-costs", status: "available", value: recovery.totalPaise, provenance: componentProvenance, period: { from: input.periodFrom, to: input.periodTo } },
+      sourceCompleteness: { componentId: "source-completeness", status: completeness.every(item => item.status === "complete") ? "available" : "incomplete", ...(completeness.every(item => item.status === "complete") ? { value: 0 } : { reason: "One or more source completeness checks require review." }), provenance: componentProvenance, period: { from: input.periodFrom, to: input.periodTo } },
+      driverTarget: { componentId: "driver-target", status: "available", value: input.monthlyDriverTargetPaise, provenance: componentProvenance, period: { from: input.periodFrom, to: input.periodTo } },
+    }),
     provenance: Object.freeze({
       sourceRefs: Object.freeze(refs.sort((a,b) => a.sourceId.localeCompare(b.sourceId) || a.revision - b.revision)),
       completeness: Object.freeze(completeness),
