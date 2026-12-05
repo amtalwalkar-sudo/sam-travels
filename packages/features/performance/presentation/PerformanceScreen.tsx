@@ -5,7 +5,6 @@ import type { PerformanceScreenContextV1 } from "./performance-screen-model";
 import { PerformanceDistanceHistory } from "./PerformanceDistanceHistory";
 import { aggregateCosts, CATEGORY_LABELS, INSIGHT_DEFINITIONS, money, monthlyTotals, offsetDate, operationalToday, signedMoney } from "./performance-screen-model";
 import "./performance-screen.css";
-
 export function PerformanceScreen({ context }: { context: PerformanceScreenContextV1 }) {
   const today = operationalToday();
   const [from, setFrom] = useState(today.slice(0, 7) + "-01");
@@ -18,7 +17,6 @@ export function PerformanceScreen({ context }: { context: PerformanceScreenConte
   const [distanceError, setDistanceError] = useState("");
   const [activeView, setActiveView] = useState<"daily" | "distance" | "monthly" | "passbook" | "recovery">("daily");
   const [selectedInsight, setSelectedInsight] = useState("lifetime-target-position");
-
   async function calculate(event?: FormEvent) {
     event?.preventDefault();
     if (!from || !to || from > to) return;
@@ -34,7 +32,6 @@ export function PerformanceScreen({ context }: { context: PerformanceScreenConte
       setError(reason instanceof Error ? reason.message : "Performance calculation failed.");
     } finally { setLoading(false); }
   }
-
 
   const categories = result ? aggregateCosts(result) : [];
   const months = result ? monthlyTotals(result) : [];
@@ -59,14 +56,12 @@ export function PerformanceScreen({ context }: { context: PerformanceScreenConte
       ? "This category total is the sum of verified daily amounts for this cost kind over the selected period."
       : "The figure is calculated from the selected period's verified and allocated source records.",
   };;
-
   return <section className="performance-dashboard" aria-labelledby="performance-dashboard-title">
     <header className="performance-dashboard-heading">
       <div><small>BUSINESS HEALTH · CONTRACT V1</small><h2 id="performance-dashboard-title">Performance overview</h2>
         <p>Start with the business story, then explore costs and source details. Figures use verified records from your actual business start date.</p></div>
       <span className="performance-version">Calculation v{result?.calculationVersion ?? 1}</span>
     </header>
-
     <div className="performance-range-presets" role="group" aria-label="Performance date range presets">
       <button type="button" className={rangePreset === "today" ? "active" : ""} onClick={() => { setFrom(today); setTo(today); setRangePreset("today"); }}>Today</button>
       <button type="button" className={rangePreset === "week" ? "active" : ""} onClick={() => { const weekday = new Date(today + "T00:00:00Z").getUTCDay(); const daysFromMonday = (weekday + 6) % 7; setFrom(offsetDate(today, -daysFromMonday)); setTo(today); setRangePreset("week"); }}>This week</button>
@@ -88,7 +83,6 @@ export function PerformanceScreen({ context }: { context: PerformanceScreenConte
       <strong>Ready to calculate</strong><p>Choose the reporting period and refresh to load the Performance figures.</p>
     </div>}
     {loading && <p className="performance-loading" role="status">Calculating from verified records…</p>}
-
     {result && <>
       <div className="performance-meta"><span>Business started <strong>{result.businessStartDate}</strong></span>
         <span>Selected period <strong>{result.periodFrom} — {result.periodTo}</strong></span>
@@ -96,7 +90,6 @@ export function PerformanceScreen({ context }: { context: PerformanceScreenConte
         <a className={incomplete.length > 0 ? "performance-completeness-banner review" : "performance-completeness-banner complete"} href="#performance-provenance">
           {incomplete.length > 0 ? "Provisional · " + incomplete.length + " source checks need review" : "Completeness checks passed"}
         </a></div>
-
       <section className="performance-kpi-grid" aria-label="Selected period results">
         <button type="button" className="performance-kpi performance-number-action" aria-label="Explain Period revenue" onClick={() => setSelectedInsight("period-revenue")}><small>Period revenue</small><strong>{money(result.period.revenuePaise)}</strong><span>Verified fares + cancellation fees</span></button>
         <button type="button" className="performance-kpi performance-number-action" aria-label="Explain Eligible period costs" onClick={() => setSelectedInsight("period-cost")}><small>Eligible period costs</small><strong>{money(result.period.costPaise)}</strong><span>Including recovery allocations</span></button>
@@ -109,7 +102,6 @@ export function PerformanceScreen({ context }: { context: PerformanceScreenConte
         <button type="button" className="performance-kpi performance-number-action" aria-label="Explain active driving days" onClick={() => setSelectedInsight("active-driving-days")}><small>Active driving days</small><strong>{distanceProjection ? distanceProjection.activeDrivingDayCount : "—"}</strong><span>Online shift plus at least one recorded ride</span></button>
         <button type="button" className="performance-kpi performance-number-action" aria-label="Explain average business kilometres per active driving day" onClick={() => setSelectedInsight("average-km-active-day")}><small>Average km per active day</small><strong>{distanceProjection?.averageBusinessKmPerActiveDrivingDay == null ? "—" : distanceProjection.averageBusinessKmPerActiveDrivingDay.toLocaleString("en-IN", { maximumFractionDigits: 2 }) + " km"}</strong><span>Confirmed business km ÷ qualifying active driving days</span></button>
       </section>
-
       <section className="performance-story" aria-labelledby="performance-lifetime-title">
       <div className="performance-story-title"><small>THE BUSINESS STORY</small><h3>Am I ahead of breakeven?</h3></div>
       <section className="performance-lifetime" aria-labelledby="performance-lifetime-title">
@@ -125,7 +117,6 @@ export function PerformanceScreen({ context }: { context: PerformanceScreenConte
         <p className="performance-explainer">Target position is lifetime net profit minus the monthly surplus target prorated by calendar days from business start through the selected period end.</p>
       </section>
       </section>
-
       <section className="performance-understand" aria-labelledby="performance-understand-title">
       <header><small>UNDERSTAND MY BUSINESS</small><h3 id="performance-understand-title">Where the money goes</h3></header>
       <section className="performance-category-panel" aria-labelledby="performance-cost-breakdown-title">
@@ -200,7 +191,6 @@ export function PerformanceScreen({ context }: { context: PerformanceScreenConte
         </div>}
       </section>
       </section>
-
       <section className="performance-check-numbers" aria-labelledby="performance-check-numbers-title">
       <header><small>CHECK MY NUMBERS</small><h3 id="performance-check-numbers-title">How each figure was calculated</h3></header>
       <div className="performance-insight" aria-live="polite"><h4>{insight.label}</h4><p className="performance-formula">{insight.formula}</p><details><summary>Source-record path ({result.provenance.sourceRefs.length} source references)</summary><p>These immutable source IDs and revisions are passed through the Performance calculation provenance from their owning modules. Use the owning module's record/history view to inspect or correct source data; Performance is read-only.</p><ul>{result.provenance.sourceRefs.map((ref, index) => <li key={ref.sourceId + ":" + ref.revision + ":" + index}>{ref.sourceId} · revision {ref.revision}</li>)}</ul></details></div>
