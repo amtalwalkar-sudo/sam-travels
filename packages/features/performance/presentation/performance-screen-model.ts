@@ -89,12 +89,12 @@ export function monthlyTotals(result: PerformanceCalculationResultV1) {
     const [year, monthNumber] = month.split("-").map(Number);
     const monthDays = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
     const includedDays = result.daily.filter(row => row.date.startsWith(month + "-")).length;
-    const target = Number(
+    const target = result.period.monthlyDriverTargetPaise === undefined ? undefined : Number(
       (BigInt(result.period.monthlyDriverTargetPaise) * BigInt(includedDays) * 2n + BigInt(monthDays)) /
       (2n * BigInt(monthDays)),
     );
     const { complete, profit, ...verifiedTotals } = item;
-    return { month, ...verifiedTotals, target,
-      ...(complete ? { profit, targetPosition: profit - target } : {}) };
+    return { month, ...verifiedTotals, ...(target !== undefined ? { target } : {}),
+      ...(complete && target !== undefined ? { profit, targetPosition: profit - target } : {}) };
   });
 }
