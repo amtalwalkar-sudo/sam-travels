@@ -299,8 +299,8 @@ export function calculateFullCostBreakevenV1(input: BreakevenInputV1): Breakeven
     { id: "platform-fees", costKind: "platform-fee", completenessSources: ["business-expenses"] },
     { id: "paid-challans", costKind: "traffic-challan", completenessSources: ["business-expenses"] },
     { id: "miscellaneous-expenses", costKind: "miscellaneous", completenessSources: ["business-expenses", "trip-financials"], optionalCompletenessSources: ["historical-trip-backfills"] },
-    { id: "compliance", costKind: "compliance", completenessSources: ["finance-and-compliance-allocation"] },
-    { id: "emi", costKind: "emi", completenessSources: ["finance-and-compliance-allocation"] },
+    { id: "compliance", costKind: "compliance", completenessSources: ["compliance-allocation"] },
+    { id: "emi", costKind: "emi", completenessSources: ["emi-allocation"] },
   ] as const;
   const componentResults = Object.fromEntries(componentDefinitions.map(definition => {
     const aliases = definition.completenessSources.flatMap(source =>
