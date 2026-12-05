@@ -215,6 +215,9 @@ describe("Performance Calculation Contract v1.0", () => {
     }));
     expect(result.daily.find(row => row.date === "2026-04-05")?.complete).toBe(false);
     expect(result.daily.find(row => row.date === "2026-04-06")?.complete).toBe(true);
+    expect(result.daily.find(row => row.date === "2026-04-05")?.profitPaise).toBeUndefined();
+    expect(result.daily.find(row => row.date === "2026-04-05")?.profitReadiness).not.toHaveProperty("value");
+    expect(result.daily.find(row => row.date === "2026-04-06")?.profitPaise).toBe(2_000);
   });
 
   it("builds a cumulative Passbook with recoverable shortfalls and remaining target", () => {
