@@ -81,9 +81,8 @@ export type PerformanceCalculationResultV1 = Readonly<{
     profitPaise?: number;
     profitReadiness: CalculationComponentResultV1<number>;
     targetAchievementReadiness: CalculationComponentResultV1<number>;
-    /** Configured Admin monthly surplus target, before date-range proration. */
+    /** Configured monthly surplus target and its calendar-day-prorated selected-range amount. */
     monthlyDriverTargetPaise?: number;
-    /** Sum of calendar-day prorated target amounts for the selected date range. */
     targetPaise?: number;
     activeDrivingDayReadiness?: CalculationComponentResultV1<number>; activeDrivingDayCount?: number;
     averageBusinessKmPerActiveDrivingDay?: number | null;
