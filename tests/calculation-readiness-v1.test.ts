@@ -53,6 +53,7 @@ describe("calculation readiness contract v1", () => {
       "driver-target-threshold",
       "full-cost-breakeven",
       "full-costs",
+      "operating-breakeven",
       "operating-costs",
       "profit-loss",
     ]);
