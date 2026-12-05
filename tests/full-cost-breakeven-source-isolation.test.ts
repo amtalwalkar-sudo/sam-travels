@@ -57,4 +57,38 @@ describe("Full-Cost independent Fuel and Maintenance reads", () => {
     });
     expect(result.daily[0].costs.maintenance).toBe(2_000);
   });
+  it("keeps dated platform fees available when the independent Maintenance read fails", async () => {
+    const vehicleId = "feature:vehicle:MH01AB1234";
+    const operationalDate = "2026-11-01";
+    const service = new FullCostBreakevenService(
+      { list: async () => [{ id: vehicleId, revision: 1, data: { lifecycleState: "active" } }] } as never,
+      { listVehicleRecords: async () => { throw new Error("maintenance_store_unavailable"); } } as never,
+      {
+        listExpenseEntries: async () => [{
+          id: "platform-fee-source", revision: 1,
+          data: { sourceKind: "platform_fee", vehicleId, amountPaise: 1_500, effect: "charge" },
+        }],
+        listDailyExpenseOutputs: async () => [{
+          businessDate: operationalDate, platformFeesPaise: 1_500,
+          trafficChallansPaise: 0, miscellaneousPaise: 0,
+          sourceIds: ["platform-fee-source"], sourceRevisions: [1],
+        }],
+        listFuelPurchases: async () => [],
+        listFuelCostRateHistory: async () => [],
+      } as never,
+      { getReport: async () => ({ result: { sources: [] } }) } as never,
+      { submittedTripFinancialRecords: async () => [] } as never,
+      { list: async () => [] } as never,
+    );
+
+    const result = await service.getSourceProjection(operationalDate, operationalDate);
+
+    expect(result.datedCosts).toContainEqual(expect.objectContaining({
+      date: operationalDate, kind: "platform-fee", amountPaise: 1_500,
+    }));
+    expect(result.completeness).toContainEqual(expect.objectContaining({
+      source: "maintenance-accruals", status: "unavailable",
+      detail: expect.stringContaining("maintenance_store_unavailable"),
+    }));
+  });
 });
