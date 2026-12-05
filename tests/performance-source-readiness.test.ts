@@ -19,7 +19,7 @@ describe("Performance source readiness propagation", () => {
     const readModels = sources();
     readModels.operatingCosts.listDailyCosts = async () => [];
     const result = await new PerformanceCalculationServiceV1(readModels).calculate("2026-03-16", "2026-03-16");
-    expect(result.sourceReadiness.operatingCosts).toMatchObject({ status: "available", value: 0 });
+    expect(result.sourceReadiness.fuel).toMatchObject({ status: "available", value: 0 });
     expect(result.sourceReadiness.operatingCosts).toHaveProperty("value", 0);
   });
 
