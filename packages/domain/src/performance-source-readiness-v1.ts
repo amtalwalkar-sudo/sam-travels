@@ -3,7 +3,9 @@ import type { CalculationComponentResultV1, CalculationSourceRevisionV1 } from "
 /** Independently settled Performance source outcomes carried into domain and presentation. */
 export type PerformanceSourceReadinessV1 = Readonly<{
   revenue: CalculationComponentResultV1<number>;
-  operatingCosts: CalculationComponentResultV1<number>;
+  fuel: CalculationComponentResultV1<number>;
+  maintenance: CalculationComponentResultV1<number>;
+  datedOperatingCosts: CalculationComponentResultV1<number>;
   emi: CalculationComponentResultV1<number>;
   compliance: CalculationComponentResultV1<number>;
   manualPreBusinessCosts: CalculationComponentResultV1<number>;
@@ -30,7 +32,7 @@ export function performanceSourceResultV1(
 }
 
 export function defaultPerformanceSourceReadinessV1(input: {
-  revenuePaise: number; operatingCostsPaise: number; emiPaise: number; compliancePaise: number;
+  revenuePaise: number; fuelPaise: number; maintenancePaise: number; datedOperatingCostsPaise: number; emiPaise: number; compliancePaise: number;
   manualPreBusinessCostsPaise: number; driverTargetPaise: number; complete: boolean;
   provenance: readonly CalculationSourceRevisionV1[]; period: Readonly<{ from: string; to: string }>;
 }): PerformanceSourceReadinessV1 {
@@ -40,7 +42,9 @@ export function defaultPerformanceSourceReadinessV1(input: {
   });
   return Object.freeze({
     revenue: available("revenue", input.revenuePaise),
-    operatingCosts: available("operating-costs", input.operatingCostsPaise),
+    fuel: available("fuel", input.fuelPaise),
+    maintenance: available("maintenance", input.maintenancePaise),
+    datedOperatingCosts: available("dated-operating-costs", input.datedOperatingCostsPaise),
     emi: available("emi", input.emiPaise),
     compliance: available("compliance", input.compliancePaise),
     manualPreBusinessCosts: available("manual-pre-business-costs", input.manualPreBusinessCostsPaise),
