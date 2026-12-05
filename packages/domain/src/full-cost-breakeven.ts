@@ -264,7 +264,6 @@ export function calculateFullCostBreakevenV1(input: BreakevenInputV1): Breakeven
     weeklyBucket.businessKm = safeAdd(weeklyBucket.businessKm, row.businessKm);
     if (row.activeDrivingDay) weeklyBucket.activeDrivingDayCount++;
     distanceWeekly.set(week, weeklyBucket);
-
     const month = row.date.slice(0, 7);
     const monthlyBucket = distanceMonthly.get(month) ?? {
       from: row.date, to: row.date, businessKm: 0, activeDrivingDayCount: 0,
