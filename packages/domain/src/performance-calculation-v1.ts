@@ -13,8 +13,7 @@ import {
  * projections supplied by owning application modules; no storage, UI, network,
  * or native dependencies are permitted here.
  */
-export const PERFORMANCE_CALCULATION_ID_V1 = "performance.calculation.v1" as const;
-export const PERFORMANCE_CALCULATION_VERSION_V1 = 1 as const;
+export const PERFORMANCE_CALCULATION_ID_V1 = "performance.calculation.v1" as const; export const PERFORMANCE_CALCULATION_VERSION_V1 = 1 as const;
 export const PERFORMANCE_BUSINESS_DAY_BOUNDARY = "04:00" as const;
 export const PRE_BUSINESS_RECOVERY_MONTHS_V1 = 18 as const;
 export type PerformanceCostKindV1 =
@@ -194,7 +193,6 @@ export function allocatePreBusinessRecoveryV1(
   }
   const daily: { date: string; amountPaise: number; sourceId: string; revision: number; origin: "manual" | "emi" | "compliance"; note: string; scheduleVersion?: number; sourceRefs?: readonly PerformanceSourceRefV1[] }[] = [];
   if (totalPaise === 0) return Object.freeze({ from: businessStartDate, toExclusive, totalPaise, daily: Object.freeze(daily) });
-  // Cumulative source apportionment preserves provenance while each monthly pool instalment reconciles exactly.
   const monthlyBase = Math.floor(totalPaise / PRE_BUSINESS_RECOVERY_MONTHS_V1), monthlyRemainder = totalPaise % PRE_BUSINESS_RECOVERY_MONTHS_V1;
   const monthTotal = (monthIndex: number): number => monthlyBase + (monthIndex < monthlyRemainder ? 1 : 0);
   let cumulativePoolAllocated = 0;
