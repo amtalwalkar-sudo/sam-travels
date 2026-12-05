@@ -57,7 +57,7 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
           { script -> support.eval(activity, script) },
           { script, timeout -> support.await(activity, script, timeout) },
       )
-      support.click(activity, "Add vehicle")
+      support.click(activity, "Set up vehicle")
       val registration = "MH" + UUID.randomUUID().toString().replace("-", "").take(8).uppercase()
       support.set(activity, "Registration number", registration)
       support.set(activity, "Make", "Acceptance")
@@ -76,7 +76,7 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
       assertTrue("Start date saved",
           support.await(activity, "document.body.innerText.includes('Business start date saved.')", 15000))
       support.eval(activity, "(()=>{const b=document.getElementById('admin-section-trigger-driver');if(b&&b.getAttribute('aria-expanded')!=='true')b.click()})()")
-      support.click(activity, "Add driver")
+      support.click(activity, "Set up driver")
       support.set(activity, "Driver name", marker + " Driver")
       support.set(activity, "Driving licence number", "LIC-" + marker)
       support.set(activity, "Mobile number", "9990001111")
@@ -90,7 +90,7 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
       val driverRecord = driverRows.single()
       val driverData = JSONObject(driverRecord.json).getJSONObject("data")
       assertTrue("Driver and vehicle are paired automatically", support.await(activity,
-          "document.body.innerText.includes('Automatically configured for Work')", 15000))
+          "document.body.innerText.includes('Single Driver used for Work')", 15000))
       val selectedDriver = db.records().get("work:selected-driver")
       assertNotNull("D",selectedDriver)
       assertEquals("Selected Driver identity is the saved Driver",
