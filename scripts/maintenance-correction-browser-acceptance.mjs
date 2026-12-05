@@ -155,6 +155,7 @@ try {
   await expenseCard.getByLabel("Reason for correction").fill("Verified through browser-driven PWA acceptance");
   await expenseCard.getByRole("button", { name: "Append correction" }).click();
   await expenseCard.getByRole("status").filter({ hasText: "Correction appended" }).waitFor();
+  await expenseCard.locator("strong").filter({ hasText: "₹150.00" }).waitFor();
 
   const persisted = await page.evaluate(async ({ expenseId }) => {
     const request = indexedDB.open("sam-travels-browser");
@@ -199,6 +200,7 @@ try {
   await visitCard.getByLabel("Reason for correction").fill("Final visit invoice verified through rendered PWA");
   await visitCard.getByRole("button", { name: "Append correction" }).click();
   await visitCard.getByRole("status").filter({ hasText: "Visit correction appended" }).waitFor();
+  await visitCard.locator("strong").filter({ hasText: "₹225.00" }).waitFor();
 
   const visitPersisted = await page.evaluate(async ({ visitId }) => {
     const request = indexedDB.open("sam-travels-browser");
