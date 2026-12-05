@@ -6,13 +6,13 @@ import { calculateFuelIntervals } from "../../features/business-expenses";
 import { projectFuelHistoricalDailyAllocationsV1 } from "./full-cost-breakeven-fuel-historical-allocation";
 
 type FuelPurchaseV1 = Awaited<ReturnType<BusinessExpensesService["listFuelPurchases"]>>[number];
-type FuelRateV1 = Awaited<ReturnType<BusinessExpensesService["listFuelCostRateHistory"]>>[number];
+type FuelRateV1 = Awaited<ReturnType<BusinessExpensesService["listFuelCostRateHistory"]>>[number];\ntype FuelIntervalV1 = Awaited<ReturnType<BusinessExpensesService["listFuelIntervalOutputs"]>>[number];
 
 /** Applies Fuel independently from Maintenance while retaining exact source and distance provenance. */
 export function applyFullCostFuelProjectionV1(input: {
   vehicleId: string;
   fuelPurchases: readonly FuelPurchaseV1[];
-  fuelRates: readonly FuelRateV1[];
+  fuelRates: readonly FuelRateV1[];\n  fuelIntervals: readonly FuelIntervalV1[];
   distanceByDate: FullCostWorkDistanceProjectionV1["distanceByDate"];
   activityByDate: FullCostWorkDistanceProjectionV1["activityByDate"];
   correctionRefsBySourceId: ReadonlyMap<string, readonly Readonly<{ sourceId: string; revision: number }>[]>;
@@ -22,7 +22,7 @@ export function applyFullCostFuelProjectionV1(input: {
   const intervals = calculateFuelIntervals(input.fuelPurchases.map(item => item.data));
   const historical = projectFuelHistoricalDailyAllocationsV1({
     purchases: input.fuelPurchases.map(item => ({ id: item.id, revision: item.revision, data: item.data })),
-    intervals,
+    intervals: input.fuelIntervals,
     dailyDistances: [...input.distanceByDate].map(([date, distance]) => ({
       date, complete: distance.complete, businessKm: distance.businessKm, entries: distance.entries,
     })),
