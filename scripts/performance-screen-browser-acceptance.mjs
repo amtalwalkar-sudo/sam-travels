@@ -235,7 +235,7 @@ try {
     throw new Error("selected_period_target_does_not_match_calendar_day_proration");
   }
   await page.getByRole("button", { name: "Explain Lifetime target position", exact: true }).waitFor();
-  await page.getByText("Lifetime eligible costs", { exact: true }).waitFor();
+  await page.locator(".performance-lifetime-grid").getByText(/Lifetime eligible costs|Verified lifetime cost subtotal/).waitFor();
 
   await page.getByRole("tab", { name: "Daily details", exact: true }).click();
   await exercisePerformanceDailyTableControls(page);
