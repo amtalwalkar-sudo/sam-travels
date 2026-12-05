@@ -315,6 +315,9 @@ export function calculatePerformanceV1(input: PerformanceCalculationInputV1): Pe
   const lifetimeTo = input.periodTo;
   const lifetimeDays = assertDate(lifetimeTo) - businessStartDay + 1;
   if (lifetimeDays > 36600) throw new Error("performance_period_too_large");
+  const componentProvenance = Object.freeze(refs.map(ref => Object.freeze({
+    sourceId: ref.sourceId, revision: ref.revision,
+  })));
   const daily: PerformanceDailyResultV1[] = [];
   const lifetimeDailySurplus: {
     date: string; profitPaise: number; sourceRefs: readonly PerformancePassbookSourceRefV1[];
@@ -346,9 +349,9 @@ export function calculatePerformanceV1(input: PerformanceCalculationInputV1): Pe
         date, grossRevenuePaise: revenuePaise, costs: Object.freeze({ ...costs }),
         totalCostPaise, profitPaise,
         profitReadiness: (!dateScopedIssue && !globalIssue)
-          ? Object.freeze({ componentId: "daily-profit-loss", status: "available", value: profitPaise,
+          ? Object.freeze({ componentId: "daily-profit-loss", status: "available" as const, value: profitPaise,
               provenance: componentProvenance, period: Object.freeze({ from: date, to: date }) })
-          : Object.freeze({ componentId: "daily-profit-loss", status: "incomplete",
+          : Object.freeze({ componentId: "daily-profit-loss", status: "incomplete" as const,
               reason: "Daily profit is withheld because required source records need review.",
               provenance: componentProvenance, period: Object.freeze({ from: date, to: date }) }),
         complete: !dateScopedIssue && !globalIssue,
@@ -379,11 +382,8 @@ export function calculatePerformanceV1(input: PerformanceCalculationInputV1): Pe
     ? "Actual profit is withheld because required source data is incomplete: " +
       unavailableInputs.map(item => item.source + (item.detail ? " (" + item.detail + ")" : "")).join("; ")
     : undefined;
-  const componentProvenance = Object.freeze(refs.map(ref => Object.freeze({
-    sourceId: ref.sourceId, revision: ref.revision,
-  })));
   const profitReadiness = (componentId, value) => Object.freeze(profitReason
-    ? { componentId, status: "unavailable", reason: profitReason, provenance: componentProvenance,
+    ? { componentId, status: "unavailable" as const, reason: profitReason, provenance: componentProvenance,
         period: Object.freeze({ from: input.periodFrom, to: input.periodTo }) }
     : { componentId, status: "available", value, provenance: componentProvenance,
         period: Object.freeze({ from: input.periodFrom, to: input.periodTo }) });
