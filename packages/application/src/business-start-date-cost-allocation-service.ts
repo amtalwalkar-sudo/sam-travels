@@ -38,6 +38,7 @@ function fingerprint(value: string): string {
 
 export type BusinessStartDateCostAllocationReportV1 = Readonly<{
   businessStartDate: string;
+  businessSettingsSourceId: string;
   businessSettingsRevision: number;
   generatedAt: string;
   provenance?: Readonly<{ id: string; fingerprint: string }>;
@@ -290,6 +291,7 @@ export class BusinessStartDateCostAllocationService {
     const provenanceHistory = mode === "all" ? await this.getProvenanceHistory() : undefined;
     return Object.freeze({
       businessStartDate,
+      businessSettingsSourceId: settings.id,
       businessSettingsRevision: settings.revision,
       generatedAt,
       ...(provenance ? { provenance } : {}),
