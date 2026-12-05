@@ -58,7 +58,7 @@ This ledger is updated with each implementation phase. Statuses are independent:
 | Fuel form can be opened without an active shift; draft resumes; purchase is retry-safe | `scripts/fuel-entry-browser-acceptance.mjs`; `scripts/fuel-submission-state-browser-acceptance.mjs` | Fuel purchase, draft recovery and submission-state tests | Rendered Fuel acceptance passed in exact-head web CI |
 | Work shift and trip transitions preserve closeout/operational-day evidence | `scripts/driver-workflow-browser-acceptance.mjs`; `scripts/driver-workflow-boundary-acceptance.mjs` | Work workflow, 04:00 boundary and Room parity tests | Rendered Work acceptance and Android gates passed in exact-head CI |
 | Admin Challan uses Payment date and unpaid obligation is not treated as paid cost | `scripts/admin-form-browser-acceptance.mjs` | Paid/unpaid date projection and Full-Cost/Performance adapter tests | Rendered Admin Challan form acceptance passed in exact-head web CI |
-| Admin calculation diagnostics are presented in the rendered Admin UI with calculation-specific source state | No dedicated rendered acceptance identified in this audit | `tests/local-diagnostics.test.ts` covers local diagnostics behavior, not the required rendered calculation-diagnostics surface | **Pending** — inspect the intended Admin diagnostics screen and add/execute a rendered acceptance assertion before closure |
+| Admin calculation diagnostics are presented in the rendered Admin UI with calculation-specific source state | `AdminPerformanceSettingsSection` within existing Business → Performance section | `scripts/admin-form-browser-acceptance.mjs` now refreshes and asserts source readiness, active-day/target rows and source revisions | Implemented; exact-head browser and Android CI pending |
 
 ### Screen acceptance matrix — exact head `caeb56458ed92fc909187f8c0bb2024dcf177cbb`
 
@@ -164,3 +164,14 @@ Fuel historical maturation and automatic backfill remain explicitly deferred. If
 - Browser acceptance now exercises the rendered panel, including source readiness, source revisions, active-day and target dependency rows.
 - Unit-level local diagnostics remain a separate privacy-safe event store; this panel presents calculation-specific source state rather than exposing raw diagnostic payloads.
 - Implemented on the PR branch; exact-head CI and rendered acceptance execution are pending.
+
+
+## Cross-cutting source-failure and rendered Admin diagnostics closure slice — 2026-12-05
+
+- Added the rendered Admin calculation diagnostics surface inside the existing Business → Performance section. It shows per-source readiness and reasons, active-driving-day and Driver Target dependency status, snapshot identity, and source revision references. It is read-only and does not block Work.
+- Added browser acceptance for the rendered diagnostics panel. The diagnostics title uses a subordinate heading so existing Admin form field-scoping acceptance continues to resolve the Pre-business costs form correctly.
+- The Android Room-backed Admin entry-path acceptance exposed a heading-scope regression when the diagnostics panel was inserted before the Pre-business costs form. Corrected the heading level without changing the form or its fields.
+- Added the reverse EMI/Compliance failure regression: unavailable Compliance must preserve verified EMI rows while marking Compliance unavailable and withholding actual profit.
+- Added fixed-cost adapter-level failure isolation: a rejected Compliance report does not erase canonical EMI rows; the Compliance list rejects explicitly and completeness records its unavailable reason while EMI remains complete.
+- The reverse Fuel/Maintenance failure regression and repository/per-source snapshot fences remain part of this acceptance slice.
+- Exact-head CI is required to close these changes; do not infer success from the earlier green head. Fuel historical maturation/backfill and physical phone testing remain deferred.
