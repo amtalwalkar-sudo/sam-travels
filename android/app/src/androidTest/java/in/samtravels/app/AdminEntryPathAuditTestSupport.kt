@@ -97,7 +97,7 @@ internal object AdminEntryPathAuditTestSupport {
             support.await(activity,
                 "document.readyState==='complete'&&!!document.querySelector('.bottom-navigation-item')",
                 60000))
-        support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Admin')n.click()})")
+        support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Business')n.click()})")
         assertTrue("Admin workspace returns after restart",
             support.await(activity, "!!document.querySelector('.admin-replacement-shell')", 15000))
         support.eval(activity, "(()=>{const p=document.getElementById('admin-section-panel-finance');if(p?.hidden)document.getElementById('admin-section-trigger-finance')?.click()})()")
@@ -280,7 +280,7 @@ internal object AdminEntryPathAuditTestSupport {
             JSONObject(afterRetry.single().json).getString("createdAt"))
         assertEquals("Working copy completes after successful replay", "submitted",
             JSONObject(db.records().get(fuelWorkingCopyId)!!.json).getJSONObject("data").getString("status"))
-        support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Admin')n.click()})")
+        support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Business')n.click()})")
         assertTrue("Admin remains available after recovered Fuel submission",
             support.await(activity, "!!document.querySelector('.admin-replacement-shell')", 15000))
         return activity to fuelRecordId
