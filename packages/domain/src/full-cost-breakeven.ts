@@ -85,6 +85,8 @@ export type BreakevenDistanceSummaryV1 = Readonly<{
 }>;
 
 export type BreakevenPeriodResultV1 = Readonly<{
+  /** Independent verified component outcomes; withheld components never carry a numeric value. */
+  componentResults: Readonly<Record<"fuel" | "maintenance" | "platform-fees" | "paid-challans" | "miscellaneous-expenses" | "compliance" | "emi" | "confirmed-business-distance", import("./calculation-readiness-v1").CalculationComponentResultV1<number>>>;
   from: string;
   to: string;
   totalCostPaise: number;
@@ -294,7 +296,54 @@ export function calculateFullCostBreakevenV1(input: BreakevenInputV1): Breakeven
     weekly: Object.freeze(toDistanceBuckets(distanceWeekly)),
     monthly: Object.freeze(toDistanceBuckets(distanceMonthly)),
   });
+  const componentDefinitions = [
+    { id: "fuel", costKind: "fuel", completenessSource: "fuel-rate-history" },
+    { id: "maintenance", costKind: "maintenance", completenessSource: "maintenance-accruals" },
+    { id: "platform-fees", costKind: "platform-fee", completenessSource: "business-expenses" },
+    { id: "paid-challans", costKind: "traffic-challan", completenessSource: "business-expenses" },
+    { id: "miscellaneous-expenses", costKind: "miscellaneous", completenessSource: "business-expenses" },
+    { id: "compliance", costKind: "compliance", completenessSource: "finance-and-compliance-allocation" },
+    { id: "emi", costKind: "emi", completenessSource: "finance-and-compliance-allocation" },
+  ] as const;
+  const componentResults = Object.fromEntries(componentDefinitions.map(definition => {
+    const sourceState = input.completeness.find(item => item.source === definition.completenessSource);
+    const ready = sourceState?.status === undefined || sourceState.status === "complete";
+    const provenance = sourceRevisions.filter(ref => {
+      if (definition.costKind === "fuel") return ref.sourceId.startsWith("fuel:") || ref.sourceId.includes("fuel");
+      if (definition.costKind === "maintenance") return ref.sourceId.startsWith("maintenance:") || ref.sourceId.includes("maintenance");
+      return true;
+    }).map(ref => ({ sourceId: ref.sourceId, revision: ref.revision }));
+    const base = {
+      componentId: definition.id,
+      currency: "INR" as const,
+      period: { from: input.from, to: input.to },
+      provenance,
+    };
+    if (ready) return [definition.id, Object.freeze({
+      ...base, status: "available" as const,
+      value: daily.reduce((sum, row) => safeAdd(sum, row.costs[definition.costKind]), 0),
+    })];
+    return [definition.id, Object.freeze({
+      ...base,
+      status: sourceState?.status === "unavailable" ? "unavailable" as const : "incomplete" as const,
+      reason: sourceState?.detail?.trim() || "The source could not establish a complete value for this period.",
+    })];
+  })) as BreakevenPeriodResultV1["componentResults"];
+  const distanceState = input.completeness.find(item => item.source === "active-driving-day-distance");
+  const distanceProvenance = sourceRevisions.filter(ref => ref.sourceId.includes("daily-business-km") || ref.sourceId.includes("distance"));
+  const distanceResult = distanceState?.status === "unavailable" || distanceState?.status === "incomplete" || distanceState?.status === "review-required"
+    ? Object.freeze({
+        componentId: "confirmed-business-distance", status: distanceState.status === "unavailable" ? "unavailable" as const : "incomplete" as const,
+        period: { from: input.from, to: input.to }, provenance: distanceProvenance,
+        reason: distanceState.detail?.trim() || "Confirmed business distance is not complete for this period.",
+      })
+    : Object.freeze({
+        componentId: "confirmed-business-distance", status: "available" as const,
+        value: confirmedBusinessKm, currency: "INR" as const,
+        period: { from: input.from, to: input.to }, provenance: distanceProvenance,
+      });
   return Object.freeze({
+    componentResults: Object.freeze({ ...componentResults, "confirmed-business-distance": distanceResult }),
     from: input.from, to: input.to,
     totalCostPaise: daily.reduce((sum, row) => safeAdd(sum, row.totalCostPaise), 0),
     activeDrivingDayCount,
