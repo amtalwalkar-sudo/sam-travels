@@ -59,9 +59,9 @@ formula: selectedInsight.startsWith("cost-kind:")
 ? "This category total is the sum of verified daily amounts for this cost kind over the selected period."
 : "The figure is calculated from the selected period's verified and allocated source records.",
 };;
-return <section className="performance-dashboard" aria-labelledby="performance-dashboard-title">
+return <section className="performance-dashboard" aria-labelledby="performance-title">
 <header className="performance-dashboard-heading">
-<div><small>BUSINESS</small><h2 id="performance-dashboard-title">Performance overview</h2>
+<div><small>BUSINESS</small><h2 id="performance-title">Performance overview</h2>
 <p>Explore costs and source details using verified records from your business start date.</p></div>
 <span className="performance-version">Calculation v{result?.calculationVersion ?? 1}</span>
 </header>
