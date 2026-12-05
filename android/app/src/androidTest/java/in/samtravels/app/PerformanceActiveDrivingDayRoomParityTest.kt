@@ -119,6 +119,36 @@ class PerformanceActiveDrivingDayRoomParityTest {
             assertEquals(fixture.getInt("expectedAverageBusinessKmPerActiveDrivingDay"),
                 result.getInt("averageBusinessKmPerActiveDrivingDay"))
             assertEquals(0, result.getJSONArray("issues").length())
+
+            // A submitted explicit-zero pickup cancellation is independently sufficient
+            // to establish an active day; a pending obligation is not.
+            val cancellationTrip = JSONObject(tripEnvelope.toString())
+            val cancellationContext = JSONObject(
+                tripEnvelope.getJSONObject("data").getJSONObject("tripContext").toString()
+            )
+            cancellationTrip.put("data", JSONObject().put("schemaVersion", 1)
+                .put("kind", "cancellation_fee").put("status", "submitted").put("feePaise", 0)
+                .put("cancellationEventId", "cancel-event-" + fixture.getString("tripId"))
+                .put("createdAt", createdAt).put("tripContext", cancellationContext))
+            val cancellationInput = JSONObject(input.toString())
+                .put("tripFinancialRecords", JSONArray().put(cancellationTrip))
+            val cancellationCalculation = """
+                (() => {
+                  const result = window.FullCostWorkDistanceParity.buildFullCostWorkDistanceProjectionV1($cancellationInput);
+                  return [...result.activityByDate.values()].filter(bucket => bucket.activeDrivingDay).length;
+                })()
+            """.trimIndent()
+            val cancellationCalculated = CountDownLatch(1)
+            var cancellationResult: String? = null
+            instrumentation.runOnMainSync {
+                webView!!.evaluateJavascript(cancellationCalculation) { value ->
+                    cancellationResult = value
+                    cancellationCalculated.countDown()
+                }
+            }
+            assertTrue("Room zero-fee cancellation projection did not complete",
+                cancellationCalculated.await(15, TimeUnit.SECONDS))
+            assertEquals(1, cancellationResult?.toInt())
         } finally {
             instrumentation.runOnMainSync { webView?.destroy() }
             db.close()
