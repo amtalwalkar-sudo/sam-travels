@@ -113,9 +113,18 @@ export class PerformanceOperatingCostAdapterV1 implements PerformanceOperatingCo
 
 /** Combines independent source completeness without replacing source ownership. */
 export class PerformanceCompletenessCompositeV1 implements PerformanceCompletenessReadModel {
-  constructor(private readonly sources: readonly PerformanceCompletenessReadModel[]) {}
+  constructor(
+    private readonly sources: readonly PerformanceCompletenessReadModel[],
+    private readonly sourceIds: readonly string[] = [],
+  ) {}
   async getCompleteness(from: string, to: string): Promise<readonly PerformanceCompletenessV1[]> {
-    const results = await Promise.all(this.sources.map(source => source.getCompleteness(from, to)));
-    return Object.freeze(results.flatMap(items => items.map(item => Object.freeze({ ...item }))));
+    const results = await Promise.allSettled(this.sources.map(source => source.getCompleteness(from, to)));
+    return Object.freeze(results.flatMap((outcome, index) => outcome.status === "fulfilled"
+      ? outcome.value.map(item => Object.freeze({ ...item }))
+      : [Object.freeze({
+          source: "source-completeness:" + (this.sourceIds[index] ?? index),
+          status: "unavailable" as const,
+          detail: outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason),
+        })]));
   }
 }
