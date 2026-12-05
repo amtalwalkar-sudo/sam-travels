@@ -82,3 +82,12 @@
 .performance-table-number:hover{border-color:#a9c0cf;background:#f7fbfd;color:#263b49}
 .performance-table-number:focus-visible{outline:2px solid #4c7d99;outline-offset:2px}
 .performance-table-number.positive{color:#21764e!important}.performance-table-number.negative{color:#a43c3c!important}
+
+.performance-source-readiness{background:#f8fafb;border:1px solid #e1e8ed;border-radius:12px;padding:12px 14px}
+.performance-source-readiness h3{font-size:12px;margin:0 0 8px;color:#425c6c}
+.performance-source-readiness ul{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;list-style:none;margin:0;padding:0}
+.performance-source-readiness li{display:grid;gap:4px;min-width:0;background:#fff;border:1px solid #e8edf0;border-radius:8px;padding:8px;font-size:10px}
+.performance-source-readiness li strong{color:#425c6c;overflow-wrap:anywhere}
+.performance-source-readiness li span{font-weight:750;color:#344e5e}
+.performance-source-readiness li small{color:#82909a;overflow-wrap:anywhere;line-height:1.4}
+@media(max-width:760px){.performance-source-readiness ul{grid-template-columns:repeat(2,minmax(0,1fr))}}
