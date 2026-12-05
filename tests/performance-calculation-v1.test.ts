@@ -148,7 +148,8 @@ describe("Performance Calculation Contract v1.0", () => {
     expect(result.period.profitPaise).toBe(result.period.revenuePaise - result.period.costPaise);
     expect(result.lifetime.revenuePaise).toBe(30_500);
     expect(result.lifetime.profitPaise).toBe(result.lifetime.revenuePaise - result.lifetime.costPaise);
-    expect(result.lifetime.targetPositionPaise).toBe(result.lifetime.profitPaise - result.lifetime.targetPaise);
+    expect(result.lifetime.targetPositionPaise).toBeUndefined();
+    expect(result.lifetime.targetAchievementReadiness.status).toBe("unavailable");
     expect(result.lifetime.elapsedCalendarMonths).toBe(2);
   });
 
@@ -195,6 +196,10 @@ describe("Performance Calculation Contract v1.0", () => {
       expect.objectContaining({ source: "revenue:2026-04-05", status: "incomplete" }),
       expect.objectContaining({ source: "cost:2026-04-05:emi", status: "incomplete" }),
     ]));
+    expect(result.period.profitPaise).toBeUndefined();
+    expect(result.lifetime.profitPaise).toBeUndefined();
+    expect(result.period.profitReadiness).not.toHaveProperty("value");
+    expect(result.lifetime.profitReadiness).not.toHaveProperty("value");
   });
 
   it("marks only the affected day incomplete for date-scoped unverified facts", () => {
