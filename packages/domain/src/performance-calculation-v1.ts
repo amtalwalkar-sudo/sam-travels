@@ -1,4 +1,5 @@
 import type { CalculationComponentResultV1 } from "./calculation-readiness-v1";
+import { performanceProfitReadinessV1 } from "./performance-calculation-readiness";
 import {
   buildPerformancePassbookV1,
   proratedDriverTargetForRangeV1,
@@ -348,12 +349,9 @@ export function calculatePerformanceV1(input: PerformanceCalculationInputV1): Pe
       daily.push(Object.freeze({
         date, grossRevenuePaise: revenuePaise, costs: Object.freeze({ ...costs }),
         totalCostPaise, profitPaise,
-        profitReadiness: (!dateScopedIssue && !globalIssue)
-          ? Object.freeze({ componentId: "daily-profit-loss", status: "available" as const, value: profitPaise,
-              provenance: componentProvenance, period: Object.freeze({ from: date, to: date }) })
-          : Object.freeze({ componentId: "daily-profit-loss", status: "incomplete" as const,
-              reason: "Daily profit is withheld because required source records need review.",
-              provenance: componentProvenance, period: Object.freeze({ from: date, to: date }) }),
+        profitReadiness: performanceProfitReadinessV1("daily-profit-loss", profitPaise,
+          !dateScopedIssue && !globalIssue ? undefined : "Daily profit is withheld because required source records need review.",
+          componentProvenance, Object.freeze({ from: date, to: date }), "incomplete"),
         complete: !dateScopedIssue && !globalIssue,
       }));
     }
@@ -382,17 +380,11 @@ export function calculatePerformanceV1(input: PerformanceCalculationInputV1): Pe
     ? "Actual profit is withheld because required source data is incomplete: " +
       unavailableInputs.map(item => item.source + (item.detail ? " (" + item.detail + ")" : "")).join("; ")
     : undefined;
-  const profitReadiness = (componentId, value) => Object.freeze(profitReason
-    ? { componentId, status: "unavailable" as const, reason: profitReason, provenance: componentProvenance,
-        period: Object.freeze({ from: input.periodFrom, to: input.periodTo }) }
-    : { componentId, status: "available" as const, value, provenance: componentProvenance,
-        period: Object.freeze({ from: input.periodFrom, to: input.periodTo }) });
-  const periodProfitReadiness = profitReadiness("period-profit-loss", periodProfitPaise);
-  const lifetimeProfitReadiness = profitReadiness("lifetime-profit-loss", lifetimeProfitPaise);
-  const targetAchievementReadiness = profitReadiness("period-driver-target-achievement",
-    periodProfitPaise - periodTargetPaise);
-  const lifetimeTargetAchievementReadiness = profitReadiness("lifetime-driver-target-achievement",
-    lifetimeProfitPaise - lifetimeTargetPaise);
+  const readinessPeriod = Object.freeze({ from: input.periodFrom, to: input.periodTo });
+  const periodProfitReadiness = performanceProfitReadinessV1("period-profit-loss", periodProfitPaise, profitReason, componentProvenance, readinessPeriod);
+  const lifetimeProfitReadiness = performanceProfitReadinessV1("lifetime-profit-loss", lifetimeProfitPaise, profitReason, componentProvenance, readinessPeriod);
+  const targetAchievementReadiness = performanceProfitReadinessV1("period-driver-target-achievement", periodProfitPaise - periodTargetPaise, profitReason, componentProvenance, readinessPeriod);
+  const lifetimeTargetAchievementReadiness = performanceProfitReadinessV1("lifetime-driver-target-achievement", lifetimeProfitPaise - lifetimeTargetPaise, profitReason, componentProvenance, readinessPeriod);
 
   return Object.freeze({
     calculationId: PERFORMANCE_CALCULATION_ID_V1,
