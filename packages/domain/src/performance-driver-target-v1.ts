@@ -144,9 +144,13 @@ function readiness(
   refs: readonly CalculationSourceRevisionV1[],
   period: Readonly<{ from: string; to: string }>,
 ): CalculationComponentResultV1<number> {
-  return reason
-    ? Object.freeze({ componentId, status, reason, provenance: refs, period })
-    : Object.freeze({ componentId, status: "available", value: value!, provenance: refs, period });
+  return reason || value === undefined
+    ? Object.freeze({
+        componentId, status: reason ? status : "unavailable",
+        reason: reason ?? "The configured target or breakeven value is unavailable.",
+        provenance: refs, period,
+      })
+    : Object.freeze({ componentId, status: "available", value, provenance: refs, period });
 }
 
 /**
@@ -217,10 +221,20 @@ export function applyPerformanceFullCostDriverTargetV1(input: {
     periodStatus = lifetimeStatus = "incomplete";
   }
 
-  const periodPosition = !periodReason && fullCost.period && result.period.targetPaise !== undefined
+  let periodPosition = !periodReason && fullCost.period && result.period.targetPaise !== undefined
     ? result.period.revenuePaise - fullCost.period.totalCostPaise - result.period.targetPaise : undefined;
-  const lifetimePosition = !lifetimeReason && fullCost.lifetime && result.lifetime.targetPaise !== undefined
+  let lifetimePosition = !lifetimeReason && fullCost.lifetime && result.lifetime.targetPaise !== undefined
     ? result.lifetime.revenuePaise - fullCost.lifetime.totalCostPaise - result.lifetime.targetPaise : undefined;
+  if (periodPosition !== undefined && !Number.isSafeInteger(periodPosition)) {
+    periodPosition = undefined;
+    periodReason = "Selected-period Driver Target position exceeds the safe paise range.";
+    periodStatus = "incomplete";
+  }
+  if (lifetimePosition !== undefined && !Number.isSafeInteger(lifetimePosition)) {
+    lifetimePosition = undefined;
+    lifetimeReason = "Lifetime Driver Target position exceeds the safe paise range.";
+    lifetimeStatus = "incomplete";
+  }
   const periodReadiness = readiness("period-driver-target-achievement", periodPosition, periodReason,
     periodStatus, refs, { from: result.periodFrom, to: result.periodTo });
   const lifetimeReadiness = readiness("lifetime-driver-target-achievement", lifetimePosition, lifetimeReason,
