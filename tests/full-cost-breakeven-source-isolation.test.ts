@@ -78,7 +78,15 @@ describe("Full-Cost independent Fuel and Maintenance reads", () => {
       } as never,
       { getReport: async () => ({ result: { sources: [] } }) } as never,
       { submittedTripFinancialRecords: async () => [] } as never,
-      { list: async () => [] } as never,
+      { list: async () => [{
+        id: "work:daily-business-km:" + encodeURIComponent(vehicleId) + ":" + operationalDate,
+        revision: 4,
+        data: {
+          schemaVersion: 1, kind: "daily_business_kilometres", vehicleId,
+          operationalDate, totalBusinessKm: 100, unallocatedBusinessKm: 0,
+          entries: [{ shiftId: "shift-1", allocationStatus: "allocated", businessKm: 100 }],
+        },
+      }] } as never,
     );
 
     const result = await service.getSourceProjection(operationalDate, operationalDate);
