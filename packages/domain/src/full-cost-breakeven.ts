@@ -311,7 +311,7 @@ export function calculateFullCostBreakevenV1(input: BreakevenInputV1): Breakeven
     { id: "maintenance", costKind: "maintenance", completenessSources: ["maintenance-accruals"] },
     { id: "platform-fees", costKind: "platform-fee", completenessSources: ["business-expenses"] },
     { id: "paid-challans", costKind: "traffic-challan", completenessSources: ["business-expenses"] },
-    { id: "miscellaneous-expenses", costKind: "miscellaneous", completenessSources: ["business-expenses", "trip-financials"] },
+    { id: "miscellaneous-expenses", costKind: "miscellaneous", completenessSources: ["business-expenses", "trip-financials", "historical-trip-backfills"] },
     { id: "compliance", costKind: "compliance", completenessSources: ["finance-and-compliance-allocation"] },
     { id: "emi", costKind: "emi", completenessSources: ["finance-and-compliance-allocation"] },
   ] as const;
