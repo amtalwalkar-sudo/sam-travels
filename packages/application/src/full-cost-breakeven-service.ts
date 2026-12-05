@@ -85,9 +85,15 @@ export class FullCostBreakevenService {
     const fuelRates = fuelRatesRead.status === "fulfilled" ? fuelRatesRead.value : [];
     const fuelReadFailure = fuelPurchasesRead.status === "rejected" ? fuelPurchasesRead
       : fuelRatesRead.status === "rejected" ? fuelRatesRead : undefined;
-    const projectedHistoricalBackfills = await listProjectedHistoricalTripBackfillsV1(
-      this.historicalTripBackfills, this.historicalTripBackfillCorrections,
-    );
+    let projectedHistoricalBackfills: Awaited<ReturnType<typeof listProjectedHistoricalTripBackfillsV1>> = [];
+    let historicalBackfillReadFailure: string | undefined;
+    try {
+      projectedHistoricalBackfills = await listProjectedHistoricalTripBackfillsV1(
+        this.historicalTripBackfills, this.historicalTripBackfillCorrections,
+      );
+    } catch (error) {
+      historicalBackfillReadFailure = readFailure(error);
+    }
     const correctionRefsBySourceId = new Map<string, readonly Readonly<{ sourceId: string; revision: number }>[]>();
     const correctionReadFailures = new Map<string, string>();
     if (this.expenses.listCorrectionReferences) {
@@ -122,6 +128,8 @@ export class FullCostBreakevenService {
         } : {}) },
       { source: "trip-financials", status: tripReadFailure ? "unavailable" : "complete",
         ...(tripReadFailure ? { detail: "Trip financial source read failed: " + tripReadFailure } : {}) },
+      { source: "historical-trip-backfills", status: historicalBackfillReadFailure ? "unavailable" : "complete",
+        ...(historicalBackfillReadFailure ? { detail: "Historical trip backfill source read failed: " + historicalBackfillReadFailure } : {}) },
       { source: "fuel-rate-history",
         status: fuelReadFailure || [...correctionReadFailures.keys()].some(id => fuelPurchases.some(record => record.id === id)) ? "unavailable" : "complete",
         ...((fuelReadFailure || [...correctionReadFailures].find(([id]) => fuelPurchases.some(record => record.id === id))) ? {
