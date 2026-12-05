@@ -246,25 +246,33 @@ export class PerformanceCalculationServiceV1 {
         outcome.status === "rejected" ? (outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason)) : undefined,
         refs.map(ref => ({ sourceId: ref.sourceId, revision: ref.revision })), period,
       );
+    const resultForCheckedSource = (id: string, outcome: PromiseSettledResult<unknown>, value: number,
+      refs: readonly PerformanceSourceRefV1[], sourceIds: readonly string[]) => {
+      const base = resultFor(id, outcome, value, refs);
+      if (base.status !== "available") return base;
+      if (completenessRead.status === "rejected") return performanceSourceResultV1(
+        id, undefined, "Source completeness could not be verified.", refs, period);
+      const issue = completenessRead.value.find(item =>
+        sourceIds.includes(item.source) && item.status !== "complete");
+      return issue ? Object.freeze({
+        componentId: id, status: issue.status === "unavailable" ? "unavailable" as const : "incomplete" as const,
+        reason: issue.detail || "The source requires review.",
+        provenance: refs.map(ref => ({ sourceId: ref.sourceId, revision: ref.revision })), period,
+      }) : base;
+    };
     const operatingComponent = (id: string, rows: typeof operatingCosts, source: string) => {
       const refs = refsFor(rows);
       if (operatingCostsRead.status === "rejected") return resultFor(id, operatingCostsRead, 0, refs);
-      if (completenessRead.status === "rejected") return performanceSourceResultV1(id, undefined,
-        "Source completeness could not be verified.", refs, period);
-      const issue = completenessRead.value.find(item => item.source === source && item.status !== "complete");
-      if (issue) return Object.freeze({
-        componentId: id, status: issue.status === "unavailable" ? "unavailable" as const : "incomplete" as const,
-        reason: issue.detail || "The source requires review.", provenance: refs.map(ref => ({ sourceId: ref.sourceId, revision: ref.revision })), period,
-      });
-      return resultFor(id, operatingCostsRead, rows.reduce((sum, row) => sum + row.amountPaise, 0), refs);
+      return resultForCheckedSource(id, operatingCostsRead, rows.reduce((sum, row) => sum + row.amountPaise, 0),
+        refs, [source, "source-completeness:operating-costs"]);
     };
     const sourceReadiness = Object.freeze({
-      revenue: resultFor("revenue", revenueRead, revenue.reduce((sum, row) => sum + row.grossFarePaise + row.cancellationFeePaise, 0), refsFor(revenue)),
+      revenue: resultForCheckedSource("revenue", revenueRead, revenue.reduce((sum, row) => sum + row.grossFarePaise + row.cancellationFeePaise, 0), refsFor(revenue), ["source-completeness:revenue"]),
       fuel: operatingComponent("fuel", operatingCosts.filter(row => row.kind === "fuel"), "fuel-rate-history"),
       maintenance: operatingComponent("maintenance", operatingCosts.filter(row => row.kind === "maintenance"), "maintenance-accruals"),
       datedOperatingCosts: operatingComponent("dated-operating-costs", operatingCosts.filter(row => row.kind !== "fuel" && row.kind !== "maintenance"), "business-expenses"),
-      emi: resultFor("emi", emiRead, emiCosts.reduce((sum, row) => sum + row.amountPaise, 0), refsFor(emiCosts)),
-      compliance: resultFor("compliance", complianceRead, complianceCosts.reduce((sum, row) => sum + row.amountPaise, 0), refsFor(complianceCosts)),
+      emi: resultForCheckedSource("emi", emiRead, emiCosts.reduce((sum, row) => sum + row.amountPaise, 0), refsFor(emiCosts), ["emi", "source-completeness:fixed-costs"]),
+      compliance: resultForCheckedSource("compliance", complianceRead, complianceCosts.reduce((sum, row) => sum + row.amountPaise, 0), refsFor(complianceCosts), ["compliance", "source-completeness:fixed-costs"]),
       manualPreBusinessCosts: resultFor("manual-pre-business-costs", manualRecoveryRead, preBusinessRecovery.reduce((sum, row) => sum + row.amountPaise, 0), refsForRecovery),
       sourceCompleteness: completenessRead.status === "rejected"
         ? { componentId: "source-completeness", status: "unavailable" as const,
