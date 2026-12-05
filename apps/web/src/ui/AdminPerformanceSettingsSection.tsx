@@ -23,6 +23,12 @@ export function AdminPerformanceSettingsSection() {
   const [savingTarget, setSavingTarget] = useState(false);
   const [savingEntry, setSavingEntry] = useState(false);
   const [message, setMessage] = useState("");
+  const [diagnostics, setDiagnostics] = useState<Awaited<ReturnType<typeof services.performanceCalculation.calculate>>>();
+  const [diagnosticsError, setDiagnosticsError] = useState("");
+  const [diagnosticsLoading, setDiagnosticsLoading] = useState(false);
+  const [diagnosticsDate, setDiagnosticsDate] = useState(() => new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(new Date()));
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -62,6 +68,20 @@ export function AdminPerformanceSettingsSection() {
     }
   }, [services]);
   useEffect(() => { void refresh(); }, [refresh]);
+
+  async function refreshCalculationDiagnostics() {
+    setDiagnosticsLoading(true);
+    setDiagnosticsError("");
+    setDiagnostics(undefined);
+    try {
+      const result = await services.performanceCalculation.calculate(diagnosticsDate, diagnosticsDate);
+      setDiagnostics(result);
+    } catch (error) {
+      setDiagnosticsError(error instanceof Error ? error.message : "Calculation diagnostics could not be loaded.");
+    } finally {
+      setDiagnosticsLoading(false);
+    }
+  }
 
   async function saveTarget(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -155,6 +175,53 @@ export function AdminPerformanceSettingsSection() {
         {targetCopy && <small className="admin-hint">Draft status · {targetCopy.status.replaceAll("_", " ")}</small>}
       </form>
 
+      <div className="admin-form-divider" />
+      <h3>Calculation diagnostics</h3>
+      <p className="admin-hint">Read-only source readiness for the selected operational calendar date. This does not change Work or financial records.</p>
+      <div className="admin-capability-form">
+        <label>Operational date
+          <input type="date" value={diagnosticsDate} onChange={event => setDiagnosticsDate(event.target.value)} />
+        </label>
+        <div className="loan-form-actions">
+          <button className="admin-secondary" type="button" disabled={diagnosticsLoading || !diagnosticsDate}
+            onClick={() => { void refreshCalculationDiagnostics(); }}>
+            {diagnosticsLoading ? "Checking sources…" : "Refresh calculation diagnostics"}
+          </button>
+        </div>
+      </div>
+      {diagnosticsError && <p className="admin-message" role="status">Calculation diagnostics unavailable: {diagnosticsError}</p>}
+      {diagnostics && <>
+        <p className="admin-hint">Snapshot · {diagnostics.provenance.sourceSnapshotId ?? "No shared snapshot identity"} · Period {diagnostics.periodFrom} to {diagnostics.periodTo}</p>
+        <ul className="admin-performance-cost-list" aria-label="Calculation source readiness">
+          {Object.values(diagnostics.sourceReadiness).map(component => <li key={component.componentId}>
+            <strong>{component.componentId}</strong>
+            <span>{component.status === "available" ? "Available" : component.status.replaceAll("_", " ")}</span>
+            {component.reason && <small>{component.reason}</small>}
+            <small>{component.provenance.length} source revision(s)</small>
+          </li>)}
+          <li>
+            <strong>active-driving-days</strong>
+            <span>{diagnostics.period.activeDrivingDayReadiness?.status ?? "unavailable"}</span>
+            {diagnostics.period.activeDrivingDayReadiness?.reason && <small>{diagnostics.period.activeDrivingDayReadiness.reason}</small>}
+            <small>{diagnostics.period.activeDrivingDayReadiness?.provenance.length ?? 0} source revision(s)</small>
+          </li>
+          <li>
+            <strong>driver-target-achievement</strong>
+            <span>{diagnostics.period.targetAchievementReadiness.status}</span>
+            {diagnostics.period.targetAchievementReadiness.reason && <small>{diagnostics.period.targetAchievementReadiness.reason}</small>}
+            <small>{diagnostics.period.targetAchievementReadiness.provenance.length} source revision(s)</small>
+          </li>
+        </ul>
+        <h4>Source revisions</h4>
+        {diagnostics.provenance.sourceRefs.length === 0
+          ? <p className="admin-hint">No source revisions were available for this calculation.</p>
+          : <ul className="admin-performance-cost-list" aria-label="Calculation source revisions">
+            {diagnostics.provenance.sourceRefs.map((ref, index) => <li key={ref.sourceId + ":" + ref.revision + ":" + index}>
+              <strong>{ref.sourceId}</strong><span>Revision {ref.revision}{ref.scheduleVersion ? " · Schedule " + ref.scheduleVersion : ""}</span>
+            </li>)}
+          </ul>}
+        <p className="admin-hint">A source failure can affect only calculations that depend on that source. Driver Target and Passbook remain withheld when their required Full-Cost or active-day dependencies are incomplete.</p>
+      </>}
       <div className="admin-form-divider" />
       <h3>Pre-business costs</h3>
       <p className="admin-hint">Add each cost incurred before the actual business start date separately, with a note. Each eligible entry is recovered over the 18-month period beginning on that date.</p>
