@@ -6,7 +6,7 @@ export function PerformanceSourceReadinessPanel({ readiness }: { readiness: Perf
     <h3>Source results</h3>
     <ul>{Object.values(readiness).map(item => <li key={item.componentId}>
       <strong>{item.componentId}</strong>
-      <span>{item.status === "available" ? money(item.value!) : item.status}</span>
+      <span>{item.status === "available" ? (item.componentId === "source-completeness" ? "Complete" : money(item.value as number)) : item.status}</span>
       {item.reason && <small>{item.reason}</small>}
       {item.provenance.length > 0 && <small>Sources: {item.provenance.map(ref => ref.sourceId + " · r" + ref.revision).join(", ")}</small>}
     </li>)}</ul>
