@@ -55,3 +55,4 @@ This ledger is updated with each implementation phase. Statuses are independent:
 | 2026-12-05 | `84e86d7918bedceaea010e87e277294f8e636126` | Updated rendered Admin form acceptance selector to Payment date | Awaiting new CI |
 | 2026-12-05 | `8dbb9c6a6f784fba4e14d8f3aab2da408117709c` | Added daily paid/unpaid payment-date test and pending cancellation source exclusion test | Awaiting new CI |
 | 2026-12-05 | `6b4bce63d580488e7833636ec0a7a7f3821f4936` | Added Full-Cost paid challan payment-date projection test and Performance adapter date/provenance test | Awaiting new CI |
+| 2026-12-05 | `6339bf8663b4fd3f1c4ce81f44236b53a41e72f7` | Explicit zero-fee cancellation asserted as an active day in Full-Cost browser service test and Android Room/WebView parity projection | Awaiting new exact-head CI; UI acceptance remains pending |
