@@ -61,7 +61,7 @@ formula: selectedInsight.startsWith("cost-kind:")
 };;
 return <section className="performance-dashboard" aria-labelledby="performance-dashboard-title">
 <header className="performance-dashboard-heading">
-<div><small>BUSINESS HEALTH · CONTRACT V1</small><h2 id="performance-dashboard-title">Performance overview</h2>
+<div><small>BUSINESS HEALTH</small><h2 id="performance-dashboard-title">Performance overview</h2>
 <p>Explore costs and source details using verified records from your business start date.</p></div>
 <span className="performance-version">Calculation v{result?.calculationVersion ?? 1}</span>
 </header>
