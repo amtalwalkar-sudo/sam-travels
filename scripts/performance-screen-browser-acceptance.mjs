@@ -331,7 +331,7 @@ try {
 
   await page.getByRole("tab", { name: "Driver Passbook", exact: true }).click();
   const passbookUnavailable = page.getByRole("status").filter({
-    hasText: "Driver Passbook achievement is unavailable",
+    hasText: "Driver Passbook unavailable",
   });
   await passbookUnavailable.waitFor();
   const passbookTable = page.locator(".performance-table").filter({
