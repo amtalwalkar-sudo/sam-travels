@@ -53,7 +53,10 @@ describe("Full-Cost independent Fuel and Maintenance reads", () => {
     expect("value" in result.componentResults.fuel).toBe(false);
     expect(result.componentResults.fuel).toMatchObject({
       status: "unavailable",
-      reason: expect.stringContaining("Fuel purchase or rate-history read failed"),
+      reason: expect.stringContaining("Fuel purchase read failed: fuel_purchase_store_unavailable"),
+    });
+    expect(result.componentResults.fuel).toMatchObject({
+      reason: expect.stringContaining("Fuel rate-history read failed: fuel_rate_store_unavailable"),
     });
     expect(result.daily[0].costs.maintenance).toBe(2_000);
   });
