@@ -212,8 +212,14 @@ try {
   }
   await fullCostReadiness.getByRole("heading", { name: "Full-Cost component results", exact: true }).waitFor();
   const costComponentRows = fullCostReadiness.locator("ul").nth(1).locator("li");
-  if (await costComponentRows.count() !== 8) {
+  if (await costComponentRows.count() !== 9) {
     throw new Error("full_cost_component_readiness_not_rendered");
+  }
+  const activeDaysRow = costComponentRows.filter({
+    has: page.locator("strong", { hasText: "Active working days" }),
+  });
+  if (await activeDaysRow.count() !== 1 || !(await activeDaysRow.innerText()).includes("Sources:")) {
+    throw new Error("full_cost_active_working_day_readiness_missing_or_unproven");
   }
   for (const label of ["Fuel", "Maintenance"]) {
     const componentRow = costComponentRows.filter({
