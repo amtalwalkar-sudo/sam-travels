@@ -35,6 +35,23 @@ describe("Performance source readiness propagation", () => {
       expect.objectContaining({ source: "revenue-records", status: "complete" }),
     ]));
   });
+  it("withholds Revenue when its own completeness projection is incomplete", async () => {
+    const readModels = sources();
+    readModels.completeness.getCompleteness = async () => [
+      { source: "trip-financials-and-backfills", status: "incomplete", detail: "Unresolved trip financial record" },
+      { source: "maintenance-accruals", status: "complete" },
+      { source: "fuel-rate-history", status: "complete" },
+      { source: "business-expenses", status: "complete" },
+    ];
+    const result = await new PerformanceCalculationServiceV1(readModels).calculate("2026-03-16", "2026-03-16");
+    expect(result.sourceReadiness.revenue).toMatchObject({
+      status: "incomplete", reason: "Unresolved trip financial record",
+    });
+    expect(result.sourceReadiness.revenue).not.toHaveProperty("value");
+    expect(result.sourceReadiness.fuel.status).toBe("available");
+    expect(result.sourceReadiness.maintenance.status).toBe("available");
+    expect(result.period.profitReadiness.status).toBe("unavailable");
+  });
   it("keeps Maintenance available when Fuel readiness is unavailable", async () => {
     const readModels = sources();
     readModels.operatingCosts.listDailyCosts = async () => [
