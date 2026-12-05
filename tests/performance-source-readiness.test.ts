@@ -1,0 +1,50 @@
+import { describe, expect, it, vi } from "vitest";
+import { PerformanceCalculationServiceV1, type PerformanceCalculationReadModelsV1 } from "../packages/application/src/performance-calculation-service";
+
+function sources(): PerformanceCalculationReadModelsV1 {
+  return {
+    businessSettings: { getBusinessStartDate: async () => "2026-03-15" },
+    driverTarget: { getMonthlyTargetPaise: async () => 31_000 },
+    revenue: { listVerifiedDailyRevenue: async () => [{ date: "2026-03-16", grossFarePaise: 10_000, cancellationFeePaise: 500, verified: true, sourceRefs: [{ sourceId: "trip", revision: 1 }] }] },
+    operatingCosts: { listDailyCosts: async () => [{ date: "2026-03-16", kind: "fuel" as const, amountPaise: 1_000, verified: true, sourceRefs: [{ sourceId: "fuel", revision: 1 }] }] },
+    emi: { listDailyEmiAllocations: async () => [{ date: "2026-03-16", kind: "emi" as const, amountPaise: 2_000, verified: true, sourceRefs: [{ sourceId: "emi", revision: 1 }] }] },
+    compliance: { listDailyComplianceAllocations: async () => [{ date: "2026-03-16", kind: "compliance" as const, amountPaise: 500, verified: true, sourceRefs: [{ sourceId: "compliance", revision: 1 }] }] },
+    manualPreBusinessCosts: { listEntries: async () => [{ sourceId: "manual", revision: 1, amountPaise: 1_800, note: "setup", origin: "manual" as const }] },
+    completeness: { getCompleteness: async () => [{ source: "all", status: "complete" as const }] },
+  };
+}
+
+describe("Performance source readiness propagation", () => {
+  it("keeps independent source outcomes and withholds only dependent aggregates", async () => {
+    const operating = sources();
+    operating.operatingCosts.listDailyCosts = vi.fn(async () => { throw new Error("operating_unavailable"); });
+    const operatingResult = await new PerformanceCalculationServiceV1(operating).calculate("2026-03-16", "2026-03-16");
+    expect(operatingResult.sourceReadiness.operatingCosts).toMatchObject({ status: "unavailable", reason: "operating_unavailable" });
+    expect(operatingResult.sourceReadiness.operatingCosts).not.toHaveProperty("value");
+    expect(operatingResult.sourceReadiness.emi).toMatchObject({ status: "available", value: 2_000 });
+    expect(operatingResult.sourceReadiness.compliance).toMatchObject({ status: "available", value: 500 });
+    expect(operatingResult.period.profitReadiness.status).toBe("unavailable");
+
+    const compliance = sources();
+    compliance.compliance.listDailyComplianceAllocations = vi.fn(async () => { throw new Error("compliance_unavailable"); });
+    const complianceResult = await new PerformanceCalculationServiceV1(compliance).calculate("2026-03-16", "2026-03-16");
+    expect(complianceResult.sourceReadiness.compliance).toMatchObject({ status: "unavailable", reason: "compliance_unavailable" });
+    expect(complianceResult.sourceReadiness.compliance).not.toHaveProperty("value");
+    expect(complianceResult.sourceReadiness.emi).toMatchObject({ status: "available", value: 2_000 });
+
+    const manual = sources();
+    manual.manualPreBusinessCosts.listEntries = vi.fn(async () => { throw new Error("manual_unavailable"); });
+    const manualResult = await new PerformanceCalculationServiceV1(manual).calculate("2026-03-16", "2026-03-16");
+    expect(manualResult.sourceReadiness.manualPreBusinessCosts).toMatchObject({ status: "unavailable", reason: "manual_unavailable" });
+    expect(manualResult.sourceReadiness.manualPreBusinessCosts).not.toHaveProperty("value");
+    expect(manualResult.sourceReadiness.revenue).toMatchObject({ status: "available", value: 10_500 });
+
+    const completeness = sources();
+    completeness.completeness.getCompleteness = vi.fn(async () => { throw new Error("completeness_unavailable"); });
+    const completenessResult = await new PerformanceCalculationServiceV1(completeness).calculate("2026-03-16", "2026-03-16");
+    expect(completenessResult.sourceReadiness.sourceCompleteness).toMatchObject({ status: "unavailable", reason: "completeness_unavailable" });
+    expect(completenessResult.sourceReadiness.sourceCompleteness).not.toHaveProperty("value");
+    expect(completenessResult.sourceReadiness.revenue.status).toBe("available");
+    expect(completenessResult.period.profitReadiness.status).toBe("unavailable");
+  });
+});
