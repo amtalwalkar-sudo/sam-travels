@@ -110,6 +110,10 @@ describe("FullCostBreakevenService source failure isolation", () => {
     const result = await service.calculate("2026-11-01", "2026-11-01");
     expect(result.componentResults["platform-fees"]).toMatchObject({ status: "available", value: 100 });
     expect(result.componentResults.emi).toMatchObject({ status: "available", value: 500 });
+    expect(result.componentResults.fuel).toMatchObject({
+      status: "unavailable", reason: expect.stringContaining("work_records_unavailable"),
+    });
+    expect(result.componentResults.maintenance.status).toBe("unavailable");
     expect(result.sharedPrerequisites.confirmedBusinessDistance).toMatchObject({
       status: "unavailable", reason: expect.stringContaining("work_records_unavailable"),
     });
