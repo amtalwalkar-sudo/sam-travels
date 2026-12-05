@@ -81,4 +81,60 @@ describe("FullCostBreakevenService source failure isolation", () => {
     expect(result.daily[0].complete).toBe(false);
   });
 
+  it("withholds Work distance after a snapshot/read failure without erasing dated and fixed costs", async () => {
+    const vehicleId = "feature:vehicle:MH01AB1234";
+    const service = new FullCostBreakevenService(
+      { list: async () => [{ id: vehicleId, revision: 1, data: { lifecycleState: "active" } }] } as never,
+      { listVehicleRecords: async () => ({ accruals: [], visits: [], expenses: [], rateHistory: [] }) } as never,
+      {
+        listExpenseEntries: async () => [{ id: "platform-fee-1", revision: 1,
+          data: { sourceKind: "platform_fee", businessDate: "2026-11-01", amountPaise: 100,
+            effect: "charge", alreadyNettedFromIncome: false } }],
+        listDailyExpenseOutputs: async () => [{ businessDate: "2026-11-01", platformFeesPaise: 100,
+          trafficChallansPaise: 0, miscellaneousPaise: 0, sourceIds: ["platform-fee-1"], sourceRevisions: [1] }],
+        listFuelPurchases: async () => [], listFuelCostRateHistory: async () => [],
+      } as never,
+      { getReport: async () => ({ businessStartDate: "2026-01-01",
+        businessSettingsSourceId: "business-settings:primary", businessSettingsRevision: 2,
+        result: { sources: [{ sourceId: "loan:emi:1", sourceKind: "emi", sourceVersion: 1,
+          disposition: "allocated", daily: [{ date: "2026-11-01", amountPaise: 500,
+            sourceId: "loan:emi:1", sourceKind: "emi", sourceVersion: 1 }] }] } }) } as never,
+      { submittedTripFinancialRecords: async () => [] } as never,
+      { list: async () => { throw new Error("work_records_unavailable"); } } as never,
+    );
+    const result = await service.calculate("2026-11-01", "2026-11-01");
+    expect(result.componentResults["platform-fees"]).toMatchObject({ status: "available", value: 100 });
+    expect(result.componentResults.emi).toMatchObject({ status: "available", value: 500 });
+    expect(result.sharedPrerequisites.confirmedBusinessDistance).toMatchObject({
+      status: "unavailable", reason: expect.stringContaining("work_records_unavailable"),
+    });
+    expect(result.componentResults["active-driving-days"].status).toBe("unavailable");
+    expect(result.daily[0].complete).toBe(false);
+  });
+
+  it("fails closed when vehicle identity or the shared business-start allocation cannot be read", async () => {
+    const vehicleId = "feature:vehicle:MH01AB1234";
+    const expenses = {
+      listExpenseEntries: async () => [], listDailyExpenseOutputs: async () => [],
+      listFuelPurchases: async () => [], listFuelCostRateHistory: async () => [],
+    } as never;
+    const maintenance = { listVehicleRecords: async () => ({ accruals: [], visits: [], expenses: [], rateHistory: [] }) } as never;
+    const trips = { submittedTripFinancialRecords: async () => [] } as never;
+    const records = { list: async () => [] } as never;
+    const vehicleFailure = new FullCostBreakevenService(
+      { list: async () => { throw new Error("vehicle_identity_store_unavailable"); } } as never,
+      maintenance, expenses, { getReport: async () => ({ result: { sources: [] } }) } as never,
+      trips, records,
+    );
+    await expect(vehicleFailure.calculate("2026-11-01", "2026-11-01"))
+      .rejects.toThrow("full_cost_vehicle_identity_read_unavailable: vehicle_identity_store_unavailable");
+    const allocationFailure = new FullCostBreakevenService(
+      { list: async () => [{ id: vehicleId, revision: 1, data: { lifecycleState: "active" } }] } as never,
+      maintenance, expenses, { getReport: async () => { throw new Error("allocation_snapshot_unavailable"); } } as never,
+      trips, records,
+    );
+    await expect(allocationFailure.calculate("2026-11-01", "2026-11-01"))
+      .rejects.toThrow("full_cost_business_start_date_allocation_read_unavailable: allocation_snapshot_unavailable");
+  });
+
 });
