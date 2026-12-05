@@ -77,7 +77,10 @@ describe("Performance fixed-cost allocation adapter v1", () => {
     } as unknown as BusinessStartDateCostAllocationReportV1;
     let reads = 0;
     const adapter = new PerformanceFixedCostAllocationAdapterV1({
-      getReport: async () => { reads++; return report; },
+      getComplianceReport: async () => { reads++; return { ...report, result: { ...report.result,
+        sources: report.result.sources.filter(item => item.sourceKind === "compliance") } }; },
+      getEmiReport: async () => { reads++; return { ...report, result: { ...report.result,
+        sources: report.result.sources.filter(item => item.sourceKind === "emi") } }; },
     });
 
     await adapter.prepareSnapshot("2026-03-01", "2026-12-31");
@@ -88,7 +91,7 @@ describe("Performance fixed-cost allocation adapter v1", () => {
     const completeness = await adapter.getCompleteness("2026-03-01", "2026-12-31");
     adapter.releaseSnapshot();
 
-    expect(reads).toBe(1);
+    expect(reads).toBe(2);
     expect(emi.reduce((sum, row) => sum + row.amountPaise, 0)).toBe(62);
     expect(emi).toContainEqual(expect.objectContaining({
       date: "2026-03-01", amountPaise: 1,
@@ -126,7 +129,10 @@ describe("Performance fixed-cost allocation adapter v1", () => {
         allocatedAmountPaise: 0, historicalAmountPaise: 0, withheldAmountPaise: 0,
       },
     } as unknown as BusinessStartDateCostAllocationReportV1;
-    const adapter = new PerformanceFixedCostAllocationAdapterV1({ getReport: async () => report });
+    const adapter = new PerformanceFixedCostAllocationAdapterV1({
+      getComplianceReport: async () => ({ ...report, result: { ...report.result, sources: report.result.sources.filter(item => item.sourceKind === "compliance") } }),
+      getEmiReport: async () => ({ ...report, result: { ...report.result, sources: report.result.sources.filter(item => item.sourceKind === "emi") } }),
+    });
     await expect(adapter.prepareSnapshot("2026-04-01", "2026-04-30"))
       .rejects.toThrow("performance_allocation_snapshot_business_start_date_mismatch");
     adapter.releaseSnapshot();
@@ -155,7 +161,10 @@ describe("Performance fixed-cost allocation adapter v1", () => {
         allocatedAmountPaise: 0, historicalAmountPaise: 0, withheldAmountPaise: 9_000,
       },
     } as unknown as BusinessStartDateCostAllocationReportV1;
-    const adapter = new PerformanceFixedCostAllocationAdapterV1({ getReport: async () => report });
+    const adapter = new PerformanceFixedCostAllocationAdapterV1({
+      getComplianceReport: async () => ({ ...report, result: { ...report.result, sources: report.result.sources.filter(item => item.sourceKind === "compliance") } }),
+      getEmiReport: async () => ({ ...report, result: { ...report.result, sources: report.result.sources.filter(item => item.sourceKind === "emi") } }),
+    });
     expect(await adapter.listDailyComplianceAllocations("2026-03-01", "2026-12-31")).toEqual([]);
     await expect(adapter.getCompleteness("2026-03-01", "2026-03-31"))
       .resolves.toEqual([expect.objectContaining({
