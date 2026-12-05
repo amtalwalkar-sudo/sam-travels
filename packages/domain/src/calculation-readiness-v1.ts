@@ -76,7 +76,6 @@ export const CALCULATION_DEPENDENCY_GRAPH_V1: readonly CalculationDependencyNode
     { id: "driver-target-achievement", sourceDependencies: [], calculationDependencies: ["revenue", "driver-target-threshold"] },
   ] satisfies readonly CalculationDependencyNodeV1[]);
 
-const GRAPH_BY_ID = new Map(CALCULATION_DEPENDENCY_GRAPH_V1.map(node => [node.id, node]));
 
 /** Validates the status/value invariant at component boundaries. */
 export function assertCalculationComponentResultV1<T>(
@@ -86,7 +85,7 @@ export function assertCalculationComponentResultV1<T>(
   if (!CALCULATION_READINESS_STATUSES_V1.includes(result.status)) {
     throw new Error("calculation_status_invalid");
   }
-  if (result.status === "available" && !("value" in result)) {
+  if (result.status === "available" && (!("value" in result) || result.value === undefined)) {
     throw new Error("calculation_available_value_missing");
   }
   if (result.status !== "available" && result.status !== "not_applicable" && !result.reason?.trim()) {
