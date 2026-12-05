@@ -236,13 +236,32 @@ export class PerformanceCalculationServiceV1 {
       ] : []),
       "performance-source-revisions:" + sourceRevisionFingerprint,
     ].join(";");
+    const period = { from: periodFrom, to: periodTo };
+    const refsFor = (rows: readonly { sourceRefs?: readonly PerformanceSourceRefV1[] }[]) =>
+      rows.flatMap(row => row.sourceRefs ?? []);
+    const refsForRecovery = preBusinessRecovery.flatMap(row => [
+      { sourceId: row.sourceId, revision: row.revision }, ...(row.sourceRefs ?? []),
+    ]);
+    const resultFor = (id: string, outcome: PromiseSettledResult<unknown>, value: number,
+      refs: readonly PerformanceSourceRefV1[]) => performanceSourceResultV1(
+        id, outcome.status === "fulfilled" ? value : undefined,
+        outcome.status === "rejected" ? (outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason)) : undefined,
+        refs.map(ref => ({ sourceId: ref.sourceId, revision: ref.revision })), period,
+      );
+    const sourceReadiness = Object.freeze({
+      revenue: resultFor("revenue", revenueRead, revenue.reduce((sum, row) => sum + row.grossFarePaise + row.cancellationFeePaise, 0), refsFor(revenue)),
+      operatingCosts: resultFor("operating-costs", operatingCostsRead, operatingCosts.reduce((sum, row) => sum + row.amountPaise, 0), refsFor(operatingCosts)),
+      emi: resultFor("emi", emiRead, emiCosts.reduce((sum, row) => sum + row.amountPaise, 0), refsFor(emiCosts)),
+      compliance: resultFor("compliance", complianceRead, complianceCosts.reduce((sum, row) => sum + row.amountPaise, 0), refsFor(complianceCosts)),
+      manualPreBusinessCosts: resultFor("manual-pre-business-costs", manualRecoveryRead, preBusinessRecovery.reduce((sum, row) => sum + row.amountPaise, 0), refsForRecovery),
+      sourceCompleteness: resultFor("source-completeness", completenessRead, 0, []),
+      driverTarget: performanceSourceResultV1("driver-target", monthlyDriverTargetPaise, undefined, [], period),
+    });
     const input: PerformanceCalculationInputV1 = {
       businessStartDate, periodFrom, periodTo, monthlyDriverTargetPaise,
       revenue,
       costs: [...operatingCosts, ...emiCosts, ...complianceCosts],
-      preBusinessRecovery,
-      completeness,
-      sourceSnapshotId,
+      preBusinessRecovery, completeness, sourceSnapshotId, sourceReadiness,
     };
       return calculatePerformanceV1(input);
     } finally {
