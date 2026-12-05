@@ -60,12 +60,21 @@ export class FullCostBreakevenService {
       ? { schemaVersion: 1 as const, vehicleId: operating.vehicleId, vehicleRevision: operating.vehicleRevision }
       : await this.operatingConfiguration?.getVehicleForReadOnly();
 
-    const [vehicles, expenses, dailyExpenseOutputs, fuelPurchases, fuelRates, allocationReport, tripFinancialRecords, authoritativeRecords] = await Promise.all([
+    const [vehicles, expenses, dailyExpenseOutputs, allocationReport, tripFinancialRecords, authoritativeRecords, fuelReads] = await Promise.all([
       this.vehicles.list(), this.expenses.listExpenseEntries(), this.expenses.listDailyExpenseOutputs(),
-      this.expenses.listFuelPurchases(), this.expenses.listFuelCostRateHistory(),
       this.allocation.getReport(), this.tripFinancials.submittedTripFinancialRecords(),
       this.recordRepository ? this.recordRepository.list<unknown>() : Promise.resolve(undefined),
+      Promise.allSettled([
+        this.expenses.listFuelPurchases(),
+        this.expenses.listFuelCostRateHistory(),
+      ]),
     ]);
+    // Fuel evidence is an independent component. A failed purchase/rate read
+    // must not prevent Maintenance accruals or unrelated dated costs from
+    // being projected from their own authoritative sources.
+    const fuelPurchases = fuelReads[0].status === "fulfilled" ? fuelReads[0].value : [];
+    const fuelRates = fuelReads[1].status === "fulfilled" ? fuelReads[1].value : [];
+    const fuelReadFailure = fuelReads.find(read => read.status === "rejected");
     const projectedHistoricalBackfills = await listProjectedHistoricalTripBackfillsV1(
       this.historicalTripBackfills, this.historicalTripBackfillCorrections,
     );
@@ -92,7 +101,10 @@ export class FullCostBreakevenService {
     const completeness: BreakevenCompletenessV1[] = [
       { source: "finance-and-compliance-allocation", status: "complete" },
       { source: "business-expenses", status: "complete" },
-      { source: "fuel-rate-history", status: "complete" },
+      { source: "fuel-rate-history",
+        status: fuelReadFailure ? "unavailable" : "complete",
+        ...(fuelReadFailure ? { detail: "Fuel purchase or rate-history read failed: " +
+          (fuelReadFailure.reason instanceof Error ? fuelReadFailure.reason.message : String(fuelReadFailure.reason)) } : {}) },
       { source: "maintenance-accruals", status: "complete" },
     ];
     const vehicleId = operatingVehicles[0].id;
@@ -115,22 +127,33 @@ export class FullCostBreakevenService {
         detail: "The shared Work record repository was not supplied to verify finalized daily-distance provenance." });
     }
     const accruedOperationalDates = new Set<string>();
-    const histories = await Promise.all(operatingVehicles.map(async vehicle => ({
-      vehicle,
-      records: await this.maintenance.listVehicleRecords(vehicle.id),
-      rates: fuelRates.filter(rate => rate.sourcePurchaseIds.some(id => {
+    const maintenanceReads = await Promise.allSettled(
+      operatingVehicles.map(vehicle => this.maintenance.listVehicleRecords(vehicle.id)),
+    );
+    for (const [vehicleIndex, maintenanceRead] of maintenanceReads.entries()) {
+      const vehicle = operatingVehicles[vehicleIndex];
+      if (maintenanceRead.status === "rejected") {
+        completeness[3] = {
+          source: "maintenance-accruals", status: "unavailable",
+          detail: "Maintenance source read failed: " +
+            (maintenanceRead.reason instanceof Error ? maintenanceRead.reason.message : String(maintenanceRead.reason)),
+        };
+        continue;
+      }
+      const records = maintenanceRead.value;
+      const rates = fuelRates.filter(rate => rate.sourcePurchaseIds.some(id => {
         const purchase = fuelPurchases.find(item => item.id === id);
         return purchase?.data.kind === "fuel_purchase" && purchase.data.vehicleId === vehicle.id;
-      })),
-    })));
-    for (const { vehicle, records, rates } of histories) {
+      }));
       for (const [date, distance] of distanceByDate) {
         if (!distance.complete || distance.businessKm === 0) continue;
         const bucket = activityByDate.get(date)!;
         const rate = rates.filter(item => item.effectiveFrom <= date).slice(-1)[0];
         if (!rate) {
-          completeness[2] = { source: "fuel-rate-history", status: "incomplete",
-            detail: "No effective fuel cost rate for " + vehicle.id + " on " + date };
+          if (completeness[2].status === "complete") {
+            completeness[2] = { source: "fuel-rate-history", status: "incomplete",
+              detail: "No effective fuel cost rate for " + vehicle.id + " on " + date };
+          }
           continue;
         }
         bucket.fuelCostPaise += ratioAmount(distance.businessKm, rate.costPaisePerKm);
