@@ -104,21 +104,15 @@ export class FullCostBreakevenService {
         record.id.startsWith("work:daily-business-km:")) ?? [],
       tripFinancialRecords, vehicleId, from, to,
     });
-    if (!authoritativeRecords) {
-      completeness.push({ source: "active-driving-day-distance", status: "unavailable",
-        detail: "The shared Work record repository was not supplied to verify finalized daily-distance provenance." });
-    } else if (activeDaySourceIssues.length) {
-      completeness.push({
-        source: "active-driving-day-distance", status: "incomplete",
-        detail: activeDaySourceIssues.length +
-          " Work/Trip source record(s) need review. Active-day classification uses immutable trip context; unconfirmed distance is withheld.",
-      });
-    } else if (distanceByDate.size > 0) {
-      completeness.push({ source: "active-driving-day-distance", status: "complete" });
-    } else {
-      completeness.push({ source: "active-driving-day-distance", status: "unavailable",
-        detail: "No confirmed Work daily-distance records exist in the selected period." });
-    }
+    const distanceStatus: BreakevenCompletenessV1 = !authoritativeRecords
+      ? { source: "active-driving-day-distance", status: "unavailable", detail: "The shared Work record repository was not supplied to verify finalized daily-distance provenance." }
+      : activeDaySourceIssues.length
+        ? { source: "active-driving-day-distance", status: "incomplete", detail: activeDaySourceIssues.length +
+            " Work/Trip source record(s) need review. Active-day classification uses immutable trip context; unconfirmed distance is withheld." }
+        : distanceByDate.size > 0
+          ? { source: "active-driving-day-distance", status: "complete" }
+          : { source: "active-driving-day-distance", status: "unavailable", detail: "No confirmed Work daily-distance records exist in the selected period." };
+    completeness.push(distanceStatus);
     const accruedOperationalDates = new Set<string>();
     const maintenanceReads = await Promise.allSettled(
       operatingVehicles.map(vehicle => this.maintenance.listVehicleRecords(vehicle.id)),
