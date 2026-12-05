@@ -121,15 +121,9 @@ export class FullCostBreakevenService {
     );
     for (const [vehicleIndex, maintenanceRead] of maintenanceReads.entries()) {
       const vehicle = operatingVehicles[vehicleIndex];
-      if (maintenanceRead.status === "rejected") {
-        completeness[3] = {
-          source: "maintenance-accruals", status: "unavailable",
-          detail: "Maintenance source read failed: " +
-            (maintenanceRead.reason instanceof Error ? maintenanceRead.reason.message : String(maintenanceRead.reason)),
-        };
-        continue;
-      }
-      const records = maintenanceRead.value;
+      // Fuel is a separate source dependency. Calculate it before inspecting
+      // the Maintenance outcome so a failed Maintenance store cannot suppress
+      // an otherwise verified fuel-rate contribution.
       const rates = fuelRates.filter(rate => rate.sourcePurchaseIds.some(id => {
         const purchase = fuelPurchases.find(item => item.id === id);
         return purchase?.data.kind === "fuel_purchase" && purchase.data.vehicleId === vehicle.id;
@@ -147,6 +141,7 @@ export class FullCostBreakevenService {
         }
         bucket.fuelCostPaise += ratioAmount(distance.businessKm, rate.costPaisePerKm);
         const distanceRef = { sourceId: distance.record.id, revision: distance.record.revision };
+        bucket.refs.push(distanceRef);
         bucket.fuelRefs.push(distanceRef);
         rate.sourcePurchaseIds.forEach((sourceId, index) => {
           const ref = { sourceId, revision: rate.sourceRevisions[index] ?? 1 };
@@ -158,6 +153,15 @@ export class FullCostBreakevenService {
           }
         });
       }
+      if (maintenanceRead.status === "rejected") {
+        completeness[3] = {
+          source: "maintenance-accruals", status: "unavailable",
+          detail: "Maintenance source read failed: " +
+            (maintenanceRead.reason instanceof Error ? maintenanceRead.reason.message : String(maintenanceRead.reason)),
+        };
+        continue;
+      }
+      const records = maintenanceRead.value;
       for (const accrual of records.accruals) {
         const date = accrual.data.operationalDate;
         if (date < from || date > to) continue;
