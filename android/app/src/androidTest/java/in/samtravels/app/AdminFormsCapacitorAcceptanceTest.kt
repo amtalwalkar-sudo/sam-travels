@@ -36,8 +36,8 @@ class AdminFormsCapacitorAcceptanceTest {
             assertTrue("Admin loads", await(activity, "!!document.querySelector('.admin-replacement-shell')", 15000))
             assertTrue("Business workspace has no person enrollment or role activation controls",
                 await(activity, "!Array.from(document.querySelectorAll('label')).some(n=>n.textContent.includes('Person name') || n.textContent.includes('Select person') || n.textContent.includes('Active role'))", 10000))
-            val sections = listOf("business-setup" to "Business start date", "vehicle" to "Add vehicle",
-                "driver" to "Add driver", "compliance" to "Configure exactly one active Vehicle before recording compliance.",
+            val sections = listOf("business-setup" to "Business start date", "vehicle" to "Set up vehicle",
+                "driver" to "Set up driver", "compliance" to "Configure exactly one active Vehicle before recording compliance.",
                 "finance" to "Platform Fees", "maintenance" to "Add a vehicle before recording maintenance.")
             sections.forEach { (id, expected) ->
                 eval(activity, "document.getElementById('admin-section-trigger-$id')?.click()")
@@ -57,7 +57,7 @@ class AdminFormsCapacitorAcceptanceTest {
                 { script -> eval(activity, script) },
                 { script, timeout -> await(activity, script, timeout) },
             )
-            click(activity, "Add vehicle")
+            click(activity, "Set up vehicle")
             val registration = "MH" + UUID.randomUUID().toString().replace("-", "").take(8).uppercase()
             set(activity, "Registration number", registration)
             set(activity, "Make", "Acceptance")
@@ -72,7 +72,7 @@ class AdminFormsCapacitorAcceptanceTest {
             assertTrue("Vehicle persisted", db.records().get(vehicleRecordId) != null)
             assertRoomOperationReceiptExists(db, vehicleRecordId)
             eval(activity, "document.getElementById('admin-section-trigger-driver')?.click()")
-            click(activity, "Add driver")
+            click(activity, "Set up driver")
             set(activity, "Driver name", marker + " Driver")
             set(activity, "Driving licence number", "LIC-" + marker)
             set(activity, "Mobile number", "9990001111")
@@ -93,7 +93,7 @@ class AdminFormsCapacitorAcceptanceTest {
             val driverRecordId = configuredDriverRows.single().id
             assertRoomOperationReceiptExists(db, driverRecordId)
             assertTrue("Driver and vehicle are paired automatically",
-                await(activity, "document.body.innerText.includes('Automatically configured for Work')", 15000))
+                await(activity, "document.body.innerText.includes('Single Driver used for Work')", 15000))
             val configuredDriverData = org.json.JSONObject(configuredDriverRows.single().json).getJSONObject("data")
             val selectedWorkDriver = db.records().get("work:selected-driver")
             assertNotNull("Selection exists", selectedWorkDriver)
