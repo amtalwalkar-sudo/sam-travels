@@ -21,8 +21,8 @@ export async function readFullCostAllocationV1(
     return { report: await allocation.getReport() };
   }
   const [emiRead, complianceRead] = await Promise.allSettled([
-    allocation.getEmiReport(),
-    allocation.getComplianceReport(),
+    Promise.resolve().then(() => allocation.getEmiReport!()),
+    Promise.resolve().then(() => allocation.getComplianceReport!()),
   ]);
   if (emiRead.status === "rejected" && complianceRead.status === "rejected") {
     throw new Error("both EMI and Compliance allocation reads failed: " +
