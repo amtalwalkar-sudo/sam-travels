@@ -50,8 +50,8 @@ const fuelCostPaise = categories.find(item => item.key === "fuel")?.amount ?? 0;
 const fuelCostPerBusinessKmPaise = businessKm > 0 ? fuelCostPaise / businessKm : undefined;
 const currentOperationalDate = operationalToday();
 const isMonthToDateSelected = !!result && from === currentOperationalDate.slice(0, 7) + "-01" && to === currentOperationalDate;
-const monthToDateAchievementPercent = isMonthToDateSelected && profitAvailable && targetAchievementAvailable && result.period.targetPaise !== undefined && result.period.targetPaise > 0
-? Math.round(result.period.profitReadiness.value! / result.period.targetPaise * 100)
+const monthToDateAchievementPercent = isMonthToDateSelected && targetAchievementAvailable && result.period.targetPaise !== undefined && result.period.targetPaise > 0
+? Math.round((result.period.targetAchievementReadiness.value! + result.period.targetPaise) / result.period.targetPaise * 100)
 : undefined;
 const insight = INSIGHT_DEFINITIONS[selectedInsight] ?? {
 label: selectedInsight.startsWith("cost-kind:") ? CATEGORY_LABELS[selectedInsight.slice(9) as PerformanceCostKindV1] ?? "Cost category" : "Performance figure",
@@ -99,7 +99,7 @@ onClick={event => { event.preventDefault(); void calculate(); }}>
 <button type="button" className="performance-kpi performance-number-action" aria-label="Explain Eligible period costs" onClick={() => setSelectedInsight("period-cost")}><small>{costsSourceAvailable ? "Eligible period costs" : "Verified cost subtotal"}</small><strong>{money(result.period.costPaise)}</strong><span>{costsSourceAvailable ? "Including recovery allocations" : "Partial: cost source unavailable"}</span></button>
 <button type="button" className="performance-kpi performance-number-action" aria-label="Explain Period net position" onClick={() => setSelectedInsight("period-net")}><small>Period net position</small><strong className={profitAvailable ? (result.period.profitReadiness.value! >= 0 ? "positive" : "negative") : ""}>{profitAvailable ? signedMoney(result.period.profitReadiness.value!) : "Unavailable"}</strong><span>{profitAvailable ? "Revenue minus eligible costs" : "Withheld because required source data is incomplete"}</span></button>
 <button type="button" className="performance-kpi performance-number-action" aria-label="Explain selected-period Driver Target" onClick={() => setSelectedInsight("monthly-target")}><small>Target for selected period</small><strong>{result.period.targetPaise === undefined ? "Unavailable" : money(result.period.targetPaise)}</strong><span>{result.period.targetPaise === undefined ? "Target setting unavailable" : "Configured prorated monthly target"}</span>
-{isMonthToDateSelected ? <span>Month-to-date net: {profitAvailable ? signedMoney(result.period.profitReadiness.value!) : "Unavailable"}{monthToDateAchievementPercent === undefined ? "" : " · " + monthToDateAchievementPercent + "% of target"}</span>
+{isMonthToDateSelected ? <span>Month-to-date surplus above Full-Cost: {targetAchievementAvailable ? signedMoney(result.period.targetAchievementReadiness.value! + result.period.targetPaise!) : "Unavailable"}{monthToDateAchievementPercent === undefined ? "" : " · " + monthToDateAchievementPercent + "% of target"}</span>
 : <span>Select This month for month-to-date achievement.</span>}</button>
 <button type="button" className="performance-kpi performance-number-action" aria-label="Explain Business distance" onClick={() => setSelectedInsight("business-distance")}><small>Business distance</small><strong>{businessKm.toLocaleString("en-IN", { maximumFractionDigits: 1 })} km</strong><span>Confirmed allocated business kilometres</span></button>
 <button type="button" className="performance-kpi performance-number-action" aria-label="Explain Fuel cost per business km" onClick={() => setSelectedInsight("fuel-per-km")}><small>Fuel cost per business km</small><strong>{fuelCostPerBusinessKmPaise === undefined ? "—" : money(fuelCostPerBusinessKmPaise)}</strong><span>{businessKm > 0 ? "Selected-period fuel cost ÷ confirmed business km" : "Unavailable without confirmed distance"}</span></button>
@@ -118,7 +118,7 @@ onClick={event => { event.preventDefault(); void calculate(); }}>
 <button type="button" onClick={() => setSelectedInsight("lifetime-target")}><small>Accumulated target</small><strong>{result.lifetime.targetPaise === undefined ? "Unavailable" : money(result.lifetime.targetPaise)}</strong></button>
 <button type="button" onClick={() => setSelectedInsight("target-month-count")}><small>Target months counted</small><strong>{result.lifetime.elapsedCalendarMonths}</strong></button>
 </div>
-<p className="performance-explainer">Target position is lifetime net profit minus the monthly surplus target prorated by calendar days from business start through the selected period end.</p>
+<p className="performance-explainer">Target position is verified revenue minus Full-Cost Breakeven and the configured monthly surplus target. The target is prorated by calendar dates only; active working days support classification and averages, not target proration.</p>
 </section>
 </section>
 <section className="performance-understand" aria-labelledby="performance-understand-title">
