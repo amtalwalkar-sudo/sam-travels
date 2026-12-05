@@ -192,9 +192,10 @@ export class FullCostBreakevenService {
     }
     if (![...accruedOperationalDates].some(date => date >= from && date <= to) &&
         ![...distanceByDate.values()].some(distance => distance.complete && distance.businessKm > 0) &&
-        ![...activityByDate.values()].some(activity => activity.activeDrivingDay)) {
+        ![...activityByDate.values()].some(activity => activity.activeDrivingDay) &&
+        !(distanceStatus.status === "complete" && distanceByDate.size > 0)) {
       completeness[3] = { source: "maintenance-accruals", status: "unavailable",
-        detail: "No committed daily business-kilometre maintenance accruals exist in the selected period." };
+        detail: "No committed daily business-kilometre maintenance accruals exist and there is no complete Work distance evidence for the selected period." };
     }
     const dailyActivity: FullCostBreakevenSourceActivityV1[] = [...activityByDate].map(([date, value]) => ({
       date, businessKm: value.businessKm, activeDrivingDay: value.activeDrivingDay,
