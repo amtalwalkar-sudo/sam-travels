@@ -91,7 +91,7 @@ export type BreakevenDistanceSummaryV1 = Readonly<{
 
 export type BreakevenPeriodResultV1 = Readonly<{
   /** Independent verified component outcomes; withheld components never carry a numeric value. */
-  componentResults: Readonly<Record<"fuel" | "maintenance" | "platform-fees" | "paid-challans" | "miscellaneous-expenses" | "compliance" | "emi" | "confirmed-business-distance", import("./calculation-readiness-v1").CalculationComponentResultV1<number>>>;
+  componentResults: Readonly<Record<"fuel" | "maintenance" | "platform-fees" | "paid-challans" | "miscellaneous-expenses" | "compliance" | "emi" | "confirmed-business-distance" | "active-driving-days", import("./calculation-readiness-v1").CalculationComponentResultV1<number>>>;
   sharedPrerequisites: Readonly<{
     businessStartDate: import("./calculation-readiness-v1").CalculationComponentResultV1<string>;
     vehicleIdentity: import("./calculation-readiness-v1").CalculationComponentResultV1<string>;
@@ -360,6 +360,17 @@ export function calculateFullCostBreakevenV1(input: BreakevenInputV1): Breakeven
         value: confirmedBusinessKm,
         period: { from: input.from, to: input.to }, provenance: distanceProvenance,
       });
+  const activeDrivingDaysResult = distanceResult.status === "available"
+    ? Object.freeze({
+        componentId: "active-driving-days", status: "available" as const,
+        value: activeDrivingDayCount, period: { from: input.from, to: input.to },
+        provenance: distanceProvenance,
+      })
+    : Object.freeze({
+        componentId: "active-driving-days", status: distanceResult.status,
+        reason: distanceResult.reason || "Authoritative active-working-day evidence is incomplete.",
+        period: { from: input.from, to: input.to }, provenance: distanceProvenance,
+      });
   const sharedPrerequisites = buildFullCostSharedPrerequisitesV1({
     businessStartDate: input.businessStartDate,
     businessStartDateSourceRef: input.businessStartDateSourceRef,
@@ -367,7 +378,11 @@ export function calculateFullCostBreakevenV1(input: BreakevenInputV1): Breakeven
     confirmedBusinessDistance: distanceResult,
   });
   return Object.freeze({
-    componentResults: Object.freeze({ ...componentResults, "confirmed-business-distance": distanceResult }),
+    componentResults: Object.freeze({
+      ...componentResults,
+      "confirmed-business-distance": distanceResult,
+      "active-driving-days": activeDrivingDaysResult,
+    }),
     sharedPrerequisites,
     from: input.from, to: input.to,
     totalCostPaise: daily.reduce((sum, row) => safeAdd(sum, row.totalCostPaise), 0),
