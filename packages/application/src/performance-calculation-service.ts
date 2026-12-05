@@ -250,8 +250,7 @@ export class PerformanceCalculationServiceV1 {
       refs: readonly PerformanceSourceRefV1[], sourceIds: readonly string[]) => {
       const base = resultFor(id, outcome, value, refs);
       if (base.status !== "available") return base;
-      if (completenessRead.status === "rejected") return performanceSourceResultV1(
-        id, undefined, "Source completeness could not be verified.", refs, period);
+      if (completenessRead.status === "rejected") return base;
       const issue = completenessRead.value.find(item =>
         sourceIds.includes(item.source) && item.status !== "complete");
       return issue ? Object.freeze({
