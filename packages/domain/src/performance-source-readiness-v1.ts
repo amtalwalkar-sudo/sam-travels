@@ -7,7 +7,7 @@ export type PerformanceSourceReadinessV1 = Readonly<{
   emi: CalculationComponentResultV1<number>;
   compliance: CalculationComponentResultV1<number>;
   manualPreBusinessCosts: CalculationComponentResultV1<number>;
-  sourceCompleteness: CalculationComponentResultV1<number>;
+  sourceCompleteness: CalculationComponentResultV1<boolean>;
   driverTarget: CalculationComponentResultV1<number>;
 }>;
 
@@ -45,7 +45,7 @@ export function defaultPerformanceSourceReadinessV1(input: {
     compliance: available("compliance", input.compliancePaise),
     manualPreBusinessCosts: available("manual-pre-business-costs", input.manualPreBusinessCostsPaise),
     sourceCompleteness: input.complete
-      ? available("source-completeness", 0)
+      ? { componentId: "source-completeness", status: "available" as const, value: true, provenance, period }
       : { componentId: "source-completeness", status: "incomplete" as const,
           reason: "One or more source completeness checks require review.", provenance, period },
     driverTarget: available("driver-target", input.driverTargetPaise),
