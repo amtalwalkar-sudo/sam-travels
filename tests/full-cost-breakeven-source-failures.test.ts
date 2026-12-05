@@ -161,4 +161,60 @@ describe("FullCostBreakevenService source failure isolation", () => {
       .rejects.toThrow("full_cost_repository_snapshot_unavailable: repository_snapshot_read_unavailable");
   });
 
+  it("preserves Compliance when the independent EMI allocation read fails", async () => {
+    const vehicleId = "feature:vehicle:MH01AB1234";
+    const complianceReport = {
+      businessStartDate: "2026-01-01", businessSettingsSourceId: "business-settings:primary",
+      businessSettingsRevision: 4,
+      result: { sources: [{ sourceId: "compliance:insurance", sourceKind: "compliance",
+        sourceVersion: 2, disposition: "allocated",
+        daily: [{ date: "2026-11-01", amountPaise: 300, sourceId: "compliance:insurance",
+          sourceKind: "compliance", sourceVersion: 2 }] }] },
+    };
+    const service = new FullCostBreakevenService(
+      { list: async () => [{ id: vehicleId, revision: 1, data: { lifecycleState: "active" } }] } as never,
+      { listVehicleRecords: async () => ({ accruals: [], visits: [], expenses: [], rateHistory: [] }) } as never,
+      { listExpenseEntries: async () => [], listDailyExpenseOutputs: async () => [],
+        listFuelPurchases: async () => [], listFuelCostRateHistory: async () => [] } as never,
+      { getReport: async () => { throw new Error("combined_allocation_must_not_be_used"); },
+        getEmiReport: async () => { throw new Error("emi_allocation_unavailable"); },
+        getComplianceReport: async () => complianceReport } as never,
+      { submittedTripFinancialRecords: async () => [] } as never,
+    );
+    const result = await service.calculate("2026-11-01", "2026-11-01");
+    expect(result.componentResults.compliance).toMatchObject({ status: "available", value: 300 });
+    expect(result.componentResults.emi).toMatchObject({
+      status: "unavailable", reason: expect.stringContaining("emi_allocation_unavailable"),
+    });
+    expect(result.daily[0].costs.compliance).toBe(300);
+  });
+
+  it("preserves EMI when the independent Compliance allocation read fails", async () => {
+    const vehicleId = "feature:vehicle:MH01AB1234";
+    const emiReport = {
+      businessStartDate: "2026-01-01", businessSettingsSourceId: "business-settings:primary",
+      businessSettingsRevision: 4,
+      result: { sources: [{ sourceId: "loan:emi:primary", sourceKind: "emi",
+        sourceVersion: 3, disposition: "allocated",
+        daily: [{ date: "2026-11-01", amountPaise: 500, sourceId: "loan:emi:primary",
+          sourceKind: "emi", sourceVersion: 3 }] }] },
+    };
+    const service = new FullCostBreakevenService(
+      { list: async () => [{ id: vehicleId, revision: 1, data: { lifecycleState: "active" } }] } as never,
+      { listVehicleRecords: async () => ({ accruals: [], visits: [], expenses: [], rateHistory: [] }) } as never,
+      { listExpenseEntries: async () => [], listDailyExpenseOutputs: async () => [],
+        listFuelPurchases: async () => [], listFuelCostRateHistory: async () => [] } as never,
+      { getReport: async () => { throw new Error("combined_allocation_must_not_be_used"); },
+        getEmiReport: async () => emiReport,
+        getComplianceReport: async () => { throw new Error("compliance_allocation_unavailable"); } } as never,
+      { submittedTripFinancialRecords: async () => [] } as never,
+    );
+    const result = await service.calculate("2026-11-01", "2026-11-01");
+    expect(result.componentResults.emi).toMatchObject({ status: "available", value: 500 });
+    expect(result.componentResults.compliance).toMatchObject({
+      status: "unavailable", reason: expect.stringContaining("compliance_allocation_unavailable"),
+    });
+    expect(result.daily[0].costs.emi).toBe(500);
+  });
+
 });
