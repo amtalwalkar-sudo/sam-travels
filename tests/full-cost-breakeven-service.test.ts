@@ -12,7 +12,7 @@ describe("FullCostBreakevenService source integration", () => {
     };
     const fuelPurchase = { id: "fuel-purchase-1", data: { kind: "fuel_purchase", vehicleId } };
     const service = new FullCostBreakevenService(
-      { list: async () => [{ id: vehicleId }] } as never,
+      { list: async () => [{ id: vehicleId, revision: 1 }] } as never,
       { listVehicleRecords: async () => ({ accruals: [accrual], visits: [], expenses: [],
         rateHistory: [{ effectiveFrom: "2026-10-31", ratePaisePerKm: 20, savedAt: "2026-10-31T00:00:00.000Z", isDefault: true }],
         rateHistoryRecord: { id: "maintenance-rate-history-1", revision: 3 } }) } as never,
@@ -70,6 +70,9 @@ describe("FullCostBreakevenService source integration", () => {
       } as never,
       {
         getReport: async () => ({
+          businessStartDate: "2026-01-01",
+          businessSettingsSourceId: "business-settings:primary",
+          businessSettingsRevision: 7,
           result: { sources: [{
             sourceId: "loan:emi:1", sourceKind: "emi", sourceVersion: 3, scheduleVersion: 2,
             sourceAmountPaise: 500, disposition: "allocated",
@@ -98,6 +101,16 @@ describe("FullCostBreakevenService source integration", () => {
     const result = await service.calculate("2026-11-01", "2026-11-01");
     expect(result.activeDrivingDayCount).toBe(1);
     expect(result.averageBusinessKmPerActiveDrivingDay).toBe(100);
+    expect(result.sharedPrerequisites.businessStartDate).toMatchObject({
+      componentId: "business-start-date", status: "available", value: "2026-01-01",
+      provenance: [{ sourceId: "business-settings:primary", revision: 7 }],
+    });
+    expect(result.sharedPrerequisites.vehicleIdentity).toMatchObject({
+      componentId: "vehicle-identity", status: "available", value: vehicleId,
+      provenance: [{ sourceId: vehicleId, revision: 1 }],
+    });
+    expect(result.sharedPrerequisites.confirmedBusinessDistance.status).toBe("incomplete");
+    expect("value" in result.sharedPrerequisites.confirmedBusinessDistance).toBe(false);
     expect(result.daily[0].activeDrivingDay).toBe(true);
     expect(result.provenance.sourceIds).toContain(dailyId);
     expect(result.totalCostPaise).toBe(26_650);
