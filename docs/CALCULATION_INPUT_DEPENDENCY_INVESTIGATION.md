@@ -969,6 +969,14 @@ Additional source-failure acceptance for Full-Cost composition:
 - A failed component must retain its source failure reason and must not render a numeric amount as verified. Rendered Performance Full-Cost readiness must continue to show successful independent components.
 - These rules do not authorize Fuel historical backfill; that work remains deferred until the cross-cutting acceptance gaps are closed.
 
+Additional Full-Cost source dependency rules:
+- EMI and Compliance allocation reads are independent and must retain separate readiness/failure reasons. Both successful reports must agree on the shared Business Start Date source identity and revision.
+- Expense correction-reference failures are component-scoped: platform fee, paid challan, miscellaneous expense, or Fuel. A failed base expense-entry/daily-output read withholds all dated expense categories.
+- Confirmed Work distance is required by both Fuel and Maintenance. Their own source readiness remains independent: Fuel rate-history failure does not withhold Maintenance, and Maintenance accrual failure does not withhold Fuel.
+- Trip-financial reads are required for active-working-day classification and trip-linked miscellaneous expense projection, not for confirmed Work distance or unrelated dated/fixed costs.
+- The coherent repository snapshot, vehicle identity, operating configuration and Business Start Date allocation remain shared fail-closed prerequisites. A failed shared prerequisite must not be converted to an empty/zero source.
+- Rendered Full-Cost readiness must show component-specific reasons, preserve numeric values only for independently verified components, and withhold numeric fallbacks for failed components.
+
 ### Phase 4 — Performance composition: profit/loss and Driver Target
 
 Retain the original Performance composition requirements, with these additions:
