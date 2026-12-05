@@ -85,10 +85,9 @@ export type PerformanceCalculationResultV1 = Readonly<{
     monthlyDriverTargetPaise?: number;
     /** Sum of calendar-day prorated target amounts for the selected date range. */
     targetPaise?: number;
-    activeDrivingDayReadiness?: CalculationComponentResultV1<number>;
-    activeDrivingDayCount?: number; averageBusinessKmPerActiveDrivingDay?: number | null;
-    monthlyTargetPositions?: readonly Readonly<{ month: string; revenuePaise: number;
-      fullCostPaise: number; targetPaise: number; positionPaise: number }>[];
+    activeDrivingDayReadiness?: CalculationComponentResultV1<number>; activeDrivingDayCount?: number;
+    averageBusinessKmPerActiveDrivingDay?: number | null;
+    monthlyTargetPositions?: readonly Readonly<{ month: string; revenuePaise: number; fullCostPaise: number; targetPaise: number; positionPaise: number }>[];
   }>;
   lifetime: Readonly<{
     revenuePaise: number;
