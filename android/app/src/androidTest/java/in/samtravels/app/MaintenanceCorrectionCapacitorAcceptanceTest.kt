@@ -126,7 +126,7 @@ class MaintenanceCorrectionCapacitorAcceptanceTest {
         })
     assertTrue("Startup does not create a synthetic Admin identity",
         database.records().get("identity:person:operator-driver-one") == null)
-    val adminSections = listOf("business-setup" to "Business start date", "vehicle" to "Add vehicle", "driver" to "Add driver", "compliance" to "Add compliance / renewal", "finance" to "Add loan", "maintenance" to "Maintenance")
+    val adminSections = listOf("business-setup" to "Business start date", "vehicle" to "Edit vehicle", "driver" to "Edit driver", "compliance" to "Add compliance / renewal", "finance" to "Add loan", "maintenance" to "Maintenance")
     adminSections.forEach { (id, expected) ->
       readMaintenanceWebViewText(activity, "document.getElementById('admin-section-trigger-$id')?.click()")
       assertTrue("$id", awaitMaintenanceJavascript(activity,
