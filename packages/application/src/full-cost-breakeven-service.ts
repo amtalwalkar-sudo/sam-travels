@@ -89,15 +89,20 @@ export class FullCostBreakevenService {
       this.historicalTripBackfills, this.historicalTripBackfillCorrections,
     );
     const correctionRefsBySourceId = new Map<string, readonly Readonly<{ sourceId: string; revision: number }>[]>();
+    const correctionReadFailures = new Map<string, string>();
     if (this.expenses.listCorrectionReferences) {
       const correctionTargets = [...new Set([
         ...expenses.map(record => record.id),
         ...fuelPurchases.map(record => record.id),
       ])];
-      const correctionEntries = await Promise.all(correctionTargets.map(async sourceId => [
+      const correctionEntries = await Promise.allSettled(correctionTargets.map(async sourceId => [
         sourceId, await this.expenses.listCorrectionReferences!(sourceId),
       ] as const));
-      correctionEntries.forEach(([sourceId, refs]) => correctionRefsBySourceId.set(sourceId, refs));
+      correctionEntries.forEach((entry, index) => {
+        const sourceId = correctionTargets[index];
+        if (entry.status === "fulfilled") correctionRefsBySourceId.set(sourceId, entry.value[1]);
+        else correctionReadFailures.set(sourceId, readFailure(entry.reason));
+      });
     }
     const operatingVehicles = operatingVehicle
       ? vehicles.filter(vehicle => vehicle.id === operatingVehicle.vehicleId &&
@@ -110,14 +115,19 @@ export class FullCostBreakevenService {
     const configuredDriverId = operating?.driverId;
     const completeness: BreakevenCompletenessV1[] = [
       { source: "finance-and-compliance-allocation", status: "complete" },
-      { source: "business-expenses", status: expenseReadFailure ? "unavailable" : "complete",
-        ...(expenseReadFailure ? { detail: "Business expense source read failed: " + expenseReadFailure } : {}) },
+      { source: "business-expenses", status: expenseReadFailure || [...correctionReadFailures.keys()].some(id => expenses.some(record => record.id === id)) ? "unavailable" : "complete",
+        ...((expenseReadFailure || [...correctionReadFailures].find(([id]) => expenses.some(record => record.id === id))) ? {
+          detail: expenseReadFailure ? "Business expense source read failed: " + expenseReadFailure
+            : "Business expense correction-reference read failed: " + [...correctionReadFailures].find(([id]) => expenses.some(record => record.id === id))?.[1],
+        } : {}) },
       { source: "trip-financials", status: tripReadFailure ? "unavailable" : "complete",
         ...(tripReadFailure ? { detail: "Trip financial source read failed: " + tripReadFailure } : {}) },
       { source: "fuel-rate-history",
-        status: fuelReadFailure ? "unavailable" : "complete",
-        ...(fuelReadFailure ? { detail: "Fuel purchase or rate-history read failed: " +
-          (fuelReadFailure.reason instanceof Error ? fuelReadFailure.reason.message : String(fuelReadFailure.reason)) } : {}) },
+        status: fuelReadFailure || [...correctionReadFailures.keys()].some(id => fuelPurchases.some(record => record.id === id)) ? "unavailable" : "complete",
+        ...((fuelReadFailure || [...correctionReadFailures].find(([id]) => fuelPurchases.some(record => record.id === id))) ? {
+          detail: fuelReadFailure ? "Fuel purchase or rate-history read failed: " + readFailure(fuelReadFailure.reason)
+            : "Fuel correction-reference read failed: " + [...correctionReadFailures].find(([id]) => fuelPurchases.some(record => record.id === id))?.[1],
+        } : {}) },
       { source: "maintenance-accruals", status: "complete" },
     ];
     const vehicleId = operatingVehicles[0].id;
