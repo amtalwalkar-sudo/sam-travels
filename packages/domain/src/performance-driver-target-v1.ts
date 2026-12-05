@@ -280,10 +280,23 @@ export function applyPerformanceFullCostDriverTargetV1(input: {
       }))
     : undefined;
 
+  const activeDrivingDayReadiness: CalculationComponentResultV1<number> =
+    fullCost.period?.componentResults["active-driving-days"] ?? Object.freeze({
+      componentId: "active-driving-days", status: "unavailable" as const,
+      reason: fullCost.periodFailureReason ?? "Full-Cost active-working-day evidence is unavailable.",
+      provenance: [], period: { from: result.periodFrom, to: result.periodTo },
+    });
+
   return Object.freeze({
     ...result,
     period: Object.freeze({
       ...result.period, targetAchievementReadiness: periodReadiness,
+      activeDrivingDayReadiness,
+      ...(activeDrivingDayReadiness.status === "available" && fullCost.period
+        ? {
+            activeDrivingDayCount: activeDrivingDayReadiness.value,
+            averageBusinessKmPerActiveDrivingDay: fullCost.period.averageBusinessKmPerActiveDrivingDay,
+          } : {}),
       ...(monthlyTargetPositions ? { monthlyTargetPositions } : {}),
     }),
     lifetime: Object.freeze({
