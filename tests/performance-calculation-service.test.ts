@@ -57,6 +57,9 @@ describe("PerformanceCalculationServiceV1", () => {
     });
     const result = await new PerformanceCalculationServiceV1(readModels)
       .calculate("2026-03-16", "2026-03-16");
+    expect(result.sourceReadiness.revenue.status).toBe("unavailable");
+    expect(result.sourceReadiness.revenue).not.toHaveProperty("value");
+    expect(result.sourceReadiness.operatingCosts).toMatchObject({ status: "available", value: 1_000 });
     expect(result.daily[0].costs.fuel).toBe(1_000);
     expect(result.daily[0].costs.emi).toBe(2_000);
     expect(result.daily[0].costs.compliance).toBe(500);
