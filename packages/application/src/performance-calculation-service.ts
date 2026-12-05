@@ -278,8 +278,11 @@ export class PerformanceCalculationServiceV1 {
             reason: completenessRead.reason instanceof Error ? completenessRead.reason.message : String(completenessRead.reason),
             provenance: [], period }
         : completenessRead.value.some(item => item.status !== "complete")
-          ? { componentId: "source-completeness", status: "incomplete" as const,
-              reason: "One or more source completeness checks require review.", provenance: [], period }
+          ? { componentId: "source-completeness",
+              status: completenessRead.value.some(item => item.status === "unavailable") ? "unavailable" as const : "incomplete" as const,
+              reason: completenessRead.value.filter(item => item.status !== "complete")
+                .map(item => item.source + (item.detail ? ": " + item.detail : "")).join("; "),
+              provenance: [], period }
           : { componentId: "source-completeness", status: "available" as const, value: true, provenance: [], period },
       driverTarget: resultFor("driver-target", monthlyTargetRead, monthlyDriverTargetPaise, []),
     });
