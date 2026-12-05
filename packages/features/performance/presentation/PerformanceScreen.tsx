@@ -143,7 +143,7 @@ onClick={event => { event.preventDefault(); void calculate(); }}>
 </table></div>}
 {activeView === "distance" && <PerformanceDistanceHistory summary={distanceSummary}/>}
 {activeView === "monthly" && <div className="performance-table-wrap"><table className="performance-table">
-<caption>Monthly revenue, full-cost expense, net and calendar-day-prorated target for the dates included in each month.</caption>
+<caption>Monthly revenue, Performance cost subtotal and net for the included dates; target position uses Full-Cost Breakeven and the calendar-day-prorated monthly surplus target.</caption>
 <thead><tr><th>Month</th><th>Revenue subtotal</th><th>Cost subtotal</th><th>Net</th><th>Monthly target</th><th>Target position</th></tr></thead>
 <tbody>{months.map(row => <tr key={row.month}><td><button type="button" className="performance-table-number" onClick={() => setSelectedInsight("monthly-net")}>{row.month}</button></td>
 <td><button type="button" className="performance-table-number" onClick={() => setSelectedInsight("monthly-revenue")}>{money(row.revenue)}</button></td>
