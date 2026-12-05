@@ -85,6 +85,10 @@ export type PerformanceCalculationResultV1 = Readonly<{
     monthlyDriverTargetPaise?: number;
     /** Sum of calendar-day prorated target amounts for the selected date range. */
     targetPaise?: number;
+    /** Active-day classification from the same Full-Cost projection used by Driver Target. */
+    activeDrivingDayReadiness?: CalculationComponentResultV1<number>;
+    activeDrivingDayCount?: number;
+    averageBusinessKmPerActiveDrivingDay?: number | null;
     /** Monthly positions are calculated from the same Full-Cost Breakeven used by Driver Target. */
     monthlyTargetPositions?: readonly Readonly<{
       month: string; revenuePaise: number; fullCostPaise: number;
