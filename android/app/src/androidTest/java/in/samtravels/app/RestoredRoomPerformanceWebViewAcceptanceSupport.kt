@@ -67,7 +67,7 @@ internal open class RestoredRoomPerformanceWebViewAcceptanceSupport {
             val raw = evaluate(webView, """
                 (() => ({
                   ready: document.readyState,
-                  body: document.body?.innerText || "",
+                  body: (document.body?.innerText || "").slice(-4000),
                   performance: document.querySelector("#performance-title")?.innerText || "",
                   lifetime: document.querySelector(".performance-lifetime-grid")?.innerText || "",
                   error: document.querySelector(".performance-error")?.innerText || ""
