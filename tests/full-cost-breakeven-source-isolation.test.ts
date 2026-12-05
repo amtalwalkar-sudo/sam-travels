@@ -114,5 +114,9 @@ describe("Full-Cost independent Fuel and Maintenance reads", () => {
     expect(calculated.componentResults.fuel).toMatchObject({ status: "available", value: 3_000 });
     expect(calculated.componentResults.maintenance.status).toBe("unavailable");
     expect("value" in calculated.componentResults.maintenance).toBe(false);
+    expect(calculated.componentResults.maintenance.provenance).toContainEqual(expect.objectContaining({
+      sourceId: "work:daily-business-km:" + encodeURIComponent(vehicleId) + ":" + operationalDate,
+      revision: 4,
+    }));
   });
 });
