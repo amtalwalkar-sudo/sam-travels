@@ -1,6 +1,6 @@
 import type { CalculationComponentResultV1, CalculationSourceRevisionV1 } from "./calculation-readiness-v1";
 import type { BreakevenPeriodResultV1 } from "./full-cost-breakeven";
-import { buildPerformancePassbookV1 } from "./performance-passbook-v1";
+import { buildPerformancePassbookV1, proratedDriverTargetForRangeV1 } from "./performance-passbook-v1";
 import type {
   PerformanceCalculationResultV1,
   PerformanceDailyRevenueInputV1,
@@ -233,9 +233,27 @@ export function applyPerformanceFullCostDriverTargetV1(input: {
     });
   }
 
+  const monthlyTargetPositions = periodReadiness.status === "available" && fullCost.period
+    ? Object.freeze(fullCost.period.monthly.map(month => {
+        const rows = result.daily.filter(row => row.date.startsWith(month.month + "-"));
+        const monthFrom = rows[0]?.date;
+        const monthTo = rows[rows.length - 1]?.date;
+        const targetPaise = monthFrom && monthTo
+          ? proratedDriverTargetForRangeV1(result.period.monthlyDriverTargetPaise!, monthFrom, monthTo) : 0;
+        const revenuePaise = rows.reduce((sum, row) => sum + row.grossRevenuePaise, 0);
+        return Object.freeze({
+          month: month.month, revenuePaise, fullCostPaise: month.totalCostPaise,
+          targetPaise, positionPaise: revenuePaise - month.totalCostPaise - targetPaise,
+        });
+      }))
+    : undefined;
+
   return Object.freeze({
     ...result,
-    period: Object.freeze({ ...result.period, targetAchievementReadiness: periodReadiness }),
+    period: Object.freeze({
+      ...result.period, targetAchievementReadiness: periodReadiness,
+      ...(monthlyTargetPositions ? { monthlyTargetPositions } : {}),
+    }),
     lifetime: Object.freeze({
       ...result.lifetime,
       targetAchievementReadiness: lifetimeReadiness,
