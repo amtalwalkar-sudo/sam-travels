@@ -285,23 +285,19 @@ try {
   }
 
   await page.getByRole("tab", { name: "Driver Passbook", exact: true }).click();
+  const passbookUnavailable = page.getByRole("status").filter({
+    hasText: "Driver Passbook achievement is unavailable",
+  });
+  await passbookUnavailable.waitFor();
   const passbookTable = page.locator(".performance-table").filter({
     has: page.locator("thead", { hasText: "Expected cumulative" }),
   });
-  await passbookTable.waitFor();
-  const passbookText = await passbookTable.innerText();
-  if (!passbookText.includes(moneyFromPaise(selectedTarget)) ||
-      !passbookText.includes("Remaining") || !passbookText.includes("Source records") ||
-      !/\b[1-9]\d* sources?\b/.test(passbookText)) {
-    throw new Error("driver_passbook_cumulative_target_or_source_provenance_missing");
+  if (await passbookTable.count()) {
+    throw new Error("driver_passbook_presents_target_claim_while_dependencies_are_unavailable");
   }
-  const sourceDetails = passbookTable.locator("tbody details summary").filter({ hasText: /[1-9]/ }).first();
-  await sourceDetails.click();
-  if (!(await passbookTable.locator("tbody").innerText()).includes("revision")) {
-    throw new Error("driver_passbook_daily_source_references_not_exposed");
+  if (await page.getByText(/Actual cumulative surplus/).count()) {
+    throw new Error("driver_passbook_presents_actual_surplus_while_dependencies_are_unavailable");
   }
-  await page.getByText(/Expected cumulative surplus/).waitFor();
-  await page.getByText(/Actual cumulative surplus/).waitFor();
 
   const provenance = page.locator("#performance-provenance");
   await provenance.locator("summary").first().click();
