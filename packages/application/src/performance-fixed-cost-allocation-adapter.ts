@@ -52,33 +52,42 @@ function canonicalDailyRows(
  */
 export class PerformanceFixedCostAllocationAdapterV1
 implements PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceCompletenessReadModel {
-  private snapshot?: ReturnType<BusinessStartDateCostAllocationService["getReport"]>;
+  private complianceSnapshot?: ReturnType<BusinessStartDateCostAllocationService["getComplianceReport"]>;
+  private emiSnapshot?: ReturnType<BusinessStartDateCostAllocationService["getEmiReport"]>;
 
   constructor(
-    private readonly allocation: Pick<BusinessStartDateCostAllocationService, "getReport">,
+    private readonly allocation: Pick<BusinessStartDateCostAllocationService, "getComplianceReport" | "getEmiReport">,
   ) {}
 
   async prepareSnapshot(from: string, _to: string): Promise<void> {
-    this.snapshot = this.allocation.getReport();
-    const report = await this.snapshot;
-    if (report.businessStartDate !== from || report.result.businessStartDate !== from) {
+    this.complianceSnapshot = this.allocation.getComplianceReport();
+    this.emiSnapshot = this.allocation.getEmiReport();
+    const [compliance, emi] = await Promise.all([this.complianceSnapshot, this.emiSnapshot]);
+    if (compliance.businessStartDate !== from || compliance.result.businessStartDate !== from ||
+        emi.businessStartDate !== from || emi.result.businessStartDate !== from ||
+        compliance.businessSettingsRevision !== emi.businessSettingsRevision) {
       throw new Error("performance_allocation_snapshot_business_start_date_mismatch");
     }
   }
 
   releaseSnapshot(): void {
-    this.snapshot = undefined;
+    this.complianceSnapshot = undefined;
+    this.emiSnapshot = undefined;
   }
 
   async getSnapshotIdentity(): Promise<string> {
-    const report = await this.report();
-    return "business-settings:" + report.businessSettingsRevision + ":" + report.businessStartDate;
+    const [compliance, emi] = await Promise.all([this.report("compliance"), this.report("emi")]);
+    if (compliance.businessSettingsRevision !== emi.businessSettingsRevision ||
+        compliance.businessStartDate !== emi.businessStartDate) {
+      throw new Error("performance_allocation_snapshot_business_start_date_mismatch");
+    }
+    return "business-settings:" + compliance.businessSettingsRevision + ":" + compliance.businessStartDate;
   }
 
   async getSourceSnapshotIdentity(): Promise<string> {
-    const report = await this.report();
-    const correctionRefs = report.sourceCorrectionRefs ?? [];
-    const sources = report.result.sources.map(source => {
+    const [compliance, emi] = await Promise.all([this.report("compliance"), this.report("emi")]);
+    const correctionRefs = compliance.sourceCorrectionRefs ?? [];
+    const sources = [...compliance.result.sources, ...emi.result.sources].map(source => {
       const baseId = source.sourceId.replace(/:allocated$/, "");
       const refs = correctionRefs.find(item => item.sourceId === baseId)?.refs ?? [];
       return source.sourceId + "@" + source.sourceVersion + ":" + source.disposition + ":" +
@@ -88,13 +97,15 @@ implements PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceC
     return "performance-fixed-cost-sources:" + sources.join("|");
   }
 
-  private async report() {
-    return this.snapshot ?? this.allocation.getReport();
+  private async report(kind: "compliance" | "emi") {
+    const pending = kind === "compliance" ? this.complianceSnapshot : this.emiSnapshot;
+    return pending ?? (kind === "compliance"
+      ? this.allocation.getComplianceReport()
+      : this.allocation.getEmiReport());
   }
 
-
   async listDailyEmiAllocations(from: string, to: string): Promise<readonly PerformanceDailyCostInputV1[]> {
-    const report = await this.report();
+    const report = await this.report("emi");
     return Object.freeze(report.result.sources.flatMap(source => {
       if (source.sourceKind !== "emi" || source.disposition !== "allocated") return [];
       return canonicalDailyRows(source, from, to, "emi");
@@ -102,7 +113,7 @@ implements PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceC
   }
 
   async listDailyComplianceAllocations(from: string, to: string): Promise<readonly PerformanceDailyCostInputV1[]> {
-    const report = await this.report();
+    const report = await this.report("compliance");
     const blocked = blockedComplianceBases(report.result.sources);
     const correctionRefs = report.sourceCorrectionRefs ?? [];
     return Object.freeze(report.result.sources.flatMap(source => {
@@ -115,13 +126,13 @@ implements PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceC
   }
 
   async getCompleteness(_from: string, _to: string): Promise<readonly PerformanceCompletenessV1[]> {
-    const report = await this.report();
-    const blocked = report.result.sources.filter(source =>
-      source.disposition === "overlap_review_required");
-    const missingPeriod = report.result.sources.filter(source =>
+    const [compliance, emi] = await Promise.all([this.report("compliance"), this.report("emi")]);
+    const allSources = [...compliance.result.sources, ...emi.result.sources];
+    const blocked = allSources.filter(source => source.disposition === "overlap_review_required");
+    const missingPeriod = allSources.filter(source =>
       (source.sourceKind === "compliance" || source.sourceKind === "emi") &&
       source.disposition === "allocated" && !source.sourcePeriod);
-    const incompleteDaily = report.result.sources.filter(source => {
+    const incompleteDaily = allSources.filter(source => {
       if ((source.sourceKind !== "compliance" && source.sourceKind !== "emi") ||
           source.disposition !== "allocated" || !source.eligibleFrom || !source.eligibleTo) return false;
       const expectedDays = dayNumber(source.eligibleTo) - dayNumber(source.eligibleFrom) + 1;
@@ -130,7 +141,7 @@ implements PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceC
         dates[0] !== source.eligibleFrom || dates[dates.length - 1] !== source.eligibleTo ||
         dates.some((date, index) => index > 0 && dayNumber(date) !== dayNumber(dates[index - 1]) + 1);
     });
-    const historicalWithoutEligibleDays = report.result.sources.filter(source =>
+    const historicalWithoutEligibleDays = allSources.filter(source =>
       (source.sourceKind === "compliance" || source.sourceKind === "emi") &&
       source.disposition === "pre_business_historical");
     if (blocked.length || missingPeriod.length || incompleteDaily.length || historicalWithoutEligibleDays.length) return Object.freeze([Object.freeze({
