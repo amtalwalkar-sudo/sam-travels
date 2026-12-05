@@ -64,7 +64,7 @@ describe("rendered Full-Cost readiness", () => {
       ],
     });
     const markup = renderToStaticMarkup(<PerformanceFullCostReadinessPanel result={result} />);
-    const fuelRow = markup.match(/<li><strong>Fuel<\\/strong>[\\s\\S]*?<\\/li>/)?.[0] ?? "";
+    const fuelRow = markup.match(/<li><strong>Fuel<\/strong>[\s\S]*?<\/li>/)?.[0] ?? "";
     expect(fuelRow).toContain("₹40.00");
     expect(fuelRow).toContain("fuel-open-checkpoint");
     expect(fuelRow).toContain("fuel-partial-purchase · r2");
