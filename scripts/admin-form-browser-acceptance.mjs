@@ -149,7 +149,7 @@ try {
     "Compliance record saved.", "Compliance create/renew");
 
   await page.getByRole("heading", { name: "Traffic Challans", exact: true }).waitFor({ state: "visible" });
-  await page.getByLabel("Issue date").fill(today);
+  await page.getByLabel("Payment date").fill(today);
   await page.getByLabel("Vehicle", { exact: true }).fill(vehicleId);
   await page.getByLabel("Challan amount (₹)").fill("500");
   await page.getByLabel("Reason").fill("Signal violation");
