@@ -6,7 +6,7 @@ import type { BusinessStartDateCostAllocationService } from "./business-start-da
 import type { TripFinancialService } from "./trip-financial-service";
 import type { OperatingConfigurationServiceV1 } from "./operating-configuration-service";
 import { AuthoritativeRecordSnapshotBoundaryV1 } from "./authoritative-record-snapshot-boundary";
-import { ratioAmount, type FullCostBreakevenSourceActivityV1, type FullCostBreakevenSourceProjectionV1 } from "./full-cost-breakeven-source-projection";
+import type { FullCostBreakevenSourceActivityV1, FullCostBreakevenSourceProjectionV1 } from "./full-cost-breakeven-source-projection";
 export type { FullCostBreakevenSourceActivityV1, FullCostBreakevenSourceProjectionV1 } from "./full-cost-breakeven-source-projection";
 import { buildFullCostWorkDistanceProjectionV1 } from "./full-cost-breakeven-work-distance";
 import { applyFullCostFuelProjectionV1 } from "./full-cost-breakeven-fuel-projection";
