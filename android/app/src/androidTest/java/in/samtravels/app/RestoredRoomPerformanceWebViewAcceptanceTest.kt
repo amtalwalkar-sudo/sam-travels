@@ -198,7 +198,7 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
             stage = "open business workspace without Admin identity"
             evaluate(webView, """
                 document.querySelectorAll(".bottom-navigation-item").forEach(item => {
-                  if (item.textContent.trim() === "Admin") item.click();
+                  if (item.textContent.trim() === "Business") item.click();
                 });
                 true
             """.trimIndent())
