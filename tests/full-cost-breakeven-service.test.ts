@@ -134,7 +134,6 @@ describe("FullCostBreakevenService source integration", () => {
     }));
   });
 ;
-
   it("uses immutable trip operational date and rejects a ride assigned to a different finalized shift", async () => {
     const vehicleId = "feature:vehicle:MH01AB1234";
     const operationalDate = "2026-11-01";
@@ -173,7 +172,6 @@ describe("FullCostBreakevenService source integration", () => {
       source: "active-driving-day-distance", status: "incomplete",
     }));
   });
-
   it("keeps a zero-kilometre active day when its immutable shift context has no finalized distance row", async () => {
     const vehicleId = "feature:vehicle:MH01AB1234";
     const operationalDate = "2026-11-01";
@@ -201,7 +199,6 @@ describe("FullCostBreakevenService source integration", () => {
     expect(result.distanceSummary.totalBusinessKm).toBe(0);
     expect(result.distanceSummary.complete).toBe(false);
   });
-
   it("withholds unallocated boundary distance from historical summaries", async () => {
     const vehicleId = "feature:vehicle:MH01AB1234";
     const operationalDate = "2026-11-01";
