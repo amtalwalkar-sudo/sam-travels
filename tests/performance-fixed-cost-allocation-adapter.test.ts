@@ -172,4 +172,42 @@ describe("Performance fixed-cost allocation adapter v1", () => {
         detail: expect.stringContaining("compliance:missing-daily has incomplete daily allocation rows"),
       })]);
   });
+  it("keeps EMI available when the independent Compliance report fails", async () => {
+    const report = {
+      businessStartDate: "2026-03-01", businessSettingsRevision: 2,
+      generatedAt: "2026-11-15T00:00:00.000Z",
+      result: {
+        calculationId: "business-start-date-cost-allocation.v2", calculationVersion: 2,
+        businessStartDate: "2026-03-01",
+        sources: [source({
+          sourceId: "loan:emi:1", sourceKind: "emi", sourceVersion: 3,
+          sourceAmountPaise: 1, disposition: "allocated",
+          sourcePeriod: { from: "2026-03-01", to: "2026-03-01", label: "March EMI" },
+          eligibleFrom: "2026-03-01", eligibleTo: "2026-03-01",
+          daily: daily("loan:emi:1", "emi", 3, "2026-03-01", "2026-03-01"),
+        })],
+        daily: [], monthly: [], yearly: [],
+        allocatedAmountPaise: 1, historicalAmountPaise: 0, withheldAmountPaise: 0,
+      },
+    } as unknown as BusinessStartDateCostAllocationReportV1;
+    const adapter = new PerformanceFixedCostAllocationAdapterV1({
+      getComplianceReport: async () => { throw new Error("compliance_report_unavailable"); },
+      getEmiReport: async () => report,
+    });
+    await adapter.prepareSnapshot("2026-03-01", "2026-03-31");
+    const emi = await adapter.listDailyEmiAllocations("2026-03-01", "2026-03-31");
+    await expect(adapter.listDailyComplianceAllocations("2026-03-01", "2026-03-31"))
+      .rejects.toThrow("compliance_report_unavailable");
+    const completeness = await adapter.getCompleteness("2026-03-01", "2026-03-31");
+    expect(emi).toEqual([expect.objectContaining({
+      date: "2026-03-01", kind: "emi", amountPaise: 1, verified: true,
+    })]);
+    expect(completeness).toContainEqual(expect.objectContaining({
+      source: "compliance", status: "unavailable",
+      detail: expect.stringContaining("compliance_report_unavailable"),
+    }));
+    expect(completeness).toContainEqual(expect.objectContaining({ source: "emi", status: "complete" }));
+    adapter.releaseSnapshot();
+  });
+
 });
