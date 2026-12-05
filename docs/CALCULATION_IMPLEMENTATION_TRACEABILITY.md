@@ -70,7 +70,7 @@ This ledger is updated with each implementation phase. Statuses are independent:
 | Maintenance history | `maintenance-correction-browser-acceptance.mjs` verifies corrected expense and visit values/history | Passed exact-head CI |
 | Full-Cost Breakeven | Rendered Performance Full-Cost readiness panel verifies shared prerequisites, nine components, active-day provenance and withheld-value behavior | Passed exact-head CI |
 | Performance / Driver Target / Passbook | `performance-screen-browser-acceptance.mjs` verifies nine source outcomes, Full-Cost, active days, calendar-day target proration, Passbook withholding and provenance | Passed exact-head CI |
-| Admin calculation diagnostics | `AdminPerformanceSettingsSection` renders read-only calculation source readiness, active-driving-day and Driver Target dependency states, snapshot identity and source revisions; `admin-form-browser-acceptance.mjs` exercises the rendered panel | Implemented; browser acceptance added in this slice; exact-head CI pending |
+| Admin calculation diagnostics | `AdminPerformanceSettingsSection` renders read-only calculation source readiness, active-driving-day and Driver Target dependency states, snapshot identity and source revisions; `admin-form-browser-acceptance.mjs` exercises the rendered panel | Implemented; rendered Admin diagnostics browser acceptance passed on exact head `5785aa5557c670a99f496e9c6d01a9b679b71ed4`; Android and integrated gates pending |
 
 ### Cross-cutting acceptance still requiring explicit closure
 
@@ -88,7 +88,7 @@ This ledger is updated with each implementation phase. Statuses are independent:
 | Independent source reads and typed Full-Cost/Performance readiness | Implemented and regression-tested on current head | Exact-head CI green; finish cross-cutting snapshot-fence audit |
 | Driver Target Full-Cost and active-day integration | Implemented and regression-tested on current head | Exact-head CI green; rendered Performance acceptance passed |
 | Work, Fuel, Challan, Maintenance, Full-Cost and Performance screen acceptance | Passed on current head | See screen matrix above |
-| Admin calculation-diagnostics rendered acceptance | Pending | Identify the actual Admin surface and add a focused browser assertion |
+| Admin calculation-diagnostics rendered acceptance | Rendered browser acceptance passed on exact head `5785aa5557c670a99f496e9c6d01a9b679b71ed4`; full cross-platform CI pending | Android Room-backed Admin entry-path and integrated gates still running |
 | Fuel historical maturation and automatic historical backfill | Deferred by explicit scope decision | Do not start until the preceding acceptance matrix is closed |
 | Physical phone testing | Deferred to final stage | Not represented as completed by browser/Android CI |
 
@@ -175,3 +175,12 @@ Fuel historical maturation and automatic backfill remain explicitly deferred. If
 - Added fixed-cost adapter-level failure isolation: a rejected Compliance report does not erase canonical EMI rows; the Compliance list rejects explicitly and completeness records its unavailable reason while EMI remains complete.
 - The reverse Fuel/Maintenance failure regression and repository/per-source snapshot fences remain part of this acceptance slice.
 - Exact-head CI is required to close these changes; do not infer success from the earlier green head. Fuel historical maturation/backfill and physical phone testing remain deferred.
+
+
+## Current exact-head verification update — 2026-12-05
+
+- Current PR head: `5785aa5557c670a99f496e9c6d01a9b679b71ed4`.
+- Exact-head architecture gate passed.
+- Exact-head web regression, build, and rendered PWA acceptance passed. This includes the Admin calculation diagnostics panel, Performance dashboard and retry, Work, Fuel entry/recovery, Maintenance correction/history, Compliance overview, Admin forms, Timeline, and encrypted BackupPanel browser acceptance.
+- Android Room-backed instrumentation and dependent cross-platform backup/restore plus integrated regression gates are still running. Do not mark the full CI matrix green until those gates finish.
+- The prior Android failure on `06abd678` was traced to the Admin heading selector ambiguity; fixed by making Calculation diagnostics a subordinate heading. The reverse EMI/Compliance regression was moved into the existing source-failure suite to remain within the architecture file-size gate.
