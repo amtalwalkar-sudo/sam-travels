@@ -176,7 +176,7 @@ export function AdminPerformanceSettingsSection() {
       </form>
 
       <div className="admin-form-divider" />
-      <h3>Calculation diagnostics</h3>
+      <h4>Calculation diagnostics</h4>
       <p className="admin-hint">Read-only source readiness for the selected operational calendar date. This does not change Work or financial records.</p>
       <div className="admin-capability-form">
         <label>Operational date
