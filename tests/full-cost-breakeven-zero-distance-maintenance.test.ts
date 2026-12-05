@@ -48,6 +48,7 @@ describe("Full-Cost zero-distance Maintenance readiness", () => {
   it("does not infer zero Maintenance when the Work distance source is absent", async () => {
     const result = await service(false).calculate(date, date);
     expect(result.componentResults["confirmed-business-distance"].status).toBe("unavailable");
+    expect(result.componentResults["active-driving-days"].status).toBe("unavailable");
     expect(result.componentResults.maintenance.status).toBe("unavailable");
   });
 });
