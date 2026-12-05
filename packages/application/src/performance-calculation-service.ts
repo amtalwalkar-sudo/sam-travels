@@ -246,8 +246,7 @@ export class PerformanceCalculationServiceV1 {
         outcome.status === "rejected" ? (outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason)) : undefined,
         refs.map(ref => ({ sourceId: ref.sourceId, revision: ref.revision })), period,
       );
-    const operatingComponent = (id: string, kind: PerformanceOperatingCostKindV1, source: string) => {
-      const rows = operatingCosts.filter(row => row.kind === kind);
+    const operatingComponent = (id: string, rows: typeof operatingCosts, source: string) => {
       const refs = refsFor(rows);
       if (operatingCostsRead.status === "rejected") return resultFor(id, operatingCostsRead, 0, refs);
       if (completenessRead.status === "rejected") return performanceSourceResultV1(id, undefined,
@@ -261,9 +260,9 @@ export class PerformanceCalculationServiceV1 {
     };
     const sourceReadiness = Object.freeze({
       revenue: resultFor("revenue", revenueRead, revenue.reduce((sum, row) => sum + row.grossFarePaise + row.cancellationFeePaise, 0), refsFor(revenue)),
-      fuel: operatingComponent("fuel", "fuel", "fuel-rate-history"),
-      maintenance: operatingComponent("maintenance", "maintenance", "maintenance-accruals"),
-      datedOperatingCosts: operatingComponent("dated-operating-costs", "platform-fee", "business-expenses"),
+      fuel: operatingComponent("fuel", operatingCosts.filter(row => row.kind === "fuel"), "fuel-rate-history"),
+      maintenance: operatingComponent("maintenance", operatingCosts.filter(row => row.kind === "maintenance"), "maintenance-accruals"),
+      datedOperatingCosts: operatingComponent("dated-operating-costs", operatingCosts.filter(row => row.kind !== "fuel" && row.kind !== "maintenance"), "business-expenses"),
       emi: resultFor("emi", emiRead, emiCosts.reduce((sum, row) => sum + row.amountPaise, 0), refsFor(emiCosts)),
       compliance: resultFor("compliance", complianceRead, complianceCosts.reduce((sum, row) => sum + row.amountPaise, 0), refsFor(complianceCosts)),
       manualPreBusinessCosts: resultFor("manual-pre-business-costs", manualRecoveryRead, preBusinessRecovery.reduce((sum, row) => sum + row.amountPaise, 0), refsForRecovery),
