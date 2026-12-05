@@ -85,8 +85,8 @@ export function monthlyTotals(result: PerformanceCalculationResultV1) {
     else item.profit += row.profitPaise;
     totals.set(month, item);
   }
-  const fullCostPositions = new Map(
-    (result.period.monthlyTargetPositions ?? []).map(row => [row.month, row.positionPaise]),
+  const fullCostPositions = new Map<string, number>(
+    (result.period.monthlyTargetPositions ?? []).map(row => [row.month, row.positionPaise] as const),
   );
   return [...totals].map(([month, item]) => {
     const [year, monthNumber] = month.split("-").map(Number);
