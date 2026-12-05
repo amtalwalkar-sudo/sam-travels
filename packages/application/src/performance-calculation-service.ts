@@ -121,11 +121,8 @@ export class PerformanceCalculationServiceV1 {
       this.sources.manualPreBusinessCosts.listEntries(),
       this.sources.completeness.getCompleteness(businessStartDate, periodTo),
     ]);
-    if (monthlyTargetRead.status === "rejected") {
-      throw new Error("performance_driver_target_unavailable:" +
-        (monthlyTargetRead.reason instanceof Error ? monthlyTargetRead.reason.message : String(monthlyTargetRead.reason)));
-    }
-    const monthlyDriverTargetPaise = monthlyTargetRead.value;
+    const monthlyDriverTargetPaise = monthlyTargetRead.status === "fulfilled"
+      ? monthlyTargetRead.value : 0;
     const revenue = revenueRead.status === "fulfilled" ? revenueRead.value : [];
     const operatingCosts = operatingCostsRead.status === "fulfilled" ? operatingCostsRead.value : [];
     const emiCosts = emiRead.status === "fulfilled" ? emiRead.value : [];
