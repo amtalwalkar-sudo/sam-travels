@@ -18,9 +18,9 @@ This is an investigation record, not an implementation contract. Findings below 
 
 ## Investigation status
 
-- Baseline investigation: in progress.
-- Implementation: not started.
-- Execution plan: deliberately deferred until investigations are complete and findings/decisions have been reviewed.
+- Baseline investigation: complete for the four requested areas (expense completeness, source failure isolation, remaining Performance/fixed-cost dependencies, and result presentation), with open product decisions recorded below.
+- Implementation: not started; this branch remains documentation-only.
+- Execution plan: next step is to prepare a phased plan for joint review. No implementation begins until that plan is reviewed and approved.
 
 ## Evidence baseline 1 — calculation services and domain logic
 
@@ -155,7 +155,7 @@ The following describes the intended safe interpretation of startup states. It i
 | Individual source read success | `Promise.all` rejects on a failed read | Technical dependency; scope should be narrowed |
 | EMI/Compliance allocation integrity | Canonical rows and review-required checks | Accounting safeguard; must remain intact |
 
-## Next investigation — Work odometer startup and fuel interval lifecycle
+## Investigation sequence recorded at baseline 1 — Work odometer startup and fuel interval lifecycle (completed in baseline 2)
 
 The next investigation should inspect actual code and tests, not infer behaviour from this document.
 
@@ -185,9 +185,9 @@ The next investigation should inspect actual code and tests, not infer behaviour
 | INV-01 | Calculation service/domain dependency baseline | Partially inspected | Findings 1–8 above; callers/adapters/tests not exhaustively traced |
 | INV-02 | Work starting odometer and first daily-distance lifecycle | Not started | Next investigation |
 | INV-03 | Fuel full-tank interval and first effective rate | Not started | Next investigation |
-| INV-04 | Expense-category completeness and explicit empty confirmation | Open | Requires source and UI/caller verification |
-| INV-05 | Cross-calculation source failure isolation | Open | Requires full dependency graph and failure-path tests |
-| INV-06 | Remaining fixed-cost, revenue, target and other calculation dependencies | Open | Scope to be established from actual call graph |
+| INV-04 | Expense-category completeness and explicit empty confirmation | Investigated — see baseline 4 | No per-category reviewed/confirmed-empty state; challan recognition date ambiguity recorded |
+| INV-05 | Cross-calculation source failure isolation | Investigated — see baseline 5 | All-or-nothing orchestration confirmed; safe independent output candidates recorded |
+| INV-06 | Remaining fixed-cost, revenue, target and other calculation dependencies | Investigated — see baseline 6 | Empty EMI/Compliance/revenue sources and hard configuration prerequisites verified |
 
 ## Rules for maintaining this document
 
@@ -634,3 +634,18 @@ The current service APIs primarily either return a result with a completeness li
 - These baselines are source inspections and test-file reviews. No tests were executed as part of this investigation update.
 - No application source, calculation, schema, persistence, or UI code was changed.
 - No implementation phases have been selected. The remaining work is to close any targeted call-graph questions, reconcile the explicit business-rule decisions (especially challan date and what constitutes an expected EMI/Compliance/revenue/expense source), and then prepare the phased plan for review.
+
+
+## Investigation closure
+
+The four investigation areas requested for this ledger have now been inspected and recorded in baselines 4–7. This closes the investigation pass; it does **not** mean the identified gaps are fixed or that every product decision is settled.
+
+The following decisions must be made explicitly during the phased-plan review rather than guessed during implementation:
+1. What is the confirmation scope for “no expense” (per category, date, reporting period, or another review boundary)?
+2. Should an unpaid traffic challan affect full-cost reporting on its issue date, payment date, or be shown separately as an outstanding obligation until payment? The current form label and calculation comment disagree.
+3. Which EMI and Compliance source types are expected for the configured vehicle, and how does the user explicitly confirm that none apply?
+4. What Work/trip lifecycle evidence is sufficient to confirm a zero-revenue day rather than an unsubmitted trip closeout?
+5. Which component results may be returned independently after a source read fails, and what snapshot/provenance boundary is required for each partial result?
+6. How should the Full-Cost and Performance screens label verified zero, partial, unavailable, and review-required figures?
+
+After these decisions are reviewed, prepare the phased execution plan with dependency order, data/migration safety, tests, acceptance criteria, and rollout strategy. Until that plan is reviewed and approved, do not change application code.
