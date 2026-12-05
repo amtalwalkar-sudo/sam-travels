@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { calculateFullCostBreakevenV1 } from "../packages/domain/src/full-cost-breakeven";
-import { PerformanceFullCostReadinessPanel } from "../packages/features/performance/presentation/PerformanceFullCostReadinessPanel";
+import { PerformanceFullCostReadinessPanel } from "../packages/features/performance";
 
 describe("rendered Full-Cost readiness", () => {
   it("shows the failed component reason, retains independent verified values, and hides withheld amounts", () => {
