@@ -183,6 +183,22 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
             val webView = webViewRef.get() ?: throw AssertionError("MainActivity did not attach its Capacitor WebView")
             stage = "wait for local workspace"
             waitFor(webView, 90) { it.getString("body").contains("Local workspace ready") }
+            // Device setup is advisory: the explicit Continue to app action must
+            // leave restored business data navigable even before optional location
+            // permissions have been granted on a clean emulator.
+            stage = "dismiss advisory device setup"
+            evaluate(webView, """
+                (() => {
+                  const button = [...document.querySelectorAll("button")]
+                    .find(item => item.textContent.trim() === "Continue to app");
+                  if (!button) throw new Error("device_setup_continue_action_missing");
+                  button.click();
+                  return true;
+                })()
+            """.trimIndent())
+            waitFor(webView) {
+                evaluate(webView, "Boolean(document.querySelector('.device-setup-overlay, .device-setup-modal'))") == "false"
+            }
             // Bootstrap must not add a demo vehicle beside the restored Room vehicle.
             val afterBootstrap = Room.databaseBuilder(context, LocalDatabase::class.java, databaseName)
                 .addMigrations(LocalDatabase.MIGRATION_1_2, LocalDatabase.MIGRATION_2_3)
