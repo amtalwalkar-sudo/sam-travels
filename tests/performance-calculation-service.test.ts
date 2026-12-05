@@ -6,7 +6,6 @@ import type { RecordEnvelope } from "../packages/core/src/types";
 import type { AtomicRecordRepository } from "../packages/core/src/repositories";
 import { PerformanceAdminSettingsServiceV1 } from "../packages/application/src/performance-admin-settings-service";
 import { PerformanceCalculationSnapshotBoundaryV1 } from "../packages/application/src/performance-calculation-snapshot-boundary";
-
 class MemoryRepository implements AtomicRecordRepository {
   private rows = new Map<string, RecordEnvelope<unknown>>();
   async get<T>(id: string) { return this.rows.get(id) as RecordEnvelope<T> | undefined; }
@@ -20,7 +19,6 @@ class MemoryRepository implements AtomicRecordRepository {
     return true;
   }
 }
-
 function sources(): PerformanceCalculationReadModelsV1 {
   return {
     businessSettings: { getBusinessStartDate: vi.fn(async () => "2026-03-15") },
@@ -51,7 +49,6 @@ function sources(): PerformanceCalculationReadModelsV1 {
     completeness: { getCompleteness: vi.fn(async () => [{ source: "all", status: "complete" as const }]) },
   };
 }
-
 describe("PerformanceCalculationServiceV1", () => {
   it("retains independent verified costs when Revenue read is unavailable", async () => {
     const readModels = sources();
@@ -60,7 +57,6 @@ describe("PerformanceCalculationServiceV1", () => {
     });
     const result = await new PerformanceCalculationServiceV1(readModels)
       .calculate("2026-03-16", "2026-03-16");
-
     expect(result.daily[0].costs.fuel).toBe(1_000);
     expect(result.daily[0].costs.emi).toBe(2_000);
     expect(result.daily[0].costs.compliance).toBe(500);
@@ -70,7 +66,6 @@ describe("PerformanceCalculationServiceV1", () => {
     }));
     expect(result.daily[0].complete).toBe(false);
   });
-
   it("composes separately owned EMI and Compliance sources without merging their identities", async () => {
     const readModels = sources();
     const result = await new PerformanceCalculationServiceV1(readModels).calculate("2026-03-16", "2026-03-16");
@@ -83,7 +78,6 @@ describe("PerformanceCalculationServiceV1", () => {
     expect(result.provenance.sourceRefs.map(row => row.sourceId)).toContain("emi");
     expect(result.provenance.sourceRefs.map(row => row.sourceId)).toContain("compliance");
   });
-
   it("retains Compliance when the independent EMI read is unavailable", async () => {
     const readModels = sources();
     readModels.emi.listDailyEmiAllocations = vi.fn(async () => {
