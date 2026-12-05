@@ -85,6 +85,9 @@ export function monthlyTotals(result: PerformanceCalculationResultV1) {
     else item.profit += row.profitPaise;
     totals.set(month, item);
   }
+  const fullCostPositions = new Map(
+    (result.period.monthlyTargetPositions ?? []).map(row => [row.month, row.positionPaise]),
+  );
   return [...totals].map(([month, item]) => {
     const [year, monthNumber] = month.split("-").map(Number);
     const monthDays = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
@@ -94,7 +97,9 @@ export function monthlyTotals(result: PerformanceCalculationResultV1) {
       (2n * BigInt(monthDays)),
     );
     const { complete, profit, ...verifiedTotals } = item;
+    const targetPosition = fullCostPositions.get(month);
     return { month, ...verifiedTotals, ...(target !== undefined ? { target } : {}),
-      ...(complete && target !== undefined ? { profit, targetPosition: profit - target } : {}) };
+      ...(complete && target !== undefined ? { profit } : {}),
+      ...(targetPosition !== undefined ? { targetPosition } : {}) };
   });
 }
