@@ -385,7 +385,7 @@ export function calculatePerformanceV1(input: PerformanceCalculationInputV1): Pe
   const profitReadiness = (componentId, value) => Object.freeze(profitReason
     ? { componentId, status: "unavailable" as const, reason: profitReason, provenance: componentProvenance,
         period: Object.freeze({ from: input.periodFrom, to: input.periodTo }) }
-    : { componentId, status: "available", value, provenance: componentProvenance,
+    : { componentId, status: "available" as const, value, provenance: componentProvenance,
         period: Object.freeze({ from: input.periodFrom, to: input.periodTo }) });
   const periodProfitReadiness = profitReadiness("period-profit-loss", periodProfitPaise);
   const lifetimeProfitReadiness = profitReadiness("lifetime-profit-loss", lifetimeProfitPaise);
