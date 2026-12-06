@@ -286,4 +286,46 @@ describe("Full-cost breakeven calculation v1", () => {
     expect(result.fullCostBreakeven.withheldReasons.join(" ")).toContain("Challan source unavailable.");
   });
 
+
+  it("reconciles both outputs across an ISO week and calendar-year boundary", () => {
+    const result = calculateFullCostBreakevenV1(fixture({
+      from: "2026-12-31", to: "2027-01-01",
+      businessStartDate: "2026-01-01",
+      businessStartDateSourceRef: { sourceId: "business-settings", revision: 1 },
+      vehicleIdentity: { vehicleId: "vehicle-boundary", vehicleRevision: 1 },
+      dailyActivity: [
+        { date: "2026-12-31", businessKm: 0, fuelCostPaise: 0, maintenanceCostPaise: 0,
+          distanceSourceId: "distance-2026", distanceSourceRevision: 1 },
+        { date: "2027-01-01", businessKm: 0, fuelCostPaise: 0, maintenanceCostPaise: 0,
+          distanceSourceId: "distance-2027", distanceSourceRevision: 1 },
+      ],
+      datedCosts: [
+        { date: "2026-12-31", amountPaise: 1_000, kind: "platform-fee", sourceId: "platform-2026", sourceRevision: 1 },
+        { date: "2027-01-01", amountPaise: 2_000, kind: "platform-fee", sourceId: "platform-2027", sourceRevision: 1 },
+      ],
+      completeness: [
+        { source: "fuel-rate-history", status: "complete" },
+        { source: "maintenance-accruals", status: "complete" },
+        { source: "active-driving-day-distance", status: "complete" },
+        { source: "business-expenses", status: "complete" },
+        { source: "trip-financials", status: "complete" },
+        { source: "compliance-allocation", status: "complete" },
+        { source: "emi-allocation", status: "complete" },
+      ],
+    }));
+    for (const output of [result.operatingBreakeven, result.fullCostBreakeven]) {
+      expect(output.status).toBe("complete");
+      expect(output.totalCostPaise).toBe(3_000);
+      expect(output.weekly).toEqual([expect.objectContaining({
+        period: "2026-W53", verifiedSubtotalPaise: 3_000, totalCostPaise: 3_000, complete: true,
+      })]);
+      expect(output.monthly.map(row => [row.period, row.totalCostPaise])).toEqual([
+        ["2026-12", 1_000], ["2027-01", 2_000],
+      ]);
+      expect(output.yearly.map(row => [row.period, row.totalCostPaise])).toEqual([
+        ["2026", 1_000], ["2027", 2_000],
+      ]);
+    }
+  });
+
 });
