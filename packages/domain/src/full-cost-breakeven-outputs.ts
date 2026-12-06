@@ -12,6 +12,22 @@ export type BreakevenOutputSummaryV1 = Readonly<{
   yearly: readonly Readonly<{ period: string; from: string; to: string; verifiedSubtotalPaise: number; totalCostPaise?: number; complete: boolean }>[];
   withheldReasons: readonly string[];
 }>;
+const DAY_MS = 86_400_000, DATE = /^\\d{4}-\\d{2}-\\d{2}$/;
+export function assertBreakevenDate(value: string): void {
+  if (!DATE.test(value) || !Number.isFinite(Date.parse(value + "T00:00:00Z")) ||
+      new Date(Date.parse(value + "T00:00:00Z")).toISOString().slice(0,10) !== value) {
+    throw new Error("breakeven_date_invalid");
+  }
+}
+export function breakevenDays(from: string, to: string): string[] {
+  assertBreakevenDate(from); assertBreakevenDate(to);
+  const start = Date.parse(from + "T00:00:00Z"), end = Date.parse(to + "T00:00:00Z");
+  if (end < start) throw new Error("breakeven_period_invalid");
+  const count = (end - start) / DAY_MS + 1;
+  if (!Number.isSafeInteger(count) || count > 36600) throw new Error("breakeven_period_too_large");
+  return Array.from({ length: count }, (_, i) => new Date(start + i * DAY_MS).toISOString().slice(0,10));
+}
+
 type ComponentState = Readonly<{ componentId: string; status: "available" | "incomplete" | "unavailable"; reason?: string }>;
 type ComponentStates = Readonly<Record<string, ComponentState>>;
 function safeAdd(a: number, b: number): number {
