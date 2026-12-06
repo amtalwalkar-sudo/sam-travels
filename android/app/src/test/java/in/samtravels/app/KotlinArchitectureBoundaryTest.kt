@@ -325,4 +325,25 @@ class KotlinArchitectureBoundaryTest {
         )
         assertTrue(dynamicLoadingViolations("package sample\nclass Safe", "Safe.kt").isEmpty())
     }
+
+    @Test
+    fun productionKotlinSourcesRespectSharedFoundationBoundaries() {
+        val root = findRepositoryRoot()
+        val violations = mutableListOf<String>()
+        val sourceRoots = listOf(
+            File(root, "android/app/src/main"),
+            File(root, "packages"),
+        )
+        sourceRoots.filter { it.exists() }.forEach { sourceRoot ->
+            sourceRoot.walkTopDown().filter { it.isFile && it.extension == "kt" }.forEach { source ->
+                val relative = source.relativeTo(root).path.replace(File.separatorChar, '/')
+                val content = source.readText()
+                violations += importViolations(content, relative)
+                violations += declarationViolations(content, relative)
+                violations += dynamicLoadingViolations(content, relative)
+            }
+        }
+        assertTrue("Kotlin shared-foundation boundary violations:\\n" + violations.joinToString("\\n"), violations.isEmpty())
+    }
+
 }
