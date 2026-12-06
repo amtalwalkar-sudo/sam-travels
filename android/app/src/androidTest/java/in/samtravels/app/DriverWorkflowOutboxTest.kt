@@ -10,6 +10,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.runner.RunWith
 import java.time.Instant
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
 class DriverWorkflowOutboxTest {
@@ -54,4 +57,46 @@ class DriverWorkflowOutboxTest {
             context.deleteDatabase(databaseName)
         }
     }
+    @Test fun simultaneousDuplicateCompletionCreatesOneRoomEventRevisionAndOutboxRow() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val databaseName = "driver-workflow-concurrent-completion.db"
+        context.deleteDatabase(databaseName)
+        val db = Room.databaseBuilder(context, LocalDatabase::class.java, databaseName)
+            .allowMainThreadQueries().build()
+        val at = Instant.now()
+        try {
+            DriverWorkflowIdentityTestFixtures.seed(db, "concurrent-completion-driver", "concurrent-completion-person")
+            DriverWorkflowStore.queue(db, command("concurrent-completion").put("transitionAt", at.toString()), at)
+            val fix = gps(at.toString())
+            val ready = CountDownLatch(2)
+            val release = CountDownLatch(1)
+            val executor = Executors.newFixedThreadPool(2)
+            try {
+                val calls = (1..2).map {
+                    executor.submit<JSONObject> {
+                        ready.countDown()
+                        check(release.await(5, TimeUnit.SECONDS))
+                        DriverWorkflowStore.complete(db, "concurrent-completion", fix, at.plusSeconds(1))
+                    }
+                }
+                assertTrue(ready.await(5, TimeUnit.SECONDS))
+                release.countDown()
+                val snapshots = calls.map { it.get(10, TimeUnit.SECONDS) }
+                assertEquals(snapshots[0].toString(), snapshots[1].toString())
+                assertEquals(1, DriverWorkflowStore.listEvents(db).size)
+                assertEquals(1, DriverWorkflowStore.snapshot(db).getInt("revision"))
+                assertEquals(1, DriverWorkflowStore.listIntents(db).count {
+                    it.optString("status") == "recorded"
+                })
+                assertEquals(1, db.records().list().count { it.id.startsWith("driver-outbox:") })
+            } finally {
+                release.countDown()
+                executor.shutdownNow()
+            }
+        } finally {
+            db.close()
+            context.deleteDatabase(databaseName)
+        }
+    }
+
 }
