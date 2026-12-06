@@ -41,8 +41,6 @@ class LocalDiagnosticsTest {
         assertEquals("unknown", entry.getString("failureCategory"))
         context.getSharedPreferences("sam_travels_local_diagnostics", Context.MODE_PRIVATE).edit().clear().commit()
     }
-}
-
 
     @Test fun diagnosticsStorageFailureDoesNotBlockAuthoritativeRoomWorkflowCommit() {
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -75,3 +73,4 @@ class LocalDiagnosticsTest {
             database.close()
         }
     }
+}
