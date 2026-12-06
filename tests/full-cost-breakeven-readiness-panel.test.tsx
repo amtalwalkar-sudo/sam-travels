@@ -107,7 +107,7 @@ describe("rendered Full-Cost readiness", () => {
     expect(result.fullCostBreakeven.status).toBe("unavailable");
     expect(markup).toContain("Challan corrections unavailable.");
     expect(markup).toContain("Verified subtotal");
-    expect(markup).not.toContain('data-testid="full-cost-breakeven-total">₹27.00');
+    expect(markup).not.toContain('data-testid="full-cost-breakeven-total">₹30.00');
   });
 
 });
