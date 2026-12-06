@@ -73,4 +73,41 @@ describe("rendered Full-Cost readiness", () => {
     expect(fuelRow).toContain("work-shift-start-event");
     expect(fuelRow).toContain("work-shift-end-event");
   });
+  it("renders Operating and Full-Cost as distinct outputs and withholds an incomplete Full-Cost total", () => {
+    const result = calculateFullCostBreakevenV1({
+      from: "2026-11-01", to: "2026-11-01",
+      dailyActivity: [{
+        date: "2026-11-01", businessKm: 10, fuelCostPaise: 1000, maintenanceCostPaise: 200,
+        distanceSourceId: "distance-ui-output", distanceSourceRevision: 1,
+      }],
+      datedCosts: [
+        { date: "2026-11-01", amountPaise: 300, kind: "platform-fee", sourceId: "platform-ui", sourceRevision: 1 },
+        { date: "2026-11-01", amountPaise: 400, kind: "miscellaneous", sourceId: "misc-ui", sourceRevision: 1 },
+        { date: "2026-11-01", amountPaise: 500, kind: "compliance", sourceId: "compliance-ui", sourceRevision: 1 },
+        { date: "2026-11-01", amountPaise: 600, kind: "emi", sourceId: "emi-ui", sourceRevision: 1 },
+      ],
+      businessStartDate: "2026-01-01",
+      businessStartDateSourceRef: { sourceId: "business-settings:primary", revision: 2 },
+      vehicleIdentity: { vehicleId: "vehicle-ui", vehicleRevision: 1 },
+      completeness: [
+        { source: "fuel-rate-history", status: "complete" },
+        { source: "maintenance-accruals", status: "complete" },
+        { source: "active-driving-day-distance", status: "complete" },
+        { source: "business-expenses", status: "complete" },
+        { source: "trip-financials", status: "complete" },
+        { source: "compliance-allocation", status: "complete" },
+        { source: "emi-allocation", status: "complete" },
+        { source: "traffic-challan-corrections", status: "unavailable", detail: "Challan corrections unavailable." },
+      ],
+    });
+    const markup = renderToStaticMarkup(<PerformanceFullCostReadinessPanel result={result} />);
+    expect(markup).toContain("Operating Breakeven");
+    expect(markup).toContain("Full-Cost Breakeven");
+    expect(result.operatingBreakeven.status).toBe("complete");
+    expect(result.fullCostBreakeven.status).toBe("unavailable");
+    expect(markup).toContain("Challan corrections unavailable.");
+    expect(markup).toContain("Verified subtotal");
+    expect(markup).not.toContain('data-testid="full-cost-breakeven-total">₹27.00');
+  });
+
 });
