@@ -165,8 +165,6 @@ class AdminFormsCapacitorAcceptanceTest {
             click(activity, "Record payment")
             set(activity, "Payment date", "2026-02-01")
             set(activity, "Amount paid (₹)", "10000")
-            // A payment amount is not automatically an EMI allocation. Explicitly allocate
-            // the due installment so the following prepayment preview satisfies its contract.
             click(activity, "Suggest oldest-due-first allocation")
             assertTrue("Due EMI allocation suggested", await(activity,
                 "document.body.innerText.includes('Suggested oldest-due-first allocation')&&document.body.innerText.includes('EMI #1')", 20000))
@@ -177,11 +175,7 @@ class AdminFormsCapacitorAcceptanceTest {
                 row.id.startsWith("feature:finance:payments:")
             }
             assertNotNull("Payment form persisted a finance payment record", paymentRecord)
-            val paymentLedger = org.json.JSONObject(paymentRecord!!.json).optJSONObject("data")
-            val paymentEntries = paymentLedger?.optJSONArray("entries")
-            val firstPayment = paymentEntries?.optJSONObject(0)
-            assertTrue("Payment persists an explicit due-EMI allocation",
-                (firstPayment?.optJSONArray("allocations")?.length() ?: 0) > 0)
+            AdminEntryPathAuditTestSupport.assertPaymentHasDueEmiAllocation(db, paymentRecord!!.id)
             assertTrue("Payment record remains readable from the authoritative Room repository",
                 db.records().get(paymentRecord.id) != null)
 
