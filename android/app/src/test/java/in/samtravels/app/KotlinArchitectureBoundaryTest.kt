@@ -4,6 +4,7 @@ import org.jetbrains.kotlin.cli.jvm.compiler.EnvironmentConfigFiles
 import org.jetbrains.kotlin.cli.jvm.compiler.KotlinCoreEnvironment
 import org.jetbrains.kotlin.com.intellij.openapi.util.Disposer
 import org.jetbrains.kotlin.config.CompilerConfiguration
+import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtPsiFactory
@@ -262,7 +263,13 @@ class KotlinArchitectureBoundaryTest {
 
     private fun declarationViolations(source: String, relative: String): List<String> =
         withParsed(source) { file ->
-            val annotations = file.annotationEntries.mapNotNull { it.shortName?.asString() }.toSet()
+            val annotations = mutableSetOf<String>()
+            file.accept(object : KtTreeVisitorVoid() {
+                override fun visitAnnotationEntry(annotation: KtAnnotationEntry) {
+                    annotation.shortName?.asString()?.let(annotations::add)
+                    super.visitAnnotationEntry(annotation)
+                }
+            })
             buildList {
                 if (annotations.any { it in setOf("Entity", "Dao", "Database") } &&
                     !relative.endsWith("/LocalDatabase.kt")
