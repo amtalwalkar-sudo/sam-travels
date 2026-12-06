@@ -38,7 +38,7 @@ The first code slice strengthens the Kotlin architecture guard using compiler PS
 
 - Positive/negative fixtures distinguish platform-neutral Kotlin imports from Android/Room/Capacitor/Dropbox/Java-I/O dependencies.
 - Room declarations are constrained to `LocalDatabase.kt`; Capacitor bridge methods are constrained to `*Plugin.kt` adapters.
-- The tests use Kotlin PSI annotations and import directives so comments and string literals cannot spoof those checks.
+- The tests use Kotlin PSI tree annotation collection and import directives so comments and string literals cannot spoof those checks. The declaration fixture explicitly proves that Room and Capacitor annotations are rejected outside their owning adapters.
 - The existing TypeScript architecture checker and all existing architecture assertions remain intact.
 
 The new fixtures are not considered passed until the required Android unit/instrumentation CI job succeeds on the resulting branch head.
