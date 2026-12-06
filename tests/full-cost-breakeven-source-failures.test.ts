@@ -254,4 +254,41 @@ describe("FullCostBreakevenService source failure isolation", () => {
     expect(result.componentResults["paid-challans"]).toMatchObject({ status: "available", value: 50 });
   });
 
+  it("keeps Operating Breakeven complete when only paid-challan correction evidence fails", async () => {
+    const vehicleId = "feature:vehicle:MH01AB1234";
+    const operationalDate = "2026-11-01";
+    const dailyId = "work:daily-business-km:" + encodeURIComponent(vehicleId) + ":" + operationalDate;
+    const service = new FullCostBreakevenService(
+      { list: async () => [{ id: vehicleId, revision: 1, data: { lifecycleState: "active" } }] } as never,
+      { listVehicleRecords: async () => ({ accruals: [], visits: [], expenses: [], rateHistory: [] }) } as never,
+      {
+        listExpenseEntries: async () => [{ id: "platform-fee-independent", revision: 1,
+          data: { sourceKind: "platform_fee", businessDate: operationalDate, amountPaise: 100, effect: "charge", alreadyNettedFromIncome: false } },
+          { id: "paid-challan-correction-failure", revision: 1,
+            data: { sourceKind: "traffic_challan", businessDate: operationalDate, amountPaise: 50, effect: "charge", paymentStatus: "paid" } }],
+        listDailyExpenseOutputs: async () => [{ businessDate: operationalDate, platformFeesPaise: 100, trafficChallansPaise: 50,
+          miscellaneousPaise: 0, sourceIds: ["platform-fee-independent", "paid-challan-correction-failure"], sourceRevisions: [1, 1] }],
+        listFuelPurchases: async () => [], listFuelCostRateHistory: async () => [],
+        listCorrectionReferences: async (sourceId: string) => {
+          if (sourceId === "paid-challan-correction-failure") throw new Error("challan_correction_store_unavailable");
+          return [];
+        },
+      } as never,
+      { getReport: async () => ({ businessStartDate: "2026-01-01", businessSettingsSourceId: "business-settings:primary",
+        businessSettingsRevision: 1, result: { sources: [] } }) } as never,
+      { submittedTripFinancialRecords: async () => [] } as never,
+      { list: async () => [{ id: dailyId, revision: 1,
+        data: { schemaVersion: 1, kind: "daily_business_kilometres", vehicleId, operationalDate,
+          totalBusinessKm: 0, unallocatedBusinessKm: 0, entries: [] } }] } as never,
+    );
+    const result = await service.calculate(operationalDate, operationalDate);
+    expect(result.componentResults["platform-fees"]).toMatchObject({ status: "available", value: 100 });
+    expect(result.componentResults["paid-challans"]).toMatchObject({
+      status: "unavailable", reason: expect.stringContaining("challan_correction_store_unavailable"),
+    });
+    expect(result.operatingBreakeven).toMatchObject({ status: "complete", totalCostPaise: 100 });
+    expect(result.fullCostBreakeven.status).toBe("unavailable");
+    expect("totalCostPaise" in result.fullCostBreakeven).toBe(false);
+  });
+
 });
