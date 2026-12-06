@@ -3,12 +3,17 @@ package `in`.samtravels.app
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import androidx.test.ext.junit.runners.AndroidJUnit4
 
 @RunWith(AndroidJUnit4::class)
 class NativeBackupManifestCompatibilityTest {
+    @Before fun registerFeatureParticipants() {
+        ensureAllNativeFeatureBackupParticipantsRegistered()
+    }
+
     @Test fun canonicalInterchangeManifestFailsClosedForOmittedFeatureRows() {
         val manifest = NativeFeatureBackupManifestCompatibility.canonicalParticipantManifest()
         assertEquals(11, manifest.length())
