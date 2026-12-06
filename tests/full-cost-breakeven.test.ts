@@ -328,4 +328,57 @@ describe("Full-cost breakeven calculation v1", () => {
     }
   });
 
+
+  it("keeps partial readiness explicit across daily, ISO-week, month and year buckets", () => {
+    const dates = ["2026-12-31", "2027-01-01"];
+    const result = calculateFullCostBreakevenV1(fixture({
+      from: dates[0], to: dates[1],
+      businessStartDate: "2026-01-01",
+      businessStartDateSourceRef: { sourceId: "business-settings", revision: 1 },
+      vehicleIdentity: { vehicleId: "vehicle-partial-boundary", vehicleRevision: 1 },
+      dailyActivity: dates.map((date, index) => ({
+        date, businessKm: 0, fuelCostPaise: 0, maintenanceCostPaise: 0,
+        distanceSourceId: "distance-" + date, distanceSourceRevision: 1,
+      })),
+      datedCosts: dates.map((date, index) => ({
+        date, amountPaise: (index + 1) * 100, kind: "platform-fee" as const,
+        sourceId: "platform-" + date, sourceRevision: 1,
+      })),
+      completeness: [
+        { source: "fuel-rate-history", status: "complete" },
+        { source: "maintenance-accruals", status: "complete" },
+        { source: "active-driving-day-distance", status: "complete" },
+        { source: "business-expenses", status: "complete" },
+        { source: "trip-financials", status: "complete" },
+        { source: "compliance-allocation", status: "complete" },
+        { source: "emi-allocation", status: "complete" },
+        { source: "traffic-challan-corrections", status: "unavailable", detail: "Paid-challan source could not be verified." },
+      ],
+    }));
+
+    expect(result.operatingBreakeven).toMatchObject({
+      status: "complete", totalCostPaise: 300, verifiedSubtotalPaise: 300,
+    });
+    expect(result.fullCostBreakeven).toMatchObject({
+      status: "unavailable", verifiedSubtotalPaise: 300,
+    });
+    expect("totalCostPaise" in result.fullCostBreakeven).toBe(false);
+    expect(result.fullCostBreakeven.daily).toEqual([
+      { date: dates[0], verifiedSubtotalPaise: 100, complete: false },
+      { date: dates[1], verifiedSubtotalPaise: 200, complete: false },
+    ]);
+    expect(result.fullCostBreakeven.weekly).toEqual([expect.objectContaining({
+      period: "2026-W53", from: dates[0], to: dates[1], verifiedSubtotalPaise: 300, complete: false,
+    })]);
+    expect(result.fullCostBreakeven.monthly).toEqual([
+      expect.objectContaining({ period: "2026-12", verifiedSubtotalPaise: 100, complete: false }),
+      expect.objectContaining({ period: "2027-01", verifiedSubtotalPaise: 200, complete: false }),
+    ]);
+    expect(result.fullCostBreakeven.yearly).toEqual([
+      expect.objectContaining({ period: "2026", verifiedSubtotalPaise: 100, complete: false }),
+      expect.objectContaining({ period: "2027", verifiedSubtotalPaise: 200, complete: false }),
+    ]);
+    expect(result.operatingBreakeven.weekly.reduce((sum, row) => sum + (row.totalCostPaise ?? 0), 0)).toBe(300);
+  });
+
 });
