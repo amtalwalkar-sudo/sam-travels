@@ -17,6 +17,21 @@ class NativeBackupManifestCompatibilityTest {
     @Test fun canonicalInterchangeManifestFailsClosedForOmittedFeatureRows() {
         val manifest = NativeFeatureBackupManifestCompatibility.canonicalParticipantManifest()
         assertEquals(11, manifest.length())
+        val ownerIds = mutableSetOf<String>()
+        val validatorIds = mutableSetOf<String>()
+        for (index in 0 until manifest.length()) {
+            val owner = manifest.getJSONObject(index)
+            assertTrue("Manifest owner id is non-empty", owner.getString("id").isNotBlank())
+            assertTrue("Manifest feature id is non-empty", owner.getString("featureId").isNotBlank())
+            assertTrue("Manifest snapshot version is positive", owner.getInt("snapshotVersion") >= 1)
+            assertTrue("Manifest restore validator is non-empty", owner.getString("restoreValidatorId").isNotBlank())
+            assertTrue("Manifest owner ids are unique", ownerIds.add(owner.getString("id")))
+            assertTrue("Manifest restore validator ids are unique", validatorIds.add(owner.getString("restoreValidatorId")))
+        }
+        assertEquals("Canonical finance owner has one explicit validator", "finance-records-v1",
+            manifest.getJSONObject((0 until manifest.length()).first {
+                manifest.getJSONObject(it).getString("id") == "finance-records"
+            }).getString("restoreValidatorId"))
 
         val withoutBusinessExpenses = JSONArray()
         for (index in 0 until manifest.length()) {
