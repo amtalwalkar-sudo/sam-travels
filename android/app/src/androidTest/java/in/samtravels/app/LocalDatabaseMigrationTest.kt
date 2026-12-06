@@ -152,6 +152,19 @@ class LocalDatabaseMigrationTest {
             }
         } finally {
             raw.close()
+        }
+
+        // Retry the exact same source database with the production migration chain.
+        // A failed attempt must leave it eligible for a clean subsequent upgrade.
+        val retried = openMigrated(context, name)
+        try {
+            assertEquals(3, retried.openHelper.readableDatabase.version)
+            assertEquals("{\\"state\\":\\"shift_active\\"}",
+                retried.records().get("legacy-driver-state")!!.json)
+            assertEquals("event-legacy", retried.logBookEvents().list().single().eventId)
+            assertNotNull(retried.records().get("legacy-driver-state"))
+        } finally {
+            retried.close()
             context.deleteDatabase(name)
         }
     }
