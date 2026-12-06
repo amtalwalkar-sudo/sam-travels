@@ -24,6 +24,8 @@ function breakeven(from: string, to: string): BreakevenPeriodResultV1 {
     { sourceId: "compliance-source", revision: 1 },
   ];
   return {
+    operatingBreakeven: { status: "complete", verifiedSubtotalPaise: 3_500, totalCostPaise: 3_500, daily: [], weekly: [], monthly: [], yearly: [], withheldReasons: [] },
+    fullCostBreakeven: { status: "complete", verifiedSubtotalPaise: 3_500, totalCostPaise: 3_500, daily: [], weekly: [], monthly: [], yearly: [], withheldReasons: [] },
     componentResults: {
       fuel: available("fuel", 1_000), maintenance: available("maintenance"),
       "platform-fees": available("platform-fees"), "paid-challans": available("paid-challans"),
