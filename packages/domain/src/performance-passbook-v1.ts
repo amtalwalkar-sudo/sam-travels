@@ -47,28 +47,21 @@ function add(a: number, b: number): number {
   return value;
 }
 
-/** Calendar-day proration shared by selected-period, lifetime and Passbook targets. */
-export function proratedDriverTargetForRangeV1(monthlyTargetPaise: number, from: string, to: string): number {
+/** Applies the complete fixed monthly surplus target to every calendar month touched by a range. Active days never prorate this amount. */
+export function monthlyDriverTargetForRangeV1(monthlyTargetPaise: number, from: string, to: string): number {
   if (!Number.isSafeInteger(monthlyTargetPaise) || monthlyTargetPaise < 0) {
     throw new Error("performance_monthly_target_invalid");
   }
   if (to < from) return 0;
-  let total = 0;
-  let cursor = from;
-  while (cursor <= to) {
-    const [year, month] = cursor.split("-").map(Number);
-    const monthDays = new Date(Date.UTC(year, month, 0)).getUTCDate();
-    const monthEnd = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
-    const segmentEnd = monthEnd < to ? monthEnd : to;
-    const segmentDays = dayNumber(segmentEnd) - dayNumber(cursor) + 1;
-    const amount = Number(
-      (BigInt(monthlyTargetPaise) * BigInt(segmentDays) * 2n + BigInt(monthDays)) /
-      (2n * BigInt(monthDays)),
-    );
-    total = add(total, amount);
-    cursor = dateAt(dayNumber(segmentEnd) + 1);
-  }
-  return total;
+  const startDay = dayNumber(from);
+  const endDay = dayNumber(to);
+  if (endDay < startDay) return 0;
+  const [startYear, startMonth] = from.split("-").map(Number);
+  const [endYear, endMonth] = to.split("-").map(Number);
+  const months = (endYear - startYear) * 12 + endMonth - startMonth + 1;
+  const total = BigInt(monthlyTargetPaise) * BigInt(months);
+  if (total > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("performance_amount_overflow");
+  return Number(total);
 }
 
 /** Builds a cumulative ledger; later surplus naturally recovers earlier shortfall. */
@@ -89,7 +82,7 @@ export function buildPerformancePassbookV1(input: {
     dayNumber(row.date);
     if (!Number.isSafeInteger(row.profitPaise)) throw new Error("performance_passbook_surplus_invalid");
     actualCumulativeSurplusPaise = add(actualCumulativeSurplusPaise, row.profitPaise);
-    const expectedCumulativeTargetPaise = proratedDriverTargetForRangeV1(
+    const expectedCumulativeTargetPaise = monthlyDriverTargetForRangeV1(
       input.monthlyDriverTargetPaise, input.businessStartDate, row.date,
     );
     const positionPaise = actualCumulativeSurplusPaise - expectedCumulativeTargetPaise;
@@ -119,7 +112,7 @@ export function buildPerformancePassbookV1(input: {
       sourceRefs,
     });
   });
-  const expectedCumulativeTargetPaise = proratedDriverTargetForRangeV1(
+  const expectedCumulativeTargetPaise = monthlyDriverTargetForRangeV1(
     input.monthlyDriverTargetPaise, input.businessStartDate, input.periodTo,
   );
   const positionPaise = actualCumulativeSurplusPaise - expectedCumulativeTargetPaise;
