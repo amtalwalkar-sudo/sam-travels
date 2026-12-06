@@ -348,3 +348,17 @@ The main Performance ledger labels now explicitly distinguish ledger costs (whic
 | Driver Target and passbook | Full-Cost only; withheld unless complete Full-Cost evidence is available |
 
 The presentation changes are committed but require fresh exact-head CI. PR #117 remains draft and unmerged; PR #116 remains untouched and unmerged.
+
+## Phase 3 closeout audit — 2026-12-06
+
+This closeout supersedes the earlier Phase 3 continuation entries above.
+
+| Closeout item | Final implementation and evidence | Status |
+|---|---|---|
+| Legacy-consumer audit | Audited the Full-Cost diagnostic panel, Performance readiness panel, Performance ledger labels, operating-cost adapter and Driver Target reconciliation. User-facing breakeven surfaces consume the explicit `operatingBreakeven` / `fullCostBreakeven` summaries; the Performance ledger is explicitly labelled as ledger cost, not breakeven; Driver Target validates and consumes only the complete Full-Cost output. The raw `totalCostPaise` field on the legacy period result is now documented in code as a compatibility-only aggregate and must not be treated as either output. | Closed; targeted call-path and rendered-surface audit |
+| Period and partial-readiness reconciliation | Coverage includes arbitrary selected ranges, ISO-week/year rollover, calendar month/year rollover, leap day, and canonical daily-to-week/month/year sums. Added a two-date cross-year regression proving an unavailable challan source preserves complete Operating output while every Full-Cost daily/weekly/monthly/yearly subtotal remains explicitly incomplete and has no complete total. | Closed; automated regression added |
+| Historical Fuel invalidation and revision fences | Full-Cost rebuilds from current Fuel purchase/interval and Work daily-distance facts on every calculation. The authoritative record snapshot boundary rejects a source revision change during projection. Added a two-operational-date service integration regression: correcting a purchase in the first full-to-full interval updates only that date, retains the next interval's Fuel amount, preserves both Maintenance accruals, and exposes the corrected purchase revision. Existing historical allocation tests cover retry determinism and Work-distance/purchase revision provenance. | Closed; automated regression added; source fence regression retained |
+| Acceptance traceability and UI ambiguity | Diagnostic and Performance panels show the two named outputs independently, with component readiness, withheld reasons and verified-subtotal versus complete-total wording. Driver Target is bound to Full-Cost. The six-gate CI result below is the final automated acceptance evidence; physical phone testing remains deferred to the agreed final stage. | Rendered acceptance implemented; exact-head CI pending |
+
+**Phase boundary:** Phase 3 retains Operating Breakeven (excluding traffic challans) and Full-Cost Breakeven (including paid challans), as required by Addendum K. No Performance redesign or unrelated Admin restructuring is included. PR #117 remains draft and unmerged; PR #116 remains untouched, draft and unmerged.
+
