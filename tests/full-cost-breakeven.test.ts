@@ -340,8 +340,8 @@ describe("Full-cost breakeven calculation v1", () => {
         date, businessKm: 0, fuelCostPaise: 0, maintenanceCostPaise: 0,
         distanceSourceId: "distance-" + date, distanceSourceRevision: 1,
       })),
-      datedCosts: dates.map((date, index) => ({
-        date, amountPaise: (index + 1) * 100, kind: "platform-fee" as const,
+      datedCosts: dates.map(date => ({
+        date, amountPaise: (date === dates[0] ? 100 : 200), kind: "platform-fee" as const,
         sourceId: "platform-" + date, sourceRevision: 1,
       })),
       completeness: [
