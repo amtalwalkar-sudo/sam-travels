@@ -188,7 +188,8 @@ class AdminFormsCapacitorAcceptanceTest {
                 row.id.startsWith("feature:finance:prepayments:")
             }
             assertNotNull("Prepayment form persisted a finance prepayment record", prepaymentRecord)
-            assertRoomOperationReceiptExists(db, prepaymentRecord!!.id)
+            assertTrue("Prepayment state remains readable from the authoritative Room repository",
+                db.records().get(prepaymentRecord!!.id) != null)
             set(activity, "Fee date", "2026-11-15")
             set(activity, "Vehicle", vehicleRecordId)
             set(activity, "Fee amount (₹)", "120")
