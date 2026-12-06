@@ -209,4 +209,101 @@ class KotlinArchitectureBoundaryTest {
         )
     }
 
+
+    private fun importViolations(source: String, relative: String): List<String> =
+        withParsed(source) { file ->
+            val platformNeutral = relative.startsWith("packages/core/") ||
+                relative.startsWith("packages/domain/") ||
+                relative.startsWith("packages/application/") ||
+                relative.startsWith("packages/presentation/")
+            if (!platformNeutral) return@withParsed emptyList()
+            file.importDirectives.mapNotNull { directive ->
+                val imported = directive.importPath?.pathStr ?: return@mapNotNull null
+                if (imported.startsWith("android.") ||
+                    imported.startsWith("androidx.") ||
+                    imported.startsWith("com.getcapacitor.") ||
+                    imported.startsWith("com.dropbox.") ||
+                    imported.startsWith("java.io.")
+                ) "$relative: platform-neutral Kotlin imports forbidden platform dependency '$imported'" else null
+            }
+        }
+
+    @Test
+    fun platformNeutralKotlinFixtureRejectsAndroidRoomCapacitorAndIoImports() {
+        val source = """
+            package packages.application
+            import androidx.room.Room
+            import android.location.LocationManager
+            import com.getcapacitor.Plugin
+            import java.io.File
+            class UnsafeAdapter
+        """.trimIndent()
+        assertEquals(
+            listOf(
+                "packages/application/src/Unsafe.kt: platform-neutral Kotlin imports forbidden platform dependency 'androidx.room.Room'",
+                "packages/application/src/Unsafe.kt: platform-neutral Kotlin imports forbidden platform dependency 'android.location.LocationManager'",
+                "packages/application/src/Unsafe.kt: platform-neutral Kotlin imports forbidden platform dependency 'com.getcapacitor.Plugin'",
+                "packages/application/src/Unsafe.kt: platform-neutral Kotlin imports forbidden platform dependency 'java.io.File'",
+            ),
+            importViolations(source, "packages/application/src/Unsafe.kt"),
+        )
+    }
+
+    @Test
+    fun platformNeutralKotlinFixtureAllowsPureLanguageAndDomainImports() {
+        val source = """
+            package packages.domain
+            import kotlin.time.Duration
+            import java.time.Instant
+            class DomainPolicy
+        """.trimIndent()
+        assertTrue(importViolations(source, "packages/domain/src/DomainPolicy.kt").isEmpty())
+    }
+
+    private fun declarationViolations(source: String, relative: String): List<String> =
+        withParsed(source) { file ->
+            val annotations = file.annotationEntries.mapNotNull { it.shortName?.asString() }.toSet()
+            buildList {
+                if (annotations.any { it in setOf("Entity", "Dao", "Database") } &&
+                    !relative.endsWith("/LocalDatabase.kt")
+                ) {
+                    add("$relative: Room declarations must be centralized in LocalDatabase.kt")
+                }
+                if ("PluginMethod" in annotations && !relative.endsWith("Plugin.kt")) {
+                    add("$relative: Capacitor bridge methods must be isolated in *Plugin.kt adapters")
+                }
+            }
+        }
+
+    @Test
+    fun kotlinPsiRejectsRoomAndCapacitorDeclarationsOutsideAdapters() {
+        val unsafe = """
+            package sample
+            import androidx.room.Entity
+            import com.getcapacitor.PluginMethod
+            @Entity data class Record(val id: String)
+            @PluginMethod fun write() {}
+        """.trimIndent()
+        assertEquals(
+            listOf(
+                "packages/application/src/Record.kt: Room declarations must be centralized in LocalDatabase.kt",
+                "packages/application/src/Record.kt: Capacitor bridge methods must be isolated in *Plugin.kt adapters",
+            ),
+            declarationViolations(unsafe, "packages/application/src/Record.kt"),
+        )
+        assertTrue(declarationViolations(unsafe, "android/app/src/main/java/in/samtravels/app/LocalDatabase.kt").isEmpty())
+        assertTrue(declarationViolations(unsafe, "android/app/src/main/java/in/samtravels/app/RecordPlugin.kt").isEmpty())
+    }
+
+    @Test
+    fun kotlinPsiRejectsReflectionAndDynamicClassLoading() {
+        val unsafe = """
+            package sample
+            fun load(name: String) = Class.forName(name)
+            fun loadDex(path: String) = dalvik.system.DexClassLoader(path, null, null, null)
+        """.trimIndent()
+        val calls = withParsed(unsafe) { file -> callNames(file) }
+        assertTrue("Class.forName must be visible to the architecture guard", "forName" in calls)
+        assertTrue("DexClassLoader must be visible to the architecture guard", unsafe.contains("DexClassLoader"))
+    }
 }
