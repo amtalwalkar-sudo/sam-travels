@@ -159,6 +159,35 @@ class AdminFormsCapacitorAcceptanceTest {
             assertRoomOperationReceiptExists(db, loanRecord!!.id)
             assertTrue("Loan actions", await(activity,
                 "document.body.innerText.includes('Record payment')&&document.body.innerText.includes('Prepay principal')&&document.body.innerText.includes('Settle & close')", 15000))
+
+            // Exercise the remaining payment and prepayment form lifecycles through
+            // the native-hosted WebView, then prove their feature records are durable in Room.
+            click(activity, "Record payment")
+            set(activity, "Payment date", "2026-11-15")
+            set(activity, "Amount paid (₹)", "5000")
+            click(activity, "Save payment")
+            assertTrue("Loan payment saved", await(activity,
+                "document.body.innerText.includes('Payment recorded atomically')", 20000))
+            val paymentRecord = db.records().list().singleOrNull { row ->
+                row.id.startsWith("feature:finance:payments:")
+            }
+            assertNotNull("Payment form persisted a finance payment record", paymentRecord)
+            assertRoomOperationReceiptExists(db, paymentRecord!!.id)
+
+            click(activity, "Prepay principal")
+            set(activity, "Prepayment date", "2026-11-15")
+            set(activity, "Principal amount (₹)", "1000")
+            click(activity, "Preview prepayment")
+            assertTrue("Prepayment preview rendered", await(activity,
+                "document.body.innerText.includes('Review before confirmation')", 20000))
+            click(activity, "Confirm prepayment")
+            assertTrue("Prepayment committed", await(activity,
+                "document.body.innerText.includes('Principal prepayment and revised schedule committed atomically')", 20000))
+            val prepaymentRecord = db.records().list().singleOrNull { row ->
+                row.id.startsWith("feature:finance:prepayments:")
+            }
+            assertNotNull("Prepayment form persisted a finance prepayment record", prepaymentRecord)
+            assertRoomOperationReceiptExists(db, prepaymentRecord!!.id)
             set(activity, "Fee date", "2026-11-15")
             set(activity, "Vehicle", vehicleRecordId)
             set(activity, "Fee amount (₹)", "120")
