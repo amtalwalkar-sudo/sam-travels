@@ -300,8 +300,28 @@ class KotlinArchitectureBoundaryTest {
             ),
             declarationViolations(unsafe, "packages/application/src/Record.kt"),
         )
-        assertTrue(declarationViolations(unsafe, "android/app/src/main/java/in/samtravels/app/LocalDatabase.kt").isEmpty())
-        assertTrue(declarationViolations(unsafe, "android/app/src/main/java/in/samtravels/app/RecordPlugin.kt").isEmpty())
+        val roomOnly = """
+            package sample
+            import androidx.room.Entity
+            @Entity data class Record(val id: String)
+        """.trimIndent()
+        val pluginOnly = """
+            package sample
+            import com.getcapacitor.PluginMethod
+            @PluginMethod fun write() {}
+        """.trimIndent()
+        assertTrue(
+            declarationViolations(
+                roomOnly,
+                "android/app/src/main/java/in/samtravels/app/LocalDatabase.kt",
+            ).isEmpty(),
+        )
+        assertTrue(
+            declarationViolations(
+                pluginOnly,
+                "android/app/src/main/java/in/samtravels/app/RecordPlugin.kt",
+            ).isEmpty(),
+        )
     }
 
     private fun dynamicLoadingViolations(source: String, relative: String): List<String> =
