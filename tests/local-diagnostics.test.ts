@@ -52,4 +52,33 @@ describe("bounded privacy-safe local diagnostics", () => {
     expect(row.operation).toBe("unknown");
     expect(row.failureCategory).toBe("unknown");
   });
+  it("keeps authoritative workflow commits successful when diagnostics storage is unavailable", async () => {
+    const diagnostics = browserDatabase.diagnostics as unknown as { add: (...args: unknown[]) => Promise<unknown> };
+    const originalAdd = diagnostics.add;
+    diagnostics.add = async () => { throw new Error("diagnostics_storage_unavailable"); };
+    try {
+      await expect(recordBrowserDiagnostic({
+        subsystem: "workflow",
+        operation: "dispatch_transition",
+        failureCategory: "workflow",
+        recoveryResult: "operation_failed",
+      })).resolves.toBeUndefined();
+
+      const { DexieDriverWorkflowRepository } = await import("../packages/storage-browser/src/driver-workflow");
+      const { createDriverCommand } = await import("../packages/features/work");
+      const repository = new DexieDriverWorkflowRepository();
+      const at = "2026-11-19T10:00:00.000Z";
+      const command = createDriverCommand(await repository.getSnapshot(), "shift_start", "pwa", "diagnostics-down", at);
+      await repository.queueIntent({
+        command, status: "pending_location", createdAt: at, updatedAt: at,
+      });
+      expect(await repository.getIntent("diagnostics-down")).toMatchObject({
+        status: "pending_location", command: { eventId: "diagnostics-down" },
+      });
+      expect(await repository.getSnapshot()).toMatchObject({ state: "idle", revision: 0 });
+    } finally {
+      diagnostics.add = originalAdd;
+    }
+  });
+
 });
