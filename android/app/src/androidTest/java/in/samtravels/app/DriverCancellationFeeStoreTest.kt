@@ -8,6 +8,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -210,6 +211,75 @@ class DriverCancellationFeeStoreTest {
         assertEquals("fare-end-1",obligation.getString("endRideEventId"))
         assertFalse(obligation.has("tollPaise"))
         assertFalse(obligation.has("parkingPaise"))
+    }
+
+
+    @Test fun cancellationFeeSubmissionSideRecordFailuresRollbackAcrossRoomReopen() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        data class FailureBoundary(val name: String, val trigger: String)
+        val boundaries = listOf(
+            FailureBoundary(
+                "obligation",
+                "CREATE TRIGGER fail_fee_obligation BEFORE UPDATE ON records WHEN NEW.id = 'work:trip-financial-obligation:fee-atomic-trip' BEGIN SELECT RAISE(ABORT, 'injected_fee_obligation_failure'); END",
+            ),
+            FailureBoundary(
+                "draft",
+                "CREATE TRIGGER fail_fee_draft BEFORE UPDATE ON records WHEN NEW.id = '__sam_travels_form_working_copy__:work.trip-cancellation-fee:fee-atomic-trip' BEGIN SELECT RAISE(ABORT, 'injected_fee_draft_failure'); END",
+            ),
+            FailureBoundary(
+                "continuation",
+                "CREATE TRIGGER fail_fee_continuation BEFORE INSERT ON records WHEN NEW.id = 'work:trip-financial-continuation:fee-atomic-trip' BEGIN SELECT RAISE(ABORT, 'injected_fee_continuation_failure'); END",
+            ),
+        )
+        boundaries.forEachIndexed { index, boundary ->
+            val databaseName = "cancellation-fee-atomic-failure-$index.db"
+            context.deleteDatabase(databaseName)
+            val builder = Room.databaseBuilder(context, LocalDatabase::class.java, databaseName)
+                .allowMainThreadQueries()
+            var database = builder.build()
+            val now = java.time.Instant.now().toString()
+            try {
+                DriverWorkflowIdentityTestFixtures.seed(database, "fee-atomic-driver-$index", "fee-atomic-person-$index")
+                val tripContext = JSONObject().put("schemaVersion", 1)
+                    .put("shiftId", "fee-atomic-shift").put("driverId", "fee-atomic-driver-$index")
+                    .put("assignmentId", "fee-atomic-assignment").put("vehicleId", "feature:vehicle:fee-atomic")
+                    .put("operationalDate", "2026-12-07")
+                DriverCancellationFeeStore.createPendingObligation(
+                    database, "fee-atomic-trip", "fee-atomic-cancel-event", now, tripContext,
+                )
+                DriverCancellationFeeStore.ensureCancellationFeeDraft(database, "fee-atomic-trip")
+                DriverCancellationFeeStore.updateCancellationFeeDraft(database, "fee-atomic-trip", 500L)
+                database.openHelper.writableDatabase.execSQL(boundary.trigger)
+
+                val failure = runCatching {
+                    DriverCancellationFeeStore.submitCancellationFee(database, "fee-atomic-trip", 500L)
+                }.exceptionOrNull()
+                assertTrue("${boundary.name} write must fail", failure != null)
+                database.openHelper.writableDatabase.execSQL("DROP TRIGGER fail_fee_${boundary.name}")
+
+                fun assertSubmissionRolledBack() {
+                    val obligation = JSONObject(database.records().get("work:trip-financial-obligation:fee-atomic-trip")!!.json)
+                        .getJSONObject("data")
+                    val draft = JSONObject(database.records().get(
+                        "__sam_travels_form_working_copy__:work.trip-cancellation-fee:fee-atomic-trip",
+                    )!!.json).getJSONObject("data")
+                    assertEquals("pending", obligation.getString("status"))
+                    assertFalse(obligation.has("feePaise"))
+                    assertEquals("in_progress", draft.getString("status"))
+                    assertEquals(500L, draft.getJSONObject("values").getLong("cancellationFeePaise"))
+                    assertEquals(0, database.records().list().count {
+                        it.id == "work:trip-financial-continuation:fee-atomic-trip"
+                    })
+                }
+                assertSubmissionRolledBack()
+                database.close()
+                database = builder.build()
+                assertSubmissionRolledBack()
+            } finally {
+                database.close()
+                context.deleteDatabase(databaseName)
+            }
+        }
     }
 
 }
