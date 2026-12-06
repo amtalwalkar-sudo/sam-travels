@@ -1,6 +1,6 @@
 import type { CalculationComponentResultV1, CalculationSourceRevisionV1 } from "./calculation-readiness-v1";
 import type { BreakevenPeriodResultV1 } from "./full-cost-breakeven";
-import { buildPerformancePassbookV1, proratedDriverTargetForRangeV1 } from "./performance-passbook-v1";
+import { buildPerformancePassbookV1, monthlyDriverTargetForRangeV1 } from "./performance-passbook-v1";
 import type {
   PerformanceCalculationResultV1,
   PerformanceDailyRevenueInputV1,
@@ -277,8 +277,7 @@ export function applyPerformanceFullCostDriverTargetV1(input: {
         const rows = result.daily.filter(row => row.date.startsWith(month.period + "-"));
         const monthFrom = rows[0]?.date;
         const monthTo = rows[rows.length - 1]?.date;
-        const targetPaise = monthFrom && monthTo
-          ? proratedDriverTargetForRangeV1(result.period.monthlyDriverTargetPaise!, monthFrom, monthTo) : 0;
+        const targetPaise = result.period.monthlyDriverTargetPaise!;
         const revenuePaise = rows.reduce((sum, row) => sum + row.grossRevenuePaise, 0);
         return Object.freeze({
           month: month.period, revenuePaise, fullCostPaise: month.totalCostPaise!,
