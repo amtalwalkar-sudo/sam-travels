@@ -52,6 +52,7 @@ export type BreakevenInputV1 = Readonly<{
 }>;
 export type BreakevenDailyResultV1 = Readonly<{
   date: string;
+  /** Compatibility-only aggregate; never use as a complete Operating or Full-Cost output. */
   totalCostPaise: number;
   costs: Readonly<Record<BreakevenCostKindV1, number>>;
   businessKm: number;
@@ -95,6 +96,7 @@ export type BreakevenPeriodResultV1 = Readonly<{
   }>;
   from: string;
   to: string;
+  /** Compatibility-only aggregate across all cost kinds; consumers must use the explicit output summaries. */
   totalCostPaise: number;
   activeDrivingDayCount: number;
   /** Confirmed business kilometres divided by qualifying active driving days; null when none qualify. */
