@@ -161,6 +161,47 @@ class NativeBackupCoverageTest {
             runCatching { NativeBackupCoverage.validateParticipantManifest(changed) }.exceptionOrNull()?.message)
     }
 
+    @Test fun canonicalInterchangeManifestFailsClosedForOmittedFeatureRows() {
+        val manifest = NativeFeatureBackupManifestCompatibility.canonicalParticipantManifest()
+        assertEquals(11, manifest.length())
+
+        val withoutBusinessExpenses = JSONArray()
+        for (index in 0 until manifest.length()) {
+            val participant = manifest.getJSONObject(index)
+            if (participant.getString("id") != "business-expenses-records") {
+                withoutBusinessExpenses.put(JSONObject(participant.toString()))
+            }
+        }
+
+        // Empty feature participants may be omitted for backward compatibility,
+        // but a snapshot containing their records must never pass validation.
+        NativeFeatureBackupManifestCompatibility.validate(withoutBusinessExpenses, JSONArray())
+        val liveBusinessExpense = JSONArray().put(JSONObject()
+            .put("id", "feature:business-expenses:expense:inventory-proof")
+            .put("json", "{}")
+            .put("schemaVersion", 1)
+            .put("updatedAt", "2026-11-06T00:00:00.000Z")
+            .put("participantId", "business-expenses-records"))
+        assertEquals("backup_participant_manifest_mismatch",
+            runCatching {
+                NativeFeatureBackupManifestCompatibility.validate(withoutBusinessExpenses, liveBusinessExpense)
+            }.exceptionOrNull()?.message)
+    }
+
+    @Test fun canonicalFinanceInterchangeRoundTripsToPreciseRoomOwners() {
+        val roomRecords = JSONArray()
+            .put(JSONObject().put("id", "feature:finance:payments:payment-1")
+                .put("participantId", "finance-payment-records"))
+            .put(JSONObject().put("id", "feature:finance:prepayments:prepayment-1")
+                .put("participantId", "finance-prepayment-records"))
+        val canonical = NativeFeatureBackupManifestCompatibility.toCanonicalInterchangeRecords(roomRecords)
+        assertEquals("finance-records", canonical.getJSONObject(0).getString("participantId"))
+        assertEquals("finance-records", canonical.getJSONObject(1).getString("participantId"))
+        val restored = NativeFeatureBackupManifestCompatibility.normalizeCanonicalInterchangeRecords(canonical)
+        assertEquals("finance-payment-records", restored.getJSONObject(0).getString("participantId"))
+        assertEquals("finance-prepayment-records", restored.getJSONObject(1).getString("participantId"))
+    }
+
     @Test fun rejectsParticipantSnapshotVersionMismatch() {
         val valid = JSONArray().put(JSONObject().put("id", "platform-row")
             .put("json", """{"id":"platform-row","schemaVersion":1,"createdAt":"2026-11-04T00:00:00.000Z","updatedAt":"2026-11-04T00:00:00.000Z","source":"web","revision":1,"data":{"value":1}}""")
