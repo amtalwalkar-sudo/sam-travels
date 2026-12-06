@@ -282,7 +282,7 @@ export function applyPerformanceFullCostDriverTargetV1(input: {
         const revenuePaise = rows.reduce((sum, row) => sum + row.grossRevenuePaise, 0);
         return Object.freeze({
           month: month.period, revenuePaise, fullCostPaise: month.totalCostPaise!,
-          targetPaise, positionPaise: revenuePaise - month.totalCostPaise - targetPaise,
+          targetPaise, positionPaise: revenuePaise - month.totalCostPaise! - targetPaise,
         });
       }))
     : undefined;
