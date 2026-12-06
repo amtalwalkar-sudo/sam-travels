@@ -1,4 +1,5 @@
 import type { BreakevenCostKindV1, BreakevenDailyResultV1 } from "./full-cost-breakeven";
+import type { CalculationReadinessStatusV1 } from "./calculation-readiness-v1";
 
 export type BreakevenOutputSummaryV1 = Readonly<{
   status: "complete" | "incomplete" | "unavailable";
@@ -28,7 +29,7 @@ export function breakevenDays(from: string, to: string): string[] {
   return Array.from({ length: count }, (_, i) => new Date(start + i * DAY_MS).toISOString().slice(0,10));
 }
 
-type ComponentState = Readonly<{ componentId: string; status: "available" | "incomplete" | "unavailable"; reason?: string }>;
+type ComponentState = Readonly<{ componentId: string; status: CalculationReadinessStatusV1; reason?: string }>;
 type ComponentStates = Readonly<Record<string, ComponentState>>;
 function safeAdd(a: number, b: number): number {
   const sum = a + b;
