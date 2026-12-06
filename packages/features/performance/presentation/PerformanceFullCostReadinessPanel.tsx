@@ -46,6 +46,16 @@ export function PerformanceFullCostReadinessPanel({ result }: { result: Breakeve
           ref.sourceId + " · r" + ref.revision).join(", ")}</small>}
       </li>;
     })}</ul>
+    <h3>Operating Breakeven</h3>
+    <p data-testid="operating-breakeven-total">{result.operatingBreakeven.status === "complete"
+      ? money(result.operatingBreakeven.totalCostPaise!)
+      : result.operatingBreakeven.status + " · Verified subtotal " + money(result.operatingBreakeven.verifiedSubtotalPaise)}</p>
+    {result.operatingBreakeven.withheldReasons.map((reason, index) => <small key={"operating-" + index}>{reason}</small>)}
+    <h3>Full-Cost Breakeven</h3>
+    <p data-testid="full-cost-breakeven-total">{result.fullCostBreakeven.status === "complete"
+      ? money(result.fullCostBreakeven.totalCostPaise!)
+      : result.fullCostBreakeven.status + " · Verified subtotal " + money(result.fullCostBreakeven.verifiedSubtotalPaise)}</p>
+    {result.fullCostBreakeven.withheldReasons.map((reason, index) => <small key={"full-cost-" + index}>{reason}</small>)}
     <h3>Full-Cost component results</h3>
     <ul>{COMPONENTS.map(([key, label]) => {
       const component = result.componentResults[key];
