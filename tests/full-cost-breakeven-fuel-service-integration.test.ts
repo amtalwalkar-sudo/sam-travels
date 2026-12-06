@@ -105,4 +105,83 @@ describe("Full-Cost historical Fuel integration", () => {
     expect(retried.componentResults.maintenance.value).toBe(800);
   });
 
+
+  it("rebuilds only the operational date covered by a corrected Fuel interval and preserves the next interval", async () => {
+    const vehicleId = "feature:vehicle:MH01AB1234";
+    const dates = ["2026-11-02", "2026-11-03"] as const;
+    const at = (date: string, time: string) => date + "T" + time + ":00.000Z";
+    const makePurchase = (id: string, revision: number, date: string, time: string,
+      odometerKm: number, partialRefill: boolean, amountPaise: number) => ({
+      id, revision, data: { schemaVersion: 1, kind: "fuel_purchase", id, revision, businessDate: date,
+        occurredAt: at(date, time), vehicleId, odometerKm, pricePaisePerKg: 10_000, amountPaise, partialRefill },
+    });
+    const opening = makePurchase("fuel-open", 1, dates[0], "07:00", 100, false, 99_999);
+    let correctedPartial = makePurchase("fuel-day-one-partial", 1, dates[0], "09:00", 120, true, 2_000);
+    const firstClosing = makePurchase("fuel-day-one-close", 1, dates[0], "12:00", 140, false, 3_000);
+    const secondPartial = makePurchase("fuel-day-two-partial", 1, dates[1], "09:00", 160, true, 2_000);
+    const secondClosing = makePurchase("fuel-day-two-close", 1, dates[1], "12:00", 180, false, 3_000);
+    const purchases = () => [opening, correctedPartial, firstClosing, secondPartial, secondClosing];
+    const dailyRecords = dates.map((operationalDate, index) => {
+      const dailyId = "work:daily-business-km:" + encodeURIComponent(vehicleId) + ":" + operationalDate;
+      const startOdometerKm = index === 0 ? 100 : 140;
+      return {
+        id: dailyId, revision: 7 + index,
+        data: { schemaVersion: 1, kind: "daily_business_kilometres", vehicleId, operationalDate,
+          totalBusinessKm: 40, unallocatedBusinessKm: 0, entries: [{
+            shiftId: "shift-" + operationalDate, allocationStatus: "allocated", businessKm: 40,
+            shiftStartEventId: "start-" + operationalDate, shiftEndEventId: "end-" + operationalDate,
+            shiftStartedAt: at(operationalDate, "08:00"), shiftEndedAt: at(operationalDate, "11:00"),
+            startOdometerKm, endOdometerKm: startOdometerKm + 40,
+          }] },
+      };
+    });
+    const maintenanceRead = {
+      accruals: dates.map((operationalDate, index) => ({
+        id: "maintenance-" + operationalDate, revision: 2, data: {
+          operationalDate, businessKm: 40, amountPaise: 800, rateEffectiveFrom: "2026-10-01",
+          ratePaisePerKm: 20, dailyBusinessKmRecordId: dailyRecords[index].id,
+          dailyBusinessKmRevision: 7 + index,
+        },
+      })),
+      visits: [], expenses: [],
+      rateHistory: [{ effectiveFrom: "2026-10-01", ratePaisePerKm: 20,
+        savedAt: "2026-10-01T00:00:00.000Z", isDefault: true }],
+      rateHistoryRecord: { id: "maintenance-rate-history", revision: 1 },
+    };
+    const service = new FullCostBreakevenService(
+      { list: async () => [{ id: vehicleId, revision: 1, data: { lifecycleState: "active" } }] } as never,
+      { listVehicleRecords: async () => maintenanceRead } as never,
+      {
+        listExpenseEntries: async () => [], listDailyExpenseOutputs: async () => [],
+        listFuelPurchases: async () => purchases(),
+        listFuelCostRateHistory: async () => [],
+        listFuelIntervalOutputs: async () => calculateFuelIntervals(purchases().map(item => item.data as never)),
+      } as never,
+      { getReport: async () => ({ businessStartDate: "2026-01-01",
+        businessSettingsSourceId: "business-settings:primary", businessSettingsRevision: 1,
+        result: { sources: [] } }) } as never,
+      { submittedTripFinancialRecords: async () => [] } as never,
+      { list: async () => dailyRecords } as never,
+    );
+
+    const first = await service.calculate(dates[0], dates[1]);
+    expect(first.daily.map(row => row.costs)).toEqual([
+      expect.objectContaining({ fuel: 4_000, maintenance: 800 }),
+      expect.objectContaining({ fuel: 5_000, maintenance: 800 }),
+    ]);
+    expect(first.fullCostBreakeven.totalCostPaise).toBe(10_600);
+
+    correctedPartial = makePurchase("fuel-day-one-partial", 2, dates[0], "09:00", 120, true, 2_500);
+    const corrected = await service.calculate(dates[0], dates[1]);
+    expect(corrected.daily.map(row => row.costs)).toEqual([
+      expect.objectContaining({ fuel: 4_400, maintenance: 800 }),
+      expect.objectContaining({ fuel: 5_000, maintenance: 800 }),
+    ]);
+    expect(corrected.fullCostBreakeven.totalCostPaise).toBe(11_000);
+    expect(corrected.componentResults.fuel.provenance).toContainEqual({
+      sourceId: "fuel-day-one-partial", revision: 2,
+    });
+    expect(corrected.componentResults.maintenance.value).toBe(1_600);
+  });
+
 });
