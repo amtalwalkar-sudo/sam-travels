@@ -163,8 +163,8 @@ class AdminFormsCapacitorAcceptanceTest {
             // Exercise the remaining payment and prepayment form lifecycles through
             // the native-hosted WebView, then prove their feature records are durable in Room.
             click(activity, "Record payment")
-            set(activity, "Payment date", "2026-11-15")
-            set(activity, "Amount paid (₹)", "5000")
+            set(activity, "Payment date", "2026-02-01")
+            set(activity, "Amount paid (₹)", "10000")
             click(activity, "Save payment")
             assertTrue("Loan payment saved", await(activity,
                 "document.body.innerText.includes('Payment recorded atomically')", 20000))
@@ -176,7 +176,7 @@ class AdminFormsCapacitorAcceptanceTest {
                 db.records().get(paymentRecord!!.id) != null)
 
             click(activity, "Prepay principal")
-            set(activity, "Prepayment date", "2026-11-15")
+            set(activity, "Prepayment date", "2026-02-01")
             set(activity, "Principal amount (₹)", "1000")
             click(activity, "Preview prepayment")
             assertTrue("Prepayment preview rendered", await(activity,
