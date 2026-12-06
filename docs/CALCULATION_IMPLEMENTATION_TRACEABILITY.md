@@ -291,3 +291,20 @@ The Android failure on the preceding head was a test-fixture defect: Fuel purcha
 **Remaining non-CI item:** physical phone testing remains deferred to the agreed final stage. This does not invalidate the six green automated gates and is not represented as completed.
 
 **Phase boundary:** PR #116 completes the remaining Phase 2 Fuel historical maturation/backfill automated acceptance. Phase 3 remains paused until explicit project closeout authorization. PR #116 remains draft and unmerged.
+
+
+## Phase 3 — Full-Cost composition
+
+**Status: implementation in progress on `feature/full-cost-composition-phase3`; not yet CI-verified.** Product authority is Breakeven Contract v2.1 Addendum K, explicitly approved 2026-12-06. It retains the dependency plan's two outputs: Operating Breakeven excludes traffic challans; Full-Cost Breakeven includes paid traffic challans. Driver Target continues to use Full-Cost.
+
+| Requirement | Implementation | Automated regression | Status |
+|---|---|---|---|
+| Versioned two-output contract supersedes old single-output restriction | `docs/BREAKEVEN_AND_DRIVER_TARGET_CALCULATION_CONTRACT.md` Addendum K; dependency plan reconciliation | Documentation review | Recorded; CI pending |
+| Both outputs derive from the same source projection and period | `calculateFullCostBreakevenV1` composes Operating and Full-Cost summaries from the same daily rows, component results and shared prerequisites | `tests/full-cost-breakeven.test.ts` | Implemented; CI pending |
+| Paid traffic challans excluded from Operating and included in Full-Cost | Domain output composition | `tests/full-cost-breakeven.test.ts` | Implemented; CI pending |
+| Challan source failure does not block Operating but withholds Full-Cost total | Per-output required component readiness; withheld totals are omitted and verified subtotals remain explicitly labelled | `tests/full-cost-breakeven.test.ts` | Implemented; CI pending |
+| Rendered Performance readiness shows separate outputs | `packages/features/performance/presentation/PerformanceFullCostReadinessPanel.tsx` | `tests/full-cost-breakeven-readiness-panel.test.tsx` (existing independent component cases); dedicated two-output rendered assertion pending | Partially implemented; CI pending |
+| First-use partial component visibility; no complete-looking total | Output summary includes only available component values in verified subtotal and omits total while required components are withheld | Domain regression added; rendered regression still to add | In progress |
+| Historical Fuel backfill invalidates affected Full-Cost periods without mixed revisions | Existing shared source projection and revision fence; integration acceptance still to verify | Existing historical Fuel and snapshot tests; Phase 3-specific invalidation assertion pending | Pending verification |
+
+PR target: draft PR #117, stacked on the Phase 2 branch; PR #116 remains unchanged, draft and unmerged. No Phase 3 completion or green-CI claim until all required gates pass on the exact final head.
