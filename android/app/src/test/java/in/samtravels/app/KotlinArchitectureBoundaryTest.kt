@@ -302,6 +302,16 @@ class KotlinArchitectureBoundaryTest {
         assertTrue(declarationViolations(unsafe, "android/app/src/main/java/in/samtravels/app/RecordPlugin.kt").isEmpty())
     }
 
+    private fun dynamicLoadingViolations(source: String, relative: String): List<String> =
+        withParsed(source) { file ->
+            val calls = callNames(file)
+            val imports = file.importDirectives.mapNotNull { it.importPath?.pathStr }
+            if ("forName" in calls || imports.any { it.startsWith("java.lang.reflect.") } ||
+                "DexClassLoader" in calls || imports.any { it.contains("DexClassLoader") }
+            ) listOf(relative + ": reflection/dynamic loading bypasses static architecture enforcement")
+            else emptyList()
+        }
+
     @Test
     fun kotlinPsiRejectsReflectionAndDynamicClassLoading() {
         val unsafe = """
@@ -309,8 +319,10 @@ class KotlinArchitectureBoundaryTest {
             fun load(name: String) = Class.forName(name)
             fun loadDex(path: String) = dalvik.system.DexClassLoader(path, null, null, null)
         """.trimIndent()
-        val calls = withParsed(unsafe) { file -> callNames(file) }
-        assertTrue("Class.forName must be visible to the architecture guard", "forName" in calls)
-        assertTrue("DexClassLoader must be visible to the architecture guard", unsafe.contains("DexClassLoader"))
+        assertEquals(
+            listOf("android/app/src/main/java/in/samtravels/app/Unsafe.kt: reflection/dynamic loading bypasses static architecture enforcement"),
+            dynamicLoadingViolations(unsafe, "android/app/src/main/java/in/samtravels/app/Unsafe.kt"),
+        )
+        assertTrue(dynamicLoadingViolations("package sample\nclass Safe", "Safe.kt").isEmpty())
     }
 }
