@@ -180,7 +180,7 @@ describe("Performance source readiness propagation", () => {
     expect(result.sourceReadiness.fuel).toMatchObject({ status: "available", value: 1_000 });
     expect(result.sourceReadiness.emi).toMatchObject({ status: "available", value: 2_000 });
     expect(result.sourceReadiness.compliance).toMatchObject({ status: "available", value: 500 });
-    expect(result.period.profitReadiness.status).toBe("incomplete");
+    expect(result.period.profitReadiness.status).toBe("unavailable");
     expect("value" in result.period.profitReadiness).toBe(false);
   });
 
@@ -202,7 +202,7 @@ describe("Performance source readiness propagation", () => {
     expect(result.sourceReadiness.fuel).not.toHaveProperty("value");
     expect(result.sourceReadiness.maintenance).toMatchObject({ status: "available", value: 2_000 });
     expect(result.sourceReadiness.emi).toMatchObject({ status: "available", value: 2_000 });
-    expect(result.period.profitReadiness.status).toBe("incomplete");
+    expect(result.period.profitReadiness.status).toBe("unavailable");
     expect("value" in result.period.profitReadiness).toBe(false);
   });
 
