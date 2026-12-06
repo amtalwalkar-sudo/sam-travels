@@ -3,7 +3,7 @@ import { defaultPerformanceSourceReadinessV1, type PerformanceSourceReadinessV1 
 import { performanceProfitReadinessV1, performanceProfitReadinessSetV1 } from "./performance-calculation-readiness";
 import {
   buildPerformancePassbookV1,
-  proratedDriverTargetForRangeV1,
+  monthlyDriverTargetForRangeV1,
   type PerformancePassbookV1,
   type PerformancePassbookSourceRefV1,
 } from "./performance-passbook-v1";
@@ -342,10 +342,10 @@ export function calculatePerformanceV1(input: PerformanceCalculationInputV1): Pe
     const [ey, em] = input.periodTo.split("-").map(Number);
     return (ey - sy) * 12 + (em - sm) + 1;
   })();
-  const lifetimeTargetPaise = proratedDriverTargetForRangeV1(
+  const lifetimeTargetPaise = monthlyDriverTargetForRangeV1(
     input.monthlyDriverTargetPaise, input.businessStartDate, input.periodTo,
   );
-  const periodTargetPaise = proratedDriverTargetForRangeV1(
+  const periodTargetPaise = monthlyDriverTargetForRangeV1(
     input.monthlyDriverTargetPaise,
     input.periodFrom < input.businessStartDate ? input.businessStartDate : input.periodFrom,
     input.periodTo,
