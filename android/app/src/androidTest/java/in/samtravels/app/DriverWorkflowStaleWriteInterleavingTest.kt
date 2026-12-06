@@ -10,6 +10,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.Instant
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
 class DriverWorkflowStaleWriteInterleavingTest {
@@ -60,4 +64,43 @@ class DriverWorkflowStaleWriteInterleavingTest {
         assertEquals(1, DriverWorkflowStore.listIntents(db).size)
         assertTrue(db.records().get("driver-intent:stale-pwa-after-overlay") == null)
     }
+    @Test fun simultaneousPwaAndOverlayQueueCallsCommitOnlyOneIntentAndPersistConflictEvidence() {
+        DriverWorkflowIdentityTestFixtures.seed(db, "concurrent-driver", "concurrent-person")
+        val at = Instant.now().toString()
+        val pwa = command("concurrent-pwa", "pwa").put("transitionAt", at)
+        val overlay = command("concurrent-overlay", "native_overlay").put("transitionAt", at)
+        val ready = CountDownLatch(2)
+        val release = CountDownLatch(1)
+        val executor = Executors.newFixedThreadPool(2)
+        try {
+            fun submit(value: JSONObject) = executor.submit<String> {
+                ready.countDown()
+                check(release.await(5, TimeUnit.SECONDS))
+                runCatching { DriverWorkflowStore.queue(db, value); "accepted" }
+                    .getOrElse { it.message ?: "unknown_failure" }
+            }
+            val first = submit(pwa)
+            val second = submit(overlay)
+            assertTrue(ready.await(5, TimeUnit.SECONDS))
+            release.countDown()
+            val outcomes = listOf(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS))
+            assertEquals(1, outcomes.count { it == "accepted" })
+            assertEquals(1, outcomes.count { it == "competing_transition_pending" })
+            val pending = DriverWorkflowStore.listIntents(db).filter {
+                it.optString("status") == "pending_location"
+            }
+            assertEquals(1, pending.size)
+            assertEquals(0, DriverWorkflowStore.snapshot(db).getInt("revision"))
+            val conflictRows = db.records().list().filter { row ->
+                JSONObject(row.json).optJSONObject("data")?.optString("kind") == "operational_command_conflict"
+            }
+            assertEquals(1, conflictRows.size)
+            assertEquals("competing_revision_conflict",
+                JSONObject(conflictRows.single().json).getJSONObject("data").getString("decision"))
+        } finally {
+            release.countDown()
+            executor.shutdownNow()
+        }
+    }
+
 }
