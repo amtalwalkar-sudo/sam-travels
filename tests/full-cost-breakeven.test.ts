@@ -210,4 +210,64 @@ describe("Full-cost breakeven calculation v1", () => {
     }
   });
 
+  it("composes separate Operating and Full-Cost outputs with paid challans only in Full-Cost", () => {
+    const result = calculateFullCostBreakevenV1(fixture({
+      dailyActivity: [{
+        date: "2026-11-01", businessKm: 10, fuelCostPaise: 1000, maintenanceCostPaise: 200,
+        distanceSourceId: "distance-operating-full", distanceSourceRevision: 1,
+      }],
+      datedCosts: [
+        { date: "2026-11-01", amountPaise: 300, kind: "platform-fee", sourceId: "platform-paid", sourceRevision: 1 },
+        { date: "2026-11-01", amountPaise: 400, kind: "miscellaneous", sourceId: "misc-paid", sourceRevision: 1 },
+        { date: "2026-11-01", amountPaise: 500, kind: "compliance", sourceId: "compliance-daily", sourceRevision: 1 },
+        { date: "2026-11-01", amountPaise: 600, kind: "emi", sourceId: "emi-daily", sourceRevision: 1 },
+        { date: "2026-11-01", amountPaise: 700, kind: "traffic-challan", sourceId: "challan-paid", sourceRevision: 1 },
+      ],
+      completeness: [
+        { source: "fuel-rate-history", status: "complete" },
+        { source: "maintenance-accruals", status: "complete" },
+        { source: "active-driving-day-distance", status: "complete" },
+        { source: "business-expenses", status: "complete" },
+        { source: "trip-financials", status: "complete" },
+        { source: "compliance-allocation", status: "complete" },
+        { source: "emi-allocation", status: "complete" },
+      ],
+    }));
+    expect(result.operatingBreakeven).toMatchObject({ status: "complete", totalCostPaise: 3000 });
+    expect(result.fullCostBreakeven).toMatchObject({ status: "complete", totalCostPaise: 3700 });
+    expect(result.operatingBreakeven.daily[0].totalCostPaise).toBe(3000);
+    expect(result.fullCostBreakeven.daily[0].totalCostPaise).toBe(3700);
+    expect(result.operatingBreakeven.weekly.reduce((sum, row) => sum + (row.totalCostPaise ?? 0), 0)).toBe(3000);
+  });
+
+  it("keeps Operating Breakeven complete when challan evidence is unavailable and withholds Full-Cost total", () => {
+    const result = calculateFullCostBreakevenV1(fixture({
+      dailyActivity: [{
+        date: "2026-11-01", businessKm: 10, fuelCostPaise: 1000, maintenanceCostPaise: 200,
+        distanceSourceId: "distance-independent", distanceSourceRevision: 1,
+      }],
+      datedCosts: [
+        { date: "2026-11-01", amountPaise: 300, kind: "platform-fee", sourceId: "platform-paid", sourceRevision: 1 },
+        { date: "2026-11-01", amountPaise: 400, kind: "miscellaneous", sourceId: "misc-paid", sourceRevision: 1 },
+        { date: "2026-11-01", amountPaise: 500, kind: "compliance", sourceId: "compliance-daily", sourceRevision: 1 },
+        { date: "2026-11-01", amountPaise: 600, kind: "emi", sourceId: "emi-daily", sourceRevision: 1 },
+      ],
+      completeness: [
+        { source: "fuel-rate-history", status: "complete" },
+        { source: "maintenance-accruals", status: "complete" },
+        { source: "active-driving-day-distance", status: "complete" },
+        { source: "business-expenses", status: "complete" },
+        { source: "trip-financials", status: "complete" },
+        { source: "compliance-allocation", status: "complete" },
+        { source: "emi-allocation", status: "complete" },
+        { source: "traffic-challan-corrections", status: "unavailable", detail: "Challan source unavailable." },
+      ],
+    }));
+    expect(result.operatingBreakeven).toMatchObject({ status: "complete", totalCostPaise: 3000 });
+    expect(result.fullCostBreakeven.status).toBe("unavailable");
+    expect("totalCostPaise" in result.fullCostBreakeven).toBe(false);
+    expect(result.fullCostBreakeven.verifiedSubtotalPaise).toBe(3000);
+    expect(result.fullCostBreakeven.withheldReasons.join(" ")).toContain("Challan source unavailable.");
+  });
+
 });
