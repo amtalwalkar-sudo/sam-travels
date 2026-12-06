@@ -212,6 +212,9 @@ describe("Full-cost breakeven calculation v1", () => {
 
   it("composes separate Operating and Full-Cost outputs with paid challans only in Full-Cost", () => {
     const result = calculateFullCostBreakevenV1(fixture({
+      businessStartDate: "2026-01-01",
+      businessStartDateSourceRef: { sourceId: "business-settings", revision: 1 },
+      vehicleIdentity: { vehicleId: "vehicle-1", vehicleRevision: 1 },
       dailyActivity: [{
         date: "2026-11-01", businessKm: 10, fuelCostPaise: 1000, maintenanceCostPaise: 200,
         distanceSourceId: "distance-operating-full", distanceSourceRevision: 1,
@@ -242,6 +245,9 @@ describe("Full-cost breakeven calculation v1", () => {
 
   it("keeps Operating Breakeven complete when challan evidence is unavailable and withholds Full-Cost total", () => {
     const result = calculateFullCostBreakevenV1(fixture({
+      businessStartDate: "2026-01-01",
+      businessStartDateSourceRef: { sourceId: "business-settings", revision: 1 },
+      vehicleIdentity: { vehicleId: "vehicle-1", vehicleRevision: 1 },
       dailyActivity: [{
         date: "2026-11-01", businessKm: 10, fuelCostPaise: 1000, maintenanceCostPaise: 200,
         distanceSourceId: "distance-independent", distanceSourceRevision: 1,
