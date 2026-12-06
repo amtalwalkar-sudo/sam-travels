@@ -133,4 +133,54 @@ describe("authoritative completion transaction", () => {
     expect(restoredEvidence).toHaveLength(1);
   });
 
+  it("serializes concurrent cross-surface acceptance at the durable revision boundary", async () => {
+    const repository = new DexieDriverWorkflowRepository();
+    const at = "2026-11-06T10:00:00.000Z";
+    const pwa = createDriverCommand(await repository.getSnapshot(), "shift_start", "pwa", "race-pwa", at);
+    const overlay = createDriverCommand(await repository.getSnapshot(), "shift_start", "native_overlay", "race-overlay", at);
+
+    const outcomes = await Promise.allSettled([
+      repository.queueIntent({ command: pwa, status: "pending_location", createdAt: at, updatedAt: at }),
+      repository.queueIntent({ command: overlay, status: "pending_location", createdAt: at, updatedAt: at }),
+    ]);
+
+    expect(outcomes.filter(result => result.status === "fulfilled")).toHaveLength(1);
+    expect(outcomes.filter(result => result.status === "rejected")).toHaveLength(1);
+    const pending = await repository.listPending();
+    expect(pending).toHaveLength(1);
+    expect(pending[0].command.eventId).toBe(
+      outcomes[0].status === "fulfilled" ? "race-pwa" : "race-overlay",
+    );
+    expect(await repository.getSnapshot()).toMatchObject({ state: "idle", revision: 0 });
+    const conflicts = (await browserDatabase.records.toArray()).filter(row =>
+      (row.data as { kind?: string }).kind === "operational_command_conflict"
+    );
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0].data).toMatchObject({
+      decision: "competing_revision_conflict", currentRevision: 0, currentState: "idle",
+    });
+  });
+
+  it("serializes simultaneous duplicate completion into one event, revision and outbox delivery", async () => {
+    const repository = new DexieDriverWorkflowRepository();
+    const at = "2026-11-06T10:00:00.000Z";
+    const command = createDriverCommand(await repository.getSnapshot(), "shift_start", "pwa", "race-complete", at);
+    await repository.queueIntent({
+      command, status: "pending_location", createdAt: at, updatedAt: at,
+    });
+
+    const results = await Promise.all([
+      repository.completeIntent(command.eventId, gpsAt(at), at),
+      repository.completeIntent(command.eventId, gpsAt(at), at),
+    ]);
+
+    expect(results[0]).toEqual(results[1]);
+    expect(await repository.listEvents()).toHaveLength(1);
+    expect(await browserDatabase.table("driverOutbox").toArray()).toMatchObject([
+      { id: "driver-state:1", eventId: "race-complete", revision: 1, delivered: false },
+    ]);
+    expect(await repository.getSnapshot()).toMatchObject({ revision: 1, lastEventId: "race-complete" });
+    expect(await repository.getIntent(command.eventId)).toMatchObject({ status: "recorded" });
+  });
+
 });
