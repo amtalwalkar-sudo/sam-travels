@@ -34,6 +34,12 @@ function fullCostIssues(result: BreakevenPeriodResultV1 | undefined, from: strin
   if (result.from !== from || result.to !== to) {
     return { status: "incomplete", reason: "Full-Cost Breakeven period does not match the requested target period." };
   }
+  if (result.fullCostBreakeven.status !== "complete" ||
+      !Number.isSafeInteger(result.fullCostBreakeven.totalCostPaise)) {
+    return { status: result.fullCostBreakeven.status === "unavailable" ? "unavailable" : "incomplete",
+      reason: result.fullCostBreakeven.withheldReasons.join("; ") ||
+        "Full-Cost Breakeven total is not complete for the selected period." };
+  }
   const unavailable = Object.values(result.componentResults).filter(item => item.status !== "available");
   const prerequisites = Object.values(result.sharedPrerequisites).filter(item => item.status !== "available");
   const incomplete = result.provenance.completeness.filter(item => item.status !== "complete");
@@ -88,8 +94,9 @@ function reconcilePeriodCosts(
   breakeven: BreakevenPeriodResultV1,
   recovery: ReadonlyMap<string, number>,
 ): string | undefined {
-  if (result.daily.length !== breakeven.daily.length) return "Performance and Full-Cost daily periods have different coverage.";
-  const fullCostByDate = new Map<string, number>(breakeven.daily.map(row => [row.date, row.totalCostPaise] as const));
+  if (result.daily.length !== breakeven.fullCostBreakeven.daily.length) return "Performance and Full-Cost daily periods have different coverage.";
+  const fullCostByDate = new Map<string, number>(breakeven.fullCostBreakeven.daily.flatMap(row =>
+    row.totalCostPaise === undefined ? [] : [[row.date, row.totalCostPaise] as const]));
   for (const row of result.daily) {
     const comparable = row.totalCostPaise - (recovery.get(row.date) ?? 0);
     if (!Number.isSafeInteger(comparable) || comparable < 0 || fullCostByDate.get(row.date) !== comparable) {
@@ -114,10 +121,10 @@ function reconcileLifetimeCosts(
   const passbookByDate = new Map<string, (typeof result.passbook.daily)[number]>(
     result.passbook.daily.map(row => [row.date, row] as const),
   );
-  if (passbookByDate.size !== breakeven.daily.length) {
+  if (passbookByDate.size !== breakeven.fullCostBreakeven.daily.length) {
     return "Performance and lifetime Full-Cost daily periods have different coverage.";
   }
-  for (const row of breakeven.daily) {
+  for (const row of breakeven.fullCostBreakeven.daily) {
     const revenue = revenueByDate.get(row.date) ?? 0;
     const performancePassbookRow = passbookByDate.get(row.date);
     if (!performancePassbookRow) return "Performance Passbook is missing " + row.date + ".";
@@ -130,7 +137,7 @@ function reconcileLifetimeCosts(
   const recoveryThroughPeriod = result.recovery.daily
     .filter(row => row.date >= result.businessStartDate && row.date <= result.periodTo)
     .reduce((sum, row) => sum + row.amountPaise, 0);
-  if (result.lifetime.costPaise - recoveryThroughPeriod !== breakeven.totalCostPaise) {
+  if (result.lifetime.costPaise - recoveryThroughPeriod !== breakeven.fullCostBreakeven.totalCostPaise) {
     return "Performance and lifetime Full-Cost totals do not reconcile.";
   }
   return undefined;
@@ -222,9 +229,9 @@ export function applyPerformanceFullCostDriverTargetV1(input: {
   }
 
   let periodPosition = !periodReason && fullCost.period && result.period.targetPaise !== undefined
-    ? result.period.revenuePaise - fullCost.period.totalCostPaise - result.period.targetPaise : undefined;
+    ? result.period.revenuePaise - fullCost.period.fullCostBreakeven.totalCostPaise! - result.period.targetPaise : undefined;
   let lifetimePosition = !lifetimeReason && fullCost.lifetime && result.lifetime.targetPaise !== undefined
-    ? result.lifetime.revenuePaise - fullCost.lifetime.totalCostPaise - result.lifetime.targetPaise : undefined;
+    ? result.lifetime.revenuePaise - fullCost.lifetime.fullCostBreakeven.totalCostPaise! - result.lifetime.targetPaise : undefined;
   if (periodPosition !== undefined && !Number.isSafeInteger(periodPosition)) {
     periodPosition = undefined;
     periodReason = "Selected-period Driver Target position exceeds the safe paise range.";
@@ -266,15 +273,15 @@ export function applyPerformanceFullCostDriverTargetV1(input: {
   }
 
   const monthlyTargetPositions = periodReadiness.status === "available" && fullCost.period
-    ? Object.freeze(fullCost.period.monthly.map(month => {
-        const rows = result.daily.filter(row => row.date.startsWith(month.month + "-"));
+    ? Object.freeze(fullCost.period.fullCostBreakeven.monthly.map(month => {
+        const rows = result.daily.filter(row => row.date.startsWith(month.period + "-"));
         const monthFrom = rows[0]?.date;
         const monthTo = rows[rows.length - 1]?.date;
         const targetPaise = monthFrom && monthTo
           ? proratedDriverTargetForRangeV1(result.period.monthlyDriverTargetPaise!, monthFrom, monthTo) : 0;
         const revenuePaise = rows.reduce((sum, row) => sum + row.grossRevenuePaise, 0);
         return Object.freeze({
-          month: month.month, revenuePaise, fullCostPaise: month.totalCostPaise,
+          month: month.period, revenuePaise, fullCostPaise: month.totalCostPaise!,
           targetPaise, positionPaise: revenuePaise - month.totalCostPaise - targetPaise,
         });
       }))
