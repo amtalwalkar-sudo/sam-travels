@@ -41,6 +41,8 @@ function fullCost(costs = [1_000, 500], activeDrivingDayCount = 1): BreakevenPer
     componentId, status: "available" as const, value, provenance: [], period: { from, to },
   });
   return {
+    operatingBreakeven: { status: "complete", verifiedSubtotalPaise: costs[0] + costs[1], totalCostPaise: costs[0] + costs[1], daily: [], weekly: [], monthly: [], yearly: [], withheldReasons: [] },
+    fullCostBreakeven: { status: "complete", verifiedSubtotalPaise: costs[0] + costs[1], totalCostPaise: costs[0] + costs[1], daily: [], weekly: [], monthly: [], yearly: [], withheldReasons: [] },
     componentResults: {
       fuel: available("fuel", costs[0]), maintenance: available("maintenance"),
       "platform-fees": available("platform-fees"), "paid-challans": available("paid-challans"),
