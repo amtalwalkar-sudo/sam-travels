@@ -95,7 +95,10 @@ export type BreakevenOutputSummaryV1 = Readonly<{
 }>;
 export type BreakevenPeriodResultV1 = Readonly<{
   /** Independent verified component outcomes; withheld components never carry a numeric value. */
-  componentResults: Readonly<Record<"fuel" | "maintenance" | "platform-fees" | "paid-challans" | "miscellaneous-expenses" | "compliance" | "emi" | "confirmed-business-distance" | "active-driving-days", import("./calculation-readiness-v1").CalculationComponentResultV1<number>>>;\n  /** Operating excludes paid traffic challans; Full-Cost includes them. */\n  operatingBreakeven: BreakevenOutputSummaryV1;\n  fullCostBreakeven: BreakevenOutputSummaryV1;
+  componentResults: Readonly<Record<"fuel" | "maintenance" | "platform-fees" | "paid-challans" | "miscellaneous-expenses" | "compliance" | "emi" | "confirmed-business-distance" | "active-driving-days", import("./calculation-readiness-v1").CalculationComponentResultV1<number>>>;
+  /** Operating excludes paid traffic challans; Full-Cost includes them. */
+  operatingBreakeven: BreakevenOutputSummaryV1;
+  fullCostBreakeven: BreakevenOutputSummaryV1;
   sharedPrerequisites: Readonly<{
     businessStartDate: import("./calculation-readiness-v1").CalculationComponentResultV1<string>;
     vehicleIdentity: import("./calculation-readiness-v1").CalculationComponentResultV1<string>;
@@ -449,10 +452,6 @@ export function calculateFullCostBreakevenV1(input: BreakevenInputV1): Breakeven
   return Object.freeze({
     operatingBreakeven, fullCostBreakeven,
     componentResults: finalComponentResults,
-      ...componentResults,
-      "confirmed-business-distance": distanceResult,
-      "active-driving-days": activeDrivingDaysResult,
-    }),
     sharedPrerequisites,
     from: input.from, to: input.to,
     totalCostPaise: daily.reduce((sum, row) => safeAdd(sum, row.totalCostPaise), 0),
