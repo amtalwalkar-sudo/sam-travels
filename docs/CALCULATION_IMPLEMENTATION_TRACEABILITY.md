@@ -313,3 +313,21 @@ The Android failure on the preceding head was a test-fixture defect: Fuel purcha
 **Current exact-head verification:** run #47589490034 targets `f8847f6aa12c75ed7275e6d01c183e2ae8ef7fa7`. Architecture and web (including full web regression, build and rendered PWA acceptance) have passed. Android is still running; production geocoder, encrypted backup/restore and integrated regression have not yet reported final results. Do not claim this head green until all six gates pass on this exact SHA.
 
 **Scope and phase boundary:** No Performance redesign, Phase 4, unrelated Admin restructuring or physical phone testing is included. Physical phone testing remains deferred to the agreed final stage. PR #117 remains draft and unmerged; PR #116 remains untouched, draft and unmerged.
+
+
+## Phase 3 exact-head CI and audit continuation — 2026-12-06
+
+This entry supersedes the stale Phase 3 CI status immediately above. PR #117 head `b1b91d72f3e58b46c8a6542972fdaf9720e85670` passed exact-head CI run **#47590047946**. All six required gates completed successfully: web regression/build/rendered PWA, architecture, Android, production geocoder verification, cross-platform encrypted backup/restore, and integrated regression. The earlier references to runs #47587530327 and #47589490034 as the current or pending verification are historical and no longer describe the current head.
+
+| Phase 3 acceptance area | Current evidence | Audit status |
+|---|---|---|
+| Two independent outputs and paid-challan inclusion rule | Addendum K; domain tests verify Operating excludes paid challans and Full-Cost includes them | Implemented and tested |
+| Challan-only source failure isolation | Service and domain failure tests; Operating remains complete while Full-Cost withholds its total | Implemented and tested |
+| Period aggregation | Daily, ISO-week, calendar-month and calendar-year totals are composed from canonical daily rows | Implemented and tested; continue auditing edge cases and reconciliation |
+| Driver Target uses Full-Cost | Driver Target integration now reads explicit `fullCostBreakeven` totals | Implemented and tested |
+| Historical Fuel correction propagation | Integration test changes corrected Fuel purchase revision, recalculates the affected date, preserves Maintenance accrual, and exposes the new Fuel provenance | Implemented and tested for the exercised date/revision path |
+| Browser/Android/backup and production integration gates | Exact-head CI #47590047946 on `b1b91d72f3e58b46c8a6542972fdaf9720e85670` | All six passed |
+
+**Remaining Phase 3 audit work:** verify all legacy consumers no longer interpret the compatibility aggregate `totalCostPaise` as a complete breakeven when a required source is withheld; strengthen date/period boundary and partial-readiness aggregation tests where needed; and ensure the rendered screen presents the two outputs without a legacy single-total ambiguity. Any code change will require a fresh exact-head run of all six gates.
+
+**Phase boundary:** PR #117 remains draft and unmerged. PR #116 remains untouched, draft and unmerged. No Phase 4, unrelated Performance redesign, or physical phone testing is included.
