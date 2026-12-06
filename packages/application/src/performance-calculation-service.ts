@@ -271,7 +271,7 @@ export class PerformanceCalculationServiceV1 {
         provenance: refs.map(ref => ({ sourceId: ref.sourceId, revision: ref.revision })), period,
       }) : base;
     };
-    const incompleteVerifiedSource = (id: string, rows: readonly { verified: boolean }[],
+    const incompleteVerifiedSource = (id: string,
       refs: readonly PerformanceSourceRefV1[], period: Readonly<{ from: string; to: string }>) =>
       Object.freeze({
         componentId: id, status: "incomplete" as const,
@@ -282,7 +282,7 @@ export class PerformanceCalculationServiceV1 {
       const verifiedRows = rows.filter(row => row.verified);
       const refs = refsFor(verifiedRows);
       if (operatingCostsRead.status === "rejected") return resultFor(id, operatingCostsRead, 0, refs);
-      if (verifiedRows.length !== rows.length) return incompleteVerifiedSource(id, rows, refs, period);
+      if (verifiedRows.length !== rows.length) return incompleteVerifiedSource(id, refs, period);
       return resultForCheckedSource(id, operatingCostsRead, verifiedRows.reduce((sum, row) => sum + row.amountPaise, 0),
         refs, [source, "source-completeness:operating-costs"]);
     };
@@ -290,7 +290,7 @@ export class PerformanceCalculationServiceV1 {
     const revenueReadiness = revenueRead.status === "rejected"
       ? resultFor("revenue", revenueRead, 0, [])
       : verifiedRevenue.length !== revenue.length
-        ? incompleteVerifiedSource("revenue", revenue, refsFor(verifiedRevenue), period)
+        ? incompleteVerifiedSource("revenue", refsFor(verifiedRevenue), period)
         : resultForCheckedSource("revenue", revenueRead,
             verifiedRevenue.reduce((sum, row) => sum + row.grossFarePaise + row.cancellationFeePaise, 0),
             refsFor(verifiedRevenue), ["trip-financials", "trip-financials-and-backfills", "historical-trip-backfills", "source-completeness:revenue"]);
@@ -302,12 +302,12 @@ export class PerformanceCalculationServiceV1 {
       emi: emiRead.status === "rejected"
         ? resultFor("emi", emiRead, 0, [])
         : emiCosts.some(row => !row.verified)
-          ? incompleteVerifiedSource("emi", emiCosts, refsFor(emiCosts.filter(row => row.verified)), period)
+          ? incompleteVerifiedSource("emi", refsFor(emiCosts.filter(row => row.verified)), period)
           : resultForCheckedSource("emi", emiRead, emiCosts.reduce((sum, row) => sum + row.amountPaise, 0), refsFor(emiCosts), ["emi", "source-completeness:fixed-costs"]),
       compliance: complianceRead.status === "rejected"
         ? resultFor("compliance", complianceRead, 0, [])
         : complianceCosts.some(row => !row.verified)
-          ? incompleteVerifiedSource("compliance", complianceCosts, refsFor(complianceCosts.filter(row => row.verified)), period)
+          ? incompleteVerifiedSource("compliance", refsFor(complianceCosts.filter(row => row.verified)), period)
           : resultForCheckedSource("compliance", complianceRead, complianceCosts.reduce((sum, row) => sum + row.amountPaise, 0), refsFor(complianceCosts), ["compliance", "source-completeness:fixed-costs"]),
       manualPreBusinessCosts: resultFor("manual-pre-business-costs", manualRecoveryRead, preBusinessRecovery.reduce((sum, row) => sum + row.amountPaise, 0), refsForRecovery),
       sourceCompleteness: completenessRead.status === "rejected"
