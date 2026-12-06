@@ -163,4 +163,47 @@ describe("Performance source readiness propagation", () => {
     expect(completenessResult.sourceReadiness.revenue.status).toBe("available");
     expect(completenessResult.period.profitReadiness.status).toBe("unavailable");
   });
+
+  it("withholds unverified revenue subtotal while retaining independently verified costs", async () => {
+    const readModels = sources();
+    readModels.revenue.listVerifiedDailyRevenue = async () => [{
+      date: "2026-03-16", grossFarePaise: 10_000, cancellationFeePaise: 500,
+      verified: false, sourceRefs: [{ sourceId: "unverified-trip", revision: 1 }],
+    }];
+    const result = await new PerformanceCalculationServiceV1(readModels)
+      .calculate("2026-03-16", "2026-03-16");
+    expect(result.sourceReadiness.revenue).toMatchObject({
+      status: "incomplete",
+      reason: expect.stringContaining("unverified"),
+    });
+    expect(result.sourceReadiness.revenue).not.toHaveProperty("value");
+    expect(result.sourceReadiness.fuel).toMatchObject({ status: "available", value: 1_000 });
+    expect(result.sourceReadiness.emi).toMatchObject({ status: "available", value: 2_000 });
+    expect(result.sourceReadiness.compliance).toMatchObject({ status: "available", value: 500 });
+    expect(result.period.profitReadiness.status).toBe("incomplete");
+    expect("value" in result.period.profitReadiness).toBe(false);
+  });
+
+  it("withholds unverified cost subtotal while retaining verified revenue and other costs", async () => {
+    const readModels = sources();
+    readModels.operatingCosts.listDailyCosts = async () => [
+      { date: "2026-03-16", kind: "fuel", amountPaise: 1_000, verified: false,
+        sourceRefs: [{ sourceId: "unverified-fuel", revision: 1 }] },
+      { date: "2026-03-16", kind: "maintenance", amountPaise: 2_000, verified: true,
+        sourceRefs: [{ sourceId: "maintenance", revision: 1 }] },
+    ];
+    const result = await new PerformanceCalculationServiceV1(readModels)
+      .calculate("2026-03-16", "2026-03-16");
+    expect(result.sourceReadiness.revenue).toMatchObject({ status: "available", value: 10_500 });
+    expect(result.sourceReadiness.fuel).toMatchObject({
+      status: "incomplete",
+      reason: expect.stringContaining("unverified"),
+    });
+    expect(result.sourceReadiness.fuel).not.toHaveProperty("value");
+    expect(result.sourceReadiness.maintenance).toMatchObject({ status: "available", value: 2_000 });
+    expect(result.sourceReadiness.emi).toMatchObject({ status: "available", value: 2_000 });
+    expect(result.period.profitReadiness.status).toBe("incomplete");
+    expect("value" in result.period.profitReadiness).toBe(false);
+  });
+
 });
