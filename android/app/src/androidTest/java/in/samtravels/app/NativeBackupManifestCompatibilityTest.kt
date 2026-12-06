@@ -18,6 +18,27 @@ class NativeBackupManifestCompatibilityTest {
     @Test fun canonicalInterchangeManifestFailsClosedForOmittedFeatureRows() {
         val manifest = NativeFeatureBackupManifestCompatibility.canonicalParticipantManifest()
         assertEquals(11, manifest.length())
+        // Keep the canonical interchange owner -> feature -> validator contract explicit.
+        // This catches a renamed, orphaned or incorrectly attributed participant even when
+        // the manifest count and uniqueness checks still happen to pass.
+        val expectedOwners = mapOf(
+            "business-settings-records" to ("business-settings" to "business-settings-records-v1"),
+            "vehicle-records" to ("vehicle" to "vehicle-records-v1"),
+            "driver-records" to ("driver-records" to "driver-records-v1"),
+            "compliance-records" to ("compliance" to "compliance-records-v1"),
+            "maintenance-records" to ("maintenance" to "maintenance-records-v1"),
+            "finance-records" to ("finance" to "finance-records-v1"),
+            "business-expenses-records" to ("business-expenses" to "business-expenses-records-v1"),
+            "performance-records" to ("performance" to "performance-records-v1"),
+            "work-driver-state" to ("work" to "work-driver-state-v1"),
+            "logbook-events" to ("logbook" to "logbook-events-v1"),
+            "platform-records" to ("platform" to "platform-records-v1"),
+        )
+        val actualOwners = (0 until manifest.length()).associate { index ->
+            val owner = manifest.getJSONObject(index)
+            owner.getString("id") to (owner.getString("featureId") to owner.getString("restoreValidatorId"))
+        }
+        assertEquals("Every canonical owner maps to its feature and restore validator", expectedOwners, actualOwners)
         val ownerIds = mutableSetOf<String>()
         val validatorIds = mutableSetOf<String>()
         for (index in 0 until manifest.length()) {
