@@ -362,3 +362,20 @@ This closeout supersedes the earlier Phase 3 continuation entries above.
 
 **Phase boundary:** Phase 3 retains Operating Breakeven (excluding traffic challans) and Full-Cost Breakeven (including paid challans), as required by Addendum K. No Performance redesign or unrelated Admin restructuring is included. PR #117 remains draft and unmerged; PR #116 remains untouched, draft and unmerged.
 
+## Phase 3 final automated closeout — 2026-12-06
+
+The Phase 3 closeout implementation and regressions passed all six required CI jobs on exact head `9f51bf08d289cf168473045af1927b67a391bc1d`, run **#47599028509**:
+
+| Required gate | Result |
+|---|---|
+| Web regression, production build and rendered PWA acceptance | Passed |
+| Architecture | Passed |
+| Android Room, Work coordination, process-restart recovery and backup reliability | Passed |
+| Production geocoder verification | Passed |
+| Cross-platform encrypted backup restore through Browser/Dexie | Passed |
+| Integrated regression gate | Passed |
+
+The closeout includes the date-scoped historical Fuel correction regression, source-revision snapshot rejection coverage, cross-year/partial-readiness period reconciliation, explicit dual-output presentation, and Driver Target's Full-Cost-only dependency. Earlier Phase 3 entries that say acceptance or exact-head CI is pending are superseded by this final evidence.
+
+**Phase 3 automated acceptance: complete.** Physical phone testing remains deferred to the agreed final stage and is not claimed as complete. PR #117 remains draft and unmerged; PR #116 remains untouched, draft and unmerged. Phase 4 may now begin on a separate stacked draft PR.
+
