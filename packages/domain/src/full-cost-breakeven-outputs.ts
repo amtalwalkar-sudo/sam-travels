@@ -12,7 +12,7 @@ export type BreakevenOutputSummaryV1 = Readonly<{
   yearly: readonly Readonly<{ period: string; from: string; to: string; verifiedSubtotalPaise: number; totalCostPaise?: number; complete: boolean }>[];
   withheldReasons: readonly string[];
 }>;
-const DAY_MS = 86_400_000, DATE = /^\\d{4}-\\d{2}-\\d{2}$/;
+const DAY_MS = 86_400_000, DATE = /^\d{4}-\d{2}-\d{2}$/;
 export function assertBreakevenDate(value: string): void {
   if (!DATE.test(value) || !Number.isFinite(Date.parse(value + "T00:00:00Z")) ||
       new Date(Date.parse(value + "T00:00:00Z")).toISOString().slice(0,10) !== value) {
