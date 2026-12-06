@@ -23,9 +23,16 @@ function breakeven(from: string, to: string): BreakevenPeriodResultV1 {
     { sourceId: "emi-source", revision: 1 },
     { sourceId: "compliance-source", revision: 1 },
   ];
+  const summary = {
+    status: "complete" as const, verifiedSubtotalPaise: 3_500, totalCostPaise: 3_500,
+    daily: daily.map(row => ({ date: row.date, verifiedSubtotalPaise: row.totalCostPaise,
+      totalCostPaise: row.totalCostPaise, complete: true })),
+    weekly: [], monthly: [{ period: "2026-03", from, to, verifiedSubtotalPaise: 3_500,
+      totalCostPaise: 3_500, complete: true }], yearly: [], withheldReasons: [],
+  };
   return {
-    operatingBreakeven: { status: "complete", verifiedSubtotalPaise: 3_500, totalCostPaise: 3_500, daily: [], weekly: [], monthly: [], yearly: [], withheldReasons: [] },
-    fullCostBreakeven: { status: "complete", verifiedSubtotalPaise: 3_500, totalCostPaise: 3_500, daily: [], weekly: [], monthly: [], yearly: [], withheldReasons: [] },
+    operatingBreakeven: summary,
+    fullCostBreakeven: summary,
     componentResults: {
       fuel: available("fuel", 1_000), maintenance: available("maintenance"),
       "platform-fees": available("platform-fees"), "paid-challans": available("paid-challans"),
