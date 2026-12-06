@@ -34,7 +34,7 @@ The normative requirements remain in `SHARED_FOUNDATION_ENFORCEMENT_CONTRACT.md`
 
 ## Diagnostics non-interference acceptance
 
-The browser diagnostics suite now injects a diagnostics-table write failure and verifies two independent properties: recording the diagnostic remains best-effort (it does not reject), and the authoritative Dexie workflow repository can still persist its pending intent with the expected unchanged operational snapshot. Android's corresponding Room-side failure-isolation proof remains open.
+The browser diagnostics suite now injects a diagnostics-table write failure and verifies two independent properties: recording the diagnostic remains best-effort (it does not reject), and the authoritative Dexie workflow repository can still persist its pending intent with the expected unchanged operational snapshot. Android now has a corresponding Room-side failure-isolation instrumentation test: diagnostic SharedPreferences failures are injected before an authoritative Room workflow intent is committed. This complements the browser diagnostics-table failure test; it does not certify physical-device storage behavior.
 
 ## Expanded acceptance evidence — transaction and durability slice
 
@@ -85,3 +85,8 @@ After Phase 4B evidence is complete, proceed to Phase 5. The first Phase 5 modul
 ## Expanded evidence — feature financial side-record rollback
 
 The native cancellation-fee submission acceptance test now injects failure independently at each write in the multi-record submission transaction: the financial obligation update, the canonical form working-copy update, and creation of the next-trip continuation record. For each injected failure it verifies that the obligation remains pending, the draft remains in progress with its saved fee, and no continuation record is committed. The database is closed and reopened before repeating those assertions, proving the rollback is durable rather than an in-memory observation. This is targeted Room evidence for this feature transaction; it does not yet certify every feature side-record owner or cross-runtime semantic parity.
+
+
+## Expanded evidence — Room migration retry
+
+The Room migration rollback test now continues beyond verifying that an injected v1→v2 migration failure leaves the original v1 database intact. It reopens that same file using the production v1→v2→v3 migration chain, verifies the database reaches v3, and checks that the legacy workflow record and event survive. This is a targeted Room retry proof; browser retry and the other migration source paths remain open. The test is pending exact-head CI validation.
