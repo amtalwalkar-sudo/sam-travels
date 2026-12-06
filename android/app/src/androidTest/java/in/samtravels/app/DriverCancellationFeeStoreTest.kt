@@ -220,11 +220,11 @@ class DriverCancellationFeeStoreTest {
         val boundaries = listOf(
             FailureBoundary(
                 "obligation",
-                "CREATE TRIGGER fail_fee_obligation BEFORE UPDATE ON records WHEN NEW.id = 'work:trip-financial-obligation:fee-atomic-trip' BEGIN SELECT RAISE(ABORT, 'injected_fee_obligation_failure'); END",
+                "CREATE TRIGGER fail_fee_obligation BEFORE INSERT ON records WHEN NEW.id = 'work:trip-financial-obligation:fee-atomic-trip' BEGIN SELECT RAISE(ABORT, 'injected_fee_obligation_failure'); END",
             ),
             FailureBoundary(
                 "draft",
-                "CREATE TRIGGER fail_fee_draft BEFORE UPDATE ON records WHEN NEW.id = '__sam_travels_form_working_copy__:work.trip-cancellation-fee:fee-atomic-trip' BEGIN SELECT RAISE(ABORT, 'injected_fee_draft_failure'); END",
+                "CREATE TRIGGER fail_fee_draft BEFORE INSERT ON records WHEN NEW.id = '__sam_travels_form_working_copy__:work.trip-cancellation-fee:fee-atomic-trip' BEGIN SELECT RAISE(ABORT, 'injected_fee_draft_failure'); END",
             ),
             FailureBoundary(
                 "continuation",
