@@ -331,3 +331,20 @@ This entry supersedes the stale Phase 3 CI status immediately above. PR #117 hea
 **Remaining Phase 3 audit work:** verify all legacy consumers no longer interpret the compatibility aggregate `totalCostPaise` as a complete breakeven when a required source is withheld; strengthen date/period boundary and partial-readiness aggregation tests where needed; and ensure the rendered screen presents the two outputs without a legacy single-total ambiguity. Any code change will require a fresh exact-head run of all six gates.
 
 **Phase boundary:** PR #117 remains draft and unmerged. PR #116 remains untouched, draft and unmerged. No Phase 4, unrelated Performance redesign, or physical phone testing is included.
+
+
+## Phase 3 dual-output presentation audit — 2026-12-06
+
+The exact-head CI result for `53a80000a7d20f3b6eb243cab6a485cfd1838017` is green (all six required gates passed). The next presentation audit found a remaining diagnostic surface that still displayed the legacy single aggregate and period buckets as if they were Full-Cost. That surface now renders the explicit `operatingBreakeven` and `fullCostBreakeven` summaries, including independent readiness, withheld reasons, and subtotal-vs-complete-total labels at daily, weekly, monthly and yearly levels. It no longer displays the compatibility aggregate as a breakeven output.
+
+The main Performance ledger labels now explicitly distinguish ledger costs (which include paid challans and recovery allocations) from the separate Operating and Full-Cost Breakeven outputs. The monthly table caption states the same distinction. Driver Target continues to consume only the Full-Cost summary.
+
+| Presentation / consumer | Contract after audit |
+|---|---|
+| Full-Cost diagnostic panel | Explicit Operating and Full-Cost outputs only; legacy aggregate and period totals are not presented |
+| Performance readiness panel | Renders both output summaries independently |
+| Performance period/lifetime cost KPIs | Labelled Performance ledger costs, not breakeven; explanatory copy identifies paid challans and recovery allocations |
+| Daily and monthly Performance tables | Ledger cost subtotal terminology; monthly caption distinguishes the two breakeven outputs |
+| Driver Target and passbook | Full-Cost only; withheld unless complete Full-Cost evidence is available |
+
+The presentation changes are committed but require fresh exact-head CI. PR #117 remains draft and unmerged; PR #116 remains untouched and unmerged.
