@@ -102,6 +102,61 @@ describe("Performance service Driver Target orchestration", () => {
     expect(result.passbook.actualEligibleSurplusPaise).toBe(7_000);
   });
 
+  it("keeps verified actual P&L available but withholds Driver Target when Full-Cost is incomplete", async () => {
+    const complete = breakeven("2026-03-16", "2026-03-16");
+    const incomplete = {
+      ...complete,
+      componentResults: {
+        ...complete.componentResults,
+        maintenance: {
+          componentId: "maintenance", status: "incomplete" as const,
+          reason: "maintenance accrual requires review", provenance: [],
+        },
+      },
+    } as BreakevenPeriodResultV1;
+    const sources: PerformanceCalculationReadModelsV1 = {
+      businessSettings: { getBusinessStartDate: async () => "2026-03-15" },
+      driverTarget: { getMonthlyTargetPaise: async () => 31_000 },
+      revenue: { listVerifiedDailyRevenue: async () => [{
+        date: "2026-03-16", grossFarePaise: 10_500, cancellationFeePaise: 0,
+        verified: true, sourceRefs: [{ sourceId: "fare-source", revision: 1 }],
+      }] },
+      operatingCosts: {
+        calculateFullCost: async () => incomplete,
+        listDailyCosts: async () => [{
+          date: "2026-03-16", kind: "fuel", amountPaise: 1_000, verified: true,
+          sourceRefs: [{ sourceId: "fuel-source", revision: 1 }],
+        }],
+      },
+      emi: { listDailyEmiAllocations: async () => [{
+        date: "2026-03-16", kind: "emi", amountPaise: 2_000, verified: true,
+        sourceRefs: [{ sourceId: "emi-source", revision: 1 }],
+      }] },
+      compliance: { listDailyComplianceAllocations: async () => [{
+        date: "2026-03-16", kind: "compliance", amountPaise: 500, verified: true,
+        sourceRefs: [{ sourceId: "compliance-source", revision: 1 }],
+      }] },
+      manualPreBusinessCosts: { listEntries: async () => [] },
+      completeness: { getCompleteness: async () => [{ source: "all", status: "complete" }] },
+    };
+    const result = await new PerformanceCalculationServiceV1(sources)
+      .calculate("2026-03-16", "2026-03-16");
+
+    expect(result.sourceReadiness.revenue).toMatchObject({ status: "available", value: 10_500 });
+    expect(result.sourceReadiness.fuel).toMatchObject({ status: "available", value: 1_000 });
+    expect(result.sourceReadiness.emi).toMatchObject({ status: "available", value: 2_000 });
+    expect(result.sourceReadiness.compliance).toMatchObject({ status: "available", value: 500 });
+    expect(result.period.profitReadiness.status).toBe("available");
+    expect("value" in result.period.profitReadiness).toBe(true);
+    expect(result.period.targetAchievementReadiness).toMatchObject({
+      status: "incomplete",
+      reason: expect.stringContaining("maintenance accrual requires review"),
+    });
+    expect("value" in result.period.targetAchievementReadiness).toBe(false);
+    expect(result.lifetime.targetAchievementReadiness.status).toBe("incomplete");
+    expect("value" in result.lifetime.targetAchievementReadiness).toBe(false);
+  });
+
   it("propagates a historical Fuel correction into only the affected Performance P&L and target outputs", async () => {
     const dates = ["2026-03-16", "2026-03-17"] as const;
     let firstFuelAmountPaise = 4_000;
