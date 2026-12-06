@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { PerformanceCalculationServiceV1, type PerformanceCalculationReadModelsV1 } from "../packages/application/src/performance-calculation-service";
 import type { BreakevenPeriodResultV1 } from "../packages/domain/src/full-cost-breakeven";
+import { PerformanceOperatingCostAdapterV1 } from "../packages/application/src/performance-operating-cost-adapter";
+import type { FullCostBreakevenSourceProjectionV1 } from "../packages/application/src/full-cost-breakeven-source-projection";
 
 function breakeven(from: string, to: string): BreakevenPeriodResultV1 {
   const dates: string[] = [];
@@ -99,4 +101,102 @@ describe("Performance service Driver Target orchestration", () => {
     });
     expect(result.passbook.actualEligibleSurplusPaise).toBe(7_000);
   });
+
+  it("propagates a historical Fuel correction into only the affected Performance P&L and target outputs", async () => {
+    const dates = ["2026-03-16", "2026-03-17"] as const;
+    let firstFuelAmountPaise = 4_000;
+    let firstFuelRevision = 1;
+    const makeProjection = (): FullCostBreakevenSourceProjectionV1 => {
+      const dailyActivity = dates.map((date, index) => {
+        const fuelRef = { sourceId: index === 0 ? "fuel-purchase-day-one" : "fuel-purchase-day-two",
+          revision: index === 0 ? firstFuelRevision : 1 };
+        const maintenanceRef = { sourceId: "maintenance-accrual-" + date, revision: 1 };
+        const distanceRef = { sourceId: "work:daily-business-km:vehicle-1:" + date, revision: 1 };
+        return {
+          date, businessKm: 40, activeDrivingDay: true,
+          fuelCostPaise: index === 0 ? firstFuelAmountPaise : 5_000,
+          maintenanceCostPaise: 800,
+          distanceSourceId: distanceRef.sourceId, distanceSourceRevision: distanceRef.revision,
+          sourceRefs: [fuelRef, maintenanceRef, distanceRef],
+          fuelSourceRefs: [fuelRef], maintenanceSourceRefs: [maintenanceRef],
+        };
+      });
+      const datedCosts = dates.flatMap(date => [
+        { date, amountPaise: 500, kind: "emi" as const, sourceId: "emi-" + date,
+          sourceRevision: 1, sourceRefs: [{ sourceId: "emi-" + date, revision: 1 }] },
+        { date, amountPaise: 600, kind: "compliance" as const, sourceId: "compliance-" + date,
+          sourceRevision: 1, sourceRefs: [{ sourceId: "compliance-" + date, revision: 1 }] },
+      ]);
+      return {
+        businessStartDate: dates[0], businessSettingsSourceId: "business-settings:primary",
+        businessSettingsRevision: 1, vehicleIdentity: { vehicleId: "vehicle-1", vehicleRevision: 1 },
+        dailyActivity, datedCosts,
+        completeness: [
+          { source: "fuel-rate-history", status: "complete" },
+          { source: "maintenance-accruals", status: "complete" },
+          { source: "active-driving-day-distance", status: "complete" },
+          { source: "active-driving-day-classification", status: "complete" },
+          { source: "business-expenses", status: "complete" },
+          { source: "trip-financials", status: "complete" },
+          { source: "compliance-allocation", status: "complete" },
+          { source: "emi-allocation", status: "complete" },
+        ],
+      };
+    };
+    const operatingCosts = new PerformanceOperatingCostAdapterV1({
+      getSourceProjection: async () => makeProjection(),
+    });
+    const sources: PerformanceCalculationReadModelsV1 = {
+      businessSettings: { getBusinessStartDate: async () => dates[0] },
+      driverTarget: { getMonthlyTargetPaise: async () => 31_000 },
+      revenue: { listVerifiedDailyRevenue: async () => dates.map(date => ({
+        date, grossFarePaise: 10_000, cancellationFeePaise: 0, verified: true,
+        sourceRefs: [{ sourceId: "fare-" + date, revision: 1 }],
+      })) },
+      operatingCosts,
+      emi: { listDailyEmiAllocations: async () => dates.map(date => ({
+        date, kind: "emi" as const, amountPaise: 500, verified: true,
+        sourceRefs: [{ sourceId: "emi-" + date, revision: 1 }],
+      })) },
+      compliance: { listDailyComplianceAllocations: async () => dates.map(date => ({
+        date, kind: "compliance" as const, amountPaise: 600, verified: true,
+        sourceRefs: [{ sourceId: "compliance-" + date, revision: 1 }],
+      })) },
+      manualPreBusinessCosts: { listEntries: async () => [] },
+      completeness: operatingCosts,
+    };
+    const service = new PerformanceCalculationServiceV1(sources);
+
+    const before = await service.calculate(dates[0], dates[1]);
+    expect(before.period.profitReadiness).toMatchObject({ status: "available", value: 7_200 });
+    expect(before.period.targetAchievementReadiness).toMatchObject({ status: "available", value: 5_200 });
+    expect(before.daily.map(row => row.profitReadiness)).toEqual([
+      expect.objectContaining({ status: "available", value: 4_100 }),
+      expect.objectContaining({ status: "available", value: 3_100 }),
+    ]);
+    expect(before.sourceReadiness.fuel).toMatchObject({ status: "available", value: 9_000 });
+    expect(before.sourceReadiness.maintenance).toMatchObject({ status: "available", value: 1_600 });
+
+    firstFuelAmountPaise = 4_400;
+    firstFuelRevision = 2;
+    const after = await service.calculate(dates[0], dates[1]);
+
+    expect(after.period.profitReadiness).toMatchObject({ status: "available", value: 6_800 });
+    expect(after.lifetime.profitReadiness).toMatchObject({ status: "available", value: 6_800 });
+    expect(after.period.targetAchievementReadiness).toMatchObject({ status: "available", value: 4_800 });
+    expect(after.lifetime.targetAchievementReadiness).toMatchObject({ status: "available", value: 4_800 });
+    expect(after.daily.map(row => row.profitReadiness)).toEqual([
+      expect.objectContaining({ status: "available", value: 3_700 }),
+      expect.objectContaining({ status: "available", value: 3_100 }),
+    ]);
+    expect(after.sourceReadiness.fuel).toMatchObject({ status: "available", value: 9_400 });
+    expect(after.sourceReadiness.maintenance).toMatchObject({ status: "available", value: 1_600 });
+    expect(after.provenance.sourceRefs).toContainEqual({
+      sourceId: "fuel-purchase-day-one", revision: 2,
+    });
+    expect(after.period.targetAchievementReadiness.provenance).toContainEqual({
+      sourceId: "fuel-purchase-day-one", revision: 2,
+    });
+  });
+
 });
