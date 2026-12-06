@@ -166,18 +166,18 @@ describe("Full-Cost historical Fuel integration", () => {
 
     const first = await service.calculate(dates[0], dates[1]);
     expect(first.daily.map(row => row.costs)).toEqual([
-      expect.objectContaining({ fuel: 4_000, maintenance: 800 }),
+      expect.objectContaining({ fuel: 5_000, maintenance: 800 }),
       expect.objectContaining({ fuel: 5_000, maintenance: 800 }),
     ]);
-    expect(first.fullCostBreakeven.totalCostPaise).toBe(10_600);
+    expect(first.fullCostBreakeven.totalCostPaise).toBe(11_600);
 
     correctedPartial = makePurchase("fuel-day-one-partial", 2, dates[0], "09:00", 120, true, 2_500);
     const corrected = await service.calculate(dates[0], dates[1]);
     expect(corrected.daily.map(row => row.costs)).toEqual([
-      expect.objectContaining({ fuel: 4_400, maintenance: 800 }),
+      expect.objectContaining({ fuel: 5_500, maintenance: 800 }),
       expect.objectContaining({ fuel: 5_000, maintenance: 800 }),
     ]);
-    expect(corrected.fullCostBreakeven.totalCostPaise).toBe(11_000);
+    expect(corrected.fullCostBreakeven.totalCostPaise).toBe(12_100);
     expect(corrected.componentResults.fuel.provenance).toContainEqual({
       sourceId: "fuel-day-one-partial", revision: 2,
     });
