@@ -67,7 +67,7 @@ class LocalDiagnosticsTest {
                 .put("idempotencyKey", "diagnostics-room-commit")
             DriverWorkflowStore.queue(database, command, at)
             assertEquals(1, DriverWorkflowStore.listIntents(database).size)
-            assertEquals("pending", DriverWorkflowStore.listIntents(database).single().optString("status"))
+            assertEquals("pending_location", DriverWorkflowStore.listIntents(database).single().optString("status"))
             assertEquals(0, DriverWorkflowStore.listEvents(database).size)
         } finally {
             database.close()
