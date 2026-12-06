@@ -336,7 +336,7 @@ describe("Full-cost breakeven calculation v1", () => {
       businessStartDate: "2026-01-01",
       businessStartDateSourceRef: { sourceId: "business-settings", revision: 1 },
       vehicleIdentity: { vehicleId: "vehicle-partial-boundary", vehicleRevision: 1 },
-      dailyActivity: dates.map((date, index) => ({
+      dailyActivity: dates.map(date => ({
         date, businessKm: 0, fuelCostPaise: 0, maintenanceCostPaise: 0,
         distanceSourceId: "distance-" + date, distanceSourceRevision: 1,
       })),
