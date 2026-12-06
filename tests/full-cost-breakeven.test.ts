@@ -238,9 +238,19 @@ describe("Full-cost breakeven calculation v1", () => {
     }));
     expect(result.operatingBreakeven).toMatchObject({ status: "complete", totalCostPaise: 3000 });
     expect(result.fullCostBreakeven).toMatchObject({ status: "complete", totalCostPaise: 3700 });
-    expect(result.operatingBreakeven.daily[0].totalCostPaise).toBe(3000);
-    expect(result.fullCostBreakeven.daily[0].totalCostPaise).toBe(3700);
+    expect(result.operatingBreakeven.daily[0]).toMatchObject({
+      verifiedSubtotalPaise: 3000, totalCostPaise: 3000, complete: true,
+    });
+    expect(result.fullCostBreakeven.daily[0]).toMatchObject({
+      verifiedSubtotalPaise: 3700, totalCostPaise: 3700, complete: true,
+    });
     expect(result.operatingBreakeven.weekly.reduce((sum, row) => sum + (row.totalCostPaise ?? 0), 0)).toBe(3000);
+    expect(result.fullCostBreakeven.monthly).toEqual([expect.objectContaining({
+      period: "2026-11", verifiedSubtotalPaise: 3700, totalCostPaise: 3700, complete: true,
+    })]);
+    expect(result.operatingBreakeven.yearly).toEqual([expect.objectContaining({
+      period: "2026", verifiedSubtotalPaise: 3000, totalCostPaise: 3000, complete: true,
+    })]);
   });
 
   it("keeps Operating Breakeven complete when challan evidence is unavailable and withholds Full-Cost total", () => {
