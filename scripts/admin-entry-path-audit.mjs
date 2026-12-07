@@ -33,7 +33,6 @@ export async function enrollAndLinkDriverPerson(page, driverName) {
   await page.getByLabel("Link " + driverName + " to person").selectOption({ label: driverName });
   await page.getByRole("status").filter({ hasText: "Driver profile link saved." }).waitFor({ state: "visible" });
 }
-
 async function readDriverPersonLink(page, driverId) {
   return page.evaluate(async id => {
     const request = indexedDB.open("sam-travels-browser");
@@ -51,7 +50,6 @@ async function readDriverPersonLink(page, driverId) {
     return rows.find(row => row.id === "identity:driver-person-link:" + id && !row.deletedAt)?.data?.personId ?? null;
   }, driverId);
 }
-
 async function readBrowserRecords(page) {
   return page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");
