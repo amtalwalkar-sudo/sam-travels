@@ -16,6 +16,7 @@ export type PerformanceScreenContextV1 = Readonly<{
   loadPeriod: (from: string, to: string) => Promise<PerformanceScreenLoadResultV1>;
   /** Read-only Work shift duration projection; absent/failed duration never produces a ratio. */
   loadShiftDuration?: (from: string, to: string) => Promise<ShiftDurationReadModelV1>;
+  onOpenBusinessAdmin?: () => void;
 }>;
 
 export function costReadinessLabel(

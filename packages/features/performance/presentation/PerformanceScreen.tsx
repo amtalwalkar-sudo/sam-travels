@@ -161,7 +161,7 @@ onClick={event => { event.preventDefault(); void calculate(); }}>
 <a className={incomplete.length > 0 ? "performance-completeness-banner review" : "performance-completeness-banner complete"} href="#performance-provenance">
 {incomplete.length > 0 ? "Provisional · " + incomplete.length + " source checks need review" : "Completeness checks passed"}
 </a></div>
-<PerformanceSourceReadinessPanel readiness={result.sourceReadiness} fullCostResult={distanceProjection} />
+<PerformanceSourceReadinessPanel readiness={result.sourceReadiness} fullCostResult={distanceProjection} onOpenBusinessAdmin={context.onOpenBusinessAdmin} />
 <section className="performance-milestones" aria-label="Three financial milestones">
   <article className="performance-milestone">
     <header><h3>{from === to ? "Daily Operating Breakeven" : "Operating Breakeven · selected period"}</h3>
@@ -178,6 +178,7 @@ onClick={event => { event.preventDefault(); void calculate(); }}>
       <span className={"performance-readiness-badge " + monthlyTargetState.toLowerCase().replaceAll(" ", "-")}>{monthlyTargetState}</span></header>
     <strong>{monthlyTargetValue}</strong>
     <small>Fixed monthly surplus target above Full-Cost; active days do not prorate it</small>
+    {monthlyTargetState === "Unconfigured" && context.onOpenBusinessAdmin && <button type="button" onClick={context.onOpenBusinessAdmin}>Configure in Business/Admin</button>}
     {monthToDateSurplus === undefined
       ? <small>Select This month for month-to-date achievement.</small>
       : <small>Surplus achieved: {signedMoney(monthToDateSurplus)} · Remaining to month-to-date target: {money(monthToDateRemaining ?? 0)}</small>}

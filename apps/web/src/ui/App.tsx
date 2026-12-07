@@ -104,7 +104,8 @@ function AppWorkspaceContent({
         settingsContent={<BackupPanel />}>
         <PrimaryScreenComposition activeScreen={activeScreen} runtimeRegistry={runtimeRegistry} workspace={workspace}
           fullCostBreakeven={fullCostBreakeven}
-          performanceCalculation={performanceCalculation} businessExpenses={businessExpenses} />
+          performanceCalculation={performanceCalculation} businessExpenses={businessExpenses}
+          onOpenBusinessAdmin={() => navigate("Admin")} />
         <FuelEntryPanel />
       </ShellRenderer>
       <DeviceReadinessPrompt />

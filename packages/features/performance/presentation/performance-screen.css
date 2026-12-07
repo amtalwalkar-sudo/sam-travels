@@ -125,3 +125,5 @@
 .performance-setup-link a{font-weight:750;text-decoration:underline}
 @media(max-width:640px){.performance-milestones{grid-template-columns:1fr}.performance-waterfall-steps{grid-template-columns:repeat(2,minmax(0,1fr))}.performance-waterfall-steps article:last-child{grid-column:1/-1}.performance-breakeven-cards{grid-template-columns:1fr}}
 @media(max-width:420px){.performance-unit-economics{grid-template-columns:1fr}.performance-unit-economics article{grid-template-columns:1fr auto;align-items:center}.performance-unit-economics article small:last-child{grid-column:1/-1}}
+
+.performance-readiness-badge.configured{color:#72c59a}

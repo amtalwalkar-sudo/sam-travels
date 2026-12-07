@@ -15,8 +15,8 @@ function uniqueProvenance(refs: readonly Readonly<{ sourceId: string; revision: 
 
 const LABELS: Readonly<Record<string, string>> = { revenue: "Revenue", fuel: "Fuel", maintenance: "Maintenance", "dated-operating-costs": "Other operating costs", emi: "Loan EMI", compliance: "Compliance", "manual-pre-business-costs": "Pre-business costs", "source-completeness": "Source completeness", "driver-target": "Driver Target" };
 
-export function PerformanceSourceReadinessPanel({ readiness, fullCostResult }: {
-  readiness: PerformanceSourceReadinessV1; fullCostResult?: BreakevenPeriodResultV1;
+export function PerformanceSourceReadinessPanel({ readiness, fullCostResult, onOpenBusinessAdmin }: {
+  readiness: PerformanceSourceReadinessV1; fullCostResult?: BreakevenPeriodResultV1; onOpenBusinessAdmin?: () => void;
 }) {
   return <>
     <section className="performance-source-readiness" aria-label="Independent calculation source readiness">
@@ -28,6 +28,6 @@ export function PerformanceSourceReadinessPanel({ readiness, fullCostResult }: {
         {item.provenance.length > 0 && <small>Sources: {uniqueProvenance(item.provenance).map(ref => ref.sourceId + " · r" + ref.revision).join(", ")}</small>}
       </li>)}</ul>
     </section>
-    {fullCostResult && <PerformanceFullCostReadinessPanel result={fullCostResult} />}
+    {fullCostResult && <PerformanceFullCostReadinessPanel result={fullCostResult} onOpenBusinessAdmin={onOpenBusinessAdmin} />}
   </>;
 }

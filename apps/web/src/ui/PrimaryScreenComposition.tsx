@@ -35,12 +35,13 @@ export type PrimaryScreenCompositionProps = Readonly<{
   performanceCalculation: Pick<PerformanceCalculationServiceV1, "calculate">;
   fullCostBreakeven: Pick<FullCostBreakevenService, "calculate">;
   businessExpenses?: Pick<BusinessExpensesService, "listFuelPurchases" | "listExpenseEntries">;
+  onOpenBusinessAdmin?: () => void;
 }>;
 
 /** Generic primary-screen host. Feature renderers own their UI; this layer supplies typed contexts only. */
 export function PrimaryScreenComposition({
   activeScreen, runtimeRegistry, workspace,
-  performanceCalculation, fullCostBreakeven, businessExpenses,
+  performanceCalculation, fullCostBreakeven, businessExpenses, onOpenBusinessAdmin,
 }: PrimaryScreenCompositionProps) {
   const performanceController = useMemo(
     () => new PerformanceScreenControllerV1(
@@ -87,7 +88,7 @@ export function PrimaryScreenComposition({
       }));
     const expenseEvents: TimelineFinancialEvent[] = expenseEntries.flatMap(record => {
       const data = record.data;
-      if (data.businessDate < fromDate || data.businessDate >= toDate || data.sourceKind !== "miscellaneous") return [];
+      if (data.businessDate < fromDate || data.businessDate >= toDate) return [];
       const category = (data.tripFinancialComponent ?? data.category ?? "").toLowerCase();
       if (!/toll|parking|combined/.test(category)) return [];
       const label = category === "combined" ? "Tolls/Park" : /parking/.test(category) ? "Parking" : "Toll";
@@ -139,6 +140,7 @@ export function PrimaryScreenComposition({
   const performanceContext: PerformanceScreenContextV1 = {
     loadPeriod: (from, to) => performanceController.loadPeriod(from, to),
     loadShiftDuration: workspace.loadShiftDuration,
+    onOpenBusinessAdmin,
   };
   const adminContext: AdminPresentationContextV1 = <AdminWorkspace />;
 

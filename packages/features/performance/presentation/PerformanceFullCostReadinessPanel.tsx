@@ -22,44 +22,17 @@ const PREREQUISITES = [
   ["confirmedBusinessDistance", "Confirmed business distance"],
 ] as const;
 
-function readinessClass(label: string): string {
-  return label.toLowerCase().replaceAll(" ", "-");
-}
-function outputAmount(output: BreakevenPeriodResultV1["operatingBreakeven"]): string {
-  if (output.status === "complete" && output.totalCostPaise !== undefined) return money(output.totalCostPaise);
-  if (output.verifiedSubtotalPaise > 0) return "Verified subtotal · " + money(output.verifiedSubtotalPaise);
-  return output.status === "unavailable" ? "Unavailable" : "Amount withheld";
-}
-
-/** Independent component outcomes; missing or unavailable components never render numeric fallback values. */
-export function PerformanceFullCostReadinessPanel({ result }: { result: BreakevenPeriodResultV1 }) {
+/** Expandable source evidence; headline breakeven figures and readiness badges live on the main Performance layer. */
+export function PerformanceFullCostReadinessPanel({ result, onOpenBusinessAdmin }: {
+  result: BreakevenPeriodResultV1;
+  onOpenBusinessAdmin?: () => void;
+}) {
   const operatingState = costReadinessLabel(result, result.operatingBreakeven.status);
   const fullCostState = costReadinessLabel(result, result.fullCostBreakeven.status);
   const setupNeeded = [operatingState, fullCostState].some(state =>
     state === "Partially configured" || state === "Unconfigured");
   return <section className="performance-source-readiness performance-full-cost-readiness"
-    aria-label="Operating and Full-Cost readiness">
-    <div className="performance-breakeven-cards">
-      <article className="performance-breakeven-card">
-        <header><h3>Operating Breakeven</h3>
-          <span className={"performance-readiness-badge " + readinessClass(operatingState)}>{operatingState}</span>
-        </header>
-        <strong data-testid="operating-breakeven-total">{outputAmount(result.operatingBreakeven)}</strong>
-        <small>Operating costs only · traffic challans excluded</small>
-        {result.operatingBreakeven.withheldReasons.map((reason, index) => <small key={"operating-" + index}>{reason}</small>)}
-      </article>
-      <article className="performance-breakeven-card">
-        <header><h3>Full-Cost Breakeven</h3>
-          <span className={"performance-readiness-badge " + readinessClass(fullCostState)}>{fullCostState}</span>
-        </header>
-        <strong data-testid="full-cost-breakeven-total">{outputAmount(result.fullCostBreakeven)}</strong>
-        <small>Operating costs plus applicable full-cost allocations</small>
-        {result.fullCostBreakeven.withheldReasons.map((reason, index) => <small key={"full-cost-" + index}>{reason}</small>)}
-      </article>
-    </div>
-    {setupNeeded && <p className="performance-setup-link">
-      Some cost inputs need configuration. Review the named missing items below in <a href="#admin">Business/Admin</a>.
-    </p>}
+    aria-label="Cost calculation inputs and source evidence">
     <h3>Shared prerequisites</h3>
     <ul>{PREREQUISITES.map(([key, label]) => {
       const prerequisite = result.sharedPrerequisites[key];
@@ -87,5 +60,11 @@ export function PerformanceFullCostReadinessPanel({ result }: { result: Breakeve
           ref.sourceId + " · r" + ref.revision).join(", ")}</small>}
       </li>;
     })}</ul>
+    {setupNeeded && <p className="performance-setup-link">
+      Some cost inputs need configuration. Review the exact missing items above in{" "}
+      {onOpenBusinessAdmin
+        ? <button type="button" onClick={onOpenBusinessAdmin}>Business/Admin</button>
+        : <strong>Business/Admin</strong>}.
+    </p>}
   </section>;
 }
