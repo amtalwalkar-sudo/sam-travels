@@ -80,7 +80,8 @@ export function AdminFinanceSection({ onSummaryChange }: { onSummaryChange?: (su
           <span>{selectedVehicle.data.lifecycleState}</span>
         </div>
         <LoanDetailsForm vehicleId={selectedVehicle.id}
-          vehicleActive={selectedVehicle.data.lifecycleState === "active"} onChanged={refresh} />
+          vehicleActive={selectedVehicle.data.lifecycleState === "active"} onChanged={refresh}
+          autoStartOnEmpty={vehicleLoans.length === 0} />
         {vehicleLoans.length === 0 ? <p className="admin-hint">No loans recorded for this vehicle yet.</p> :
           <div className="loan-record-list">{vehicleLoans.map(loan => {
             const originalVersion = loan.data.scheduleVersions[loan.data.currentScheduleVersion - 1];

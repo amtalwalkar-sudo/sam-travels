@@ -68,12 +68,17 @@ try {
   await page.getByRole("heading", { name: "Business", exact: true }).waitFor();
 
   const sections = [
-    { id: "business-setup", label: "Business setup", marker: "Business-wide settings are owned by Business Settings" },
-    { id: "vehicle", label: "Vehicle", marker: "Registration, ownership and vehicle-specific records belong to this Vehicle" },
-    { id: "driver", label: "Driver", marker: "The single active Driver is used automatically for Work", extraMarker: "Correct submitted fare, toll and parking values" },
-    { id: "compliance", label: "Compliance", marker: "Expiry warning is 15 calendar days" },
-    { id: "finance", label: "Finance", marker: "Platform Fees" },
-    { id: "maintenance", label: "Maintenance", marker: "Record actual service visits and itemised costs" },
+    { id: "vehicle", label: "Vehicle", markers: [
+      "Business-wide settings are owned by Business Settings",
+      "Registration, ownership and vehicle-specific records belong to this Vehicle",
+      "Record actual service visits and itemised costs",
+    ] },
+    { id: "driver", label: "Driver", markers: [
+      "The single active Driver is used automatically for Work",
+      "Correct submitted fare, toll and parking values",
+    ] },
+    { id: "compliance", label: "Compliance", markers: ["Expiry warning is 15 calendar days"] },
+    { id: "costs", label: "Costs & EMI", markers: ["Platform Fees"] },
   ];
   for (const section of sections) {
     const trigger = page.getByRole("button", { name: section.label, exact: true });
@@ -82,8 +87,9 @@ try {
     const panel = page.locator("#admin-section-panel-" + section.id);
     await panel.waitFor({ state: "visible" });
     await assertVisibleControlsAccessible(page, "Admin " + section.label);
-    await panel.getByText(section.marker, { exact: false }).waitFor({ state: "visible", timeout: 10000 });
-    if (section.extraMarker) await panel.getByText(section.extraMarker, { exact: false }).waitFor({ state: "visible", timeout: 10000 });
+    for (const marker of section.markers) {
+      await panel.getByText(marker, { exact: false }).waitFor({ state: "visible", timeout: 10000 });
+    }
     const expandedCount = await page.locator('[aria-expanded="true"]').count();
     if (expandedCount !== 1) throw new Error("admin_shell_single_expanded_section_contract_failed");
     console.log("Admin section rendered:", section.label);
@@ -126,6 +132,26 @@ try {
     if (!audit.firstControlFocusable) throw new Error(section.label + "_keyboard_focus_failed");
   }
   console.log("Admin form conformance passed at 390px: no page overflow, all visible controls labelled and keyboard-focusable.");
+
+  // A clean browser profile proves blank Vehicle and Driver rows enter their
+  // owning shared forms directly, without an intermediate setup button.
+  const firstTimeContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  try {
+    const firstTimePage = await firstTimeContext.newPage();
+    await firstTimePage.goto(baseUrl, { waitUntil: "domcontentloaded" });
+    await firstTimePage.getByText("Local workspace ready", { exact: true }).waitFor({ timeout: 30000 });
+    await firstTimePage.getByRole("button", { name: "Business", exact: true }).click();
+    await firstTimePage.getByRole("button", { name: "Vehicle", exact: true }).click();
+    await firstTimePage.getByLabel("Registration number").waitFor({ state: "visible", timeout: 15000 });
+    await firstTimePage.getByRole("button", { name: "Cancel", exact: true }).waitFor({ state: "visible" });
+    await firstTimePage.getByRole("button", { name: "Cancel", exact: true }).click();
+    await firstTimePage.getByRole("button", { name: "Driver", exact: true }).click();
+    await firstTimePage.getByLabel("Driver name").waitFor({ state: "visible", timeout: 15000 });
+    await firstTimePage.getByRole("button", { name: "Cancel", exact: true }).waitFor({ state: "visible" });
+    console.log("Blank Vehicle and Driver rows open directly into their first-time forms.");
+  } finally {
+    await firstTimeContext.close();
+  }
 } finally {
   if (browser) await browser.close();
   try { process.kill(-server.pid, "SIGTERM"); } catch {}

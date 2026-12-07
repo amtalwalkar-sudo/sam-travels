@@ -9,6 +9,7 @@ type Props = {
   vehicleId: string;
   vehicleActive: boolean;
   onChanged: () => Promise<void>;
+  autoStartOnEmpty?: boolean;
 };
 type Values = {
   loanName: string; lenderName: string; loanAccountReference: string;
@@ -30,7 +31,7 @@ const fromCopy = (copy: FormWorkingCopy): Values => ({
   firstEmiDate: String(copy.values.firstEmiDate ?? ""),
 });
 
-export function LoanDetailsForm({ vehicleId, vehicleActive, onChanged }: Props) {
+export function LoanDetailsForm({ vehicleId, vehicleActive, onChanged, autoStartOnEmpty = false }: Props) {
   const services = useAdminFormRuntime();
   const [drafts, setDrafts] = useState<readonly FormWorkingCopy[]>([]);
   const [copy, setCopy] = useState<FormWorkingCopy | null>(null);
@@ -41,13 +42,22 @@ export function LoanDetailsForm({ vehicleId, vehicleActive, onChanged }: Props) 
   const [values, setValues] = useState<Values>(EMPTY);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [draftsLoaded, setDraftsLoaded] = useState(false);
+  const autoStartAttempted = useRef(false);
 
   const loadDrafts = useCallback(async () => {
     const rows = await services.formRuntime.listDrafts(LOAN_DETAILS_FORM_V1);
     setDrafts(rows.filter(row => row.values.vehicleId === vehicleId).sort((a,b) => b.updatedAt.localeCompare(a.updatedAt)));
+    setDraftsLoaded(true);
   }, [services, vehicleId]);
 
   useEffect(() => { void loadDrafts().catch(error => setMessage(error instanceof Error ? error.message : "Could not load loan drafts.")); }, [loadDrafts]);
+  useEffect(() => {
+    if (autoStartOnEmpty && vehicleActive && draftsLoaded && drafts.length === 0 && !copy && !autoStartAttempted.current) {
+      autoStartAttempted.current = true;
+      void startNew();
+    }
+  }, [autoStartOnEmpty, vehicleActive, draftsLoaded, drafts.length, copy]);
 
   useEffect(() => {
     const active = copyRef.current;

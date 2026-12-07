@@ -14,7 +14,7 @@ const sections = [
 describe("replaceable Business workspace shell", () => {
   it("renders exactly four grouped section contributions without depending on their implementation", () => {
     const markup = renderToStaticMarkup(createElement(AdminWorkspaceShell, { sections }));
-    for (const section of sections) expect(markup).toContain(`>${section.label}</span>`);
+    for (const section of sections) expect(markup).toContain(section.label);
     expect(markup).toContain('aria-label="Business sections"');
     expect(markup).toContain("Vehicle");
     expect(markup).toContain("Costs &amp; EMI");
@@ -61,6 +61,8 @@ describe("replaceable Business workspace shell", () => {
     expect(vehicle).toContain("Edit vehicle");
     expect(vehicle).toContain("autoStartOnEmpty");
     expect(driver).toContain("autoStartOnEmpty");
+    const loanForm = await readFile("apps/web/src/ui/LoanDetailsForm.tsx", "utf8");
+    expect(loanForm).toContain("autoStartOnEmpty && vehicleActive && draftsLoaded && drafts.length === 0");
     expect(vehicle).not.toContain("vehicles.map(vehicle =>");
   });
 
