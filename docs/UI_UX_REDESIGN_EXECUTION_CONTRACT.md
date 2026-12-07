@@ -161,3 +161,13 @@ Do not produce long planning essays during execution. Do not output code snippet
 - Do not close Batch 2 on build success alone. Review the complete diff and run all six required CI gates on the exact final head.
 - Keep PR #121 draft and unmerged; do not modify main. PR #122, if created, must remain draft and target uiux/batch-1-shell so its diff is Batch 2 only.
 - Do not claim physical-device acceptance from browser tests or CI.
+
+
+## 8. Batch 3 — Capacitor overlay parity (authorized)
+
+- Preserve the normative native overlay contract: shift start/end remain PWA-controlled; the overlay is visible only after a committed shift start and is dismissed only after a committed shift end; Cancel Ride remains limited to Going to Pickup (before Start Ride).
+- Use the existing shared swipe/action contract and visual-token contract. Add an explicit accessible button fallback that invokes the same validated callback as the swipe.
+- Provide an overlay Fuel shortcut to the existing PWA-owned Fuel entry. Do not create a native Fuel form, parallel fuel record store, alternate submission path, or bridge signature.
+- Preserve the single WindowManager overlay and its touch/focus lifecycle. Keep `FLAG_NOT_FOCUSABLE` while no editable form is shown; clear it and `FLAG_ALT_FOCUSABLE_IM` while forms are available; request `SOFT_INPUT_ADJUST_RESIZE`; resize the overlay scroll viewport to visible display bounds.
+- Do not force the PWA CSS keyboard/visual-viewport behavior onto the native overlay. Do not alter Kotlin/Java Capacitor bridge signatures, workflow ownership, Room schemas, or native service lifecycle.
+- Verify focus/IME policy, accessible action dispatch, existing form recovery, and the full six-gate CI suite on the exact final Batch 3 head. Physical-device keyboard/focus acceptance remains a separate evidence class.

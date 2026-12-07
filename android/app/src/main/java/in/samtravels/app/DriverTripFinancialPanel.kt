@@ -45,7 +45,7 @@ class DriverTripFinancialPanel(
   val visible=rows.isNotEmpty()
   heading?.visibility=if(visible)View.VISIBLE else View.GONE
   container?.visibility=if(visible)View.VISIBLE else View.GONE
-  params?.let{it.flags=if(visible||cancellationFeeVisible)it.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv() else it.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;runCatching{panel?.let{view->window.updateViewLayout(view,it)}}}
+  params?.let{DriverOverlayWindowPolicy.applyInputFocus(it,visible||cancellationFeeVisible);runCatching{panel?.let{view->window.updateViewLayout(view,it)}}}
  }
 
  private fun dp(value:Int)=(value*context.resources.displayMetrics.density).toInt()

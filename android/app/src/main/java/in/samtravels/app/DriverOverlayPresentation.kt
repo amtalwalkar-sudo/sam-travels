@@ -1,7 +1,9 @@
 package `in`.samtravels.app
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
@@ -10,12 +12,14 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
+import android.widget.Toast
 import java.util.concurrent.Executor
 
 /**
@@ -54,6 +58,8 @@ internal class DriverOverlayPresentation(
         private set
     private var swipeLabel: TextView? = null
     private var swipeBar: SeekBar? = null
+    private var swipeActionButton: Button? = null
+    private var keyboardBoundsListener: ViewTreeObserver.OnGlobalLayoutListener? = null
     private var cancelButton: Button? = null
     private var timerText: TextView? = null
     private var cancellationFeePanel: DriverCancellationFeePanel? = null
@@ -83,6 +89,17 @@ internal class DriverOverlayPresentation(
         }
         scroll.addView(content, ViewGroup.LayoutParams(-1, -2))
         root.addView(scroll, LinearLayout.LayoutParams(dp(visual.overlayWidth), dp(visual.overlayMaxHeight)))
+        val boundsListener = ViewTreeObserver.OnGlobalLayoutListener {
+            val visibleBounds = Rect()
+            root.getWindowVisibleDisplayFrame(visibleBounds)
+            val availableHeight = (visibleBounds.height().takeIf { it > 0 }
+                ?: context.resources.displayMetrics.heightPixels) - dp(24)
+            val nextHeight = minOf(dp(visual.overlayMaxHeight), availableHeight.coerceAtLeast(dp(180)))
+            val layout = scroll.layoutParams
+            if (layout.height != nextHeight) { layout.height = nextHeight; scroll.layoutParams = layout }
+        }
+        keyboardBoundsListener = boundsListener
+        root.viewTreeObserver.addOnGlobalLayoutListener(boundsListener)
 
         val headerRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -214,6 +231,18 @@ internal class DriverOverlayPresentation(
         }
         swipeBar = slider
         content.addView(slider, LinearLayout.LayoutParams(dp(visual.overlayWidth - visual.overlayPanelPadding * 2), dp(visual.swipeHeight)))
+        val accessibleAction = Button(context).apply {
+            text = "Continue"
+            textSize = visual.labelSp
+            isAllCaps = false
+            setTextColor(visual.surfaceRaised)
+            backgroundTintList = ColorStateList.valueOf(visual.accent)
+            minHeight = dp(visual.fieldHeight)
+            contentDescription = "Perform the current trip action without swiping"
+            setOnClickListener { if (isEnabled) onSwipeTransition() }
+        }
+        swipeActionButton = accessibleAction
+        content.addView(accessibleAction)
 
         val cancel = Button(context).apply {
             text = swipePresentation.secondaryAction("going_to_pickup")?.label ?: "Cancel ride"
@@ -227,6 +256,27 @@ internal class DriverOverlayPresentation(
         }
         cancelButton = cancel
         content.addView(cancel)
+
+        val fuel = Button(context).apply {
+            text = "Fuel entry"
+            textSize = visual.labelSp
+            isAllCaps = false
+            setTextColor(visual.textStrong)
+            backgroundTintList = ColorStateList.valueOf(visual.accentSoft)
+            minHeight = dp(visual.fieldHeight)
+            contentDescription = "Open Sam Travels for the existing Fuel entry form"
+            setOnClickListener {
+                try {
+                    context.startActivity(Intent(context, MainActivity::class.java).addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                    ))
+                    Toast.makeText(context, "Use the Fuel entry control in Sam Travels", Toast.LENGTH_SHORT).show()
+                } catch (error: Exception) {
+                    onRefresh("Fuel entry could not be opened · " + (error.message ?: "retry"))
+                }
+            }
+        }
+        content.addView(fuel)
 
         cancellationFeePanel = DriverCancellationFeePanel(context, db, executor, main) { message ->
             onRefresh(message)
@@ -254,6 +304,7 @@ internal class DriverOverlayPresentation(
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT,
         ).apply {
+            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
             x = 12
             y = 0
@@ -311,6 +362,10 @@ internal class DriverOverlayPresentation(
         swipeBar?.visibility = if (swipeText == null) View.GONE else View.VISIBLE
         swipeBar?.progress = 0
         swipeBar?.isEnabled = canSwipe
+        swipeActionButton?.text = swipeAction?.label ?: "Trip action unavailable"
+        swipeActionButton?.contentDescription = swipeAction?.let { "Continue without swiping: " + it.label } ?: "Trip action unavailable"
+        swipeActionButton?.visibility = if (swipeAction == null) View.GONE else View.VISIBLE
+        swipeActionButton?.isEnabled = canSwipe
         swipeBar?.animate()?.alpha(if (canSwipe) 1f else visual.disabledOpacity)?.setDuration(visual.motionDurationMs.toLong())
         swipeLabel?.setTextColor(if (canSwipe) visual.state("default").text else visual.state("disabled").text)
         status?.setTextColor(if (pending) visual.state("pending").text else if (expiredPending) visual.state("error").text else visual.state("default").text)
@@ -338,6 +393,8 @@ internal class DriverOverlayPresentation(
 
     fun minimizePanel() {
         val current = panel ?: return
+        keyboardBoundsListener?.let { listener -> if (current.viewTreeObserver.isAlive) current.viewTreeObserver.removeOnGlobalLayoutListener(listener) }
+        keyboardBoundsListener = null
         runCatching { window.removeView(current) }
         panel = null
         panelParams = null
@@ -366,7 +423,10 @@ internal class DriverOverlayPresentation(
     fun removePanel() {
         main.removeCallbacks(timerTick)
         if (::window.isInitialized) {
-            panel?.let { try { window.removeView(it) } catch (_: Exception) {} }
+            panel?.let { view ->
+                keyboardBoundsListener?.let { listener -> if (view.viewTreeObserver.isAlive) view.viewTreeObserver.removeOnGlobalLayoutListener(listener) }
+                try { window.removeView(view) } catch (_: Exception) {}
+            }
             bubble?.let { try { window.removeView(it) } catch (_: Exception) {} }
         }
         panel = null

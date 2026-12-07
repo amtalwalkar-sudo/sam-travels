@@ -28,7 +28,9 @@ Authority: this is the single normative contract for overlay-specific behaviour 
 - The expanded overlay is a focused operational panel showing the current durable driver state, the next valid action, relevant elapsed time, and any required pending form or recoverable status.
 - Its trip actions are: create trip / enter Going to pickup, Start ride, End ride, and Cancel ride before Start ride. Only actions valid for the current committed state are enabled.
 - The overlay must not expose Start shift or End shift controls. Shift start/end remain PWA-controlled.
+- Provide a Fuel entry shortcut that returns the driver to the existing PWA Fuel entry surface. The PWA Fuel form remains available independently of shift/trip state; do not create a second native fuel form, fuel record store, or alternate submission path. The overlay itself remains shift-visible only as defined above.
 - The PWA and overlay use the same versioned state-aware swipe/action contract (`contracts/driver-swipe-presentation-v1.json`) where the workflow specifies a swipe bar. Shared visual tokens are defined separately in `contracts/driver-presentation-v1.json`; both platform adapters consume those tokens while allowing the overlay a compact layout. Presentation changes must not redefine workflow validity, form semantics, persistence, or command ownership: action label, valid state, enabled/pending behaviour, gesture threshold, reset behaviour, and accessibility semantics. Either surface may issue a valid action.
+- Provide a visible accessible button fallback for each current swipe action. It must invoke the exact same state-aware action callback and validation path as the swipe; it must not dispatch a separate event or bypass readiness guards.
 - Immediate gesture feedback may acknowledge receipt/pending only. It must not claim a business transition is committed before the shared durable command succeeds.
 - Do not add map, dispatch, passenger-booking, fleet-management, or unrelated controls to the overlay.
 
@@ -49,6 +51,8 @@ Additional interaction requirements:
 - Gesture hit targets and thresholds must distinguish panel drag, upward minimize, bubble drag, bubble tap, and workflow swipe actions. Gesture cancellation/interruption must leave business state unchanged.
 - Provide an accessible explicit Minimize control and an accessible bubble action named to restore the driver panel. Gesture-only operation is insufficient. The explicit control must produce the same minimized state as the gestures.
 - Respect system insets, display cut-outs, edge areas, and usable screen bounds. The docked bubble must remain tappable and must not obscure required system affordances.
+- Keep the overlay window `FLAG_NOT_FOCUSABLE` while no editable form is visible. When a supported form becomes visible, clear that flag and `FLAG_ALT_FOCUSABLE_IM`, preserve the existing overlay window and touch flags, and request `SOFT_INPUT_ADJUST_RESIZE`. Restore non-focusable mode when editable forms are hidden.
+- Let the native overlay resize its own scroll viewport to the visible display bounds while the IME is present. Do not apply the PWA's CSS visual-viewport strategy to the `TYPE_APPLICATION_OVERLAY` window or create a second keyboard window.
 - Do not introduce an additional floating bubble, duplicate overlay window, or competing overlay state owner.
 
 ## 5. Shared workflow, state, and commands
@@ -65,7 +69,7 @@ Additional interaction requirements:
 
 ## 6. Forms and financial workflow parity
 
-- The overlay supports the complete trip and financial workflow required by the driver contract: Fare (including explicit zero), optional Toll and Parking for completed rides, independent Driver/Customer payer selection for each entered amount, mandatory cancellation-fee entry (including explicit zero), and resumption/completion of pending financial entry.
+- The overlay supports the complete trip and financial workflow required by the driver contract: Fare (including explicit zero), optional Toll and Parking for completed rides, independent Driver/Customer payer selection for each entered amount, mandatory cancellation-fee entry (including explicit zero), and resumption/completion of pending financial entry. Fuel recording remains the existing PWA-owned form and is reached through the overlay shortcut; it is available in the PWA while the overlay is hidden or disabled.
 - Empty and explicit zero remain distinct. Required Fare/cancellation-fee validation and optional Toll/Parking semantics are identical on PWA and overlay.
 - All forms use the same versioned form definitions, field semantics, domain/application validation, calculations, commands, and durable persistence. The overlay is only a presentation adapter; it must not implement overlay-specific financial rules or write business records directly.
 - Present a required form on the surface the driver is actively using where supported by the shared form workflow. If a form is pending or interrupted, preserve its recoverable working copy and durable workflow status so it can be resumed from either surface without duplicate submission.
@@ -110,7 +114,8 @@ Automated tests and CI must verify:
 11. Timers in PWA, panel, and bubble agree after elapsed time, app backgrounding, process recreation, and reboot, subject to documented device clock limitations.
 12. No continuous GPS or extra GPS acquisition is introduced by overlay visibility or presentation gestures.
 13. No native database, location, or blocking bridge work runs on the Android main thread.
-14. Emulator and physical-device acceptance cover representative display sizes/insets and Android lifecycle restrictions. Emulator CI alone is not physical-device acceptance.
+14. Keyboard acceptance verifies the native overlay becomes IME-focusable only while a supported form is visible, resizes its scroll viewport with the IME, and restores non-focusable mode when forms close.
+15. Emulator and physical-device acceptance cover representative display sizes/insets and Android lifecycle restrictions. Emulator CI alone is not physical-device acceptance.
 
 A passing emulator/CI suite does not establish physical-device acceptance. Do not claim release readiness until the applicable platform acceptance gates are complete.
 
