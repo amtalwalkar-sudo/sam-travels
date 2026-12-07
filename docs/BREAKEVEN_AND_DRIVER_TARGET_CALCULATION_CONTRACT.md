@@ -52,7 +52,7 @@ Fixed annual costs are allocated to months using each calendar month's actual nu
 - A platform pass/commission is a separate cost only after it has actually been paid and the driver has entered the amount. The paid amount is recognized once on its actual paid business date.
 - Keep gross fare as gross. Do not net a paid platform charge out of fare and then deduct the same amount again as an expense. Do not calculate an unentered fee or build a commission engine.
 - Source entry timestamps, immutable trip context, paid business dates, and correction history remain traceable. The source feature owns those facts; breakeven consumes its public read model and does not create another earnings or expense ledger.
-- These rules apply to actual full-cost breakeven. Target/passbook work remains deferred until the breakeven calculation foundation is reliable and separately sequenced.
+- These source-recognition rules apply to both breakeven outputs. Driver Target and Passbook consume the same approved earnings and cost sources, with Driver Target based only on the Full-Cost Breakeven output as specified in Sections 7–8 and Addenda J and K.
 
 ## 5. Maintenance cost
 
@@ -65,20 +65,24 @@ Fixed annual costs are allocated to months using each calendar month's actual nu
 
 ## 6. Breakeven definitions
 
-Exactly one breakeven output is required: **Full-cost breakeven**. There is no operating-breakeven metric or UI concept in this workstream.
+The calculation product exposes **two distinct breakeven outputs**: **Operating Breakeven** and **Full-Cost Breakeven**. This is the current approved rule under Addendum K (contract v2.1). The earlier single-output wording in this section and Addendum B is historical and is superseded by Addendum K.
 
-Full-cost breakeven is the total eligible cost burden that must be covered by earnings. It includes:
+**Operating Breakeven** is the verified operating-cost burden to be covered by earnings. It includes:
 - Fuel consumption cost: confirmed business kilometres multiplied by the effective weighted-average fuel cost/km.
 - Maintenance accrual: confirmed business kilometres multiplied by the Admin-configured maintenance rate effective on that date.
 - Driver-entered platform pass and commission charges, recognized only after actual payment.
-- Traffic challans, recognized only after actual payment.
-- Miscellaneous business expenses when recorded.
+- Miscellaneous business expenses when recorded, including separately payable driver-paid toll/parking where applicable.
 - Compliance cost amortised over each applicable record's actual inclusive validity period, using the shared Business Start Date allocation rules.
 - The full scheduled EMI amount, allocated across its applicable monthly period; do not split EMI into principal and interest for this calculation.
+- **Exclusion: traffic challans are never included in Operating Breakeven.**
+
+**Full-Cost Breakeven** includes every eligible cost included in Operating Breakeven plus traffic challans that are actually paid, recognized on their authoritative payment business date. Unpaid challans are excluded from both outputs. A challan correction or reversal restates the affected dated result according to the source correction contract.
+
+Both outputs use the same authoritative source snapshot, period, daily allocations, correction chain, and provenance. The only intentional category difference is paid traffic challans. No source record is duplicated or mutated to create the second output. Each output has independent completeness: a traffic-challan source failure withholds the Full-Cost total but does not block an otherwise complete Operating total; a failure of a shared required source blocks both outputs. Verified component subtotals must never be presented as complete breakeven totals.
 
 Compliance and EMI are time-based costs and continue to allocate on calendar days even when there is no business operation. Fuel and maintenance accrue only on confirmed business kilometres. Fuel purchase spend is used to derive the consumption rate and is not added again as a separate daily cost.
 
-Use existing Finance and Business Start Date allocation outputs where applicable. Do not duplicate their source calculations or introduce a second EMI/Compliance allocation implementation. Each cost must be recognized once. Do not create a separate operating-breakeven result, formula, registration, or presentation.
+Use existing Finance and Business Start Date allocation outputs where applicable. Do not duplicate their source calculations or introduce a second EMI/Compliance allocation implementation. Each cost must be recognized once. The two outputs are summaries over the same authoritative source projection, not separate expense ledgers or competing source calculations.
 
 ### 6.1 Explicit exclusion
 
@@ -87,13 +91,13 @@ This contract does not introduce a separate dated vehicle-expense allocation sys
 ## 7. Monthly Driver Target
 
 - Admin configures a **monthly Driver Target**.
-- The target is evaluated against the single full-cost breakeven.
+- The target is evaluated against **Full-Cost Breakeven only**. Operating Breakeven is a separate operating-cost measure and is not the Driver Target basis.
 - The amount above breakeven is the progress that counts toward the driver's target.
 - The target is not a percentage of breakeven and is not a hardcoded uplift.
 - Daily, weekly, monthly, annual, and custom-period target comparisons must be derived consistently from the configured monthly target and the same breakeven foundation.
 - The target must not silently change actual breakeven calculations.
 
-The target basis is the single full-cost breakeven. The Admin-entered monthly Driver Target is the **fixed additional surplus desired above full-cost breakeven**, not total net earnings. It is a fixed monthly amount and does not vary with business days, operating days, trips, attendance or days off. The only startup proration is for the first calendar month when the Business Start Date falls after the first day: prorate that month's target by the calendar days from and including the Business Start Date through month-end, divided by the total calendar days in that month. Every later calendar month uses the full configured monthly target. Shortfalls remain cumulative and may be recovered later. Addendum J is the governing versioned rule for this target treatment.
+The target basis is the **Full-Cost Breakeven output only**. The Admin-entered monthly Driver Target is the **fixed additional surplus desired above full-cost breakeven**, not total net earnings. It is a fixed monthly amount and does not vary with business days, operating days, trips, attendance or days off. The only startup proration is for the first calendar month when the Business Start Date falls after the first day: prorate that month's target by the calendar days from and including the Business Start Date through month-end, divided by the total calendar days in that month. Every later calendar month uses the full configured monthly target. Shortfalls remain cumulative and may be recovered later. Addendum J is the governing versioned rule for this target treatment.
 
 ## 8. Driver Target Passbook
 
@@ -240,20 +244,22 @@ An explicit fee-accounting state is required for every applicable source. Unknow
 This addendum freezes the accounting basis and duplicate-prevention rule. It does not yet approve the open commission base, pass billing period, refund/adjustment eligibility, or historical fee-change policy listed in Section 13.
 
 
-## Addendum B — Single full-cost breakeven and simplified expense inputs
+## Addendum B — Earlier single full-cost breakeven and simplified expense inputs
+
+**Historical status:** Addendum B's one-output rule in clause 1 and its corresponding single-output presentation restriction were superseded by Addendum K (contract v2.1). The remaining compatible source-recognition and expense-input rules continue to apply.
 
 **Approval:** Approved by the product owner in the discussion preceding this amendment.  
 **Effective contract version:** 1.2  
 **Scope:** Breakeven, Driver Target basis, platform-charge inputs, and predictive breakeven.
 
-1. The product has exactly one breakeven metric: **Full-cost breakeven**. Operating breakeven is removed from the product and must not be implemented, registered, or displayed.
+1. **Historical rule, superseded by Addendum K:** the product was previously specified to have exactly one breakeven metric, Full-Cost Breakeven. The current product exposes both Operating Breakeven and Full-Cost Breakeven as defined in Section 6 and Addendum K.
 2. Full-cost breakeven includes fuel, business-kilometre-based maintenance, driver-entered platform pass/commission charges, traffic challans, miscellaneous expenses, and the full scheduled EMI amount.
 3. The driver enters the amount actually paid whenever buying a platform pass or paying commission. That entry is the authoritative platform-charge expense. Do not infer commission bases, calculate unentered fees, or introduce a platform fee configuration engine for this calculation. Recognize each entered charge once and prevent duplicate deduction if an upstream earning/payout value already reflects that same charge.
 4. Existing maintenance rate, traffic challan, commission/platform-charge, and miscellaneous inputs remain the relevant Admin/driver-entered cost sources, alongside fuel and the existing EMI source. No new generic additional-expense category or separate dated vehicle-expense allocation framework is authorized by this addendum.
 5. Driver Target uses full-cost breakeven as its basis. The fixed monthly target amount and first-month-only proration are now explicitly resolved by Addendum J; this earlier open-decision wording is superseded.
 6. Actual and estimated full-cost breakeven may be shown as separate values when the predictive engine is used. Estimates are advisory, clearly labelled, and must not modify actual calculations or source records.
 
-This addendum supersedes the v1.0 wording that required both operating and full-cost breakeven and any open-decision wording that treated the target basis or additional expense categories as undecided. Addendum A's no-double-recognition principle remains in force, simplified by the driver-entered platform-charge rule above.
+At the time of approval, this addendum superseded the v1.0 two-output wording. Addendum K (contract v2.1) later reinstated the two-output contract and now governs output count, category inclusion, completeness and presentation. The compatible expense-input and no-double-recognition rules in this addendum remain in force. Addendum A's no-double-recognition principle remains in force, simplified by the driver-entered platform-charge rule above.
 
 
 ## Addendum C — Target, period, earnings and historical rules
