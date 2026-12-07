@@ -147,3 +147,13 @@ The machine-readable `docs/PHASE_4B_PERSISTENCE_OWNERSHIP_INVENTORY.json` now re
 ## Batch 3 closeout
 
 Batch 3 covers Groups 9, 10 and 13 only. The ownership inventory, all-11-owner semantic/round-trip reconciliation, shared production rollback boundary evidence, Room migration retry and browser IndexedDB upgrade abort/retry test are now recorded. Implementation commits: `3c8b9b21089d6bbbecff13f2a1d374e5ebabd276` (browser upgrade abort/retry) and `6fade10be9afbbec65331aa04f225d6f07e7f99b` (exact owner test inventory). Batch 3 is ready for final exact-head CI validation; Phase 4B remains open, and Batch 2/Batch 4 remain untouched.
+
+
+## Exact-head Batch 2 CI checkpoint — run #47741722378
+
+- PR: #120 (`feature/phase4b-batch2-durability-parity`), still draft and unmerged.
+- Exact PR head tested: `6808032e0188f070af079f799581f3f08f7f5cd9`.
+- GitHub Actions run: [#47741722378](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/47741722378) — completed successfully on that exact head.
+- All six required gates passed: Web/PWA, Architecture, Android, Production geocoder verification, Cross-platform encrypted backup restore, and Integrated regression.
+- This is a passing Batch 2 checkpoint only. It does not close Batch 2 or Groups 1–8; the next bounded Group 3 acceptance gap is simultaneous duplicate delivery at the production receiver and proof that downstream effects are not duplicated.
+- Any subsequent commit invalidates this exact-head CI claim for the new head and requires all six gates again.
