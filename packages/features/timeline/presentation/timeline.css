@@ -113,3 +113,36 @@
 .timeline-event-card.pickup .timeline-card-body:before{content:"↓";flex:none;color:#65b9e8;font-size:19px;font-weight:400}
 .timeline-event-card.pickup .timeline-card-body strong{color:#a9c9db;font-size:11px}
 .timeline-event-card.pickup .timeline-card-body small{font-size:9px}
+
+/* Batch 4: compact operational-day overview, practical filters and flat event stream. */
+.timeline-overview-row{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:8px;align-items:stretch;margin:8px 0 10px}
+.timeline-period{display:flex;align-items:center;justify-content:space-between;gap:5px;margin:0;padding:8px;background:#172630;border:1px solid #344452;border-radius:12px;min-width:0}
+.timeline-day-step{width:30px;height:38px;flex:none;border:1px solid #405363;border-radius:8px;background:#1b2a36;color:#e6edf2;font-size:20px}
+.timeline-day-step:disabled{opacity:.4}
+.timeline-day-choice{display:grid;gap:3px;min-width:0;flex:1;text-align:center}
+.timeline-day-choice small{font-size:8px;letter-spacing:.08em;color:#aab8c4}
+.timeline-day-choice input{width:100%;min-width:0;border:0;background:transparent;color:#fff;text-align:center;font-size:11px;font-weight:750}
+.timeline-today{padding:8px 9px;white-space:nowrap;font-size:10px}
+.timeline-financial-header{display:grid;grid-template-columns:1fr 1fr;gap:6px;min-width:0}
+.timeline-financial-header>div{display:flex;flex-direction:column;justify-content:center;gap:5px;min-width:0;padding:9px 10px;background:#172630;border:1px solid #344452;border-radius:11px}
+.timeline-financial-header small{font-size:9px;color:#aab8c4}
+.timeline-financial-header strong{font-size:clamp(11px,2.8vw,15px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;color:#fff}
+.timeline-selected-period{font-size:9px;color:#91a3b0;margin:0 2px 8px}
+.timeline-filter-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:3px;border:1px solid #344452;background:#182630;border-radius:11px;margin:8px 0 14px}
+.timeline-filter-strip button{border:0;border-radius:8px;background:transparent;color:#aab8c4;padding:9px 3px;font-size:10px;font-weight:700;white-space:nowrap}
+.timeline-filter-strip button.selected{background:#30485a;color:#fff}
+.timeline-stream{display:grid;gap:8px}
+.timeline-event-card-wrap{min-width:0}
+.timeline-event-card{display:grid;width:100%;grid-template-columns:66px minmax(0,1fr) 12px;gap:8px;padding:11px 10px;border:1px solid #344452;border-left:3px solid #52758b;background:#1b2a36;border-radius:10px;color:#fff;text-align:left}
+.timeline-event-card.shift{background:#263746;border-color:#547184;border-left-color:#65b9e8}
+.timeline-event-card.fuel{border-left-color:#91c58d}
+.timeline-event-card.expense{border-left-color:#d2ae79}
+.timeline-event-card.cancelled{background:#302a25;border-left-color:#c69b70}
+.timeline-event-card.system{border-left-style:dashed}
+.timeline-event-card-wrap.shift .timeline-event-card{padding-top:13px;padding-bottom:13px}
+.timeline-event-summary{padding:7px 8px 0 74px}
+.timeline-summary-actions{display:grid;gap:8px}
+.timeline-summary-actions>button{justify-self:start;border:1px solid #4a7088;border-radius:8px;background:#183246;color:#dcecf5;padding:8px 10px;font-size:10px;font-weight:700}
+.timeline-summary-actions .end-of-day-summary{margin-top:4px}
+.timeline-source-notice{padding:9px 11px;border:1px solid #5b4d36;border-radius:9px;background:#2c261d;color:#e4cba8;font-size:10px;line-height:1.45}
+@media(max-width:480px){.timeline-overview-row{grid-template-columns:1fr}.timeline-period{min-height:54px}.timeline-financial-header strong{font-size:13px}.timeline-filter-strip button{font-size:9px}}

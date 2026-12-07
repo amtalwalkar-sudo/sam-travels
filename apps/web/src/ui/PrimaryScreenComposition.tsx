@@ -1,9 +1,9 @@
 import { useCallback, useMemo } from "react";
 import type { FullCostBreakevenService, PerformanceCalculationServiceV1 } from "../../../../packages/application/src";
 import type { RuntimeRegistry } from "../../../../packages/core/src";
-import { EndOfDaySummary } from "../../../../packages/features/work";
 import type { DriveScreenContextV1, DriveScreenWorkspaceV1, DriveDailyReadModelV1 } from "../../../../packages/features/work";
-import type { TimelineScreenContext } from "../../../../packages/features/timeline";
+import type { TimelineFinancialEvent, TimelineScreenContext } from "../../../../packages/features/timeline";
+import type { BusinessExpensesService } from "../../../../packages/application/src/business-expenses-service";
 import { PerformanceScreenControllerV1, PerformanceScreenServicesAdapterV1, type PerformanceScreenContextV1 } from "../../../../packages/features/performance";
 import type { AdminPresentationContextV1 } from "../../../../packages/features/admin";
 import { FeatureScreenHost } from "./FeatureScreenHost";
@@ -32,12 +32,13 @@ export type PrimaryScreenCompositionProps = Readonly<{
   workspace: PrimaryScreenWorkspace;
   performanceCalculation: Pick<PerformanceCalculationServiceV1, "calculate">;
   fullCostBreakeven: Pick<FullCostBreakevenService, "calculate">;
+  businessExpenses?: Pick<BusinessExpensesService, "listFuelPurchases" | "listExpenseEntries">;
 }>;
 
 /** Generic primary-screen host. Feature renderers own their UI; this layer supplies typed contexts only. */
 export function PrimaryScreenComposition({
   activeScreen, runtimeRegistry, workspace,
-  performanceCalculation, fullCostBreakeven,
+  performanceCalculation, fullCostBreakeven, businessExpenses,
 }: PrimaryScreenCompositionProps) {
   const performanceController = useMemo(
     () => new PerformanceScreenControllerV1(
@@ -65,6 +66,42 @@ export function PrimaryScreenComposition({
     };
   }, [performanceCalculation, fullCostBreakeven]);
 
+  const loadTimelineFinancialEntries = useCallback(async (
+    fromDate: string, toDate: string,
+  ): Promise<readonly TimelineFinancialEvent[]> => {
+    if (!businessExpenses) return [];
+    const [fuelPurchases, expenseEntries] = await Promise.all([
+      businessExpenses.listFuelPurchases(), businessExpenses.listExpenseEntries(),
+    ]);
+    const fuelEvents: TimelineFinancialEvent[] = fuelPurchases
+      .filter(record => record.data.businessDate >= fromDate && record.data.businessDate < toDate)
+      .map(record => ({
+        id: "fuel:" + record.data.id, sourceId: record.data.id, revision: record.revision,
+        category: "fuel", businessDate: record.data.businessDate, occurredAt: record.data.occurredAt,
+        title: "Fuel purchase",
+        description: "Odometer " + record.data.odometerKm.toLocaleString("en-IN") + " km · " +
+          (record.data.pricePaisePerKg / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " per kg",
+        amountPaise: record.data.amountPaise,
+      }));
+    const expenseEvents: TimelineFinancialEvent[] = expenseEntries.flatMap(record => {
+      const data = record.data;
+      if (data.businessDate < fromDate || data.businessDate >= toDate || data.sourceKind !== "miscellaneous") return [];
+      const category = (data.tripFinancialComponent ?? data.category ?? "").toLowerCase();
+      if (!/toll|parking/.test(category)) return [];
+      const label = /parking/.test(category) ? "Parking" : "Toll";
+      return [{
+        id: "expense:" + data.id, sourceId: data.id, revision: record.revision,
+        category: "tolls_parking" as const, businessDate: data.businessDate, occurredAt: record.createdAt,
+        title: data.effect === "reversal" ? label + " reversal" : label,
+        description: data.description?.trim() || data.category || "Recorded expense",
+        amountPaise: data.amountPaise, reversal: data.effect === "reversal",
+        ...(data.reference ? { detail: "Reference " + data.reference } : {}),
+      }];
+    });
+    return Object.freeze([...fuelEvents, ...expenseEvents].sort((a, b) =>
+      a.occurredAt.localeCompare(b.occurredAt) || a.id.localeCompare(b.id)));
+  }, [businessExpenses]);
+
   const workContext: DriveScreenContextV1 = {
     workspace,
     loadDaily,
@@ -78,9 +115,8 @@ export function PrimaryScreenComposition({
   };
   const timelineContext: TimelineScreenContext = {
     loadTimeline: workspace.loadTimeline,
-    endOfDaySummary: workspace.lastShiftEnd
-      ? <EndOfDaySummary shiftEnd={workspace.lastShiftEnd} loadDaily={loadDaily} alwaysVisible />
-      : undefined,
+    loadFinancialEntries: loadTimelineFinancialEntries,
+    loadDaily,
   };
   const performanceContext: PerformanceScreenContextV1 = {
     loadPeriod: (from, to) => performanceController.loadPeriod(from, to),

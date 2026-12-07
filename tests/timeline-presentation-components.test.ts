@@ -4,40 +4,30 @@ import { describe, expect, it, vi } from "vitest";
 import { PeriodNavigation, TimelineEventCard, TimelineEventDetail, TimelineShiftSection, TimelineScreenShell, TimelineShiftDetail } from "../packages/features/timeline";
 
 describe("Timeline presentation component contracts", () => {
-  it("renders the week as seven independently selectable calendar days", () => {
+  it("renders the compact 04:00 operational-day switcher", () => {
     const html = renderToStaticMarkup(createElement(PeriodNavigation, {
-      mode: "week",
-      selectedDate: "2026-11-12",
-      today: "2026-11-15",
-      weekStart: "2026-11-09",
-      weekDays: [
-        { date: "2026-11-09", label: "Mon", activityCount: 0, selected: false },
-        { date: "2026-11-10", label: "Tue", activityCount: 1, selected: false },
-        { date: "2026-11-11", label: "Wed", activityCount: 0, selected: false },
-        { date: "2026-11-12", label: "Thu", activityCount: 3, selected: true },
-        { date: "2026-11-13", label: "Fri", activityCount: 0, selected: false },
-        { date: "2026-11-14", label: "Sat", activityCount: 2, selected: false },
-        { date: "2026-11-15", label: "Sun", activityCount: 0, selected: false },
-      ],
-      onModeChange: vi.fn(), onDateChange: vi.fn(), onMove: vi.fn(), onToday: vi.fn(),
+      selectedDate: "2026-11-12", today: "2026-11-15",
+      onDateChange: vi.fn(), onMove: vi.fn(), onToday: vi.fn(),
     }));
-    expect((html.match(/class="timeline-week-day/g) ?? []).length).toBe(7);
-    expect(html).toContain("3 events");
-    expect(html).toContain("aria-pressed=\"true\"");
-    expect(html).toContain("Choose date");
+    expect(html).toContain("OPERATIONAL DAY");
+    expect(html).toContain("2026-11-12");
+    expect(html).toContain("Previous operational day");
+    expect(html).toContain("Next operational day");
+    expect(html).toContain("Today");
   });
 
   it("renders an event as a controlled leaf with a stable event identity", () => {
     const html = renderToStaticMarkup(createElement(TimelineEventCard, {
       event: {
         id: "ride-42", time: "09:30 AM", title: "Ride completed",
-        description: "Ride duration · 24m 10s", location: "Bandra West", kind: "ride",
+        description: "Ride duration · 24m 10s", location: "Bandra West", kind: "ride", summary: createElement("button", null, "End-of-Day Summary"),
       },
       onOpen: vi.fn(),
     }));
     expect(html).toContain("ride-42");
     expect(html).toContain("Ride completed");
     expect(html).toContain("View details");
+    expect(html).toContain("End-of-Day Summary");
   });
 
   it("keeps the event detail layer read-only and renders only supplied evidence", () => {
@@ -70,25 +60,28 @@ describe("Timeline presentation component contracts", () => {
   });
   it("renders the screen shell from a presentation-only fixture without an application runtime", () => {
     const html = renderToStaticMarkup(createElement(TimelineScreenShell, {
-      mode: "day",
       selectedDate: "2026-11-12",
       today: "2026-11-15",
-      weekStart: "2026-11-09",
-      weekDays: [{ date: "2026-11-12", label: "Thu", activityCount: 2, selected: true }],
-      selectedPeriodLabel: "12 Nov 2026",
+      selectedPeriodLabel: "12 Nov 2026 · 04:00–04:00",
+      earnedLabel: "₹1,200.00",
+      outflowLabel: "₹450.00",
+      filter: "all",
       loading: false,
       hasLoadedModel: true,
       error: "",
+      financialError: "",
       integrityIssues: [],
-      daySections: [],
-      weekEventCount: 2,
+      events: [],
       selectedEvent: null,
       selectedShift: null,
-      onModeChange: vi.fn(), onDateChange: vi.fn(), onMove: vi.fn(), onToday: vi.fn(),
-      onRefresh: vi.fn(), onOpenEvent: vi.fn(), onCloseEvent: vi.fn(), onCloseShift: vi.fn(),
-    }));
-    expect(html).toContain('aria-label="Timeline history"');
+      onDateChange: vi.fn(), onMove: vi.fn(), onToday: vi.fn(),
+      onFilterChange: vi.fn(), onRefresh: vi.fn(), onOpenEvent: vi.fn(),
+      onCloseEvent: vi.fn(), onCloseShift: vi.fn(),
+    }));   expect(html).toContain('aria-label="Timeline history"');
     expect(html).toContain("12 Nov 2026");
+    expect(html).toContain("Earned");
+    expect(html).toContain("Outflow");
+    expect(html).toContain("Tolls/Park");
     expect(html).toContain("No activity recorded for this day.");
     expect(html).toContain("Timeline is read-only");
     expect(html).not.toContain("Allow location names");

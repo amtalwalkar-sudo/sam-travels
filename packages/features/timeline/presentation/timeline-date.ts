@@ -8,6 +8,22 @@ export function indiaCalendarDate(value: Date): string {
   return part("year") + "-" + part("month") + "-" + part("day");
 }
 
+export function indiaOperationalDate(value: Date): string {
+  const calendarDate = indiaCalendarDate(value);
+  const hour = Number(new Intl.DateTimeFormat("en-GB", {
+    timeZone: TIMELINE_PRESENTATION_TIME_ZONE, hour: "2-digit", hourCycle: "h23",
+  }).format(value));
+  return hour < 4 ? moveTimelineDate(calendarDate, -1) : calendarDate;
+}
+
+/** Inclusive 04:00 Asia/Kolkata start and exclusive next-day 04:00 end. */
+export function operationalDayBounds(value: string): Readonly<{ start: number; end: number }> {
+  const start = Date.parse(value + "T04:00:00+05:30");
+  const end = Date.parse(moveTimelineDate(value, 1) + "T04:00:00+05:30");
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) throw new Error("timeline_operational_date_invalid");
+  return Object.freeze({ start, end });
+}
+
 export function moveTimelineDate(value: string, days: number): string {
   const [year, month, day] = value.split("-").map(Number);
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);

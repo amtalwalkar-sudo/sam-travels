@@ -1,6 +1,6 @@
 export { TIMELINE_FEATURE_EXTENSION, TIMELINE_PRESENTATION_SCREEN } from "./runtime";
 export { TimelineScreen } from "./presentation/TimelineScreen";
-export type { TimelineScreenContext } from "./presentation/timeline-screen-model";
+export type { TimelineScreenContext, TimelineFilter, TimelineFinancialEvent } from "./presentation/timeline-screen-model";
 export { TimelineProjectionService } from "./application/timeline-projection-service";
 export type { TimelineReadModel, TimelineEventSource, TimelineEvidenceSource } from "./application/timeline-projection-service";
 export { GeoapifyProxyReverseGeocoder, TimelineReverseGeocodingService } from "./application/timeline-reverse-geocoding";
@@ -23,7 +23,7 @@ export type { TimelineShiftSectionProps } from "./presentation/TimelineShiftSect
 export { TimelineScreenShell } from "./presentation/TimelineScreenShell";
 export type { TimelineDaySectionModel, TimelineScreenShellProps } from "./presentation/TimelineScreenShell";
 export {
-  indiaCalendarDate, moveTimelineDate, timelineWeekStart, timelineWeekDates,
+  indiaCalendarDate, indiaOperationalDate, operationalDayBounds, moveTimelineDate, timelineWeekStart, timelineWeekDates,
   formatTimelineDate, formatTimelineWeekday, formatTimelineEventTime,
 } from "./presentation/timeline-date";
 export { timelineShiftDisplayStatus } from "./presentation/timeline-shift-status";
