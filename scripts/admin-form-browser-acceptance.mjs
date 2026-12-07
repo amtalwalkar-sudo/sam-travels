@@ -132,8 +132,9 @@ try {
   if (await page.getByRole("button", { name: "Add driver", exact: true }).count()) {
     throw new Error("multiple_driver_creation_action_must_not_be_available");
   }
-  console.log("Driver automatically selected and assigned.");
+  console.log("Driver selected.");
   await page.getByRole("button", { name: "Compliance", exact: true }).click();
+  const compliancePanel = page.locator("#admin-section-panel-compliance");
   await page.getByLabel("Compliance type / name").waitFor({ state: "visible", timeout: 10000 });
   await page.getByLabel("Compliance type / name").fill("Acceptance Insurance");
   await page.getByLabel("Valid from").fill(today);
@@ -146,7 +147,7 @@ try {
   await page.locator("#admin-section-summary-compliance").getByText("1 record", { exact: true }).waitFor({ state: "visible" });
   await page.getByRole("heading", { name: "Traffic Challans", exact: true }).waitFor({ state: "visible" });
   await page.getByLabel("Payment date").fill(today);
-  await page.getByLabel("Vehicle", { exact: true }).fill(vehicleId);
+  await compliancePanel.getByLabel("Vehicle", { exact: true }).fill(vehicleId);
   await page.getByLabel("Challan amount (₹)").fill("500");
   await page.getByLabel("Reason").fill("Signal violation");
   await page.getByLabel("Challan / transaction reference").fill("CHALLAN-ACCEPTANCE-1");
@@ -158,7 +159,7 @@ try {
       await reloadAdminSection(page, "Compliance");
       await waitForPendingExpenseForm(page);
     });
-  console.log("Compliance coverage and Traffic Challan records submitted.");
+  console.log("Compliance saved.");
   await page.getByRole("button", { name: "Costs & EMI", exact: true }).click();
   await page.getByLabel("Loan name").waitFor({ state: "visible", timeout: 10000 });
   await page.getByLabel("Loan name").fill("Admin Browser Loan");
@@ -330,7 +331,7 @@ try {
   await page.getByText("driver-target-achievement", { exact: true }).waitFor({ state: "visible" });
   await page.getByText("Affected calculations:", { exact: false }).first().waitFor({ state: "visible" });
   console.log("Admin calculation diagnostics rendered source readiness, active-day/target dependency states and source revisions.");
-  console.log("Performance and pre-business cost workflows passed.");
+  console.log("Performance checks passed.");
   await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Performance", exact: true }).click();
   await page.getByRole("heading", { name: "Performance overview", exact: true }).waitFor({ state: "visible" });
   await page.getByRole("button", { name: "Refresh performance", exact: true }).click();
