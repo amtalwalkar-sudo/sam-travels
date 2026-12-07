@@ -34,14 +34,16 @@ export function AdminWorkspaceShell({
         const expanded = expandedSection === section.id;
         const triggerId = `admin-section-trigger-${section.id}`;
         const panelId = `admin-section-panel-${section.id}`;
+        const summaryId = `admin-section-summary-${section.id}`;
         return <section className={expanded ? "admin-replacement-section is-expanded" : "admin-replacement-section"} key={section.id}>
           <h3 className="admin-replacement-section-heading">
             <button id={triggerId} className="admin-replacement-section-trigger" type="button"
+              aria-label={section.label} aria-describedby={section.summary ? summaryId : undefined}
               aria-expanded={expanded} aria-controls={panelId}
               onClick={() => setExpandedSection(current => current === section.id ? null : section.id)}>
               <span className="admin-replacement-section-label">{section.label}</span>
               <span className="admin-replacement-section-trailing">
-                {section.summary ? <span className="admin-replacement-summary">{section.summary}</span> : null}
+                {section.summary ? <span id={summaryId} className="admin-replacement-summary">{section.summary}</span> : null}
                 <span className="admin-replacement-chevron" aria-hidden="true">{expanded ? "−" : "+"}</span>
               </span>
             </button>

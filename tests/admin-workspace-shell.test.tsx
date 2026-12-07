@@ -21,6 +21,7 @@ describe("replaceable Business workspace shell", () => {
     expect(sections).toHaveLength(4);
     expect(markup).toContain("<h2>Business</h2>");
     expect(markup).toContain('class="admin-replacement-summary">MH01</span>');
+    expect(markup).toContain('aria-label="Vehicle" aria-describedby="admin-section-summary-vehicle"');
     expect(markup).not.toContain("Admin identity");
   });
 
