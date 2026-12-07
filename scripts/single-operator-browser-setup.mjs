@@ -42,7 +42,7 @@ export async function createSingleOperatorProfile(page, input = {}) {
     await page.getByLabel("Ownership").selectOption(input.ownership ?? "Owned");
     await page.getByLabel("Lifecycle status").selectOption("active");
     await page.getByRole("button", { name: "Create vehicle", exact: true }).click();
-    await page.getByText(registration, { exact: true }).waitFor({ state: "visible" });
+    await page.locator("#admin-section-panel-vehicle").getByText(registration, { exact: true }).waitFor({ state: "visible" });
     records = await readRecords();
     vehicles = records.filter(row => row.id.startsWith("feature:vehicle:") &&
       row.data?.lifecycleState === "active");
