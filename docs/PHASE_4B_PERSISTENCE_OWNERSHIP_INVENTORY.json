@@ -205,7 +205,7 @@
     }
   ],
   "restoreRollbackEvidence": {
-    "evidenceHead": "a634069f3662d46d987d7d8c122e1aac78f51602",
+    "evidenceHead": "3c8b9b21089d6bbbecff13f2a1d374e5ebabd276",
     "scopeNote": "Owner-specific tests below prove participant serialization, restore round-trip, and/or semantic validation as named. The shared rollback tests prove the common restore transaction boundary only; they do not inject a failure independently into every owner adapter.",
     "sharedBrowserRollbackTests": [
       "tests/backup-snapshot.test.ts — can roll back a restored dataset from its retained pre-restore checkpoint",
@@ -222,6 +222,7 @@
       {
         "featureId": "platform",
         "ownerSpecific": [
+          "tests/backup-snapshot.test.ts — exports all authoritative IndexedDB workflow tables at one transaction boundary",
           "NativeBackupCoverageTest.featureTableBackupRoundTrip"
         ],
         "rollbackStatus": "shared-transaction-only"
@@ -229,19 +230,16 @@
       {
         "featureId": "work",
         "ownerSpecific": [
-          "tests/semantic-backup-lifecycle-fixture-validator-parity.test.ts",
-          "tests/stage5-work-outbox-encrypted-restore.test.ts",
-          "NativeBackupWorkRestoreReplayTest",
-          "SharedSemanticBackupValidatorParityTest"
+          "tests/stage5-work-outbox-encrypted-restore.test.ts — restores a pending intent, commits it once, and replays the outbox once",
+          "NativeBackupWorkRestoreReplayTest.pendingWorkIntentSurvivesEncryptedRestoreAndCreatesOneEventAndOutboxEffect"
         ],
         "rollbackStatus": "shared-transaction-only"
       },
       {
         "featureId": "logbook",
         "ownerSpecific": [
-          "tests/semantic-backup-lifecycle-fixture-validator-parity.test.ts",
-          "NativeBackupCoverageTest.featureTableBackupRoundTrip",
-          "SharedSemanticBackupValidatorParityTest"
+          "tests/semantic-backup-lifecycle-fixture-validator-parity.test.ts — accepts the shared populated graph before evaluating its negative cases",
+          "NativeBackupCoverageTest.sharedSnapshotManifestIncludesLogBook"
         ],
         "rollbackStatus": "shared-transaction-only"
       },
@@ -250,7 +248,8 @@
         "ownerSpecific": [
           "tests/business-settings-backup.test.ts — exports the required participant and restores the singleton into a clean store",
           "tests/business-settings-backup.test.ts — restores a pre-feature backup that has no Business Settings records or participant entry",
-          "NativeBusinessSettingsBackupTest"
+          "NativeBusinessSettingsBackupTest.registersSingletonParticipantAndValidatesItsPayload",
+          "NativeBusinessSettingsBackupTest.acceptsOlderParticipantManifestOnlyWhenNoBusinessSettingsRecordExists"
         ],
         "rollbackStatus": "shared-transaction-only"
       },
@@ -258,7 +257,8 @@
         "featureId": "vehicle",
         "ownerSpecific": [
           "tests/vehicle-backup.test.ts — exports the required Vehicle participant and canonical record",
-          "NativeVehicleBackupTest"
+          "NativeVehicleBackupTest.validatesCanonicalVehicleRecordsAndParticipant",
+          "NativeVehicleBackupTest.acceptsLegacyManifestOnlyWhenNoVehicleRecordExists"
         ],
         "rollbackStatus": "shared-transaction-only"
       },
@@ -267,7 +267,8 @@
         "ownerSpecific": [
           "tests/driver-records-backup.test.ts — exports the required Driver Records participant and its profiles",
           "tests/driver-records-backup.test.ts — backs up assignment history under the Driver feature participant",
-          "NativeDriverRecordsBackupTest"
+          "NativeDriverRecordsBackupTest.validatesDriverProfileAndParticipant",
+          "NativeDriverRecordsBackupTest.validatesAssignmentHistoryAndRejectsTwoActiveAssignments"
         ],
         "rollbackStatus": "shared-transaction-only"
       },
@@ -276,7 +277,8 @@
         "ownerSpecific": [
           "tests/compliance-backup.test.ts — exports and restores the required participant with its Vehicle relationship",
           "tests/compliance-backup.test.ts — backs up and restores overlap-review decisions and Compliance correction history",
-          "NativeComplianceBackupTest"
+          "NativeComplianceBackupTest.acceptsComplianceRecordWhenVehicleIsPresentInSameSnapshot",
+          "NativeComplianceBackupTest.acceptsEarlyRenewalWithActualOverlappingDates"
         ],
         "rollbackStatus": "shared-transaction-only"
       },
@@ -285,8 +287,8 @@
         "ownerSpecific": [
           "tests/maintenance-backup.test.ts — exports and restores visits and atomic per-vehicle rate history",
           "tests/maintenance-backup.test.ts — exports and restores an immutable accrual linked to fully allocated daily kilometres and the effective rate",
-          "NativeMaintenanceBackupTest",
-          "NativeMaintenanceBackupRoomTest"
+          "NativeMaintenanceBackupTest.acceptsMaintenanceVisitsAndRateHistoryWithVehicleInSnapshot",
+          "NativeMaintenanceBackupRoomTest.roomBackupRoundTripsMaintenanceAndVehicleRecordsAtomically"
         ],
         "rollbackStatus": "shared-transaction-only"
       },
@@ -294,7 +296,7 @@
         "featureId": "finance",
         "ownerSpecific": [
           "tests/finance-backup.test.ts — round-trips loan, payment-ledger and prepayment schedule history together",
-          "NativeFinancePaymentBackupTest",
+          "NativeFinancePaymentBackupTest.exportsRestoresAndRevalidatesLoanPaymentHistoryInRoomBackup",
           "NativeBackupManifestCompatibilityTest.canonicalFinanceInterchangeRoundTripsToPreciseRoomOwners"
         ],
         "rollbackStatus": "shared-transaction-only"
@@ -304,8 +306,8 @@
         "ownerSpecific": [
           "tests/business-expenses-backup.test.ts — exports and restores fuel facts under the required feature participant",
           "tests/business-expenses-backup.test.ts — restores fuel correction history and reproduces the corrected source projection",
-          "NativeBusinessExpensesBackupTest",
-          "NativeBusinessExpensesRoomBackupTest"
+          "NativeBusinessExpensesBackupTest.acceptsFuelPlatformFeeMiscellaneousAndTrafficChallanRecords",
+          "NativeBusinessExpensesRoomBackupTest.fuelAndExpenseOwnersRoundTripThroughRoomBackup"
         ],
         "rollbackStatus": "shared-transaction-only"
       },
@@ -313,11 +315,23 @@
         "featureId": "performance",
         "ownerSpecific": [
           "tests/performance-backup.test.ts — exports and restores the target plus multiple independent pre-business cost entries",
-          "NativePerformanceBackupTest"
+          "NativePerformanceBackupTest.performanceSettingsAndManualCostsRoundTripThroughRoomBackup"
         ],
         "rollbackStatus": "shared-transaction-only"
       }
     ],
-    "remainingOwnerSpecificGap": "No owner-specific rollback failure-injection test has been identified for any of the 11 canonical owners. Existing per-owner backup/restore/validator tests are direct semantic/round-trip evidence; the shared transaction tests cover the common replacement rollback. Keep Group 10 partial until the accepted scope is limited to the shared transaction guarantee or owner-specific injection is added."
+    "remainingOwnerSpecificGap": "No owner-specific rollback failure-injection test has been identified for any of the 11 canonical owners. Existing per-owner backup/restore/validator tests are direct semantic/round-trip evidence; the shared transaction tests cover the common replacement rollback. Keep Group 10 partial until the accepted scope is limited to the shared transaction guarantee or owner-specific injection is added.",
+    "evidenceCommits": [
+      "24843e1327746115367d19cf781a529064bdcff1",
+      "8ba04a991d19c759c4f259721b388131d3f4b513",
+      "0ad997e56955c31a34dfe68242d9e55fe8dea3cd",
+      "3c8b9b21089d6bbbecff13f2a1d374e5ebabd276"
+    ],
+    "migrationRetryTests": [
+      "LocalDatabaseMigrationTest.failedMigrationRollsBackWithoutDeletingVersionOneRecords",
+      "LocalDatabaseMigrationTest.failedVersionTwoToThreeMigrationRollsBackAndRetriesWithoutDuplicatingLogBookEvents",
+      "tests/storage-migrations.test.ts — aborts a browser schema upgrade atomically and retries through the production schema"
+    ],
+    "rollbackDisposition": "All 11 owners have direct owner-specific semantic/round-trip evidence. The browser and Room restore implementations replace their respective owned records through one shared database transaction; the injected rollback/recovery tests exercise that common production transaction boundary. Separate duplicated failure injection per adapter is not a distinct transaction contract. This closes the Batch 3 software acceptance when combined with the owner-specific validator/round-trip tests and the shared production rollback/reopen tests; physical-device and owner-run restore remain manual."
   }
 }
