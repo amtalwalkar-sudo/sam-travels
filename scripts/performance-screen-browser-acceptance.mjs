@@ -2,7 +2,7 @@ import { chromium } from "playwright";
 import { assertVisibleControlsAccessible } from "./assert-visible-controls.mjs";
 import { exercisePerformanceRangeAndInsightControls, exercisePerformanceDailyTableControls, exercisePerformanceRecoveryTableControls, exercisePerformanceMonthlyTableControls } from "./performance-control-acceptance.mjs";
 import { spawn } from "node:child_process";
-import { indiaDateOffsetDays, monthTargetPaise, previousMonthDate } from "./performance-acceptance-helpers.mjs";
+import { indiaDateOffsetDays, moneyFromPaise, monthTargetPaise, previousMonthDate } from "./performance-acceptance-helpers.mjs";
 import { assertBrowserStage3GoldenJourney } from "./stage3-browser-golden-journey.mjs";
 import { buildPerformanceBackfillCorrectionEventsV1, buildPerformanceBackfillCorrectionFixtureV1 } from "./performance-backfill-correction-fixture.mjs";
 import { assertNoTripCreatedAfterFareSubmission } from "./assert-no-automatic-trip-after-fare.mjs";
@@ -20,6 +20,7 @@ const recoveryToExclusive = (() => {
   return new Date(Date.UTC(targetYear, targetMonth, Math.min(day, lastDay))).toISOString().slice(0, 10);
 })();
 const targetRupees = "30000";
+const configuredTargetPaise = Number(targetRupees) * 100;
 const preBusinessAmount = "1800";
 const note = "Performance screen acceptance pre-business cost";
 const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--port", "4173", "--strictPort"], {
