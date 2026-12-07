@@ -195,3 +195,6 @@ button{font:inherit}
 
 /* Keep the Fuel close control in the visible thumb zone while its form is open. */
 .fuel-entry-launcher.is-open{flex-direction:column-reverse}
+
+/* Keyboard owns the viewport while forms are active; discard the dock scroll reserve. */
+.shell.keyboard-open .work-screen-shell{padding-bottom:16px}

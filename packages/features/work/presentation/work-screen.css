@@ -1,5 +1,5 @@
 /* Replaceable, driver-first Work presentation. The shell styles opaque slots only. */
-.work-screen-shell{width:100%;max-width:720px;margin:0 auto;padding:8px 0 28px;display:grid;gap:14px}
+.work-screen-shell{width:100%;max-width:720px;margin:0 auto;padding:8px 0 160px;display:grid;gap:14px}
 .work-screen-header{padding:24px 22px 20px;border-radius:22px;background:linear-gradient(145deg,#102d3c 0%,#194c58 100%);color:#fff;box-shadow:0 12px 32px rgba(16,45,60,.16)}
 .work-screen-title .work-screen-eyebrow{display:block;color:#b9d4d8;font-size:10px;font-weight:800;letter-spacing:.14em}
 .work-screen-title h1{margin:8px 0 5px;color:#fff;font-size:clamp(30px,7vw,42px);line-height:1.05;letter-spacing:-1.3px}
