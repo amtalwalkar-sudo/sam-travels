@@ -131,6 +131,14 @@ internal object AdminEntryPathAuditTestSupport {
     }
 
     fun submitClosingFuelCheckpoint(activity: MainActivity, support: AdminFormsCapacitorAcceptanceTest, db: LocalDatabase, vehicleId: String): String {
+        support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Drive'&&!n.classList.contains('active'))n.click()})")
+        assertTrue("Drive screen exposes Fuel Entry for the closing checkpoint",
+            support.await(activity, "!!document.querySelector('.fuel-entry-toggle')", 15000))
+        if (!support.await(activity, "!!document.querySelector('.fuel-entry-panel')", 1000)) {
+            support.eval(activity, "document.querySelector('.fuel-entry-toggle')?.click()")
+        }
+        assertTrue("Closing Fuel form opens before its checkpoint is entered",
+            support.await(activity, "!!document.querySelector('.fuel-entry-panel')", 10000))
         SystemClock.sleep(1100)
         setInPanel(activity, support, ".fuel-entry-panel", "Fuel Entry", "Odometer (km)", "56042")
         setInPanel(activity, support, ".fuel-entry-panel", "Fuel Entry", "Price per kg (₹)", "82.5")
