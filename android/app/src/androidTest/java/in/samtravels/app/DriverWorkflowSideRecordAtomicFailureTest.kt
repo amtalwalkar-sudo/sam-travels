@@ -34,6 +34,8 @@ class DriverWorkflowSideRecordAtomicFailureTest {
         val contextSnapshot = JSONObject()
             .put("schemaVersion", 1).put("driverId", driverId)
             .put("assignmentId", assignmentId).put("vehicleId", vehicleId)
+            .put("selectionRevision", 1).put("driverRevision", 1)
+            .put("vehicleRevision", 1).put("assignmentRevision", 1)
         val tripSnapshot = JSONObject()
             .put("schemaVersion", 1).put("shiftId", shiftId).put("driverId", driverId)
             .put("assignmentId", assignmentId).put("vehicleId", vehicleId)
@@ -65,6 +67,7 @@ class DriverWorkflowSideRecordAtomicFailureTest {
             if (eventType != "shift_end") {
                 state.put("activeTripId", tripId).put("tripContext", tripSnapshot)
             }
+            if (eventType == "end_ride") state.put("tripStartedAt", at.minusSeconds(60).toString())
             db.records().put(StoredRecord(
                 "driver-state", JSONObject().put("value", state).toString(), 1, now,
             ))
