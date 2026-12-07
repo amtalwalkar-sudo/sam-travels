@@ -205,7 +205,6 @@ describe("browser feature side-record transaction boundaries", () => {
       shiftStartOdometerKm: 45000, lastConfirmedOdometerKm: 45000,
       shiftContext: shiftContextSnapshot,
     };
-    await browserDatabase.driverState.put({ id: "driver-state", value: snapshot });
     const repository = await seedSelectedDriver(shiftId);
     await browserDatabase.driverState.put({ id: "driver-state", value: snapshot });
     const eventId = "side-failure-shift-end";
