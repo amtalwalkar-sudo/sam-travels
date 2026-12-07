@@ -148,6 +148,17 @@ describe("Phase 4B canonical browser backup participant inventory", () => {
       { featureId: "compliance", path: "../packages/features/compliance/index.ts", symbols: ["assertComplianceRecordV1", "assertComplianceOverlapReviewV1"] },
       { featureId: "maintenance", path: "../packages/features/maintenance/index.ts", symbols: ["assertMaintenanceRecordV1"] },
     ] as const;
+    const features = registerFeatures([
+      BUSINESS_SETTINGS_FEATURE, DRIVER_RECORDS_FEATURE, COMPLIANCE_FEATURE,
+      MAINTENANCE_FEATURE, BUSINESS_EXPENSES_FEATURE,
+    ]);
+    const migrationInventory = [...features.values()]
+      .filter(feature => feature.persistence)
+      .map(feature => ({
+        featureId: feature.id,
+        schemaVersion: feature.persistence!.schemaVersion,
+        migrations: feature.persistence!.migrations,
+      }));
     const featureIds = migrationInventory.map(feature => feature.featureId).sort();
     expect(featureIds).toEqual(schemaOwners.map(owner => owner.featureId).sort());
     for (const owner of schemaOwners) {
@@ -167,6 +178,7 @@ describe("Phase 4B canonical browser backup participant inventory", () => {
       expect(browserSource).toContain("this.version(" + version + ").stores(");
     }
     expect(browserSource).toContain("this.version(BROWSER_DATABASE_SCHEMA_VERSION).stores(");
+    const roomSource = readFileSync(new URL("../android/app/src/main/java/in/samtravels/app/LocalDatabase.kt", import.meta.url), "utf8");
     expect(roomSource).toContain("LOCAL_DATABASE_SCHEMA_VERSION = 3");
     expect(roomSource).toContain("object : Migration(1, 2)");
     expect(roomSource).toContain("object : Migration(2, 3)");
