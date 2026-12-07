@@ -40,7 +40,7 @@ export function AdminWorkspacePresentation() {
         ?? drivers.find(item => item.data.lifecycleState === "active");
       setVehicleSummary(vehicle?.data.registrationNumber ?? "");
       setDriverSummary(driver?.data.name ?? "");
-      setComplianceSummary(complianceOverview?.records.length ? `${complianceOverview.records.length} records` : "");
+      setComplianceSummary(complianceOverview?.records.length ? `${complianceOverview.records.length} ${complianceOverview.records.length === 1 ? "record" : "records"}` : "");
       setCostsSummary(loans.length ? `${loans.length} loan${loans.length === 1 ? "" : "s"}` : "");
     });
     return () => { current = false; };

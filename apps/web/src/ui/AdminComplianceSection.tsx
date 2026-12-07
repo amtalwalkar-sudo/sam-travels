@@ -41,7 +41,7 @@ export function ComplianceSection({ autoStartOnEmpty = false, onSummaryChange }:
     try{
       const [operatingVehicleId,overview]=await Promise.all([services.compliance.getOperatingVehicleId(),services.complianceAnalysis.getOverview()]);
       setRecords([...overview.records]);setVehicleId(operatingVehicleId);
-      onSummaryChange?.(overview.records.length ? `${overview.records.length} records` : "");
+      onSummaryChange?.(overview.records.length ? `${overview.records.length} ${overview.records.length === 1 ? "record" : "records"}` : "");
       setLoaded(true);
     }catch(e){setVehicleId("");setMessage(e instanceof Error?e.message:"Could not load compliance records.");setLoaded(true);}
   },[services,onSummaryChange]);

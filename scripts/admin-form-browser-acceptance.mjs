@@ -97,7 +97,8 @@ try {
     await page.getByLabel("Ownership").selectOption("Owned");
     await page.getByLabel("Lifecycle status").selectOption("active");
     await page.getByRole("button", { name: "Create vehicle", exact: true }).click();
-    await page.getByText("MH99AA0001", { exact: true }).waitFor({ state: "visible" });
+    await page.locator("#admin-section-panel-vehicle").getByText("MH99AA0001", { exact: true }).waitFor({ state: "visible" });
+    await page.locator("#admin-section-summary-vehicle").getByText("MH99AA0001", { exact: true }).waitFor({ state: "visible" });
     operatingRecords = await readOperatingRecords();
   }
   if (operatingRecords.vehicles.length !== 1) throw new Error("single_operating_vehicle_count_invalid");
@@ -118,6 +119,7 @@ try {
     await page.getByLabel("Status").selectOption("active");
     await page.getByRole("button", { name: "Save driver", exact: true }).click();
     await page.getByText("Driver created.", { exact: false }).waitFor({ state: "visible" });
+    await page.locator("#admin-section-summary-driver").getByText("Admin Form Acceptance Driver", { exact: true }).waitFor({ state: "visible" });
     operatingRecords = await readOperatingRecords();
   }
   if (operatingRecords.drivers.length !== 1) throw new Error("single_operating_driver_count_invalid");
@@ -145,6 +147,7 @@ try {
   await exerciseAdminRecordCommitFailure(page,
     () => page.getByRole("button", { name: "Save record", exact: true }).click(),
     "Compliance record saved.", "Compliance create/renew");
+  await page.locator("#admin-section-summary-compliance").getByText("1 record", { exact: true }).waitFor({ state: "visible" });
 
   await page.getByRole("heading", { name: "Traffic Challans", exact: true }).waitFor({ state: "visible" });
   await page.getByLabel("Payment date").fill(today);
@@ -177,6 +180,7 @@ try {
       await page.getByRole("button", { name: "Close and keep draft", exact: true }).click();
       await page.getByRole("button", { name: "Resume draft", exact: true }).click();
     });
+  await page.locator("#admin-section-summary-costs").getByText("1 loan", { exact: true }).waitFor({ state: "visible" });
   const loanCard = page.locator(".loan-record").filter({ hasText: "Admin Browser Loan" });
   await loanCard.waitFor({ state: "visible", timeout: 15000 });
   console.log("Loan details saved as an immutable historical record and rendered in Finance.");
