@@ -10,23 +10,36 @@ type ConsumerReceiptV1 = Readonly<{
   payloadFingerprint: string;
 }>;
 
+type ConsumerReceiptV2 = Readonly<{
+  schemaVersion: 2;
+  integrationId: string;
+  consumerFeatureId: string;
+  eventId: string;
+  payloadFingerprint: string;
+  status: "processing" | "retryable" | "completed";
+  leaseExpiresAt: string;
+}>;
+
 function assertMatchingReceipt(
-  receipt: RecordEnvelope<ConsumerReceiptV1>,
-  expected: ConsumerReceiptV1,
+  receipt: RecordEnvelope<ConsumerReceiptV1 | ConsumerReceiptV2>,
+  expected: Pick<ConsumerReceiptV1, "integrationId" | "consumerFeatureId" | "eventId" | "payloadFingerprint">,
 ): void {
   const actual = receipt.data;
-  if (actual.schemaVersion !== 1 || actual.integrationId !== expected.integrationId ||
-      actual.consumerFeatureId !== expected.consumerFeatureId || actual.eventId !== expected.eventId ||
+  if ((actual.schemaVersion !== 1 && actual.schemaVersion !== 2) ||
+      actual.integrationId !== expected.integrationId ||
+      actual.consumerFeatureId !== expected.consumerFeatureId ||
+      actual.eventId !== expected.eventId ||
       actual.payloadFingerprint !== expected.payloadFingerprint) {
     throw new Error("integration_consumer_receipt_identity_conflict:" + expected.eventId);
   }
 }
 
 /**
- * Durable at-least-once consumer fence. Consumer effects must themselves be
- * idempotent because a process can stop after applying them but before this
- * receipt commits. Once the receipt exists, a producer replay after its own
- * acknowledgement crash is a no-op and cannot reapply those effects.
+ * Durable at-least-once consumer fence. A CAS-backed in-progress receipt is
+ * acquired before effects run, so simultaneous receivers cannot both execute
+ * them. A bounded lease lets a later replay recover after process death.
+ * Consumer effects must still be idempotent across a crash after a partial
+ * effect and before the completed receipt commits.
  */
 export async function consumeDriverEventOnce(input: {
   records: Pick<AtomicRecordRepository, "get" | "compareAndSet">;
@@ -40,34 +53,75 @@ export async function consumeDriverEventOnce(input: {
     throw new Error("integration_consumer_event_invalid");
   }
   const id = "integration-receipt:" + integrationId + ":" + encodeURIComponent(event.eventId);
-  const expected: ConsumerReceiptV1 = {
-    schemaVersion: 1,
+  const identity = {
     integrationId,
     consumerFeatureId,
     eventId: event.eventId,
     payloadFingerprint: JSON.stringify(event),
   };
-  const existing = await input.records.get<ConsumerReceiptV1>(id);
+  const now = Date.now();
+  const nowIso = new Date(now).toISOString();
+  const leaseExpiresAt = new Date(now + 30_000).toISOString();
+  const existing = await input.records.get<ConsumerReceiptV1 | ConsumerReceiptV2>(id);
+
   if (existing) {
-    assertMatchingReceipt(existing, expected);
-    return "already_processed";
+    assertMatchingReceipt(existing, identity);
+    if (existing.data.schemaVersion === 1 || existing.data.status === "completed") {
+      return "already_processed";
+    }
+    if (existing.data.status === "processing" &&
+        Date.parse(existing.data.leaseExpiresAt) > now) {
+      throw new Error("integration_consumer_delivery_in_progress:" + event.eventId);
+    }
   }
 
-  await input.consume();
-  const receipt: RecordEnvelope<ConsumerReceiptV1> = {
+  const claim: RecordEnvelope<ConsumerReceiptV2> = {
     id,
-    schemaVersion: 1,
-    createdAt: event.committedAt,
-    updatedAt: event.committedAt,
+    schemaVersion: 2,
+    createdAt: existing?.createdAt ?? event.committedAt,
+    updatedAt: nowIso,
     source: "integration",
-    revision: 1,
-    data: expected,
+    revision: (existing?.revision ?? 0) + 1,
+    data: { schemaVersion: 2, ...identity, status: "processing", leaseExpiresAt },
   };
-  const inserted = await input.records.compareAndSet(id, null, receipt);
-  if (inserted) return "processed";
+  const acquired = await input.records.compareAndSet(id, existing?.revision ?? null, claim);
+  if (!acquired) {
+    const winner = await input.records.get<ConsumerReceiptV1 | ConsumerReceiptV2>(id);
+    if (!winner) throw new Error("integration_consumer_receipt_claim_lost:" + event.eventId);
+    assertMatchingReceipt(winner, identity);
+    if (winner.data.schemaVersion === 1 || winner.data.status === "completed") {
+      return "already_processed";
+    }
+    throw new Error("integration_consumer_delivery_in_progress:" + event.eventId);
+  }
 
-  const winner = await input.records.get<ConsumerReceiptV1>(id);
+  try {
+    await input.consume();
+  } catch (error) {
+    const retryable: RecordEnvelope<ConsumerReceiptV2> = {
+      ...claim,
+      updatedAt: new Date().toISOString(),
+      revision: claim.revision + 1,
+      data: { ...claim.data, status: "retryable" },
+    };
+    await input.records.compareAndSet(id, claim.revision, retryable);
+    throw error;
+  }
+
+  const completed: RecordEnvelope<ConsumerReceiptV2> = {
+    ...claim,
+    updatedAt: new Date().toISOString(),
+    revision: claim.revision + 1,
+    data: { ...claim.data, status: "completed" },
+  };
+  const committed = await input.records.compareAndSet(id, claim.revision, completed);
+  if (committed) return "processed";
+
+  const winner = await input.records.get<ConsumerReceiptV1 | ConsumerReceiptV2>(id);
   if (!winner) throw new Error("integration_consumer_receipt_commit_lost:" + event.eventId);
-  assertMatchingReceipt(winner, expected);
-  return "already_processed";
+  assertMatchingReceipt(winner, identity);
+  if (winner.data.schemaVersion === 1 || winner.data.status === "completed") {
+    return "already_processed";
+  }
+  throw new Error("integration_consumer_receipt_commit_lost:" + event.eventId);
 }
