@@ -132,7 +132,7 @@ try {
   if (await page.getByRole("button", { name: "Add driver", exact: true }).count()) {
     throw new Error("multiple_driver_creation_action_must_not_be_available");
   }
-  console.log("Driver selected.");
+  
   await page.getByRole("button", { name: "Compliance", exact: true }).click();
   const compliancePanel = page.locator("#admin-section-panel-compliance");
   await page.getByLabel("Compliance type / name").waitFor({ state: "visible", timeout: 10000 });
@@ -159,8 +159,9 @@ try {
       await reloadAdminSection(page, "Compliance");
       await waitForPendingExpenseForm(page);
     });
-  console.log("Compliance saved.");
+  
   await page.getByRole("button", { name: "Costs & EMI", exact: true }).click();
+  const costsPanel = page.locator("#admin-section-panel-costs");
   await page.getByLabel("Loan name").waitFor({ state: "visible", timeout: 10000 });
   await page.getByLabel("Loan name").fill("Admin Browser Loan");
   await page.getByLabel("Lender name").fill("Acceptance Bank");
@@ -238,7 +239,7 @@ try {
     await exerciseStaleSettlementPreview(page, paymentPanel, nextEmiAfterFuturePaymentDate);
   await page.getByRole("heading", { name: "Platform Fees", exact: true }).waitFor({ state: "visible" });
   await page.getByLabel("Fee date").fill(today);
-  await page.getByLabel("Vehicle", { exact: true }).first().fill(vehicleId);
+  await costsPanel.getByLabel("Vehicle", { exact: true }).first().fill(vehicleId);
   await page.getByLabel("Fee amount (₹)").fill("120");
   await page.getByLabel("Trip / settlement reference").fill("SETTLEMENT-ACCEPTANCE-1");
   await page.getByLabel("Note").fill("Acceptance platform fee");
@@ -254,7 +255,7 @@ try {
   await page.getByRole("textbox", { name: "Category", exact: true }).fill("Parking");
   await page.getByLabel("Toll / parking treatment (required for Toll or Parking category)").selectOption("standalone");
   await page.getByLabel("Amount (₹)").last().fill("50");
-  await page.getByLabel("Vehicle", { exact: true }).last().fill(vehicleId);
+  await costsPanel.getByLabel("Vehicle", { exact: true }).last().fill(vehicleId);
   await page.getByLabel("Description").fill("Acceptance parking");
   await page.getByLabel("Receipt / source reference").fill("PARKING-ACCEPTANCE-1");
   await exerciseAdminRecordCommitFailure(page,
@@ -314,7 +315,6 @@ try {
     () => page.getByRole("button", { name: "Save monthly target", exact: true }).click(),
     "Monthly Driver Target saved.", "Monthly Driver Target");
   await page.getByRole("button", { name: "Costs & EMI", exact: true }).click();
-  const costsPanel = page.locator("#admin-section-panel-costs");
   await costsPanel.getByLabel("Amount (₹)").fill("12500");
   await costsPanel.getByLabel("What was this cost for?").fill("Pre-launch vehicle registration");
   await exerciseAdminRecordCommitFailure(page,
