@@ -112,7 +112,7 @@ async function injectRecordPutFailure<T>(id: string, operation: () => Promise<T>
   const original = table.put;
   table.put = async (value: unknown) => {
     if ((value as { id?: string })?.id === id) throw new Error("injected_side_record_write_failure:" + id);
-    return original(value);
+    return original.apply(table, [value]);
   };
   try {
     await expect(operation()).rejects.toThrow("injected_side_record_write_failure:" + id);
