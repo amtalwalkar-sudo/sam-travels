@@ -313,7 +313,7 @@ try {
     () => page.getByRole("button", { name: "Save monthly target", exact: true }).click(),
     "Monthly Driver Target saved.", "Monthly Driver Target");
   await page.getByRole("button", { name: "Costs & EMI", exact: true }).click();
-  await costsPanel.getByLabel("Amount (₹)").fill("12500");
+  await costsPanel.getByLabel("Amount (₹)", { exact: true }).fill("12500");
   await costsPanel.getByLabel("What was this cost for?").fill("Pre-launch vehicle registration");
   await exerciseAdminRecordCommitFailure(page,
     () => costsPanel.getByRole("button", { name: "Add pre-business cost", exact: true }).click(),
