@@ -174,6 +174,8 @@ describe("Phase 4B canonical browser backup participant inventory", () => {
       schemaVersion: RECORD_ENVELOPE_SCHEMA_VERSION,
       owner: "packages/core/src/persistence-contract.ts",
       validators: ["assertRecordEnvelope"],
+      nativeOwner: "android/app/src/main/java/in/samtravels/app/RecordEnvelopeContract.kt",
+      nativeValidator: "RecordEnvelopeContract.validate",
     });
     expect(persistedInventory.backupSnapshot).toEqual({
       schemaVersion: BACKUP_SNAPSHOT_SCHEMA_VERSION,
@@ -200,8 +202,6 @@ describe("Phase 4B canonical browser backup participant inventory", () => {
         participantId: feature.participantId,
         snapshotVersion: feature.snapshotVersion,
         restoreValidatorId: feature.restoreValidatorId,
-        path,
-        validators: [...owner.symbols],
         recordSchemaOwner: { path, validators: [...owner.symbols] },
       };
     }));
