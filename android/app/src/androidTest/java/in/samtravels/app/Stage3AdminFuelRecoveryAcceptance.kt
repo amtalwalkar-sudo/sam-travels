@@ -36,6 +36,11 @@ internal object Stage3AdminFuelRecoveryAcceptance {
         val fuel = AdminEntryPathAuditTestSupport.assertFuelDraftAndPostCommitRecovery(
             platformFee.first, support, db, vehicleRecordId,
         )
+        support.eval(fuel.first, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Business')n.click()})")
+        check(support.await(fuel.first, "!!document.querySelector('.admin-replacement-shell')", 15000)) {
+            "Business workspace must return after Fuel recovery"
+        }
+        support.eval(fuel.first, "document.getElementById('admin-section-trigger-costs')?.click()")
         check(support.await(fuel.first,
             """document.querySelector('.admin-finance-section .admin-vehicle-context')?.textContent.includes('$registration')===true""",
             15000,
