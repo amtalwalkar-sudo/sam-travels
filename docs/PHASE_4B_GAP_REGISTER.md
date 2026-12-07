@@ -28,6 +28,31 @@ This register consolidates the currently documented gaps. It is deliberately con
 | 15. Native overlay ergonomics and parity | Emulator presentation, recovery and gesture tests | Verify supported overlay states and form actions in CI/emulator; separately record physical-device/OEM touch targets, safe areas, IME and OS behavior. Do not represent emulator coverage as device acceptance. | Batch 4 software evidence; physical-device/OEM remains manual |
 | 16. Form schema, lifecycle and cross-runtime conformance | 19 canonical form definitions; browser persistent draft/reopen/save-submit tests; native Admin form acceptance for a subset | Produce a per-form 19-ID map covering native overlay availability, draft persistence/reopen, save/submit action, authoritative Room owner and browser/native parity. Include the loan settlement path. Shared lifecycle tests may be reused, but every form requires explicit evidence. | Batch 4 — software gap |
 
+## Batch 3 — participant restore evidence map
+
+The following is the current test-to-owner map. Feature-level validation proves each adapter's record and relationship rules; the shared restore-coordinator tests prove prevalidation, replacement, interruption recovery and rollback. This is an evidence map, not a claim that every owner has an independent failure-injection test.
+
+| Canonical owner | Browser semantic validation | Room/native validation | Shared restore / rollback evidence |
+|---|---|---|---|
+| `platform-records` | `tests/backup-snapshot.test.ts`, `tests/backup-restore-failure-recovery.test.ts` | `NativeBackupCoverageTest.featureTableBackupRoundTrip` | Browser restore failure recovery; `NativeBackupRestoreCoordinatorTest.productionRestoreReopenRecoveryAndReexportPreservePreRestoreGraph` and `injectedPostReplacementFailureUsesProductionRollbackAndPreservesBaseline` |
+| `work-driver-state` | `tests/semantic-backup-lifecycle-fixture-validator-parity.test.ts`, `tests/stage5-work-outbox-encrypted-restore.test.ts` | `NativeBackupWorkRestoreReplayTest`, `SharedSemanticBackupValidatorParityTest` | Same shared browser and Room recovery paths; pending outbox replay is covered by the cross-runtime semantic fixture |
+| `logbook-events` | `tests/semantic-backup-lifecycle-fixture-validator-parity.test.ts` | `NativeBackupCoverageTest.featureTableBackupRoundTrip`, `SharedSemanticBackupValidatorParityTest` | Shared browser and Room recovery paths; event/receipt replay is checked by the semantic fixture |
+| `business-settings-records` | `tests/business-settings-backup.test.ts` | `NativeBusinessSettingsBackupTest` | Shared browser and Room restore/rollback paths |
+| `vehicle-records` | `tests/vehicle-backup.test.ts` | `NativeVehicleBackupTest` | Shared restore paths plus dangling vehicle-reference rejection |
+| `driver-records` | `tests/driver-records-backup.test.ts` | `NativeDriverRecordsBackupTest` | Shared restore paths plus assignment relationship rejection |
+| `compliance-records` | `tests/compliance-backup.test.ts` | `NativeComplianceBackupTest` | Shared restore paths plus dangling vehicle and predecessor/reference rejection |
+| `maintenance-records` | `tests/maintenance-backup.test.ts` | `NativeMaintenanceBackupTest`, `NativeMaintenanceBackupRoomTest` | Shared restore paths plus dangling vehicle-reference rejection |
+| `finance-records` | `tests/finance-backup.test.ts` | `NativeFinancePaymentBackupTest`, `NativeBackupManifestCompatibilityTest.canonicalFinanceInterchangeRoundTripsToPreciseRoomOwners` | Shared restore paths; canonical Finance owner is normalized back into Room loan/payment/prepayment owners |
+| `business-expenses-records` | `tests/business-expenses-backup.test.ts` | `NativeBusinessExpensesBackupTest`, `NativeBusinessExpensesRoomBackupTest` | Shared restore paths plus dangling vehicle/driver/trip-financial reference checks |
+| `performance-records` | `tests/performance-backup.test.ts` | `NativePerformanceBackupTest` | Shared restore paths |
+
+### Remaining Batch 3 proof
+
+- The owner/feature/validator contract is checked on both runtimes; the browser test now also derives the expected owner manifest from the complete feature catalogue and records each feature schema version and migration chain.
+- Browser Dexie upgrade coverage explicitly exercises source schemas v1, v2, v3 and v4 to current v6, plus future-version fail-closed behavior. Room migration coverage and rollback must still be checked against every declared source version and retry boundary.
+- The current shared restore tests prove rollback for interrupted replacement, but they do not independently inject failure into each owner adapter. The owner map above shows which validators are exercised; a missing owner-specific semantic/relationship assertion remains open if the adapter's test does not prove it.
+- Persisted record-envelope schema and concrete migration implementation ownership are not yet included in the generated feature inventory. Do not close groups 9, 10 or 13 until those links and all applicable migration retry/rollback cases are proven.
+
 ## Batch sequencing and stop rules
 
 1. **Batch 1 — Audit:** groups 1–16 are mapped above. Before changing code for a group, inspect the current production source and relevant tests at the then-current head. Record concrete paths and exact acceptance evidence; split any item that proves to contain independent owners.
