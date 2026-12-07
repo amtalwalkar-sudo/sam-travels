@@ -150,9 +150,10 @@ try {
   await page.getByRole("button", { name: "Save monthly target", exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Monthly Driver Target saved." }).waitFor();
   await adminSections.getByRole("button", { name: "Costs & EMI", exact: true }).click();
-  await page.getByLabel("Amount (₹)", { exact: true }).fill(preBusinessAmount);
-  await page.getByLabel("What was this cost for?", { exact: true }).fill(note);
-  const addPreBusinessCost = page.getByRole("button", { name: "Add pre-business cost", exact: true });
+  const preBusinessPanel = page.locator('section[aria-label="Pre-business costs"]');
+  await preBusinessPanel.getByLabel("Amount (₹)", { exact: true }).fill(preBusinessAmount);
+  await preBusinessPanel.getByLabel("What was this cost for?", { exact: true }).fill(note);
+  const addPreBusinessCost = preBusinessPanel.getByRole("button", { name: "Add pre-business cost", exact: true });
   await page.waitForFunction(() => {
     const button = [...document.querySelectorAll("button")].find(item => item.textContent?.trim() === "Add pre-business cost");
     return Boolean(button && !button.disabled);
