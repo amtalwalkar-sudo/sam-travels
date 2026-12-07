@@ -263,12 +263,7 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
       }
       assertNotNull("Settlement entry", settlementEntry)
       AdminEntryPathAuditTestSupport.assertUnassignedActor(settlementEntry?.optJSONObject("createdBy"), "Settlement")
-      support.eval(activity, "document.getElementById('admin-section-trigger-driver')?.click()")
-      assertTrue("Driver row exposes the existing Performance settings form",
-          support.await(activity, "(()=>{const p=document.getElementById('admin-section-panel-driver');return !!p&&!p.hidden&&[...p.querySelectorAll('label')].some(n=>n.textContent.includes('Monthly Driver Target'))})()", 15000))
-      support.set(activity, "Monthly Driver Target (₹)", "9000")
-      support.click(activity, "Save monthly target")
-      assertTrue("Performance target saved", support.await(activity, "document.body.innerText.includes('Monthly Driver Target saved')", 15000))
+      AdminEntryPathAuditTestSupport.saveMonthlyDriverTarget(activity, support)
       assertEquals("Target in Room", 900000,
           JSONObject(db.records().get("feature:performance:settings")!!.json).getJSONObject("data").getInt("monthlyDriverTargetPaise"))
       AdminEntryPathAuditTestSupport.setInPanel(activity, support, "div.admin-capability-panel", "Pre-business costs", "Amount (₹)", "200")
