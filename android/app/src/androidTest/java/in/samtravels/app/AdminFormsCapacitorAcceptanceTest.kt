@@ -113,8 +113,8 @@ class AdminFormsCapacitorAcceptanceTest {
                 activity, this, db, vehicleRecordId,
             )
             eval(activity, "document.getElementById('admin-section-trigger-compliance')?.click()")
-            assertTrue("Compliance vehicle", await(activity,
-                "document.querySelector('#admin-section-panel-compliance .admin-operating-vehicle-context')?.textContent.includes('$registration')", 10000))
+            assertTrue("Compliance vehicle context; rendered=" + javascriptValue(activity, "document.querySelector('#admin-section-panel-compliance .admin-operating-vehicle-context')?.textContent || 'missing'") + "; active vehicle records=" + db.records().list().filter { row -> row.id.startsWith("feature:vehicle:") && org.json.JSONObject(row.json).getJSONObject("data").optString("lifecycleState") == "active" }.map { it.id },
+                await(activity, "document.querySelector('#admin-section-panel-compliance .admin-operating-vehicle-context')?.textContent.includes('$registration')", 10000))
             assertTrue("No selector", await(activity,
                 "!document.querySelector('#admin-section-panel-compliance .admin-operating-vehicle-context select')", 10000))
             

@@ -46,12 +46,13 @@ export function VehicleSection({ autoStartOnEmpty = false, onSummaryChange }: { 
     } finally { setLoading(false); }
   }, [services, onSummaryChange]);
   useEffect(() => { void refresh(); }, [refresh]);
+  const hasActiveVehicle = vehicles.some(vehicle => vehicle.data.lifecycleState === "active");
   useEffect(() => {
-    if (autoStartOnEmpty && !loading && !loadFailed && !vehicles.some(vehicle => vehicle.data.lifecycleState === "active") && !formOpen && !autoStartAttempted.current) {
+    if (autoStartOnEmpty && !loading && !loadFailed && !hasActiveVehicle && !formOpen && !autoStartAttempted.current) {
       autoStartAttempted.current = true;
       void beginForm();
     }
-  }, [autoStartOnEmpty, loading, loadFailed, vehicles.length, formOpen]);
+  }, [autoStartOnEmpty, loading, loadFailed, hasActiveVehicle, formOpen]);
 
   async function beginForm(vehicle?: Vehicle) {
     const drafts = vehicle ? [] : await services.formRuntime.listDrafts(VEHICLE_FORM_V1);
