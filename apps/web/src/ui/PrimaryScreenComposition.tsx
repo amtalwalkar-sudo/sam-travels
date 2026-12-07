@@ -87,8 +87,8 @@ export function PrimaryScreenComposition({
       const data = record.data;
       if (data.businessDate < fromDate || data.businessDate >= toDate || data.sourceKind !== "miscellaneous") return [];
       const category = (data.tripFinancialComponent ?? data.category ?? "").toLowerCase();
-      if (!/toll|parking/.test(category)) return [];
-      const label = /parking/.test(category) ? "Parking" : "Toll";
+      if (!/toll|parking|combined/.test(category)) return [];
+      const label = category === "combined" ? "Tolls/Park" : /parking/.test(category) ? "Parking" : "Toll";
       return [{
         id: "expense:" + data.id, sourceId: data.id, revision: record.revision,
         category: "tolls_parking" as const, businessDate: data.businessDate, occurredAt: record.createdAt,

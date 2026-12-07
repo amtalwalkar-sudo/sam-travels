@@ -11,7 +11,7 @@ export {
 export type { TimelineEnrichmentRecord } from "./application/timeline-enrichment-record";
 
 export { PeriodNavigation } from "./presentation/PeriodNavigation";
-export type { TimelinePeriodMode, TimelinePeriodNavigationProps } from "./presentation/PeriodNavigation";
+export type { TimelinePeriodNavigationProps } from "./presentation/PeriodNavigation";
 export { TimelineEventCard } from "./presentation/TimelineEventCard";
 export type { TimelineEventCardModel, TimelineEventCardProps } from "./presentation/TimelineEventCard";
 export { TimelineEventDetail } from "./presentation/TimelineEventDetail";
@@ -21,7 +21,7 @@ export { TimelineShiftDetail } from "./presentation/TimelineShiftDetail";
 export type { TimelineShiftDetailModel, TimelineShiftDetailProps } from "./presentation/TimelineShiftDetail";
 export type { TimelineShiftSectionProps } from "./presentation/TimelineShiftSection";
 export { TimelineScreenShell } from "./presentation/TimelineScreenShell";
-export type { TimelineDaySectionModel, TimelineScreenShellProps } from "./presentation/TimelineScreenShell";
+export type { TimelineScreenShellProps } from "./presentation/TimelineScreenShell";
 export {
   indiaCalendarDate, indiaOperationalDate, operationalDayBounds, moveTimelineDate, timelineWeekStart, timelineWeekDates,
   formatTimelineDate, formatTimelineWeekday, formatTimelineEventTime,

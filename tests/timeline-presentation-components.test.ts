@@ -82,7 +82,7 @@ describe("Timeline presentation component contracts", () => {
     expect(html).toContain("Earned");
     expect(html).toContain("Outflow");
     expect(html).toContain("Tolls/Park");
-    expect(html).toContain("No activity recorded for this day.");
+    expect(html).toContain("No activity recorded for this operational day.");
     expect(html).toContain("Timeline is read-only");
     expect(html).not.toContain("Allow location names");
     expect(html).not.toContain("location-consent");

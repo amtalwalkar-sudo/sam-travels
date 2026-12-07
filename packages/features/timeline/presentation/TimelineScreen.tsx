@@ -259,7 +259,7 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
         time: formatTimelineEventTime(financial.occurredAt) + " · " + formatTimelineDate(financial.businessDate),
         duration: "Not applicable",
         location: "Location not available from this record",
-        evidence: "Source record " + financial.sourceId + " · revision " + financial.revision,
+        evidence: "Source record " + financial.sourceId + " · revision " + financial.revision + (financial.detail ? " · " + financial.detail : ""),
         fare: (financial.reversal ? "Reversal · " : "") + money(financial.amountPaise),
       });
       return;
@@ -356,7 +356,7 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
       id: entry.id,
       time: Number.isFinite(Date.parse(entry.occurredAt)) ? formatTimelineEventTime(entry.occurredAt) : "Time unavailable",
       title: entry.title, description: entry.description,
-      secondary: (entry.reversal ? "Reversal · " : "Recorded amount · ") + money(entry.amountPaise) + " · Standalone entry",
+      secondary: (entry.reversal ? "Reversal · " : "Recorded amount · ") + money(entry.amountPaise) + " · Business expense record",
       location: "Location not available",
       kind: entry.category === "fuel" ? "fuel" as const : "expense" as const,
     },
