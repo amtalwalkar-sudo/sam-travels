@@ -136,17 +136,17 @@ describe("Phase 4B canonical browser backup participant inventory", () => {
 
   it("cross-checks every persistent feature's record-schema owner and central migration implementation", () => {
     const schemaOwners = [
-      { featureId: "platform", path: "../packages/core/src/persistence-contract.ts", symbols: ["assertRecordEnvelope"] },
-      { featureId: "work", path: "../packages/domain/src/driver-workflow.ts", symbols: ["assertDriverStateContract", "assertDriverIntentContract", "assertDriverEventContract", "assertDriverOutboxContract"] },
-      { featureId: "logbook", path: "../packages/domain/src/driver-workflow.ts", symbols: ["assertDriverEventContract"] },
-      { featureId: "finance", path: "../packages/features/finance/index.ts", symbols: ["assertFinanceLoanRecordV1", "assertFinanceLoanPrepaymentStateV1"] },
-      { featureId: "vehicle", path: "../packages/features/vehicle/index.ts", symbols: ["assertVehicleRecordV1"] },
-      { featureId: "performance", path: "../packages/features/performance/index.ts", symbols: ["assertPerformanceRecordV1"] },
-      { featureId: "business-settings", path: "../packages/features/business-settings/index.ts", symbols: ["assertBusinessSettingsRecordV1"] },
-      { featureId: "business-expenses", path: "../packages/features/business-expenses/index.ts", symbols: ["assertBusinessExpenseRecordV1"] },
-      { featureId: "driver-records", path: "../packages/features/driver-records/index.ts", symbols: ["assertDriverRecordV1", "assertDriverAssignmentHistoryV1"] },
-      { featureId: "compliance", path: "../packages/features/compliance/index.ts", symbols: ["assertComplianceRecordV1", "assertComplianceOverlapReviewV1"] },
-      { featureId: "maintenance", path: "../packages/features/maintenance/index.ts", symbols: ["assertMaintenanceRecordV1"] },
+      { featureId: "platform", participantId: "platform-records", restoreValidatorId: "platform-records-v1", path: "../packages/core/src/persistence-contract.ts", symbols: ["assertRecordEnvelope"] },
+      { featureId: "work", participantId: "work-driver-state", restoreValidatorId: "work-driver-state-v1", path: "../packages/domain/src/driver-workflow.ts", symbols: ["assertDriverStateContract", "assertDriverIntentContract", "assertDriverEventContract", "assertDriverOutboxContract"] },
+      { featureId: "logbook", participantId: "logbook-events", restoreValidatorId: "logbook-events-v1", path: "../packages/domain/src/driver-workflow.ts", symbols: ["assertDriverEventContract"] },
+      { featureId: "finance", participantId: "finance-records", restoreValidatorId: "finance-records-v1", path: "../packages/features/finance/index.ts", symbols: ["assertFinanceLoanRecordV1", "assertFinanceLoanPrepaymentStateV1"] },
+      { featureId: "vehicle", participantId: "vehicle-records", restoreValidatorId: "vehicle-records-v1", path: "../packages/features/vehicle/index.ts", symbols: ["assertVehicleRecordV1"] },
+      { featureId: "performance", participantId: "performance-records", restoreValidatorId: "performance-records-v1", path: "../packages/features/performance/index.ts", symbols: ["assertPerformanceRecordV1"] },
+      { featureId: "business-settings", participantId: "business-settings-records", restoreValidatorId: "business-settings-records-v1", path: "../packages/features/business-settings/index.ts", symbols: ["assertBusinessSettingsRecordV1"] },
+      { featureId: "business-expenses", participantId: "business-expenses-records", restoreValidatorId: "business-expenses-records-v1", path: "../packages/features/business-expenses/index.ts", symbols: ["assertBusinessExpenseRecordV1"] },
+      { featureId: "driver-records", participantId: "driver-records", restoreValidatorId: "driver-records-v1", path: "../packages/features/driver-records/index.ts", symbols: ["assertDriverRecordV1", "assertDriverAssignmentHistoryV1"] },
+      { featureId: "compliance", participantId: "compliance-records", restoreValidatorId: "compliance-records-v1", path: "../packages/features/compliance/index.ts", symbols: ["assertComplianceRecordV1", "assertComplianceOverlapReviewV1"] },
+      { featureId: "maintenance", participantId: "maintenance-records", restoreValidatorId: "maintenance-records-v1", path: "../packages/features/maintenance/index.ts", symbols: ["assertMaintenanceRecordV1"] },
     ] as const;
     const features = registerFeatures([
       BUSINESS_SETTINGS_FEATURE, DRIVER_RECORDS_FEATURE, COMPLIANCE_FEATURE,
@@ -158,10 +158,18 @@ describe("Phase 4B canonical browser backup participant inventory", () => {
         featureId: feature.id,
         schemaVersion: feature.persistence!.schemaVersion,
         migrations: feature.persistence!.migrations,
+        participantId: feature.persistence!.backup.participantId,
+        restoreValidatorId: feature.persistence!.restore.validatorId,
       }));
     const featureIds = migrationInventory.map(feature => feature.featureId).sort();
     expect(featureIds).toEqual(schemaOwners.map(owner => owner.featureId).sort());
     for (const owner of schemaOwners) {
+      const feature = migrationInventory.find(candidate => candidate.featureId === owner.featureId);
+      expect(feature, owner.featureId + " must have a registered persistence contract").toBeTruthy();
+      expect(feature!.participantId).toBe(owner.participantId);
+      expect(feature!.restoreValidatorId).toBe(owner.restoreValidatorId);
+      expect(feature!.schemaVersion).toBe(1);
+      expect(feature!.migrations).toHaveLength(0);
       const source = readFileSync(new URL(owner.path, import.meta.url), "utf8");
       for (const symbol of owner.symbols) {
         expect(source, owner.featureId + " schema owner must export " + symbol).toContain(symbol);
@@ -174,7 +182,7 @@ describe("Phase 4B canonical browser backup participant inventory", () => {
     expect(migrationInventory.every(feature => feature.schemaVersion === 1 && feature.migrations.length === 0)).toBe(true);
     const browserSource = readFileSync(new URL("../packages/storage-browser/src/database.ts", import.meta.url), "utf8");
     expect(browserSource).toContain("BROWSER_DATABASE_SCHEMA_VERSION = 6");
-    for (const version of [1, 2, 3, 4]) {
+    for (const version of [1, 2, 3, 4, 5]) {
       expect(browserSource).toContain("this.version(" + version + ").stores(");
     }
     expect(browserSource).toContain("this.version(BROWSER_DATABASE_SCHEMA_VERSION).stores(");
