@@ -54,10 +54,10 @@ describe("Full-Cost challan payment-date projection", () => {
       status: "complete", verifiedSubtotalPaise: 1500, totalCostPaise: 1500,
     });
     expect(result.operatingBreakeven.daily[0]).toMatchObject({
-      period: operationalDate, totalCostPaise: 300, complete: true,
+      date: operationalDate, totalCostPaise: 300, complete: true,
     });
     expect(result.fullCostBreakeven.daily[0]).toMatchObject({
-      period: operationalDate, totalCostPaise: 1500, complete: true,
+      date: operationalDate, totalCostPaise: 1500, complete: true,
     });
     expect(result.daily[0]).toMatchObject({
       date: operationalDate, costs: { "platform-fee": 300, "traffic-challan": 1200 },
