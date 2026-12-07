@@ -1,8 +1,9 @@
 # Phase 4B — Consolidated Gap Register
 
-**Current implementation candidate:** PR #119 branch `feature/shared-foundation-phase4b`. Batch 3 now has owner-by-owner restore evidence, Room and browser migration rollback/retry coverage, and an updated ownership inventory.  
-**Implementation commits:** inventory reconciliation `6fade10be9afbbec65331aa04f225d6f07e7f99b`; browser upgrade abort/retry test `3c8b9b21089d6bbbecff13f2a1d374e5ebabd276` (assertion hardening `947f756d2b460f6cce39b6518ba971dd2946d746`).  
-**Status:** Batch 3 implementation complete; final exact-head six-gate CI pending. Phase 4B remains open; Batch 2 and Batch 4 have not started.  
+**Current Batch 2 candidate:** draft PR #120 branch `feature/phase4b-batch2-durability-parity`, stacked on Batch 3 closeout head `7f23642d40ff7cfd1a4d21f264e00e314305a2f5` from PR #119.  
+**Batch 2 plan:** [Phase 4B Batch 2 Execution Plan](PHASE_4B_BATCH_2_EXECUTION_PLAN.md).  
+**Prior Batch 3 evidence:** inventory reconciliation `6fade10be9afbbec65331aa04f225d6f07e7f99b`; browser upgrade abort/retry test `3c8b9b21089d6bbbecff13f2a1d374e5ebabd276` (assertion hardening `947f756d2b460f6cce39b6518ba971dd2946d746`).  
+**Status:** Batch 3 is closed on its exact-head six-gate CI run. Batch 2 is now active; its assigned Groups 1–8 remain open pending production-path audit and evidence. Batch 4 remains untouched. Phase 4B remains open.  
 **Authority:** [Conformance Matrix](PHASE_4B_SHARED_FOUNDATION_CONFORMANCE_MATRIX.md), [Execution Plan and Scope Guardrails](PHASE_4B_EXECUTION_AND_SCOPE_GUARDRAILS.md), and normative owner contracts.
 
 This register consolidates the currently documented gaps. It is deliberately conservative: an item is not marked closed merely because a related test exists or the latest CI checkpoint is green. Each item must be rechecked against production source and updated with commit/test evidence as it is completed.
