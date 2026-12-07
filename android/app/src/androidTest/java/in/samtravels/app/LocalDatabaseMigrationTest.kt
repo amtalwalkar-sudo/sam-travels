@@ -117,14 +117,14 @@ class LocalDatabaseMigrationTest {
         val injectedFailure = object : Migration(2, 3) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL(
-                    "CREATE TABLE IF NOT EXISTS ""logbook_events"" (""eventId"" TEXT NOT NULL, ""json"" TEXT NOT NULL, ""schemaVersion"" INTEGER NOT NULL, ""updatedAt"" TEXT NOT NULL, PRIMARY KEY(""eventId""))",
+                    "CREATE TABLE IF NOT EXISTS logbook_events (eventId TEXT NOT NULL, json TEXT NOT NULL, schemaVersion INTEGER NOT NULL, updatedAt TEXT NOT NULL, PRIMARY KEY(eventId))",
                 )
                 database.execSQL(
-                    "INSERT OR IGNORE INTO ""logbook_events"" (""eventId"", ""json"", ""schemaVersion"", ""updatedAt"") " +
-                        "SELECT substr(""id"", length('driver-event:') + 1), ""json"", ""schemaVersion"", ""updatedAt"" " +
-                        "FROM ""records"" WHERE ""id"" LIKE 'driver-event:%'",
+                    "INSERT OR IGNORE INTO logbook_events (eventId, json, schemaVersion, updatedAt) " +
+                        "SELECT substr(id, length('driver-event:') + 1), json, schemaVersion, updatedAt " +
+                        "FROM records WHERE id LIKE 'driver-event:%'",
                 )
-                database.execSQL("DELETE FROM ""records"" WHERE ""id"" LIKE 'driver-event:%'")
+                database.execSQL("DELETE FROM records WHERE id LIKE 'driver-event:%'")
                 error("injected_v2_to_v3_migration_failure")
             }
         }
