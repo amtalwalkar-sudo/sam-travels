@@ -66,4 +66,28 @@ describe("durable Work integration consumer receipt", () => {
       consumerFeatureId: "logbook", event: changed, consume: async () => undefined,
     })).rejects.toThrow("integration_consumer_receipt_identity_conflict:event-receipt-1");
   });
+  it("does not commit a consumer receipt when a downstream effect fails, and permits safe retry", async () => {
+    const store = records();
+    let attempts = 0;
+    const input = {
+      records: store.repository,
+      integrationId: "logbook.work-driver-events.v1",
+      consumerFeatureId: "logbook",
+      event: event(),
+      consume: async () => {
+        attempts += 1;
+        if (attempts === 1) throw new Error("consumer_effect_interrupted");
+      },
+    };
+
+    await expect(consumeDriverEventOnce(input)).rejects.toThrow("consumer_effect_interrupted");
+    expect(store.values.size).toBe(0);
+
+    expect(await consumeDriverEventOnce(input)).toBe("processed");
+    expect(attempts).toBe(2);
+    expect(store.values.size).toBe(1);
+    expect(await consumeDriverEventOnce(input)).toBe("already_processed");
+    expect(attempts).toBe(2);
+  });
+
 });
