@@ -8,6 +8,7 @@ import { ComplianceSection } from "./AdminComplianceSection";
 import { MaintenanceSection } from "./AdminMaintenance";
 import { AdminFinanceSection } from "./AdminFinanceSection";
 import { TrafficChallanSection } from "./AdminTrafficChallanSection";
+import { AdminPerformanceSettingsSection } from "./AdminPerformanceSettingsSection";
 import { AdminHistoricalTripBackfillSection } from "./AdminHistoricalTripBackfillSection";
 import { TripFinancialCorrectionSection } from "./TripFinancialCorrectionSection";
 
@@ -30,6 +31,7 @@ export function AdminWorkspace() {
       <DriverSection autoStartOnEmpty onSummaryChange={setDriverSummary} />
       <AdminHistoricalTripBackfillSection />
       <TripFinancialCorrectionSection />
+      <AdminPerformanceSettingsSection />
     </> },
     { id: "compliance", label: "Compliance", summary: complianceSummary, content: <>
       <ComplianceSection autoStartOnEmpty onSummaryChange={setComplianceSummary} />

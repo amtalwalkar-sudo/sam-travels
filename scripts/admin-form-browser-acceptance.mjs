@@ -55,7 +55,7 @@ try {
   await page.getByRole("heading", { name: "Business", exact: true }).waitFor();
   await assertVisibleControlsAccessible(page, "Business forms workspace");
   console.log("Business forms are available without an Admin person identity.");
-  await page.getByRole("button", { name: "Business setup", exact: true }).click();
+  await page.getByRole("button", { name: "Vehicle", exact: true }).click();
   await page.getByLabel("Business start date").waitFor({ state: "visible" });
   await assertVisibleControlsAccessible(page, "Business Setup form");
   await page.getByLabel("Business start date").fill("2024-01-01");
@@ -84,10 +84,14 @@ try {
     const selected = rows.find(row => row.id === "work:selected-driver" && !row.deletedAt);
     return { vehicles, drivers, selected, rows };
   });
-  await page.getByRole("button", { name: "Vehicle", exact: true }).click();
+  if (await page.getByRole("button", { name: "Vehicle", exact: true }).getAttribute("aria-expanded") !== "true") {
+    await page.getByRole("button", { name: "Vehicle", exact: true }).click();
+  }
   let operatingRecords = await readOperatingRecords();
   if (operatingRecords.vehicles.length === 0) {
-    await page.getByRole("button", { name: "Set up vehicle", exact: true }).click();
+    if (await page.getByLabel("Registration number").count() === 0) {
+      await page.getByRole("button", { name: "Set up vehicle", exact: true }).click();
+    }
     await page.getByLabel("Registration number").fill("MH99AA0001");
     await page.getByLabel("Make").fill("Acceptance Motors");
     await page.getByLabel("Model").fill("Single Operator Car");
@@ -111,7 +115,9 @@ try {
   await page.getByRole("button", { name: "Driver", exact: true }).click();
   operatingRecords = await readOperatingRecords();
   if (operatingRecords.drivers.length === 0) {
-    await page.getByRole("button", { name: "Set up driver", exact: true }).click();
+    if (await page.getByLabel("Driver name").count() === 0) {
+      await page.getByRole("button", { name: "Set up driver", exact: true }).click();
+    }
     await page.getByLabel("Driver name").fill("Admin Form Acceptance Driver");
     await page.getByLabel("Driving licence number").fill("ACCEPTANCE-LIC-1");
     await page.getByLabel("Mobile number").fill("9990001111");
@@ -136,9 +142,9 @@ try {
   console.log("Single operating Driver is selected automatically for Work and attached to the single Vehicle.");
 
   await page.getByRole("button", { name: "Compliance", exact: true }).click();
-  const complianceVehicle = page.locator("#admin-section-panel-compliance select").first();
-  await complianceVehicle.selectOption(vehicleId);
-  await page.getByRole("button", { name: "Add compliance / renewal", exact: true }).click();
+  if (await page.getByLabel("Compliance type / name").count() === 0) {
+    await page.getByRole("button", { name: "Add compliance / renewal", exact: true }).click();
+  }
   await page.getByLabel("Compliance type / name").fill("Acceptance Insurance");
   await page.getByLabel("Valid from").fill(today);
   await page.getByLabel("Valid until").fill(complianceValidTo);
@@ -163,8 +169,10 @@ try {
       await waitForPendingExpenseForm(page);
     });
   console.log("Compliance coverage and Traffic Challan records submitted.");
-  await page.getByRole("button", { name: "Finance", exact: true }).click();
-  await page.getByRole("button", { name: "Add loan", exact: true }).click();
+  await page.getByRole("button", { name: "Costs & EMI", exact: true }).click();
+  if (await page.getByLabel("Loan name").count() === 0) {
+    await page.getByRole("button", { name: "Add loan", exact: true }).click();
+  }
   await page.getByLabel("Loan name").fill("Admin Browser Loan");
   await page.getByLabel("Lender name").fill("Acceptance Bank");
   await page.getByLabel("Original principal (₹)").fill("100000");
@@ -250,7 +258,7 @@ try {
     () => page.getByRole("button", { name: "Save expense", exact: true }).first().click(),
     "Saved.", "Platform Fee",
     async () => {
-      await reloadAdminSection(page, "Finance");
+      await reloadAdminSection(page, "Costs & EMI");
       await waitForPendingExpenseForm(page);
     });
   await page.getByRole("heading", { name: "Miscellaneous Business Expenses", exact: true }).waitFor({ state: "visible" });
@@ -265,11 +273,11 @@ try {
     () => page.getByRole("button", { name: "Save expense", exact: true }).last().click(),
     "Saved.", "Miscellaneous business expense",
     async () => {
-      await reloadAdminSection(page, "Finance");
+      await reloadAdminSection(page, "Costs & EMI");
       await waitForPendingExpenseForm(page);
     });
   console.log("Loan, payment, reversal, prepayment, settlement, Platform Fee and Miscellaneous Expense workflows submitted.");
-  await page.getByRole("button", { name: "Maintenance", exact: true }).click();
+  await page.getByRole("button", { name: "Vehicle", exact: true }).click();
   await page.getByRole("button", { name: "Start service visit", exact: true }).click();
   await page.getByLabel("Maintenance type").fill("Scheduled service");
   await page.getByLabel("Date", { exact: true }).fill(today);
@@ -288,7 +296,7 @@ try {
       await page.getByRole("button", { name: "Resume draft", exact: true }).click();
     });
 
-  await page.locator("#admin-section-panel-maintenance .admin-vehicle-context select").first().selectOption("expense");
+  await page.locator("#admin-section-panel-vehicle .admin-vehicle-context select").first().selectOption("expense");
   await page.getByRole("button", { name: "Start general expense", exact: true }).click();
   await page.getByLabel("Expense name").fill("Acceptance tyre repair");
   await page.getByLabel("Date", { exact: true }).fill(today);
@@ -313,7 +321,7 @@ try {
       await page.getByRole("button", { name: "Resume draft", exact: true }).click();
     });
   console.log("Maintenance visit, general expense and effective-date rate workflows submitted.");
-  await page.getByRole("navigation", { name: "Business sections" }).getByRole("button", { name: "Performance", exact: true }).click();
+  await page.getByRole("button", { name: "Driver", exact: true }).click();
   await page.getByLabel("Monthly Driver Target (₹)").fill("45000");
   await exerciseAdminRecordCommitFailure(page,
     () => page.getByRole("button", { name: "Save monthly target", exact: true }).click(),
