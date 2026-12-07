@@ -1055,3 +1055,8 @@ A completed full-to-full Fuel interval is measured consumption evidence, not mer
 - Browser–Room parity, rendered Full-Cost/Performance acceptance and encrypted backup/restore remain release gates. Derived Fuel allocation is recomputed after restore from preserved authoritative source facts.
 
 Implementation status is tracked in [Calculation Implementation Traceability](./CALCULATION_IMPLEMENTATION_TRACEABILITY.md) and [Fuel Historical Maturation Plan](./FUEL_HISTORICAL_MATURATION_IMPLEMENTATION_PLAN.md). The PR remains draft until exact-head CI and all acceptance gates pass.
+
+
+### Phase 3 implementation decision — Addendum K (2026-12-06)
+
+The product owner explicitly retained the dependency plan's two-output rule. Breakeven Contract v2.1 Addendum K now normatively defines separate Operating Breakeven (excludes traffic challans) and Full-Cost Breakeven (includes paid traffic challans); Driver Target remains based on Full-Cost. This versioned amendment supersedes the older single-output restriction in Section 6 and Addendum B. The outputs must share one source snapshot and provenance, with independent completeness: a challan-source failure withholds Full-Cost but does not block an otherwise complete Operating result. Verified component subtotals remain visible but are never represented as complete totals.

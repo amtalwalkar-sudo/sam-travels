@@ -264,7 +264,7 @@ try {
   if (!(await lifetimeRevenue.innerText()).includes("₹2,720.00")) {
     throw new Error("rendered_corrected_backfill_fare_missing_from_lifetime_position");
   }
-  const eligibleCostsCard = page.getByRole("button", { name: "Explain Eligible period costs", exact: true });
+  const eligibleCostsCard = page.getByRole("button", { name: "Explain Performance ledger cost subtotal", exact: true });
   const eligibleCostText = await eligibleCostsCard.innerText();
   const eligibleCostRupees = Number((eligibleCostText.match(/₹([\d,]+\.\d{2})/)?.[1] ?? "0").replaceAll(",", ""));
   if (eligibleCostRupees < 720) {
@@ -278,7 +278,7 @@ try {
     throw new Error("selected_period_target_does_not_match_calendar_day_proration");
   }
   await page.getByRole("button", { name: "Explain Lifetime target position", exact: true }).waitFor();
-  await page.locator(".performance-lifetime-grid").getByText(/Lifetime eligible costs|Verified lifetime cost subtotal/).waitFor();
+  await page.locator(".performance-lifetime-grid").getByText(/Lifetime ledger|Lifetime subtotal|Verified lifetime cost subtotal/).waitFor();
 
   await page.getByRole("tab", { name: "Daily details", exact: true }).click();
   await exercisePerformanceDailyTableControls(page);
@@ -327,7 +327,7 @@ try {
   await page.getByRole("tab", { name: "Monthly roll-up", exact: true }).click();
   await exercisePerformanceMonthlyTableControls(page);
   await page.getByText("Monthly target", { exact: true }).waitFor();
-  const monthlyTable = page.locator(".performance-table").filter({ has: page.locator("caption", { hasText: "Monthly revenue, costs and net; target position uses Full-Cost and the calendar-day-prorated surplus target" }) });
+  const monthlyTable = page.locator(".performance-table").filter({ has: page.locator("caption", { hasText: "Ledger includes challans and recovery; breakeven outputs separate." }) });
   const monthlyText = await monthlyTable.innerText();
   const monthKeys = [...new Set([businessStartDate.slice(0, 7), today.slice(0, 7)])];
   for (const month of monthKeys) {

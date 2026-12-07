@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { FullCostBreakevenService } from "../../../../packages/application/src";
-import type { BreakevenPeriodResultV1 } from "../../../../packages/domain/src/full-cost-breakeven";
+import type { BreakevenOutputSummaryV1 } from "../../../../packages/domain/src/full-cost-breakeven-outputs";
 
 function dateOffset(days: number): string {
   const local = new Intl.DateTimeFormat("en-CA", {
@@ -12,6 +12,36 @@ function dateOffset(days: number): string {
 function rupees(paise: number): string {
   return "₹" + (paise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
+function OutputSummary({ title, output }: { title: string; output: BreakevenOutputSummaryV1 }) {
+  return <section aria-label={title}>
+    <h3>{title}</h3>
+    <p><strong>{output.totalCostPaise === undefined
+      ? "Verified subtotal: " + rupees(output.verifiedSubtotalPaise)
+      : "Complete total: " + rupees(output.totalCostPaise)}</strong> · {output.status}</p>
+    {output.withheldReasons.map((reason, index) => <p key={index}>{reason}</p>)}
+    <h4>Weekly</h4>
+    <div className="pending-list">{output.weekly.map(row => <div className="pending-row" key={row.period}>
+      <span>{row.period}</span><strong>{row.totalCostPaise === undefined
+        ? "Subtotal " + rupees(row.verifiedSubtotalPaise) : rupees(row.totalCostPaise)}</strong>
+    </div>)}</div>
+    <h4>Monthly</h4>
+    <div className="pending-list">{output.monthly.map(row => <div className="pending-row" key={row.period}>
+      <span>{row.period}</span><strong>{row.totalCostPaise === undefined
+        ? "Subtotal " + rupees(row.verifiedSubtotalPaise) : rupees(row.totalCostPaise)}</strong>
+    </div>)}</div>
+    <h4>Yearly</h4>
+    <div className="pending-list">{output.yearly.map(row => <div className="pending-row" key={row.period}>
+      <span>{row.period}</span><strong>{row.totalCostPaise === undefined
+        ? "Subtotal " + rupees(row.verifiedSubtotalPaise) : rupees(row.totalCostPaise)}</strong>
+    </div>)}</div>
+    <details><summary>Daily totals</summary><div className="pending-list">
+      {output.daily.slice(-14).map(row => <div className="pending-row" key={row.date}>
+        <span>{row.date}</span><strong>{row.totalCostPaise === undefined
+          ? "Subtotal " + rupees(row.verifiedSubtotalPaise) : rupees(row.totalCostPaise)}</strong>
+      </div>)}
+    </div></details>
+  </section>;
+}
 
 const costCategories = [
   ["fuel", "Fuel"], ["maintenance", "Maintenance"], ["emi", "Finance / EMI"],
@@ -19,14 +49,13 @@ const costCategories = [
   ["traffic-challan", "Traffic challans"], ["miscellaneous", "Other expenses / driver-paid tolls & parking"],
 ] as const;
 
-/** Temporary isolated sanity-check surface; it does not alter the Performance shell or metrics UI. */
+/** Read-only diagnostic surface; all breakeven totals come from the explicit dual-output contract. */
 export function FullCostBreakevenPanel({ service }: { service: Pick<FullCostBreakevenService, "calculate"> }) {
   const [from, setFrom] = useState(dateOffset(29));
   const [to, setTo] = useState(dateOffset(0));
-  const [result, setResult] = useState<BreakevenPeriodResultV1>();
+  const [result, setResult] = useState<Awaited<ReturnType<FullCostBreakevenService["calculate"]>>>();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-
   const readinessIdByKind = {
     fuel: "fuel", maintenance: "maintenance", emi: "emi", compliance: "compliance",
     "platform-fee": "platform-fees", "traffic-challan": "paid-challans",
@@ -37,15 +66,11 @@ export function FullCostBreakevenPanel({ service }: { service: Pick<FullCostBrea
     return { key, label, readiness,
       amountPaise: readiness.status === "available" ? readiness.value : undefined };
   }) : [];
-  const allCostComponentsAvailable = categoryTotals.every(item => item.readiness.status === "available");
-  const verifiedCostSubtotalPaise = categoryTotals.reduce((sum, item) =>
-    sum + (item.amountPaise ?? 0), 0);
 
   async function calculate() {
     setLoading(true); setError("");
-    try {
-      setResult(await service.calculate(from, to));
-    } catch (reason) {
+    try { setResult(await service.calculate(from, to)); }
+    catch (reason) {
       setResult(undefined);
       setError(reason instanceof Error ? reason.message : "Breakeven calculation failed.");
     } finally { setLoading(false); }
@@ -53,10 +78,10 @@ export function FullCostBreakevenPanel({ service }: { service: Pick<FullCostBrea
 
   return <section className="status-card breakeven-sanity-check" aria-labelledby="breakeven-title">
     <div className="status-heading">
-      <div><small>TEMPORARY CALCULATION VALIDATION</small><h2 id="breakeven-title">Full-cost breakeven</h2></div>
+      <div><small>CALCULATION VALIDATION</small><h2 id="breakeven-title">Breakeven outputs</h2></div>
       <span className="pill">V1</span>
     </div>
-    <p>Read-only calculation from Finance, fuel-rate history, Maintenance, Compliance and business-expense records.</p>
+    <p>Operating Breakeven excludes traffic challans. Full-Cost Breakeven includes paid traffic challans. Each output withholds its complete total independently when required evidence is missing.</p>
     <div className="driver-actions">
       <label>From <input type="date" value={from} max={to} onChange={event => setFrom(event.target.value)} /></label>
       <label>To <input type="date" value={to} min={from} onChange={event => setTo(event.target.value)} /></label>
@@ -65,10 +90,9 @@ export function FullCostBreakevenPanel({ service }: { service: Pick<FullCostBrea
     </div>
     {error && <p role="alert">{error}</p>}
     {result && <>
-      <div className="status-foot">
-        <strong>{allCostComponentsAvailable ? "Total cost" : "Verified cost subtotal"}: {rupees(verifiedCostSubtotalPaise)}</strong>
-        <span>{result.from} to {result.to}</span>
-      </div>
+      <p>{result.from} to {result.to}</p>
+      <OutputSummary title="Operating Breakeven · challans excluded" output={result.operatingBreakeven} />
+      <OutputSummary title="Full-Cost Breakeven · paid challans included" output={result.fullCostBreakeven} />
       <h3>Independent component readiness</h3>
       <div className="pending-list">
         {categoryTotals.map(item => <div className="pending-row" key={item.key}>
@@ -86,37 +110,7 @@ export function FullCostBreakevenPanel({ service }: { service: Pick<FullCostBrea
       {result.provenance.completeness.map(item => <p key={item.source}>
         <strong>{item.source}:</strong> {item.status}{item.detail ? " — " + item.detail : ""}
       </p>)}
-      <h3>Cost breakdown</h3>
-      <div className="pending-list">
-        {categoryTotals.map(category => <div className="pending-row" key={category.key}>
-          <span>{category.label}</span><strong>{category.amountPaise === undefined
-            ? category.readiness.status : rupees(category.amountPaise)}</strong>
-        </div>)}
-        <div className="pending-row"><strong>{allCostComponentsAvailable ? "All categories" : "Verified subtotal"}</strong><strong>{rupees(verifiedCostSubtotalPaise)}</strong></div>
-      </div>
-      <h3>Period reconciliation</h3>
-      <p>Daily {result.daily.length} days · Weekly {result.weekly.length} weeks · Monthly {result.monthly.length} months · Yearly {result.yearly.length} years</p>
-      <div className="pending-list">
-        <strong>Weekly totals</strong>
-        {result.weekly.map(row => <div className="pending-row" key={row.week}><span>{row.week}</span><strong>{rupees(row.totalCostPaise)}</strong></div>)}
-        <strong>Monthly totals</strong>
-        {result.monthly.map(row => <div className="pending-row" key={row.month}><span>{row.month}</span><strong>{rupees(row.totalCostPaise)}</strong></div>)}
-        <strong>Yearly totals</strong>
-        {result.yearly.map(row => <div className="pending-row" key={row.year}><span>{row.year}</span><strong>{rupees(row.totalCostPaise)}</strong></div>)}
-      </div>
-      <details><summary>Daily totals and category detail (last 14 days)</summary>
-        <div className="pending-list">
-          {result.daily.slice(-14).map(row => <div key={row.date}>
-            <div className="pending-row"><span>{row.date} · {row.businessKm} business km</span>
-              <strong>{rupees(row.totalCostPaise)}</strong></div>
-            <small>{costCategories.map(([key, label]) => {
-              const readiness = result.componentResults[readinessIdByKind[key]];
-              return readiness.status === "available" ? `${label}: ${rupees(row.costs[key])}` : `${label}: ${readiness.status}`;
-            }).join(" · ")}</small>
-          </div>)}
-        </div>
-      </details>
-      <details><summary>Calculation provenance ({result.provenance.sourceIds.length} source records)</summary>
+      <details><summary>Source provenance ({result.provenance.sourceIds.length} records)</summary>
         <ul>{result.provenance.sourceRevisions.map((source, index) =>
           <li key={source.sourceId + ":" + index}>{source.sourceId} · revision {source.revision}
             {source.scheduleVersion ? " · schedule v" + source.scheduleVersion : ""}</li>)}</ul>

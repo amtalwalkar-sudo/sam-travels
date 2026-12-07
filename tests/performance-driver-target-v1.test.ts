@@ -40,7 +40,18 @@ function fullCost(costs = [1_000, 500], activeDrivingDayCount = 1): BreakevenPer
   const available = (componentId: string, value = 0) => ({
     componentId, status: "available" as const, value, provenance: [], period: { from, to },
   });
+  const summary = {
+    status: "complete" as const, verifiedSubtotalPaise: costs[0] + costs[1],
+    totalCostPaise: costs[0] + costs[1],
+    daily: daily.map(row => ({ date: row.date, verifiedSubtotalPaise: row.totalCostPaise,
+      totalCostPaise: row.totalCostPaise, complete: true })),
+    weekly: [], monthly: [{ period: "2026-03", from, to,
+      verifiedSubtotalPaise: costs[0] + costs[1], totalCostPaise: costs[0] + costs[1], complete: true }],
+    yearly: [], withheldReasons: [],
+  };
   return {
+    operatingBreakeven: summary,
+    fullCostBreakeven: summary,
     componentResults: {
       fuel: available("fuel", costs[0]), maintenance: available("maintenance"),
       "platform-fees": available("platform-fees"), "paid-challans": available("paid-challans"),
@@ -80,7 +91,7 @@ describe("Full-Cost Driver Target integration", () => {
     });
     expect(integrated.period.targetAchievementReadiness.status).toBe("available");
     expect(integrated.period.targetAchievementReadiness.value)
-      .toBe(result.period.revenuePaise - breakeven.totalCostPaise - result.period.targetPaise!);
+      .toBe(result.period.revenuePaise - breakeven.fullCostBreakeven.totalCostPaise! - result.period.targetPaise!);
     expect(integrated.lifetime.targetAchievementReadiness.status).toBe("available");
     expect(integrated.period.activeDrivingDayReadiness?.status).toBe("available");
     expect(integrated.period.activeDrivingDayCount).toBe(1);

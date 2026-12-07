@@ -210,4 +210,175 @@ describe("Full-cost breakeven calculation v1", () => {
     }
   });
 
+  it("composes separate Operating and Full-Cost outputs with paid challans only in Full-Cost", () => {
+    const result = calculateFullCostBreakevenV1(fixture({
+      businessStartDate: "2026-01-01",
+      businessStartDateSourceRef: { sourceId: "business-settings", revision: 1 },
+      vehicleIdentity: { vehicleId: "vehicle-1", vehicleRevision: 1 },
+      dailyActivity: [{
+        date: "2026-11-01", businessKm: 10, fuelCostPaise: 1000, maintenanceCostPaise: 200,
+        distanceSourceId: "distance-operating-full", distanceSourceRevision: 1,
+      }],
+      datedCosts: [
+        { date: "2026-11-01", amountPaise: 300, kind: "platform-fee", sourceId: "platform-paid", sourceRevision: 1 },
+        { date: "2026-11-01", amountPaise: 400, kind: "miscellaneous", sourceId: "misc-paid", sourceRevision: 1 },
+        { date: "2026-11-01", amountPaise: 500, kind: "compliance", sourceId: "compliance-daily", sourceRevision: 1 },
+        { date: "2026-11-01", amountPaise: 600, kind: "emi", sourceId: "emi-daily", sourceRevision: 1 },
+        { date: "2026-11-01", amountPaise: 700, kind: "traffic-challan", sourceId: "challan-paid", sourceRevision: 1 },
+      ],
+      completeness: [
+        { source: "fuel-rate-history", status: "complete" },
+        { source: "maintenance-accruals", status: "complete" },
+        { source: "active-driving-day-distance", status: "complete" },
+        { source: "business-expenses", status: "complete" },
+        { source: "trip-financials", status: "complete" },
+        { source: "compliance-allocation", status: "complete" },
+        { source: "emi-allocation", status: "complete" },
+      ],
+    }));
+    expect(result.operatingBreakeven).toMatchObject({ status: "complete", totalCostPaise: 3000 });
+    expect(result.fullCostBreakeven).toMatchObject({ status: "complete", totalCostPaise: 3700 });
+    expect(result.operatingBreakeven.daily[0]).toMatchObject({
+      verifiedSubtotalPaise: 3000, totalCostPaise: 3000, complete: true,
+    });
+    expect(result.fullCostBreakeven.daily[0]).toMatchObject({
+      verifiedSubtotalPaise: 3700, totalCostPaise: 3700, complete: true,
+    });
+    expect(result.operatingBreakeven.weekly.reduce((sum, row) => sum + (row.totalCostPaise ?? 0), 0)).toBe(3000);
+    expect(result.fullCostBreakeven.monthly).toEqual([expect.objectContaining({
+      period: "2026-11", verifiedSubtotalPaise: 3700, totalCostPaise: 3700, complete: true,
+    })]);
+    expect(result.operatingBreakeven.yearly).toEqual([expect.objectContaining({
+      period: "2026", verifiedSubtotalPaise: 3000, totalCostPaise: 3000, complete: true,
+    })]);
+  });
+
+  it("keeps Operating Breakeven complete when challan evidence is unavailable and withholds Full-Cost total", () => {
+    const result = calculateFullCostBreakevenV1(fixture({
+      businessStartDate: "2026-01-01",
+      businessStartDateSourceRef: { sourceId: "business-settings", revision: 1 },
+      vehicleIdentity: { vehicleId: "vehicle-1", vehicleRevision: 1 },
+      dailyActivity: [{
+        date: "2026-11-01", businessKm: 10, fuelCostPaise: 1000, maintenanceCostPaise: 200,
+        distanceSourceId: "distance-independent", distanceSourceRevision: 1,
+      }],
+      datedCosts: [
+        { date: "2026-11-01", amountPaise: 300, kind: "platform-fee", sourceId: "platform-paid", sourceRevision: 1 },
+        { date: "2026-11-01", amountPaise: 400, kind: "miscellaneous", sourceId: "misc-paid", sourceRevision: 1 },
+        { date: "2026-11-01", amountPaise: 500, kind: "compliance", sourceId: "compliance-daily", sourceRevision: 1 },
+        { date: "2026-11-01", amountPaise: 600, kind: "emi", sourceId: "emi-daily", sourceRevision: 1 },
+      ],
+      completeness: [
+        { source: "fuel-rate-history", status: "complete" },
+        { source: "maintenance-accruals", status: "complete" },
+        { source: "active-driving-day-distance", status: "complete" },
+        { source: "business-expenses", status: "complete" },
+        { source: "trip-financials", status: "complete" },
+        { source: "compliance-allocation", status: "complete" },
+        { source: "emi-allocation", status: "complete" },
+        { source: "traffic-challan-corrections", status: "unavailable", detail: "Challan source unavailable." },
+      ],
+    }));
+    expect(result.operatingBreakeven).toMatchObject({ status: "complete", totalCostPaise: 3000 });
+    expect(result.fullCostBreakeven.status).toBe("unavailable");
+    expect("totalCostPaise" in result.fullCostBreakeven).toBe(false);
+    expect(result.fullCostBreakeven.verifiedSubtotalPaise).toBe(3000);
+    expect(result.fullCostBreakeven.withheldReasons.join(" ")).toContain("Challan source unavailable.");
+  });
+
+
+  it("reconciles both outputs across an ISO week and calendar-year boundary", () => {
+    const result = calculateFullCostBreakevenV1(fixture({
+      from: "2026-12-31", to: "2027-01-01",
+      businessStartDate: "2026-01-01",
+      businessStartDateSourceRef: { sourceId: "business-settings", revision: 1 },
+      vehicleIdentity: { vehicleId: "vehicle-boundary", vehicleRevision: 1 },
+      dailyActivity: [
+        { date: "2026-12-31", businessKm: 0, fuelCostPaise: 0, maintenanceCostPaise: 0,
+          distanceSourceId: "distance-2026", distanceSourceRevision: 1 },
+        { date: "2027-01-01", businessKm: 0, fuelCostPaise: 0, maintenanceCostPaise: 0,
+          distanceSourceId: "distance-2027", distanceSourceRevision: 1 },
+      ],
+      datedCosts: [
+        { date: "2026-12-31", amountPaise: 1_000, kind: "platform-fee", sourceId: "platform-2026", sourceRevision: 1 },
+        { date: "2027-01-01", amountPaise: 2_000, kind: "platform-fee", sourceId: "platform-2027", sourceRevision: 1 },
+      ],
+      completeness: [
+        { source: "fuel-rate-history", status: "complete" },
+        { source: "maintenance-accruals", status: "complete" },
+        { source: "active-driving-day-distance", status: "complete" },
+        { source: "business-expenses", status: "complete" },
+        { source: "trip-financials", status: "complete" },
+        { source: "compliance-allocation", status: "complete" },
+        { source: "emi-allocation", status: "complete" },
+      ],
+    }));
+    for (const output of [result.operatingBreakeven, result.fullCostBreakeven]) {
+      expect(output.status).toBe("complete");
+      expect(output.totalCostPaise).toBe(3_000);
+      expect(output.weekly).toEqual([expect.objectContaining({
+        period: "2026-W53", verifiedSubtotalPaise: 3_000, totalCostPaise: 3_000, complete: true,
+      })]);
+      expect(output.monthly.map(row => [row.period, row.totalCostPaise])).toEqual([
+        ["2026-12", 1_000], ["2027-01", 2_000],
+      ]);
+      expect(output.yearly.map(row => [row.period, row.totalCostPaise])).toEqual([
+        ["2026", 1_000], ["2027", 2_000],
+      ]);
+    }
+  });
+
+
+  it("keeps partial readiness explicit across daily, ISO-week, month and year buckets", () => {
+    const dates = ["2026-12-31", "2027-01-01"];
+    const result = calculateFullCostBreakevenV1(fixture({
+      from: dates[0], to: dates[1],
+      businessStartDate: "2026-01-01",
+      businessStartDateSourceRef: { sourceId: "business-settings", revision: 1 },
+      vehicleIdentity: { vehicleId: "vehicle-partial-boundary", vehicleRevision: 1 },
+      dailyActivity: dates.map(date => ({
+        date, businessKm: 0, fuelCostPaise: 0, maintenanceCostPaise: 0,
+        distanceSourceId: "distance-" + date, distanceSourceRevision: 1,
+      })),
+      datedCosts: dates.map(date => ({
+        date, amountPaise: (date === dates[0] ? 100 : 200), kind: "platform-fee" as const,
+        sourceId: "platform-" + date, sourceRevision: 1,
+      })),
+      completeness: [
+        { source: "fuel-rate-history", status: "complete" },
+        { source: "maintenance-accruals", status: "complete" },
+        { source: "active-driving-day-distance", status: "complete" },
+        { source: "business-expenses", status: "complete" },
+        { source: "trip-financials", status: "complete" },
+        { source: "compliance-allocation", status: "complete" },
+        { source: "emi-allocation", status: "complete" },
+        { source: "traffic-challan-corrections", status: "unavailable", detail: "Paid-challan source could not be verified." },
+      ],
+    }));
+
+    expect(result.operatingBreakeven).toMatchObject({
+      status: "complete", totalCostPaise: 300, verifiedSubtotalPaise: 300,
+    });
+    expect(result.fullCostBreakeven).toMatchObject({
+      status: "unavailable", verifiedSubtotalPaise: 300,
+    });
+    expect("totalCostPaise" in result.fullCostBreakeven).toBe(false);
+    expect(result.fullCostBreakeven.daily).toEqual([
+      { date: dates[0], verifiedSubtotalPaise: 100, complete: false },
+      { date: dates[1], verifiedSubtotalPaise: 200, complete: false },
+    ]);
+    expect(result.fullCostBreakeven.weekly).toEqual([expect.objectContaining({
+      period: "2026-W53", from: dates[0], to: dates[1], verifiedSubtotalPaise: 300, complete: false,
+    })]);
+    expect(result.fullCostBreakeven.monthly).toEqual([
+      expect.objectContaining({ period: "2026-12", verifiedSubtotalPaise: 100, complete: false }),
+      expect.objectContaining({ period: "2027-01", verifiedSubtotalPaise: 200, complete: false }),
+    ]);
+    expect(result.fullCostBreakeven.yearly).toEqual([
+      expect.objectContaining({ period: "2026", verifiedSubtotalPaise: 100, complete: false }),
+      expect.objectContaining({ period: "2027", verifiedSubtotalPaise: 200, complete: false }),
+    ]);
+    expect(result.operatingBreakeven.weekly.reduce((sum, row) => sum + (row.totalCostPaise ?? 0), 0)).toBe(300);
+  });
+
 });

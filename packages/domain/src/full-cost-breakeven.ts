@@ -1,4 +1,5 @@
 import { buildFullCostSharedPrerequisitesV1 } from "./full-cost-breakeven-prerequisites";
+import { assertBreakevenDate, breakevenDays, composeBreakevenOutputSummariesV1, type BreakevenOutputSummaryV1 } from "./full-cost-breakeven-outputs";
 /**
  * Full-cost breakeven calculation v1.
  *
@@ -51,6 +52,7 @@ export type BreakevenInputV1 = Readonly<{
 }>;
 export type BreakevenDailyResultV1 = Readonly<{
   date: string;
+  /** Compatibility-only aggregate; never use as a complete Operating or Full-Cost output. */
   totalCostPaise: number;
   costs: Readonly<Record<BreakevenCostKindV1, number>>;
   businessKm: number;
@@ -84,6 +86,9 @@ export type BreakevenDistanceSummaryV1 = Readonly<{
 export type BreakevenPeriodResultV1 = Readonly<{
   /** Independent verified component outcomes; withheld components never carry a numeric value. */
   componentResults: Readonly<Record<"fuel" | "maintenance" | "platform-fees" | "paid-challans" | "miscellaneous-expenses" | "compliance" | "emi" | "confirmed-business-distance" | "active-driving-days", import("./calculation-readiness-v1").CalculationComponentResultV1<number>>>;
+  /** Operating excludes paid traffic challans; Full-Cost includes them. */
+  operatingBreakeven: BreakevenOutputSummaryV1;
+  fullCostBreakeven: BreakevenOutputSummaryV1;
   sharedPrerequisites: Readonly<{
     businessStartDate: import("./calculation-readiness-v1").CalculationComponentResultV1<string>;
     vehicleIdentity: import("./calculation-readiness-v1").CalculationComponentResultV1<string>;
@@ -91,6 +96,7 @@ export type BreakevenPeriodResultV1 = Readonly<{
   }>;
   from: string;
   to: string;
+  /** Compatibility-only aggregate across all cost kinds; consumers must use the explicit output summaries. */
   totalCostPaise: number;
   activeDrivingDayCount: number;
   /** Confirmed business kilometres divided by qualifying active driving days; null when none qualify. */
@@ -109,24 +115,10 @@ export type BreakevenPeriodResultV1 = Readonly<{
     completeness: readonly BreakevenCompletenessV1[];
   }>;
 }>;
-const DAY_MS = 86_400_000, DATE = /^\d{4}-\d{2}-\d{2}$/;
+const DAY_MS = 86_400_000;
 const KINDS: readonly BreakevenCostKindV1[] = Object.freeze([
   "fuel", "maintenance", "platform-fee", "traffic-challan", "miscellaneous", "compliance", "emi",
 ]);
-function assertDate(value: string): void {
-  if (!DATE.test(value) || !Number.isFinite(Date.parse(value + "T00:00:00Z")) ||
-      new Date(Date.parse(value + "T00:00:00Z")).toISOString().slice(0,10) !== value) {
-    throw new Error("breakeven_date_invalid");
-  }
-}
-function days(from: string, to: string): string[] {
-  assertDate(from); assertDate(to);
-  const start = Date.parse(from + "T00:00:00Z"), end = Date.parse(to + "T00:00:00Z");
-  if (end < start) throw new Error("breakeven_period_invalid");
-  const count = (end - start) / DAY_MS + 1;
-  if (!Number.isSafeInteger(count) || count > 36600) throw new Error("breakeven_period_too_large");
-  return Array.from({ length: count }, (_, i) => new Date(start + i * DAY_MS).toISOString().slice(0,10));
-}
 function paise(value: number): void {
   if (!Number.isSafeInteger(value) || value < 0) throw new Error("breakeven_amount_invalid");
 }
@@ -149,10 +141,10 @@ function ratioCost(km: number, ratio?: Readonly<{ numerator: string; denominator
 }
 /** Calculates a date-inclusive period; all summaries are sums of canonical daily rows. */
 export function calculateFullCostBreakevenV1(input: BreakevenInputV1): BreakevenPeriodResultV1 {
-  const periodDays = days(input.from, input.to);
+  const periodDays = breakevenDays(input.from, input.to);
   const activityByDate = new Map<string, BreakevenDailyActivityV1>();
   for (const item of input.dailyActivity) {
-    assertDate(item.date);
+    assertBreakevenDate(item.date);
     if (activityByDate.has(item.date) || !Number.isSafeInteger(item.businessKm) || item.businessKm < 0 ||
         !item.distanceSourceId.trim() || !Number.isSafeInteger(item.distanceSourceRevision) || item.distanceSourceRevision < 1 ||
         (item.fuelCostPaise !== undefined && (!Number.isSafeInteger(item.fuelCostPaise) || item.fuelCostPaise < 0)) ||
@@ -165,7 +157,7 @@ export function calculateFullCostBreakevenV1(input: BreakevenInputV1): Breakeven
   }
   const costsByDate = new Map<string, BreakevenDailyCostV1[]>();
   for (const item of input.datedCosts) {
-    assertDate(item.date);
+    assertBreakevenDate(item.date);
     if (!Number.isSafeInteger(item.amountPaise)) throw new Error("breakeven_amount_invalid");
     if (!item.sourceId.trim() || !Number.isSafeInteger(item.sourceRevision) || item.sourceRevision < 1 ||
         (item.scheduleVersion !== undefined && (!Number.isSafeInteger(item.scheduleVersion) || item.scheduleVersion < 1)) ||
@@ -373,12 +365,17 @@ export function calculateFullCostBreakevenV1(input: BreakevenInputV1): Breakeven
     vehicleIdentity: input.vehicleIdentity,
     confirmedBusinessDistance: distanceResult,
   });
+  const finalComponentResults = Object.freeze({
+    ...componentResults,
+    "confirmed-business-distance": distanceResult,
+    "active-driving-days": activeDrivingDaysResult,
+  });
+  const { operatingBreakeven, fullCostBreakeven } = composeBreakevenOutputSummariesV1({
+    daily, componentResults: finalComponentResults, sharedPrerequisites,
+  });
   return Object.freeze({
-    componentResults: Object.freeze({
-      ...componentResults,
-      "confirmed-business-distance": distanceResult,
-      "active-driving-days": activeDrivingDaysResult,
-    }),
+    operatingBreakeven, fullCostBreakeven,
+    componentResults: finalComponentResults,
     sharedPrerequisites,
     from: input.from, to: input.to,
     totalCostPaise: daily.reduce((sum, row) => safeAdd(sum, row.totalCostPaise), 0),

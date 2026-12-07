@@ -217,7 +217,7 @@ export async function assertBrowserFuelPerformanceAndBackupJourney(page, purchas
   await page.locator("#performance-provenance > details > summary").click();
   await page.locator("#performance-provenance").getByText("performance.calculation.v1", { exact: false }).waitFor();
   const golden = await assertBrowserStage3GoldenJourney(page);
-  const eligibleCosts = await page.getByRole("button", { name: "Explain Eligible period costs", exact: true }).innerText();
+  const eligibleCosts = await page.getByRole("button", { name: "Explain Performance ledger cost subtotal", exact: true }).innerText();
   const match = eligibleCosts.match(/₹([\d,]+\.\d{2})/);
   const paise = Math.round(Number((match?.[1] ?? "0").replaceAll(",", "")) * 100);
   if (paise < 172500) {

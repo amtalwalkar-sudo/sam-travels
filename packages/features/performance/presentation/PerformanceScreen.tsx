@@ -96,7 +96,7 @@ onClick={event => { event.preventDefault(); void calculate(); }}>
 <PerformanceSourceReadinessPanel readiness={result.sourceReadiness} fullCostResult={distanceProjection} />
 <section className="performance-kpi-grid" aria-label="Period results">
 <button type="button" className="performance-kpi performance-number-action" aria-label="Explain Period revenue" onClick={() => setSelectedInsight("period-revenue")}><small>{revenueSourceAvailable ? "Period revenue" : "Verified revenue subtotal"}</small><strong>{money(result.period.revenuePaise)}</strong><span>{revenueSourceAvailable ? "Verified fares and fees" : "Partial revenue"}</span></button>
-<button type="button" className="performance-kpi performance-number-action" aria-label="Explain Eligible period costs" onClick={() => setSelectedInsight("period-cost")}><small>{costsSourceAvailable ? "Eligible period costs" : "Verified cost subtotal"}</small><strong>{money(result.period.costPaise)}</strong><span>{costsSourceAvailable ? "Including recovery allocations" : "Partial: cost source unavailable"}</span></button>
+<button type="button" className="performance-kpi performance-number-action" aria-label="Explain Performance ledger cost subtotal" onClick={() => setSelectedInsight("period-cost")}><small>{costsSourceAvailable ? "Ledger costs" : "Verified cost subtotal"}</small><strong>{money(result.period.costPaise)}</strong><span>{costsSourceAvailable ? "Includes paid challans and recovery; breakeven outputs shown separately" : "Partial ledger subtotal; total withheld"}</span></button>
 <button type="button" className="performance-kpi performance-number-action" aria-label="Explain Period net position" onClick={() => setSelectedInsight("period-net")}><small>Period net position</small><strong className={profitAvailable ? (result.period.profitReadiness.value! >= 0 ? "positive" : "negative") : ""}>{profitAvailable ? signedMoney(result.period.profitReadiness.value!) : "Unavailable"}</strong><span>{profitAvailable ? "Revenue minus eligible costs" : "Withheld because required source data is incomplete"}</span></button>
 <button type="button" className="performance-kpi performance-number-action" aria-label="Explain selected-period Driver Target" onClick={() => setSelectedInsight("monthly-target")}><small>Target for selected period</small><strong>{result.period.targetPaise === undefined ? "Unavailable" : money(result.period.targetPaise)}</strong><span>{result.period.targetPaise === undefined ? "Target setting unavailable" : "Configured prorated monthly target"}</span>
 {isMonthToDateSelected ? <span>Surplus vs Full-Cost: {targetAchievementAvailable ? signedMoney(result.period.targetAchievementReadiness.value! + result.period.targetPaise!) : "Unavailable"}{monthToDateAchievementPercent === undefined ? "" : " · " + monthToDateAchievementPercent + "% of target"}</span>
@@ -113,7 +113,7 @@ onClick={event => { event.preventDefault(); void calculate(); }}>
 <button type="button" className={"performance-position performance-number-action " + (lifetimeTargetAchievementAvailable ? (result.lifetime.targetAchievementReadiness.value! >= 0 ? "positive" : "negative") : "")} aria-label="Explain Lifetime target position" onClick={() => setSelectedInsight("lifetime-target-position")}>{lifetimeTargetAchievementAvailable ? signedMoney(result.lifetime.targetAchievementReadiness.value!) : "Unavailable"}</button></header>
 <div className="performance-lifetime-grid">
 <button type="button" onClick={() => setSelectedInsight("lifetime-revenue")}><small>{revenueSourceAvailable ? "Lifetime revenue" : "Verified lifetime revenue subtotal"}</small><strong>{money(result.lifetime.revenuePaise)}</strong></button>
-<button type="button" onClick={() => setSelectedInsight("lifetime-cost")}><small>{costsSourceAvailable ? "Lifetime eligible costs" : "Verified lifetime cost subtotal"}</small><strong>{money(result.lifetime.costPaise)}</strong></button>
+<button type="button" onClick={() => setSelectedInsight("lifetime-cost")}><small>{costsSourceAvailable ? "Lifetime ledger" : "Lifetime subtotal"}</small><strong>{money(result.lifetime.costPaise)}</strong></button>
 <button type="button" onClick={() => setSelectedInsight("lifetime-net")}><small>Lifetime net</small><strong className={lifetimeProfitAvailable ? (result.lifetime.profitReadiness.value! >= 0 ? "positive" : "negative") : ""}>{lifetimeProfitAvailable ? signedMoney(result.lifetime.profitReadiness.value!) : "Unavailable"}</strong></button>
 <button type="button" onClick={() => setSelectedInsight("lifetime-target")}><small>Accumulated target</small><strong>{result.lifetime.targetPaise === undefined ? "Unavailable" : money(result.lifetime.targetPaise)}</strong></button>
 <button type="button" onClick={() => setSelectedInsight("target-month-count")}><small>Target months counted</small><strong>{result.lifetime.elapsedCalendarMonths}</strong></button>
@@ -133,7 +133,7 @@ onClick={event => { event.preventDefault(); void calculate(); }}>
 <button type="button" role="tab" aria-selected={activeView === "recovery"} className={activeView === "recovery" ? "active" : ""} onClick={() => setActiveView("recovery")}>Pre-business recovery</button>
 </div>
 {activeView === "daily" && <div className="performance-table-wrap"><table className="performance-table">
-<thead><tr><th>Operational date</th><th>Revenue subtotal</th><th>Cost subtotal</th><th>Net</th><th>Record status</th></tr></thead>
+<thead><tr><th>Operational date</th><th>Revenue subtotal</th><th>Ledger cost subtotal</th><th>Net</th><th>Record status</th></tr></thead>
 <tbody>{result.daily.slice().reverse().map(row => <tr key={row.date}>
 <td>{row.date}</td><td><button type="button" className="performance-table-number" onClick={() => setSelectedInsight("daily-revenue")}>{money(row.grossRevenuePaise)}</button></td>
 <td><button type="button" className="performance-table-number" onClick={() => setSelectedInsight("daily-cost")}>{money(row.totalCostPaise)}</button></td>
@@ -143,8 +143,8 @@ onClick={event => { event.preventDefault(); void calculate(); }}>
 </table></div>}
 {activeView === "distance" && <PerformanceDistanceHistory summary={distanceSummary}/>}
 {activeView === "monthly" && <div className="performance-table-wrap"><table className="performance-table">
-<caption>Monthly revenue, costs and net; target position uses Full-Cost and the calendar-day-prorated surplus target.</caption>
-<thead><tr><th>Month</th><th>Revenue subtotal</th><th>Cost subtotal</th><th>Net</th><th>Monthly target</th><th>Target position</th></tr></thead>
+<caption>Ledger includes challans and recovery; breakeven outputs separate.</caption>
+<thead><tr><th>Month</th><th>Revenue subtotal</th><th>Ledger cost subtotal</th><th>Net</th><th>Monthly target</th><th>Target position</th></tr></thead>
 <tbody>{months.map(row => <tr key={row.month}><td><button type="button" className="performance-table-number" onClick={() => setSelectedInsight("monthly-net")}>{row.month}</button></td>
 <td><button type="button" className="performance-table-number" onClick={() => setSelectedInsight("monthly-revenue")}>{money(row.revenue)}</button></td>
 <td><button type="button" className="performance-table-number" onClick={() => setSelectedInsight("monthly-cost")}>{money(row.cost)}</button></td>

@@ -441,3 +441,22 @@ The source-contract reconciliation is a prerequisite to breakeven implementation
 5. Monthly and lifetime target totals sum the applicable first-month prorated amount and the full monthly amounts for subsequent months. Do not apply another proration merely because a driver has fewer operating days.
 6. This addendum supersedes older wording in this contract that prorates every arbitrary partial month or paces the target by business/operating days. A report period that intersects a later calendar month carries that month's full target obligation; selecting only part of that month does not prorate it. The first Business-Start-Date month always uses its one-time startup-prorated amount. Do not prorate again for custom date filters, business days, operating days or attendance.
 
+
+
+## Addendum K — Separate Operating and Full-Cost Breakeven outputs
+
+**Approval:** Explicit product-owner direction in the Phase 3 implementation conversation.  
+**Effective contract version:** 2.1  
+**Implementation effect:** Normative product rule; authorizes Phase 3 implementation of the two distinct breakeven outputs below.
+
+1. The calculation product must expose two distinct outputs: **Operating Breakeven** and **Full-Cost Breakeven**. This explicitly supersedes Section 6's earlier “exactly one breakeven output” restriction and Addendum B's single-output presentation rule. The dependency implementation plan's two-output composition is retained.
+2. **Operating Breakeven** includes verified operating costs: Fuel consumption, Maintenance accrual, paid platform fees, miscellaneous business expenses (including separately payable driver-paid toll/parking where applicable), and the approved operating allocations for EMI and Compliance. It excludes traffic challans.
+3. **Full-Cost Breakeven** includes every eligible cost included in Operating Breakeven plus traffic challans that are actually paid, recognized on their authoritative payment business date. Unpaid challans are excluded from both outputs. A challan correction or reversal restates the affected dated result according to the source correction contract.
+4. Both outputs use the same authoritative source snapshot, period, daily allocations, correction chain, and provenance. The only intentional category difference is paid traffic challans. No source record is duplicated or mutated to create the second output.
+5. A component may be shown as independently verified when its own prerequisites are complete. A subtotal assembled from available components must be labelled **verified subtotal**, never presented as either complete breakeven. Each output is complete only when every component required by that output is available for the selected period. An unavailable, incomplete, stale, or review-required required component withholds the output total; it must not be replaced by zero.
+6. Traffic-challan source failure blocks Full-Cost Breakeven but does not block Operating Breakeven. Conversely, failure of any shared required source blocks both outputs. Independent component failures must not erase successful components or their verified amounts.
+7. Daily, weekly, monthly, yearly and arbitrary-period results for each output are derived from the same canonical daily rows and reconcile exactly. The Operating result excludes challan amounts at every aggregation level; the Full-Cost result includes eligible paid challans exactly once.
+8. Driver Target remains based on **Full-Cost Breakeven**, not Operating Breakeven. Existing target semantics and Addendum J remain unchanged.
+9. This addendum changes the breakeven result contract only. It does not authorize a Performance redesign, new cost categories, predictive breakeven, or changes to source ownership and upstream allocation contracts.
+
+Where Section 6, Addendum B, Addendum H or Addendum I conflicts with this two-output decision, Addendum K prevails for breakeven output count, cost inclusion, completeness and presentation. All other compatible source semantics remain in force.

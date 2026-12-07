@@ -267,8 +267,7 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
                 })()
             """.trimIndent())
             val calculated = waitFor(webView, 90) {
-                (it.getString("lifetime").contains("Lifetime eligible costs") ||
-                    it.getString("lifetime").contains("Verified lifetime cost subtotal")) ||
+                (it.getString("lifetime").contains("Lifetime subtotal")) ||
                     it.getString("error").isNotBlank()
             }
             assertTrue("Actual Android Performance calculation failed: ${calculated.optString("error")}",
@@ -288,7 +287,7 @@ internal class RestoredRoomPerformanceWebViewAcceptanceTest : RestoredRoomPerfor
             assertTrue("Selected period cost should be ₹10.00: " + output.getString("selected"), output.getString("selected").contains("${expectedRupees("periodCostPaise")}"))
             assertTrue("Selected period net must be withheld while required source readiness is incomplete: " + output.getString("selected"), output.getString("selected").contains("Unavailable"))
             assertTrue("Lifetime revenue should be ₹300.00: " + output.getString("lifetime"), output.getString("lifetime").contains("${expectedRupees("lifetimeRevenuePaise")}"))
-            assertTrue("Lifetime eligible cost should be ₹274.00: " + output.getString("lifetime"), output.getString("lifetime").contains("${expectedRupees("lifetimeCostPaise")}"))
+            assertTrue("Lifetime ledger subtotal should be ₹274.00: " + output.getString("lifetime"), output.getString("lifetime").contains("${expectedRupees("lifetimeCostPaise")}"))
             assertTrue("Lifetime net must be withheld while required source readiness is incomplete: " + output.getString("lifetime"), output.getString("lifetime").contains("Unavailable"))
             assertTrue("Lifetime target accumulation remains visible: " + output.getString("lifetime"), output.getString("lifetime").contains("${expectedRupees("lifetimeTargetPaise")}"))
             assertTrue("Lifetime target achievement must be withheld until breakeven and working-day dependencies are available: " + output.getString("lifetimePosition"), output.getString("lifetimePosition").contains("Unavailable"))

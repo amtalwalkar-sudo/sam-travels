@@ -291,3 +291,91 @@ The Android failure on the preceding head was a test-fixture defect: Fuel purcha
 **Remaining non-CI item:** physical phone testing remains deferred to the agreed final stage. This does not invalidate the six green automated gates and is not represented as completed.
 
 **Phase boundary:** PR #116 completes the remaining Phase 2 Fuel historical maturation/backfill automated acceptance. Phase 3 remains paused until explicit project closeout authorization. PR #116 remains draft and unmerged.
+
+
+## Phase 3 — Full-Cost composition
+
+**Status: implementation in progress on draft PR #117.** Product authority is Breakeven Contract v2.1 Addendum K, explicitly approved 2026-12-06. It retains the dependency plan's two outputs: Operating Breakeven excludes traffic challans; Full-Cost Breakeven includes paid traffic challans. Driver Target uses the explicit Full-Cost output. PR #117 remains stacked on PR #116; neither PR is merged.
+
+| Requirement | Implementation | Automated regression | Status |
+|---|---|---|---|
+| Versioned two-output contract supersedes old single-output restriction | `docs/BREAKEVEN_AND_DRIVER_TARGET_CALCULATION_CONTRACT.md` Addendum K; dependency plan reconciliation | Documentation review | Recorded |
+| Both outputs derive from the same source projection and period | `calculateFullCostBreakevenV1` composes both summaries from canonical daily rows, component readiness and shared prerequisites | `tests/full-cost-breakeven.test.ts` | Implemented; aggregation assertions cover daily, weekly, monthly and yearly totals |
+| Paid traffic challans excluded from Operating and included in Full-Cost | Output composer includes challans only in Full-Cost | `tests/full-cost-breakeven.test.ts` | Implemented |
+| Challan correction-source failure does not block Operating | Category-specific correction readiness is separate from shared business-expense readiness | `tests/full-cost-breakeven-source-failures.test.ts`; domain failure-isolation test | Implemented; Operating remains complete and Full-Cost total is withheld |
+| First-use partial component visibility; no complete-looking total | Each output exposes a verified subtotal; complete total is omitted while required components are withheld | `tests/full-cost-breakeven.test.ts`; `tests/full-cost-breakeven-readiness-panel.test.tsx` | Implemented |
+| Rendered Performance readiness shows separate outputs and withheld reasons | `PerformanceFullCostReadinessPanel` renders Operating and Full-Cost independently | Rendered component test and full Performance PWA acceptance | Implemented |
+| Driver Target is based on explicit Full-Cost output | Target readiness, daily reconciliation, lifetime reconciliation and monthly target positions now consume `fullCostBreakeven`, not the legacy aggregate | `tests/performance-driver-target-v1.test.ts`; `tests/performance-calculation-driver-target-service.test.ts` | Implemented |
+| Historical Fuel corrections rebuild affected Full-Cost results without changing Maintenance accruals | Projection is recomputed from corrected Fuel source revisions and exact Work odometer evidence; no cached derived authority is introduced | `tests/full-cost-breakeven-fuel-service-integration.test.ts`; historical allocation correction/retry suite | Implemented; integration test verifies Fuel and Full-Cost change while Maintenance remains unchanged |
+| Browser–Android/Room parity and encrypted restore | Shared canonical Fuel/Work fixture and restored semantic calculation parity gates | Phase 2 Room parity and current Phase 3 exact-head CI | Phase 2 parity passed; Phase 3 current run pending |
+| Architecture, web, rendered PWA, Android, production geocoder, encrypted backup restore and integrated regression | Required six CI gates | Run #47587530327 passed on earlier Phase 3 head `05c230502e02bad1607dfd6e82c4e5fa1c3ce2d4`; run #47589490034 is running on `f8847f6aa12c75ed7275e6d01c183e2ae8ef7fa7` | Current exact-head verification pending |
+
+**Current exact-head verification:** run #47589490034 targets `f8847f6aa12c75ed7275e6d01c183e2ae8ef7fa7`. Architecture and web (including full web regression, build and rendered PWA acceptance) have passed. Android is still running; production geocoder, encrypted backup/restore and integrated regression have not yet reported final results. Do not claim this head green until all six gates pass on this exact SHA.
+
+**Scope and phase boundary:** No Performance redesign, Phase 4, unrelated Admin restructuring or physical phone testing is included. Physical phone testing remains deferred to the agreed final stage. PR #117 remains draft and unmerged; PR #116 remains untouched, draft and unmerged.
+
+
+## Phase 3 exact-head CI and audit continuation — 2026-12-06
+
+This entry supersedes the stale Phase 3 CI status immediately above. PR #117 head `b1b91d72f3e58b46c8a6542972fdaf9720e85670` passed exact-head CI run **#47590047946**. All six required gates completed successfully: web regression/build/rendered PWA, architecture, Android, production geocoder verification, cross-platform encrypted backup/restore, and integrated regression. The earlier references to runs #47587530327 and #47589490034 as the current or pending verification are historical and no longer describe the current head.
+
+| Phase 3 acceptance area | Current evidence | Audit status |
+|---|---|---|
+| Two independent outputs and paid-challan inclusion rule | Addendum K; domain tests verify Operating excludes paid challans and Full-Cost includes them | Implemented and tested |
+| Challan-only source failure isolation | Service and domain failure tests; Operating remains complete while Full-Cost withholds its total | Implemented and tested |
+| Period aggregation | Daily, ISO-week, calendar-month and calendar-year totals are composed from canonical daily rows | Implemented and tested; continue auditing edge cases and reconciliation |
+| Driver Target uses Full-Cost | Driver Target integration now reads explicit `fullCostBreakeven` totals | Implemented and tested |
+| Historical Fuel correction propagation | Integration test changes corrected Fuel purchase revision, recalculates the affected date, preserves Maintenance accrual, and exposes the new Fuel provenance | Implemented and tested for the exercised date/revision path |
+| Browser/Android/backup and production integration gates | Exact-head CI #47590047946 on `b1b91d72f3e58b46c8a6542972fdaf9720e85670` | All six passed |
+
+**Remaining Phase 3 audit work:** verify all legacy consumers no longer interpret the compatibility aggregate `totalCostPaise` as a complete breakeven when a required source is withheld; strengthen date/period boundary and partial-readiness aggregation tests where needed; and ensure the rendered screen presents the two outputs without a legacy single-total ambiguity. Any code change will require a fresh exact-head run of all six gates.
+
+**Phase boundary:** PR #117 remains draft and unmerged. PR #116 remains untouched, draft and unmerged. No Phase 4, unrelated Performance redesign, or physical phone testing is included.
+
+
+## Phase 3 dual-output presentation audit — 2026-12-06
+
+The exact-head CI result for `53a80000a7d20f3b6eb243cab6a485cfd1838017` is green (all six required gates passed). The next presentation audit found a remaining diagnostic surface that still displayed the legacy single aggregate and period buckets as if they were Full-Cost. That surface now renders the explicit `operatingBreakeven` and `fullCostBreakeven` summaries, including independent readiness, withheld reasons, and subtotal-vs-complete-total labels at daily, weekly, monthly and yearly levels. It no longer displays the compatibility aggregate as a breakeven output.
+
+The main Performance ledger labels now explicitly distinguish ledger costs (which include paid challans and recovery allocations) from the separate Operating and Full-Cost Breakeven outputs. The monthly table caption states the same distinction. Driver Target continues to consume only the Full-Cost summary.
+
+| Presentation / consumer | Contract after audit |
+|---|---|
+| Full-Cost diagnostic panel | Explicit Operating and Full-Cost outputs only; legacy aggregate and period totals are not presented |
+| Performance readiness panel | Renders both output summaries independently |
+| Performance period/lifetime cost KPIs | Labelled Performance ledger costs, not breakeven; explanatory copy identifies paid challans and recovery allocations |
+| Daily and monthly Performance tables | Ledger cost subtotal terminology; monthly caption distinguishes the two breakeven outputs |
+| Driver Target and passbook | Full-Cost only; withheld unless complete Full-Cost evidence is available |
+
+The presentation changes are committed but require fresh exact-head CI. PR #117 remains draft and unmerged; PR #116 remains untouched and unmerged.
+
+## Phase 3 closeout audit — 2026-12-06
+
+This closeout supersedes the earlier Phase 3 continuation entries above.
+
+| Closeout item | Final implementation and evidence | Status |
+|---|---|---|
+| Legacy-consumer audit | Audited the Full-Cost diagnostic panel, Performance readiness panel, Performance ledger labels, operating-cost adapter and Driver Target reconciliation. User-facing breakeven surfaces consume the explicit `operatingBreakeven` / `fullCostBreakeven` summaries; the Performance ledger is explicitly labelled as ledger cost, not breakeven; Driver Target validates and consumes only the complete Full-Cost output. The raw `totalCostPaise` field on the legacy period result is now documented in code as a compatibility-only aggregate and must not be treated as either output. | Closed; targeted call-path and rendered-surface audit |
+| Period and partial-readiness reconciliation | Coverage includes arbitrary selected ranges, ISO-week/year rollover, calendar month/year rollover, leap day, and canonical daily-to-week/month/year sums. Added a two-date cross-year regression proving an unavailable challan source preserves complete Operating output while every Full-Cost daily/weekly/monthly/yearly subtotal remains explicitly incomplete and has no complete total. | Closed; automated regression added |
+| Historical Fuel invalidation and revision fences | Full-Cost rebuilds from current Fuel purchase/interval and Work daily-distance facts on every calculation. The authoritative record snapshot boundary rejects a source revision change during projection. Added a two-operational-date service integration regression: correcting a purchase in the first full-to-full interval updates only that date, retains the next interval's Fuel amount, preserves both Maintenance accruals, and exposes the corrected purchase revision. Existing historical allocation tests cover retry determinism and Work-distance/purchase revision provenance. | Closed; automated regression added; source fence regression retained |
+| Acceptance traceability and UI ambiguity | Diagnostic and Performance panels show the two named outputs independently, with component readiness, withheld reasons and verified-subtotal versus complete-total wording. Driver Target is bound to Full-Cost. The six-gate CI result below is the final automated acceptance evidence; physical phone testing remains deferred to the agreed final stage. | Rendered acceptance implemented; exact-head CI pending |
+
+**Phase boundary:** Phase 3 retains Operating Breakeven (excluding traffic challans) and Full-Cost Breakeven (including paid challans), as required by Addendum K. No Performance redesign or unrelated Admin restructuring is included. PR #117 remains draft and unmerged; PR #116 remains untouched, draft and unmerged.
+
+## Phase 3 final automated closeout — 2026-12-06
+
+The Phase 3 closeout implementation and regressions passed all six required CI jobs on exact head `9f51bf08d289cf168473045af1927b67a391bc1d`, run **#47599028509**:
+
+| Required gate | Result |
+|---|---|
+| Web regression, production build and rendered PWA acceptance | Passed |
+| Architecture | Passed |
+| Android Room, Work coordination, process-restart recovery and backup reliability | Passed |
+| Production geocoder verification | Passed |
+| Cross-platform encrypted backup restore through Browser/Dexie | Passed |
+| Integrated regression gate | Passed |
+
+The closeout includes the date-scoped historical Fuel correction regression, source-revision snapshot rejection coverage, cross-year/partial-readiness period reconciliation, explicit dual-output presentation, and Driver Target's Full-Cost-only dependency. Earlier Phase 3 entries that say acceptance or exact-head CI is pending are superseded by this final evidence.
+
+**Phase 3 automated acceptance: complete.** Physical phone testing remains deferred to the agreed final stage and is not claimed as complete. PR #117 remains draft and unmerged; PR #116 remains untouched, draft and unmerged. Phase 4 may now begin on a separate stacked draft PR.
+
