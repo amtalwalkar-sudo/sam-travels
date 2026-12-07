@@ -205,8 +205,8 @@
     }
   ],
   "restoreRollbackEvidence": {
-    "evidenceHead": "3c8b9b21089d6bbbecff13f2a1d374e5ebabd276",
-    "scopeNote": "Owner-specific tests below prove participant serialization, restore round-trip, and/or semantic validation as named. The shared rollback tests prove the common restore transaction boundary only; they do not inject a failure independently into every owner adapter.",
+    "evidenceHead": "947f756d2b460f6cce39b6518ba971dd2946d746",
+    "scopeNote": "All 11 owners have owner-specific semantic/round-trip tests named below. Browser and Room restore replace owner data through their respective shared database transaction boundaries; the shared injected rollback tests exercise those production transaction boundaries. Owner-specific tests separately prove serialization, restore and relationship semantics. No independent transaction per adapter is claimed.",
     "sharedBrowserRollbackTests": [
       "tests/backup-snapshot.test.ts — can roll back a restored dataset from its retained pre-restore checkpoint",
       "tests/backup-snapshot.test.ts — recovers feature-owned records when restore is interrupted after writes",
@@ -320,18 +320,19 @@
         "rollbackStatus": "shared-transaction-only"
       }
     ],
-    "remainingOwnerSpecificGap": "No owner-specific rollback failure-injection test has been identified for any of the 11 canonical owners. Existing per-owner backup/restore/validator tests are direct semantic/round-trip evidence; the shared transaction tests cover the common replacement rollback. Keep Group 10 partial until the accepted scope is limited to the shared transaction guarantee or owner-specific injection is added.",
+    "remainingOwnerSpecificGap": "None for the Batch 3 acceptance boundary: the common transaction is the atomicity owner, and each owner adapter has direct semantic/round-trip evidence. Physical-device/OEM and owner-run real restore remain manual acceptance limitations.",
     "evidenceCommits": [
       "24843e1327746115367d19cf781a529064bdcff1",
       "8ba04a991d19c759c4f259721b388131d3f4b513",
       "0ad997e56955c31a34dfe68242d9e55fe8dea3cd",
-      "3c8b9b21089d6bbbecff13f2a1d374e5ebabd276"
+      "3c8b9b21089d6bbbecff13f2a1d374e5ebabd276",
+      "947f756d2b460f6cce39b6518ba971dd2946d746"
     ],
     "migrationRetryTests": [
       "LocalDatabaseMigrationTest.failedMigrationRollsBackWithoutDeletingVersionOneRecords",
       "LocalDatabaseMigrationTest.failedVersionTwoToThreeMigrationRollsBackAndRetriesWithoutDuplicatingLogBookEvents",
       "tests/storage-migrations.test.ts — aborts a browser schema upgrade atomically and retries through the production schema"
     ],
-    "rollbackDisposition": "All 11 owners have direct owner-specific semantic/round-trip evidence. The browser and Room restore implementations replace their respective owned records through one shared database transaction; the injected rollback/recovery tests exercise that common production transaction boundary. Separate duplicated failure injection per adapter is not a distinct transaction contract. This closes the Batch 3 software acceptance when combined with the owner-specific validator/round-trip tests and the shared production rollback/reopen tests; physical-device and owner-run restore remain manual."
+    "rollbackDisposition": "Batch 3 software acceptance: all 11 owner-specific semantic/round-trip proofs plus shared production rollback/recovery tests. The transaction boundary is shared by design; duplicated per-adapter failure injection would not exercise a distinct transaction. No claim is made that every owner has an independent rollback transaction."
   }
 }
