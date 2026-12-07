@@ -99,6 +99,17 @@ const fullCostValue = !distanceProjection ? "Unavailable"
     : distanceProjection.fullCostBreakeven.verifiedSubtotalPaise > 0
       ? "Verified subtotal · " + money(distanceProjection.fullCostBreakeven.verifiedSubtotalPaise)
       : distanceProjection.fullCostBreakeven.status === "unavailable" ? "Unavailable" : "Amount withheld";
+const operatingGapPaise = result && revenueSourceAvailable && distanceProjection?.operatingBreakeven.status === "complete" &&
+  distanceProjection.operatingBreakeven.totalCostPaise !== undefined
+  ? result.period.revenuePaise - distanceProjection.operatingBreakeven.totalCostPaise : undefined;
+const fullCostGapPaise = result && revenueSourceAvailable && distanceProjection?.fullCostBreakeven.status === "complete" &&
+  distanceProjection.fullCostBreakeven.totalCostPaise !== undefined
+  ? result.period.revenuePaise - distanceProjection.fullCostBreakeven.totalCostPaise : undefined;
+const gapLabel = (gap: number | undefined, kind: "operating" | "full-cost") => gap === undefined
+  ? "Gap unavailable until earnings and costs are complete"
+  : gap === 0 ? "At " + kind + " breakeven · " + money(0)
+    : gap > 0 ? "Above " + kind + " breakeven · " + money(gap)
+      : "Below " + kind + " breakeven · " + money(Math.abs(gap));
 const monthlyTargetReason = result?.sourceReadiness.driverTarget.reason ?? "";
 const monthlyTargetState = result?.sourceReadiness.driverTarget.status === "available"
   ? "Configured" : /not[_ -]?configured|unconfigured|missing/i.test(monthlyTargetReason) ? "Unconfigured" : "Source unavailable";
@@ -166,12 +177,12 @@ onClick={event => { event.preventDefault(); void calculate(); }}>
   <article className="performance-milestone">
     <header><h3>{from === to ? "Daily Operating Breakeven" : "Operating Breakeven · selected period"}</h3>
       <span className={"performance-readiness-badge " + operatingState.toLowerCase().replaceAll(" ", "-")}>{operatingState}</span></header>
-    <strong>{operatingValue}</strong><small>Operating costs only · traffic challans excluded</small>
+    <strong>{operatingValue}</strong><small>Operating costs only · traffic challans excluded</small><small>{gapLabel(operatingGapPaise, "operating")}</small>
   </article>
   <article className="performance-milestone">
     <header><h3>{from === to ? "Daily Full-Cost Breakeven" : "Full-Cost Breakeven · selected period"}</h3>
       <span className={"performance-readiness-badge " + fullCostState.toLowerCase().replaceAll(" ", "-")}>{fullCostState}</span></header>
-    <strong>{fullCostValue}</strong><small>Operating costs plus applicable full-cost allocations</small>
+    <strong>{fullCostValue}</strong><small>Operating costs plus applicable full-cost allocations</small><small>{gapLabel(fullCostGapPaise, "full-cost")}</small>
   </article>
   <article className="performance-milestone">
     <header><h3>Monthly Driver Target</h3>
