@@ -103,4 +103,36 @@ describe("Phase 4B canonical browser backup participant inventory", () => {
       )).toBe(true);
     }
   });
+  it("cross-checks shared record and snapshot versions against browser and Room schema owners", () => {
+    const roomSource = readFileSync(new URL(
+      "../android/app/src/main/java/in/samtravels/app/LocalDatabase.kt",
+      import.meta.url,
+    ), "utf8");
+    const nativeEnvelopeSource = readFileSync(new URL(
+      "../android/app/src/main/java/in/samtravels/app/RecordEnvelopeContract.kt",
+      import.meta.url,
+    ), "utf8");
+    const roomSchemaV2 = JSON.parse(readFileSync(new URL(
+      "../android/app/schemas/in.samtravels.app.LocalDatabase/2.json",
+      import.meta.url,
+    ), "utf8")) as { database?: { version?: number } };
+    const roomSchemaV3 = JSON.parse(readFileSync(new URL(
+      "../android/app/schemas/in.samtravels.app.LocalDatabase/3.json",
+      import.meta.url,
+    ), "utf8")) as { database?: { version?: number } };
+
+    expect(RECORD_ENVELOPE_SCHEMA_VERSION).toBe(1);
+    expect(nativeEnvelopeSource).toMatch(/CURRENT_SCHEMA_VERSION\\s*=\\s*1/);
+    expect(BACKUP_SNAPSHOT_SCHEMA_VERSION).toBe(1);
+    expect(BROWSER_DATABASE_SCHEMA_VERSION).toBe(6);
+    expect(browserDatabase.verno).toBe(BROWSER_DATABASE_SCHEMA_VERSION);
+    expect(roomSource).toMatch(/LOCAL_DATABASE_SCHEMA_VERSION\\s*=\\s*3/);
+    expect(roomSource).toMatch(/Migration\\(1,\\s*2\\)/);
+    expect(roomSource).toMatch(/Migration\\(2,\\s*3\\)/);
+    expect(roomSchemaV2.database?.version).toBe(2);
+    expect(roomSchemaV3.database?.version).toBe(3);
+    expect(roomSource).not.toMatch(/fallbackToDestructiveMigration/);
+  });
+
+
 });
