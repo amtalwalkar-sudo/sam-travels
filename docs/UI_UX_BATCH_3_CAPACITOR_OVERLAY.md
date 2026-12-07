@@ -1,6 +1,6 @@
 # UI/UX Batch 3 — Capacitor Overlay Parity
 
-Status: implementation in progress; branch `uiux/batch-3-capacitor-overlay`.
+Status: implementation complete; branch `uiux/batch-3-capacitor-overlay`. Exact final CI evidence is maintained in PR #123. Physical-device keyboard/focus/inset acceptance remains outstanding.
 Base: Batch 2 head `3c73c142668196066cd6377807f4ca522a6f2542`.
 PR #121 and PR #122 remain draft/unmerged; `main` remains untouched.
 
@@ -11,7 +11,7 @@ PR #121 and PR #122 remain draft/unmerged; `main` remains untouched.
 - Cancel Ride remains available only in Going to Pickup, before Start Ride, per the existing native overlay contract.
 - Trip actions use the shared versioned action contract and the existing native command pipeline.
 - Fare, Toll, Parking, and Cancellation Fee continue to use existing Room-backed working copies and submission paths.
-- Fuel is PWA-owned. The overlay provides a shortcut back to the existing app/Fuel entry; it does not create a native Fuel form, second store, or alternate submission path. Fuel remains available in the PWA while the overlay is hidden or disabled.
+- Fuel is PWA-owned. The overlay shortcut opens Sam Travels; the driver then uses the persistent PWA Fuel entry control. It does not create a native Fuel form, second store, or alternate submission path. Fuel remains available in the PWA while the overlay is hidden or disabled.
 
 ## Native window and keyboard safeguards
 
@@ -26,7 +26,7 @@ PR #121 and PR #122 remain draft/unmerged; `main` remains untouched.
 1. The accessible trip-action button dispatches the same action callback and shared command as the swipe.
 2. Window focus policy toggles only the expected focus flags and requests resize.
 3. Existing Fare/Toll/Parking and Cancellation Fee validation, save, minimize/restore, and service-recreation tests remain passing.
-4. Fuel shortcut returns to the existing PWA-owned Fuel surface without creating a native fuel submission path.
+4. Fuel shortcut opens Sam Travels, where the persistent PWA-owned Fuel entry control remains available; no native fuel submission path is created.
 5. Overlay bounds remain usable with the keyboard open and on short displays; no extra overlay window or touch/focus regression.
 6. Full six required CI gates pass on the exact final head.
 7. Physical-device keyboard/focus/inset acceptance is reported separately from emulator/CI results.
