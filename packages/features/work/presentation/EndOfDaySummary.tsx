@@ -23,20 +23,18 @@ function money(paise: number): string {
 export function EndOfDaySummary({ shiftEnd, loadDaily, alwaysVisible = false }: {
   shiftEnd: ShiftEnd; loadDaily: LoadDaily; alwaysVisible?: boolean;
 }) {
-  const [dismissed, setDismissed] = useState(false);
+  const [dismissedEventId, setDismissedEventId] = useState<string>();
   const [model, setModel] = useState<DriveDailyReadModelV1>();
   const [error, setError] = useState("");
   const date = useMemo(() => operationalDateAt(shiftEnd.transitionAt), [shiftEnd.transitionAt]);
-  const storageKey = "sam-travels:end-of-day-dismissed:" + shiftEnd.eventId;
   useEffect(() => {
-    setModel(undefined); setError("");
-    setDismissed(window.localStorage.getItem(storageKey) === "1");
+    setModel(undefined); setError(""); setDismissedEventId(undefined);
     let live = true;
     void loadDaily(date).then(value => { if (live) setModel(value); })
       .catch(cause => { if (live) setError(cause instanceof Error ? cause.message : "Daily summary unavailable."); });
     return () => { live = false; };
-  }, [date, loadDaily, storageKey]);
-  if (!alwaysVisible && dismissed) return null;
+  }, [date, loadDaily, shiftEnd.eventId]);
+  if (!alwaysVisible && dismissedEventId === shiftEnd.eventId) return null;
   const daily = model?.performanceDaily;
   const allocatedCosts = daily ? Object.values(daily.costs).reduce((sum, value) => sum + value, 0) : undefined;
   const profitAvailable = daily?.profitReadiness.status === "available" && daily.profitReadiness.value !== undefined;
@@ -44,9 +42,7 @@ export function EndOfDaySummary({ shiftEnd, loadDaily, alwaysVisible = false }: 
   const fullCost = model?.breakeven?.fullCostBreakeven;
   return <section className="end-of-day-summary" aria-label="End-of-Day summary">
     <header><div><small>SHIFT COMPLETED</small><h2>End-of-Day Summary</h2><span>{date}</span></div>
-      {!alwaysVisible && <button type="button" onClick={() => {
-        window.localStorage.setItem(storageKey, "1"); setDismissed(true);
-      }}>Dismiss</button>}
+      {!alwaysVisible && <button type="button" onClick={() => setDismissedEventId(shiftEnd.eventId)}>Dismiss</button>}
     </header>
     {error && <p role="status">Some summary sources are unavailable: {error}</p>}
     {model?.breakevenError && <p role="status">Breakeven source unavailable: {model.breakevenError}</p>}
