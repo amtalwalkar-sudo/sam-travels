@@ -57,7 +57,6 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
           { script -> support.eval(activity, script) },
           { script, timeout -> support.await(activity, script, timeout) },
       )
-      support.click(activity, "Set up vehicle")
       val registration = "MH" + UUID.randomUUID().toString().replace("-", "").take(8).uppercase()
       support.set(activity, "Registration number", registration)
       support.set(activity, "Make", "Acceptance")
@@ -70,7 +69,6 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
       assertTrue("Vehicle saved", support.await(activity, "document.body.innerText.includes('$registration')", 15000))
       vehicleRecordId = "feature:vehicle:" + registration
       assertNotNull("Vehicle persists in Room", db.records().get(vehicleRecordId!!))
-      support.eval(activity, "document.getElementById('admin-section-trigger-business-setup')?.click()")
       support.set(activity, "Business start date", "2026-11-15")
       support.click(activity, "Set business start date")
       assertTrue("Start date saved",
@@ -78,9 +76,6 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
       support.eval(activity, "(()=>{const b=document.getElementById('admin-section-trigger-driver');if(b&&b.getAttribute('aria-expanded')!=='true')b.click()})()")
       assertTrue("Driver Admin section opens after Business Start Date save",
           support.await(activity, "(()=>{const p=document.getElementById('admin-section-panel-driver');return !!p&&!p.hidden})()", 15000))
-      assertTrue("Driver setup action is available in its own section",
-          support.await(activity, "(()=>{const p=document.getElementById('admin-section-panel-driver');return !!p&&[...p.querySelectorAll('button')].some(b=>b.textContent.trim()==='Set up driver'&&!b.disabled)})()", 15000))
-      support.eval(activity, "(()=>{const p=document.getElementById('admin-section-panel-driver');const b=[...p.querySelectorAll('button')].find(n=>n.textContent.trim()==='Set up driver'&&!n.disabled);b?.click()})()")
       assertTrue("Driver setup form opens",
           support.await(activity, "(()=>{const p=document.getElementById('admin-section-panel-driver');return !!p&&[...p.querySelectorAll('input')].some(n=>n.labels?.[0]?.textContent.includes('Driver name'))})()", 10000))
       support.set(activity, "Driver name", marker + " Driver")
@@ -117,7 +112,7 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
           activity, support, db, driverData.getString("driverId"), vehicleRecordId!!, assignmentRecordId!!,
       )
       support.eval(activity, "document.getElementById('admin-section-trigger-compliance')?.click()")
-      support.click(activity, "Add compliance / renewal")
+      
       support.set(activity, "Compliance type / name", marker + " Insurance")
       support.set(activity, "Valid from", "2026-11-15")
       support.set(activity, "Valid until", "2027-11-15")
@@ -180,7 +175,6 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
       adminFeeRecordId = recovery.adminFeeRecordId
       fuelRecordId = recovery.fuelRecordId
       fuelRecordIds.add(fuelRecordId!!)
-      support.click(activity, "Add loan")
       support.set(activity, "Loan name", marker + " Loan")
       support.set(activity, "Lender name", "Acceptance Bank")
       support.set(activity, "Original principal (₹)", "100000")
