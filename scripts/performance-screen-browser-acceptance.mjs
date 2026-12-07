@@ -2,7 +2,7 @@ import { chromium } from "playwright";
 import { assertVisibleControlsAccessible } from "./assert-visible-controls.mjs";
 import { exercisePerformanceRangeAndInsightControls, exercisePerformanceDailyTableControls, exercisePerformanceRecoveryTableControls, exercisePerformanceMonthlyTableControls } from "./performance-control-acceptance.mjs";
 import { spawn } from "node:child_process";
-import { indiaDateOffsetDays, proratedTargetPaise, moneyFromPaise, monthTargetPaise, previousMonthDate } from "./performance-acceptance-helpers.mjs";
+import { indiaDateOffsetDays, monthTargetPaise, previousMonthDate } from "./performance-acceptance-helpers.mjs";
 import { assertBrowserStage3GoldenJourney } from "./stage3-browser-golden-journey.mjs";
 import { buildPerformanceBackfillCorrectionEventsV1, buildPerformanceBackfillCorrectionFixtureV1 } from "./performance-backfill-correction-fixture.mjs";
 import { assertNoTripCreatedAfterFareSubmission } from "./assert-no-automatic-trip-after-fare.mjs";
@@ -270,12 +270,12 @@ try {
   if (eligibleCostRupees < 720) {
     throw new Error("corrected_driver_paid_parking_or_customer_paid_toll_not_reflected_once_in_full_performance_calculation");
   }
-  const targetCard = page.getByRole("button", { name: "Explain selected-period Driver Target", exact: true });
-  await targetCard.waitFor();
-  const configuredTargetPaise = Number(targetRupees) * 100;
-  const selectedTarget = proratedTargetPaise(configuredTargetPaise, businessStartDate, today);
-  if (!(await targetCard.innerText()).includes(moneyFromPaise(selectedTarget))) {
-    throw new Error("selected_period_target_does_not_match_calendar_day_proration");
+  const monthlyTargetMilestone = page.locator(".performance-milestones .performance-milestone").nth(2);
+  await monthlyTargetMilestone.getByRole("heading", { name: "Monthly Driver Target", exact: true }).waitFor();
+  const monthlyTargetText = await monthlyTargetMilestone.innerText();
+  if (!monthlyTargetText.includes("₹30,000.00") ||
+      !monthlyTargetText.includes("Fixed monthly surplus target above Full-Cost; active days do not prorate it")) {
+    throw new Error("monthly_driver_target_not_rendered_as_fixed_non_prorated_surplus");
   }
   await page.getByRole("button", { name: "Explain Lifetime target position", exact: true }).waitFor();
   await page.locator(".performance-lifetime-grid").getByText(/Lifetime ledger|Lifetime subtotal|Verified lifetime cost subtotal/).waitFor();
