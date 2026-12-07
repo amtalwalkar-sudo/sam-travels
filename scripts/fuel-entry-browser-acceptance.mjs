@@ -283,11 +283,15 @@ try {
     "closing full-tank checkpoint failed: " + closingCheckpointStatus + " " + JSON.stringify(closingFormDiagnostic));
   assert.equal(await page.evaluate(() => Number(localStorage.getItem("__fuel_geo_calls") || "0")), fuelGeoCallsBeforeClosingCheckpoint + 1,
     "closing full-tank purchase must capture its own GPS snapshot");
+  // Close the persistent Fuel panel before exercising other Drive controls.
+  await page.locator(".fuel-entry-toggle").click();
   // Advance the browser clock before confirming Work km.
   await page.clock.fastForward(100800000);
   const workDistance = await assertBrowserWorkDistanceThroughUi(page);
   assert.equal(workDistance.businessKilometres, 42,
     "Performance must consume a confirmed Work odometer allocation from the rendered UI");
+  await page.locator(".fuel-entry-toggle").click();
+  await page.locator(".fuel-entry-panel").waitFor({ state: "visible" });
   // The initial snapshot above is intentionally captured after the first
   // purchase only. Re-read the authoritative Dexie records after the second
   // and closing full-tank submissions before selecting the partial refill.
@@ -299,6 +303,7 @@ try {
   assert.equal(purchases[1].data.odometerKm, 12346);
   assert.equal(purchases[1].data.partialRefill, true);
   const correctedRows = await correctFuelPurchaseThroughUi(page, purchases[1].id);
+  await page.locator(".fuel-entry-toggle").click();
   const committedBeforeEnrichment = await readBrowserRecords(page);
   purchases = committedBeforeEnrichment.filter(row =>
     row.id.startsWith("feature:business-expenses:fuel:") && row.data?.vehicleId === vehicleId

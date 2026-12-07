@@ -11,6 +11,7 @@ export type DriveScreenWorkspaceV1 = Readonly<DriverWorkflowWorkspace & {
 export type DriveDailyReadModelV1 = Readonly<{
   performanceDaily?: PerformanceDailyResultV1;
   revenueAvailable: boolean;
+  performanceError?: string;
   breakeven?: BreakevenPeriodResultV1;
   breakevenError?: string;
 }>;

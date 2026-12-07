@@ -96,6 +96,7 @@ export function DriveFinancialProgress({ loadDaily, refreshKey }: {
     <header><div><small>DAILY FINANCIAL PROGRESS</small><h2>Today's breakeven</h2></div><span>{operationalDate}</span></header>
     {loading && <p role="status">Checking verified daily sources…</p>}
     {error && <p className="drive-progress-error" role="alert">Daily calculation unavailable: {error}</p>}
+    {model?.performanceError && <p className="drive-progress-error" role="status">Revenue progress unavailable: {model.performanceError}</p>}
     {model && (model.breakeven ? <>
       <ProgressItem label="Operating Breakeven" summary={model.breakeven.operatingBreakeven} model={model} breakeven={model.breakeven} />
       <ProgressItem label="Full-Cost Breakeven" summary={model.breakeven.fullCostBreakeven} model={model} breakeven={model.breakeven} />

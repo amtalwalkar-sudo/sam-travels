@@ -51,10 +51,14 @@ export function PrimaryScreenComposition({
       performanceCalculation.calculate(date, date),
       fullCostBreakeven.calculate(date, date),
     ]);
-    if (performanceRead.status === "rejected") throw performanceRead.reason;
     return {
-      performanceDaily: performanceRead.value.daily.find(row => row.date === date),
-      revenueAvailable: performanceRead.value.sourceReadiness.revenue.status === "available",
+      ...(performanceRead.status === "fulfilled" ? {
+        performanceDaily: performanceRead.value.daily.find(row => row.date === date),
+      } : {
+        performanceError: performanceRead.reason instanceof Error ? performanceRead.reason.message : "Performance revenue sources unavailable.",
+      }),
+      revenueAvailable: performanceRead.status === "fulfilled" &&
+        performanceRead.value.sourceReadiness.revenue.status === "available",
       ...(breakevenRead.status === "fulfilled" ? { breakeven: breakevenRead.value } : {
         breakevenError: breakevenRead.reason instanceof Error ? breakevenRead.reason.message : "Breakeven sources unavailable.",
       }),

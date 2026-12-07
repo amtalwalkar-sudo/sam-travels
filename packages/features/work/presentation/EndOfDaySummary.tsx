@@ -37,7 +37,7 @@ export function EndOfDaySummary({ shiftEnd, loadDaily, alwaysVisible = false }: 
   if (!alwaysVisible && dismissedEventId === shiftEnd.eventId) return null;
   const daily = model?.performanceDaily;
   const allocatedCosts = daily ? Object.values(daily.costs).reduce((sum, value) => sum + value, 0) : undefined;
-  const profitAvailable = daily?.profitReadiness.status === "available" && daily.profitReadiness.value !== undefined;
+  const profitAvailable = !!model?.revenueAvailable && daily?.profitReadiness.status === "available" && daily.profitReadiness.value !== undefined;
   const operating = model?.breakeven?.operatingBreakeven;
   const fullCost = model?.breakeven?.fullCostBreakeven;
   return <section className="end-of-day-summary" aria-label="End-of-Day summary">
@@ -45,12 +45,13 @@ export function EndOfDaySummary({ shiftEnd, loadDaily, alwaysVisible = false }: 
       {!alwaysVisible && <button type="button" onClick={() => setDismissedEventId(shiftEnd.eventId)}>Dismiss</button>}
     </header>
     {error && <p role="status">Some summary sources are unavailable: {error}</p>}
+    {model?.performanceError && <p role="status">Recorded revenue / cost source unavailable: {model.performanceError}</p>}
     {model?.breakevenError && <p role="status">Breakeven source unavailable: {model.breakevenError}</p>}
     {!model && !error && <p role="status">Preparing your verified daily summary…</p>}
     {model && <>
       <div className="end-of-day-metrics">
-        <div><small>Recorded revenue</small><strong>{daily ? money(daily.grossRevenuePaise) : "Unavailable"}</strong></div>
-        <div><small>Allocated eligible costs</small><strong>{allocatedCosts === undefined ? "Unavailable" : money(allocatedCosts)}</strong></div>
+        <div><small>Recorded revenue</small><strong>{daily && model?.revenueAvailable ? money(daily.grossRevenuePaise) : "Unavailable"}</strong></div>
+        <div><small>{profitAvailable ? "Allocated eligible costs" : "Verified cost subtotal (incomplete)"}</small><strong>{profitAvailable && allocatedCosts !== undefined ? money(allocatedCosts) : allocatedCosts !== undefined && allocatedCosts > 0 ? money(allocatedCosts) : "Unavailable"}</strong></div>
         <div><small>Calculated profit</small><strong>{profitAvailable ? money(daily!.profitReadiness.value!) : "Unavailable"}</strong></div>
       </div>
       <p className="end-of-day-readiness">{profitAvailable
