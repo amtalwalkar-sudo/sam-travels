@@ -334,4 +334,60 @@ describe("production Work shift-rotation integration", () => {
     expect(logBookProjectionRefreshes).toBe(1);
     expect(acknowledged).toBe(true);
   });
+
+  it("serializes simultaneous production outbox replays before Maintenance and Log Book effects", async () => {
+    const values = new Map<string, RecordEnvelope<unknown>>();
+    let acknowledged = false;
+    let acknowledgementCalls = 0;
+    let maintenanceCalls = 0;
+    let logBookProjectionRefreshes = 0;
+    const records = {
+      get: async <T>(id: string) => values.get(id) as RecordEnvelope<T> | undefined,
+      compareAndSet: async <T>(id: string, expected: number | null, next: RecordEnvelope<T>) => {
+        const current = values.get(id);
+        if ((current?.revision ?? null) !== expected) return false;
+        values.set(id, next as RecordEnvelope<unknown>);
+        return true;
+      },
+      list: async <T>() => [dailyDistance, ...values.values()] as RecordEnvelope<T>[],
+    };
+    const repository = {
+      listEvents: async () => {
+        logBookProjectionRefreshes += 1;
+        return [event];
+      },
+      listUndeliveredEvents: async () => acknowledged ? [] : [event],
+      markEventDelivered: async () => {
+        acknowledgementCalls += 1;
+        acknowledged = true;
+      },
+    };
+    const runtime = createApplicationRuntimeRegistry({ extensions: [LOGBOOK_FEATURE_EXTENSION] });
+    const coordinator = new WorkApplicationCoordinatorV1({
+      runtime,
+      records: records as never,
+      maintenance: {
+        accrueDailyBusinessKilometres: async () => {
+          maintenanceCalls += 1;
+          return {} as never;
+        },
+      } as never,
+      source: "web",
+    });
+    const service = coordinator.createWorkflow(repository as never, {} as never);
+
+    await Promise.all([
+      service.replayCommittedEvents(),
+      service.replayCommittedEvents(),
+    ]);
+
+    expect(maintenanceCalls).toBe(1);
+    expect(logBookProjectionRefreshes).toBe(1);
+    expect(acknowledgementCalls).toBe(1);
+    expect(acknowledged).toBe(true);
+    expect([...values.values()].map(value => value.data)).toContainEqual(
+      expect.objectContaining({ status: "completed", eventId: event.eventId }),
+    );
+  });
+
 });
