@@ -271,19 +271,44 @@ export class PerformanceCalculationServiceV1 {
         provenance: refs.map(ref => ({ sourceId: ref.sourceId, revision: ref.revision })), period,
       }) : base;
     };
+    const incompleteVerifiedSource = (id: string,
+      refs: readonly PerformanceSourceRefV1[], period: Readonly<{ from: string; to: string }>) =>
+      Object.freeze({
+        componentId: id, status: "incomplete" as const,
+        reason: "One or more source records are unverified; only a complete verified projection can be published.",
+        provenance: refs.map(ref => ({ sourceId: ref.sourceId, revision: ref.revision })), period,
+      });
     const operatingComponent = (id: string, rows: typeof operatingCosts, source: string) => {
-      const refs = refsFor(rows);
+      const verifiedRows = rows.filter(row => row.verified);
+      const refs = refsFor(verifiedRows);
       if (operatingCostsRead.status === "rejected") return resultFor(id, operatingCostsRead, 0, refs);
-      return resultForCheckedSource(id, operatingCostsRead, rows.reduce((sum, row) => sum + row.amountPaise, 0),
+      if (verifiedRows.length !== rows.length) return incompleteVerifiedSource(id, refs, period);
+      return resultForCheckedSource(id, operatingCostsRead, verifiedRows.reduce((sum, row) => sum + row.amountPaise, 0),
         refs, [source, "source-completeness:operating-costs"]);
     };
+    const verifiedRevenue = revenue.filter(row => row.verified);
+    const revenueReadiness = revenueRead.status === "rejected"
+      ? resultFor("revenue", revenueRead, 0, [])
+      : verifiedRevenue.length !== revenue.length
+        ? incompleteVerifiedSource("revenue", refsFor(verifiedRevenue), period)
+        : resultForCheckedSource("revenue", revenueRead,
+            verifiedRevenue.reduce((sum, row) => sum + row.grossFarePaise + row.cancellationFeePaise, 0),
+            refsFor(verifiedRevenue), ["trip-financials", "trip-financials-and-backfills", "historical-trip-backfills", "source-completeness:revenue"]);
     const sourceReadiness = Object.freeze({
-      revenue: resultForCheckedSource("revenue", revenueRead, revenue.reduce((sum, row) => sum + row.grossFarePaise + row.cancellationFeePaise, 0), refsFor(revenue), ["trip-financials", "trip-financials-and-backfills", "historical-trip-backfills", "source-completeness:revenue"]),
+      revenue: revenueReadiness,
       fuel: operatingComponent("fuel", operatingCosts.filter(row => row.kind === "fuel"), "fuel-rate-history"),
       maintenance: operatingComponent("maintenance", operatingCosts.filter(row => row.kind === "maintenance"), "maintenance-accruals"),
       datedOperatingCosts: operatingComponent("dated-operating-costs", operatingCosts.filter(row => row.kind !== "fuel" && row.kind !== "maintenance"), "business-expenses"),
-      emi: resultForCheckedSource("emi", emiRead, emiCosts.reduce((sum, row) => sum + row.amountPaise, 0), refsFor(emiCosts), ["emi", "source-completeness:fixed-costs"]),
-      compliance: resultForCheckedSource("compliance", complianceRead, complianceCosts.reduce((sum, row) => sum + row.amountPaise, 0), refsFor(complianceCosts), ["compliance", "source-completeness:fixed-costs"]),
+      emi: emiRead.status === "rejected"
+        ? resultFor("emi", emiRead, 0, [])
+        : emiCosts.some(row => !row.verified)
+          ? incompleteVerifiedSource("emi", refsFor(emiCosts.filter(row => row.verified)), period)
+          : resultForCheckedSource("emi", emiRead, emiCosts.reduce((sum, row) => sum + row.amountPaise, 0), refsFor(emiCosts), ["emi", "source-completeness:fixed-costs"]),
+      compliance: complianceRead.status === "rejected"
+        ? resultFor("compliance", complianceRead, 0, [])
+        : complianceCosts.some(row => !row.verified)
+          ? incompleteVerifiedSource("compliance", refsFor(complianceCosts.filter(row => row.verified)), period)
+          : resultForCheckedSource("compliance", complianceRead, complianceCosts.reduce((sum, row) => sum + row.amountPaise, 0), refsFor(complianceCosts), ["compliance", "source-completeness:fixed-costs"]),
       manualPreBusinessCosts: resultFor("manual-pre-business-costs", manualRecoveryRead, preBusinessRecovery.reduce((sum, row) => sum + row.amountPaise, 0), refsForRecovery),
       sourceCompleteness: completenessRead.status === "rejected"
         ? { componentId: "source-completeness", status: "unavailable" as const,

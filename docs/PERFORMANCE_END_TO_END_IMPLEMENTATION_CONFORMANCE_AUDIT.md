@@ -268,3 +268,32 @@ PR #97 has merged as `a15acb791a2e452a3bb84e271ab7b0e27c73500c`; PR #96's docume
 - The shared snapshot check is an optimistic revision-drift fence, not strict transactional/MVCC isolation.
 - Live Dropbox account/OAuth acceptance and real backup/restore remain separate owner-run gates. Physical Android phone/OEM acceptance remains explicitly deferred. Neither is implied by CI or emulator results.
 - Final production geocoder and release APK verification must be confirmed by the successful main-branch workflow after the quality correction is merged.
+
+## 15. Phase 4 — Performance P&L and Driver Target composition closeout — 2026-12-07
+
+This addendum records the Phase 4 implementation and automated acceptance evidence on the Phase 4 draft PR. It updates implementation status only; the approved calculation and source-owner contracts remain authoritative.
+
+### 15.1 Calculation composition and independent readiness
+
+- Revenue, Fuel, Maintenance, dated operating costs, EMI, Compliance and manual pre-business recovery retain independent source-readiness results and provenance.
+- Unverified Revenue or cost rows are not promoted to complete verified subtotals. Verified rows remain independently inspectable; the affected component is explicitly incomplete and its subtotal value is withheld.
+- Actual period/lifetime P&L is published only when the Performance calculation's required Revenue and cost sources are complete. A failed or incomplete component withholds the dependent actual P&L value rather than presenting a partial sum as final.
+- A missing Driver Target setting does not block independently verified Revenue, costs or actual P&L.
+- Driver Target achievement is published only after configured target, verified Revenue, complete Full-Cost, active-working-day evidence, source revision coherence and daily/period/lifetime reconciliation all pass. Period and lifetime Full-Cost results are checked independently; mixed source revisions and mismatched daily costs withhold achievement.
+- The existing approved calendar-day target allocation remains unchanged: the first Business-Start-Date month is prorated by included calendar days, later included months use the configured monthly amount; active-working-day count is evidence/classification, not a target-proration factor.
+
+### 15.2 Historical correction and presentation evidence
+
+- Historical Fuel correction integration verifies deterministic recalculation of the affected historical Performance P&L and target position, preserves unaffected dates, keeps Maintenance accrual unchanged, and carries the corrected Fuel revision into provenance.
+- The incomplete-Full-Cost integration regression verifies independently verified Revenue/Fuel/EMI/Compliance and actual P&L remain available while period and lifetime Driver Target achievement are withheld with the Full-Cost reason.
+- Rendered-PWA acceptance exercises the Performance dashboard, source-readiness and Full-Cost component panels, formula explanations, date-range controls, daily/monthly/passbook/distance/recovery views, and visible withheld-value behavior for incomplete component rows.
+- The shared browser/Android Room parity fixture, correction/restore regressions and Android Room-backed workflow/backup checks remain part of the required automated gate set.
+
+### 15.3 Exact-head evidence and disposition
+
+- Phase 4 implementation head `aab373c4e184ebc58a200b669c4310003b4942d0` passed all six required CI gates in [workflow run #47683502805](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/47683502805): Web/rendered PWA, Architecture, Android Room/workflow, production geocoder, cross-platform encrypted backup restore, and integrated regression.
+- The draft PR remains unmerged. PR #116 remains untouched and draft; PR #117 remains draft and unmerged.
+- Physical phone/OEM acceptance remains deferred to the agreed final stage. Record-by-record reconciliation against a deployed production dataset remains a separate production-data audit; neither is claimed as passed by automated CI.
+
+**Phase 4 implementation and automated acceptance: complete on the recorded head.** This does not constitute final release sign-off, physical-device acceptance, or production-dataset reconciliation.
+
