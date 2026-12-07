@@ -44,7 +44,7 @@ class AdminFormsCapacitorAcceptanceTest {
                 assertTrue("Section $id", await(activity,
                     "(()=>{const p=document.getElementById('admin-section-panel-$id');return !!p&&!p.hidden&&p.textContent.includes('$expected')})()", 10000))
             }
-            
+            eval(activity, "document.getElementById('admin-section-trigger-vehicle')?.click()")
             assertTrue("Settings form", await(activity, "document.body.innerText.includes('Business start date')", 15000))
             set(activity, "Business start date", "2024-01-01")
             clickMatching(activity, "Set business start date|Save changes")
