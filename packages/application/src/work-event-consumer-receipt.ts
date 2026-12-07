@@ -77,7 +77,7 @@ export async function consumeDriverEventOnce(input: {
 
   const claim: RecordEnvelope<ConsumerReceiptV2> = {
     id,
-    schemaVersion: 2,
+    schemaVersion: 1,
     createdAt: existing?.createdAt ?? event.committedAt,
     updatedAt: nowIso,
     source: "integration",
