@@ -1,4 +1,10 @@
 import "fake-indexeddb/auto";
+import { readFileSync } from "node:fs";
+import {
+  BACKUP_SNAPSHOT_SCHEMA_VERSION,
+  RECORD_ENVELOPE_SCHEMA_VERSION,
+} from "../packages/core/src/persistence-contract";
+import { BROWSER_DATABASE_SCHEMA_VERSION } from "../packages/storage-browser/src/database";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { browserDatabase } from "../packages/storage-browser/src/database";
 import { exportBrowserSnapshot } from "../packages/storage-browser/src/backup-snapshot";
