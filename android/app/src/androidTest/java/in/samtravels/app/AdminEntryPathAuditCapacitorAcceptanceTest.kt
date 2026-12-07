@@ -57,7 +57,8 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
           { script -> support.eval(activity, script) },
           { script, timeout -> support.await(activity, script, timeout) },
       )
-      support.click(activity, "Set up vehicle")
+      assertTrue("Replacement Vehicle form opens after the previous active profile is retired",
+          support.await(activity, "!![...document.querySelectorAll('#admin-section-panel-vehicle label')].find(n=>n.textContent.includes('Registration number'))", 15000))
       val registration = "MH" + UUID.randomUUID().toString().replace("-", "").take(8).uppercase()
       support.set(activity, "Registration number", registration)
       support.set(activity, "Make", "Acceptance")

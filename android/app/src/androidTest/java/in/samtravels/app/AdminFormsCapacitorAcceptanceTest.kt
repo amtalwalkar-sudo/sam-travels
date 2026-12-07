@@ -50,7 +50,6 @@ class AdminFormsCapacitorAcceptanceTest {
             clickMatching(activity, "Set business start date|Save changes")
             assertTrue("Setting saved", await(activity, "document.body.innerText.includes('Business start date saved')", 15000))
             assertRoomOperationReceiptExists(db, "feature:business-settings:business", setOf("create", "update"))
-            eval(activity, "document.getElementById('admin-section-trigger-vehicle')?.click()")
             AdminTestUiControlSupport.retireProfileVehicle(
                 { label, value -> set(activity, label, value) },
                 { label -> click(activity, label) },
