@@ -87,9 +87,7 @@ try {
   }
   let operatingRecords = await readOperatingRecords();
   if (operatingRecords.vehicles.length === 0) {
-    if (await page.getByLabel("Registration number").count() === 0) {
-      await page.getByRole("button", { name: "Set up vehicle", exact: true }).click();
-    }
+    await page.getByLabel("Registration number").waitFor({ state: "visible", timeout: 10000 });
     await page.getByLabel("Registration number").fill("MH99AA0001");
     await page.getByLabel("Make").fill("Acceptance Motors");
     await page.getByLabel("Model").fill("Single Operator Car");
@@ -113,9 +111,7 @@ try {
   await page.getByRole("button", { name: "Driver", exact: true }).click();
   operatingRecords = await readOperatingRecords();
   if (operatingRecords.drivers.length === 0) {
-    if (await page.getByLabel("Driver name").count() === 0) {
-      await page.getByRole("button", { name: "Set up driver", exact: true }).click();
-    }
+    await page.getByLabel("Driver name").waitFor({ state: "visible", timeout: 10000 });
     await page.getByLabel("Driver name").fill("Admin Form Acceptance Driver");
     await page.getByLabel("Driving licence number").fill("ACCEPTANCE-LIC-1");
     await page.getByLabel("Mobile number").fill("9990001111");
@@ -140,9 +136,7 @@ try {
   console.log("Single operating Driver is selected automatically for Work and attached to the single Vehicle.");
 
   await page.getByRole("button", { name: "Compliance", exact: true }).click();
-  if (await page.getByLabel("Compliance type / name").count() === 0) {
-    await page.getByRole("button", { name: "Add compliance / renewal", exact: true }).click();
-  }
+  await page.getByLabel("Compliance type / name").waitFor({ state: "visible", timeout: 10000 });
   await page.getByLabel("Compliance type / name").fill("Acceptance Insurance");
   await page.getByLabel("Valid from").fill(today);
   await page.getByLabel("Valid until").fill(complianceValidTo);
@@ -168,9 +162,7 @@ try {
     });
   console.log("Compliance coverage and Traffic Challan records submitted.");
   await page.getByRole("button", { name: "Costs & EMI", exact: true }).click();
-  if (await page.getByLabel("Loan name").count() === 0) {
-    await page.getByRole("button", { name: "Add loan", exact: true }).click();
-  }
+  await page.getByLabel("Loan name").waitFor({ state: "visible", timeout: 10000 });
   await page.getByLabel("Loan name").fill("Admin Browser Loan");
   await page.getByLabel("Lender name").fill("Acceptance Bank");
   await page.getByLabel("Original principal (₹)").fill("100000");
