@@ -192,3 +192,6 @@ button{font:inherit}
 .shell.keyboard-open .screen-scroll{padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
 .shell.keyboard-open .fuel-entry-launcher{top:auto;bottom:8px;right:8px;width:min(420px,calc(100vw - 16px))}
 .shell.keyboard-open .fuel-entry-panel{max-height:calc(var(--app-visual-viewport-height,100dvh) - 16px - env(safe-area-inset-top,0px))}
+
+/* Keep the Fuel close control in the visible thumb zone while its form is open. */
+.fuel-entry-launcher.is-open{flex-direction:column-reverse}
