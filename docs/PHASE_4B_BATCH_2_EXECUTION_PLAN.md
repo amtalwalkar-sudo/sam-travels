@@ -30,6 +30,24 @@ Close only the already-approved Batch 2 software gaps in acceptance Groups 1–8
 - Update the gap register and conformance matrix with exact production paths, test names and commit references as evidence is established.
 - Freeze only after every assigned software gap has direct production-path evidence. Then run all six required CI gates on the exact final head.
 
+## First audit and implementation checkpoint
+
+**First slice:** receiver-side outbox acknowledgement and retry semantics (Group 3).
+
+Production path traced:
+- Browser durable producer: `packages/storage-browser/src/driver-workflow.ts` writes event, state, recorded intent and outbox in one Dexie transaction; `listUndeliveredEvents` orders by revision; `markEventDelivered` updates the durable acknowledgement transactionally.
+- Application replay: `packages/application/src/driver-workflow-service.ts` replays only durable undelivered events and marks delivered only after the publisher resolves.
+- Consumer composition: `packages/features/work/application/work-application-coordinator.ts` persists Timeline enrichment, runs Maintenance accrual and Log Book dispatch inside `consumeDriverEventOnce`; producer acknowledgement occurs after that publisher returns.
+- Receiver fence: `packages/application/src/work-event-consumer-receipt.ts` stores a receipt only after consumer effects complete, validates immutable event identity on replay, and fails closed on payload mismatch.
+- Android producer: `DriverWorkflowOutbox.kt` lists durable pending Room outbox events and writes the delivered flag in a Room transaction. `DriverWorkflowOutboxTest.kt` verifies acknowledgement survives Room reopen and simultaneous duplicate completion creates one producer event/revision/outbox row.
+
+New regression committed:
+- `tests/work-event-consumer-receipt.test.ts` — `does not commit a consumer receipt when a downstream effect fails, and permits safe retry`.
+- Commit: `9f4b5c41e62b002629c6215cf9ad6009dd661736`.
+- Existing exact evidence retained: `does not reapply a successful consumer when producer acknowledgement is lost and replayed`; `fails closed if an event ID is reused with a different payload`; production Dexie replay/receipt/ack-loss coverage in `tests/work-shift-rotate-logbook-integration.test.ts`.
+
+**Disposition:** sequential lost-ack recovery, payload identity protection, and consumer-failure retry are now directly tested. Group 3 remains open until simultaneous duplicate receiver delivery is exercised against the production consumer and downstream effects are shown idempotent under that race. No claim of Batch 2 completion or CI validation is made by this checkpoint.
+
 ## Exit and exclusions
 
 Batch 2 closes only when all assigned software gaps in Groups 1–8 have production-path evidence and the required tests pass, with manual limitations stated accurately. All six required CI gates must pass on the exact frozen head.
