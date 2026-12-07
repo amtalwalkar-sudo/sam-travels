@@ -5,7 +5,9 @@
     "owner": "packages/core/src/persistence-contract.ts",
     "validators": [
       "assertRecordEnvelope"
-    ]
+    ],
+    "nativeOwner": "android/app/src/main/java/in/samtravels/app/RecordEnvelopeContract.kt",
+    "nativeValidator": "RecordEnvelopeContract.validate"
   },
   "backupSnapshot": {
     "schemaVersion": 1,
@@ -45,10 +47,6 @@
       "featureId": "business-expenses",
       "participantId": "business-expenses-records",
       "restoreValidatorId": "business-expenses-records-v1",
-      "path": "packages/features/business-expenses/index.ts",
-      "validators": [
-        "assertBusinessExpenseRecordV1"
-      ],
       "schemaVersion": 1,
       "migrations": [],
       "snapshotVersion": 1,
@@ -63,10 +61,6 @@
       "featureId": "business-settings",
       "participantId": "business-settings-records",
       "restoreValidatorId": "business-settings-records-v1",
-      "path": "packages/features/business-settings/index.ts",
-      "validators": [
-        "assertBusinessSettingsRecordV1"
-      ],
       "schemaVersion": 1,
       "migrations": [],
       "snapshotVersion": 1,
@@ -81,11 +75,6 @@
       "featureId": "compliance",
       "participantId": "compliance-records",
       "restoreValidatorId": "compliance-records-v1",
-      "path": "packages/features/compliance/index.ts",
-      "validators": [
-        "assertComplianceRecordV1",
-        "assertComplianceOverlapReviewV1"
-      ],
       "schemaVersion": 1,
       "migrations": [],
       "snapshotVersion": 1,
@@ -101,11 +90,6 @@
       "featureId": "driver-records",
       "participantId": "driver-records",
       "restoreValidatorId": "driver-records-v1",
-      "path": "packages/features/driver-records/index.ts",
-      "validators": [
-        "assertDriverRecordV1",
-        "assertDriverAssignmentHistoryV1"
-      ],
       "schemaVersion": 1,
       "migrations": [],
       "snapshotVersion": 1,
@@ -121,11 +105,6 @@
       "featureId": "finance",
       "participantId": "finance-records",
       "restoreValidatorId": "finance-records-v1",
-      "path": "packages/features/finance/index.ts",
-      "validators": [
-        "assertFinanceLoanRecordV1",
-        "assertFinanceLoanPrepaymentStateV1"
-      ],
       "schemaVersion": 1,
       "migrations": [],
       "snapshotVersion": 1,
@@ -141,10 +120,6 @@
       "featureId": "logbook",
       "participantId": "logbook-events",
       "restoreValidatorId": "logbook-events-v1",
-      "path": "packages/domain/src/driver-workflow.ts",
-      "validators": [
-        "assertDriverEventContract"
-      ],
       "schemaVersion": 1,
       "migrations": [],
       "snapshotVersion": 1,
@@ -159,10 +134,6 @@
       "featureId": "maintenance",
       "participantId": "maintenance-records",
       "restoreValidatorId": "maintenance-records-v1",
-      "path": "packages/features/maintenance/index.ts",
-      "validators": [
-        "assertMaintenanceRecordV1"
-      ],
       "schemaVersion": 1,
       "migrations": [],
       "snapshotVersion": 1,
@@ -177,10 +148,6 @@
       "featureId": "performance",
       "participantId": "performance-records",
       "restoreValidatorId": "performance-records-v1",
-      "path": "packages/features/performance/index.ts",
-      "validators": [
-        "assertPerformanceRecordV1"
-      ],
       "schemaVersion": 1,
       "migrations": [],
       "snapshotVersion": 1,
@@ -195,10 +162,6 @@
       "featureId": "platform",
       "participantId": "platform-records",
       "restoreValidatorId": "platform-records-v1",
-      "path": "packages/core/src/persistence-contract.ts",
-      "validators": [
-        "assertRecordEnvelope"
-      ],
       "schemaVersion": 1,
       "migrations": [],
       "snapshotVersion": 1,
@@ -213,10 +176,6 @@
       "featureId": "vehicle",
       "participantId": "vehicle-records",
       "restoreValidatorId": "vehicle-records-v1",
-      "path": "packages/features/vehicle/index.ts",
-      "validators": [
-        "assertVehicleRecordV1"
-      ],
       "schemaVersion": 1,
       "migrations": [],
       "snapshotVersion": 1,
@@ -231,13 +190,6 @@
       "featureId": "work",
       "participantId": "work-driver-state",
       "restoreValidatorId": "work-driver-state-v1",
-      "path": "packages/domain/src/driver-workflow.ts",
-      "validators": [
-        "assertDriverStateContract",
-        "assertDriverIntentContract",
-        "assertDriverEventContract",
-        "assertDriverOutboxContract"
-      ],
       "schemaVersion": 1,
       "migrations": [],
       "snapshotVersion": 1,
