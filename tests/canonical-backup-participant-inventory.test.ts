@@ -134,5 +134,43 @@ describe("Phase 4B canonical browser backup participant inventory", () => {
     expect(roomSource).not.toMatch(/fallbackToDestructiveMigration/);
   });
 
+  it("cross-checks every persistent feature's record-schema owner and central migration implementation", () => {
+    const schemaOwners = [
+      { featureId: "platform", path: "../packages/core/src/persistence-contract.ts", symbols: ["assertRecordEnvelope"] },
+      { featureId: "work", path: "../packages/domain/src/driver-workflow.ts", symbols: ["assertDriverStateContract", "assertDriverIntentContract", "assertDriverEventContract", "assertDriverOutboxContract"] },
+      { featureId: "logbook", path: "../packages/domain/src/driver-workflow.ts", symbols: ["assertDriverEventContract"] },
+      { featureId: "finance", path: "../packages/features/finance/index.ts", symbols: ["assertFinanceLoanRecordV1", "assertFinanceLoanPrepaymentStateV1"] },
+      { featureId: "vehicle", path: "../packages/features/vehicle/index.ts", symbols: ["assertVehicleRecordV1"] },
+      { featureId: "performance", path: "../packages/features/performance/index.ts", symbols: ["assertPerformanceRecordV1"] },
+      { featureId: "business-settings", path: "../packages/features/business-settings/index.ts", symbols: ["assertBusinessSettingsRecordV1"] },
+      { featureId: "business-expenses", path: "../packages/features/business-expenses/index.ts", symbols: ["assertBusinessExpenseRecordV1"] },
+      { featureId: "driver-records", path: "../packages/features/driver-records/index.ts", symbols: ["assertDriverRecordV1", "assertDriverAssignmentHistoryV1"] },
+      { featureId: "compliance", path: "../packages/features/compliance/index.ts", symbols: ["assertComplianceRecordV1", "assertComplianceOverlapReviewV1"] },
+      { featureId: "maintenance", path: "../packages/features/maintenance/index.ts", symbols: ["assertMaintenanceRecordV1"] },
+    ] as const;
+    const featureIds = migrationInventory.map(feature => feature.featureId).sort();
+    expect(featureIds).toEqual(schemaOwners.map(owner => owner.featureId).sort());
+    for (const owner of schemaOwners) {
+      const source = readFileSync(new URL(owner.path, import.meta.url), "utf8");
+      for (const symbol of owner.symbols) {
+        expect(source, owner.featureId + " schema owner must export " + symbol).toContain(symbol);
+      }
+    }
+
+    // Feature-level records are currently schema v1 (no feature-owned record
+    // migrations). Physical database migrations are centralized in these two
+    // storage owners and must stay ordered and non-destructive.
+    expect(migrationInventory.every(feature => feature.schemaVersion === 1 && feature.migrations.length === 0)).toBe(true);
+    const browserSource = readFileSync(new URL("../packages/storage-browser/src/database.ts", import.meta.url), "utf8");
+    expect(browserSource).toContain("BROWSER_DATABASE_SCHEMA_VERSION = 6");
+    for (const version of [1, 2, 3, 4]) {
+      expect(browserSource).toContain("this.version(" + version + ").stores(");
+    }
+    expect(browserSource).toContain("this.version(BROWSER_DATABASE_SCHEMA_VERSION).stores(");
+    expect(roomSource).toContain("LOCAL_DATABASE_SCHEMA_VERSION = 3");
+    expect(roomSource).toContain("object : Migration(1, 2)");
+    expect(roomSource).toContain("object : Migration(2, 3)");
+    expect(roomSource).not.toMatch(/fallbackToDestructiveMigration/);
+  });
 
 });
