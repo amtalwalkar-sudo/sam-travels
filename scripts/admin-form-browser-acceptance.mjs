@@ -53,7 +53,6 @@ try {
   await page.getByRole("button", { name: "Business", exact: true }).click();
   await page.getByRole("heading", { name: "Business", exact: true }).waitFor();
   await assertVisibleControlsAccessible(page, "Business forms workspace");
-  console.log("Business forms are available without an Admin person identity.");
   await page.getByRole("button", { name: "Vehicle", exact: true }).click();
   await page.getByLabel("Business start date").waitFor({ state: "visible" });
   await assertVisibleControlsAccessible(page, "Business Setup form");
@@ -61,7 +60,6 @@ try {
   await exerciseAdminRecordCommitFailure(page,
     () => page.getByRole("button", { name: /Set business start date|Save changes/, exact: true }).click(),
     "Business start date saved.", "Business start date");
-  console.log("Business Setup form saved and authoritative setting rendered.");
   const readOperatingRecords = async () => page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => {
@@ -105,7 +103,6 @@ try {
   if (await page.getByRole("button", { name: "Add vehicle", exact: true }).count()) {
     throw new Error("multiple_vehicle_creation_action_must_not_be_available");
   }
-  console.log("Single operating Vehicle is present and used automatically:", registration);
   await page.getByRole("button", { name: "Driver", exact: true }).click();
   operatingRecords = await readOperatingRecords();
   if (operatingRecords.drivers.length === 0) {
@@ -202,7 +199,7 @@ try {
   });
   const creditPaymentRow = paymentPanel.locator(".loan-payment-row").filter({ hasText: "CREDIT-ACCEPTANCE-1" });
   await exerciseFinanceReversalCommitFailure(page, paymentPanel, creditPaymentRow, today);
-  console.log("Finance payment and reversal failure/retry acceptance passed without partial ledger commits.");
+  console.log("Finance payments passed.");
   await exerciseStalePrepaymentPreview(page, paymentPanel, today);
   await paymentPanel.getByRole("button", { name: "Record payment", exact: true }).click();
   await paymentPanel.getByLabel("Payment date").fill(futurePaymentDate);
@@ -251,15 +248,16 @@ try {
       await waitForPendingExpenseForm(page);
     });
   await page.getByRole("heading", { name: "Miscellaneous Business Expenses", exact: true }).waitFor({ state: "visible" });
+  const miscExpensePanel = costsPanel.locator(".admin-capability-panel").filter({ hasText: "Miscellaneous Business Expenses" });
   await page.getByLabel("Expense date").fill(today);
   await page.getByRole("textbox", { name: "Category", exact: true }).fill("Parking");
   await page.getByLabel("Toll / parking treatment (required for Toll or Parking category)").selectOption("standalone");
-  await page.getByLabel("Amount (₹)").last().fill("50");
+  await miscExpensePanel.getByLabel("Amount (₹)", { exact: true }).fill("50");
   await costsPanel.getByLabel("Vehicle", { exact: true }).last().fill(vehicleId);
   await page.getByLabel("Description").fill("Acceptance parking");
   await page.getByLabel("Receipt / source reference").fill("PARKING-ACCEPTANCE-1");
   await exerciseAdminRecordCommitFailure(page,
-    () => page.getByRole("button", { name: "Save expense", exact: true }).last().click(),
+    () => miscExpensePanel.getByRole("button", { name: "Save expense", exact: true }).click(),
     "Saved.", "Miscellaneous business expense",
     async () => {
       await reloadAdminSection(page, "Costs & EMI");
@@ -330,7 +328,7 @@ try {
   await page.getByText("active-driving-days", { exact: true }).waitFor({ state: "visible" });
   await page.getByText("driver-target-achievement", { exact: true }).waitFor({ state: "visible" });
   await page.getByText("Affected calculations:", { exact: false }).first().waitFor({ state: "visible" });
-  console.log("Admin calculation diagnostics rendered source readiness, active-day/target dependency states and source revisions.");
+  console.log("Admin diagnostics rendered.");
   console.log("Performance checks passed.");
   await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Performance", exact: true }).click();
   await page.getByRole("heading", { name: "Performance overview", exact: true }).waitFor({ state: "visible" });
@@ -351,7 +349,7 @@ try {
   await page.getByText("Recovery window", { exact: false }).waitFor({ state: "visible" });
   await page.locator(".performance-provenance > summary").click();
   await page.locator(".performance-provenance").getByText("Calculation ID performance.calculation.v1", { exact: false }).waitFor({ state: "visible" });
-  console.log("Performance dashboard browser acceptance passed: period and lifetime KPI, fixed monthly target, monthly roll-up, recovery and provenance rendered.");
+  console.log("Performance dashboard passed.");
 } finally {
   if (browser) await browser.close();
   try { process.kill(-server.pid, "SIGTERM"); } catch {}
