@@ -317,9 +317,10 @@ try {
   await page.getByLabel("Fare in rupees").fill("0");
   await page.getByRole("button", { name: "Submit trip financials", exact: true }).click();
   await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
+  await page.getByRole("button", { name: "Online · Go Offline", exact: true }).click();
   await page.getByLabel("Shift-end odometer (km)").fill("1010");
-  await page.getByRole("button", { name: "End shift", exact: true }).click();
-  await page.getByRole("button", { name: "Start shift", exact: true }).waitFor({ state: "visible" });
+  await page.getByRole("button", { name: "Confirm Offline", exact: true }).click();
+  await page.getByRole("button", { name: "Go Online", exact: true }).waitFor({ state: "visible" });
   const shiftEndEvent = await page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => {
