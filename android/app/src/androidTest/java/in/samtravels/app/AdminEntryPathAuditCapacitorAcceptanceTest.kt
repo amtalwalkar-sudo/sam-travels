@@ -263,7 +263,9 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
       }
       assertNotNull("Settlement entry", settlementEntry)
       AdminEntryPathAuditTestSupport.assertUnassignedActor(settlementEntry?.optJSONObject("createdBy"), "Settlement")
-      support.eval(activity, "document.getElementById('admin-section-trigger-performance')?.click()")
+      support.eval(activity, "document.getElementById('admin-section-trigger-driver')?.click()")
+      assertTrue("Driver row exposes the existing Performance settings section",
+          support.await(activity, "(()=>{const p=document.getElementById('admin-section-panel-driver');return !!p&&!p.hidden&&p.querySelector('.admin-performance-settings-section')!==null})()", 15000))
       support.set(activity, "Monthly Driver Target (₹)", "9000")
       support.click(activity, "Save monthly target")
       assertTrue("Performance target saved", support.await(activity, "document.body.innerText.includes('Monthly Driver Target saved')", 15000))
