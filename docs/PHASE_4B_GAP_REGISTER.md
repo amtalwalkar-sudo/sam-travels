@@ -1,8 +1,9 @@
 # Phase 4B — Consolidated Gap Register
 
-**Current implementation candidate:** PR #119 branch `feature/shared-foundation-phase4b`. Batch 3 now has owner-by-owner restore evidence, Room and browser migration rollback/retry coverage, and an updated ownership inventory.  
-**Implementation commits:** inventory reconciliation `6fade10be9afbbec65331aa04f225d6f07e7f99b`; browser upgrade abort/retry test `3c8b9b21089d6bbbecff13f2a1d374e5ebabd276` (assertion hardening `947f756d2b460f6cce39b6518ba971dd2946d746`).  
-**Status:** Batch 3 implementation complete; final exact-head six-gate CI pending. Phase 4B remains open; Batch 2 and Batch 4 have not started.  
+**Current Batch 2 candidate:** draft PR #120 branch `feature/phase4b-batch2-durability-parity`, stacked on Batch 3 closeout head `7f23642d40ff7cfd1a4d21f264e00e314305a2f5` from PR #119.  
+**Batch 2 plan:** [Phase 4B Batch 2 Execution Plan](PHASE_4B_BATCH_2_EXECUTION_PLAN.md).  
+**Prior Batch 3 evidence:** inventory reconciliation `6fade10be9afbbec65331aa04f225d6f07e7f99b`; browser upgrade abort/retry test `3c8b9b21089d6bbbecff13f2a1d374e5ebabd276` (assertion hardening `947f756d2b460f6cce39b6518ba971dd2946d746`).  
+**Status:** Batch 3 is closed on its exact-head six-gate CI run. Batch 2 is now active; its assigned Groups 1–8 remain open pending production-path audit and evidence. Batch 4 remains untouched. Phase 4B remains open.  
 **Authority:** [Conformance Matrix](PHASE_4B_SHARED_FOUNDATION_CONFORMANCE_MATRIX.md), [Execution Plan and Scope Guardrails](PHASE_4B_EXECUTION_AND_SCOPE_GUARDRAILS.md), and normative owner contracts.
 
 This register consolidates the currently documented gaps. It is deliberately conservative: an item is not marked closed merely because a related test exists or the latest CI checkpoint is green. Each item must be rechecked against production source and updated with commit/test evidence as it is completed.
@@ -12,8 +13,8 @@ This register consolidates the currently documented gaps. It is deliberately con
 | Group | Existing owner / evidence baseline | Remaining gap to close | Batch / disposition |
 |---|---|---|---|
 | 1. Authoritative store and boundary | Browser persistence adapters; Android `RoomStorePlugin.kt`; `LOCAL_PERSISTENCE_CONTRACT.md`; TS architecture checker and Kotlin boundary tests | Re-audit every production write path, including WebView and overlay entry points, and map each write to its authoritative repository/transaction owner. Identify and prove no bypass or competing source of truth remains. | Batch 1 audit, then Batch 2 fixes if an in-scope bypass is found |
-| 2. Atomic durability | Browser `driver-workflow.ts` failure-injection/reopen tests; Room workflow failure/reopen tests; cancellation-fee side-record rollback test | Inventory every feature-specific multi-record transaction and inject failure at each independently persisted side-record write where partial commit is possible. Verify after close/reopen that no partial business state survives. | Batch 2 — software gap |
-| 3. Idempotency, stale revisions and concurrency | Browser and Room queue races, simultaneous duplicate completion, durable conflict evidence | Add/verify receiver-side outbox replay acknowledgement and prove duplicate delivery/retry cannot duplicate downstream effects or incorrectly acknowledge an uncommitted effect. Map other feature outboxes only where they share this contract. | Batch 2 — software gap |
+| 2. Atomic durability | Browser `tests/transaction-recovery-guarantees.test.ts`; new `tests/driver-workflow-side-record-atomicity.test.ts` covers selected-driver lock, completed-ride obligation, cancellation-fee obligation and daily-distance projection write failures with IndexedDB close/reopen assertions (CI pending); Room `DriverWorkflowAtomicFailureTest.kt` covers event/state/intent/outbox and selected-driver lock rollback; cancellation-fee submission side-record rollback is covered by `DriverCancellationFeeStoreTest.cancellationFeeSubmissionSideRecordFailuresRollbackAcrossRoomReopen`. | Map the remaining feature-owned multi-record transactions; add targeted failure injection where a separately persisted side record can otherwise survive a failed parent operation. Keep existing Room and browser transaction boundaries authoritative. | Batch 2 — partial; new browser side-record suite awaiting CI |
+| 3. Idempotency, stale revisions and concurrency | Browser and Room queue races, simultaneous duplicate completion, durable conflict evidence; `tests/work-event-consumer-receipt.test.ts` now covers lost producer acknowledgement replay, payload identity conflict, and downstream-effect failure with safe retry; `tests/work-shift-rotate-logbook-integration.test.ts` exercises the production Dexie → Maintenance/Log Book receipt → producer acknowledgement path. | Receiver acknowledgement ordering and sequential lost-ack/failure recovery have direct evidence. Remaining Batch 2 work: add simultaneous duplicate receiver-delivery coverage against the production consumer and verify all downstream side effects remain idempotent under that race; audit any other outboxes only where they share this contract. | Batch 2 — partial; concurrency gap remains open |
 | 4. Startup, resume and interruption | Browser recovery lifecycle; Android process restart and overlay recovery; native backup startup recovery | Complete production-path inventory for startup/resume/process interruption/reboot and verify each persisted pending operation recovers safely. Keep physical OS/OEM process-kill behavior separate from emulator/CI evidence. | Batch 2 software evidence; physical-device/OEM remains manual |
 | 5. Event-scoped GPS | Browser event location provider; native GPS bridge; workflow and fuel location policy tests | Prove every location-required event obtains its own event-scoped fix and does not reuse a stale fix from another event. Cover permission denied, unavailable, timeout and retry semantics. Physical permission/OS behavior remains manual confirmation. | Batch 2 — software gap plus manual limitation |
 | 6. UTC time and 04:00 operational date | Driver workflow contract; operational truth parity and browser/native date regressions | Explicitly test clock changes, app downtime across 04:00 Asia/Kolkata, timezone/UTC boundaries and exactly one logical shift rotation. Verify browser and Room derive the same operational date from the shared contract. | Batch 2 — software gap |
@@ -84,3 +85,38 @@ Fuel historical backfill remains deferred. No new business features, expense cat
 ### Owner-by-owner restore evidence reconciliation (candidate `a634069f`)
 
 See `docs/PHASE_4B_PERSISTENCE_OWNERSHIP_INVENTORY.json` → `restoreRollbackEvidence.owners` for the complete 11-owner mapping. It distinguishes owner-specific semantic/round-trip tests from shared transaction rollback tests. The inventory's `evidenceHead` is the candidate source reference; this documentation commit and the final CI run must supersede it with the resulting final head. No per-owner rollback failure injection is claimed. Group 10 remains open/partial until that narrower evidence gap is explicitly accepted or independently tested for each owner.
+
+
+## Exact-head Batch 2 CI checkpoint — run #47741722378
+
+- PR: #120 (`feature/phase4b-batch2-durability-parity`), still draft and unmerged.
+- Exact PR head tested: `6808032e0188f070af079f799581f3f08f7f5cd9`.
+- GitHub Actions run: [#47741722378](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/47741722378) — completed successfully on that exact head.
+- All six required gates passed: Web/PWA, Architecture, Android, Production geocoder verification, Cross-platform encrypted backup restore, and Integrated regression.
+- This is a passing Batch 2 checkpoint only. It does not close Batch 2 or Groups 1–8; the next bounded Group 3 acceptance gap is simultaneous duplicate delivery at the production receiver and proof that downstream effects are not duplicated.
+- Any subsequent commit invalidates this exact-head CI claim for the new head and requires all six gates again.
+
+
+## Group 3 — simultaneous receiver delivery slice (implementation; CI pending)
+
+- `packages/application/src/work-event-consumer-receipt.ts` now acquires a compare-and-set `processing` receipt before running consumer effects. Completed receipts remain replay no-ops; failed effects move the claim to `retryable`; an abandoned processing claim can be reclaimed after its 30-second lease. Existing schema-v1 completed receipts remain recognized.
+- `tests/work-event-consumer-receipt.test.ts` now holds the first consumer effect in flight and delivers the same immutable event concurrently; the second delivery is rejected as in-progress, the effect runs once, and a later replay observes the completed receipt. The failure/retry test now verifies the durable retryable state.
+- `tests/work-shift-rotate-logbook-integration.test.ts` now races two production `WorkApplicationCoordinatorV1` outbox replays and asserts Maintenance accrual, Log Book projection refresh, and producer acknowledgement each occur once.
+- Implementation commits: `3c9311e9c3c96332ca5c157b1cd3874ac9defc8f`; focused race test `b0c51012a4da03ec94e68c6b836e70005fd688ed`; production replay race `52b5c9890dab3630667b9eacbd34a9de00976d4b`.
+- Validation is pending. Run #47744272375 was queued against the implementation head before this documentation update; all six gates must be rerun on the final documentation head. Group 3 remains open until that validation passes and the lease/recovery behavior is verified by CI.
+
+
+## Group 3 Android CI correction — run #47744429524
+
+- Validation run [#47744429524](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/47744429524) failed on PR #120 head `d3badfc2e1f5fb798029b88704676b646f02161e`.
+- Architecture and Web gates passed. Android failed in `DriverWorkflowCapacitorBridgeTest.roomOutboxReplayRunsSharedWorkCoordinatorMaintenanceAndLogBookIntegrationAfterWebViewRestart`: the test still expected consumer receipt payload `schemaVersion=1`, while the new versioned receipt payload is schema version 2. The record envelope remains schema version 1; the nested receipt payload is schema version 2.
+- Integrated regression failed because Android failed; production geocoder and cross-platform encrypted backup restore were skipped as dependent gates. This is not a six-gate pass.
+- Corrected only the stale Android assertion to expect payload schema version 2 in commit `4b9984a98868d7e07f61317f92a84a511a7c6874`.
+- Re-run all six required gates on the updated final head. Do not close Group 3 until Android and all dependent gates pass.
+
+## Group 3 — successful six-gate validation (run #47747077201)
+
+- Validation run [#47747077201](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/47747077201) completed successfully for PR #120 head `9b5ab40a46b390a734148ecd8653ddfb2e569278`.
+- All six required jobs passed: architecture, web, android, Production geocoder verification, Cross-platform encrypted backup restore, and Integrated regression gate.
+- The Android receipt schema assertion correction in `4b9984a98868d7e07f61317f92a84a511a7c6874` is validated by this run; the simultaneous duplicate receiver-delivery tests and production coordinator replay race also passed in the complete suite.
+- This run validates the pre-evidence documentation head only. Updating these tracking documents creates a new head, so all six gates must run again on that exact final documentation head before Batch 2 or Group 3 is closed.

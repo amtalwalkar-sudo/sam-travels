@@ -357,7 +357,7 @@ class DriverWorkflowCapacitorBridgeTest {
             assertEquals(250L, accrual.getLong("ratePaisePerKm"))
             assertEquals(25_000L, accrual.getLong("amountPaise"))
             assertEquals(dailyId, accrual.getString("dailyBusinessKmRecordId"))
-            assertEquals(1L, JSONObject(receiptRow!!.json).getJSONObject("data").getLong("schemaVersion"))
+            assertEquals(2L, JSONObject(receiptRow!!.json).getJSONObject("data").getLong("schemaVersion"))
         } finally {
             if (activity != null) instrumentation.runOnMainSync { activity!!.finish() }
             runCatching { database.clearAllTables() }

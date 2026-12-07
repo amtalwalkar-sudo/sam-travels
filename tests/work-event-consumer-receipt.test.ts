@@ -66,4 +66,61 @@ describe("durable Work integration consumer receipt", () => {
       consumerFeatureId: "logbook", event: changed, consume: async () => undefined,
     })).rejects.toThrow("integration_consumer_receipt_identity_conflict:event-receipt-1");
   });
+  it("does not commit a consumer receipt when a downstream effect fails, and permits safe retry", async () => {
+    const store = records();
+    let attempts = 0;
+    const input = {
+      records: store.repository,
+      integrationId: "logbook.work-driver-events.v1",
+      consumerFeatureId: "logbook",
+      event: event(),
+      consume: async () => {
+        attempts += 1;
+        if (attempts === 1) throw new Error("consumer_effect_interrupted");
+      },
+    };
+
+    await expect(consumeDriverEventOnce(input)).rejects.toThrow("consumer_effect_interrupted");
+    expect(store.values.size).toBe(1);
+    expect([...store.values.values()][0]?.data).toMatchObject({ status: "retryable" });
+
+    expect(await consumeDriverEventOnce(input)).toBe("processed");
+    expect(attempts).toBe(2);
+    expect(store.values.size).toBe(1);
+    expect(await consumeDriverEventOnce(input)).toBe("already_processed");
+    expect(attempts).toBe(2);
+  });
+
+  it("claims a receiver event before effects so simultaneous duplicate deliveries cannot run them twice", async () => {
+    const store = records();
+    let effects = 0;
+    let entered!: () => void;
+    let release!: () => void;
+    const effectEntered = new Promise<void>(resolve => { entered = resolve; });
+    const effectGate = new Promise<void>(resolve => { release = resolve; });
+    const input = {
+      records: store.repository,
+      integrationId: "logbook.work-driver-events.v1",
+      consumerFeatureId: "logbook",
+      event: event(),
+      consume: async () => {
+        effects += 1;
+        entered();
+        await effectGate;
+      },
+    };
+
+    const first = consumeDriverEventOnce(input);
+    await effectEntered;
+    await expect(consumeDriverEventOnce(input)).rejects.toThrow(
+      "integration_consumer_delivery_in_progress:event-receipt-1",
+    );
+    expect(effects).toBe(1);
+    release();
+    expect(await first).toBe("processed");
+    expect(await consumeDriverEventOnce(input)).toBe("already_processed");
+    expect(effects).toBe(1);
+    expect([...store.values.values()][0]?.data).toMatchObject({ status: "completed" });
+  });
+
 });
