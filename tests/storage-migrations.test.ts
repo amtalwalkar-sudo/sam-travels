@@ -371,7 +371,7 @@ describe("browser IndexedDB schema upgrades", () => {
       revision: 7,
       data: { principalPaise: 25000000, label: "legacy-v4" },
     });
-    expect(migrationDatabase.diagnostics).toBeDefined();
+    expect(migrationDatabase.tables.map(table => table.name)).toContain("diagnostics");
   });
 
 });
