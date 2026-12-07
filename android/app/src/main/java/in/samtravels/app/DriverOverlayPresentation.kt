@@ -1,9 +1,7 @@
 package `in`.samtravels.app
 
 import android.content.Context
-import android.content.Intent
 import android.graphics.PixelFormat
-import android.graphics.Rect
 import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
@@ -12,16 +10,13 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
-import android.widget.Toast
 import java.util.concurrent.Executor
-
 /**
  * Owns only the native overlay's disposable presentation and WindowManager views.
  * Workflow commands, durable state, GPS, recovery, and service lifecycle remain in
@@ -57,10 +52,8 @@ internal class DriverOverlayPresentation(
     var recoveryButton: Button? = null
         private set
     private var swipeLabel: TextView? = null
-    private var swipeBar: SeekBar? = null
-    private var swipeActionButton: Button? = null
-    private var keyboardBoundsListener: ViewTreeObserver.OnGlobalLayoutListener? = null
-    private var cancelButton: Button? = null
+    private var swipeBar: SeekBar? = null; private var swipeActionButton: Button? = null
+    private var keyboardBoundsListener: ViewTreeObserver.OnGlobalLayoutListener? = null; private var cancelButton: Button? = null
     private var timerText: TextView? = null
     private var cancellationFeePanel: DriverCancellationFeePanel? = null
     private var tripFinancialPanel: DriverTripFinancialPanel? = null
@@ -89,15 +82,7 @@ internal class DriverOverlayPresentation(
         }
         scroll.addView(content, ViewGroup.LayoutParams(-1, -2))
         root.addView(scroll, LinearLayout.LayoutParams(dp(visual.overlayWidth), dp(visual.overlayMaxHeight)))
-        val boundsListener = ViewTreeObserver.OnGlobalLayoutListener {
-            val visibleBounds = Rect()
-            root.getWindowVisibleDisplayFrame(visibleBounds)
-            val availableHeight = (visibleBounds.height().takeIf { it > 0 }
-                ?: context.resources.displayMetrics.heightPixels) - dp(24)
-            val nextHeight = minOf(dp(visual.overlayMaxHeight), availableHeight.coerceAtLeast(dp(180)))
-            val layout = scroll.layoutParams
-            if (layout.height != nextHeight) { layout.height = nextHeight; scroll.layoutParams = layout }
-        }
+        val boundsListener = DriverOverlayPresentationControls.keyboardBoundsListener(root, scroll, context, visual.overlayMaxHeight, ::dp)
         keyboardBoundsListener = boundsListener
         root.viewTreeObserver.addOnGlobalLayoutListener(boundsListener)
 
@@ -231,16 +216,7 @@ internal class DriverOverlayPresentation(
         }
         swipeBar = slider
         content.addView(slider, LinearLayout.LayoutParams(dp(visual.overlayWidth - visual.overlayPanelPadding * 2), dp(visual.swipeHeight)))
-        val accessibleAction = Button(context).apply {
-            text = "Continue"
-            textSize = visual.labelSp
-            isAllCaps = false
-            setTextColor(visual.surfaceRaised)
-            backgroundTintList = ColorStateList.valueOf(visual.accent)
-            minHeight = dp(visual.fieldHeight)
-            contentDescription = "Perform the current trip action without swiping"
-            setOnClickListener { if (isEnabled) onSwipeTransition() }
-        }
+        val accessibleAction = DriverOverlayPresentationControls.accessibleTripAction(context, visual) { onSwipeTransition() }
         swipeActionButton = accessibleAction
         content.addView(accessibleAction)
 
@@ -257,25 +233,7 @@ internal class DriverOverlayPresentation(
         cancelButton = cancel
         content.addView(cancel)
 
-        val fuel = Button(context).apply {
-            text = "Fuel entry"
-            textSize = visual.labelSp
-            isAllCaps = false
-            setTextColor(visual.textStrong)
-            backgroundTintList = ColorStateList.valueOf(visual.accentSoft)
-            minHeight = dp(visual.fieldHeight)
-            contentDescription = "Open Sam Travels for the existing Fuel entry form"
-            setOnClickListener {
-                try {
-                    context.startActivity(Intent(context, MainActivity::class.java).addFlags(
-                        Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP,
-                    ))
-                    Toast.makeText(context, "Use the Fuel entry control in Sam Travels", Toast.LENGTH_SHORT).show()
-                } catch (error: Exception) {
-                    onRefresh("Fuel entry could not be opened · " + (error.message ?: "retry"))
-                }
-            }
-        }
+        val fuel = DriverOverlayPresentationControls.fuelEntry(context, visual, onRefresh)
         content.addView(fuel)
 
         cancellationFeePanel = DriverCancellationFeePanel(context, db, executor, main) { message ->
