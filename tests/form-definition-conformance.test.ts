@@ -1,5 +1,9 @@
+import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 import { ALL_FORM_DEFINITIONS } from "../packages/application/src/form-definition-inventory";
+import { RecordFormWorkingCopyRepository } from "../packages/application/src/record-form-working-copy-repository";
+import { browserDatabase } from "../packages/storage-browser/src/database";
+import { DexieRecordRepository } from "../packages/storage-browser/src";
 import {
   SharedFormRuntime, validateFormValues,
   type FormDefinition, type FormWorkingCopy, type FormWorkingCopyRepository,
@@ -80,6 +84,59 @@ describe("all canonical forms: shared field and lifecycle conformance", () => {
         status: form.primaryAction === "save" ? "saved" : "submitted",
       });
       expect(await runtime.listDrafts(form)).toEqual([]);
+    }
+  });
+});
+
+
+describe("all canonical forms: authoritative persistent draft conformance", () => {
+  it("persists, reopens and completes every canonical form through the shared record repository", async () => {
+    await browserDatabase.close();
+    await browserDatabase.delete();
+    await browserDatabase.open();
+    try {
+      for (const form of ALL_FORM_DEFINITIONS) {
+        const timestamp = "2026-11-14T12:00:00.000Z";
+        const values = Object.fromEntries(form.fields.map(field => [field.id, validValue(field)]));
+        const firstRepository = new RecordFormWorkingCopyRepository(
+          new DexieRecordRepository(browserDatabase), "web", () => timestamp,
+        );
+        let sequence = 0;
+        const firstRuntime = new SharedFormRuntime(firstRepository, {
+          submit: async command => ({ accepted: true, formId: command.formId, action: command.action }),
+        }, () => timestamp, () => form.id + "-operation-" + (++sequence));
+        const instanceId = "persistent-" + form.id;
+        let copy = await firstRuntime.open(form, instanceId);
+        for (const field of form.fields) {
+          copy = await firstRuntime.update(form, copy, field.id, values[field.id]);
+        }
+
+        // A new repository/runtime instance models a fresh presentation process.
+        const reopenedRepository = new RecordFormWorkingCopyRepository(
+          new DexieRecordRepository(browserDatabase), "web", () => timestamp,
+        );
+        const reopenedRuntime = new SharedFormRuntime(reopenedRepository, {
+          submit: async command => ({ accepted: true, formId: command.formId, action: command.action }),
+        }, () => timestamp, () => form.id + "-reopened-operation");
+        const resumed = await reopenedRuntime.open(form, instanceId);
+        expect(resumed.values, form.id + " persistent draft").toEqual(values);
+        expect(resumed.revision).toBe(copy.revision);
+
+        const result = form.primaryAction === "save"
+          ? await reopenedRuntime.save(form, resumed)
+          : await reopenedRuntime.submit(form, resumed);
+        expect(result).toMatchObject({ accepted: true, formId: form.id, action: form.primaryAction });
+        expect(await reopenedRepository.get(form.id, instanceId)).toMatchObject({
+          formId: form.id,
+          formVersion: form.version,
+          status: form.primaryAction === "save" ? "saved" : "submitted",
+          values,
+        });
+        expect(await reopenedRuntime.listDrafts(form)).toEqual([]);
+      }
+    } finally {
+      await browserDatabase.close();
+      await browserDatabase.delete();
     }
   });
 });

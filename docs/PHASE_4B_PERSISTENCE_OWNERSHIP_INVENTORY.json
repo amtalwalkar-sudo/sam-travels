@@ -1,0 +1,338 @@
+{
+  "artifactVersion": 1,
+  "recordEnvelope": {
+    "schemaVersion": 1,
+    "owner": "packages/core/src/persistence-contract.ts",
+    "validators": [
+      "assertRecordEnvelope"
+    ],
+    "nativeOwner": "android/app/src/main/java/in/samtravels/app/RecordEnvelopeContract.kt",
+    "nativeValidator": "RecordEnvelopeContract.validate"
+  },
+  "backupSnapshot": {
+    "schemaVersion": 1,
+    "owner": "packages/core/src/persistence-contract.ts"
+  },
+  "browserDatabase": {
+    "currentVersion": 6,
+    "declaredUpgradeVersions": [
+      1,
+      2,
+      3,
+      4,
+      6
+    ],
+    "owner": "packages/storage-browser/src/database.ts"
+  },
+  "roomDatabase": {
+    "currentVersion": 3,
+    "migrations": [
+      {
+        "from": 1,
+        "to": 2
+      },
+      {
+        "from": 2,
+        "to": 3
+      }
+    ],
+    "schemaSnapshots": [
+      2,
+      3
+    ],
+    "owner": "android/app/src/main/java/in/samtravels/app/LocalDatabase.kt"
+  },
+  "features": [
+    {
+      "featureId": "business-expenses",
+      "participantId": "business-expenses-records",
+      "restoreValidatorId": "business-expenses-records-v1",
+      "schemaVersion": 1,
+      "migrations": [],
+      "snapshotVersion": 1,
+      "recordSchemaOwner": {
+        "path": "packages/features/business-expenses/index.ts",
+        "validators": [
+          "assertBusinessExpenseRecordV1"
+        ]
+      }
+    },
+    {
+      "featureId": "business-settings",
+      "participantId": "business-settings-records",
+      "restoreValidatorId": "business-settings-records-v1",
+      "schemaVersion": 1,
+      "migrations": [],
+      "snapshotVersion": 1,
+      "recordSchemaOwner": {
+        "path": "packages/features/business-settings/index.ts",
+        "validators": [
+          "assertBusinessSettingsRecordV1"
+        ]
+      }
+    },
+    {
+      "featureId": "compliance",
+      "participantId": "compliance-records",
+      "restoreValidatorId": "compliance-records-v1",
+      "schemaVersion": 1,
+      "migrations": [],
+      "snapshotVersion": 1,
+      "recordSchemaOwner": {
+        "path": "packages/features/compliance/index.ts",
+        "validators": [
+          "assertComplianceRecordV1",
+          "assertComplianceOverlapReviewV1"
+        ]
+      }
+    },
+    {
+      "featureId": "driver-records",
+      "participantId": "driver-records",
+      "restoreValidatorId": "driver-records-v1",
+      "schemaVersion": 1,
+      "migrations": [],
+      "snapshotVersion": 1,
+      "recordSchemaOwner": {
+        "path": "packages/features/driver-records/index.ts",
+        "validators": [
+          "assertDriverRecordV1",
+          "assertDriverAssignmentHistoryV1"
+        ]
+      }
+    },
+    {
+      "featureId": "finance",
+      "participantId": "finance-records",
+      "restoreValidatorId": "finance-records-v1",
+      "schemaVersion": 1,
+      "migrations": [],
+      "snapshotVersion": 1,
+      "recordSchemaOwner": {
+        "path": "packages/features/finance/index.ts",
+        "validators": [
+          "assertFinanceLoanRecordV1",
+          "assertFinanceLoanPrepaymentStateV1"
+        ]
+      }
+    },
+    {
+      "featureId": "logbook",
+      "participantId": "logbook-events",
+      "restoreValidatorId": "logbook-events-v1",
+      "schemaVersion": 1,
+      "migrations": [],
+      "snapshotVersion": 1,
+      "recordSchemaOwner": {
+        "path": "packages/domain/src/driver-workflow.ts",
+        "validators": [
+          "assertDriverEventContract"
+        ]
+      }
+    },
+    {
+      "featureId": "maintenance",
+      "participantId": "maintenance-records",
+      "restoreValidatorId": "maintenance-records-v1",
+      "schemaVersion": 1,
+      "migrations": [],
+      "snapshotVersion": 1,
+      "recordSchemaOwner": {
+        "path": "packages/features/maintenance/index.ts",
+        "validators": [
+          "assertMaintenanceRecordV1"
+        ]
+      }
+    },
+    {
+      "featureId": "performance",
+      "participantId": "performance-records",
+      "restoreValidatorId": "performance-records-v1",
+      "schemaVersion": 1,
+      "migrations": [],
+      "snapshotVersion": 1,
+      "recordSchemaOwner": {
+        "path": "packages/features/performance/index.ts",
+        "validators": [
+          "assertPerformanceRecordV1"
+        ]
+      }
+    },
+    {
+      "featureId": "platform",
+      "participantId": "platform-records",
+      "restoreValidatorId": "platform-records-v1",
+      "schemaVersion": 1,
+      "migrations": [],
+      "snapshotVersion": 1,
+      "recordSchemaOwner": {
+        "path": "packages/core/src/persistence-contract.ts",
+        "validators": [
+          "assertRecordEnvelope"
+        ]
+      }
+    },
+    {
+      "featureId": "vehicle",
+      "participantId": "vehicle-records",
+      "restoreValidatorId": "vehicle-records-v1",
+      "schemaVersion": 1,
+      "migrations": [],
+      "snapshotVersion": 1,
+      "recordSchemaOwner": {
+        "path": "packages/features/vehicle/index.ts",
+        "validators": [
+          "assertVehicleRecordV1"
+        ]
+      }
+    },
+    {
+      "featureId": "work",
+      "participantId": "work-driver-state",
+      "restoreValidatorId": "work-driver-state-v1",
+      "schemaVersion": 1,
+      "migrations": [],
+      "snapshotVersion": 1,
+      "recordSchemaOwner": {
+        "path": "packages/domain/src/driver-workflow.ts",
+        "validators": [
+          "assertDriverStateContract",
+          "assertDriverIntentContract",
+          "assertDriverEventContract",
+          "assertDriverOutboxContract"
+        ]
+      }
+    }
+  ],
+  "restoreRollbackEvidence": {
+    "evidenceHead": "947f756d2b460f6cce39b6518ba971dd2946d746",
+    "scopeNote": "All 11 owners have owner-specific semantic/round-trip tests named below. Browser and Room restore replace owner data through their respective shared database transaction boundaries; the shared injected rollback tests exercise those production transaction boundaries. Owner-specific tests separately prove serialization, restore and relationship semantics. No independent transaction per adapter is claimed.",
+    "sharedBrowserRollbackTests": [
+      "tests/backup-snapshot.test.ts — can roll back a restored dataset from its retained pre-restore checkpoint",
+      "tests/backup-snapshot.test.ts — recovers feature-owned records when restore is interrupted after writes",
+      "tests/backup-restore-failure-recovery.test.ts — rolls back to the pre-restore snapshot when a table write is interrupted"
+    ],
+    "sharedRoomRollbackTests": [
+      "NativeBackupCoverageTest.rollsBackFeatureOwnedRoomRestoreWhenAnInjectedFailureInterruptsReplacement",
+      "BackupRestoreTransactionFailureTest.injectedFailureDuringReplacementRollsBackTheRoomTransaction",
+      "NativeBackupRestoreCoordinatorTest.productionRestoreReopenRecoveryAndReexportPreservePreRestoreGraph",
+      "NativeBackupRestoreCoordinatorTest.injectedPostReplacementFailureUsesProductionRollbackAndPreservesBaseline"
+    ],
+    "owners": [
+      {
+        "featureId": "platform",
+        "ownerSpecific": [
+          "tests/backup-snapshot.test.ts — exports all authoritative IndexedDB workflow tables at one transaction boundary",
+          "NativeBackupCoverageTest.featureTableBackupRoundTrip"
+        ],
+        "rollbackStatus": "shared-transaction-only"
+      },
+      {
+        "featureId": "work",
+        "ownerSpecific": [
+          "tests/stage5-work-outbox-encrypted-restore.test.ts — restores a pending intent, commits it once, and replays the outbox once",
+          "NativeBackupWorkRestoreReplayTest.pendingWorkIntentSurvivesEncryptedRestoreAndCreatesOneEventAndOutboxEffect"
+        ],
+        "rollbackStatus": "shared-transaction-only"
+      },
+      {
+        "featureId": "logbook",
+        "ownerSpecific": [
+          "tests/semantic-backup-lifecycle-fixture-validator-parity.test.ts — accepts the shared populated graph before evaluating its negative cases",
+          "NativeBackupCoverageTest.sharedSnapshotManifestIncludesLogBook"
+        ],
+        "rollbackStatus": "shared-transaction-only"
+      },
+      {
+        "featureId": "business-settings",
+        "ownerSpecific": [
+          "tests/business-settings-backup.test.ts — exports the required participant and restores the singleton into a clean store",
+          "tests/business-settings-backup.test.ts — restores a pre-feature backup that has no Business Settings records or participant entry",
+          "NativeBusinessSettingsBackupTest.registersSingletonParticipantAndValidatesItsPayload",
+          "NativeBusinessSettingsBackupTest.acceptsOlderParticipantManifestOnlyWhenNoBusinessSettingsRecordExists"
+        ],
+        "rollbackStatus": "shared-transaction-only"
+      },
+      {
+        "featureId": "vehicle",
+        "ownerSpecific": [
+          "tests/vehicle-backup.test.ts — exports the required Vehicle participant and canonical record",
+          "NativeVehicleBackupTest.validatesCanonicalVehicleRecordsAndParticipant",
+          "NativeVehicleBackupTest.acceptsLegacyManifestOnlyWhenNoVehicleRecordExists"
+        ],
+        "rollbackStatus": "shared-transaction-only"
+      },
+      {
+        "featureId": "driver-records",
+        "ownerSpecific": [
+          "tests/driver-records-backup.test.ts — exports the required Driver Records participant and its profiles",
+          "tests/driver-records-backup.test.ts — backs up assignment history under the Driver feature participant",
+          "NativeDriverRecordsBackupTest.validatesDriverProfileAndParticipant",
+          "NativeDriverRecordsBackupTest.validatesAssignmentHistoryAndRejectsTwoActiveAssignments"
+        ],
+        "rollbackStatus": "shared-transaction-only"
+      },
+      {
+        "featureId": "compliance",
+        "ownerSpecific": [
+          "tests/compliance-backup.test.ts — exports and restores the required participant with its Vehicle relationship",
+          "tests/compliance-backup.test.ts — backs up and restores overlap-review decisions and Compliance correction history",
+          "NativeComplianceBackupTest.acceptsComplianceRecordWhenVehicleIsPresentInSameSnapshot",
+          "NativeComplianceBackupTest.acceptsEarlyRenewalWithActualOverlappingDates"
+        ],
+        "rollbackStatus": "shared-transaction-only"
+      },
+      {
+        "featureId": "maintenance",
+        "ownerSpecific": [
+          "tests/maintenance-backup.test.ts — exports and restores visits and atomic per-vehicle rate history",
+          "tests/maintenance-backup.test.ts — exports and restores an immutable accrual linked to fully allocated daily kilometres and the effective rate",
+          "NativeMaintenanceBackupTest.acceptsMaintenanceVisitsAndRateHistoryWithVehicleInSnapshot",
+          "NativeMaintenanceBackupRoomTest.roomBackupRoundTripsMaintenanceAndVehicleRecordsAtomically"
+        ],
+        "rollbackStatus": "shared-transaction-only"
+      },
+      {
+        "featureId": "finance",
+        "ownerSpecific": [
+          "tests/finance-backup.test.ts — round-trips loan, payment-ledger and prepayment schedule history together",
+          "NativeFinancePaymentBackupTest.exportsRestoresAndRevalidatesLoanPaymentHistoryInRoomBackup",
+          "NativeBackupManifestCompatibilityTest.canonicalFinanceInterchangeRoundTripsToPreciseRoomOwners"
+        ],
+        "rollbackStatus": "shared-transaction-only"
+      },
+      {
+        "featureId": "business-expenses",
+        "ownerSpecific": [
+          "tests/business-expenses-backup.test.ts — exports and restores fuel facts under the required feature participant",
+          "tests/business-expenses-backup.test.ts — restores fuel correction history and reproduces the corrected source projection",
+          "NativeBusinessExpensesBackupTest.acceptsFuelPlatformFeeMiscellaneousAndTrafficChallanRecords",
+          "NativeBusinessExpensesRoomBackupTest.fuelAndExpenseOwnersRoundTripThroughRoomBackup"
+        ],
+        "rollbackStatus": "shared-transaction-only"
+      },
+      {
+        "featureId": "performance",
+        "ownerSpecific": [
+          "tests/performance-backup.test.ts — exports and restores the target plus multiple independent pre-business cost entries",
+          "NativePerformanceBackupTest.performanceSettingsAndManualCostsRoundTripThroughRoomBackup"
+        ],
+        "rollbackStatus": "shared-transaction-only"
+      }
+    ],
+    "remainingOwnerSpecificGap": "None for the Batch 3 acceptance boundary: the common transaction is the atomicity owner, and each owner adapter has direct semantic/round-trip evidence. Physical-device/OEM and owner-run real restore remain manual acceptance limitations.",
+    "evidenceCommits": [
+      "24843e1327746115367d19cf781a529064bdcff1",
+      "8ba04a991d19c759c4f259721b388131d3f4b513",
+      "0ad997e56955c31a34dfe68242d9e55fe8dea3cd",
+      "3c8b9b21089d6bbbecff13f2a1d374e5ebabd276",
+      "947f756d2b460f6cce39b6518ba971dd2946d746"
+    ],
+    "migrationRetryTests": [
+      "LocalDatabaseMigrationTest.failedMigrationRollsBackWithoutDeletingVersionOneRecords",
+      "LocalDatabaseMigrationTest.failedVersionTwoToThreeMigrationRollsBackAndRetriesWithoutDuplicatingLogBookEvents",
+      "tests/storage-migrations.test.ts — aborts a browser schema upgrade atomically and retries through the production schema"
+    ],
+    "rollbackDisposition": "Batch 3 software acceptance: all 11 owner-specific semantic/round-trip proofs plus shared production rollback/recovery tests. The transaction boundary is shared by design; duplicated per-adapter failure injection would not exercise a distinct transaction. No claim is made that every owner has an independent rollback transaction."
+  }
+}

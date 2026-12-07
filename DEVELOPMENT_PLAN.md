@@ -66,7 +66,7 @@ Sam Travels is delivered through **seven phases**. Work proceeds in order, with 
 
 ## Phase 4B — Mandatory shared foundation runtime enforcement and acceptance
 
-**Separate implementation phase; required before Phase 5 business-module expansion.** This phase turns the normative shared contract in [SHARED_FOUNDATION_ENFORCEMENT_CONTRACT.md](docs/SHARED_FOUNDATION_ENFORCEMENT_CONTRACT.md) into verified runtime and CI guarantees for every existing and future feature. It is not part of the documentation-only driver workflow change. No runtime implementation is authorized by this plan update.
+**Separate implementation phase; required before Phase 5 business-module expansion.** This phase turns the normative shared contract in [SHARED_FOUNDATION_ENFORCEMENT_CONTRACT.md](docs/SHARED_FOUNDATION_ENFORCEMENT_CONTRACT.md) into verified runtime and CI guarantees for every existing and future feature. It is separate from the Performance Phase 4 work. **The owner explicitly authorized Phase 4B implementation on 2026-12-07.** Current execution and evidence are tracked in [Phase 4B Shared Foundation Conformance Matrix](docs/PHASE_4B_SHARED_FOUNDATION_CONFORMANCE_MATRIX.md).
 
 **Implementation sequence:**
 - Audit existing TypeScript, Kotlin/Android, Room, IndexedDB, GPS, lifecycle, network, recovery, backup/restore, feature-registration, and diagnostics paths against the shared contract. Produce a gap matrix that distinguishes already implemented, partially implemented, missing, and device-only acceptance.

@@ -25,6 +25,40 @@ async function createVersionOneDatabase() {
   legacy.close();
 }
 
+
+async function createIntermediateDatabase(version: 2 | 3) {
+  const legacy = new Dexie(DATABASE_NAME);
+  const stores: Record<string, string> = {
+    records: "id,updatedAt,schemaVersion,deletedAt",
+    driverState: "id",
+    driverIntents: "&command.eventId,status,createdAt",
+    driverEvents: "&eventId,committedAt,revision",
+    driverOutbox: "&id,eventId,revision,delivered,createdAt",
+  };
+  if (version === 3) stores.backupCheckpoints = "&id,createdAt,status";
+  legacy.version(version).stores(stores);
+  await legacy.open();
+  await legacy.table("records").put({
+    id: "intermediate:v" + version, schemaVersion: 1, createdAt: now, updatedAt: now,
+    source: "web", revision: version, data: { sourceVersion: version, marker: "preserve" },
+  });
+  await legacy.table("driverState").put({ id: "driver-state", value: { revision: version } });
+  await legacy.table("driverIntents").put({
+    command: { eventId: "intent-v" + version }, status: "pending", createdAt: now,
+  });
+  await legacy.table("driverEvents").put({
+    eventId: "event-v" + version, committedAt: now, revision: version,
+  });
+  await legacy.table("driverOutbox").put({
+    id: "outbox-v" + version, eventId: "event-v" + version, revision: version,
+    delivered: false, createdAt: now,
+  });
+  if (version === 3) await legacy.table("backupCheckpoints").put({
+    id: "checkpoint-v3", createdAt: now, status: "checkpoint", snapshot: {},
+  });
+  legacy.close();
+}
+
 async function createVersionFourDatabase() {
   const legacy = new Dexie(DATABASE_NAME);
   legacy.version(4).stores({
@@ -158,6 +192,41 @@ describe("browser IndexedDB schema upgrades", () => {
     });
   });
 
+
+  it("upgrades every supported intermediate source schema (v2 and v3) and preserves all existing rows", async () => {
+    for (const sourceVersion of [2, 3] as const) {
+      migrationDatabase.close();
+      await migrationDatabase.delete();
+      await createIntermediateDatabase(sourceVersion);
+      await migrationDatabase.open();
+
+      expect(migrationDatabase.verno).toBe(BROWSER_DATABASE_SCHEMA_VERSION);
+      expect(await migrationDatabase.records.get("intermediate:v" + sourceVersion)).toMatchObject({
+        revision: sourceVersion,
+        data: { sourceVersion, marker: "preserve" },
+      });
+      expect(await migrationDatabase.driverState.get("driver-state")).toMatchObject({
+        value: { revision: sourceVersion },
+      });
+      expect(await migrationDatabase.driverIntents.get("intent-v" + sourceVersion)).toMatchObject({
+        status: "pending",
+      });
+      expect(await migrationDatabase.driverEvents.get("event-v" + sourceVersion)).toMatchObject({
+        revision: sourceVersion,
+      });
+      expect(await migrationDatabase.driverOutbox.get("outbox-v" + sourceVersion)).toMatchObject({
+        delivered: false,
+        revision: sourceVersion,
+      });
+      if (sourceVersion === 3) {
+        expect(await migrationDatabase.backupCheckpoints.get("checkpoint-v3")).toMatchObject({
+          status: "checkpoint",
+        });
+      }
+      migrationDatabase.close();
+    }
+  });
+
   it("upgrades a v4 database and preserves workflow, checkpoint and vault rows", async () => {
     await createVersionFourDatabase();
 
@@ -242,4 +311,67 @@ describe("browser IndexedDB schema upgrades", () => {
     expect(await future.table("futureOnly").get("future-row")).toEqual({ id: "future-row" });
     future.close();
   });
+
+  it("aborts a browser schema upgrade atomically and retries through the production schema", async () => {
+    await createVersionFourDatabase();
+
+    const failingUpgrade = new Dexie(DATABASE_NAME);
+    failingUpgrade.version(4).stores({
+      records: "id,updatedAt,schemaVersion,deletedAt",
+      driverState: "id",
+      driverIntents: "&command.eventId,status,createdAt",
+      driverEvents: "&eventId,committedAt,revision",
+      driverOutbox: "&id,eventId,revision,delivered,createdAt",
+      backupCheckpoints: "&id,createdAt,status",
+      credentialVault: "&name,updatedAt",
+      credentialVaultMeta: "&id",
+    });
+    failingUpgrade.version(6).stores({
+      records: "id,updatedAt,schemaVersion,deletedAt",
+      driverState: "id",
+      driverIntents: "&command.eventId,status,createdAt",
+      driverEvents: "&eventId,committedAt,revision",
+      driverOutbox: "&id,eventId,revision,delivered,createdAt",
+      backupCheckpoints: "&id,createdAt,status",
+      credentialVault: "&name,updatedAt",
+      credentialVaultMeta: "&id",
+      diagnostics: "&id,timestamp",
+    }).upgrade(() => {
+      throw new Error("injected_browser_upgrade_abort");
+    });
+
+    await expect(failingUpgrade.open()).rejects.toThrow("injected_browser_upgrade_abort");
+    failingUpgrade.close();
+
+    const inspection = new Dexie(DATABASE_NAME);
+    inspection.version(4).stores({
+      records: "id,updatedAt,schemaVersion,deletedAt",
+      driverState: "id",
+      driverIntents: "&command.eventId,status,createdAt",
+      driverEvents: "&eventId,committedAt,revision",
+      driverOutbox: "&id,eventId,revision,delivered,createdAt",
+      backupCheckpoints: "&id,createdAt,status",
+      credentialVault: "&name,updatedAt",
+      credentialVaultMeta: "&id",
+    });
+    await inspection.open();
+    expect(inspection.verno).toBe(4);
+    expect(await inspection.table("records").get("finance:loan:legacy-v4")).toMatchObject({
+      revision: 7,
+      data: { principalPaise: 25000000, label: "legacy-v4" },
+    });
+    expect(await inspection.table("credentialVault").get("dropbox")).toMatchObject({
+      ciphertext: "ciphertext",
+    });
+    inspection.close();
+
+    await migrationDatabase.open();
+    expect(migrationDatabase.verno).toBe(BROWSER_DATABASE_SCHEMA_VERSION);
+    expect(await migrationDatabase.records.get("finance:loan:legacy-v4")).toMatchObject({
+      revision: 7,
+      data: { principalPaise: 25000000, label: "legacy-v4" },
+    });
+    expect(migrationDatabase.tables.map(table => table.name)).toContain("diagnostics");
+  });
+
 });

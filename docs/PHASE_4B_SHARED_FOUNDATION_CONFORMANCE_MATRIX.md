@@ -1,0 +1,149 @@
+# Phase 4B — Shared Foundation Conformance Matrix
+
+**Execution authorization:** owner-approved 2026-12-07.  
+**Implementation branch:** `feature/shared-foundation-phase4b`.  
+**Baseline:** Phase 4 PR #118 head `2f27b19276a44119595bbd7610a3fbeb3769f90c`.  
+**Status:** implementation in progress; this matrix is an audit map, not a completion certificate.
+
+## Purpose and scope
+
+Phase 4B makes the existing shared foundation enforceable across current and future features. It must reuse stable owners and transaction boundaries. It does not authorize a rewrite of working persistence, workflow, GPS, network, backup, or form systems.
+
+The normative requirements remain in `SHARED_FOUNDATION_ENFORCEMENT_CONTRACT.md` and the owner contracts indexed by `CONTRACT_INDEX.md`. The 16 mandatory acceptance groups below are retained without weakening.
+
+## Existing implementation and test evidence map
+
+| # | Required acceptance group | Existing implementation / automated evidence | Initial disposition |
+|---|---|---|---|
+| 1 | Authoritative store and boundary | `LOCAL_PERSISTENCE_CONTRACT.md`; browser persistence adapters; `RoomStorePlugin.kt`; `scripts/check-architecture.mjs`; `KotlinArchitectureBoundaryTest.kt` | **Re-audit required** — prove every production write path, including Android WebView and overlay, against the exact current source |
+| 2 | Atomic durability at every commit window | `packages/storage-browser/src/driver-workflow.ts` (`queueIntent`, `completeIntent`); `tests/transaction-recovery-guarantees.test.ts` (event/state/intent/outbox write-failure injection and close/reopen recovery); `DriverWorkflowAtomicFailureTest.kt` (event/state/intent/outbox failures plus selected-driver shift-lock side-record failure, each verified after Room reopen); `RoomFeatureRecordOperationReceiptRecoveryTest.kt`; `DriverCancellationFeeStoreTest.cancellationFeeSubmissionSideRecordFailuresRollbackAcrossRoomReopen` (obligation update, form draft update and continuation insert) | **Partial** — browser and Room prove rollback across core commit writes; Room also proves workflow driver-lock and cancellation-fee obligation/draft/continuation side-record failures leave no partial submission after reopen; remaining feature-specific side-record classes still need mapped failure injection |
+| 3 | Idempotency, stale revisions and concurrency | `packages/storage-browser/src/driver-workflow.ts` (`queueIntent`, `completeIntent`); `tests/transaction-recovery-guarantees.test.ts` (identity reuse, duplicate replay, competing transition, simultaneous cross-surface acceptance and simultaneous duplicate completion); `DriverWorkflowOutboxTest.kt` (including simultaneous duplicate completion); `DriverWorkflowStaleWriteInterleavingTest.kt` (including simultaneous PWA/overlay queue calls); `DriverWorkflowConflictEvidenceTest.kt` | **Partial** — browser and Room queue races assert one durable winner and durable conflict evidence; browser and Room simultaneous completion assert one event/revision/outbox effect; retain receiver-side outbox replay acknowledgement as a remaining check |
+| 4 | Startup, resume, process interruption and reboot recovery | `tests/recovery-lifecycle.test.ts`; `DriverWorkflowProcessRestartTest.kt`; `DriverOverlayServiceRecoveryPresentationTest.kt`; `NativeBackupStartupRecoveryTest.kt` | **Partial** — CI/emulator evidence is distinct from physical OS/OEM acceptance |
+| 5 | Event-scoped GPS and permission/OS outcomes | `tests/browser-event-location-provider.test.ts`; `DriverWorkflowNativeGpsBridgeAcceptanceTest.kt`; `DriverWorkflowV2Test.kt`; `FuelLocationCapturePolicyTest.kt` | **Partial** — verify each required event uses a distinct fix and preserve physical-device permission/availability limitations |
+| 6 | UTC time integrity and 04:00 Asia/Kolkata operational date | `DRIVER_WORKFLOW_CONTRACT.md`; `OperationalTruthContractParityTest.kt`; `DriverWorkflowV2Test.kt`; browser operational-date regressions | **Partial** — explicitly map clock changes, app downtime across 04:00 and single logical-shift rotation |
+| 7 | Offline-first work and shared network gateway | `NETWORK_ACCESS_CONTRACT.md`; `tests/network.test.ts`; `OfflineFirstWorkPersistenceTest.kt`; backup worker policy/retry tests | **Partial** — audit every app-initiated network call and retry/replay ordering |
+| 8 | PWA/native overlay business and revision parity | `tests/driver-workflow-parity.test.ts`; `DriverWorkflowCrossSurfaceEventParityTest.kt`; `DriverWorkflowParityInterruptionTest.kt`; shared Room parity fixtures | **Partial** — verify all supported commands and pending/final states against the same committed revision |
+| 9 | Feature registration, versions, dependencies and migrations | `docs/PHASE_4B_PERSISTENCE_OWNERSHIP_INVENTORY.json`; `tests/canonical-backup-participant-inventory.test.ts`; `registerFeatures` / `registerBackupParticipants`; `NativeBackupCoverageTest.discoversFeatureTables`; `NativeBackupManifestCompatibilityTest.canonicalInterchangeManifestFailsClosedForOmittedFeatureRows`; `tests/storage-migrations.test.ts` | **Implementation evidence complete; final CI pending** — checked-in deterministic map covers TS/Kotlin record-envelope owners, backup snapshot schema, browser v1/v2/v3/v4/v6 schema declarations, Room v1→2→3 plus snapshots, and all 11 feature schema/migration/record-validator/participant/snapshot/restore-validator links. `tests/canonical-backup-participant-inventory.test.ts` cross-checks the live registry and source owners. |
+| 10 | Complete backup participant discovery and safe restore | Browser fail-closed table inventory and checkpoint restore; `tests/backup-snapshot.test.ts` (`can roll back a restored dataset from its retained pre-restore checkpoint`; `recovers feature-owned records when restore is interrupted after writes`); `tests/backup-restore-failure-recovery.test.ts` (`rolls back to the pre-restore snapshot when a table write is interrupted`); native 13-participant Room discovery and canonical 11-owner manifest; `NativeBackupCoverageTest.rollsBackFeatureOwnedRoomRestoreWhenAnInjectedFailureInterruptsReplacement`; `BackupRestoreTransactionFailureTest.injectedFailureDuringReplacementRollsBackTheRoomTransaction`; `NativeBackupRestoreCoordinatorTest.productionRestoreReopenRecoveryAndReexportPreservePreRestoreGraph`; `NativeBackupRestoreCoordinatorTest.injectedPostReplacementFailureUsesProductionRollbackAndPreservesBaseline`; all owner-specific tests listed in the inventory | **Implementation evidence complete; final CI pending** — all 11 owners have exact owner-specific semantic/round-trip tests in the inventory. Shared browser and Room injected rollback tests exercise the common production transaction boundary; owner-specific tests separately prove each adapter's serialization, restore and relationship semantics. The common database transaction is the atomicity owner; no separate transaction per adapter is claimed. Physical-device/OEM and owner-run real restore remain manual. |
+| 11 | Bounded, private, non-blocking diagnostics | `packages/core/src/diagnostics.ts`; `packages/storage-browser/src/local-diagnostics.ts`; `tests/local-diagnostics.test.ts` (including injected diagnostics-table failure while a workflow intent is committed); `android/app/src/main/java/in/samtravels/app/LocalDiagnostics.kt`; `LocalDiagnosticsTest.kt` (injected `getSharedPreferences` failure followed by a committed Room workflow intent) | **Partial** — retention bounds, token/coordinate/payload redaction and best-effort failure isolation are now proven independently on browser and Android; complete end-to-end retention/privacy checks across every diagnostic entry point |
+| 12 | TypeScript and Kotlin architecture enforcement | `scripts/check-architecture.mjs`; `tests/architecture-import-parser.test.ts`; `tests/architecture-import-policy.test.ts`; `KotlinArchitectureBoundaryTest.kt` | **In progress** — this branch adds Kotlin PSI negative/positive fixtures for platform imports, Room/Capacitor declarations and bypass detection |
+| 13 | Migration and backup compatibility | `docs/PHASE_4B_PERSISTENCE_OWNERSHIP_INVENTORY.json`; `tests/canonical-backup-participant-inventory.test.ts`; `tests/storage-migrations.test.ts`; `LocalDatabaseMigrationTest.kt` (`failedMigrationRollsBackWithoutDeletingVersionOneRecords`; `failedVersionTwoToThreeMigrationRollsBackAndRetriesWithoutDuplicatingLogBookEvents`); `tests/feature-extension-upgrade-coordinator.test.ts`; backup crypto/interoperability tests | **Implementation evidence complete; final CI pending** — Room proves failure rollback/retry on v1→v2 and v2→v3. Browser test `aborts a browser schema upgrade atomically and retries through the production schema` injects v4→v6 upgrade failure, verifies v4 records/vault data remain intact, then retries to v6 through production Dexie declarations. Historical schema preservation and future-version rejection remain covered. |
+| 14 | Full regression with required gates | `.github/workflows/ci.yml`: Architecture, Web/PWA, Android Room/workflow, production geocoder, cross-platform encrypted restore and integrated regression | **Final freeze pending** — the previous exact-head run #47735064114 passed all six gates on `0ad997e56955c31a34dfe68242d9e55fe8dea3cd`. Subsequent browser migration test and Batch 3 documentation updates invalidate that checkpoint; all six gates must pass again on the final updated head. |
+| 15 | Native overlay form ergonomics and parity | `DriverOverlayServicePresentationTest.kt`; `DriverOverlayServiceRecoveryPresentationTest.kt`; `DriverTripFinancialPanelPresentationTest.kt`; `DriverOverlayBoundsGestures.kt` | **Partial** — emulator coverage does not certify physical-device/OEM touch, safe-area or IME behavior |
+| 16 | Form schema, lifecycle and cross-runtime conformance | `packages/application/src/form-definition-inventory.ts` (19 canonical forms); `packages/application/src/shared-form-runtime.ts`; `packages/application/src/record-form-working-copy-repository.ts`; `tests/form-definition-conformance.test.ts` (all 19 forms now persist and recover through the authoritative Dexie record repository using a fresh runtime before save/submit); `tests/form-definition-inventory.test.ts`; `tests/shared-form-runtime.test.ts`; `tests/shared-form-runtime-recovery.test.ts`; `tests/shared-form-business-expense-recovery.test.ts`; `tests/shared-form-dexie-recovery.test.ts`; `AdminFormsCapacitorAcceptanceTest.kt`; Stage 5 CI gate | **Partial** — all 19 forms now have real persistent PWA draft/reopen/save-or-submit coverage; still prove form-by-form action and draft parity through native overlay/Room presentation and repository paths |
+
+## Diagnostics non-interference acceptance
+
+The browser diagnostics suite now injects a diagnostics-table write failure and verifies two independent properties: recording the diagnostic remains best-effort (it does not reject), and the authoritative Dexie workflow repository can still persist its pending intent with the expected unchanged operational snapshot. Android now has a corresponding Room-side failure-isolation instrumentation test: diagnostic SharedPreferences failures are injected before an authoritative Room workflow intent is committed. This complements the browser diagnostics-table failure test; it does not certify physical-device storage behavior.
+
+## Expanded acceptance evidence — transaction and durability slice
+
+The browser workflow acceptance suite now also exercises true concurrent calls against the production Dexie repository:
+
+- Two different surfaces submit competing transitions against the same expected state/revision at once. Exactly one intent may be accepted; the losing command must be represented by durable conflict evidence; operational state and revision remain unchanged until completion.
+- Two callers complete the same durable intent simultaneously. Both callers must resolve to the same committed snapshot while exactly one event, one revision increment, one recorded intent and one outbox row exist.
+- Existing failure-injection coverage remains in place for each completion write boundary (event, state, intent and outbox), followed by IndexedDB close/reopen checks proving that only the pre-existing pending intent survives a failed completion.
+
+These tests close the browser-side concurrency gap only. They do not substitute for physical-device interruption tests or external backup acceptance. Room queue concurrency is covered by a two-thread instrumentation test that releases PWA and overlay commands against the same revision together and asserts one pending intent plus one durable conflict. Room duplicate completion is separately released from two threads and asserts one event, one revision, one recorded intent and one outbox row. Room atomicity now also injects failure into the workflow-v2 selected-driver lock side-record write; after failure and database reopen, the shift remains idle, its intent remains pending, no event/outbox row exists, and the driver remains unlocked.
+
+## Phase 4B implementation slice started
+
+The first code slice strengthens the Kotlin architecture guard using compiler PSI rather than text-only matching:
+
+- Positive/negative fixtures distinguish platform-neutral Kotlin imports from Android/Room/Capacitor/Dropbox/Java-I/O dependencies.
+- Room declarations are constrained to `LocalDatabase.kt`; Capacitor bridge methods are constrained to `*Plugin.kt` adapters.
+- The tests use Kotlin PSI tree annotation collection and import directives so comments and string literals cannot spoof those checks. The declaration fixture explicitly proves that Room and Capacitor annotations are rejected outside their owning adapters.
+- The existing TypeScript architecture checker and all existing architecture assertions remain intact.
+
+The new fixtures are not considered passed until the required Android unit/instrumentation CI job succeeds on the resulting branch head.
+
+## Scope controls
+
+Execution sequencing, mandatory scope guardrails, change-control and stop rules are governed by [Phase 4B Execution Plan and Scope Guardrails](PHASE_4B_EXECUTION_AND_SCOPE_GUARDRAILS.md). That document does not weaken this matrix or the normative owner contracts.
+
+- Reuse existing Room, IndexedDB, command, outbox, GPS, network, lifecycle, backup, diagnostics and form owners. No parallel framework.
+- No mass file moves, wholesale bootstrap rewrite, UI redesign, new expense categories, predictive calculations, fleet/multi-driver workflows or unrelated Admin restructuring.
+- Do not weaken existing tests, lower package limits, or add broad suppressions to make a gate green.
+- Physical-device/OEM acceptance, live Dropbox account/OAuth, and owner-run real restore remain separate gates. CI must not be represented as those manual passes.
+- PRs #116, #117 and #118 remain draft and unmerged. Phase 4B work is isolated on this branch.
+
+## Exit gate
+
+Phase 4B is complete only when all 16 automated acceptance groups have an explicit production-path mapping and passing positive/negative or failure-injection tests where applicable; the runtime gap matrix has no unresolved software blocker or has a narrowly documented, explicitly approved exception; TypeScript and Kotlin architecture checks are required CI gates; full required CI is green on the exact final head; and external/device limitations are accurately recorded.
+
+After Phase 4B evidence is complete, proceed to Phase 5. The first Phase 5 module slice will be Log Book, following the module order in `DEVELOPMENT_PLAN.md`; each module remains independently scoped and acceptance-gated. Phase 6's automated engineering work is already implemented; live Dropbox and physical-device acceptance remain owner-run and are not made complete by Phase 4B CI.
+
+
+## Expanded evidence — inventory, migration and form persistence slice
+
+- The browser backup inventory acceptance test now registers all existing feature adapters and verifies every live Dexie table is classified. It injects both an unknown table and omission of each actual table; all such mismatches must fail closed.
+- The Android `NativeBackupCoverageTest.discoversFeatureTables` acceptance test enumerates all 13 registered participant IDs, verifies that the discovered set equals the registered set, and verifies all Room tables are covered. This is native inventory evidence, not yet a complete browser-to-native semantic validator equivalence proof.
+- Browser migration fixtures now exercise every historical schema explicitly declared by `SamTravelsDatabase` (v1, v2, v3 and v4) to current v6, preserving record/workflow/checkpoint rows. v5 is not a declared schema version; v6 is the current schema. Room file-backed tests continue to cover v1/v2 to v3 and rollback on migration failure.
+- All 19 canonical forms now run through the real `RecordFormWorkingCopyRepository` backed by `DexieRecordRepository`: a fresh runtime reopens each draft, verifies values/revision, then saves or submits and verifies terminal persistence. This closes the browser persistent-draft evidence gap only; native overlay/Room parity remains open.
+
+- Android diagnostics now has a failure-injection instrumentation test: a Context whose diagnostic SharedPreferences always throws is passed through both diagnostic recorders, then the authoritative Room workflow still accepts and durably stores a pending intent. This complements the browser diagnostics-table failure test; it does not certify physical-device storage behavior.
+
+
+## Expanded evidence — feature financial side-record rollback
+
+The native cancellation-fee submission acceptance test now injects failure independently at each write in the multi-record submission transaction: the financial obligation update, the canonical form working-copy update, and creation of the next-trip continuation record. For each injected failure it verifies that the obligation remains pending, the draft remains in progress with its saved fee, and no continuation record is committed. The database is closed and reopened before repeating those assertions, proving the rollback is durable rather than an in-memory observation. This is targeted Room evidence for this feature transaction; it does not yet certify every feature side-record owner or cross-runtime semantic parity.
+
+
+## Expanded evidence — persistence ownership inventory and migration retry
+
+`docs/PHASE_4B_PERSISTENCE_OWNERSHIP_INVENTORY.json` is now the checked-in machine-readable source map for the shared persistence layer. It records TypeScript and Kotlin record-envelope validation, backup snapshot schema, browser schema declarations (v1, v2, v3, v4 and current v6), Room current v3 with migrations 1→2 and 2→3 plus checked-in schema snapshots 2 and 3, and all 11 canonical feature owners with their feature schema/migration chain, persisted-record validator source, backup participant/snapshot version and restore validator. `tests/canonical-backup-participant-inventory.test.ts` derives the live feature catalogue and asserts exact equality with the artifact, including participant and restore-validator identity.
+
+Room migration failure/retry now has explicit coverage for both edges. `LocalDatabaseMigrationTest.failedMigrationRollsBackWithoutDeletingVersionOneRecords` injects a v1→v2 failure, verifies the raw v1 file is intact, then retries through the production chain. `LocalDatabaseMigrationTest.failedVersionTwoToThreeMigrationRollsBackAndRetriesWithoutDuplicatingLogBookEvents` injects failure after the v2→v3 table creation/copy/delete operations, verifies SQLite rolled back to v2 with the source row intact and target table absent, then retries through production migrations and verifies exactly one Log Book event.
+
+Browser IndexedDB upgrade coverage exercises every declared historical schema v1/v2/v3/v4 to current v6, preserves rows and rejects a future version. The current Dexie declarations are schema/index-only (no application data-transform callbacks); no injected upgrade-abort/retry test has been added. Group 13 therefore remains partial until that failure/retry boundary is tested or the schema-only IndexedDB transaction guarantee is explicitly resolved as an accepted constraint.
+
+
+## Expanded evidence — cross-runtime backup ownership
+
+The native backup acceptance suite now exercises the canonical interchange ownership boundary rather than only checking the Room-local 13-participant registry. It verifies that the canonical manifest has 11 owners after the two finance sub-participants are intentionally collapsed to the browser's single `finance-records` owner. Backward compatibility may omit an empty business-expenses participant, but the same omission is rejected when records owned by that feature are present. A separate round-trip check confirms that canonical finance rows are mapped back to the exact Room payment and prepayment validator IDs by their stable record namespaces. These tests are pending exact-head CI validation; they do not yet constitute the complete generated manifest-to-migration-to-validator inventory required by Group 9/10.
+
+## Native form coverage boundary
+
+The current Android end-to-end Admin acceptance traverses and persists the business-start, vehicle, driver, compliance, loan, loan-payment, loan-prepayment, platform-fee, miscellaneous-expense, maintenance-visit, maintenance-expense and per-kilometre-rate paths through the Room-backed WebView. Loan payment and prepayment assert durable feature-record readback through the authoritative Room repository after the native-hosted form actions. Native overlay financial presentation is separately covered by `DriverTripFinancialPanelPresentationTest`, and fuel recovery by `FuelCorrectionCapacitorAcceptanceTest` / `Stage3AdminFuelRecoveryAcceptance`. These are valuable path-specific proofs, not proof that all 19 canonical form definitions have native presentation, draft reopen, save/submit and repository parity. The loan settlement form is still not committed by this Android scenario; remaining gaps include its complete submit path and a per-form native draft-reopen/lifecycle mapping across all 19 IDs. Group 16 remains partial until every canonical form is explicitly mapped and exercised against its native owner path.
+
+
+## Exact-head CI failure review — run #47715929386
+
+- Head: `ef5c1dfa09127bcad224dab7952529670b511b01`; PR #119 remains draft and unmerged.
+- Architecture: passed.
+- Web/PWA: passed.
+- Android: failed in `AdminFormsCapacitorAcceptanceTest.replacementAdminFormsUseRoomBackedWebView`, at the prepayment-preview assertion (source line 182 at this head). The run summary reports one instrumentation failure among 215 tests. The failure message/underlying prepayment validation cause must be recovered from the Android test report before changing production code or fixture data.
+- Integrated regression: failed because its required Android result was failure; this is a downstream aggregate failure, not a separate diagnosed root cause.
+- Cross-platform encrypted backup/restore: skipped.
+- Production geocoder verification: skipped.
+- Disposition: run is not green. Do not treat skipped gates as passes. The next implementation action is to retrieve the exact instrumentation failure detail, inspect the prepayment service's documented eligibility rules and test fixture state, then make the smallest evidence-based correction. After correction, rerun all required gates under the workflow's required conditions and record the exact resulting head.
+
+
+## Exact-head CI validation — run #47717865696
+
+- PR #119 head: `14e42f8d17c56206e184f3c43e7d789983741dbd`.
+- Run result: completed successfully; PR head exactly matches the run head.
+- Architecture: passed.
+- Web/PWA: passed.
+- Android: passed.
+- Production geocoder verification: passed.
+- Cross-platform encrypted backup/restore: passed.
+- Integrated regression: passed.
+- PR #119 remains draft and unmerged.
+- This is a validated checkpoint, not Phase 4B final acceptance. Any subsequent implementation commit changes the head and requires the six-gate final verification again.
+
+
+## Owner-by-owner restore/rollback evidence reconciliation
+
+The machine-readable `docs/PHASE_4B_PERSISTENCE_OWNERSHIP_INVENTORY.json` now records exact owner-specific semantic/round-trip test names for all 11 owners and lists the common rollback tests separately. The evidence source candidate is `a634069f3662d46d987d7d8c122e1aac78f51602`; this documentation change requires a new exact-head CI run.
+
+**Direct owner evidence:** platform (`NativeBackupCoverageTest.featureTableBackupRoundTrip`); work (`tests/semantic-backup-lifecycle-fixture-validator-parity.test.ts`, `tests/stage5-work-outbox-encrypted-restore.test.ts`, `NativeBackupWorkRestoreReplayTest`, `SharedSemanticBackupValidatorParityTest`); logbook (semantic fixture parity and `NativeBackupCoverageTest.featureTableBackupRoundTrip`); business settings (`tests/business-settings-backup.test.ts` clean-store and legacy-omission restore cases; `NativeBusinessSettingsBackupTest`); vehicle (`tests/vehicle-backup.test.ts` required participant/canonical record; `NativeVehicleBackupTest`); driver records (`tests/driver-records-backup.test.ts` profiles and assignment history; `NativeDriverRecordsBackupTest`); compliance (`tests/compliance-backup.test.ts` relationship restore and overlap/correction history; `NativeComplianceBackupTest`); maintenance (`tests/maintenance-backup.test.ts` visits/rate history and immutable accrual restore; `NativeMaintenanceBackupTest`, `NativeMaintenanceBackupRoomTest`); finance (`tests/finance-backup.test.ts` loan/payment/prepayment round-trip; `NativeFinancePaymentBackupTest`, `NativeBackupManifestCompatibilityTest.canonicalFinanceInterchangeRoundTripsToPreciseRoomOwners`); business expenses (`tests/business-expenses-backup.test.ts` fuel facts and correction history; `NativeBusinessExpensesBackupTest`, `NativeBusinessExpensesRoomBackupTest`); performance (`tests/performance-backup.test.ts` target and independent pre-business costs; `NativePerformanceBackupTest`).
+
+**Shared rollback evidence only:** browser `can roll back a restored dataset from its retained pre-restore checkpoint`, `recovers feature-owned records when restore is interrupted after writes`, and `rolls back to the pre-restore snapshot when a table write is interrupted`; Room `NativeBackupCoverageTest.rollsBackFeatureOwnedRoomRestoreWhenAnInjectedFailureInterruptsReplacement`, `BackupRestoreTransactionFailureTest.injectedFailureDuringReplacementRollsBackTheRoomTransaction`, `NativeBackupRestoreCoordinatorTest.productionRestoreReopenRecoveryAndReexportPreservePreRestoreGraph`, and `NativeBackupRestoreCoordinatorTest.injectedPostReplacementFailureUsesProductionRollbackAndPreservesBaseline`.
+
+**Disposition:** no independent owner-specific rollback failure-injection test has been identified for any of the 11 owners. The owner-specific suites prove their stated round-trip/semantic behavior, not independent rollback behavior. Group 10 remains **partial/open**; no per-owner rollback claim is closed. Physical-device/OEM and owner-run restore remain manual gates.
+
+
+## Batch 3 closeout
+
+Batch 3 covers Groups 9, 10 and 13 only. The ownership inventory, all-11-owner semantic/round-trip reconciliation, shared production rollback boundary evidence, Room migration retry and browser IndexedDB upgrade abort/retry test are now recorded. Implementation commits: `3c8b9b21089d6bbbecff13f2a1d374e5ebabd276` (browser upgrade abort/retry) and `6fade10be9afbbec65331aa04f225d6f07e7f99b` (exact owner test inventory). Batch 3 is ready for final exact-head CI validation; Phase 4B remains open, and Batch 2/Batch 4 remain untouched.

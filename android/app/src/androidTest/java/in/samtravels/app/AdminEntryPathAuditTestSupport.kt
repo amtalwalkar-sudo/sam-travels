@@ -7,6 +7,13 @@ import org.junit.Assert.assertNotNull
 import org.json.JSONObject
 import org.junit.Assert.assertTrue
 internal object AdminEntryPathAuditTestSupport {
+    fun assertPaymentHasDueEmiAllocation(db: LocalDatabase, paymentRecordId: String) {
+        val record = db.records().get(paymentRecordId)
+        assertNotNull("Payment ledger is readable from Room", record)
+        val entries = JSONObject(record!!.json).optJSONObject("data")?.optJSONArray("entries")
+        assertTrue("Payment persists an explicit due-EMI allocation",
+            (entries?.optJSONObject(0)?.optJSONArray("allocations")?.length() ?: 0) > 0)
+    }
     fun assertUnassignedActor(actor: JSONObject?, label: String) {
         assertTrue("$label must not have a person author", actor == null)
     }

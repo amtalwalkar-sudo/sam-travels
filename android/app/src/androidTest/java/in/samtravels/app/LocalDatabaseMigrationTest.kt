@@ -110,6 +110,68 @@ class LocalDatabaseMigrationTest {
     }
 
     @Test
+    fun failedVersionTwoToThreeMigrationRollsBackAndRetriesWithoutDuplicatingLogBookEvents() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val name = "room-migration-v2-to-v3-retry.db"
+        createHistoricalDatabase(context, name, "persistence/room-v2.sql", 2)
+        val injectedFailure = object : Migration(2, 3) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    "CREATE TABLE IF NOT EXISTS logbook_events (eventId TEXT NOT NULL, json TEXT NOT NULL, schemaVersion INTEGER NOT NULL, updatedAt TEXT NOT NULL, PRIMARY KEY(eventId))",
+                )
+                database.execSQL(
+                    "INSERT OR IGNORE INTO logbook_events (eventId, json, schemaVersion, updatedAt) " +
+                        "SELECT substr(id, length('driver-event:') + 1), json, schemaVersion, updatedAt " +
+                        "FROM records WHERE id LIKE 'driver-event:%'",
+                )
+                database.execSQL("DELETE FROM records WHERE id LIKE 'driver-event:%'")
+                error("injected_v2_to_v3_migration_failure")
+            }
+        }
+        val broken = Room.databaseBuilder(context, LocalDatabase::class.java, name)
+            .addMigrations(LocalDatabase.MIGRATION_1_2, injectedFailure)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            assertThrows(Exception::class.java) { broken.openHelper.writableDatabase }
+        } finally {
+            broken.close()
+        }
+
+        val raw = SQLiteDatabase.openDatabase(
+            context.getDatabasePath(name).absolutePath,
+            null,
+            SQLiteDatabase.OPEN_READONLY,
+        )
+        try {
+            assertEquals(2, raw.version)
+            raw.rawQuery("SELECT json FROM records WHERE id='driver-event:event-legacy'", null).use { cursor ->
+                assertEquals(true, cursor.moveToFirst())
+                assertTrue(cursor.getString(0).contains("event-legacy"))
+            }
+            raw.rawQuery(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name='logbook_events'",
+                null,
+            ).use { cursor -> assertEquals(false, cursor.moveToFirst()) }
+        } finally {
+            raw.close()
+        }
+
+        // The failed 2 -> 3 transaction must leave the same v2 file retryable.
+        val retried = openMigrated(context, name)
+        try {
+            assertEquals(3, retried.openHelper.readableDatabase.version)
+            assertNull(retried.records().get("driver-event:event-legacy"))
+            assertEquals(1, retried.logBookEvents().list().size)
+            assertEquals("event-legacy", retried.logBookEvents().list().single().eventId)
+            assertTrue(retried.logBookEvents().list().single().json.contains("event-legacy"))
+        } finally {
+            retried.close()
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test
     fun failedMigrationRollsBackWithoutDeletingVersionOneRecords() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val name = "room-migration-failure.db"
@@ -152,6 +214,19 @@ class LocalDatabaseMigrationTest {
             }
         } finally {
             raw.close()
+        }
+
+        // Retry the exact same source database with the production migration chain.
+        // A failed attempt must leave it eligible for a clean subsequent upgrade.
+        val retried = openMigrated(context, name)
+        try {
+            assertEquals(3, retried.openHelper.readableDatabase.version)
+            assertEquals("{\"state\":\"shift_active\"}",
+                retried.records().get("legacy-driver-state")!!.json)
+            assertEquals("event-legacy", retried.logBookEvents().list().single().eventId)
+            assertNotNull(retried.records().get("legacy-driver-state"))
+        } finally {
+            retried.close()
             context.deleteDatabase(name)
         }
     }

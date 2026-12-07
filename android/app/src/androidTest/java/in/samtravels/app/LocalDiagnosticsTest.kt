@@ -1,6 +1,11 @@
 package `in`.samtravels.app
 
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.SharedPreferences
+import androidx.room.Room
+import org.json.JSONObject
+import java.time.Instant
 import androidx.test.core.app.ApplicationProvider
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
@@ -35,5 +40,37 @@ class LocalDiagnosticsTest {
         assertEquals("unknown", entry.getString("operation"))
         assertEquals("unknown", entry.getString("failureCategory"))
         context.getSharedPreferences("sam_travels_local_diagnostics", Context.MODE_PRIVATE).edit().clear().commit()
+    }
+
+    @Test fun diagnosticsStorageFailureDoesNotBlockAuthoritativeRoomWorkflowCommit() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val failingDiagnosticsContext = object : ContextWrapper(context) {
+            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences {
+                throw IllegalStateException("diagnostics_storage_unavailable")
+            }
+        }
+        val database = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java)
+            .allowMainThreadQueries().build()
+        val at = Instant.parse("2026-11-14T12:00:00Z")
+        try {
+            DriverWorkflowIdentityTestFixtures.seed(database, "diagnostics-isolation-driver", "diagnostics-isolation-person")
+            LocalDiagnostics.record(failingDiagnosticsContext, "workflow", "queue_intent", "workflow", "retry_required")
+            LocalDiagnostics.recordEvent(failingDiagnosticsContext, JSONObject()
+                .put("stage", "contribution").put("code", "contribution_invalid")
+                .put("outcome", "failure").put("occurredAt", at.toString())
+                .put("ownerFeatureId", "work"))
+            val command = JSONObject()
+                .put("schemaVersion", 1).put("commandId", "diagnostics-room-commit")
+                .put("eventId", "diagnostics-room-commit").put("eventType", "shift_start")
+                .put("originSurface", "native_overlay").put("transitionAt", at.toString())
+                .put("expectedPriorState", "idle").put("expectedRevision", 0)
+                .put("idempotencyKey", "diagnostics-room-commit")
+            DriverWorkflowStore.queue(database, command, at)
+            assertEquals(1, DriverWorkflowStore.listIntents(database).size)
+            assertEquals("pending_location", DriverWorkflowStore.listIntents(database).single().optString("status"))
+            assertEquals(0, DriverWorkflowStore.listEvents(database).size)
+        } finally {
+            database.close()
+        }
     }
 }
