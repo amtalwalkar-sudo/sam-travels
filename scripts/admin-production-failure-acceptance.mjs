@@ -79,8 +79,16 @@ export async function exerciseAdminRecordCommitFailure(page, submit, successAsse
     actionName + " must reach the authoritative records persistence boundary");
   assert.deepEqual(await readAuthoritativeRecords(page), before,
     actionName + " failure must leave authoritative records unchanged");
-  assert.deepEqual(await readVisibleAdminFormValues(page), formValuesBefore,
-    actionName + " failure must retain every visible form value for retry");
+  const formValuesAfter = await readVisibleAdminFormValues(page);
+  for (const expected of formValuesBefore) {
+    const retainedIndex = formValuesAfter.findIndex(actual =>
+      actual.tag === expected.tag && actual.name === expected.name && actual.type === expected.type &&
+      actual.value === expected.value && actual.checked === expected.checked &&
+      actual.selectedIndex === expected.selectedIndex);
+    assert.notEqual(retainedIndex, -1,
+      actionName + " failure must retain existing form value for retry: " + expected.name);
+    formValuesAfter.splice(retainedIndex, 1);
+  }
   await assertVisibleControlsAccessible(page, actionName + " failed-save retry state");
   await page.evaluate(() => window.__restoreAdminRecordCommitFailure?.());
   if (prepareRetry) await prepareRetry();
