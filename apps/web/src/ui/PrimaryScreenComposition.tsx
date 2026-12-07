@@ -24,6 +24,7 @@ const ADMIN_SCREEN_CONTRACT = Object.freeze({
 
 export type PrimaryScreenWorkspace = Readonly<DriveScreenWorkspaceV1 & {
   loadTimeline: TimelineScreenContext["loadTimeline"];
+  loadShiftDuration?: PerformanceScreenContextV1["loadShiftDuration"];
   tripHistory?: readonly TripHistoryRecord[];
 }>;
 
@@ -137,6 +138,7 @@ export function PrimaryScreenComposition({
   };
   const performanceContext: PerformanceScreenContextV1 = {
     loadPeriod: (from, to) => performanceController.loadPeriod(from, to),
+    loadShiftDuration: workspace.loadShiftDuration,
   };
   const adminContext: AdminPresentationContextV1 = <AdminWorkspace />;
 

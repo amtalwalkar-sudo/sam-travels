@@ -273,6 +273,25 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
     cancellationFees.pendingCancellationFees.length > 0 || cancellationFees.cancellationFeeBusy;
 
 
+  const loadShiftDuration = useCallback(async (fromDate: string, toDate: string) => {
+    if (!workflow) return { status: "unavailable" as const, reason: "Work history is still loading." };
+    try {
+      const readModel = await new TimelineProjectionService({ listEvents: () => workflow.events() })
+        .read(new Date().toISOString());
+      const shifts = readModel.projection.logicalShifts.filter(shift =>
+        shift.anchorDate >= fromDate && shift.anchorDate <= toDate);
+      const durations = shifts.map(shift => shift.metrics.shift_duration);
+      if (durations.some(metric => metric.status !== "available")) {
+        return { status: "incomplete" as const, reason: "One or more shift-duration records are incomplete." };
+      }
+      const minutes = durations.reduce((sum, metric) =>
+        sum + (metric.status === "available" ? metric.value : 0), 0);
+      return { status: "available" as const, minutes };
+    } catch {
+      return { status: "unavailable" as const, reason: "Work shift-duration source is unavailable." };
+    }
+  }, [workflow]);
+
   const loadTimeline = useCallback(async (fromDate: string, toDate: string, _signal?: AbortSignal) => {
     if (!workflow) throw new Error("Work history is still loading");
     const readModel = await new TimelineProjectionService({ listEvents: () => workflow.events() })
@@ -304,7 +323,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
       submitCancellationFee: cancellationFees.submitCancellationFee,
       updateCompletedTripFinancialDraft: completedTripFinancials.updateCompletedTripFinancialDraft,
       submitCompletedTripFinancials: completedTripFinancials.submitCompletedTripFinancials },
-    hasWorkDriverSelection, loadTimeline, lastShiftEnd,
+    hasWorkDriverSelection, loadTimeline, loadShiftDuration, lastShiftEnd,
   };
 }
 

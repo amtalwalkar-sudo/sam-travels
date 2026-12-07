@@ -1,5 +1,5 @@
 import type { BreakevenPeriodResultV1 } from "../../../domain/src/full-cost-breakeven";
-import { money } from "./performance-screen-model";
+import { costReadinessLabel, money } from "./performance-screen-model";
 
 function uniqueProvenance(refs: readonly Readonly<{ sourceId: string; revision: number }>[]): readonly Readonly<{ sourceId: string; revision: number }>[] {
   const seen = new Set<string>();
@@ -10,29 +10,56 @@ function uniqueProvenance(refs: readonly Readonly<{ sourceId: string; revision: 
     return true;
   });
 }
-
 const COMPONENTS = [
-  ["fuel", "Fuel"],
-  ["maintenance", "Maintenance"],
-  ["platform-fees", "Platform fees"],
-  ["paid-challans", "Paid traffic challans"],
-  ["miscellaneous-expenses", "Miscellaneous expenses"],
-  ["compliance", "Compliance"],
-  ["emi", "Loan EMI"],
-  ["confirmed-business-distance", "Confirmed business distance"],
+  ["fuel", "Fuel"], ["maintenance", "Maintenance"], ["platform-fees", "Platform fees"],
+  ["paid-challans", "Paid traffic challans"], ["miscellaneous-expenses", "Miscellaneous expenses"],
+  ["compliance", "Compliance"], ["emi", "Loan EMI"], ["confirmed-business-distance", "Confirmed business distance"],
   ["active-driving-days", "Active working days"],
 ] as const satisfies readonly (readonly [keyof BreakevenPeriodResultV1["componentResults"], string])[];
-
-/** Full-Cost's independent component outcomes; unavailable components never render their numeric fallback. */
 const PREREQUISITES = [
   ["businessStartDate", "Business Start Date"],
   ["vehicleIdentity", "Operating vehicle identity"],
   ["confirmedBusinessDistance", "Confirmed business distance"],
 ] as const;
 
+function readinessClass(label: string): string {
+  return label.toLowerCase().replaceAll(" ", "-");
+}
+function outputAmount(output: BreakevenPeriodResultV1["operatingBreakeven"]): string {
+  if (output.status === "complete" && output.totalCostPaise !== undefined) return money(output.totalCostPaise);
+  if (output.verifiedSubtotalPaise > 0) return "Verified subtotal · " + money(output.verifiedSubtotalPaise);
+  return output.status === "unavailable" ? "Unavailable" : "Amount withheld";
+}
+
+/** Independent component outcomes; missing or unavailable components never render numeric fallback values. */
 export function PerformanceFullCostReadinessPanel({ result }: { result: BreakevenPeriodResultV1 }) {
+  const operatingState = costReadinessLabel(result, result.operatingBreakeven.status);
+  const fullCostState = costReadinessLabel(result, result.fullCostBreakeven.status);
+  const setupNeeded = [operatingState, fullCostState].some(state =>
+    state === "Partially configured" || state === "Unconfigured");
   return <section className="performance-source-readiness performance-full-cost-readiness"
-    aria-label="Full-Cost component readiness">
+    aria-label="Operating and Full-Cost readiness">
+    <div className="performance-breakeven-cards">
+      <article className="performance-breakeven-card">
+        <header><h3>Operating Breakeven</h3>
+          <span className={"performance-readiness-badge " + readinessClass(operatingState)}>{operatingState}</span>
+        </header>
+        <strong data-testid="operating-breakeven-total">{outputAmount(result.operatingBreakeven)}</strong>
+        <small>Operating costs only · traffic challans excluded</small>
+        {result.operatingBreakeven.withheldReasons.map((reason, index) => <small key={"operating-" + index}>{reason}</small>)}
+      </article>
+      <article className="performance-breakeven-card">
+        <header><h3>Full-Cost Breakeven</h3>
+          <span className={"performance-readiness-badge " + readinessClass(fullCostState)}>{fullCostState}</span>
+        </header>
+        <strong data-testid="full-cost-breakeven-total">{outputAmount(result.fullCostBreakeven)}</strong>
+        <small>Operating costs plus applicable full-cost allocations</small>
+        {result.fullCostBreakeven.withheldReasons.map((reason, index) => <small key={"full-cost-" + index}>{reason}</small>)}
+      </article>
+    </div>
+    {setupNeeded && <p className="performance-setup-link">
+      Some cost inputs need configuration. Review the named missing items below in <a href="#admin">Business/Admin</a>.
+    </p>}
     <h3>Shared prerequisites</h3>
     <ul>{PREREQUISITES.map(([key, label]) => {
       const prerequisite = result.sharedPrerequisites[key];
@@ -46,16 +73,6 @@ export function PerformanceFullCostReadinessPanel({ result }: { result: Breakeve
           ref.sourceId + " · r" + ref.revision).join(", ")}</small>}
       </li>;
     })}</ul>
-    <h3>Operating Breakeven</h3>
-    <p data-testid="operating-breakeven-total">{result.operatingBreakeven.status === "complete"
-      ? money(result.operatingBreakeven.totalCostPaise!)
-      : result.operatingBreakeven.status + " · Verified subtotal " + money(result.operatingBreakeven.verifiedSubtotalPaise)}</p>
-    {result.operatingBreakeven.withheldReasons.map((reason, index) => <small key={"operating-" + index}>{reason}</small>)}
-    <h3>Full-Cost Breakeven</h3>
-    <p data-testid="full-cost-breakeven-total">{result.fullCostBreakeven.status === "complete"
-      ? money(result.fullCostBreakeven.totalCostPaise!)
-      : result.fullCostBreakeven.status + " · Verified subtotal " + money(result.fullCostBreakeven.verifiedSubtotalPaise)}</p>
-    {result.fullCostBreakeven.withheldReasons.map((reason, index) => <small key={"full-cost-" + index}>{reason}</small>)}
     <h3>Full-Cost component results</h3>
     <ul>{COMPONENTS.map(([key, label]) => {
       const component = result.componentResults[key];

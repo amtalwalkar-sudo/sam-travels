@@ -1,9 +1,45 @@
 import type { PerformanceCalculationResultV1, PerformanceCostKindV1 } from "../../../domain/src/performance-calculation-v1";
+import type { BreakevenPeriodResultV1 } from "../../../domain/src/full-cost-breakeven";
 import type { PerformanceScreenLoadResultV1 } from "../application/performance-screen-controller";
+
+export type ShiftDurationReadModelV1 = Readonly<{
+  status: "available" | "incomplete" | "unavailable";
+  minutes?: number;
+  reason?: string;
+}>;
+
+export type CostReadinessLabel =
+  | "Fully calculated" | "Partially configured" | "Calculation incomplete"
+  | "Source unavailable" | "Unconfigured";
 
 export type PerformanceScreenContextV1 = Readonly<{
   loadPeriod: (from: string, to: string) => Promise<PerformanceScreenLoadResultV1>;
+  /** Read-only Work shift duration projection; absent/failed duration never produces a ratio. */
+  loadShiftDuration?: (from: string, to: string) => Promise<ShiftDurationReadModelV1>;
 }>;
+
+export function costReadinessLabel(
+  result: BreakevenPeriodResultV1,
+  outputStatus: "complete" | "incomplete" | "unavailable",
+): CostReadinessLabel {
+  if (outputStatus === "complete") return "Fully calculated";
+  const evidence = [
+    ...Object.values(result.componentResults),
+    ...Object.values(result.sharedPrerequisites),
+  ];
+  const reasons = evidence.map(item => (item.reason ?? "").toLowerCase());
+  const configurationMissing = reasons.some(reason =>
+    /not[_ -]?configured|unconfigured|configuration[_ -]?missing|setting[_ -]?missing|business start date.*missing|vehicle.*not configured/.test(reason));
+  const anyAvailable = evidence.some(item => item.status === "available");
+  const anyUnavailable = evidence.some(item => item.status === "unavailable");
+  const anyIncomplete = evidence.some(item => ["incomplete", "building", "pending", "invalid"].includes(item.status));
+  if (configurationMissing && !anyAvailable) return "Unconfigured";
+  if (configurationMissing) return "Partially configured";
+  if (anyUnavailable || outputStatus === "unavailable") return "Source unavailable";
+  if (anyIncomplete || outputStatus === "incomplete") return "Calculation incomplete";
+  if (anyAvailable) return "Partially configured";
+  return "Unconfigured";
+}
 
 export const CATEGORY_LABELS: Readonly<Record<PerformanceCostKindV1, string>> = {
   fuel: "Fuel", maintenance: "Maintenance", emi: "Loan EMI", compliance: "Compliance",
