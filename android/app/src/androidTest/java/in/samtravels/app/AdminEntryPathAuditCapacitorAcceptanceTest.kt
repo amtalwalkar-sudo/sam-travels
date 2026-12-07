@@ -57,6 +57,7 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
           { script -> support.eval(activity, script) },
           { script, timeout -> support.await(activity, script, timeout) },
       )
+      support.click(activity, "Set up vehicle")
       val registration = "MH" + UUID.randomUUID().toString().replace("-", "").take(8).uppercase()
       support.set(activity, "Registration number", registration)
       support.set(activity, "Make", "Acceptance")
@@ -76,6 +77,9 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
       support.eval(activity, "(()=>{const b=document.getElementById('admin-section-trigger-driver');if(b&&b.getAttribute('aria-expanded')!=='true')b.click()})()")
       assertTrue("Driver Admin section opens after Business Start Date save",
           support.await(activity, "(()=>{const p=document.getElementById('admin-section-panel-driver');return !!p&&!p.hidden})()", 15000))
+      assertTrue("Driver setup action is available in its own section",
+          support.await(activity, "(()=>{const p=document.getElementById('admin-section-panel-driver');return !!p&&[...p.querySelectorAll('button')].some(b=>b.textContent.trim()==='Set up driver'&&!b.disabled)})()", 15000))
+      support.eval(activity, "(()=>{const p=document.getElementById('admin-section-panel-driver');const b=[...p.querySelectorAll('button')].find(n=>n.textContent.trim()==='Set up driver'&&!n.disabled);b?.click()})()")
       assertTrue("Driver setup form opens",
           support.await(activity, "(()=>{const p=document.getElementById('admin-section-panel-driver');return !!p&&[...p.querySelectorAll('input')].some(n=>n.labels?.[0]?.textContent.includes('Driver name'))})()", 10000))
       support.set(activity, "Driver name", marker + " Driver")
