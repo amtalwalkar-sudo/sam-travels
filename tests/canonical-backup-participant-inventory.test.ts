@@ -224,14 +224,17 @@ describe("Phase 4B canonical browser backup participant inventory", () => {
     expect(migrationInventory.every(feature => feature.schemaVersion === 1 && feature.migrations.length === 0)).toBe(true);
     const browserSource = readFileSync(new URL("../packages/storage-browser/src/database.ts", import.meta.url), "utf8");
     expect(browserSource).toContain("BROWSER_DATABASE_SCHEMA_VERSION = 6");
-    for (const version of [1, 2, 3, 4]) {
-      expect(browserSource).toContain("this.version(" + version + ").stores(");
-    }
+    const declaredBrowserVersions = [
+      ...[...browserSource.matchAll(/this\\.version\\((\\d+)\\)\\.stores\\(/g)].map(match => Number(match[1])),
+      BROWSER_DATABASE_SCHEMA_VERSION,
+    ].sort((left, right) => left - right);
+    expect(declaredBrowserVersions).toEqual(persistedInventory.browserDatabase.declaredUpgradeVersions);
     expect(browserSource).toContain("this.version(BROWSER_DATABASE_SCHEMA_VERSION).stores(");
     const roomSource = readFileSync(new URL("../android/app/src/main/java/in/samtravels/app/LocalDatabase.kt", import.meta.url), "utf8");
     expect(roomSource).toContain("LOCAL_DATABASE_SCHEMA_VERSION = 3");
-    expect(roomSource).toContain("object : Migration(1, 2)");
-    expect(roomSource).toContain("object : Migration(2, 3)");
+    const roomMigrationEdges = [...roomSource.matchAll(/object : Migration\\((\\d+),\\s*(\\d+)\\)/g)]
+      .map(match => ({ from: Number(match[1]), to: Number(match[2]) }));
+    expect(roomMigrationEdges).toEqual(persistedInventory.roomDatabase.migrations);
     expect(roomSource).not.toMatch(/fallbackToDestructiveMigration/);
   });
 
