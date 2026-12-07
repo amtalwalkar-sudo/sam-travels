@@ -64,8 +64,6 @@ try {
     "Business start date saved.", "Business start date");
 
   console.log("Business Setup form saved and authoritative setting rendered.");
-  // The business has exactly one operating Vehicle and one Driver. Reuse
-  // existing records; only expose setup when a record is genuinely absent.
   const readOperatingRecords = async () => page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => {
@@ -215,8 +213,6 @@ try {
   await exerciseStalePrepaymentPreview(page, paymentPanel, today);
   await paymentPanel.getByRole("button", { name: "Record payment", exact: true }).click();
   await paymentPanel.getByLabel("Payment date").fill(futurePaymentDate);
-  // The prior prepayment creates schedule v2 effective today. Select that effective
-  // schedule explicitly; the restored payment draft may still carry v1.
   await paymentPanel.getByLabel("Schedule version").selectOption("2");
   await paymentPanel.getByLabel("Amount paid (₹)").fill("10000");
   await paymentPanel.getByLabel("Transaction reference (optional)").fill("EMI-FUTURE-ACCEPTANCE-1");
