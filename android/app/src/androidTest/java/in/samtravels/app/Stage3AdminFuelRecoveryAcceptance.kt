@@ -16,7 +16,7 @@ internal object Stage3AdminFuelRecoveryAcceptance {
         vehicleRecordId: String,
         registration: String,
     ): Stage3AdminFuelRecoveryResult {
-        support.eval(startingActivity, "(()=>{const p=document.getElementById('admin-section-panel-finance');if(p?.hidden)document.getElementById('admin-section-trigger-finance')?.click()})()")
+        support.eval(startingActivity, "document.getElementById('admin-section-trigger-costs')?.click()")
         check(support.await(startingActivity,
             """document.querySelector('.admin-finance-section .admin-vehicle-context')?.textContent.includes('$registration')===true""",
             15000,
