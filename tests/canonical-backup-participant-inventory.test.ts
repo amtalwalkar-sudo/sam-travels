@@ -190,7 +190,7 @@ describe("Phase 4B canonical browser backup participant inventory", () => {
       schemaSnapshots: [2, 3],
       owner: "android/app/src/main/java/in/samtravels/app/LocalDatabase.kt",
     });
-    expect(persistedInventory.features).toEqual(schemaOwners.map(owner => {
+    expect(persistedInventory.features).toEqual([...schemaOwners].sort((left, right) => left.featureId.localeCompare(right.featureId)).map(owner => {
       const feature = migrationInventory.find(candidate => candidate.featureId === owner.featureId)!;
       const path = owner.path.replace(/^\.\.\//, "");
       return {
