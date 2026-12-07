@@ -7,6 +7,7 @@ import { DriverSection } from "./AdminDriverSection";
 import { ComplianceSection } from "./AdminComplianceSection";
 import { MaintenanceSection } from "./AdminMaintenance";
 import { AdminFinanceSection } from "./AdminFinanceSection";
+import { PreBusinessCostSection } from "./PreBusinessCostSection";
 import { TrafficChallanSection } from "./AdminTrafficChallanSection";
 import { AdminPerformanceSettingsSection } from "./AdminPerformanceSettingsSection";
 import { AdminHistoricalTripBackfillSection } from "./AdminHistoricalTripBackfillSection";
@@ -39,6 +40,7 @@ export function AdminWorkspace() {
     </> },
     { id: "costs", label: "Costs & EMI", summary: costsSummary, content: <>
       <AdminFinanceSection onSummaryChange={setCostsSummary} />
+      <PreBusinessCostSection />
     </> },
   ];
   return <AdminWorkspaceShell sections={sections} initialExpandedSection={null} />;

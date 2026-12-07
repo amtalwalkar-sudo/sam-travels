@@ -78,7 +78,7 @@ try {
       "Correct submitted fare, toll and parking values",
     ] },
     { id: "compliance", label: "Compliance", markers: ["Expiry warning is 15 calendar days"] },
-    { id: "costs", label: "Costs & EMI", markers: ["Platform Fees"] },
+    { id: "costs", label: "Costs & EMI", markers: ["Platform Fees", "Pre-business costs"] },
   ];
   for (const section of sections) {
     const trigger = page.getByRole("button", { name: section.label, exact: true });

@@ -72,14 +72,18 @@ describe("replaceable Business workspace shell", () => {
     const driver = await readFile("apps/web/src/ui/AdminDriverSection.tsx", "utf8");
     const compliance = await readFile("apps/web/src/ui/AdminComplianceSection.tsx", "utf8");
     const finance = await readFile("apps/web/src/ui/AdminFinanceSection.tsx", "utf8");
+    const preBusiness = await readFile("apps/web/src/ui/PreBusinessCostSection.tsx", "utf8");
     expect(workspace).toContain("summary: vehicleSummary");
     expect(workspace).toContain("summary: driverSummary");
     expect(workspace).toContain("summary: complianceSummary");
     expect(workspace).toContain("summary: costsSummary");
+    expect(workspace).toContain("<PreBusinessCostSection />");
     expect(vehicle).toContain("autoStartOnEmpty && !loading && !loadFailed");
     expect(driver).toContain("autoStartOnEmpty && loaded && drivers.length === 0");
     expect(compliance).toContain("autoStartOnEmpty&&loaded&&vehicleId&&records.length===0");
     expect(finance).toContain("onSummaryChange?.(loanRecords.length");
+    expect(preBusiness).toContain("PRE_BUSINESS_COST_FORM_V1");
+    expect(preBusiness).toContain("Add pre-business cost");
   });
 
   it("does not render a person identity or Admin setup panel", () => {

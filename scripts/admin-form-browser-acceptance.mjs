@@ -327,13 +327,16 @@ try {
     () => page.getByRole("button", { name: "Save monthly target", exact: true }).click(),
     "Monthly Driver Target saved.", "Monthly Driver Target");
 
-  await page.getByLabel("Amount (₹)").fill("12500");
-  await page.getByLabel("What was this cost for?").fill("Pre-launch vehicle registration");
+  await page.getByRole("button", { name: "Costs & EMI", exact: true }).click();
+  const costsPanel = page.locator("#admin-section-panel-costs");
+  await costsPanel.getByLabel("Amount (₹)").fill("12500");
+  await costsPanel.getByLabel("What was this cost for?").fill("Pre-launch vehicle registration");
   await exerciseAdminRecordCommitFailure(page,
-    () => page.getByRole("button", { name: "Add pre-business cost", exact: true }).click(),
+    () => costsPanel.getByRole("button", { name: "Add pre-business cost", exact: true }).click(),
     "Pre-business cost entry saved.", "Pre-business cost");
 
-  await page.getByText("Pre-launch vehicle registration", { exact: true }).waitFor({ state: "visible" });
+  await costsPanel.getByText("Pre-launch vehicle registration", { exact: true }).waitFor({ state: "visible" });
+  await page.getByRole("button", { name: "Driver", exact: true }).click();
   await page.getByLabel("Operational date").fill(today);
   await page.getByRole("button", { name: "Refresh calculation diagnostics", exact: true }).click();
   await page.getByRole("heading", { name: "Calculation diagnostics", exact: true }).waitFor({ state: "visible" });
