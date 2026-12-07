@@ -1,0 +1,255 @@
+{
+  "artifactVersion": 1,
+  "recordEnvelope": {
+    "schemaVersion": 1,
+    "owner": "packages/core/src/persistence-contract.ts",
+    "validators": [
+      "assertRecordEnvelope"
+    ]
+  },
+  "backupSnapshot": {
+    "schemaVersion": 1,
+    "owner": "packages/core/src/persistence-contract.ts"
+  },
+  "browserDatabase": {
+    "currentVersion": 6,
+    "declaredUpgradeVersions": [
+      1,
+      2,
+      3,
+      4,
+      6
+    ],
+    "owner": "packages/storage-browser/src/database.ts"
+  },
+  "roomDatabase": {
+    "currentVersion": 3,
+    "migrations": [
+      {
+        "from": 1,
+        "to": 2
+      },
+      {
+        "from": 2,
+        "to": 3
+      }
+    ],
+    "schemaSnapshots": [
+      2,
+      3
+    ],
+    "owner": "android/app/src/main/java/in/samtravels/app/LocalDatabase.kt"
+  },
+  "features": [
+    {
+      "featureId": "business-expenses",
+      "participantId": "business-expenses-records",
+      "restoreValidatorId": "business-expenses-records-v1",
+      "path": "packages/features/business-expenses/index.ts",
+      "validators": [
+        "assertBusinessExpenseRecordV1"
+      ],
+      "schemaVersion": 1,
+      "migrations": [],
+      "snapshotVersion": 1,
+      "recordSchemaOwner": {
+        "path": "packages/features/business-expenses/index.ts",
+        "validators": [
+          "assertBusinessExpenseRecordV1"
+        ]
+      }
+    },
+    {
+      "featureId": "business-settings",
+      "participantId": "business-settings-records",
+      "restoreValidatorId": "business-settings-records-v1",
+      "path": "packages/features/business-settings/index.ts",
+      "validators": [
+        "assertBusinessSettingsRecordV1"
+      ],
+      "schemaVersion": 1,
+      "migrations": [],
+      "snapshotVersion": 1,
+      "recordSchemaOwner": {
+        "path": "packages/features/business-settings/index.ts",
+        "validators": [
+          "assertBusinessSettingsRecordV1"
+        ]
+      }
+    },
+    {
+      "featureId": "compliance",
+      "participantId": "compliance-records",
+      "restoreValidatorId": "compliance-records-v1",
+      "path": "packages/features/compliance/index.ts",
+      "validators": [
+        "assertComplianceRecordV1",
+        "assertComplianceOverlapReviewV1"
+      ],
+      "schemaVersion": 1,
+      "migrations": [],
+      "snapshotVersion": 1,
+      "recordSchemaOwner": {
+        "path": "packages/features/compliance/index.ts",
+        "validators": [
+          "assertComplianceRecordV1",
+          "assertComplianceOverlapReviewV1"
+        ]
+      }
+    },
+    {
+      "featureId": "driver-records",
+      "participantId": "driver-records",
+      "restoreValidatorId": "driver-records-v1",
+      "path": "packages/features/driver-records/index.ts",
+      "validators": [
+        "assertDriverRecordV1",
+        "assertDriverAssignmentHistoryV1"
+      ],
+      "schemaVersion": 1,
+      "migrations": [],
+      "snapshotVersion": 1,
+      "recordSchemaOwner": {
+        "path": "packages/features/driver-records/index.ts",
+        "validators": [
+          "assertDriverRecordV1",
+          "assertDriverAssignmentHistoryV1"
+        ]
+      }
+    },
+    {
+      "featureId": "finance",
+      "participantId": "finance-records",
+      "restoreValidatorId": "finance-records-v1",
+      "path": "packages/features/finance/index.ts",
+      "validators": [
+        "assertFinanceLoanRecordV1",
+        "assertFinanceLoanPrepaymentStateV1"
+      ],
+      "schemaVersion": 1,
+      "migrations": [],
+      "snapshotVersion": 1,
+      "recordSchemaOwner": {
+        "path": "packages/features/finance/index.ts",
+        "validators": [
+          "assertFinanceLoanRecordV1",
+          "assertFinanceLoanPrepaymentStateV1"
+        ]
+      }
+    },
+    {
+      "featureId": "logbook",
+      "participantId": "logbook-events",
+      "restoreValidatorId": "logbook-events-v1",
+      "path": "packages/domain/src/driver-workflow.ts",
+      "validators": [
+        "assertDriverEventContract"
+      ],
+      "schemaVersion": 1,
+      "migrations": [],
+      "snapshotVersion": 1,
+      "recordSchemaOwner": {
+        "path": "packages/domain/src/driver-workflow.ts",
+        "validators": [
+          "assertDriverEventContract"
+        ]
+      }
+    },
+    {
+      "featureId": "maintenance",
+      "participantId": "maintenance-records",
+      "restoreValidatorId": "maintenance-records-v1",
+      "path": "packages/features/maintenance/index.ts",
+      "validators": [
+        "assertMaintenanceRecordV1"
+      ],
+      "schemaVersion": 1,
+      "migrations": [],
+      "snapshotVersion": 1,
+      "recordSchemaOwner": {
+        "path": "packages/features/maintenance/index.ts",
+        "validators": [
+          "assertMaintenanceRecordV1"
+        ]
+      }
+    },
+    {
+      "featureId": "performance",
+      "participantId": "performance-records",
+      "restoreValidatorId": "performance-records-v1",
+      "path": "packages/features/performance/index.ts",
+      "validators": [
+        "assertPerformanceRecordV1"
+      ],
+      "schemaVersion": 1,
+      "migrations": [],
+      "snapshotVersion": 1,
+      "recordSchemaOwner": {
+        "path": "packages/features/performance/index.ts",
+        "validators": [
+          "assertPerformanceRecordV1"
+        ]
+      }
+    },
+    {
+      "featureId": "platform",
+      "participantId": "platform-records",
+      "restoreValidatorId": "platform-records-v1",
+      "path": "packages/core/src/persistence-contract.ts",
+      "validators": [
+        "assertRecordEnvelope"
+      ],
+      "schemaVersion": 1,
+      "migrations": [],
+      "snapshotVersion": 1,
+      "recordSchemaOwner": {
+        "path": "packages/core/src/persistence-contract.ts",
+        "validators": [
+          "assertRecordEnvelope"
+        ]
+      }
+    },
+    {
+      "featureId": "vehicle",
+      "participantId": "vehicle-records",
+      "restoreValidatorId": "vehicle-records-v1",
+      "path": "packages/features/vehicle/index.ts",
+      "validators": [
+        "assertVehicleRecordV1"
+      ],
+      "schemaVersion": 1,
+      "migrations": [],
+      "snapshotVersion": 1,
+      "recordSchemaOwner": {
+        "path": "packages/features/vehicle/index.ts",
+        "validators": [
+          "assertVehicleRecordV1"
+        ]
+      }
+    },
+    {
+      "featureId": "work",
+      "participantId": "work-driver-state",
+      "restoreValidatorId": "work-driver-state-v1",
+      "path": "packages/domain/src/driver-workflow.ts",
+      "validators": [
+        "assertDriverStateContract",
+        "assertDriverIntentContract",
+        "assertDriverEventContract",
+        "assertDriverOutboxContract"
+      ],
+      "schemaVersion": 1,
+      "migrations": [],
+      "snapshotVersion": 1,
+      "recordSchemaOwner": {
+        "path": "packages/domain/src/driver-workflow.ts",
+        "validators": [
+          "assertDriverStateContract",
+          "assertDriverIntentContract",
+          "assertDriverEventContract",
+          "assertDriverOutboxContract"
+        ]
+      }
+    }
+  ]
+}
