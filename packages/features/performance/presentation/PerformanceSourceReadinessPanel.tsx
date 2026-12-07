@@ -28,6 +28,7 @@ export function PerformanceSourceReadinessPanel({ readiness, fullCostResult, onO
         {item.provenance.length > 0 && <small>Sources: {uniqueProvenance(item.provenance).map(ref => ref.sourceId + " · r" + ref.revision).join(", ")}</small>}
       </li>)}</ul>
     </section>
-    {fullCostResult && <PerformanceFullCostReadinessPanel result={fullCostResult} onOpenBusinessAdmin={onOpenBusinessAdmin} />}
+    {fullCostResult && <PerformanceFullCostReadinessPanel result={fullCostResult}
+      {...(onOpenBusinessAdmin ? { onOpenBusinessAdmin } : {})} />}
   </>;
 }

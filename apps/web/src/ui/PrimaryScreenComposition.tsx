@@ -96,7 +96,7 @@ export function PrimaryScreenComposition({
         id: "expense:" + data.id, sourceId: data.id, revision: record.revision,
         category: "tolls_parking" as const, businessDate: data.businessDate, occurredAt: record.createdAt,
         title: data.effect === "reversal" ? label + " reversal" : label,
-        description: data.description?.trim() || data.category || "Recorded expense",
+        description: data.description?.trim() || label + " expense",
         amountPaise: data.amountPaise, reversal: data.effect === "reversal",
         ...(data.reference ? { detail: "Reference " + data.reference } : {}),
       }];
@@ -139,8 +139,8 @@ export function PrimaryScreenComposition({
   };
   const performanceContext: PerformanceScreenContextV1 = {
     loadPeriod: (from, to) => performanceController.loadPeriod(from, to),
-    loadShiftDuration: workspace.loadShiftDuration,
-    onOpenBusinessAdmin,
+    ...(workspace.loadShiftDuration ? { loadShiftDuration: workspace.loadShiftDuration } : {}),
+    ...(onOpenBusinessAdmin ? { onOpenBusinessAdmin } : {}),
   };
   const adminContext: AdminPresentationContextV1 = <AdminWorkspace />;
 

@@ -30,7 +30,7 @@ export function costReadinessLabel(
   ];
   const reasons = evidence.map(item => (item.reason ?? "").toLowerCase());
   const configurationMissing = reasons.some(reason =>
-    /not[_ -]?configured|unconfigured|configuration[_ -]?missing|setting[_ -]?missing|business start date.*missing|vehicle.*not configured/.test(reason));
+    /not[_ -]?configured|unconfigured|configuration[_ -]?missing|setting[_ -]?missing|business[_ -]?start[_ -]?date.*(?:missing|not[_ -]?configured|unconfigured)|vehicle.*(?:missing|not[_ -]?configured|unconfigured)/.test(reason));
   const anyAvailable = evidence.some(item => item.status === "available");
   const anyUnavailable = evidence.some(item => item.status === "unavailable");
   const anyIncomplete = evidence.some(item => ["incomplete", "building", "pending", "invalid"].includes(item.status));

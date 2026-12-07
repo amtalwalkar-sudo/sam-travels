@@ -327,7 +327,8 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
       model: {
         id: event.eventId, time: formatTimelineEventTime(event.command.transitionAt),
         title: eventTitle(event), description: eventDescription(event, allEvents), secondary,
-        location: locationLabel(event, model?.locations[event.eventId]), kind: eventKind(event), summary,
+        location: locationLabel(event, model?.locations[event.eventId]), kind: eventKind(event),
+        ...(secondary ? { secondary } : {}), ...(summary ? { summary } : {}),
       },
     };
   });

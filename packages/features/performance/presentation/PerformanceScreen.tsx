@@ -111,9 +111,10 @@ const gapLabel = (gap: number | undefined, kind: "operating" | "full-cost") => g
     : gap > 0 ? "Above " + kind + " breakeven · " + money(gap)
       : "Below " + kind + " breakeven · " + money(Math.abs(gap));
 const monthlyTargetReason = result?.sourceReadiness.driverTarget.reason ?? "";
-const monthlyTargetState = result?.sourceReadiness.driverTarget.status === "available"
+const monthlyTargetAvailable = result?.sourceReadiness.driverTarget.status === "available" &&
+  result?.period.monthlyDriverTargetPaise !== undefined;
+const monthlyTargetState = monthlyTargetAvailable
   ? "Configured" : /not[_ -]?configured|unconfigured|missing/i.test(monthlyTargetReason) ? "Unconfigured" : "Source unavailable";
-const monthlyTargetAvailable = monthlyTargetState === "Configured" && result?.period.monthlyDriverTargetPaise !== undefined;
 const monthlyTargetValue = monthlyTargetAvailable ? money(result!.period.monthlyDriverTargetPaise!)
   : monthlyTargetState === "Unconfigured" ? "Unconfigured" : "Unavailable";
 const currentOperationalDate = operationalToday();

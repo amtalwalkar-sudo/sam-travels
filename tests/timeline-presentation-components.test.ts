@@ -58,6 +58,21 @@ describe("Timeline presentation component contracts", () => {
     expect(html).toContain("Shift summary");
     expect(html).toContain("Shift started");
   });
+  it("does not claim the day is empty when Fuel or Tolls/Park sources are unavailable", () => {
+    const html = renderToStaticMarkup(createElement(TimelineScreenShell, {
+      selectedDate: "2026-11-12", today: "2026-11-15",
+      selectedPeriodLabel: "12 Nov 2026 · 04:00–04:00",
+      earnedLabel: "Unavailable", outflowLabel: "Incomplete", filter: "fuel",
+      loading: false, hasLoadedModel: true, error: "",
+      financialError: "Fuel and Tolls/Park records are temporarily unavailable.",
+      integrityIssues: [], events: [], selectedEvent: null, selectedShift: null,
+      onDateChange: vi.fn(), onMove: vi.fn(), onToday: vi.fn(), onFilterChange: vi.fn(),
+      onRefresh: vi.fn(), onOpenEvent: vi.fn(), onCloseEvent: vi.fn(), onCloseShift: vi.fn(),
+    }));
+    expect(html).toContain("temporarily unavailable");
+    expect(html).not.toContain("No Fuel entries recorded");
+  });
+
   it("renders the screen shell from a presentation-only fixture without an application runtime", () => {
     const html = renderToStaticMarkup(createElement(TimelineScreenShell, {
       selectedDate: "2026-11-12",
@@ -77,7 +92,8 @@ describe("Timeline presentation component contracts", () => {
       onDateChange: vi.fn(), onMove: vi.fn(), onToday: vi.fn(),
       onFilterChange: vi.fn(), onRefresh: vi.fn(), onOpenEvent: vi.fn(),
       onCloseEvent: vi.fn(), onCloseShift: vi.fn(),
-    }));   expect(html).toContain('aria-label="Timeline history"');
+    }));
+    expect(html).toContain('aria-label="Timeline history"');
     expect(html).toContain("12 Nov 2026");
     expect(html).toContain("Earned");
     expect(html).toContain("Outflow");

@@ -64,7 +64,7 @@ export function TimelineScreenShell(props: TimelineScreenShellProps) {
       <ul>{integrityIssues.map((issue, index) => <li key={issue + ":" + index}>{issue.replaceAll("_", " ")}</li>)}</ul>
     </aside>}
     {loading && !hasLoadedModel && <p className="timeline-empty" role="status">Loading your activity…</p>}
-    {!loading && !error && events.length === 0 &&
+    {!loading && !error && !financialError && events.length === 0 &&
       <p className="timeline-empty">{filter === "all" ? "No activity recorded for this operational day." :
         "No " + (filter === "tolls_parking" ? "Tolls/Park" : filter) + " entries recorded for this operational day."}</p>}
     <section className="timeline-stream" aria-label={"Activity for " + selectedPeriodLabel}>
