@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BreakevenPeriodResultV1 } from "../packages/domain/src/full-cost-breakeven";
-import { costReadinessLabel } from "../packages/features/performance/presentation/performance-screen-model";
+import { costReadinessLabel } from "../packages/features/performance";
 
 type State = "available" | "incomplete" | "unavailable";
 function fixture(status: State, reason?: string, availableCount = 0): BreakevenPeriodResultV1 {
