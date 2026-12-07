@@ -36,3 +36,40 @@
 @media(min-width:700px){.work-screen-shell{padding-top:18px}.work-driver-card{padding:24px}}
 @media(max-width:380px){.work-screen-header{padding:21px 18px}.work-driver-card{padding:16px}.work-driver-card .driver-odometer-summary{align-items:flex-start;flex-direction:column;gap:6px}}
 @media(prefers-reduced-motion:reduce){.work-screen-shell *{scroll-behavior:auto!important;transition:none!important}}
+
+/* Batch 2: fixed trip dock and thumb-first Drive hierarchy. */
+.driver-head{gap:12px}
+.shift-duty-toggle{flex:0 0 auto;min-height:42px;padding:9px 13px;border:1px solid #cbd9df;border-radius:999px;background:#f1f5f6;color:#315466;font-size:12px;font-weight:800}
+.shift-duty-toggle.is-online{border-color:#b8dfc7;background:#edf8f1;color:#216443}
+.shift-duty-toggle:disabled{opacity:.5}
+.shift-toggle-message{font-size:11px;color:#a13c3c}
+.shift-end-confirmation{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.driver-trip-dock{position:fixed;z-index:19;left:50%;bottom:calc(72px + env(safe-area-inset-bottom,0px));display:grid;gap:7px;width:min(560px,100vw);padding:9px 14px;border-top:1px solid #e2e9ed;background:rgba(248,250,251,.97);box-shadow:0 -6px 22px rgba(30,48,60,.09);transform:translateX(-50%)}
+.driver-trip-dock .swipe-action-bar{margin:0}
+.driver-trip-dock .cancel-trip-action{min-height:40px}
+.swipe-action-accessible-confirm{min-height:36px;padding:7px 12px;border:1px solid #d6e1e5;border-radius:10px;background:#f4f7f8;color:#36596b;font-size:11px;font-weight:750}
+.drive-financial-progress,.end-of-day-summary{margin:0 0 14px;padding:16px;border:1px solid #e2e9ed;border-radius:17px;background:#fff;box-shadow:0 3px 14px rgba(32,54,68,.035)}
+.drive-financial-progress>header,.end-of-day-summary>header{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px}
+.drive-financial-progress header small,.end-of-day-summary header small{font-size:9px;letter-spacing:.1em;font-weight:800;color:#7d8d96}
+.drive-financial-progress header h2,.end-of-day-summary header h2{margin:5px 0 0;font-size:18px;color:#203d49}
+.drive-financial-progress header>span,.end-of-day-summary header span{font-size:10px;color:#81909a}
+.drive-breakeven-item{padding:12px 0;border-top:1px solid #edf1f3}
+.drive-breakeven-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.drive-breakeven-heading strong{font-size:13px;color:#284b5d}
+.drive-readiness{font-size:9px;font-weight:750;text-transform:capitalize;color:#6b7e88}
+.drive-breakeven-item p{margin:7px 0;color:#71818a;font-size:11px}
+.drive-breakeven-item p strong{color:#2e4b5a;font-variant-numeric:tabular-nums}
+.drive-progress-track{height:8px;overflow:hidden;border-radius:99px;background:#e9eff1}
+.drive-progress-track span{display:block;height:100%;border-radius:inherit;background:#238260}
+.drive-progress-unavailable,.drive-breakeven-item small,.drive-progress-error{display:block;margin-top:7px;color:#8a6d43;font-size:10px;line-height:1.45}
+.end-of-day-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.end-of-day-metrics>div{min-width:0;padding:10px;border-radius:11px;background:#f5f8f9}
+.end-of-day-metrics small,.end-of-day-metrics strong{display:block}
+.end-of-day-metrics small{font-size:9px;color:#7b8a93}
+.end-of-day-metrics strong{margin-top:6px;font-size:13px;color:#294b5d;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.end-of-day-readiness{font-size:10px;line-height:1.5;color:#75858e}
+.end-of-day-breakeven{display:grid;gap:6px;font-size:10px;color:#506874}
+.end-of-day-summary>a{display:inline-block;margin-top:10px;color:#315f78;font-size:11px;font-weight:750}
+.end-of-day-summary>header button{border:1px solid #dce5e9;border-radius:9px;background:#f6f8f9;padding:7px 10px;color:#526d7a;font-size:10px;font-weight:700}
+.end-of-day-source{display:block;margin-top:10px;color:#89969e;font-size:9px;overflow-wrap:anywhere}
+@media(max-width:380px){.driver-trip-dock{padding-right:10px;padding-left:10px}.end-of-day-metrics{grid-template-columns:1fr}.end-of-day-metrics>div{display:flex;align-items:center;justify-content:space-between;gap:8px}}

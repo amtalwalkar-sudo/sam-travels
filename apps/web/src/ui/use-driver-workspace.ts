@@ -34,6 +34,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
   const [hasWorkDriverSelection, setHasWorkDriverSelection] = useState(false);
   const [workspaceRefreshKey, setWorkspaceRefreshKey] = useState(0);
   const [tripHistory, setTripHistory] = useState<TripHistoryRecord[]>([]);
+  const [lastShiftEnd, setLastShiftEnd] = useState<{ eventId: string; transitionAt: string } | undefined>();
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
@@ -68,6 +69,11 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
             service.events(), platformRepository.list<HistoricalTripBackfillV1>(),
           ]);
           if (!live) return;
+          const completedShift = [...events].filter(event => event.command.eventType === "shift_end")
+            .sort((a, b) => b.revision - a.revision)[0];
+          setLastShiftEnd(completedShift
+            ? { eventId: completedShift.eventId, transitionAt: completedShift.command.transitionAt }
+            : undefined);
           const enqueued = await enrichmentQueue.enqueue(events);
           if (enqueued > 0) {
             window.dispatchEvent(new Event("timeline-enrichment-queue-updated"));
@@ -207,9 +213,11 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
         ? {schemaVersion:1 as const,outgoingShiftId:driver.shiftId,outgoingShiftStartedAt:driver.shiftStartedAt,outgoingStartOdometerKm:driver.shiftStartOdometerKm,boundaryAt:nextOperationalBoundaryAt(driver.shiftStartedAt)}
         : undefined;
       if(eventType==="shift_rotate"&&!rotation)throw new Error("shift_rotation_context_missing");
-      const command = eventType === "shift_end" && driver.shiftStartOdometerKm === undefined
+      const command = eventType === "ride_cancel"
         ? createDriverCommand(driver, eventType, "pwa", crypto.randomUUID())
-        : createDriverCommandV2(driver, eventType, "pwa", crypto.randomUUID(), undefined, odometer, rotation);
+        : eventType === "shift_end" && driver.shiftStartOdometerKm === undefined
+          ? createDriverCommand(driver, eventType, "pwa", crypto.randomUUID())
+          : createDriverCommandV2(driver, eventType, "pwa", crypto.randomUUID(), undefined, odometer, rotation);
       const result = await workflow.dispatchBackground(command);
       setDriver(result.snapshot);
       const items = await workflow.pending();
@@ -294,7 +302,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
       submitCancellationFee: cancellationFees.submitCancellationFee,
       updateCompletedTripFinancialDraft: completedTripFinancials.updateCompletedTripFinancialDraft,
       submitCompletedTripFinancials: completedTripFinancials.submitCompletedTripFinancials },
-    hasWorkDriverSelection, loadTimeline,
+    hasWorkDriverSelection, loadTimeline, lastShiftEnd,
   };
 }
 

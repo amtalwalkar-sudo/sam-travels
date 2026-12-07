@@ -28,6 +28,7 @@ export type DriverWorkflowWorkspace = Readonly<{
   pendingCompletedTripFinancials: ReadonlyArray<{ id: string; data: { tripId: string } }>;
   completedTripFinancialDrafts: Readonly<Record<string, CompletedTripFinancialDraft>>;
   completedTripFinancialBusy: boolean;
+  lastShiftEnd?: Readonly<{ eventId: string; transitionAt: string }>;
   completedTripFinancialSummaries: Readonly<Record<string, {
     customerChargePaise: number;
     driverExpensesPaise: number;
@@ -51,6 +52,8 @@ export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
   const [shiftStartOdometer, setShiftStartOdometer] = useState("");
   const [shiftEndOdometer, setShiftEndOdometer] = useState("");
   const [boundaryOdometer, setBoundaryOdometer] = useState("");
+  const [confirmingOffline, setConfirmingOffline] = useState(false);
+  const [shiftToggleMessage, setShiftToggleMessage] = useState("");
   useEffect(() => {
     setShiftStartOdometer("");
     setShiftEndOdometer("");
@@ -65,12 +68,31 @@ export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
   const { retry, dispatch, updateCancellationFeeDraft, submitCancellationFee,
     updateCompletedTripFinancialDraft, submitCompletedTripFinancials } = workspace.actions;
   const swipeAction = getDriverSwipeAction(driver?.state);
+  const handleShiftToggle = () => {
+    setShiftToggleMessage("");
+    if (shiftOn) {
+      if (driver?.state === "shift_active" && !pendingBoundary && !pendingBlocksWorkflow) setConfirmingOffline(true);
+      return;
+    }
+    if (!driver || driver.state !== "idle" || !hasWorkDriverSelection || driverBusy || pendingBlocksWorkflow) return;
+    const odometer = Number(shiftStartOdometer || driver.lastConfirmedOdometerKm);
+    if (!Number.isSafeInteger(odometer) || odometer < (driver.lastConfirmedOdometerKm ?? 0)) {
+      setShiftToggleMessage("Enter a valid shift-start odometer before going Online.");
+      return;
+    }
+    void dispatch("shift_start", odometer);
+  };
 
   return (
 <section className="driver-card work-driver-card" style={driverPresentationCssVars}>
         <div className="driver-head">
           <div><small>YOUR CURRENT STATUS</small><h2>{!driver ? "Restoring your work" : driver.state.replaceAll("_", " ").replace(/\b\w/g, (c) => c.toUpperCase())}</h2></div>
+          <button type="button" className={"shift-duty-toggle" + (shiftOn ? " is-online" : "")}
+            aria-pressed={shiftOn} disabled={!driver || driverBusy || pendingBlocksWorkflow ||
+              (shiftOn ? driver.state !== "shift_active" || pendingBoundary : driver.state !== "idle" || !hasWorkDriverSelection)}
+            onClick={handleShiftToggle}>{shiftOn ? "Online · Go Offline" : "Go Online"}</button>
         </div>
+        {shiftToggleMessage && <p className="shift-toggle-message" role="alert">{shiftToggleMessage}</p>}
         <p className="driver-message" aria-live="polite">{driverMessage}</p>
         <div className="driver-odometer-summary">
           <small>LATEST CONFIRMED ODOMETER</small>
@@ -87,11 +109,7 @@ export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
             {driver?.lastConfirmedOdometerKm !== undefined && shiftStartOdometer !== "" &&
               <small className="driver-note">Personal kilometres: {Math.max(0, Number(shiftStartOdometer) - driver.lastConfirmedOdometerKm)} km</small>}
             {driver?.lastConfirmedOdometerKm === undefined && <small className="driver-note">First shift: personal kilometres are not available.</small>}
-            <button className="primary-action" disabled={!driver || !hasWorkDriverSelection || driverBusy || pendingBlocksWorkflow ||
-              (shiftStartOdometer === "" && driver?.lastConfirmedOdometerKm === undefined) ||
-              !Number.isSafeInteger(Number(shiftStartOdometer || driver?.lastConfirmedOdometerKm)) ||
-              Number(shiftStartOdometer || driver?.lastConfirmedOdometerKm) < (driver?.lastConfirmedOdometerKm ?? 0)}
-              onClick={() => dispatch("shift_start", Number(shiftStartOdometer || driver?.lastConfirmedOdometerKm))}>Start shift</button>
+
           </>}
           {driver?.state === "shift_active" && <>
             {pendingBoundary && <div className="pending-list" role="alert">
@@ -103,28 +121,39 @@ export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
               <button className="primary-action" disabled={driverBusy || !Number.isSafeInteger(Number(boundaryOdometer || driver.lastConfirmedOdometerKm || driver.shiftStartOdometerKm)) || Number(boundaryOdometer || driver.lastConfirmedOdometerKm || driver.shiftStartOdometerKm) < (driver.shiftStartOdometerKm ?? 0)} onClick={()=>dispatch("shift_rotate",Number(boundaryOdometer || driver.lastConfirmedOdometerKm || driver.shiftStartOdometerKm))}>Confirm odometer and rotate shift</button>
               <small className="driver-note">Boundary: {boundaryAt ? new Date(boundaryAt).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"}) : "Pending"}</small>
             </div>}
-            {!pendingBoundary && swipeAction && <SwipeActionBar label={swipeAction.label} disabled={!driver?.shiftContext || driverBusy || pendingBlocksWorkflow} onConfirm={() => dispatch(swipeAction.eventType)} />}
-            {!pendingBoundary && driver?.shiftStartOdometerKm !== undefined ? <>
+
+            {!pendingBoundary && confirmingOffline && driver?.shiftStartOdometerKm !== undefined && <>
               <label className="driver-selection">Shift-end odometer (km)
                 <input type="number" min={driver.shiftStartOdometerKm} step="1" inputMode="numeric"
-            value={shiftEndOdometer || String(driver.shiftStartOdometerKm)}
-            onChange={event => setShiftEndOdometer(event.target.value)} disabled={driverBusy} />
+                  value={shiftEndOdometer || String(driver.lastConfirmedOdometerKm ?? driver.shiftStartOdometerKm)}
+                  onChange={event => setShiftEndOdometer(event.target.value)} disabled={driverBusy} />
               </label>
-              <small className="driver-note">Business kilometres: {Math.max(0, Number(shiftEndOdometer || driver.shiftStartOdometerKm) - driver.shiftStartOdometerKm)} km</small>
-              <button className="secondary-action" disabled={driverBusy || pendingBlocksWorkflow ||
-                !Number.isSafeInteger(Number(shiftEndOdometer || driver.shiftStartOdometerKm)) ||
-                Number(shiftEndOdometer || driver.shiftStartOdometerKm) < driver.shiftStartOdometerKm}
-                onClick={() => dispatch("shift_end", Number(shiftEndOdometer || driver.shiftStartOdometerKm))}>End shift</button>
-            </> : !pendingBoundary && <button className="secondary-action" disabled={driverBusy || pendingBlocksWorkflow}
-              onClick={() => dispatch("shift_end")}>End legacy shift</button>}
+              <small className="driver-note">Business kilometres: {Math.max(0, Number(shiftEndOdometer || driver.lastConfirmedOdometerKm || driver.shiftStartOdometerKm) - driver.shiftStartOdometerKm)} km</small>
+              <div className="shift-end-confirmation">
+                <button type="button" className="secondary-action" disabled={driverBusy} onClick={() => setConfirmingOffline(false)}>Keep Online</button>
+                <button type="button" className="primary-action" disabled={driverBusy || pendingBlocksWorkflow ||
+                  !Number.isSafeInteger(Number(shiftEndOdometer || driver.lastConfirmedOdometerKm || driver.shiftStartOdometerKm)) ||
+                  Number(shiftEndOdometer || driver.lastConfirmedOdometerKm || driver.shiftStartOdometerKm) < driver.shiftStartOdometerKm}
+                  onClick={() => { setConfirmingOffline(false); void dispatch("shift_end", Number(shiftEndOdometer || driver.lastConfirmedOdometerKm || driver.shiftStartOdometerKm)); }}>Confirm Offline</button>
+              </div>
+            </>}
+            {!pendingBoundary && confirmingOffline && driver?.shiftStartOdometerKm === undefined && <div className="shift-end-confirmation">
+              <p>End this legacy shift?</p>
+              <button type="button" className="secondary-action" onClick={() => setConfirmingOffline(false)}>Keep Online</button>
+              <button type="button" className="primary-action" disabled={driverBusy || pendingBlocksWorkflow}
+                onClick={() => { setConfirmingOffline(false); void dispatch("shift_end"); }}>Confirm Offline</button>
+            </div>}
             {!driver?.shiftContext && <small className="driver-note">This shift uses legacy v1 history. End it and start a new shift to create v2 trips with a fixed Driver and Vehicle snapshot.</small>}
           </>}
-          {driver?.state === "going_to_pickup" && <>
-            {swipeAction && <SwipeActionBar label={swipeAction.label} disabled={driverBusy || pendingBlocksWorkflow} onConfirm={() => dispatch(swipeAction.eventType)} />}
-            <button className="cancel-trip-action" disabled={driverBusy || pendingBlocksWorkflow} onClick={() => dispatch("cancel_ride")}>Cancel trip</button>
-          </>}
-          {driver?.state === "trip_active" && swipeAction && <SwipeActionBar label={swipeAction.label} disabled={driverBusy || pendingBlocksWorkflow} onConfirm={() => dispatch(swipeAction.eventType)} />}
+
         </div>
+        {!pendingBoundary && shiftOn && swipeAction && <div className="driver-trip-dock" aria-label="Trip actions">
+          {(driver?.state === "going_to_pickup" || driver?.state === "trip_active") &&
+            <button className="cancel-trip-action" type="button" disabled={driverBusy || pendingBlocksWorkflow}
+              onClick={() => dispatch(driver?.state === "trip_active" ? "ride_cancel" : "cancel_ride")}>Cancel Ride</button>}
+          <SwipeActionBar label={swipeAction.label} disabled={driverBusy || pendingBlocksWorkflow}
+            onConfirm={() => dispatch(swipeAction.eventType)} />
+        </div>}
         {pendingCancellationFees.length > 0 && <div className="pending-list driver-form-list" aria-live="polite">
           <strong>Cancellation fee required</strong>
           <p>Save the fee for each cancelled trip before starting another Work action or ending the shift. Enter ₹0 when no fee applies.</p>

@@ -3,7 +3,7 @@
 Status: product-owner-approved; frozen for the current redesign rollout.
 Baseline: `e990ad7e2b74459dc86ac24ae984e625ca97c8ea`.
 Delivery target: one-hour accelerated delivery objective. The time target never overrides correctness, scope gates, or truthful verification.
-Current authorization: Batch 1 only (Stages 1–3). Each later batch requires an explicit user "Next" / authorization.
+Current authorization: Batch 2 only (Drive), on branch uiux/batch-2-drive. Batch 3 and later remain gated.
 
 This document is the controlling product/execution addendum for the current redesign. It supersedes earlier optional-visual-system language and earlier presentation-only choices where they conflict with the decisions below. Domain, application, persistence, recovery, security, lifecycle, and native platform contracts remain authoritative.
 
@@ -37,19 +37,22 @@ Settings remains a top-corner gear/panel and is not a primary destination.
 - The progress strip links to the relevant Performance explanation.
 - Any progress ratio must use the correct existing revenue/progress measure and daily threshold; it must not compare expense totals to revenue thresholds.
 
-### Undo and end-of-day summary for later stages
-- A successful shift-end action should automatically present a dismissible End-of-Day Summary.
-- A real five-second Undo opportunity is paired with the summary and remains visible during its recovery window.
-- Undo is implemented only where the existing lifecycle and transaction contracts support a genuine reversible transition.
-- Do not fake rollback with a toast, destructively delete financial records, or reverse an already irreversible external operation.
-- Protect against duplicate taps and duplicate durable records.
-- App interruption/restart/offline behaviour must follow the authoritative transaction and recovery contracts. Do not promise rollback beyond what those contracts prove.
+### Shift duty and End-of-Day summary (Batch 2)
+- Use a direct Online / Offline shift toggle in the Drive header. Starting a shift uses the existing workflow and odometer validation.
+- Before committing Offline / Shift End, require a quick explicit confirmation and valid end odometer where required.
+- There is no post-commit Shift End Undo. Do not add reversal code, events, repository methods, or workflow contract changes.
+- Preserve existing v2 Shift End events, odometer finalization, selected-driver lock handling and immutable event history without modification.
+- A successfully committed Shift End automatically presents a dismissible End-of-Day Summary. The summary remains accessible later through Timeline.
+- Separate recorded revenue, allocated costs and calculated profit. Withhold profit when required source data is incomplete; never label provisional values as final.
+- Prevent duplicate taps and duplicate submissions through existing busy/revision/idempotency controls.
 
-### Forms and native overlay for later stages
-- Fare, Toll, Parking, Cancellation and Fuel use consistent field order, validation, submission feedback and relative placement.
-- Fuel remains accessible in every valid duty/trip state.
-- PWA and Capacitor overlay share the authoritative state/action/form contract and the existing token source. Use relative screen placement and adaptive sizing, not identical pixel coordinates.
-- Do not create a second state machine or modify native bridge ownership to achieve visual parity.
+### Drive layout, forms and native overlay
+- Pin the Trip Swipe Bar (Going to Pickup → Start Trip → End Trip) in a fixed bottom dock immediately above the four-tab navigation while Online.
+- Stack Cancel Ride immediately above the swipe bar, visible only during Going to Pickup and In Trip. Use the existing workflow's valid transition for each state.
+- Keep Fuel entry persistently accessible Offline, Online/Idle, Going to Pickup and In Trip. It must not change shift or trip state.
+- Fare, Toll, Parking, Cancellation and Fuel forms use consistent placement and existing validation/submission paths.
+- When the Android soft keyboard opens, hide the bottom dock and navigation, keep the active form and Submit accessible, and respect dynamic viewport height and safe-area insets.
+- Batch 3 Capacitor overlay must preserve the same relative dock placement and interaction contract without changing native bridge signatures.
 
 ### Other screens for later stages
 - Timeline: chronological real events with Today, Yesterday, This Week and custom date/range filters; summary totals must derive from filtered authoritative records.
@@ -61,8 +64,8 @@ Settings remains a top-corner gear/panel and is not a primary destination.
 
 | Batch | Stages | Scope | Current status |
 |---|---|---|---|
-| 1 | 1–3 | Shell audit, shared visual tokens, responsive shell/navigation | Authorized now |
-| 2 | 4 | Drive, dual progress strip, readiness, consistent forms, real Undo, end-of-day summary | Not started; approval required |
+| 1 | 1–3 | Shell audit, shared visual tokens, responsive shell/navigation | Implemented; PR #121 draft/unmerged |
+| 2 | 4 | Drive, dual breakeven strip, five-state readiness, shift toggle with pre-commit confirmation, pinned trip dock, anytime Fuel, keyboard-safe forms, End-of-Day summary | Authorized; implementation in progress |
 | 3 | 5 | Capacitor overlay parity using existing bridge/state/form contracts | Not started; approval required |
 | 4 | 6–7 | Timeline filters and Performance explainability | Not started; approval required |
 | 5 | 8–9 | Business/Admin presentation and full application acceptance | Not started; approval required |
@@ -133,6 +136,28 @@ Do not produce long planning essays during execution. Do not output code snippet
 ## 6. Current work record
 
 - Baseline main head confirmed at `e990ad7e2b74459dc86ac24ae984e625ca97c8ea`.
-- Dedicated branch: `uiux/batch-1-shell`.
-- Stage 1 audit documented in `docs/UI_UX_SHELL_AUDIT.md`.
-- Batch 1 implementation and verification are tracked in the branch/PR and must be updated with exact evidence before the batch is declared complete.
+- Batch 1 branch: uiux/batch-1-shell; commit 5d66f06c7152b214740164e3157920a2a1078d61; PR #121 remains draft and unmerged.
+- Stage 1 audit documented in docs/UI_UX_SHELL_AUDIT.md.
+- Batch 1 six-gate CI evidence: run 47761007918, all six jobs passed on the exact Batch 1 head.
+- Batch 2 is authorized on uiux/batch-2-drive, based on the Batch 1 commit. Main remains unchanged.
+- Batch 2 changes must preserve the frozen no-Undo shift contract and all ten acceptance points above.
+
+
+## 7. Batch 2 acceptance — binding checklist
+
+1. **Shift toggle:** Online starts through the existing workflow; Offline requires explicit pre-commit confirmation and existing odometer validation. Duplicate taps are blocked. A failed transition leaves the driver Online and exposes the actual failure.
+2. **Trip dock:** The swipe action is pinned immediately above the four-tab navigation while Online and exposes only the action valid for the persisted workflow state. No second workflow engine is introduced.
+3. **Cancel Ride:** It is secondary, stacked above the swipe action, and shown only in Going to Pickup and In Trip. It dispatches the existing state-appropriate event.
+4. **Fuel:** The persistent Fuel entry is available in Offline, Online/Idle, Going to Pickup and In Trip. Opening or saving Fuel does not mutate shift or trip state and uses the existing form/persistence path.
+5. **Financial strip:** Operating and Full-Cost Breakeven are separate daily outputs. Five readiness states remain distinct: fully calculated, partially configured, source unavailable, calculation incomplete and unconfigured. No false zero or invalid percentage is rendered.
+6. **Forms:** Fare, Toll, Parking, Cancellation and Fuel retain their existing validation and save paths and occupy a predictable zone above the dock.
+7. **Keyboard:** On numeric-keyboard open, the dock and bottom navigation collapse; the active form scrolls and its Submit remains accessible. Dynamic viewport and safe-area insets are respected.
+8. **End-of-Day:** A successfully committed Shift End presents a dismissible summary. Recorded revenue, allocated costs and calculated profit are distinguished; incomplete profit is withheld. The same shift summary remains accessible from Timeline.
+9. **Protected engine:** No changes to v2 shift-end events, odometer finalization, selected-driver lock handling, immutable event history, calculation engines, repository contracts or native bridge signatures. No post-commit Undo or reversal workflow.
+10. **Platforms:** PWA and Capacitor use the same relative dock placement, state visibility and action contract. Pixel coordinates may adapt to each platform viewport.
+
+### Batch 2 execution guardrails
+- Adapt presentation to the authoritative workflow; do not change the workflow engine to simplify the UI.
+- Do not close Batch 2 on build success alone. Review the complete diff and run all six required CI gates on the exact final head.
+- Keep PR #121 draft and unmerged; do not modify main. PR #122, if created, must remain draft and target uiux/batch-1-shell so its diff is Batch 2 only.
+- Do not claim physical-device acceptance from browser tests or CI.

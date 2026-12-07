@@ -337,7 +337,9 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
   const weekEventCount = weekDays.reduce((count, item) => count + item.activityCount, 0);
   const integrityIssues = (model?.projection.integrityIssues ?? []).map(issue => issue.code);
 
-  return <TimelineScreenShell
+  return <>
+    {context.endOfDaySummary}
+    <TimelineScreenShell
     mode={mode}
     selectedDate={selectedDate}
     today={today}
@@ -362,5 +364,6 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
     onOpenEvent={openEvent}
     onCloseEvent={() => setSelectedEvent(null)}
     onCloseShift={() => setSelectedShift(null)}
-  />;
+    />
+  </>;
 }

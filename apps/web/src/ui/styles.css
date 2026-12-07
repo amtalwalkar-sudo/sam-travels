@@ -53,7 +53,7 @@ button{font:inherit}
 .topbar{flex:0 0 auto;min-height:68px;padding:11px 17px;background:rgba(255,255,255,.96);border-bottom:1px solid #e8edf0;gap:12px}
 .brand{gap:10px;min-width:0}.brand-mark{width:38px;height:38px;border-radius:11px;background:#25495d;font-size:13px}.brand strong{font-size:14px;letter-spacing:-.2px}.brand span{margin-top:3px;font-size:10px;color:#82909a}
 .network{flex:0 0 auto;padding:9px 12px;font-size:11px}
-.screen-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 16px calc(190px + var(--app-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));scrollbar-width:thin}
+.screen-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 16px calc(230px + var(--app-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));scrollbar-width:thin}
 .screen-heading{padding:26px 2px 18px}
 .screen-heading>small{font-size:10px;letter-spacing:.09em;font-weight:700;color:#87949c}
 .screen-heading h1{margin:6px 0 4px;font-size:29px;line-height:1.15;letter-spacing:-1px;color:#203642}
@@ -174,7 +174,7 @@ button{font:inherit}
 .driver-presentation-error{background:var(--driver-state-error-surface,#fff6f4);border-color:var(--driver-state-error-border,#efd8d5);color:var(--driver-state-error-text,#a34840)}
 @media(prefers-reduced-motion:reduce){.swipe-action-bar,.swipe-action-range,.driver-form-list .pending-row{transition:none!important}}
 
-.fuel-entry-launcher{position:fixed;z-index:80;right:max(16px,env(safe-area-inset-right));bottom:calc(76px + env(safe-area-inset-bottom));width:min(420px,calc(100vw - 32px));display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.fuel-entry-launcher{position:fixed;z-index:80;right:max(16px,env(safe-area-inset-right));bottom:calc(210px + env(safe-area-inset-bottom));top:auto;width:min(420px,calc(100vw - 32px));display:flex;flex-direction:column;align-items:flex-end;gap:10px}
 .fuel-entry-toggle{border:0;border-radius:999px;padding:13px 18px;background:var(--accent,#176b55);color:white;font:inherit;font-weight:700;box-shadow:0 8px 28px #0003}
 .fuel-entry-panel{width:100%;max-height:min(78vh,720px);overflow:auto;padding:18px;border:1px solid var(--line,#d5dadd);border-radius:18px;background:var(--surface,#fff);color:var(--text,#17212b);box-shadow:0 12px 36px #0003}
 .fuel-entry-panel h2{margin:0 0 6px;font-size:1.25rem}
@@ -186,3 +186,9 @@ button{font:inherit}
 .fuel-entry-panel .fuel-partial-choice input{width:20px;height:20px}
 .fuel-entry-panel .fuel-derived-preview{margin:0;padding:10px 12px;border-radius:10px;background:var(--surface-raised,#f1f4f6);font-size:.94rem}
 .fuel-entry-panel .fuel-odometer-warning{margin:0;padding:10px 12px;border-radius:10px;border:1px solid #c88b31;background:#fff7e8;color:#68420c;font-size:.88rem}
+
+/* Android keyboard takes priority over persistent navigation and trip controls. */
+.shell.keyboard-open .bottom-navigation,.shell.keyboard-open .driver-trip-dock{display:none!important}
+.shell.keyboard-open .screen-scroll{padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+.shell.keyboard-open .fuel-entry-launcher{top:auto;bottom:8px;right:8px;width:min(420px,calc(100vw - 16px))}
+.shell.keyboard-open .fuel-entry-panel{max-height:calc(var(--app-visual-viewport-height,100dvh) - 16px - env(safe-area-inset-top,0px))}
