@@ -67,7 +67,7 @@ describe("replaceable Business workspace shell", () => {
   });
 
   it("supports real source-backed row summaries and direct first-time forms", async () => {
-    const workspace = await readFile("apps/web/src/ui/AdminWorkspace.tsx", "utf8");
+    const workspace = await readFile("apps/web/src/ui/AdminWorkspacePresentation.tsx", "utf8");
     const vehicle = await readFile("apps/web/src/ui/AdminVehicleSection.tsx", "utf8");
     const driver = await readFile("apps/web/src/ui/AdminDriverSection.tsx", "utf8");
     const compliance = await readFile("apps/web/src/ui/AdminComplianceSection.tsx", "utf8");

@@ -18,9 +18,11 @@ describe("Admin presentation dependency boundaries", () => {
     for (const forbidden of ["AdminPresentationServices", "financeLoans", "financeLoanPrepayments", "useAdminWorkspaceServices", "AtomicRecordRepository"]) {
       expect(workspace).not.toContain(forbidden);
     }
+    expect(workspace).toContain("AdminWorkspacePresentation");
+    const presentation = source("../apps/web/src/ui/AdminWorkspacePresentation.tsx");
     for (const section of ["AdminBusinessSetupSection", "AdminVehicleSection", "AdminDriverSection",
-      "AdminComplianceSection", "AdminFinanceSection", "AdminMaintenance"]) {
-      expect(workspace).toContain(section);
+      "AdminComplianceSection", "AdminFinanceSection", "AdminMaintenance", "PreBusinessCostSection"]) {
+      expect(presentation).toContain(section);
     }
   });
 
