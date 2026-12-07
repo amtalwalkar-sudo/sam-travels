@@ -14,7 +14,7 @@ const EMPTY_VEHICLE: VehicleForm = {
   fuelType: "Diesel", yearOfManufacture: "", ownership: "Owned", lifecycleState: "active",
 };
 
-export function VehicleSection() {
+export function VehicleSection({ autoStartOnEmpty = false, onSummaryChange }: { autoStartOnEmpty?: boolean; onSummaryChange?: (summary: string) => void }) {
   const services = useAdminVehicleServices();
   const workRuntime = useWorkApplicationRuntime();
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -28,17 +28,27 @@ export function VehicleSection() {
   const copyRef = useRef<Awaited<ReturnType<typeof services.formRuntime.open>> | undefined>(undefined);
   const updateQueue = useRef<Promise<void>>(Promise.resolve());
   const instanceIdRef = useRef("");
+  const autoStartAttempted = useRef(false);
 
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      setVehicles(await services.vehicles.list());
+      const records = await services.vehicles.list();
+      setVehicles(records);
+      const operating = records.find(vehicle => vehicle.data.lifecycleState === "active") ?? records[0];
+      onSummaryChange?.(operating?.data.registrationNumber ?? "");
       setMessage("");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not load vehicles.");
     } finally { setLoading(false); }
-  }, [services]);
+  }, [services, onSummaryChange]);
   useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    if (autoStartOnEmpty && !loading && vehicles.length === 0 && !formOpen && !autoStartAttempted.current) {
+      autoStartAttempted.current = true;
+      void beginForm();
+    }
+  }, [autoStartOnEmpty, loading, vehicles.length, formOpen]);
 
   async function beginForm(vehicle?: Vehicle) {
     const drafts = vehicle ? [] : await services.formRuntime.listDrafts(VEHICLE_FORM_V1);

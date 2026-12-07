@@ -5,34 +5,34 @@ import { describe, expect, it } from "vitest";
 import { AdminWorkspaceShell } from "../apps/web/src/ui/AdminWorkspaceShell";
 
 const sections = [
-  { id: "business-setup", label: "Business setup", content: createElement("p", null, "Business settings") },
-  { id: "vehicle", label: "Vehicle", content: createElement("p", null, "Vehicle records") },
+  { id: "vehicle", label: "Vehicle", summary: "MH01", content: createElement("p", null, "Vehicle records") },
   { id: "driver", label: "Driver", content: createElement("p", null, "Driver records") },
   { id: "compliance", label: "Compliance", content: createElement("p", null, "Compliance records") },
-  { id: "finance", label: "Finance", content: createElement("p", null, "Finance records") },
-  { id: "maintenance", label: "Maintenance", content: createElement("p", null, "Maintenance records") },
+  { id: "costs", label: "Costs & EMI", content: createElement("p", null, "Finance records") },
 ];
 
 describe("replaceable Business workspace shell", () => {
-  it("renders the six section contributions without depending on their implementation", () => {
+  it("renders exactly four grouped section contributions without depending on their implementation", () => {
     const markup = renderToStaticMarkup(createElement(AdminWorkspaceShell, { sections }));
     for (const section of sections) expect(markup).toContain(`>${section.label}</span>`);
     expect(markup).toContain('aria-label="Business sections"');
-    expect(markup).toContain("Business-wide records and corrections belong to the business, not a person.");
-    expect(markup).toContain("Vehicle records belong to the Vehicle; driving records belong to the Driver.");
+    expect(markup).toContain("Vehicle");
+    expect(markup).toContain("Costs &amp; EMI");
+    expect(sections).toHaveLength(4);
     expect(markup).toContain("<h2>Business</h2>");
+    expect(markup).toContain('class="admin-replacement-summary">MH01</span>');
     expect(markup).not.toContain("Admin identity");
   });
 
   it("preserves the single-expanded-section interaction contract", () => {
     const markup = renderToStaticMarkup(createElement(AdminWorkspaceShell, {
-      sections, initialExpandedSection: "finance",
+      sections, initialExpandedSection: "costs",
     }));
     expect((markup.match(/aria-expanded="true"/g) ?? [])).toHaveLength(1);
-    expect(markup).toContain('aria-controls="admin-section-panel-finance"');
-    expect(markup).toContain('role="region" aria-labelledby="admin-section-trigger-finance"');
+    expect(markup).toContain('aria-controls="admin-section-panel-costs"');
+    expect(markup).toContain('role="region" aria-labelledby="admin-section-trigger-costs"');
     expect(markup).toContain("Finance records");
-    expect(markup).not.toContain("Business settings");
+    expect(markup).not.toContain("Vehicle records");
   });
 
   it("supports a fully collapsed initial presentation", () => {

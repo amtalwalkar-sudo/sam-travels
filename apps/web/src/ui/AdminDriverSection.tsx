@@ -6,7 +6,7 @@ import { useWorkApplicationRuntime } from "./work-application-runtime-context";
 import "./AdminFormControls.css";
 
 type Driver = Awaited<ReturnType<AdminPresentationServices["driverRecords"]["list"]>>[number];
-export function DriverSection() {
+export function DriverSection({ autoStartOnEmpty = false, onSummaryChange }: { autoStartOnEmpty?: boolean; onSummaryChange?: (summary: string) => void }) {
   const services = useAdminDriverServices();
   const workRuntime = useWorkApplicationRuntime();
   const [drivers, setDrivers] = useState<Driver[]>([]);
@@ -19,13 +19,25 @@ export function DriverSection() {
   const [selectedWorkDriverId, setSelectedWorkDriverId] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [loaded, setLoaded] = useState(false);
+  const autoStartAttempted = useRef(false);
   const refresh = useCallback(async () => {
     try {
       const [d, selected] = await Promise.all([services.driverRecords.list(), services.workDriverSelection.getSelectedDriver().catch(() => undefined)]);
       setDrivers(d); setSelectedWorkDriverId(selected?.driverId ?? "");
-    } catch (e) { setMessage(e instanceof Error ? e.message : "Could not load drivers."); }
-  }, [services]);
+      const operating = d.find(driver => driver.data.driverId === selected?.driverId && driver.data.lifecycleState === "active")
+        ?? d.find(driver => driver.data.lifecycleState === "active");
+      onSummaryChange?.(operating?.data.name ?? "");
+      setLoaded(true);
+    } catch (e) { setMessage(e instanceof Error ? e.message : "Could not load drivers."); setLoaded(true); }
+  }, [services, onSummaryChange]);
   useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    if (autoStartOnEmpty && loaded && drivers.length === 0 && !formOpen && !autoStartAttempted.current) {
+      autoStartAttempted.current = true;
+      void startEdit();
+    }
+  }, [autoStartOnEmpty, loaded, drivers.length, formOpen]);
   useEffect(() => {
     const refreshOperatingSetup = () => { void refresh(); };
     window.addEventListener("work-operating-configuration-ready", refreshOperatingSetup);
