@@ -52,49 +52,80 @@ function canonicalDailyRows(
  */
 export class PerformanceFixedCostAllocationAdapterV1
 implements PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceCompletenessReadModel {
-  private snapshot?: ReturnType<BusinessStartDateCostAllocationService["getReport"]>;
+  private complianceSnapshot?: ReturnType<BusinessStartDateCostAllocationService["getComplianceReport"]>;
+  private emiSnapshot?: ReturnType<BusinessStartDateCostAllocationService["getEmiReport"]>;
 
   constructor(
-    private readonly allocation: Pick<BusinessStartDateCostAllocationService, "getReport">,
+    private readonly allocation: Pick<BusinessStartDateCostAllocationService, "getComplianceReport" | "getEmiReport">,
   ) {}
 
   async prepareSnapshot(from: string, _to: string): Promise<void> {
-    this.snapshot = this.allocation.getReport();
-    const report = await this.snapshot;
-    if (report.businessStartDate !== from || report.result.businessStartDate !== from) {
+    // Capture each independently owned report. A failed Compliance read must
+    // not prevent EMI from retaining its own snapshot, and vice versa.
+    this.complianceSnapshot = this.allocation.getComplianceReport();
+    this.emiSnapshot = this.allocation.getEmiReport();
+    const [compliance, emi] = await Promise.allSettled([this.complianceSnapshot, this.emiSnapshot]);
+    if (compliance.status === "fulfilled" &&
+        (compliance.value.businessStartDate !== from ||
+         compliance.value.result.businessStartDate !== from)) {
+      throw new Error("performance_allocation_snapshot_business_start_date_mismatch");
+    }
+    if (emi.status === "fulfilled" &&
+        (emi.value.businessStartDate !== from || emi.value.result.businessStartDate !== from)) {
+      throw new Error("performance_allocation_snapshot_business_start_date_mismatch");
+    }
+    if (compliance.status === "fulfilled" && emi.status === "fulfilled" &&
+        compliance.value.businessSettingsRevision !== emi.value.businessSettingsRevision) {
       throw new Error("performance_allocation_snapshot_business_start_date_mismatch");
     }
   }
 
   releaseSnapshot(): void {
-    this.snapshot = undefined;
+    this.complianceSnapshot = undefined;
+    this.emiSnapshot = undefined;
   }
 
-  async getSnapshotIdentity(): Promise<string> {
-    const report = await this.report();
-    return "business-settings:" + report.businessSettingsRevision + ":" + report.businessStartDate;
+  async getSnapshotIdentity(): Promise<string | undefined> {
+    const [compliance, emi] = await Promise.allSettled([this.report("compliance"), this.report("emi")]);
+    const available = [compliance, emi].flatMap(item =>
+      item.status === "fulfilled" ? [item.value] : []);
+    if (!available.length) return undefined;
+    if (available.some(report => report.businessSettingsRevision !== available[0].businessSettingsRevision ||
+        report.businessStartDate !== available[0].businessStartDate)) {
+      throw new Error("performance_allocation_snapshot_business_start_date_mismatch");
+    }
+    return "business-settings:" + available[0].businessSettingsRevision + ":" + available[0].businessStartDate;
   }
 
   async getSourceSnapshotIdentity(): Promise<string> {
-    const report = await this.report();
-    const correctionRefs = report.sourceCorrectionRefs ?? [];
-    const sources = report.result.sources.map(source => {
-      const baseId = source.sourceId.replace(/:allocated$/, "");
-      const refs = correctionRefs.find(item => item.sourceId === baseId)?.refs ?? [];
-      return source.sourceId + "@" + source.sourceVersion + ":" + source.disposition + ":" +
-        source.daily.map(row => row.date + "=" + row.amountPaise).join(",") + ":" +
-        refs.map(ref => ref.sourceId + "@" + ref.revision).sort().join(",");
+    const [compliance, emi] = await Promise.allSettled([this.report("compliance"), this.report("emi")]);
+    const reports = [
+      ...(compliance.status === "fulfilled" ? [{ kind: "compliance", report: compliance.value }] : []),
+      ...(emi.status === "fulfilled" ? [{ kind: "emi", report: emi.value }] : []),
+    ];
+    if (!reports.length) return "performance-fixed-cost-sources:unavailable";
+    const sources = reports.flatMap(({ kind, report }) => {
+      const correctionRefs = kind === "compliance" ? report.sourceCorrectionRefs ?? [] : [];
+      return report.result.sources.map(source => {
+        const baseId = source.sourceId.replace(/:allocated$/, "");
+        const refs = correctionRefs.find(item => item.sourceId === baseId)?.refs ?? [];
+        return source.sourceId + "@" + source.sourceVersion + ":" + source.disposition + ":" +
+          source.daily.map(row => row.date + "=" + row.amountPaise).join(",") + ":" +
+          refs.map(ref => ref.sourceId + "@" + ref.revision).sort().join(",");
+      });
     }).sort();
     return "performance-fixed-cost-sources:" + sources.join("|");
   }
 
-  private async report() {
-    return this.snapshot ?? this.allocation.getReport();
+  private async report(kind: "compliance" | "emi") {
+    const pending = kind === "compliance" ? this.complianceSnapshot : this.emiSnapshot;
+    return pending ?? (kind === "compliance"
+      ? this.allocation.getComplianceReport()
+      : this.allocation.getEmiReport());
   }
 
-
   async listDailyEmiAllocations(from: string, to: string): Promise<readonly PerformanceDailyCostInputV1[]> {
-    const report = await this.report();
+    const report = await this.report("emi");
     return Object.freeze(report.result.sources.flatMap(source => {
       if (source.sourceKind !== "emi" || source.disposition !== "allocated") return [];
       return canonicalDailyRows(source, from, to, "emi");
@@ -102,7 +133,7 @@ implements PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceC
   }
 
   async listDailyComplianceAllocations(from: string, to: string): Promise<readonly PerformanceDailyCostInputV1[]> {
-    const report = await this.report();
+    const report = await this.report("compliance");
     const blocked = blockedComplianceBases(report.result.sources);
     const correctionRefs = report.sourceCorrectionRefs ?? [];
     return Object.freeze(report.result.sources.flatMap(source => {
@@ -115,13 +146,32 @@ implements PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceC
   }
 
   async getCompleteness(_from: string, _to: string): Promise<readonly PerformanceCompletenessV1[]> {
-    const report = await this.report();
-    const blocked = report.result.sources.filter(source =>
-      source.disposition === "overlap_review_required");
-    const missingPeriod = report.result.sources.filter(source =>
+    const [complianceRead, emiRead] = await Promise.allSettled([
+      this.report("compliance"), this.report("emi"),
+    ]);
+    const unavailable: PerformanceCompletenessV1[] = [];
+    if (complianceRead.status === "rejected") unavailable.push(Object.freeze({
+      source: "compliance",
+      status: "unavailable",
+      detail: "Compliance allocation could not be read: " +
+        (complianceRead.reason instanceof Error ? complianceRead.reason.message : String(complianceRead.reason)),
+    }));
+    if (emiRead.status === "rejected") unavailable.push(Object.freeze({
+      source: "emi",
+      status: "unavailable",
+      detail: "EMI allocation could not be read: " +
+        (emiRead.reason instanceof Error ? emiRead.reason.message : String(emiRead.reason)),
+    }));
+    const compliance = complianceRead.status === "fulfilled" ? complianceRead.value : undefined;
+    const emi = emiRead.status === "fulfilled" ? emiRead.value : undefined;
+    const allSources = [
+      ...(compliance?.result.sources ?? []), ...(emi?.result.sources ?? []),
+    ];
+    const blocked = allSources.filter(source => source.disposition === "overlap_review_required");
+    const missingPeriod = allSources.filter(source =>
       (source.sourceKind === "compliance" || source.sourceKind === "emi") &&
       source.disposition === "allocated" && !source.sourcePeriod);
-    const incompleteDaily = report.result.sources.filter(source => {
+    const incompleteDaily = allSources.filter(source => {
       if ((source.sourceKind !== "compliance" && source.sourceKind !== "emi") ||
           source.disposition !== "allocated" || !source.eligibleFrom || !source.eligibleTo) return false;
       const expectedDays = dayNumber(source.eligibleTo) - dayNumber(source.eligibleFrom) + 1;
@@ -130,22 +180,30 @@ implements PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceC
         dates[0] !== source.eligibleFrom || dates[dates.length - 1] !== source.eligibleTo ||
         dates.some((date, index) => index > 0 && dayNumber(date) !== dayNumber(dates[index - 1]) + 1);
     });
-    const historicalWithoutEligibleDays = report.result.sources.filter(source =>
+    const historicalWithoutEligibleDays = allSources.filter(source =>
       (source.sourceKind === "compliance" || source.sourceKind === "emi") &&
       source.disposition === "pre_business_historical");
-    if (blocked.length || missingPeriod.length || incompleteDaily.length || historicalWithoutEligibleDays.length) return Object.freeze([Object.freeze({
-      source: "finance-and-compliance-allocation",
-      status: "review-required" as const,
-      detail: [
-        ...blocked.map(source => source.sourceId + " has unresolved overlap"),
-        ...missingPeriod.map(source => source.sourceId + " lacks its original validity window"),
-        ...incompleteDaily.map(source => source.sourceId + " has incomplete daily allocation rows"),
-        ...historicalWithoutEligibleDays.map(source => source.sourceId + " ended before the Business Start Date and has no eligible allocation days"),
-      ].sort().join("; "),
-    })]);
-    return Object.freeze([Object.freeze({
-      source: "finance-and-compliance-allocation",
-      status: "complete" as const,
-    })]);
+    const outcomes: PerformanceCompletenessV1[] = [...unavailable];
+    if (blocked.length || missingPeriod.length || incompleteDaily.length || historicalWithoutEligibleDays.length) {
+      outcomes.push(Object.freeze({
+        source: "finance-and-compliance-allocation",
+        status: "review-required" as const,
+        detail: [
+          ...blocked.map(source => source.sourceId + " has unresolved overlap"),
+          ...missingPeriod.map(source => source.sourceId + " lacks its original validity window"),
+          ...incompleteDaily.map(source => source.sourceId + " has incomplete daily allocation rows"),
+          ...historicalWithoutEligibleDays.map(source => source.sourceId + " ended before the Business Start Date and has no eligible allocation days"),
+        ].sort().join("; "),
+      }));
+    }
+    if (compliance && !unavailable.some(item => item.source === "compliance") &&
+        !outcomes.some(item => item.source === "finance-and-compliance-allocation")) {
+      outcomes.push(Object.freeze({ source: "compliance", status: "complete" as const }));
+    }
+    if (emi && !unavailable.some(item => item.source === "emi") &&
+        !outcomes.some(item => item.source === "finance-and-compliance-allocation")) {
+      outcomes.push(Object.freeze({ source: "emi", status: "complete" as const }));
+    }
+    return Object.freeze(outcomes);
   }
 }

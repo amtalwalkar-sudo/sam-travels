@@ -76,7 +76,13 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
       assertTrue("Start date saved",
           support.await(activity, "document.body.innerText.includes('Business start date saved.')", 15000))
       support.eval(activity, "(()=>{const b=document.getElementById('admin-section-trigger-driver');if(b&&b.getAttribute('aria-expanded')!=='true')b.click()})()")
-      support.click(activity, "Set up driver")
+      assertTrue("Driver Admin section opens after Business Start Date save",
+          support.await(activity, "(()=>{const p=document.getElementById('admin-section-panel-driver');return !!p&&!p.hidden})()", 15000))
+      assertTrue("Driver setup action is available in its own section",
+          support.await(activity, "(()=>{const p=document.getElementById('admin-section-panel-driver');return !!p&&[...p.querySelectorAll('button')].some(b=>b.textContent.trim()==='Set up driver'&&!b.disabled)})()", 15000))
+      support.eval(activity, "(()=>{const p=document.getElementById('admin-section-panel-driver');const b=[...p.querySelectorAll('button')].find(n=>n.textContent.trim()==='Set up driver'&&!n.disabled);b?.click()})()")
+      assertTrue("Driver setup form opens",
+          support.await(activity, "(()=>{const p=document.getElementById('admin-section-panel-driver');return !!p&&[...p.querySelectorAll('input')].some(n=>n.labels?.[0]?.textContent.includes('Driver name'))})()", 10000))
       support.set(activity, "Driver name", marker + " Driver")
       support.set(activity, "Driving licence number", "LIC-" + marker)
       support.set(activity, "Mobile number", "9990001111")
@@ -144,7 +150,7 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
       val renewal = renewalRows.single()
       assertEquals("Renewal keeps immutable predecessor link", initialCompliance.id,
           JSONObject(renewal.json).getJSONObject("data").getString("renewedFromRecordId"))
-      AdminEntryPathAuditTestSupport.setInPanel(activity, support, "section.admin-capability-panel", "Traffic Challans", "Issue date", "2026-11-15")
+      AdminEntryPathAuditTestSupport.setInPanel(activity, support, "section.admin-capability-panel", "Traffic Challans", "Payment date", "2026-11-15")
       AdminEntryPathAuditTestSupport.setInPanel(activity, support, "section.admin-capability-panel", "Traffic Challans", "Vehicle", vehicleRecordId!!)
       AdminEntryPathAuditTestSupport.setInPanel(activity, support, "section.admin-capability-panel", "Traffic Challans", "Challan amount (₹)", "300")
       AdminEntryPathAuditTestSupport.setInPanel(activity, support, "section.admin-capability-panel", "Traffic Challans", "Reason", marker + " traffic challan")

@@ -8,7 +8,9 @@ export type FullCostBreakevenSourceActivityV1 = Readonly<BreakevenDailyActivityV
 export type FullCostBreakevenSourceProjectionV1 = Readonly<{
   /** Identity of the fixed-cost allocation snapshot used by this projection. */
   businessStartDate?: string;
+  businessSettingsSourceId?: string;
   businessSettingsRevision?: number;
+  vehicleIdentity?: Readonly<{ vehicleId: string; vehicleRevision: number }>;
   dailyActivity: readonly FullCostBreakevenSourceActivityV1[];
   datedCosts: readonly BreakevenDailyCostV1[];
   completeness: readonly BreakevenCompletenessV1[];

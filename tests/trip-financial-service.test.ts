@@ -69,6 +69,14 @@ describe("TripFinancialService cancellation fee closeout", () => {
     });
   });
 
+  it("does not expose a pending cancellation closeout as a submitted financial source", async () => {
+    const records = new MemoryRecords();
+    await records.put(obligation("trip_pending_source"));
+    const service = new TripFinancialService(records, "web", () => "2026-11-10T01:00:00.000Z");
+    expect(await service.pendingCancellationFees()).toHaveLength(1);
+    expect(await service.submittedTripFinancialRecords()).toEqual([]);
+  });
+
   it("exposes submitted trip financial sources with immutable vehicle and shift attribution", async () => {
     const records = new MemoryRecords();
     await records.put(obligation("trip_source_read"));

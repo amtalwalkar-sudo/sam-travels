@@ -313,7 +313,7 @@ export function calculateDailyBusinessExpenses(
   for (const entry of entries) assertBusinessExpenseEntryV1(entry);
   for (const entry of entries) {
     // Unpaid challans remain visible as source obligations, but are not recognized expenses.
-    // Their businessDate must be the actual payment date before they enter this daily projection.
+    // For a paid challan, businessDate is the actual payment date (never the issue date).
     if (entry.sourceKind === "traffic_challan" && entry.paymentStatus !== "paid") continue;
     const row = ensure(entry.businessDate);
     const sign = entry.effect === "reversal" ? -1 : 1;

@@ -6,9 +6,13 @@ import type { BusinessStartDateCostAllocationService } from "./business-start-da
 import type { TripFinancialService } from "./trip-financial-service";
 import type { OperatingConfigurationServiceV1 } from "./operating-configuration-service";
 import { AuthoritativeRecordSnapshotBoundaryV1 } from "./authoritative-record-snapshot-boundary";
-import { ratioAmount, type FullCostBreakevenSourceActivityV1, type FullCostBreakevenSourceProjectionV1 } from "./full-cost-breakeven-source-projection";
+import type { FullCostBreakevenSourceActivityV1, FullCostBreakevenSourceProjectionV1 } from "./full-cost-breakeven-source-projection";
 export type { FullCostBreakevenSourceActivityV1, FullCostBreakevenSourceProjectionV1 } from "./full-cost-breakeven-source-projection";
 import { buildFullCostWorkDistanceProjectionV1 } from "./full-cost-breakeven-work-distance";
+import { applyFullCostFuelProjectionV1 } from "./full-cost-breakeven-fuel-projection";
+import { applyFullCostMaintenanceProjectionV1 } from "./full-cost-breakeven-maintenance-projection";
+import { readFullCostAllocationV1 } from "./full-cost-breakeven-allocation-read";
+import { buildFullCostSourceCompletenessV1 } from "./full-cost-breakeven-source-completeness";
 import {
   listProjectedHistoricalTripBackfillsV1,
   projectHistoricalTripBackfillCostsV1,
@@ -21,19 +25,15 @@ import {
   type BreakevenCompletenessV1,
   type BreakevenPeriodResultV1,
 } from "../../domain/src/full-cost-breakeven";
-/**
- * Read-only adapter over owning application services. Annual-first fixed-cost
- * allocation remains owned by BusinessStartDateCostAllocationService; every
- * requested view is a projection of its canonical daily allocation rows.
- */
+/** Read-only projection over owning services; canonical daily allocations remain owned by the allocation service. */
 export class FullCostBreakevenService {
   private readonly snapshotBoundary?: AuthoritativeRecordSnapshotBoundaryV1;
-
   constructor(
     private readonly vehicles: Pick<VehicleService, "list">,
     private readonly maintenance: Pick<MaintenanceService, "listVehicleRecords">,
     private readonly expenses: Pick<BusinessExpensesService, "listExpenseEntries" | "listDailyExpenseOutputs" | "listFuelPurchases" | "listFuelCostRateHistory"> & Partial<Pick<BusinessExpensesService, "listCorrectionReferences">>,
-    private readonly allocation: Pick<BusinessStartDateCostAllocationService, "getReport">,
+    private readonly allocation: Pick<BusinessStartDateCostAllocationService, "getReport"> &
+      Partial<Pick<BusinessStartDateCostAllocationService, "getEmiReport" | "getComplianceReport">>,
     private readonly tripFinancials: Pick<TripFinancialService, "submittedTripFinancialRecords">,
     /** Shared authoritative records repository used to verify Work daily shift projections. */
     private readonly recordRepository?: Pick<RecordRepository, "list">,
@@ -46,12 +46,15 @@ export class FullCostBreakevenService {
       ? new AuthoritativeRecordSnapshotBoundaryV1(recordRepository)
       : undefined;
   }
-
   async getSourceProjection(from: string, to: string): Promise<FullCostBreakevenSourceProjectionV1> {
-    // Full-Cost Breakeven is also queried directly by its own screen, outside
-    // Performance orchestration. Fence its complete source read independently
-    // so a concurrent correction cannot publish a mixed-revision projection.
-    const repositorySnapshotBefore = await this.snapshotBoundary?.capture();
+    // Fence direct Full-Cost reads against mixed-revision projections.
+    let repositorySnapshotBefore: Awaited<ReturnType<AuthoritativeRecordSnapshotBoundaryV1["capture"]>> | undefined;
+    try {
+      repositorySnapshotBefore = await this.snapshotBoundary?.capture();
+    } catch (error) {
+      throw new Error("full_cost_repository_snapshot_unavailable: " +
+        (error instanceof Error ? error.message : String(error)));
+    }
     const operating = await this.operatingConfiguration?.getForReadOnly().catch(error => {
       if (error instanceof Error && error.message === "work_driver_not_selected") return undefined;
       throw error;
@@ -59,26 +62,75 @@ export class FullCostBreakevenService {
     const operatingVehicle = operating
       ? { schemaVersion: 1 as const, vehicleId: operating.vehicleId, vehicleRevision: operating.vehicleRevision }
       : await this.operatingConfiguration?.getVehicleForReadOnly();
-
-    const [vehicles, expenses, dailyExpenseOutputs, fuelPurchases, fuelRates, allocationReport, tripFinancialRecords, authoritativeRecords] = await Promise.all([
-      this.vehicles.list(), this.expenses.listExpenseEntries(), this.expenses.listDailyExpenseOutputs(),
-      this.expenses.listFuelPurchases(), this.expenses.listFuelCostRateHistory(),
-      this.allocation.getReport(), this.tripFinancials.submittedTripFinancialRecords(),
-      this.recordRepository ? this.recordRepository.list<unknown>() : Promise.resolve(undefined),
-    ]);
-    const projectedHistoricalBackfills = await listProjectedHistoricalTripBackfillsV1(
-      this.historicalTripBackfills, this.historicalTripBackfillCorrections,
-    );
+    const readFailure = (reason: unknown) => reason instanceof Error ? reason.message : String(reason);
+    const [vehiclesRead, expensesRead, dailyExpensesRead, allocationRead, tripFinancialsRead, authoritativeRecordsRead, fuelPurchasesRead, fuelRatesRead] =
+      await Promise.allSettled([
+        Promise.resolve().then(() => this.vehicles.list()),
+        Promise.resolve().then(() => this.expenses.listExpenseEntries()),
+        Promise.resolve().then(() => this.expenses.listDailyExpenseOutputs()),
+        Promise.resolve().then(() => readFullCostAllocationV1(this.allocation)),
+        Promise.resolve().then(() => this.tripFinancials.submittedTripFinancialRecords()),
+        Promise.resolve().then(() => this.recordRepository ? this.recordRepository.list<unknown>() : undefined),
+        Promise.resolve().then(() => this.expenses.listFuelPurchases()),
+        Promise.resolve().then(() => this.expenses.listFuelCostRateHistory()),
+      ] as const);
+    // Vehicle identity and the fixed-cost allocation snapshot are shared prerequisites;
+    // never turn either failed read into an apparently valid zero-cost projection.
+    if (vehiclesRead.status === "rejected") throw new Error("full_cost_vehicle_identity_read_unavailable: " + readFailure(vehiclesRead.reason));
+    if (allocationRead.status === "rejected") throw new Error("full_cost_business_start_date_allocation_read_unavailable: " + readFailure(allocationRead.reason));
+    const vehicles = vehiclesRead.value;
+    const allocationReport = allocationRead.value.report;
+    const expenses = expensesRead.status === "fulfilled" ? expensesRead.value : [];
+    const dailyExpenseOutputs = dailyExpensesRead.status === "fulfilled" ? dailyExpensesRead.value : [];
+    const tripFinancialRecords = tripFinancialsRead.status === "fulfilled" ? tripFinancialsRead.value : [];
+    const authoritativeRecords = authoritativeRecordsRead.status === "fulfilled" ? authoritativeRecordsRead.value : undefined;
+    const expenseReadFailure = expensesRead.status === "rejected" || dailyExpensesRead.status === "rejected"
+      ? [expensesRead, dailyExpensesRead].filter(read => read.status === "rejected").map(read => readFailure(read.reason)).join("; ")
+      : undefined;
+    const tripReadFailure = tripFinancialsRead.status === "rejected" ? readFailure(tripFinancialsRead.reason) : undefined;
+    const authoritativeReadFailure = authoritativeRecordsRead.status === "rejected"
+      ? readFailure(authoritativeRecordsRead.reason) : undefined;
+    // Each fuel source retains its own failure reason while fuel remains isolated from other components.
+    const fuelPurchases = fuelPurchasesRead.status === "fulfilled" ? fuelPurchasesRead.value : [];
+    const fuelRates = fuelRatesRead.status === "fulfilled" ? fuelRatesRead.value : [];
+    const fuelReadFailures = [
+      ...(fuelPurchasesRead.status === "rejected" ? [{ source: "Fuel purchase", reason: fuelPurchasesRead.reason }] : []),
+      ...(fuelRatesRead.status === "rejected" ? [{ source: "Fuel rate-history", reason: fuelRatesRead.reason }] : []),
+    ];
+    let projectedHistoricalBackfills: Awaited<ReturnType<typeof listProjectedHistoricalTripBackfillsV1>> = [];
+    let historicalBackfillReadFailure: string | undefined;
+    try {
+      projectedHistoricalBackfills = await listProjectedHistoricalTripBackfillsV1(
+        this.historicalTripBackfills, this.historicalTripBackfillCorrections,
+      );
+    } catch (error) {
+      historicalBackfillReadFailure = readFailure(error);
+    }
     const correctionRefsBySourceId = new Map<string, readonly Readonly<{ sourceId: string; revision: number }>[]>();
+    const correctionReadFailures = new Map<string, string>();
+    const correctionFailuresByExpenseKind = new Map<string, string[]>();
     if (this.expenses.listCorrectionReferences) {
       const correctionTargets = [...new Set([
         ...expenses.map(record => record.id),
         ...fuelPurchases.map(record => record.id),
       ])];
-      const correctionEntries = await Promise.all(correctionTargets.map(async sourceId => [
+      const correctionEntries = await Promise.allSettled(correctionTargets.map(async sourceId => [
         sourceId, await this.expenses.listCorrectionReferences!(sourceId),
       ] as const));
-      correctionEntries.forEach(([sourceId, refs]) => correctionRefsBySourceId.set(sourceId, refs));
+      correctionEntries.forEach((entry, index) => {
+        const sourceId = correctionTargets[index];
+        if (entry.status === "fulfilled") correctionRefsBySourceId.set(sourceId, entry.value[1]);
+        else {
+          const reason = readFailure(entry.reason);
+          correctionReadFailures.set(sourceId, reason);
+          const source = expenses.find(record => record.id === sourceId);
+          if (source) {
+            const failures = correctionFailuresByExpenseKind.get(source.data.sourceKind) ?? [];
+            failures.push(sourceId + ": " + reason);
+            correctionFailuresByExpenseKind.set(source.data.sourceKind, failures);
+          }
+        }
+      });
     }
     const operatingVehicles = operatingVehicle
       ? vehicles.filter(vehicle => vehicle.id === operatingVehicle.vehicleId &&
@@ -89,12 +141,19 @@ export class FullCostBreakevenService {
       throw new Error("breakeven_single_vehicle_scope_requires_exactly_one_vehicle");
     }
     const configuredDriverId = operating?.driverId;
-    const completeness: BreakevenCompletenessV1[] = [
-      { source: "finance-and-compliance-allocation", status: "complete" },
-      { source: "business-expenses", status: "complete" },
-      { source: "fuel-rate-history", status: "complete" },
-      { source: "maintenance-accruals", status: "complete" },
-    ];
+    const fuelCorrectionFailures = [...correctionReadFailures]
+      .filter(([id]) => fuelPurchases.some(record => record.id === id))
+      .map(([id, reason]) => "Fuel correction-reference read failed for " + id + ": " + reason);
+    const completeness = buildFullCostSourceCompletenessV1({
+      emiFailure: allocationRead.value.emiFailure,
+      complianceFailure: allocationRead.value.complianceFailure,
+      expenseReadFailure, correctionFailuresByExpenseKind,
+      tripReadFailure, historicalBackfillReadFailure,
+      fuelReadFailures: fuelReadFailures.map(read => ({
+        source: read.source, reason: readFailure(read.reason),
+      })),
+      fuelCorrectionFailures,
+    });
     const vehicleId = operatingVehicles[0].id;
     const {
       activityByDate, distanceByDate, activeDaySourceIssues,
@@ -103,116 +162,31 @@ export class FullCostBreakevenService {
         record.id.startsWith("work:daily-business-km:")) ?? [],
       tripFinancialRecords, vehicleId, from, to,
     });
-    if (activeDaySourceIssues.length) {
-      completeness.push({
-        source: "active-driving-day-distance", status: "incomplete",
-        detail: activeDaySourceIssues.length +
-          " Work/Trip source record(s) need review. Active-day classification uses immutable trip context; unconfirmed distance is withheld.",
-      });
+    const distanceStatus: BreakevenCompletenessV1 = !authoritativeRecords
+      ? { source: "active-driving-day-distance", status: "unavailable", detail: authoritativeReadFailure
+          ? "The shared Work record repository read failed: " + authoritativeReadFailure
+          : "The shared Work record repository was not supplied to verify finalized daily-distance provenance." }
+      : activeDaySourceIssues.length
+        ? { source: "active-driving-day-distance", status: "incomplete", detail: activeDaySourceIssues.length +
+            " Work/Trip source record(s) need review. Active-day classification uses immutable trip context; unconfirmed distance is withheld." }
+        : distanceByDate.size > 0
+          ? { source: "active-driving-day-distance", status: "complete" }
+          : { source: "active-driving-day-distance", status: "unavailable", detail: "No confirmed Work daily-distance records exist in the selected period." };
+    completeness.push(distanceStatus);
+    if (tripReadFailure) {
+      completeness.push({ source: "active-driving-day-classification", status: "unavailable",
+        detail: "Active-working-day classification could not read submitted trip financial records: " + tripReadFailure });
+    } else {
+      completeness.push({ source: "active-driving-day-classification", status: "complete" });
     }
-    if (!authoritativeRecords) {
-      completeness.push({ source: "active-driving-day-distance", status: "unavailable",
-        detail: "The shared Work record repository was not supplied to verify finalized daily-distance provenance." });
-    }
-    const accruedOperationalDates = new Set<string>();
-    const histories = await Promise.all(operatingVehicles.map(async vehicle => ({
-      vehicle,
-      records: await this.maintenance.listVehicleRecords(vehicle.id),
-      rates: fuelRates.filter(rate => rate.sourcePurchaseIds.some(id => {
-        const purchase = fuelPurchases.find(item => item.id === id);
-        return purchase?.data.kind === "fuel_purchase" && purchase.data.vehicleId === vehicle.id;
-      })),
-    })));
-    for (const { vehicle, records, rates } of histories) {
-      for (const [date, distance] of distanceByDate) {
-        if (!distance.complete || distance.businessKm === 0) continue;
-        const bucket = activityByDate.get(date)!;
-        const rate = rates.filter(item => item.effectiveFrom <= date).slice(-1)[0];
-        if (!rate) {
-          completeness[2] = { source: "fuel-rate-history", status: "incomplete",
-            detail: "No effective fuel cost rate for " + vehicle.id + " on " + date };
-          continue;
-        }
-        bucket.fuelCostPaise += ratioAmount(distance.businessKm, rate.costPaisePerKm);
-        const distanceRef = { sourceId: distance.record.id, revision: distance.record.revision };
-        bucket.fuelRefs.push(distanceRef);
-        rate.sourcePurchaseIds.forEach((sourceId, index) => {
-          const ref = { sourceId, revision: rate.sourceRevisions[index] ?? 1 };
-          bucket.refs.push(ref);
-          bucket.fuelRefs.push(ref);
-          for (const correctionRef of correctionRefsBySourceId.get(sourceId) ?? []) {
-            bucket.refs.push(correctionRef);
-            bucket.fuelRefs.push(correctionRef);
-          }
-        });
-      }
-
-      for (const accrual of records.accruals) {
-        const date = accrual.data.operationalDate;
-        if (date < from || date > to) continue;
-        const distance = distanceByDate.get(date);
-        const bucket = activityByDate.get(date) ?? {
-          businessKm: 0, fuelCostPaise: 0, maintenanceCostPaise: 0, activeDrivingDay: false,
-          refs: [], fuelRefs: [], maintenanceRefs: [],
-        };
-        const personalKm = distance?.entries.reduce((sum, entry) => sum + (entry.personalKm ?? 0), 0) ?? 0;
-        const effectiveRate = records.rateHistory.filter(item => item.effectiveFrom <= date).slice(-1)[0];
-        const expectedAmount = distance && distance.complete
-          ? distance.businessKm * accrual.data.ratePaisePerKm : -1;
-        const sourceMatches = !!distance && distance.complete &&
-          accrual.data.dailyBusinessKmRecordId === distance.record.id &&
-          accrual.data.dailyBusinessKmRevision === distance.record.revision &&
-          accrual.data.businessKm === distance.businessKm;
-        const rateMatches = !!effectiveRate &&
-          accrual.data.rateEffectiveFrom === effectiveRate.effectiveFrom &&
-          accrual.data.ratePaisePerKm === effectiveRate.ratePaisePerKm;
-        const amountMatches = Number.isSafeInteger(expectedAmount) &&
-          accrual.data.amountPaise === expectedAmount &&
-          (accrual.data.personalKm ?? 0) === personalKm &&
-          (accrual.data.personalAmountPaise ?? 0) === personalKm * accrual.data.ratePaisePerKm;
-        if (!sourceMatches || !rateMatches || !amountMatches) {
-          completeness.push({ source: "maintenance-accruals", status: "incomplete",
-            detail: "Maintenance accrual " + accrual.id +
-              " does not reconcile to the finalized Work distance and effective operational-date rate." });
-          continue;
-        }
-        accruedOperationalDates.add(date);
-        bucket.maintenanceCostPaise += accrual.data.amountPaise;
-        const accrualRef = { sourceId: accrual.id, revision: accrual.revision };
-        bucket.refs.push(accrualRef);
-        bucket.maintenanceRefs.push(accrualRef);
-        if (records.rateHistoryRecord) {
-          const rateRef = { sourceId: records.rateHistoryRecord.id, revision: records.rateHistoryRecord.revision };
-          bucket.refs.push(rateRef);
-          bucket.maintenanceRefs.push(rateRef);
-        } else {
-          const vehicleRef = { sourceId: vehicle.id, revision: vehicle.revision };
-          bucket.refs.push(vehicleRef);
-          bucket.maintenanceRefs.push(vehicleRef);
-        }
-        const distanceRef = { sourceId: distance!.record.id, revision: distance!.record.revision };
-        bucket.maintenanceRefs.push(distanceRef);
-        if (![bucket.businessKm, bucket.fuelCostPaise, bucket.maintenanceCostPaise].every(Number.isSafeInteger)) {
-          throw new Error("breakeven_activity_total_overflow");
-        }
-        activityByDate.set(date, bucket);
-      }
-    }
-
-    for (const [date, distance] of distanceByDate) {
-      if (distance.complete && distance.businessKm > 0 && !accruedOperationalDates.has(date)) {
-        completeness.push({ source: "maintenance-accruals", status: "incomplete",
-          detail: "Confirmed business distance on " + date + " has no matching immutable Maintenance accrual." });
-      }
-    }
-
-    if (![...accruedOperationalDates].some(date => date >= from && date <= to) &&
-        ![...distanceByDate.values()].some(distance => distance.complete && distance.businessKm > 0) &&
-        ![...activityByDate.values()].some(activity => activity.activeDrivingDay)) {
-      completeness[3] = { source: "maintenance-accruals", status: "unavailable",
-        detail: "No committed daily business-kilometre maintenance accruals exist in the selected period." };
-    }
-
+    applyFullCostFuelProjectionV1({
+      vehicleId, fuelPurchases, fuelRates, distanceByDate, activityByDate,
+      correctionRefsBySourceId, completeness,
+    });
+    await applyFullCostMaintenanceProjectionV1({
+      maintenance: this.maintenance, operatingVehicles, from, to, distanceStatus,
+      distanceByDate, activityByDate, completeness,
+    });
     const dailyActivity: FullCostBreakevenSourceActivityV1[] = [...activityByDate].map(([date, value]) => ({
       date, businessKm: value.businessKm, activeDrivingDay: value.activeDrivingDay,
       fuelCostPaise: value.fuelCostPaise, maintenanceCostPaise: value.maintenanceCostPaise,
@@ -222,7 +196,6 @@ export class FullCostBreakevenService {
       fuelSourceRefs: value.fuelRefs,
       maintenanceSourceRefs: value.maintenanceRefs,
     }));
-
     const datedCosts: BreakevenDailyCostV1[] = [];
     const expenseById = new Map(expenses.map(record => [record.id, record]));
     const tripFinancialById = new Map(tripFinancialRecords.map(record => [record.id, record]));
@@ -327,7 +300,6 @@ export class FullCostBreakevenService {
         });
       }
     }
-
     for (const record of tripFinancialRecords) {
       if (record.data.kind !== "completed_ride_financials") continue;
       const context = record.data.tripContext;
@@ -348,16 +320,15 @@ export class FullCostBreakevenService {
         ],
       });
     }
-
     datedCosts.push(...projectHistoricalTripBackfillCostsV1(
       projectedHistoricalBackfills, vehicleId, from, to,
     ));
-
     for (const source of allocationReport.result.sources) {
       if (source.disposition === "overlap_review_required" &&
           (source.eligibleFrom === undefined || source.eligibleFrom <= to) &&
           (source.eligibleTo === undefined || source.eligibleTo >= from)) {
-        completeness[0] = { source: "finance-and-compliance-allocation", status: "review-required",
+        const complianceIndex = completeness.findIndex(item => item.source === "compliance-allocation");
+        completeness[complianceIndex] = { source: "compliance-allocation", status: "review-required",
           detail: "Compliance overlap requires review: " + source.sourceId };
       }
       for (const row of source.daily) {
@@ -369,28 +340,35 @@ export class FullCostBreakevenService {
         });
       }
     }
-
     if (operating) await this.operatingConfiguration?.assertCurrentForReadOnly?.(operating);
     else if (operatingVehicle) await this.operatingConfiguration?.assertVehicleCurrentForReadOnly?.(operatingVehicle);
-
     await this.snapshotBoundary?.assertUnchanged(
       repositorySnapshotBefore, "full_cost_breakeven_source_snapshot_changed_during_calculation",
     );
-
     return Object.freeze({
       businessStartDate: allocationReport.businessStartDate,
+      businessSettingsSourceId: allocationReport.businessSettingsSourceId,
       businessSettingsRevision: allocationReport.businessSettingsRevision,
+      vehicleIdentity: Object.freeze({
+        vehicleId: operatingVehicles[0].id,
+        vehicleRevision: operatingVehicles[0].revision,
+      }),
       dailyActivity: Object.freeze(dailyActivity),
       datedCosts: Object.freeze(datedCosts),
       completeness: Object.freeze(completeness),
     });
   }
-
   async calculate(from: string, to: string): Promise<BreakevenPeriodResultV1> {
     const projection = await this.getSourceProjection(from, to);
     return calculateFullCostBreakevenV1({
       from, to, dailyActivity: projection.dailyActivity,
       datedCosts: projection.datedCosts, completeness: projection.completeness,
+      businessStartDate: projection.businessStartDate,
+      ...(projection.businessStartDate && projection.businessSettingsSourceId && projection.businessSettingsRevision
+        ? { businessStartDateSourceRef: {
+            sourceId: projection.businessSettingsSourceId, revision: projection.businessSettingsRevision,
+          } } : {}),
+      vehicleIdentity: projection.vehicleIdentity,
     });
   }
 }

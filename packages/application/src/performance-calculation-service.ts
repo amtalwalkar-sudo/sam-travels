@@ -1,3 +1,6 @@
+import { performanceSourceResultV1 } from "../../domain/src/performance-source-readiness-v1";
+import { applyPerformanceFullCostDriverTargetV1 } from "../../domain/src/performance-driver-target-v1";
+import type { BreakevenPeriodResultV1 } from "../../domain/src/full-cost-breakeven";
 import {
   calculatePerformanceV1,
   type PerformanceCalculationInputV1,
@@ -32,6 +35,7 @@ export interface PerformanceRevenueReadModel extends PerformanceSnapshotReadMode
   listVerifiedDailyRevenue(from: string, to: string): Promise<readonly PerformanceDailyRevenueInputV1[]>;
 }
 export interface PerformanceOperatingCostReadModel extends PerformanceSnapshotReadModel {
+  calculateFullCost?(from: string, to: string): Promise<BreakevenPeriodResultV1>;
   listDailyCosts(from: string, to: string): Promise<readonly Readonly<{
     date: string; kind: PerformanceOperatingCostKindV1; amountPaise: number; verified: boolean;
     sourceRefs: PerformanceDailyCostInputV1["sourceRefs"];
@@ -104,10 +108,14 @@ export class PerformanceCalculationServiceV1 {
         (source as PerformanceSnapshotReadModel).getSourceSnapshotIdentity?.()));
       const identitySet = new Set(snapshotIdentities.filter((value): value is string => Boolean(value)));
       if (identitySet.size > 1) throw new Error("performance_source_snapshot_revision_mismatch");
+    // Keep source reads independent. A rejected read contributes an explicit
+    // unavailable completeness entry and no rows; it must not erase unrelated
+    // verified source results. The monthly target remains a hard prerequisite
+    // for the target/passbook calculation and is therefore not defaulted.
     const [
-      monthlyDriverTargetPaise, revenue, operatingCosts, emiCosts, complianceCosts,
-      manualRecovery, completeness,
-    ] = await Promise.all([
+      monthlyTargetRead, revenueRead, operatingCostsRead, emiRead,
+      complianceRead, manualRecoveryRead, completenessRead,
+    ] = await Promise.allSettled([
       this.sources.driverTarget.getMonthlyTargetPaise(),
       this.sources.revenue.listVerifiedDailyRevenue(businessStartDate, periodTo),
       this.sources.operatingCosts.listDailyCosts(businessStartDate, periodTo),
@@ -116,6 +124,38 @@ export class PerformanceCalculationServiceV1 {
       this.sources.manualPreBusinessCosts.listEntries(),
       this.sources.completeness.getCompleteness(businessStartDate, periodTo),
     ]);
+    // Both Full-Cost periods are calculated from the operating-cost adapter's
+    // already-prepared projection. This keeps Fuel, Maintenance, expenses and
+    // active-day evidence on the same source snapshot as Performance costs.
+    const fullCostRead = this.sources.operatingCosts.calculateFullCost
+      ? await Promise.allSettled([
+          this.sources.operatingCosts.calculateFullCost(periodFrom, periodTo),
+          this.sources.operatingCosts.calculateFullCost(businessStartDate, periodTo),
+        ])
+      : undefined;
+    const monthlyDriverTargetPaise = monthlyTargetRead.status === "fulfilled"
+      ? monthlyTargetRead.value : 0;
+    const revenue = revenueRead.status === "fulfilled" ? revenueRead.value : [];
+    const operatingCosts = operatingCostsRead.status === "fulfilled" ? operatingCostsRead.value : [];
+    const emiCosts = emiRead.status === "fulfilled" ? emiRead.value : [];
+    const complianceCosts = complianceRead.status === "fulfilled" ? complianceRead.value : [];
+    const manualRecovery = manualRecoveryRead.status === "fulfilled" ? manualRecoveryRead.value : [];
+    const completeness: PerformanceCompletenessV1[] = [
+      ...(completenessRead.status === "fulfilled" ? completenessRead.value : []),
+      ...([
+        ["revenue", revenueRead],
+        ["operating-costs", operatingCostsRead],
+        ["emi", emiRead],
+        ["compliance", complianceRead],
+        ["manual-pre-business-costs", manualRecoveryRead],
+        ["source-completeness", completenessRead],
+      ] as const).flatMap(([source, outcome]) => outcome.status === "rejected" ? [{
+        source,
+        status: "unavailable" as const,
+        detail: "Source read failed: " +
+          (outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason)),
+      }] : []),
+    ];
 
     const sourceSnapshotIdentitiesAfter = await Promise.all(preparedSources.map(source =>
       (source as PerformanceSnapshotReadModel).getSourceSnapshotIdentity?.()));
@@ -206,15 +246,81 @@ export class PerformanceCalculationServiceV1 {
       ] : []),
       "performance-source-revisions:" + sourceRevisionFingerprint,
     ].join(";");
+    const period = { from: periodFrom, to: periodTo };
+    const refsFor = (rows: readonly { sourceRefs?: readonly PerformanceSourceRefV1[] }[]) =>
+      rows.flatMap(row => row.sourceRefs ?? []);
+    const refsForRecovery = preBusinessRecovery.flatMap(row => [
+      { sourceId: row.sourceId, revision: row.revision }, ...(row.sourceRefs ?? []),
+    ]);
+    const resultFor = (id: string, outcome: PromiseSettledResult<unknown>, value: number,
+      refs: readonly PerformanceSourceRefV1[]) => performanceSourceResultV1(
+        id, outcome.status === "fulfilled" ? value : undefined,
+        outcome.status === "rejected" ? (outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason)) : undefined,
+        refs.map(ref => ({ sourceId: ref.sourceId, revision: ref.revision })), period,
+      );
+    const resultForCheckedSource = (id: string, outcome: PromiseSettledResult<unknown>, value: number,
+      refs: readonly PerformanceSourceRefV1[], sourceIds: readonly string[]) => {
+      const base = resultFor(id, outcome, value, refs);
+      if (base.status !== "available") return base;
+      if (completenessRead.status === "rejected") return base;
+      const issue = completenessRead.value.find(item =>
+        sourceIds.includes(item.source) && item.status !== "complete");
+      return issue ? Object.freeze({
+        componentId: id, status: issue.status === "unavailable" ? "unavailable" as const : "incomplete" as const,
+        reason: issue.detail || "The source requires review.",
+        provenance: refs.map(ref => ({ sourceId: ref.sourceId, revision: ref.revision })), period,
+      }) : base;
+    };
+    const operatingComponent = (id: string, rows: typeof operatingCosts, source: string) => {
+      const refs = refsFor(rows);
+      if (operatingCostsRead.status === "rejected") return resultFor(id, operatingCostsRead, 0, refs);
+      return resultForCheckedSource(id, operatingCostsRead, rows.reduce((sum, row) => sum + row.amountPaise, 0),
+        refs, [source, "source-completeness:operating-costs"]);
+    };
+    const sourceReadiness = Object.freeze({
+      revenue: resultForCheckedSource("revenue", revenueRead, revenue.reduce((sum, row) => sum + row.grossFarePaise + row.cancellationFeePaise, 0), refsFor(revenue), ["trip-financials", "trip-financials-and-backfills", "historical-trip-backfills", "source-completeness:revenue"]),
+      fuel: operatingComponent("fuel", operatingCosts.filter(row => row.kind === "fuel"), "fuel-rate-history"),
+      maintenance: operatingComponent("maintenance", operatingCosts.filter(row => row.kind === "maintenance"), "maintenance-accruals"),
+      datedOperatingCosts: operatingComponent("dated-operating-costs", operatingCosts.filter(row => row.kind !== "fuel" && row.kind !== "maintenance"), "business-expenses"),
+      emi: resultForCheckedSource("emi", emiRead, emiCosts.reduce((sum, row) => sum + row.amountPaise, 0), refsFor(emiCosts), ["emi", "source-completeness:fixed-costs"]),
+      compliance: resultForCheckedSource("compliance", complianceRead, complianceCosts.reduce((sum, row) => sum + row.amountPaise, 0), refsFor(complianceCosts), ["compliance", "source-completeness:fixed-costs"]),
+      manualPreBusinessCosts: resultFor("manual-pre-business-costs", manualRecoveryRead, preBusinessRecovery.reduce((sum, row) => sum + row.amountPaise, 0), refsForRecovery),
+      sourceCompleteness: completenessRead.status === "rejected"
+        ? { componentId: "source-completeness", status: "unavailable" as const,
+            reason: completenessRead.reason instanceof Error ? completenessRead.reason.message : String(completenessRead.reason),
+            provenance: [], period }
+        : completenessRead.value.some(item => item.status !== "complete")
+          ? { componentId: "source-completeness",
+              status: completenessRead.value.some(item => item.status === "unavailable") ? "unavailable" as const : "incomplete" as const,
+              reason: completenessRead.value.filter(item => item.status !== "complete")
+                .map(item => item.source + (item.detail ? ": " + item.detail : "")).join("; "),
+              provenance: [], period }
+          : { componentId: "source-completeness", status: "available" as const, value: true, provenance: [], period },
+      driverTarget: resultFor("driver-target", monthlyTargetRead, monthlyDriverTargetPaise, []),
+    });
     const input: PerformanceCalculationInputV1 = {
       businessStartDate, periodFrom, periodTo, monthlyDriverTargetPaise,
       revenue,
       costs: [...operatingCosts, ...emiCosts, ...complianceCosts],
-      preBusinessRecovery,
-      completeness,
-      sourceSnapshotId,
+      preBusinessRecovery, completeness, sourceSnapshotId, sourceReadiness,
     };
-      return calculatePerformanceV1(input);
+      const result = calculatePerformanceV1(input);
+      const periodFullCost = fullCostRead?.[0];
+      const lifetimeFullCost = fullCostRead?.[1];
+      return applyPerformanceFullCostDriverTargetV1({
+        result,
+        revenue,
+        fullCost: {
+          ...(periodFullCost?.status === "fulfilled" ? { period: periodFullCost.value } : {}),
+          ...(lifetimeFullCost?.status === "fulfilled" ? { lifetime: lifetimeFullCost.value } : {}),
+          ...(periodFullCost?.status === "rejected" ? {
+            periodFailureReason: periodFullCost.reason instanceof Error ? periodFullCost.reason.message : String(periodFullCost.reason),
+          } : {}),
+          ...(lifetimeFullCost?.status === "rejected" ? {
+            lifetimeFailureReason: lifetimeFullCost.reason instanceof Error ? lifetimeFullCost.reason.message : String(lifetimeFullCost.reason),
+          } : {}),
+        },
+      });
     } finally {
       preparedSources.forEach(source =>
         (source as PerformanceSnapshotReadModel).releaseSnapshot?.());

@@ -188,6 +188,57 @@ try {
   try {
     await page.getByText("Lifetime breakeven & target position", { exact: true }).waitFor({ timeout: 30000 });
     await assertVisibleControlsAccessible(page, "Calculated Performance dashboard");
+  const sourceReadiness = page.locator('[aria-label="Independent calculation source readiness"]');
+  await sourceReadiness.getByRole("heading", { name: "Source results", exact: true }).waitFor();
+  if (await sourceReadiness.locator("li").count() !== 9) {
+    throw new Error("performance_source_readiness_components_not_rendered");
+  }
+  if (!(await sourceReadiness.innerText()).includes("Sources:")) {
+    throw new Error("performance_source_readiness_provenance_not_rendered");
+  }
+  const fullCostReadiness = page.locator(".performance-full-cost-readiness");
+  await fullCostReadiness.getByRole("heading", { name: "Shared prerequisites", exact: true }).waitFor();
+  const prerequisiteRows = fullCostReadiness.locator("ul").nth(0).locator("li");
+  if (await prerequisiteRows.count() !== 3) {
+    throw new Error("full_cost_shared_prerequisites_not_rendered");
+  }
+  for (const label of ["Business Start Date", "Operating vehicle identity"]) {
+    const prerequisiteRow = prerequisiteRows.filter({ has: page.locator("strong", { hasText: label }) });
+    const rowText = await prerequisiteRow.innerText();
+    const valueText = await prerequisiteRow.locator("span").innerText();
+    if (!valueText.trim() || /(unavailable|incomplete|review-required)/.test(valueText) || !rowText.includes("Sources:")) {
+      throw new Error("full_cost_shared_prerequisite_missing_value_or_provenance:" + label);
+    }
+  }
+  await fullCostReadiness.getByRole("heading", { name: "Full-Cost component results", exact: true }).waitFor();
+  const costComponentRows = fullCostReadiness.locator("ul").nth(1).locator("li");
+  if (await costComponentRows.count() !== 9) {
+    throw new Error("full_cost_component_readiness_not_rendered");
+  }
+  const activeDaysRow = costComponentRows.filter({
+    has: page.locator("strong", { hasText: "Active working days" }),
+  });
+  if (await activeDaysRow.count() !== 1 || !(await activeDaysRow.innerText()).includes("Sources:")) {
+    throw new Error("full_cost_active_working_day_readiness_missing_or_unproven");
+  }
+  for (const label of [
+    "Fuel", "Maintenance", "Platform fees", "Paid traffic challans",
+    "Miscellaneous expenses", "Compliance", "Loan EMI",
+  ]) {
+    const componentRow = costComponentRows.filter({
+      has: page.locator("strong", { hasText: label }),
+    });
+    if (await componentRow.count() !== 1) {
+      throw new Error("full_cost_component_readiness_row_missing:" + label);
+    }
+    const rowText = await componentRow.innerText();
+    if (/(unavailable|incomplete|review-required)/.test(rowText) && /₹[\d,]+\.\d{2}/.test(rowText)) {
+      throw new Error("full_cost_withheld_component_leaked_numeric_value:" + label);
+    }
+    if (/(unavailable|incomplete|review-required)/.test(rowText) && !/(reason|failed|missing|unavailable|incomplete|review)/i.test(rowText)) {
+      throw new Error("full_cost_withheld_component_missing_explanation:" + label);
+    }
+  }
   } catch (error) {
     console.log("Performance dashboard present:", (await page.locator(".performance-dashboard").count()) === 1);
     console.log("Performance input count:", await period.locator("input").count());
@@ -227,7 +278,7 @@ try {
     throw new Error("selected_period_target_does_not_match_calendar_day_proration");
   }
   await page.getByRole("button", { name: "Explain Lifetime target position", exact: true }).waitFor();
-  await page.getByText("Lifetime eligible costs", { exact: true }).waitFor();
+  await page.locator(".performance-lifetime-grid").getByText(/Lifetime eligible costs|Verified lifetime cost subtotal/).waitFor();
 
   await page.getByRole("tab", { name: "Daily details", exact: true }).click();
   await exercisePerformanceDailyTableControls(page);
@@ -276,7 +327,7 @@ try {
   await page.getByRole("tab", { name: "Monthly roll-up", exact: true }).click();
   await exercisePerformanceMonthlyTableControls(page);
   await page.getByText("Monthly target", { exact: true }).waitFor();
-  const monthlyTable = page.locator(".performance-table").filter({ has: page.locator("caption", { hasText: "Monthly revenue, full-cost expense, net and calendar-day-prorated target" }) });
+  const monthlyTable = page.locator(".performance-table").filter({ has: page.locator("caption", { hasText: "Monthly revenue, costs and net; target position uses Full-Cost and the calendar-day-prorated surplus target" }) });
   const monthlyText = await monthlyTable.innerText();
   const monthKeys = [...new Set([businessStartDate.slice(0, 7), today.slice(0, 7)])];
   for (const month of monthKeys) {
@@ -285,23 +336,19 @@ try {
   }
 
   await page.getByRole("tab", { name: "Driver Passbook", exact: true }).click();
+  const passbookUnavailable = page.getByRole("status").filter({
+    hasText: "Driver Passbook unavailable",
+  });
+  await passbookUnavailable.waitFor();
   const passbookTable = page.locator(".performance-table").filter({
     has: page.locator("thead", { hasText: "Expected cumulative" }),
   });
-  await passbookTable.waitFor();
-  const passbookText = await passbookTable.innerText();
-  if (!passbookText.includes(moneyFromPaise(selectedTarget)) ||
-      !passbookText.includes("Remaining") || !passbookText.includes("Source records") ||
-      !/\b[1-9]\d* sources?\b/.test(passbookText)) {
-    throw new Error("driver_passbook_cumulative_target_or_source_provenance_missing");
+  if (await passbookTable.count()) {
+    throw new Error("driver_passbook_presents_target_claim_while_dependencies_are_unavailable");
   }
-  const sourceDetails = passbookTable.locator("tbody details summary").filter({ hasText: /[1-9]/ }).first();
-  await sourceDetails.click();
-  if (!(await passbookTable.locator("tbody").innerText()).includes("revision")) {
-    throw new Error("driver_passbook_daily_source_references_not_exposed");
+  if (await page.getByText(/Actual cumulative surplus/).count()) {
+    throw new Error("driver_passbook_presents_actual_surplus_while_dependencies_are_unavailable");
   }
-  await page.getByText(/Expected cumulative surplus/).waitFor();
-  await page.getByText(/Actual cumulative surplus/).waitFor();
 
   const provenance = page.locator("#performance-provenance");
   await provenance.locator("summary").first().click();

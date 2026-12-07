@@ -14,7 +14,11 @@ function fixture(overrides: Partial<BreakevenInputV1> = {}): BreakevenInputV1 {
       { date: "2026-11-01", amountPaise: 500, kind: "emi", sourceId: "emi-row-1", sourceRevision: 2, scheduleVersion: 3 },
       { date: "2026-11-02", amountPaise: 100, kind: "compliance", sourceId: "compliance-1", sourceRevision: 4 },
     ],
-    completeness: [{ source: "finance", status: "complete" }, { source: "fuel", status: "complete" }],
+    completeness: [
+      { source: "finance", status: "complete" }, { source: "fuel", status: "complete" },
+      { source: "active-driving-day-distance", status: "complete" },
+      { source: "maintenance-accruals", status: "complete" },
+    ],
     ...overrides,
   };
 }
@@ -89,7 +93,10 @@ describe("Full-cost breakeven calculation v1", () => {
 
   it("retains source revisions and marks periods incomplete when a source is not complete", () => {
     const result = calculateFullCostBreakevenV1(fixture({
-      completeness: [{ source: "fuel", status: "incomplete", detail: "awaiting full checkpoint" }],
+      completeness: [
+        { source: "fuel", status: "incomplete", detail: "awaiting full checkpoint" },
+        { source: "active-driving-day-distance", status: "complete" },
+      ],
     }));
     expect(result.provenance.sourceIds).toContain("emi-row-1");
     expect(result.provenance.sourceRevisions).toContainEqual({ sourceId: "emi-row-1", revision: 2, scheduleVersion: 3 });
@@ -104,6 +111,28 @@ describe("Full-cost breakeven calculation v1", () => {
         distanceSourceId: "d", distanceSourceRevision: 1 }],
     }))).toThrow("breakeven_fuel_rate_unavailable");
   });
+
+  it("withholds an unavailable Fuel component without withholding verified Maintenance", () => {
+    const result = calculateFullCostBreakevenV1(fixture({
+      dailyActivity: [{
+        date: "2026-11-01", businessKm: 10, fuelCostPaise: 0, maintenanceCostPaise: 200,
+        distanceSourceId: "distance-verified", distanceSourceRevision: 2,
+        sourceRefs: [{ sourceId: "maintenance-accrual-1", revision: 3 }],
+      }],
+      completeness: [
+        { source: "fuel-rate-history", status: "unavailable", detail: "No qualifying full-tank interval is available." },
+        { source: "maintenance-accruals", status: "complete" },
+        { source: "active-driving-day-distance", status: "complete" },
+      ],
+    }));
+    expect(result.componentResults.fuel).toMatchObject({
+      status: "unavailable",
+      reason: "No qualifying full-tank interval is available.",
+    });
+    expect("value" in result.componentResults.fuel).toBe(false);
+    expect(result.componentResults.maintenance).toMatchObject({ status: "available", value: 200 });
+  });
+
   it("accepts explicit daily source amounts and preserves every source revision", () => {
     const result = calculateFullCostBreakevenV1(fixture({
       dailyActivity: [{
@@ -112,7 +141,12 @@ describe("Full-cost breakeven calculation v1", () => {
         sourceRefs: [{ sourceId: "accrual-a", revision: 2 }, { sourceId: "fuel-purchase-a", revision: 3 }],
       }],
       datedCosts: [],
-      completeness: [{ source: "annual-allocation", status: "complete" }],
+      completeness: [
+        { source: "annual-allocation", status: "complete" },
+        { source: "fuel-rate-history", status: "complete" },
+        { source: "maintenance-accruals", status: "complete" },
+        { source: "active-driving-day-distance", status: "complete" },
+      ],
     }));
     expect(result.daily[0].costs.fuel).toBe(1250);
     expect(result.daily[0].costs.maintenance).toBe(300);
@@ -161,6 +195,19 @@ describe("Full-cost breakeven calculation v1", () => {
       { month: "2024-02", totalCostPaise: 200 }, { month: "2024-03", totalCostPaise: 100 },
     ]);
     expect(result.yearly).toEqual([{ year: "2024", totalCostPaise: 300 }]);
+  });
+
+  it("withholds shared prerequisites with reasons and no values when their source identities are missing", () => {
+    const result = calculateFullCostBreakevenV1(fixture({
+      dailyActivity: [],
+      datedCosts: [],
+      completeness: [],
+    }));
+    for (const prerequisite of Object.values(result.sharedPrerequisites)) {
+      expect(prerequisite.status).toBe("unavailable");
+      expect("value" in prerequisite).toBe(false);
+      expect(prerequisite.reason).toBeTruthy();
+    }
   });
 
 });
