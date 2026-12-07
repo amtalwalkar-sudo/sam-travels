@@ -122,13 +122,13 @@ describe("Phase 4B canonical browser backup participant inventory", () => {
     ), "utf8")) as { database?: { version?: number } };
 
     expect(RECORD_ENVELOPE_SCHEMA_VERSION).toBe(1);
-    expect(nativeEnvelopeSource).toMatch(/CURRENT_SCHEMA_VERSION\\s*=\\s*1/);
+    expect(nativeEnvelopeSource).toMatch(/CURRENT_SCHEMA_VERSION\s*=\s*1/);
     expect(BACKUP_SNAPSHOT_SCHEMA_VERSION).toBe(1);
     expect(BROWSER_DATABASE_SCHEMA_VERSION).toBe(6);
     expect(browserDatabase.verno).toBe(BROWSER_DATABASE_SCHEMA_VERSION);
-    expect(roomSource).toMatch(/LOCAL_DATABASE_SCHEMA_VERSION\\s*=\\s*3/);
-    expect(roomSource).toMatch(/Migration\\(1,\\s*2\\)/);
-    expect(roomSource).toMatch(/Migration\\(2,\\s*3\\)/);
+    expect(roomSource).toMatch(/LOCAL_DATABASE_SCHEMA_VERSION\s*=\s*3/);
+    expect(roomSource).toMatch(/Migration\\(1,\s*2\\)/);
+    expect(roomSource).toMatch(/Migration\\(2,\s*3\\)/);
     expect(roomSchemaV2.database?.version).toBe(2);
     expect(roomSchemaV3.database?.version).toBe(3);
     expect(roomSource).not.toMatch(/fallbackToDestructiveMigration/);
