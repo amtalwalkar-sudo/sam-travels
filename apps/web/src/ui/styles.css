@@ -53,7 +53,7 @@ button{font:inherit}
 .topbar{flex:0 0 auto;min-height:68px;padding:11px 17px;background:rgba(255,255,255,.96);border-bottom:1px solid #e8edf0;gap:12px}
 .brand{gap:10px;min-width:0}.brand-mark{width:38px;height:38px;border-radius:11px;background:#25495d;font-size:13px}.brand strong{font-size:14px;letter-spacing:-.2px}.brand span{margin-top:3px;font-size:10px;color:#82909a}
 .network{flex:0 0 auto;padding:9px 12px;font-size:11px}
-.screen-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 16px calc(230px + var(--app-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));scrollbar-width:thin}
+.screen-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 16px calc(300px + var(--app-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));scrollbar-width:thin}
 .screen-heading{padding:26px 2px 18px}
 .screen-heading>small{font-size:10px;letter-spacing:.09em;font-weight:700;color:#87949c}
 .screen-heading h1{margin:6px 0 4px;font-size:29px;line-height:1.15;letter-spacing:-1px;color:#203642}
