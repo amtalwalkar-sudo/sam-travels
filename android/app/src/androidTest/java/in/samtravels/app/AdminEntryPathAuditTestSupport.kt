@@ -107,7 +107,7 @@ internal object AdminEntryPathAuditTestSupport {
         support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Business')n.click()})")
         assertTrue("Admin workspace returns after restart",
             support.await(activity, "!!document.querySelector('.admin-replacement-shell')", 15000))
-        support.eval(activity, "(()=>{const p=document.getElementById('admin-section-panel-finance');if(p?.hidden)document.getElementById('admin-section-trigger-finance')?.click()})()")
+        support.eval(activity, "document.getElementById('admin-section-trigger-costs')?.click()")
         assertTrue("Pending Platform Fee draft is recovered in the rendered Admin form",
             support.await(activity, """(()=>{const s=[...document.querySelectorAll('.admin-capability-panel')].find(n=>n.querySelector('h3')?.textContent==='Platform Fees');return s?.textContent.includes('Draft · pending')&&[...s.querySelectorAll('input')].some(i=>i.value==='FEE-$marker')})()""", 15000))
         support.eval(activity, "(()=>{const s=[...document.querySelectorAll('.admin-capability-panel')].find(n=>n.querySelector('h3')?.textContent==='Platform Fees');s?.querySelector('form button[type=submit]')?.click()})()")
