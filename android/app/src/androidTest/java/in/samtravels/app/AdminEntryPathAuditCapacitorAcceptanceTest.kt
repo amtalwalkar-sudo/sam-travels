@@ -31,8 +31,6 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
   val previousWorkSelection = db.records().get("work:selected-driver")
   val previousDriverState = db.records().get("driver-state")
   AdminTestUiControlSupport.resetDriverStateToIdle(db, java.time.Instant.now().toString())
-  // Historical backfill requires an inactive legacy driver, but the live setup
-  // still has exactly one active driver and one active vehicle.
   val historicalDriverId = "historical-backfill-" + UUID.randomUUID().toString().replace("-", "").take(12)
   val historicalAt = java.time.Instant.now().toString()
   val historicalData = JSONObject().put("schemaVersion", 1).put("driverId", historicalDriverId)
@@ -61,7 +59,7 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
       if (!support.await(activity, registrationField, 15000)) {
           support.click(activity, "Set up vehicle")
       }
-      assertTrue("Replacement Vehicle form opens after retirement",
+      assertTrue("Vehicle form",
           support.await(activity, registrationField, 15000))
       val registration = "MH" + UUID.randomUUID().toString().replace("-", "").take(8).uppercase()
       support.set(activity, "Registration number", registration)

@@ -115,7 +115,7 @@ class AdminFormsCapacitorAcceptanceTest {
             eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Business')n.click()})")
             assertTrue("Business workspace returns after Fuel recovery", await(activity, "!!document.querySelector('.admin-replacement-shell')", 15000))
             eval(activity, "(()=>{const b=document.getElementById('admin-section-trigger-compliance');if(b&&b.getAttribute('aria-expanded')!=='true')b.click()})()")
-            assertTrue("Compliance vehicle context; rendered=" + javascriptValue(activity, "document.querySelector('#admin-section-panel-compliance .admin-operating-vehicle-context')?.textContent || 'missing'") + "; active vehicle records=" + db.records().list().filter { row -> row.id.startsWith("feature:vehicle:") && org.json.JSONObject(row.json).getJSONObject("data").optString("lifecycleState") == "active" }.map { it.id },
+            assertTrue("Compliance vehicle context",
                 await(activity, "document.querySelector('#admin-section-panel-compliance .admin-operating-vehicle-context')?.textContent.includes('$registration')", 10000))
             assertTrue("No selector", await(activity,
                 "!document.querySelector('#admin-section-panel-compliance .admin-operating-vehicle-context select')", 10000))
