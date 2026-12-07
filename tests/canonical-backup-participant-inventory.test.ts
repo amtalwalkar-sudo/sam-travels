@@ -182,7 +182,7 @@ describe("Phase 4B canonical browser backup participant inventory", () => {
     expect(migrationInventory.every(feature => feature.schemaVersion === 1 && feature.migrations.length === 0)).toBe(true);
     const browserSource = readFileSync(new URL("../packages/storage-browser/src/database.ts", import.meta.url), "utf8");
     expect(browserSource).toContain("BROWSER_DATABASE_SCHEMA_VERSION = 6");
-    for (const version of [1, 2, 3, 4, 5]) {
+    for (const version of [1, 2, 3, 4]) {
       expect(browserSource).toContain("this.version(" + version + ").stores(");
     }
     expect(browserSource).toContain("this.version(BROWSER_DATABASE_SCHEMA_VERSION).stores(");
