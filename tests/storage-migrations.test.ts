@@ -311,4 +311,67 @@ describe("browser IndexedDB schema upgrades", () => {
     expect(await future.table("futureOnly").get("future-row")).toEqual({ id: "future-row" });
     future.close();
   });
+
+  it("aborts a browser schema upgrade atomically and retries through the production schema", async () => {
+    await createVersionFourDatabase();
+
+    const failingUpgrade = new Dexie(DATABASE_NAME);
+    failingUpgrade.version(4).stores({
+      records: "id,updatedAt,schemaVersion,deletedAt",
+      driverState: "id",
+      driverIntents: "&command.eventId,status,createdAt",
+      driverEvents: "&eventId,committedAt,revision",
+      driverOutbox: "&id,eventId,revision,delivered,createdAt",
+      backupCheckpoints: "&id,createdAt,status",
+      credentialVault: "&name,updatedAt",
+      credentialVaultMeta: "&id",
+    });
+    failingUpgrade.version(6).stores({
+      records: "id,updatedAt,schemaVersion,deletedAt",
+      driverState: "id",
+      driverIntents: "&command.eventId,status,createdAt",
+      driverEvents: "&eventId,committedAt,revision",
+      driverOutbox: "&id,eventId,revision,delivered,createdAt",
+      backupCheckpoints: "&id,createdAt,status",
+      credentialVault: "&name,updatedAt",
+      credentialVaultMeta: "&id",
+      diagnostics: "&id,timestamp",
+    }).upgrade(() => {
+      throw new Error("injected_browser_upgrade_abort");
+    });
+
+    await expect(failingUpgrade.open()).rejects.toThrow("injected_browser_upgrade_abort");
+    failingUpgrade.close();
+
+    const inspection = new Dexie(DATABASE_NAME);
+    inspection.version(4).stores({
+      records: "id,updatedAt,schemaVersion,deletedAt",
+      driverState: "id",
+      driverIntents: "&command.eventId,status,createdAt",
+      driverEvents: "&eventId,committedAt,revision",
+      driverOutbox: "&id,eventId,revision,delivered,createdAt",
+      backupCheckpoints: "&id,createdAt,status",
+      credentialVault: "&name,updatedAt",
+      credentialVaultMeta: "&id",
+    });
+    await inspection.open();
+    expect(inspection.verno).toBe(4);
+    expect(await inspection.table("records").get("finance:loan:legacy-v4")).toMatchObject({
+      revision: 7,
+      data: { principalPaise: 25000000, label: "legacy-v4" },
+    });
+    expect(await inspection.table("credentialVault").get("dropbox")).toMatchObject({
+      ciphertext: "ciphertext",
+    });
+    inspection.close();
+
+    await migrationDatabase.open();
+    expect(migrationDatabase.verno).toBe(BROWSER_DATABASE_SCHEMA_VERSION);
+    expect(await migrationDatabase.records.get("finance:loan:legacy-v4")).toMatchObject({
+      revision: 7,
+      data: { principalPaise: 25000000, label: "legacy-v4" },
+    });
+    expect(migrationDatabase.diagnostics).toBeDefined();
+  });
+
 });
