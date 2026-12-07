@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { DriverWorkflowPanel, type DriverWorkflowWorkspace } from "../packages/features/work";
+import { DriverWorkflowPanel, DriveShiftDutyControl, type DriverWorkflowWorkspace } from "../packages/features/work";
 
 function renderState(state: "idle" | "shift_active" | "going_to_pickup" | "trip_active") {
   const shiftOn = state !== "idle";
@@ -26,7 +26,10 @@ function renderState(state: "idle" | "shift_active" | "going_to_pickup" | "trip_
       submitCompletedTripFinancials: vi.fn(async () => undefined),
     },
   } as unknown as DriverWorkflowWorkspace;
-  return renderToStaticMarkup(createElement(DriverWorkflowPanel, { workspace }));
+  return renderToStaticMarkup(createElement("div", null,
+    createElement(DriveShiftDutyControl, { workspace }),
+    createElement(DriverWorkflowPanel, { workspace }),
+  ));
 }
 
 describe("Batch 2 Drive thumb-zone controls", () => {

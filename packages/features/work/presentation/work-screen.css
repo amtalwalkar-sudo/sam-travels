@@ -73,3 +73,13 @@
 .end-of-day-summary>header button{border:1px solid #dce5e9;border-radius:9px;background:#f6f8f9;padding:7px 10px;color:#526d7a;font-size:10px;font-weight:700}
 .end-of-day-source{display:block;margin-top:10px;color:#89969e;font-size:9px;overflow-wrap:anywhere}
 @media(max-width:380px){.driver-trip-dock{padding-right:10px;padding-left:10px}.end-of-day-metrics{grid-template-columns:1fr}.end-of-day-metrics>div{display:flex;align-items:center;justify-content:space-between;gap:8px}}
+
+/* Shift duty is the first Drive control, above the financial scroll content. */
+.drive-shift-duty-control{margin:0 0 14px;padding:16px;border:1px solid #e2e9ed;border-radius:17px;background:#fff;box-shadow:0 3px 14px rgba(32,54,68,.035)}
+.drive-shift-duty-control .driver-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.drive-shift-duty-control .driver-head small{font-size:9px;letter-spacing:.1em;font-weight:800;color:#7d8d96}
+.drive-shift-duty-control .driver-head h2{margin:5px 0 0;font-size:18px;color:#203d49;text-transform:capitalize}
+.drive-shift-duty-control .driver-selection{margin:12px 0 0}
+.drive-shift-duty-control .shift-end-confirmation{margin-top:12px;padding-top:12px;border-top:1px solid #edf1f3}
+.drive-shift-duty-control .shift-end-confirmation>div{grid-column:1/-1}
+.drive-shift-duty-control .shift-end-confirmation>button{min-height:44px}

@@ -49,16 +49,8 @@ export type DriverWorkflowPanelProps = Readonly<{
 }>;
 
 export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
-  const [shiftStartOdometer, setShiftStartOdometer] = useState("");
-  const [shiftEndOdometer, setShiftEndOdometer] = useState("");
   const [boundaryOdometer, setBoundaryOdometer] = useState("");
-  const [confirmingOffline, setConfirmingOffline] = useState(false);
-  const [shiftToggleMessage, setShiftToggleMessage] = useState("");
-  useEffect(() => {
-    setShiftStartOdometer("");
-    setShiftEndOdometer("");
-    setBoundaryOdometer("");
-  }, [workspace.driver?.state, workspace.driver?.lastConfirmedOdometerKm, workspace.driver?.shiftStartOdometerKm]);
+  useEffect(() => { setBoundaryOdometer(""); }, [workspace.driver?.state, workspace.driver?.lastConfirmedOdometerKm, workspace.driver?.shiftStartOdometerKm]);
   const {
     driver, pending, pendingBlocksWorkflow, pendingBoundary, boundaryAt, driverBusy,
     driverMessage, shiftOn, hasWorkDriverSelection,
@@ -68,31 +60,9 @@ export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
   const { retry, dispatch, updateCancellationFeeDraft, submitCancellationFee,
     updateCompletedTripFinancialDraft, submitCompletedTripFinancials } = workspace.actions;
   const swipeAction = getDriverSwipeAction(driver?.state);
-  const handleShiftToggle = () => {
-    setShiftToggleMessage("");
-    if (shiftOn) {
-      if (driver?.state === "shift_active" && !pendingBoundary && !pendingBlocksWorkflow) setConfirmingOffline(true);
-      return;
-    }
-    if (!driver || driver.state !== "idle" || !hasWorkDriverSelection || driverBusy || pendingBlocksWorkflow) return;
-    const odometer = Number(shiftStartOdometer || driver.lastConfirmedOdometerKm);
-    if (!Number.isSafeInteger(odometer) || odometer < (driver.lastConfirmedOdometerKm ?? 0)) {
-      setShiftToggleMessage("Enter a valid shift-start odometer before going Online.");
-      return;
-    }
-    void dispatch("shift_start", odometer);
-  };
 
   return (
 <section className="driver-card work-driver-card" style={driverPresentationCssVars}>
-        <div className="driver-head">
-          <div><small>YOUR CURRENT STATUS</small><h2>{!driver ? "Restoring your work" : driver.state.replaceAll("_", " ").replace(/\b\w/g, (c) => c.toUpperCase())}</h2></div>
-          <button type="button" className={"shift-duty-toggle" + (shiftOn ? " is-online" : "")}
-            aria-pressed={shiftOn} disabled={!driver || driverBusy || pendingBlocksWorkflow ||
-              (shiftOn ? driver.state !== "shift_active" || pendingBoundary : driver.state !== "idle" || !hasWorkDriverSelection)}
-            onClick={handleShiftToggle}>{shiftOn ? "Online · Go Offline" : "Go Online"}</button>
-        </div>
-        {shiftToggleMessage && <p className="shift-toggle-message" role="alert">{shiftToggleMessage}</p>}
         <p className="driver-message" aria-live="polite">{driverMessage}</p>
         <div className="driver-odometer-summary">
           <small>LATEST CONFIRMED ODOMETER</small>
@@ -100,17 +70,6 @@ export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
         </div>
         {!shiftOn && !hasWorkDriverSelection && <p className="driver-note" role="alert">Operating setup is incomplete. Add the business’s single Driver and Vehicle in Business → Driver and Vehicle. Work uses them automatically; no Admin person, role or manual selection is required.</p>}
         <div className="driver-actions driver-actions-stateful">
-          {!shiftOn && <>
-            <label className="driver-selection">Shift-start odometer (km)
-              <input type="number" min={driver?.lastConfirmedOdometerKm ?? 0} step="1" inputMode="numeric"
-                value={shiftStartOdometer || (driver?.lastConfirmedOdometerKm === undefined ? "" : String(driver.lastConfirmedOdometerKm))}
-                onChange={event => setShiftStartOdometer(event.target.value)} disabled={driverBusy} />
-            </label>
-            {driver?.lastConfirmedOdometerKm !== undefined && shiftStartOdometer !== "" &&
-              <small className="driver-note">Personal kilometres: {Math.max(0, Number(shiftStartOdometer) - driver.lastConfirmedOdometerKm)} km</small>}
-            {driver?.lastConfirmedOdometerKm === undefined && <small className="driver-note">First shift: personal kilometres are not available.</small>}
-
-          </>}
           {driver?.state === "shift_active" && <>
             {pendingBoundary && <div className="pending-list" role="alert">
               <strong>04:00 operational-day boundary reached</strong>
@@ -122,27 +81,6 @@ export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
               <small className="driver-note">Boundary: {boundaryAt ? new Date(boundaryAt).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"}) : "Pending"}</small>
             </div>}
 
-            {!pendingBoundary && confirmingOffline && driver?.shiftStartOdometerKm !== undefined && <>
-              <label className="driver-selection">Shift-end odometer (km)
-                <input type="number" min={driver.shiftStartOdometerKm} step="1" inputMode="numeric"
-                  value={shiftEndOdometer || String(driver.lastConfirmedOdometerKm ?? driver.shiftStartOdometerKm)}
-                  onChange={event => setShiftEndOdometer(event.target.value)} disabled={driverBusy} />
-              </label>
-              <small className="driver-note">Business kilometres: {Math.max(0, Number(shiftEndOdometer || driver.lastConfirmedOdometerKm || driver.shiftStartOdometerKm) - driver.shiftStartOdometerKm)} km</small>
-              <div className="shift-end-confirmation">
-                <button type="button" className="secondary-action" disabled={driverBusy} onClick={() => setConfirmingOffline(false)}>Keep Online</button>
-                <button type="button" className="primary-action" disabled={driverBusy || pendingBlocksWorkflow ||
-                  !Number.isSafeInteger(Number(shiftEndOdometer || driver.lastConfirmedOdometerKm || driver.shiftStartOdometerKm)) ||
-                  Number(shiftEndOdometer || driver.lastConfirmedOdometerKm || driver.shiftStartOdometerKm) < driver.shiftStartOdometerKm}
-                  onClick={() => { setConfirmingOffline(false); void dispatch("shift_end", Number(shiftEndOdometer || driver.lastConfirmedOdometerKm || driver.shiftStartOdometerKm)); }}>Confirm Offline</button>
-              </div>
-            </>}
-            {!pendingBoundary && confirmingOffline && driver?.shiftStartOdometerKm === undefined && <div className="shift-end-confirmation">
-              <p>End this legacy shift?</p>
-              <button type="button" className="secondary-action" onClick={() => setConfirmingOffline(false)}>Keep Online</button>
-              <button type="button" className="primary-action" disabled={driverBusy || pendingBlocksWorkflow}
-                onClick={() => { setConfirmingOffline(false); void dispatch("shift_end"); }}>Confirm Offline</button>
-            </div>}
             {!driver?.shiftContext && <small className="driver-note">This shift uses legacy v1 history. End it and start a new shift to create v2 trips with a fixed Driver and Vehicle snapshot.</small>}
           </>}
 

@@ -3,6 +3,7 @@ import { WorkScreenHeading } from "./WorkScreenHeading";
 import { WorkScreenShell } from "./WorkScreenShell";
 import { WorkScreenStatus } from "./WorkScreenStatus";
 import { DriverWorkflowPanel } from "./DriverWorkflowPanel";
+import { DriveShiftDutyControl } from "./DriveShiftDutyControl";
 import { DriveFinancialProgress } from "./DriveFinancialProgress";
 import { EndOfDaySummary } from "./EndOfDaySummary";
 
@@ -15,6 +16,7 @@ export function DriveScreen({ context }: { context: DriveScreenContextV1 }) {
       status={<WorkScreenStatus ready={workspace.ready} error={workspace.error} />}
       workflow={
         <>
+          <DriveShiftDutyControl workspace={workspace} />
           {loadDaily && <DriveFinancialProgress loadDaily={loadDaily} refreshKey={workspace.driver?.revision ?? 0} />}
           {workspace.lastShiftEnd && loadDaily && <EndOfDaySummary shiftEnd={workspace.lastShiftEnd} loadDaily={loadDaily} />}
           <DriverWorkflowPanel workspace={workspace} />

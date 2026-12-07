@@ -40,6 +40,7 @@ export type { DriveScreenContextV1, DriveScreenWorkspaceV1, DriveDailyReadModelV
 export { WorkScreenShell } from "./presentation/WorkScreenShell";
 export { EndOfDaySummary } from "./presentation/EndOfDaySummary";
 export { DriverWorkflowPanel } from "./presentation/DriverWorkflowPanel";
+export { DriveShiftDutyControl } from "./presentation/DriveShiftDutyControl";
 export type { DriverWorkflowWorkspace } from "./presentation/DriverWorkflowPanel";
 export type { WorkScreenShellProps } from "./presentation/WorkScreenShell";
 export { driverPresentationContract, driverPresentationCssVars } from "./presentation/driver-presentation";
