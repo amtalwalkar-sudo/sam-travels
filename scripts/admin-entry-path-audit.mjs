@@ -267,11 +267,14 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
   }
 
   // Cancellation-fee submission returns to shift_active and must not
-  // create a trip. End Shift is available at this ready stage; a manual swipe
-  // is required before pickup approach begins again.
+  // create a trip. The Offline toggle opens the pre-commit odometer confirmation.
   await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
+  assert.equal(await page.getByRole("button", { name: "Online · Go Offline", exact: true }).count(), 1,
+    "Offline toggle must be offered at the ready shift_active stage");
+  await page.getByRole("button", { name: "Online · Go Offline", exact: true }).click();
   assert.equal(await page.getByLabel("Shift-end odometer (km)").count(), 1,
-    "shift end must be offered at the ready shift_active stage");
+    "shift-end odometer must appear in the pre-commit confirmation");
+  await page.getByRole("button", { name: "Keep Online", exact: true }).click();
 
   // Verify End Shift has the same durable pending/failure/retry discipline:
   // a denied fix must not close the shift, a pending fix must not advance it,
