@@ -150,9 +150,21 @@ try {
   await page.getByRole("button", { name: "Save monthly target", exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Monthly Driver Target saved." }).waitFor();
   await adminSections.getByRole("button", { name: "Costs & EMI", exact: true }).click();
-  await page.getByRole("spinbutton", { name: "Amount (₹)", exact: true }).fill(preBusinessAmount);
-  await page.getByLabel("What was this cost for?").fill(note);
-  await page.getByRole("button", { name: "Add pre-business cost", exact: true }).click();
+  await page.getByLabel("Amount (₹)", { exact: true }).fill(preBusinessAmount);
+  await page.getByLabel("What was this cost for?", { exact: true }).fill(note);
+  const addPreBusinessCost = page.getByRole("button", { name: "Add pre-business cost", exact: true });
+  await page.waitForFunction(() => {
+    const button = [...document.querySelectorAll("button")].find(item => item.textContent?.trim() === "Add pre-business cost");
+    return Boolean(button && !button.disabled);
+  }, { timeout: 10000 }).catch(async () => {
+    const state = await page.locator(".admin-capability-form").evaluate(form => ({
+      fields: [...form.querySelectorAll("input")].map(input => ({ value: input.value, disabled: input.disabled })),
+      buttonDisabled: form.querySelector("button[type=submit]")?.disabled,
+      draft: form.querySelector("small")?.textContent ?? null,
+    }));
+    throw new Error("pre_business_cost_form_not_submittable:" + JSON.stringify(state));
+  });
+  await addPreBusinessCost.click();
   await page.getByRole("status").filter({ hasText: "Pre-business cost entry saved." }).waitFor();
   await page.getByText(note, { exact: true }).waitFor();
   const acceptanceRecords = buildPerformanceBackfillCorrectionFixtureV1(
