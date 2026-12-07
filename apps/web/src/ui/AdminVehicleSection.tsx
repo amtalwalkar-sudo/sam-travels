@@ -144,7 +144,9 @@ export function VehicleSection({ autoStartOnEmpty = false, onSummaryChange }: { 
     } finally { setSaving(false); }
   }
 
-  const operatingVehicle = vehicles.find(vehicle => vehicle.data.lifecycleState === "active") ?? vehicles[0];
+  // Retired records remain in history, but only an active Vehicle can serve Work.
+  // With no active Vehicle, keep first-time setup available for its replacement.
+  const operatingVehicle = vehicles.find(vehicle => vehicle.data.lifecycleState === "active");
 
   return <div className="admin-capability-panel">
     <p className="admin-hint">This is the business’s operating car. Registration, ownership and vehicle-specific records belong to this Vehicle, not to a person. Work uses the single active Vehicle automatically; no vehicle selection is needed. Registration number cannot be changed after creation.</p>
