@@ -13,6 +13,11 @@ describe("Admin presentation dependency boundaries", () => {
     }
   });
 
+  it("keeps the floating Fuel entry launcher off the Business/Admin form surface", () => {
+    const app = source("../apps/web/src/ui/App.tsx");
+    expect(app).toContain('{activeScreen !== "Admin" && <FuelEntryPanel />}');
+  });
+
   it("keeps the Admin workspace as a composition-only shell", () => {
     const workspace = source("../apps/web/src/ui/AdminWorkspace.tsx");
     for (const forbidden of ["AdminPresentationServices", "financeLoans", "financeLoanPrepayments", "useAdminWorkspaceServices", "AtomicRecordRepository"]) {
