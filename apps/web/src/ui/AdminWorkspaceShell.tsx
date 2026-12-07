@@ -4,6 +4,7 @@ import "./AdminWorkspaceShell.css";
 export type AdminSectionContribution = Readonly<{
   id: string;
   label: string;
+  summary?: string;
   content: ReactNode;
 }>;
 
@@ -38,8 +39,11 @@ export function AdminWorkspaceShell({
             <button id={triggerId} className="admin-replacement-section-trigger" type="button"
               aria-expanded={expanded} aria-controls={panelId}
               onClick={() => setExpandedSection(current => current === section.id ? null : section.id)}>
-              <span>{section.label}</span>
-              <span className="admin-replacement-chevron" aria-hidden="true">{expanded ? "−" : "+"}</span>
+              <span className="admin-replacement-section-label">{section.label}</span>
+              <span className="admin-replacement-section-trailing">
+                {section.summary ? <span className="admin-replacement-summary">{section.summary}</span> : null}
+                <span className="admin-replacement-chevron" aria-hidden="true">{expanded ? "−" : "+"}</span>
+              </span>
             </button>
           </h3>
           <div id={panelId} className="admin-replacement-section-content" hidden={!expanded}
