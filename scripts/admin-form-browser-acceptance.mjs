@@ -35,7 +35,6 @@ const futurePaymentDate = futureDateOffsetDays(1);
 const nextEmiAfterFuturePaymentDate = futurePaymentDate < nextEmiDueDate
   ? nextEmiDueDate
   : monthDateOffset(2);
-
 const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", "4173", "--strictPort"], {
   detached: true, stdio: "ignore",
 });
@@ -62,7 +61,6 @@ try {
   await exerciseAdminRecordCommitFailure(page,
     () => page.getByRole("button", { name: /Set business start date|Save changes/, exact: true }).click(),
     "Business start date saved.", "Business start date");
-
   console.log("Business Setup form saved and authoritative setting rendered.");
   const readOperatingRecords = async () => page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");
@@ -108,7 +106,6 @@ try {
     throw new Error("multiple_vehicle_creation_action_must_not_be_available");
   }
   console.log("Single operating Vehicle is present and used automatically:", registration);
-
   await page.getByRole("button", { name: "Driver", exact: true }).click();
   operatingRecords = await readOperatingRecords();
   if (operatingRecords.drivers.length === 0) {
@@ -135,8 +132,7 @@ try {
   if (await page.getByRole("button", { name: "Add driver", exact: true }).count()) {
     throw new Error("multiple_driver_creation_action_must_not_be_available");
   }
-  console.log("Single operating Driver is selected automatically for Work and attached to the single Vehicle.");
-
+  console.log("Driver automatically selected and assigned.");
   await page.getByRole("button", { name: "Compliance", exact: true }).click();
   await page.getByLabel("Compliance type / name").waitFor({ state: "visible", timeout: 10000 });
   await page.getByLabel("Compliance type / name").fill("Acceptance Insurance");
@@ -148,7 +144,6 @@ try {
     () => page.getByRole("button", { name: "Save record", exact: true }).click(),
     "Compliance record saved.", "Compliance create/renew");
   await page.locator("#admin-section-summary-compliance").getByText("1 record", { exact: true }).waitFor({ state: "visible" });
-
   await page.getByRole("heading", { name: "Traffic Challans", exact: true }).waitFor({ state: "visible" });
   await page.getByLabel("Payment date").fill(today);
   await page.getByLabel("Vehicle", { exact: true }).fill(vehicleId);
@@ -268,7 +263,7 @@ try {
       await reloadAdminSection(page, "Costs & EMI");
       await waitForPendingExpenseForm(page);
     });
-  console.log("Loan, payment, reversal, prepayment, settlement, Platform Fee and Miscellaneous Expense workflows submitted.");
+  console.log("Finance workflows submitted.");
   await page.getByRole("button", { name: "Vehicle", exact: true }).click();
   await page.getByRole("button", { name: "Start service visit", exact: true }).click();
   await page.getByLabel("Maintenance type").fill("Scheduled service");
@@ -287,7 +282,6 @@ try {
       await page.getByRole("button", { name: "Close and keep draft", exact: true }).click();
       await page.getByRole("button", { name: "Resume draft", exact: true }).click();
     });
-
   await page.locator("#admin-section-panel-vehicle .admin-vehicle-context select").first().selectOption("expense");
   await page.getByRole("button", { name: "Start general expense", exact: true }).click();
   await page.getByLabel("Expense name").fill("Acceptance tyre repair");
@@ -312,13 +306,12 @@ try {
       await page.getByRole("button", { name: "Close and keep draft", exact: true }).click();
       await page.getByRole("button", { name: "Resume draft", exact: true }).click();
     });
-  console.log("Maintenance visit, general expense and effective-date rate workflows submitted.");
+  console.log("Maintenance workflows submitted.");
   await page.getByRole("button", { name: "Driver", exact: true }).click();
   await page.getByLabel("Monthly Driver Target (₹)").fill("45000");
   await exerciseAdminRecordCommitFailure(page,
     () => page.getByRole("button", { name: "Save monthly target", exact: true }).click(),
     "Monthly Driver Target saved.", "Monthly Driver Target");
-
   await page.getByRole("button", { name: "Costs & EMI", exact: true }).click();
   const costsPanel = page.locator("#admin-section-panel-costs");
   await costsPanel.getByLabel("Amount (₹)").fill("12500");
@@ -326,7 +319,6 @@ try {
   await exerciseAdminRecordCommitFailure(page,
     () => costsPanel.getByRole("button", { name: "Add pre-business cost", exact: true }).click(),
     "Pre-business cost entry saved.", "Pre-business cost");
-
   await costsPanel.getByText("Pre-launch vehicle registration", { exact: true }).waitFor({ state: "visible" });
   await page.getByRole("button", { name: "Driver", exact: true }).click();
   await page.getByLabel("Operational date").fill(today);
@@ -338,7 +330,7 @@ try {
   await page.getByText("driver-target-achievement", { exact: true }).waitFor({ state: "visible" });
   await page.getByText("Affected calculations:", { exact: false }).first().waitFor({ state: "visible" });
   console.log("Admin calculation diagnostics rendered source readiness, active-day/target dependency states and source revisions.");
-  console.log("Performance monthly Driver Target and multiple-entry pre-business cost Admin forms passed.");
+  console.log("Performance and pre-business cost workflows passed.");
   await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Performance", exact: true }).click();
   await page.getByRole("heading", { name: "Performance overview", exact: true }).waitFor({ state: "visible" });
   await page.getByRole("button", { name: "Refresh performance", exact: true }).click();
