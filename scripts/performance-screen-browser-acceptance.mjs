@@ -140,15 +140,16 @@ try {
 
   await saveSingleAdminIdentity(page, "Performance Screen Acceptance Admin");
 
-  await adminSections.getByRole("button", { name: "Business setup", exact: true }).click();
+  await adminSections.getByRole("button", { name: "Vehicle", exact: true }).click();
   await page.getByLabel("Business start date").fill(businessStartDate);
   await page.getByRole("button", { name: /Set business start date|Save changes/, exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Business start date saved." }).waitFor();
 
-  await adminSections.getByRole("button", { name: "Performance", exact: true }).click();
+  await adminSections.getByRole("button", { name: "Driver", exact: true }).click();
   await page.getByLabel("Monthly Driver Target (₹)").fill(targetRupees);
   await page.getByRole("button", { name: "Save monthly target", exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Monthly Driver Target saved." }).waitFor();
+  await adminSections.getByRole("button", { name: "Costs & EMI", exact: true }).click();
   await page.getByLabel("Amount (₹)").fill(preBusinessAmount);
   await page.getByLabel("What was this cost for?").fill(note);
   await page.getByRole("button", { name: "Add pre-business cost", exact: true }).click();
