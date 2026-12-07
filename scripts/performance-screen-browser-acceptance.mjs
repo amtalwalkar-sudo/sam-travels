@@ -157,7 +157,7 @@ try {
     const button = [...document.querySelectorAll("button")].find(item => item.textContent?.trim() === "Add pre-business cost");
     return Boolean(button && !button.disabled);
   }, { timeout: 10000 }).catch(async () => {
-    const state = await page.locator(".admin-capability-form").evaluate(form => ({
+    const state = await page.locator('section[aria-label="Pre-business costs"] .admin-capability-form').evaluate(form => ({
       fields: [...form.querySelectorAll("input")].map(input => ({ value: input.value, disabled: input.disabled })),
       buttonDisabled: form.querySelector("button[type=submit]")?.disabled,
       draft: form.querySelector("small")?.textContent ?? null,
