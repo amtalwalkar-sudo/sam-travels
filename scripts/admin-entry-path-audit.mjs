@@ -67,7 +67,6 @@ async function readBrowserRecords(page) {
     return rows;
   });
 }
-
 async function readBrowserDriverEvents(page) {
   return page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");
@@ -85,7 +84,6 @@ async function readBrowserDriverEvents(page) {
     return rows;
   });
 }
-
 async function readTripObligation(page, kind, status) {
   return page.evaluate(async ({ kind, status }) => {
     const request = indexedDB.open("sam-travels-browser");
@@ -104,7 +102,6 @@ async function readTripObligation(page, kind, status) {
       row.data?.kind === kind && row.data?.status === status) ?? null;
   }, { kind, status });
 }
-
 async function waitForTripObligation(page, kind, status) {
   for (let attempt = 0; attempt < 30; attempt++) {
     const row = await readTripObligation(page, kind, status);
@@ -131,7 +128,6 @@ async function waitForTripObligation(page, kind, status) {
   throw new Error(kind + "_" + status + "_not_committed: " +
     JSON.stringify({ message, rows }));
 }
-
 async function completeWorkSwipe(page, label) {
   const slider = page.getByRole("slider", { name: "Swipe to " + label });
   await slider.waitFor({ state: "visible", timeout: 15000 });
