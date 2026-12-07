@@ -29,6 +29,8 @@ export type BreakevenDailyActivityV1 = Readonly<{
   fuelCostPaise?: number;
   maintenanceCostPaise?: number;
   sourceRefs?: readonly Readonly<{ sourceId: string; revision: number }>[];
+  fuelSourceRefs?: readonly Readonly<{ sourceId: string; revision: number }>[];
+  maintenanceSourceRefs?: readonly Readonly<{ sourceId: string; revision: number }>[];
   distanceSourceId: string;
   distanceSourceRevision: number;
 }>;
@@ -107,8 +109,7 @@ export type BreakevenPeriodResultV1 = Readonly<{
     completeness: readonly BreakevenCompletenessV1[];
   }>;
 }>;
-const DAY_MS = 86_400_000;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const DAY_MS = 86_400_000, DATE = /^\d{4}-\d{2}-\d{2}$/;
 const KINDS: readonly BreakevenCostKindV1[] = Object.freeze([
   "fuel", "maintenance", "platform-fee", "traffic-challan", "miscellaneous", "compliance", "emi",
 ]);
@@ -316,11 +317,10 @@ export function calculateFullCostBreakevenV1(input: BreakevenInputV1): Breakeven
     const sourceState = sourceStates.find(state => state && state.status !== "complete") ?? sourceStates[0];
     const ready = sourceStates.every(state => state?.status === "complete");
     const provenance = definition.costKind === "fuel" || definition.costKind === "maintenance"
-      ? input.dailyActivity.flatMap(activity => activity.sourceRefs ?? [
-          { sourceId: activity.distanceSourceId, revision: activity.distanceSourceRevision },
-        ]).filter(ref => definition.costKind === "fuel"
-          ? /fuel|distance|daily-business-km/i.test(ref.sourceId)
-          : /maintenance|distance|daily-business-km/i.test(ref.sourceId))
+      ? input.dailyActivity.flatMap(activity => (definition.costKind === "fuel" ? activity.fuelSourceRefs : activity.maintenanceSourceRefs)?.length
+        ? (definition.costKind === "fuel" ? activity.fuelSourceRefs! : activity.maintenanceSourceRefs!)
+        : (activity.sourceRefs ?? [{ sourceId: activity.distanceSourceId, revision: activity.distanceSourceRevision }]).filter(ref => definition.costKind === "fuel" ? /fuel|distance|daily-business-km/i.test(ref.sourceId) : /maintenance|distance|daily-business-km/i.test(ref.sourceId))
+      )
       : input.datedCosts.filter(cost => cost.kind === definition.costKind)
           .flatMap(cost => cost.sourceRefs?.length ? cost.sourceRefs : [
             { sourceId: cost.sourceId, revision: cost.sourceRevision },

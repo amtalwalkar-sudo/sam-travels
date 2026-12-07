@@ -219,3 +219,75 @@ Fuel historical maturation and automatic backfill remain explicitly deferred. If
 - scripts/performance-screen-browser-acceptance.mjs checks all seven cost-component rows and rejects numeric amounts for unavailable/incomplete components.
 - The latest source head passed web regression/build/rendered PWA and architecture gates. Android and dependent backup/restore gates were still running at the time of this documentation update; exact-head CI must be rerun after this documentation commit.
 - Fuel historical backfill and physical phone testing remain deferred. PR #115 remains draft and unmerged.
+
+
+## Phase 3 — Fuel historical maturation (PR #116)
+
+**Status:** Implementation in progress on `feature/fuel-historical-maturation`. The historical interval projection and Full-Cost integration are committed; exact-head CI and all cross-platform/UI acceptance gates remain pending. Do not mark this phase complete until they pass.
+
+| Requirement | Implementation | Automated regression coverage | Status |
+|---|---|---|---|
+| Derive daily historical Fuel from completed full-to-full intervals and exact Work odometer overlap | `packages/application/src/full-cost-breakeven-fuel-historical-allocation.ts`; `full-cost-breakeven-fuel-projection.ts` | `tests/full-cost-breakeven-fuel-historical-allocation.test.ts` | Implemented; CI pending |
+| Exclude opening baseline and personal odometer gaps; include partial and closing purchases | Existing `calculateFuelIntervals` consumed by historical allocation | Historical allocation regression suite | Implemented; CI pending |
+| Withhold open intervals, incomplete Work allocations and unsupported dates | Historical allocation emits incomplete daily status/reason; Fuel readiness updated independently | Open interval, unallocated Work and partial coverage cases | Implemented; CI pending |
+| Recompute from corrected source revisions and remain deterministic on retry | Projection rebuilt from corrected purchase snapshot; correction refs retained by Full-Cost | Corrected purchase revision and retry determinism case | Implemented; CI pending |
+| Fuel failures do not prevent Maintenance processing | Fuel projection catches calculation errors and marks only Fuel readiness incomplete; Maintenance projection remains separately invoked | Existing source-isolation suite; targeted regression pending | Implemented; CI pending |
+| Rendered Full-Cost/Performance values and readiness | Existing rendered Performance surfaces consume Full-Cost projection | Pending | Pending |
+| Browser–Android/Room parity | Shared Work source facts are preserved; native projection parity has not yet been implemented/verified | Pending | Pending |
+| Encrypted backup/restore and restored recomputation | Existing Work/Fuel source backup coverage; historical derived projection is recomputed, not persisted | Pending | Pending |
+
+## Phase 2 closeout — 2026-12-06
+
+**Status: closed on PR #115 head `aaaa7d2257323fb23ffbb51e90baa0f82c4677bb`.** Exact-head pull-request CI run #7290 (run ID `47565920753`) passed all six required jobs: web regression/build/rendered PWA acceptance, architecture, Android Room/workflow/backup reliability, production geocoder verification, cross-platform encrypted backup restore, and integrated regression gate. The web acceptance includes the rendered Admin calculation-diagnostics panel, Full-Cost readiness, Performance/Driver Target/Passbook, Work/Shift, Fuel entry, Maintenance history and Admin forms.
+
+This closeout supersedes older Phase 2 entries above that say the Admin diagnostics browser acceptance or exact-head Android/backup gates are pending. Physical phone testing remains deferred to the final stage. PR #115 remains draft and unmerged.
+
+**Phase numbering:** this repository-wide ledger defines independent source reads/readiness, Full-Cost composition and Driver Target as Phase 2 (PR #115). Fuel historical maturation/backfill is Phase 3 (PR #116); the Fuel implementation plan's local sequence numbering does not rename the repository-wide phases.
+
+## Phase boundary correction — authoritative plan checked 2026-12-06
+
+The approved phase plan at `docs/CALCULATION_INPUT_DEPENDENCY_INVESTIGATION.md` defines **Phase 2** as independent source boundaries **and historical Fuel rate maturation** (Phase 2, items 1–6 at lines 943–953). Therefore:
+- PR #115 closes the source-isolation implementation slice only; its exact-head CI run #7290 / `47565920753` passed all six required jobs.
+- PR #116 is the remaining Phase 2 Fuel-maturation/backfill slice. It is not Phase 3.
+- Phase 2 remains OPEN until PR #116's full acceptance is complete: correction/reversal and retry coverage, rendered Full-Cost/Performance historical values and withheld states, explicit browser–Room parity, explicit encrypted backup/restore recomputation from restored Fuel + Work facts, updated acceptance evidence, and green exact-head CI.
+- Phase 3 must not begin before those gates are closed. Physical phone testing remains deferred to the final stage and is not represented as completed by CI.
+- Earlier entries in this ledger that label PR #116 as Phase 3 or declare overall Phase 2 closed are superseded by this correction.
+
+## Phase 2 — Fuel historical maturation closeout update — 2026-12-06
+
+This section supersedes the older ledger headings above that label PR #116 as Phase 3. The authoritative phase plan includes historical Fuel rate maturation in Phase 2. Phase 2 is **still open** pending the latest shared-fixture Android Room parity CI.
+
+| Requirement | Implementation / evidence | Automated verification | Status |
+|---|---|---|---|
+| Historical daily Fuel allocation from completed full-to-full intervals and exact confirmed Work odometer overlap | `packages/application/src/full-cost-breakeven-fuel-historical-allocation.ts` integrated through Full-Cost Fuel projection | `tests/full-cost-breakeven-fuel-historical-allocation.test.ts` | Passed run #47576446433 on exact head `6b68596e8ce20277833f2ea8d5979283f97fb73a` |
+| Multiple intervals, purchase correction/reversal, odometer regression, Work-distance correction and deterministic retry | Same derived projection; no second persisted authority | Historical allocation regression suite | Passed run #475764 |
+| Fuel-only failure isolation from Maintenance | Fuel projection readiness is scoped to Fuel; Maintenance accrual remains independent | `tests/full-cost-breakeven-fuel-service-integration.test.ts` and source-isolation suite | Passed run #475764 |
+| Rendered historical amount, withheld state and component-specific provenance | `PerformanceFullCostReadinessPanel` consumes Full-Cost component results and distinct Fuel/Work refs | `tests/full-cost-breakeven-readiness-panel.test.tsx` | Passed run #475764 |
+| Encrypted browser backup/restore recomputes historical allocation from restored Fuel + Work source facts | Browser snapshot export/encrypt/decrypt/restore then re-runs the historical projection | `tests/business-expenses-backup.test.ts` | Passed run #475764 |
+| Browser–Android/Room parity over identical canonical Fuel + Work facts | Shared fixture `android/app/src/androidTest/assets/fuel-historical-projection-v1.json`; TypeScript projection test and Android Room round-trip/backup-restore test consume it | `tests/full-cost-breakeven-fuel-room-parity.test.ts`; `FuelHistoricalRoomParityTest.kt` | Added at `30168c6`; exact-head CI pending |
+| Physical device operation | Deferred until final stage by explicit project decision | Manual phone test | Deferred; not a CI gate |
+
+**Exact-head CI evidence:** run #47576446433 passed all six required jobs on `6b68596e8ce20277833f2ea8d5979283f97fb73a`: web, architecture, Android, production geocoder verification, cross-platform encrypted backup/restore, and integrated regression. This does not yet cover the newly added shared-fixture Room parity test at `30168c6`.
+
+**Phase boundary:** PR #116 remains the Phase 2 Fuel-maturation/backfill slice, not Phase 3. Keep Phase 3 paused until the shared fixture's browser and Android tests pass on the same exact head, all six required CI jobs are green on that head, and the acceptance matrix is updated with that evidence. PR #116 remains draft and unmerged.
+
+
+## Phase 2 Fuel historical maturation — final exact-head verification — 2026-12-06
+
+**Automated acceptance: complete.** Exact-head CI run #47582143758 passed all six required jobs on `ecfecff777976fe739cba70587102d7b018bd3e7`.
+
+| Requirement | Evidence | Status |
+|---|---|---|
+| Historical interval projection, corrections/reversals, deterministic retry and exact Work odometer overlap | `tests/full-cost-breakeven-fuel-historical-allocation.test.ts`; web regression on exact head | Passed |
+| Fuel-only failure isolation; Maintenance remains independent | `tests/full-cost-breakeven-fuel-service-integration.test.ts` and source-isolation suite | Passed |
+| Rendered Full-Cost historical amount, withheld states and Fuel/Work provenance | `tests/full-cost-breakeven-readiness-panel.test.tsx`; rendered browser acceptance on exact head | Passed |
+| Browser encrypted backup/restore recomputes from restored Fuel + Work source facts | `tests/business-expenses-backup.test.ts`; cross-platform encrypted backup restore gate | Passed |
+| Shared browser–Android Room parity using identical canonical fixture | `tests/full-cost-breakeven-fuel-room-parity.test.ts`; `FuelHistoricalRoomParityTest.kt` | Passed |
+| Android Room snapshot export, clear, restore and source-envelope/provenance verification | `FuelHistoricalRoomParityTest.kt`; Android job on exact head | Passed |
+| Architecture, web/rendered PWA, Android, production geocoder, encrypted cross-platform restore, integrated regression | CI run #47582143758 on `ecfecff777976fe739cba70587102d7b018bd3e7` | All six passed |
+
+The Android failure on the preceding head was a test-fixture defect: Fuel purchases referenced a Vehicle record that the fixture omitted. The test graph now contains the valid Vehicle-owned envelope and asserts it survives Room restore. Native relationship validation remains strict and unchanged.
+
+**Remaining non-CI item:** physical phone testing remains deferred to the agreed final stage. This does not invalidate the six green automated gates and is not represented as completed.
+
+**Phase boundary:** PR #116 completes the remaining Phase 2 Fuel historical maturation/backfill automated acceptance. Phase 3 remains paused until explicit project closeout authorization. PR #116 remains draft and unmerged.

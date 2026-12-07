@@ -12,6 +12,8 @@ import {
   calculateDailyBusinessExpenses, calculateFuelIntervals, calculateFuelCostRateHistory,
 } from "../packages/features/business-expenses";
 import { BusinessExpensesService } from "../packages/application/src/business-expenses-service";
+import { projectFuelHistoricalDailyAllocationsV1 } from "../packages/application/src/full-cost-breakeven-fuel-historical-allocation";
+import { createEncryptedBackup, decryptBackupWithRecoveryKey, generateBackupRecoveryKey, parseBackupPackage, serializeBackupPackage } from "../packages/features/backup";
 
 describe("Business Expenses browser backup participant", () => {
   let unregisterVehicle: (() => void) | undefined;
@@ -212,5 +214,93 @@ describe("Business Expenses browser backup participant", () => {
       },
     });
     await expect(exportBrowserSnapshot("0.1.0")).rejects.toThrow("business_expense_vehicle_not_found");
+  });
+
+  it("recomputes historical Fuel allocation from restored encrypted Fuel and Work source facts", async () => {
+    await seedVehicle();
+    const date = "2026-11-02";
+    const startAt = date + "T08:00:00.000Z";
+    const endAt = date + "T11:00:00.000Z";
+    const purchases = [
+      ["fuel-open", "07:00", 100, false, 99_999],
+      ["fuel-partial", "09:00", 120, true, 2_000],
+      ["fuel-close", "12:00", 150, false, 3_000],
+    ] as const;
+    for (const [id, time, odometerKm, partialRefill, amountPaise] of purchases) {
+      await browserDatabase.records.put({
+        id: "feature:business-expenses:fuel:" + id,
+        schemaVersion: 1, createdAt: timestamp, updatedAt: timestamp, source: "web", revision: 1,
+        businessDate: date, createdBy: { personId: "driver-1", role: "driver" },
+        data: { schemaVersion: 1, kind: "fuel_purchase", id: "feature:business-expenses:fuel:" + id,
+          revision: 1, businessDate: date, occurredAt: date + "T" + time + ":00.000Z",
+          vehicleId, odometerKm, pricePaisePerKg: 10_000, amountPaise, partialRefill },
+      });
+    }
+    await browserDatabase.driverEvents.bulkPut([
+      {
+        eventId: "shift-start", committedAt: startAt, revision: 1,
+        gps: { latitude: 19.076, longitude: 72.8777, horizontalAccuracyM: 8, fixAt: startAt, provider: "test" },
+        command: { schemaVersion: 1, workflowVersion: 2, commandId: "shift-start", eventId: "shift-start",
+          eventType: "shift_start", originSurface: "pwa", transitionAt: startAt, expectedPriorState: "idle",
+          expectedRevision: 0, idempotencyKey: "shift-start",
+          driverContext: { schemaVersion: 1, driverId: "driver-1", assignmentId: "assignment-1",
+            vehicleId, selectionRevision: 1, driverRevision: 1, vehicleRevision: 1, assignmentRevision: 1 },
+          odometer: { schemaVersion: 1, readingKm: 100 } },
+      },
+      {
+        eventId: "shift-end", committedAt: endAt, revision: 2,
+        gps: { latitude: 19.076, longitude: 72.8777, horizontalAccuracyM: 8, fixAt: endAt, provider: "test" },
+        command: { schemaVersion: 1, workflowVersion: 2, commandId: "shift-end", eventId: "shift-end",
+          eventType: "shift_end", originSurface: "pwa", transitionAt: endAt, expectedPriorState: "shift_active",
+          expectedRevision: 1, idempotencyKey: "shift-end",
+          odometer: { schemaVersion: 1, readingKm: 140, businessKm: 40 } },
+      },
+    ] as never[]);
+    const dailyId = "work:daily-business-km:" + encodeURIComponent(vehicleId) + ":" + date;
+    await browserDatabase.records.put({
+      id: dailyId, schemaVersion: 1, createdAt: endAt, updatedAt: endAt,
+      source: "integration", revision: 1,
+      data: { schemaVersion: 1, kind: "daily_business_kilometres", sourceEventContractVersion: 1,
+        vehicleId, operationalDate: date, totalBusinessKm: 40, unallocatedBusinessKm: 0,
+        entries: [{ shiftId: "shift-start", shiftStartEventId: "shift-start", shiftEndEventId: "shift-end",
+          shiftStartedAt: startAt, shiftEndedAt: endAt, startOdometerKm: 100, endOdometerKm: 140,
+          businessKm: 40, personalKm: 0, allocationStatus: "allocated" }] },
+    });
+
+    const exported = await exportBrowserSnapshot("0.1.0");
+    const { backup, recoveryKey } = await createEncryptedBackup({
+      plaintext: exported.plaintext,
+      manifest: exported.manifest as import("../packages/core/src/backup").SnapshotManifest,
+      mode: "recovery-key-only",
+      recoveryKey: generateBackupRecoveryKey(),
+    });
+    const parsed = parseBackupPackage(serializeBackupPackage(backup));
+    const plaintext = await decryptBackupWithRecoveryKey(parsed, recoveryKey);
+    const imported = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(plaintext));
+    await browserDatabase.records.clear();
+    await browserDatabase.driverEvents.clear();
+    await restoreBrowserSnapshot({
+      data: imported, manifest: parsed.manifest as import("../packages/core/src/backup").SnapshotManifest,
+      confirmed: true,
+    });
+
+    const restoredRows = await browserDatabase.records.toArray();
+    const restoredPurchases = restoredRows.filter(row => row.id.startsWith("feature:business-expenses:fuel:"))
+      .map(row => ({ id: row.id, revision: row.revision, data: row.data as any }));
+    const restoredDaily = restoredRows.find(row => row.id === dailyId)!;
+    const allocation = projectFuelHistoricalDailyAllocationsV1({
+      purchases: restoredPurchases,
+      intervals: calculateFuelIntervals(restoredPurchases.map(row => row.data)),
+      dailyDistances: [{
+        date, complete: true, businessKm: 40,
+        entries: (restoredDaily.data as any).entries,
+      }],
+    }).get(date);
+    expect(allocation).toMatchObject({
+      businessKm: 40, fuelCostPaise: 4_000, complete: true,
+      sourcePurchaseIds: [ "feature:business-expenses:fuel:fuel-close", "feature:business-expenses:fuel:fuel-partial" ],
+      sourcePurchaseRevisions: [1, 1],
+    });
+    expect(await browserDatabase.driverEvents.toArray()).toHaveLength(2);
   });
 });

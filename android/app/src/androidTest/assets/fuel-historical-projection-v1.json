@@ -1,0 +1,116 @@
+{
+  "records": [
+    {
+      "id": "feature:business-expenses:fuel:11111111-1111-4111-8111-111111111111",
+      "schemaVersion": 1,
+      "createdAt": "2026-11-02T07:00:00.000Z",
+      "updatedAt": "2026-11-02T07:00:00.000Z",
+      "source": "web",
+      "revision": 1,
+      "data": {
+        "schemaVersion": 1,
+        "kind": "fuel_purchase",
+        "revision": 1,
+        "businessDate": "2026-11-02",
+        "occurredAt": "2026-11-02T07:00:00.000Z",
+        "vehicleId": "feature:vehicle:MH01AB1234",
+        "odometerKm": 100,
+        "pricePaisePerKg": 10000,
+        "amountPaise": 99999,
+        "partialRefill": false,
+        "id": "feature:business-expenses:fuel:11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "id": "feature:business-expenses:fuel:22222222-2222-4222-8222-222222222222",
+      "schemaVersion": 1,
+      "createdAt": "2026-11-02T09:00:00.000Z",
+      "updatedAt": "2026-11-02T09:00:00.000Z",
+      "source": "web",
+      "revision": 1,
+      "data": {
+        "schemaVersion": 1,
+        "kind": "fuel_purchase",
+        "revision": 1,
+        "businessDate": "2026-11-02",
+        "occurredAt": "2026-11-02T09:00:00.000Z",
+        "vehicleId": "feature:vehicle:MH01AB1234",
+        "odometerKm": 120,
+        "pricePaisePerKg": 10000,
+        "amountPaise": 2000,
+        "partialRefill": true,
+        "id": "feature:business-expenses:fuel:22222222-2222-4222-8222-222222222222"
+      }
+    },
+    {
+      "id": "feature:business-expenses:fuel:33333333-3333-4333-8333-333333333333",
+      "schemaVersion": 1,
+      "createdAt": "2026-11-02T12:00:00.000Z",
+      "updatedAt": "2026-11-02T12:00:00.000Z",
+      "source": "web",
+      "revision": 1,
+      "data": {
+        "schemaVersion": 1,
+        "kind": "fuel_purchase",
+        "revision": 1,
+        "businessDate": "2026-11-02",
+        "occurredAt": "2026-11-02T12:00:00.000Z",
+        "vehicleId": "feature:vehicle:MH01AB1234",
+        "odometerKm": 150,
+        "pricePaisePerKg": 10000,
+        "amountPaise": 3000,
+        "partialRefill": false,
+        "id": "feature:business-expenses:fuel:33333333-3333-4333-8333-333333333333"
+      }
+    },
+    {
+      "id": "work:daily-business-km:feature%3Avehicle%3AMH01AB1234:2026-11-02",
+      "schemaVersion": 1,
+      "createdAt": "2026-11-02T11:00:00.000Z",
+      "updatedAt": "2026-11-02T11:00:00.000Z",
+      "source": "web",
+      "revision": 7,
+      "data": {
+        "schemaVersion": 1,
+        "kind": "daily_business_kilometres",
+        "vehicleId": "feature:vehicle:MH01AB1234",
+        "operationalDate": "2026-11-02",
+        "totalBusinessKm": 40,
+        "unallocatedBusinessKm": 0,
+        "entries": [
+          {
+            "shiftId": "phase2-shift-1",
+            "allocationStatus": "allocated",
+            "businessKm": 40,
+            "shiftStartEventId": "phase2-work-start",
+            "shiftEndEventId": "phase2-work-end",
+            "shiftStartedAt": "2026-11-02T08:00:00.000Z",
+            "shiftEndedAt": "2026-11-02T11:00:00.000Z",
+            "startOdometerKm": 100,
+            "endOdometerKm": 140
+          }
+        ]
+      }
+    }
+  ],
+  "expected": {
+    "operationalDate": "2026-11-02",
+    "businessKm": 40,
+    "fuelCostPaise": 4000,
+    "complete": true,
+    "sourcePurchaseIds": [
+      "feature:business-expenses:fuel:22222222-2222-4222-8222-222222222222",
+      "feature:business-expenses:fuel:33333333-3333-4333-8333-333333333333"
+    ],
+    "sourcePurchaseRevisions": [
+      1,
+      1
+    ],
+    "dailyBusinessKmRecordId": "work:daily-business-km:feature%3Avehicle%3AMH01AB1234:2026-11-02",
+    "dailyBusinessKmRevision": 7,
+    "shiftEventIds": [
+      "phase2-work-start",
+      "phase2-work-end"
+    ]
+  }
+}

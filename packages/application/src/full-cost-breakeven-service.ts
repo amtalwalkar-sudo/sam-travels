@@ -31,7 +31,7 @@ export class FullCostBreakevenService {
   constructor(
     private readonly vehicles: Pick<VehicleService, "list">,
     private readonly maintenance: Pick<MaintenanceService, "listVehicleRecords">,
-    private readonly expenses: Pick<BusinessExpensesService, "listExpenseEntries" | "listDailyExpenseOutputs" | "listFuelPurchases" | "listFuelCostRateHistory"> & Partial<Pick<BusinessExpensesService, "listCorrectionReferences">>,
+    private readonly expenses: Pick<BusinessExpensesService, "listExpenseEntries" | "listDailyExpenseOutputs" | "listFuelPurchases" | "listFuelCostRateHistory"> & Partial<Pick<BusinessExpensesService, "listCorrectionReferences" | "listFuelIntervalOutputs">>,
     private readonly allocation: Pick<BusinessStartDateCostAllocationService, "getReport"> &
       Partial<Pick<BusinessStartDateCostAllocationService, "getEmiReport" | "getComplianceReport">>,
     private readonly tripFinancials: Pick<TripFinancialService, "submittedTripFinancialRecords">,
@@ -63,7 +63,7 @@ export class FullCostBreakevenService {
       ? { schemaVersion: 1 as const, vehicleId: operating.vehicleId, vehicleRevision: operating.vehicleRevision }
       : await this.operatingConfiguration?.getVehicleForReadOnly();
     const readFailure = (reason: unknown) => reason instanceof Error ? reason.message : String(reason);
-    const [vehiclesRead, expensesRead, dailyExpensesRead, allocationRead, tripFinancialsRead, authoritativeRecordsRead, fuelPurchasesRead, fuelRatesRead] =
+    const [vehiclesRead, expensesRead, dailyExpensesRead, allocationRead, tripFinancialsRead, authoritativeRecordsRead, fuelPurchasesRead, fuelRatesRead, fuelIntervalsRead] =
       await Promise.allSettled([
         Promise.resolve().then(() => this.vehicles.list()),
         Promise.resolve().then(() => this.expenses.listExpenseEntries()),
@@ -73,6 +73,7 @@ export class FullCostBreakevenService {
         Promise.resolve().then(() => this.recordRepository ? this.recordRepository.list<unknown>() : undefined),
         Promise.resolve().then(() => this.expenses.listFuelPurchases()),
         Promise.resolve().then(() => this.expenses.listFuelCostRateHistory()),
+        Promise.resolve().then(() => this.expenses.listFuelIntervalOutputs ? this.expenses.listFuelIntervalOutputs() : []),
       ] as const);
     // Vehicle identity and the fixed-cost allocation snapshot are shared prerequisites;
     // never turn either failed read into an apparently valid zero-cost projection.
@@ -93,9 +94,11 @@ export class FullCostBreakevenService {
     // Each fuel source retains its own failure reason while fuel remains isolated from other components.
     const fuelPurchases = fuelPurchasesRead.status === "fulfilled" ? fuelPurchasesRead.value : [];
     const fuelRates = fuelRatesRead.status === "fulfilled" ? fuelRatesRead.value : [];
+    const fuelIntervals = fuelIntervalsRead.status === "fulfilled" ? fuelIntervalsRead.value : [];
     const fuelReadFailures = [
       ...(fuelPurchasesRead.status === "rejected" ? [{ source: "Fuel purchase", reason: fuelPurchasesRead.reason }] : []),
       ...(fuelRatesRead.status === "rejected" ? [{ source: "Fuel rate-history", reason: fuelRatesRead.reason }] : []),
+      ...(fuelIntervalsRead.status === "rejected" ? [{ source: "Fuel interval", reason: fuelIntervalsRead.reason }] : []),
     ];
     let projectedHistoricalBackfills: Awaited<ReturnType<typeof listProjectedHistoricalTripBackfillsV1>> = [];
     let historicalBackfillReadFailure: string | undefined;
@@ -180,7 +183,7 @@ export class FullCostBreakevenService {
       completeness.push({ source: "active-driving-day-classification", status: "complete" });
     }
     applyFullCostFuelProjectionV1({
-      vehicleId, fuelPurchases, fuelRates, distanceByDate, activityByDate,
+      vehicleId, fuelPurchases, fuelRates, fuelIntervals, distanceByDate, activityByDate,
       correctionRefsBySourceId, completeness,
     });
     await applyFullCostMaintenanceProjectionV1({
