@@ -2,7 +2,8 @@ import { useCallback, useMemo } from "react";
 import type { FullCostBreakevenService, PerformanceCalculationServiceV1 } from "../../../../packages/application/src";
 import type { RuntimeRegistry } from "../../../../packages/core/src";
 import type { DriveScreenContextV1, DriveScreenWorkspaceV1, DriveDailyReadModelV1 } from "../../../../packages/features/work";
-import type { TimelineFinancialEvent, TimelineScreenContext } from "../../../../packages/features/timeline";
+import type { TimelineDailyFinancialSummary, TimelineFinancialEvent, TimelineScreenContext, TimelineShiftEndRef } from "../../../../packages/features/timeline";
+import { EndOfDaySummary } from "../../../../packages/features/work";
 import type { BusinessExpensesService } from "../../../../packages/application/src/business-expenses-service";
 import { PerformanceScreenControllerV1, PerformanceScreenServicesAdapterV1, type PerformanceScreenContextV1 } from "../../../../packages/features/performance";
 import type { AdminPresentationContextV1 } from "../../../../packages/features/admin";
@@ -113,10 +114,26 @@ export function PrimaryScreenComposition({
       </>
     ),
   };
+  const loadTimelineDailySummary = useCallback(async (date: string): Promise<TimelineDailyFinancialSummary> => {
+    const read = await loadDaily(date);
+    const daily = read.performanceDaily;
+    return {
+      earned: daily && read.revenueAvailable
+        ? { status: "available", amountPaise: daily.grossRevenuePaise }
+        : { status: read.performanceError ? "unavailable" : "incomplete" },
+      outflow: daily?.complete
+        ? { status: "available", amountPaise: daily.totalCostPaise }
+        : { status: read.performanceError ? "unavailable" : "incomplete" },
+    };
+  }, [loadDaily]);
+  const renderTimelineEndOfDaySummary = useCallback((shiftEnd: TimelineShiftEndRef) =>
+    <EndOfDaySummary shiftEnd={shiftEnd} loadDaily={loadDaily} alwaysVisible />, [loadDaily]);
+
   const timelineContext: TimelineScreenContext = {
     loadTimeline: workspace.loadTimeline,
     loadFinancialEntries: loadTimelineFinancialEntries,
-    loadDaily,
+    loadDailySummary: loadTimelineDailySummary,
+    renderEndOfDaySummary: renderTimelineEndOfDaySummary,
   };
   const performanceContext: PerformanceScreenContextV1 = {
     loadPeriod: (from, to) => performanceController.loadPeriod(from, to),

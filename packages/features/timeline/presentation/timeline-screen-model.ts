@@ -1,8 +1,13 @@
+import type { ReactNode } from "react";
 import type { TimelineReadModel } from "../application/timeline-projection-service";
 import type { TimelineLocationMap } from "../application/timeline-reverse-geocoding";
-import type { DriveDailyReadModelV1 } from "../../work";
 
 export type TimelineFilter = "all" | "trips" | "fuel" | "tolls_parking";
+export type TimelineDailyFinancialSummary = Readonly<{
+  earned: Readonly<{ status: "available" | "incomplete" | "unavailable"; amountPaise?: number }>;
+  outflow: Readonly<{ status: "available" | "incomplete" | "unavailable"; amountPaise?: number }>;
+}>;
+export type TimelineShiftEndRef = Readonly<{ eventId: string; transitionAt: string }>;
 
 /** Read-only expense event projected from an existing Business Expenses source record. */
 export type TimelineFinancialEvent = Readonly<{
@@ -28,6 +33,8 @@ export type TimelineScreenContext = Readonly<{
   }>>;
   /** Existing read-only Business Expenses records; no Timeline-owned storage or calculations. */
   loadFinancialEntries?: (fromDate: string, toDate: string) => Promise<readonly TimelineFinancialEvent[]>;
-  /** Existing Performance and Full-Cost read services used for daily header figures and summaries. */
-  loadDaily?: (date: string) => Promise<DriveDailyReadModelV1>;
+  /** Presentation DTO mapped from the existing Performance read service. */
+  loadDailySummary?: (date: string) => Promise<TimelineDailyFinancialSummary>;
+  /** Application composition owns the Work feature component and supplies it as a lightweight disclosure. */
+  renderEndOfDaySummary?: (shiftEnd: TimelineShiftEndRef) => ReactNode;
 }>;

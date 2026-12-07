@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DriverEvent } from "../../../domain/src/driver-workflow";
 import type { TimelineMetric, TimelineMetricId, TimelineShiftProjection } from "../../../domain/src/timeline";
-import type { TimelineFinancialEvent, TimelineFilter, TimelineScreenContext } from "./timeline-screen-model";
+import type { TimelineDailyFinancialSummary, TimelineFinancialEvent, TimelineFilter, TimelineScreenContext } from "./timeline-screen-model";
 import type { TimelineLocationEnrichment, TimelineLocationMap } from "../application/timeline-reverse-geocoding";
 import type { TimelineEventDetailModel } from "./TimelineEventDetail";
 import type { TimelineShiftDetailModel } from "./TimelineShiftDetail";
 import { timelineShiftDisplayStatus } from "./timeline-shift-status";
 import { TimelineScreenShell } from "./TimelineScreenShell";
 import type { TimelineEventCardModel } from "./TimelineEventCard";
-import { EndOfDaySummary } from "../../work";
 import { indiaOperationalDate, moveTimelineDate, operationalDayBounds, formatTimelineDate, formatTimelineEventTime } from "./timeline-date";
 
 function eventTitle(event: DriverEvent): string {
@@ -110,7 +109,7 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
   const [clockNow, setClockNow] = useState(() => Date.now());
   const [model, setModel] = useState<TimelineModel | null>(null);
   const [financialEntries, setFinancialEntries] = useState<readonly TimelineFinancialEvent[]>([]);
-  const [dailySummary, setDailySummary] = useState<Awaited<ReturnType<NonNullable<TimelineScreenContext["loadDaily"]>>> | undefined>();
+  const [dailySummary, setDailySummary] = useState<TimelineDailyFinancialSummary | undefined>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [financialError, setFinancialError] = useState("");
@@ -155,7 +154,7 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
     const [timelineRead, financialRead, dailyRead] = await Promise.allSettled([
       context.loadTimeline(selectedDate, nextDate, controller.signal),
       context.loadFinancialEntries ? context.loadFinancialEntries(selectedDate, nextDate) : Promise.resolve([]),
-      context.loadDaily ? context.loadDaily(selectedDate) : Promise.resolve(undefined),
+      context.loadDailySummary ? context.loadDailySummary(selectedDate) : Promise.resolve(undefined),
     ]);
     if (requestId !== requestSequence.current) return;
     try {
@@ -185,7 +184,7 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
         if (activeRequest.current === controller) activeRequest.current = null;
       }
     }
-  }, [context.loadTimeline, context.loadFinancialEntries, context.loadDaily, selectedDate, nextDate]);
+  }, [context.loadTimeline, context.loadFinancialEntries, context.loadDailySummary, selectedDate, nextDate]);
 
   useEffect(() => {
     void refresh();
@@ -314,14 +313,13 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
         : type === "cancel_ride" || type === "ride_cancel" ? "Cancellation fee · Not available" : undefined
       : !shift ? "Off-shift activity" : undefined;
     const summary = type === "shift_end" ? <div className="timeline-summary-actions">
-      {context.loadDaily && <button type="button" onClick={() =>
+      {context.renderEndOfDaySummary && <button type="button" onClick={() =>
         setExpandedSummaryEventId(current => current === event.eventId ? null : event.eventId)}>
         {expandedSummaryEventId === event.eventId ? "Hide End-of-Day Summary" : "End-of-Day Summary"}
       </button>}
       {shift && <button type="button" onClick={() => openShift(shift.id)}>Shift details</button>}
-      {expandedSummaryEventId === event.eventId && context.loadDaily &&
-        <EndOfDaySummary shiftEnd={{ eventId: event.eventId, transitionAt: event.command.transitionAt }}
-          loadDaily={context.loadDaily} alwaysVisible />}
+      {expandedSummaryEventId === event.eventId && context.renderEndOfDaySummary &&
+        context.renderEndOfDaySummary({ eventId: event.eventId, transitionAt: event.command.transitionAt })}
     </div> : undefined;
     return {
       filterCategory: isTrip ? "trips" as const : "all" as const,
@@ -367,10 +365,12 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
     .sort((a, b) => a.sortAt - b.sortAt || a.model.id.localeCompare(b.model.id));
   const events = filteredCards.map(item => item.model);
   const integrityIssues = (model?.projection.integrityIssues ?? []).map(issue => issue.code);
-  const daily = dailySummary?.performanceDaily;
-  const earnedLabel = daily && dailySummary?.revenueAvailable ? money(daily.grossRevenuePaise) : loading ? "Loading…" : "Unavailable";
-  const outflowLabel = !dailySummary ? loading ? "Loading…" : "Unavailable"
-    : daily?.complete ? money(daily.totalCostPaise) : dailySummary.performanceError ? "Unavailable" : "Incomplete";
+  const earnedLabel = dailySummary?.earned.status === "available" && dailySummary.earned.amountPaise !== undefined
+    ? money(dailySummary.earned.amountPaise) : loading ? "Loading…"
+      : dailySummary?.earned.status === "incomplete" ? "Incomplete" : "Unavailable";
+  const outflowLabel = dailySummary?.outflow.status === "available" && dailySummary.outflow.amountPaise !== undefined
+    ? money(dailySummary.outflow.amountPaise) : loading ? "Loading…"
+      : dailySummary?.outflow.status === "incomplete" ? "Incomplete" : "Unavailable";
 
   return <TimelineScreenShell
     selectedDate={selectedDate} today={today}
