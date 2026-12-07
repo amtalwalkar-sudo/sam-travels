@@ -35,6 +35,7 @@ Start with the [Sam Travels System Blueprint](SAM_TRAVELS_SYSTEM_BLUEPRINT.md) f
 - [Phase 4B Execution Plan and Scope Guardrails](PHASE_4B_EXECUTION_AND_SCOPE_GUARDRAILS.md) — owner-authorized execution batches, fixed scope, mandatory guardrails, scope-change/stop protocol and Phase 4B exit process.
 - [Phase 4B Consolidated Gap Register](PHASE_4B_GAP_REGISTER.md) — current 16-group production-owner audit, outstanding software/manual gaps, four-batch sequencing and evidence-update requirements.
 - [Phase 4B Shared Foundation Conformance Matrix](PHASE_4B_SHARED_FOUNDATION_CONFORMANCE_MATRIX.md) — acceptance evidence and exit status; remains the acceptance matrix authority.
+- [Phase 4B Persistence Ownership Inventory](PHASE_4B_PERSISTENCE_OWNERSHIP_INVENTORY.json) — checked-in machine-readable record envelope, browser/Room database versions and feature → record-schema owner → migration → backup participant → restore validator cross-reference; enforced by `tests/canonical-backup-participant-inventory.test.ts`.
 
 ## Project entry points
 
