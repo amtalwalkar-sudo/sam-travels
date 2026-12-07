@@ -48,6 +48,18 @@ New regression committed:
 
 **Disposition:** sequential lost-ack recovery, payload identity protection, and consumer-failure retry are now directly tested. Group 3 remains open until simultaneous duplicate receiver delivery is exercised against the production consumer and downstream effects are shown idempotent under that race. No claim of Batch 2 completion or CI validation is made by this checkpoint.
 
+## Authoritative persistence path audit — initial source trace (Group 1)
+
+The first source trace confirms the intended shared stores and transaction owners:
+
+- **PWA feature records:** `apps/web/src/native-store.ts:createPlatformRepository` selects `DexieRecordRepository` in browser mode. `packages/storage-browser/src/index.ts` delegates record reads/writes to the single `browserDatabase.records` table and uses one Dexie transaction for revision-checked batch writes.
+- **PWA Work workflow:** `apps/web/src/driver-workflow.ts:createDriverWorkflow` selects `DexieDriverWorkflowRepository`; `packages/storage-browser/src/driver-workflow.ts` owns the driver state, intent, event and outbox tables and wraps the workflow completion plus Work-owned side records in one Dexie transaction.
+- **Android WebView feature records:** `apps/web/src/native-store.ts:RoomRecordRepository` routes through the `RoomStore` Capacitor plugin. `RoomStorePlugin.kt` opens `sam-travels.db`; generic writes use the shared `records` table, while compare-and-set and feature-upgrade batches use Room transactions.
+- **Android Work/overlay workflow:** `DriverWorkflowPlugin.kt` and `DriverOverlayService.kt` both use `DriverOverlayDatabaseFactory.open` from `DriverOverlayRuntimeFactories.kt`. Production resolves to the same `sam-travels.db`; Room multi-instance invalidation is enabled. `DriverWorkflowStore.kt` owns the native Work transition transaction and the same `records` / `logbook_events` tables.
+- **Boundary enforcement:** `scripts/check-architecture.mjs` scans production TypeScript for direct Dexie access outside the approved browser adapter and scans Android production sources for Room DAO access outside its explicit gateway allowlist. Architecture CI passed on the preceding Batch 2 checkpoint; each changed head remains subject to the architecture gate.
+
+**Initial finding:** no separate production business database or alternate Work event store was identified in these reviewed PWA, Android WebView, and overlay composition paths. This is not yet a closed Group 1 claim: the audit still needs to reconcile every app-initiated write/network call and all supported entry points against this path map, then retain exact CI evidence for the frozen Batch 2 head.
+
 ## Exit and exclusions
 
 Batch 2 closes only when all assigned software gaps in Groups 1–8 have production-path evidence and the required tests pass, with manual limitations stated accurately. All six required CI gates must pass on the exact frozen head.
