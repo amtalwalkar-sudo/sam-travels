@@ -3,6 +3,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { browserDatabase } from "../packages/storage-browser/src/database";
 import { exportBrowserSnapshot } from "../packages/storage-browser/src/backup-snapshot";
 import { registerBrowserBackupParticipants } from "../apps/web/src/register-browser-backup-participants";
+import { registerBackupParticipants, registerFeatures } from "../packages/core/src/features";
+import { BUSINESS_SETTINGS_FEATURE } from "../packages/features/business-settings";
+import { DRIVER_RECORDS_FEATURE } from "../packages/features/driver-records";
+import { COMPLIANCE_FEATURE } from "../packages/features/compliance";
+import { MAINTENANCE_FEATURE } from "../packages/features/maintenance";
+import { BUSINESS_EXPENSES_FEATURE } from "../packages/features/business-expenses";
 
 const expectedOwners = {
   "business-settings-records": ["business-settings", "business-settings-records-v1"],
@@ -45,5 +51,50 @@ describe("Phase 4B canonical browser backup participant inventory", () => {
     expect(Object.keys(actual)).toHaveLength(11);
     expect(new Set(Object.keys(actual)).size).toBe(11);
     expect(new Set(Object.values(actual).map(([, validator]) => validator)).size).toBe(11);
+
+    // Derive the expected manifest from the feature-owned persistence contracts,
+    // including the custom feature definitions registered by the browser adapters.
+    const features = registerFeatures([
+      BUSINESS_SETTINGS_FEATURE,
+      DRIVER_RECORDS_FEATURE,
+      COMPLIANCE_FEATURE,
+      MAINTENANCE_FEATURE,
+      BUSINESS_EXPENSES_FEATURE,
+    ]);
+    const registered = [...registerBackupParticipants(features).values()]
+      .sort((left, right) => left.id.localeCompare(right.id));
+    const manifestContracts = [...(manifest.participants ?? [])]
+      .sort((left, right) => left.id.localeCompare(right.id));
+    expect(manifestContracts).toEqual(registered.map(contract => ({
+      id: contract.id,
+      featureId: contract.featureId,
+      snapshotVersion: contract.snapshotVersion,
+      restoreValidatorId: contract.restoreValidatorId,
+    })));
+
+    // The feature catalogue validates each migration chain on registration;
+    // retain a deterministic schema/migration inventory alongside backup owners.
+    const migrationInventory = [...features.values()]
+      .filter(feature => feature.persistence)
+      .map(feature => ({
+        featureId: feature.id,
+        schemaVersion: feature.persistence!.schemaVersion,
+        migrations: feature.persistence!.migrations.map(migration => ({
+          id: migration.id,
+          fromVersion: migration.fromVersion,
+          toVersion: migration.toVersion,
+        })),
+        participantId: feature.persistence!.backup.participantId,
+        snapshotVersion: feature.persistence!.backup.snapshotVersion,
+        restoreValidatorId: feature.persistence!.restore.validatorId,
+      }))
+      .sort((left, right) => left.featureId.localeCompare(right.featureId));
+    expect(migrationInventory).toHaveLength(11);
+    for (const feature of migrationInventory) {
+      expect(feature.migrations).toHaveLength(feature.schemaVersion - 1);
+      expect(feature.migrations.every((migration, index) =>
+        migration.fromVersion === index + 1 && migration.toVersion === index + 2
+      )).toBe(true);
+    }
   });
 });
