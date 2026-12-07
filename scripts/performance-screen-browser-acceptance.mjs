@@ -150,7 +150,7 @@ try {
   await page.getByRole("button", { name: "Save monthly target", exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Monthly Driver Target saved." }).waitFor();
   await adminSections.getByRole("button", { name: "Costs & EMI", exact: true }).click();
-  await page.getByLabel("Amount (₹)").fill(preBusinessAmount);
+  await page.getByRole("spinbutton", { name: "Amount (₹)", exact: true }).fill(preBusinessAmount);
   await page.getByLabel("What was this cost for?").fill(note);
   await page.getByRole("button", { name: "Add pre-business cost", exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Pre-business cost entry saved." }).waitFor();
