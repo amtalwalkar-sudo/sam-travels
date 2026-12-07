@@ -159,10 +159,52 @@ describe("Phase 4B canonical browser backup participant inventory", () => {
         schemaVersion: feature.persistence!.schemaVersion,
         migrations: feature.persistence!.migrations,
         participantId: feature.persistence!.backup.participantId,
+        snapshotVersion: feature.persistence!.backup.snapshotVersion,
         restoreValidatorId: feature.persistence!.restore.validatorId,
       }));
     const featureIds = migrationInventory.map(feature => feature.featureId).sort();
     expect(featureIds).toEqual(schemaOwners.map(owner => owner.featureId).sort());
+
+    const persistedInventory = JSON.parse(readFileSync(new URL(
+      "../docs/PHASE_4B_PERSISTENCE_OWNERSHIP_INVENTORY.json",
+      import.meta.url,
+    ), "utf8"));
+    expect(persistedInventory.artifactVersion).toBe(1);
+    expect(persistedInventory.recordEnvelope).toEqual({
+      schemaVersion: RECORD_ENVELOPE_SCHEMA_VERSION,
+      owner: "packages/core/src/persistence-contract.ts",
+      validators: ["assertRecordEnvelope"],
+    });
+    expect(persistedInventory.backupSnapshot).toEqual({
+      schemaVersion: BACKUP_SNAPSHOT_SCHEMA_VERSION,
+      owner: "packages/core/src/persistence-contract.ts",
+    });
+    expect(persistedInventory.browserDatabase).toEqual({
+      currentVersion: BROWSER_DATABASE_SCHEMA_VERSION,
+      declaredUpgradeVersions: [1, 2, 3, 4, 6],
+      owner: "packages/storage-browser/src/database.ts",
+    });
+    expect(persistedInventory.roomDatabase).toEqual({
+      currentVersion: 3,
+      migrations: [{ from: 1, to: 2 }, { from: 2, to: 3 }],
+      schemaSnapshots: [2, 3],
+      owner: "android/app/src/main/java/in/samtravels/app/LocalDatabase.kt",
+    });
+    expect(persistedInventory.features).toEqual(schemaOwners.map(owner => {
+      const feature = migrationInventory.find(candidate => candidate.featureId === owner.featureId)!;
+      const path = owner.path.replace(/^\.\.\//, "");
+      return {
+        featureId: feature.featureId,
+        schemaVersion: feature.schemaVersion,
+        migrations: feature.migrations,
+        participantId: feature.participantId,
+        snapshotVersion: feature.snapshotVersion,
+        restoreValidatorId: feature.restoreValidatorId,
+        path,
+        validators: [...owner.symbols],
+        recordSchemaOwner: { path, validators: [...owner.symbols] },
+      };
+    }));
     for (const owner of schemaOwners) {
       const feature = migrationInventory.find(candidate => candidate.featureId === owner.featureId);
       expect(feature, owner.featureId + " must have a registered persistence contract").toBeTruthy();
