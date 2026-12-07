@@ -65,3 +65,13 @@ The first source trace confirms the intended shared stores and transaction owner
 Batch 2 closes only when all assigned software gaps in Groups 1–8 have production-path evidence and the required tests pass, with manual limitations stated accurately. All six required CI gates must pass on the exact frozen head.
 
 Physical-device/OEM checks remain manual and cannot be claimed from emulator/CI. Batch 4 (Groups 11, 12, 15 and 16) is not part of this work. Phase 5 is not started. PR #119 and this batch PR remain draft/unmerged unless the owner explicitly authorizes otherwise. PRs #116–#118 remain draft/unmerged; PR #115 remains unchanged. Batch 2 does not authorize changes to Batch 4, Fuel historical backfill, or any deferred manual acceptance work.
+
+
+## Exact-head Batch 2 CI checkpoint — run #47741722378
+
+- PR: #120 (`feature/phase4b-batch2-durability-parity`), still draft and unmerged.
+- Exact PR head tested: `6808032e0188f070af079f799581f3f08f7f5cd9`.
+- GitHub Actions run: [#47741722378](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/47741722378) — completed successfully on that exact head.
+- All six required gates passed: Web/PWA, Architecture, Android, Production geocoder verification, Cross-platform encrypted backup restore, and Integrated regression.
+- This is a passing Batch 2 checkpoint only. It does not close Batch 2 or Groups 1–8; the next bounded Group 3 acceptance gap is simultaneous duplicate delivery at the production receiver and proof that downstream effects are not duplicated.
+- Any subsequent commit invalidates this exact-head CI claim for the new head and requires all six gates again.
