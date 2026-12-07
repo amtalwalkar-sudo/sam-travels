@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { AdminWorkspaceShell } from "./AdminWorkspaceShell";
 import { BusinessSetupSection } from "./AdminBusinessSetupSection";
 import { VehicleSection } from "./AdminVehicleSection";
@@ -8,37 +7,19 @@ import { ComplianceSection } from "./AdminComplianceSection";
 import { MaintenanceSection } from "./AdminMaintenance";
 import { AdminFinanceSection } from "./AdminFinanceSection";
 import { TrafficChallanSection } from "./AdminTrafficChallanSection";
+import { AdminPerformanceSettingsSection } from "./AdminPerformanceSettingsSection";
 import { AdminHistoricalTripBackfillSection } from "./AdminHistoricalTripBackfillSection";
 import { TripFinancialCorrectionSection } from "./TripFinancialCorrectionSection";
 
 export function AdminWorkspace() {
-  const [vehicleSummary, setVehicleSummary] = useState("");
-  const [driverSummary, setDriverSummary] = useState("");
-  const [complianceSummary, setComplianceSummary] = useState("");
-  const [costsSummary, setCostsSummary] = useState("");
-
-  // Four presentation rows compose the existing capability-owned sections.
-  // Business setup and maintenance remain available under Vehicle; Work,
-  // Performance, and global Settings keep their existing owners/routes.
   const sections = [
-    { id: "vehicle", label: "Vehicle", summary: vehicleSummary, content: <>
-      <BusinessSetupSection />
-      <VehicleSection autoStartOnEmpty onSummaryChange={setVehicleSummary} />
-      <BusinessStartDateCostAllocationPanel />
-      <MaintenanceSection />
-    </> },
-    { id: "driver", label: "Driver", summary: driverSummary, content: <>
-      <DriverSection autoStartOnEmpty onSummaryChange={setDriverSummary} />
-      <AdminHistoricalTripBackfillSection />
-      <TripFinancialCorrectionSection />
-    </> },
-    { id: "compliance", label: "Compliance", summary: complianceSummary, content: <>
-      <ComplianceSection autoStartOnEmpty onSummaryChange={setComplianceSummary} />
-      <TrafficChallanSection />
-    </> },
-    { id: "costs", label: "Costs & EMI", summary: costsSummary, content: <>
-      <AdminFinanceSection onSummaryChange={setCostsSummary} />
-    </> },
+    { id: "business-setup", label: "Business setup", content: <><BusinessSetupSection /><BusinessStartDateCostAllocationPanel /></> },
+    { id: "vehicle", label: "Vehicle", content: <VehicleSection /> },
+    { id: "driver", label: "Driver", content: <><DriverSection /><AdminHistoricalTripBackfillSection /><TripFinancialCorrectionSection /></> },
+    { id: "compliance", label: "Compliance", content: <><ComplianceSection /><TrafficChallanSection /></> },
+    { id: "finance", label: "Finance", content: <AdminFinanceSection /> },
+    { id: "maintenance", label: "Maintenance", content: <MaintenanceSection /> },
+    { id: "performance", label: "Performance", content: <AdminPerformanceSettingsSection /> },
   ];
-  return <AdminWorkspaceShell sections={sections} initialExpandedSection={null} />;
+  return <AdminWorkspaceShell sections={sections} initialExpandedSection="finance" />;
 }

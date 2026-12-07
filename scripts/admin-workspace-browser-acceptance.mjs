@@ -68,10 +68,12 @@ try {
   await page.getByRole("heading", { name: "Business", exact: true }).waitFor();
 
   const sections = [
-    { id: "vehicle", label: "Vehicle", markers: ["Registration, ownership and vehicle-specific records belong to this Vehicle", "Business-wide settings are owned by Business Settings", "Record actual service visits and itemised costs"] },
-    { id: "driver", label: "Driver", markers: ["The single active Driver is used automatically for Work", "Correct submitted fare, toll and parking values"] },
-    { id: "compliance", label: "Compliance", markers: ["Expiry warning is 15 calendar days"] },
-    { id: "costs", label: "Costs & EMI", markers: ["Platform Fees"] },
+    { id: "business-setup", label: "Business setup", marker: "Business-wide settings are owned by Business Settings" },
+    { id: "vehicle", label: "Vehicle", marker: "Registration, ownership and vehicle-specific records belong to this Vehicle" },
+    { id: "driver", label: "Driver", marker: "The single active Driver is used automatically for Work", extraMarker: "Correct submitted fare, toll and parking values" },
+    { id: "compliance", label: "Compliance", marker: "Expiry warning is 15 calendar days" },
+    { id: "finance", label: "Finance", marker: "Platform Fees" },
+    { id: "maintenance", label: "Maintenance", marker: "Record actual service visits and itemised costs" },
   ];
   for (const section of sections) {
     const trigger = page.getByRole("button", { name: section.label, exact: true });
@@ -80,9 +82,8 @@ try {
     const panel = page.locator("#admin-section-panel-" + section.id);
     await panel.waitFor({ state: "visible" });
     await assertVisibleControlsAccessible(page, "Admin " + section.label);
-    for (const marker of section.markers) {
-      await panel.getByText(marker, { exact: false }).waitFor({ state: "visible", timeout: 10000 });
-    }
+    await panel.getByText(section.marker, { exact: false }).waitFor({ state: "visible", timeout: 10000 });
+    if (section.extraMarker) await panel.getByText(section.extraMarker, { exact: false }).waitFor({ state: "visible", timeout: 10000 });
     const expandedCount = await page.locator('[aria-expanded="true"]').count();
     if (expandedCount !== 1) throw new Error("admin_shell_single_expanded_section_contract_failed");
     console.log("Admin section rendered:", section.label);

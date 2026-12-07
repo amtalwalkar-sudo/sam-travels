@@ -29,7 +29,7 @@ export function DriverSection({ autoStartOnEmpty = false, onSummaryChange }: { a
         ?? d.find(driver => driver.data.lifecycleState === "active");
       onSummaryChange?.(operating?.data.name ?? "");
       setLoaded(true);
-    } catch (e) { setMessage(e instanceof Error ? e.message : "Could not load drivers."); setLoaded(true); }
+    } catch (e) { setMessage(e instanceof Error ? e.message : "Could not load drivers."); }
   }, [services, onSummaryChange]);
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => {

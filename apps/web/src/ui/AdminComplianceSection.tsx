@@ -24,7 +24,7 @@ function complianceStatus(date: string): "Valid"|"Expiring soon"|"Expired" {
   return days<0 ? "Expired" : days<=15 ? "Expiring soon" : "Valid";
 }
 
-export function ComplianceSection({ autoStartOnEmpty = false, onSummaryChange }: { autoStartOnEmpty?: boolean; onSummaryChange?: (summary: string) => void }) {
+export function ComplianceSection() {
   const services = useAdminComplianceServices();
   const [records,setRecords]=useState<Compliance[]>([]);
   const [vehicleId,setVehicleId]=useState("");
@@ -35,23 +35,13 @@ export function ComplianceSection({ autoStartOnEmpty = false, onSummaryChange }:
   const updateQueue=useRef<Promise<void>>(Promise.resolve());
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState("");
-  const [loaded,setLoaded]=useState(false);
-  const autoStartAttempted=useRef(false);
   const refresh=useCallback(async()=>{
     try{
       const [operatingVehicleId,overview]=await Promise.all([services.compliance.getOperatingVehicleId(),services.complianceAnalysis.getOverview()]);
       setRecords([...overview.records]);setVehicleId(operatingVehicleId);
-      onSummaryChange?.(overview.records.length ? `${overview.records.length} records` : "");
-      setLoaded(true);
-    }catch(e){setVehicleId("");setMessage(e instanceof Error?e.message:"Could not load compliance records.");setLoaded(true);}
-  },[services,onSummaryChange]);
+    }catch(e){setVehicleId("");setMessage(e instanceof Error?e.message:"Could not load compliance records.");}
+  },[services]);
   useEffect(()=>{void refresh();},[refresh]);
-  useEffect(()=>{
-    if(autoStartOnEmpty&&loaded&&vehicleId&&records.length===0&&!formOpen&&!autoStartAttempted.current){
-      autoStartAttempted.current=true;
-      void beginForm();
-    }
-  },[autoStartOnEmpty,loaded,vehicleId,records.length,formOpen]);
   const vehicleRecords=useMemo(()=>records.filter(r=>r.data.vehicleId===vehicleId).sort((a,b)=>b.data.validTo.localeCompare(a.data.validTo)),[records,vehicleId]);
 
   async function beginForm(){

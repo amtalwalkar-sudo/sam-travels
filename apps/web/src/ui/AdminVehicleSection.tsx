@@ -29,26 +29,29 @@ export function VehicleSection({ autoStartOnEmpty = false, onSummaryChange }: { 
   const updateQueue = useRef<Promise<void>>(Promise.resolve());
   const instanceIdRef = useRef("");
   const autoStartAttempted = useRef(false);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
       const records = await services.vehicles.list();
       setVehicles(records);
+      setLoadFailed(false);
       const operating = records.find(vehicle => vehicle.data.lifecycleState === "active") ?? records[0];
       onSummaryChange?.(operating?.data.registrationNumber ?? "");
       setMessage("");
     } catch (error) {
+      setLoadFailed(true);
       setMessage(error instanceof Error ? error.message : "Could not load vehicles.");
     } finally { setLoading(false); }
   }, [services, onSummaryChange]);
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => {
-    if (autoStartOnEmpty && !loading && vehicles.length === 0 && !formOpen && !autoStartAttempted.current) {
+    if (autoStartOnEmpty && !loading && !loadFailed && vehicles.length === 0 && !formOpen && !autoStartAttempted.current) {
       autoStartAttempted.current = true;
       void beginForm();
     }
-  }, [autoStartOnEmpty, loading, vehicles.length, formOpen]);
+  }, [autoStartOnEmpty, loading, loadFailed, vehicles.length, formOpen]);
 
   async function beginForm(vehicle?: Vehicle) {
     const drafts = vehicle ? [] : await services.formRuntime.listDrafts(VEHICLE_FORM_V1);

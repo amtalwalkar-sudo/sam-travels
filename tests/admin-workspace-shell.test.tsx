@@ -59,7 +59,25 @@ describe("replaceable Business workspace shell", () => {
     expect(driver).not.toContain("drivers.map(driver =>");
     expect(vehicle).toContain("!formOpen && !operatingVehicle");
     expect(vehicle).toContain("Edit vehicle");
+    expect(vehicle).toContain("autoStartOnEmpty");
+    expect(driver).toContain("autoStartOnEmpty");
     expect(vehicle).not.toContain("vehicles.map(vehicle =>");
+  });
+
+  it("supports real source-backed row summaries and direct first-time forms", async () => {
+    const workspace = await readFile("apps/web/src/ui/AdminWorkspace.tsx", "utf8");
+    const vehicle = await readFile("apps/web/src/ui/AdminVehicleSection.tsx", "utf8");
+    const driver = await readFile("apps/web/src/ui/AdminDriverSection.tsx", "utf8");
+    const compliance = await readFile("apps/web/src/ui/AdminComplianceSection.tsx", "utf8");
+    const finance = await readFile("apps/web/src/ui/AdminFinanceSection.tsx", "utf8");
+    expect(workspace).toContain("summary: vehicleSummary");
+    expect(workspace).toContain("summary: driverSummary");
+    expect(workspace).toContain("summary: complianceSummary");
+    expect(workspace).toContain("summary: costsSummary");
+    expect(vehicle).toContain("autoStartOnEmpty && !loading && !loadFailed");
+    expect(driver).toContain("autoStartOnEmpty && loaded && drivers.length === 0");
+    expect(compliance).toContain("autoStartOnEmpty&&loaded&&vehicleId&&records.length===0");
+    expect(finance).toContain("onSummaryChange?.(loanRecords.length");
   });
 
   it("does not render a person identity or Admin setup panel", () => {

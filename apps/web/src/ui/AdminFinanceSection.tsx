@@ -23,7 +23,7 @@ function rate(basisPoints: number): string {
 }
 
 /** Finance-owned Admin section controller. Presentation remains a replaceable contribution to the shell. */
-export function AdminFinanceSection() {
+export function AdminFinanceSection({ onSummaryChange }: { onSummaryChange?: (summary: string) => void } = {}) {
   const services = useAdminWorkspaceServices();
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [loans, setLoans] = useState<Loan[]>([]);
@@ -49,6 +49,7 @@ export function AdminFinanceSection() {
       }
       setVehicles([configuredVehicle]);
       setLoans(loanRecords);
+      onSummaryChange?.(loanRecords.length ? `${loanRecords.length} loan${loanRecords.length === 1 ? "" : "s"}` : "");
       setLoanScheduleHistories(Object.fromEntries(histories));
       setSelectedVehicleId(operatingVehicle.vehicleId);
       setMessage("");
@@ -58,7 +59,7 @@ export function AdminFinanceSection() {
       hasLoaded.current = true;
       setLoading(false);
     }
-  }, [services]);
+  }, [services, onSummaryChange]);
 
   useEffect(() => { void refresh(); }, [refresh]);
 
