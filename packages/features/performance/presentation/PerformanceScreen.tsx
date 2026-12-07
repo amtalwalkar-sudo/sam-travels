@@ -46,6 +46,7 @@ setError(reason instanceof Error ? reason.message : "Performance calculation fai
 
 const categories = result ? aggregateCosts(result) : [];
 const months = result ? monthlyTotals(result) : [];
+const incomplete = result?.provenance.completeness.filter(item => item.status !== "complete") ?? [];
 const revenueSourceAvailable = result?.sourceReadiness.revenue.status === "available";
 const costsSourceAvailable = result ? [
   result.sourceReadiness.fuel, result.sourceReadiness.maintenance,
@@ -91,7 +92,7 @@ formula: selectedInsight.startsWith("cost-kind:")
 return <section className="performance-dashboard" aria-labelledby="performance-title">
 
 <PerformancePeriodControls
-  today={today} from={from} to={to} rangePreset={rangePreset} loading={loading}
+  from={from} to={to} rangePreset={rangePreset} loading={loading}
   calculationVersion={result?.calculationVersion ?? 1}
   businessStartDate={result?.businessStartDate}
   onPresetChange={(preset: PerformanceRangePreset) => {

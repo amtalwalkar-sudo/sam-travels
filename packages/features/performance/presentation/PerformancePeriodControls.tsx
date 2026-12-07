@@ -2,7 +2,6 @@ import type { FormEvent } from "react";
 
 export type PerformanceRangePreset = "today" | "week" | "month" | "custom" | "lifetime";
 export type PerformancePeriodControlsProps = Readonly<{
-  today: string;
   from: string;
   to: string;
   rangePreset: PerformanceRangePreset;
@@ -17,7 +16,7 @@ export type PerformancePeriodControlsProps = Readonly<{
 
 /** Compact period controls; all date semantics remain owned by the screen. */
 export function PerformancePeriodControls({
-  today, from, to, rangePreset, loading, calculationVersion, businessStartDate,
+  from, to, rangePreset, loading, calculationVersion, businessStartDate,
   onPresetChange, onFromChange, onToChange, onSubmit,
 }: PerformancePeriodControlsProps) {
   return <>
