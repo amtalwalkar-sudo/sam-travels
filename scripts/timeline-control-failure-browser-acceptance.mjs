@@ -35,7 +35,7 @@ try {
   assert.equal(await page.getByRole("alert").count(), 0, "successful retry must clear Timeline read error");
   assert.equal(await refresh.isEnabled(), true, "Timeline refresh must re-enable after recovery");
 
-  const chooseDate = page.getByLabel("Choose operational day");
+  const chooseDate = page.locator('input[type="date"][aria-label="Choose operational day"]');
   const addDays = (value, days) => {
     const [year, month, day] = value.split("-").map(Number);
     return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
