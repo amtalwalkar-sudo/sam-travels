@@ -53,6 +53,11 @@ class DriverWorkflowPlugin:Plugin(){
      }
      db.invalidationTracker.addObserver(recordObserver!!)
     }
+    DriverWorkflowStore.listPendingGpsEvidence(db).forEach{evidence->
+     val eventId=evidence.optString("subjectId")
+     if(eventId.isNotBlank())runCatching{DriverLocationCaptureScheduler.schedule(context,eventId)}
+      .onFailure{DriverWorkflowStore.markGpsEvidenceFailed(db,eventId,"evidence_worker_schedule_failed")}
+    }
    }catch(_:Exception){}
   }
  }
