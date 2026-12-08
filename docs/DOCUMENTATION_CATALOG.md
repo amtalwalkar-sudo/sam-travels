@@ -18,7 +18,7 @@
 | Document | Primary role |
 |---|---|
 | [Admin Functional Specification](ADMIN_FUNCTIONAL_SPECIFICATION.md) | Approved Admin product behaviour and bounded scope |
-| [Finance Loan Payment Workflow Contract](FINANCE_LOAN_PAYMENT_WORKFLOW_CONTRACT.md) | Proposed payment workflow; not ratified product/accounting policy |
+| [Finance Loan Payment Workflow Contract](FINANCE_LOAN_PAYMENT_WORKFLOW_CONTRACT.md) | Owner-approved normative v1 payment-allocation and recovery policy, ratified 2026-11-22 |
 | [Driver Workflow Contract](DRIVER_WORKFLOW_CONTRACT.md) | Work/Shift and Trip business workflow rules |
 | [Work/Shift Odometer and Daily Distance Contract](WORK_SHIFT_ODOMETER_AND_DAILY_DISTANCE_CONTRACT.md) | Odometer facts, operational date, shift rotation and distance allocation |
 | [Work Driver Trip Snapshot Integration](WORK_DRIVER_TRIP_SNAPSHOT_INTEGRATION_CONTRACT.md) | Immutable Driver/Vehicle/assignment context across workflow boundaries |
