@@ -40,7 +40,7 @@ class DriverTransitionPolicyTest {
         val error = assertThrows(IllegalArgumentException::class.java) {
             DriverTransitionPolicy.validateGpsEvidence(fix, "2026-11-03T10:00:00Z")
         }
-        assertEquals("gps_accuracy_exceeds_50m", error.message)
+        assertEquals("accuracy_exceeds_50m", error.message)
     }
 
     @Test fun gpsPolicyRejectsEvidenceOutsideEventWindow() {
@@ -53,7 +53,7 @@ class DriverTransitionPolicyTest {
         val error = assertThrows(IllegalArgumentException::class.java) {
             DriverTransitionPolicy.validateGpsEvidence(fix, "2026-11-03T10:00:00Z")
         }
-        assertEquals("gps_fix_outside_30s_window", error.message)
+        assertEquals("fix_outside_30s_window", error.message)
     }
 
     @Test fun candidateSamplingRejectsPoorFixesAndAcceptsLaterReliableFix() {
