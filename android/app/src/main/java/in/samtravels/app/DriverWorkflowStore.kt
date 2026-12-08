@@ -123,6 +123,11 @@ object DriverWorkflowStore {
             val intent = JSONObject(row.json)
             DriverWorkflowContract.validateIntent(intent)
             val command = intent.getJSONObject("command")
+            val gpsFailureReason = gps?.let { fix ->
+                runCatching { DriverTransitionPolicy.validateGpsEvidence(fix, command.getString("transitionAt"), nowInstant) }
+                    .exceptionOrNull()?.message ?: "invalid_gps_evidence"
+            }
+            val acceptedGps = gps?.takeIf { gpsFailureReason == null }
             if (intent.optString("status") == "recorded") {
                 val storedEvent = db.logBookEvents().list().firstOrNull { it.eventId == eventId }
                     ?: error("recorded_event_missing")
@@ -147,9 +152,9 @@ object DriverWorkflowStore {
                     val evidenceEnvelope = JSONObject(evidenceRow.json)
                     val evidenceData = evidenceEnvelope.getJSONObject("data")
                     if (evidenceData.optString("status") == "pending") {
-                        DriverTransitionPolicy.validateGpsEvidence(gps, evidenceData.getString("transitionAt"), nowInstant)
                         val evidenceNow = nowInstant.toString()
-                        evidenceData.put("status", "verified").put("gps", gps).put("updatedAt", evidenceNow)
+                        if (acceptedGps != null) evidenceData.put("status", "verified").put("gps", acceptedGps).put("updatedAt", evidenceNow)
+                        else evidenceData.put("status", "failed").put("reason", gpsFailureReason ?: "invalid_gps_evidence").put("updatedAt", evidenceNow)
                         evidenceEnvelope.put("revision", evidenceEnvelope.optInt("revision", 0) + 1)
                             .put("updatedAt", evidenceNow).put("data", evidenceData)
                         db.records().put(StoredRecord(evidenceRow.id, evidenceEnvelope.toString(), evidenceRow.schemaVersion, evidenceNow))
@@ -160,14 +165,12 @@ object DriverWorkflowStore {
             }
             require(intent.optString("status") == "pending_location") { "intent_not_pending" }
 
-            if (gps != null) require(DriverRecoveryPolicy.isWithinGpsWindow(command.getString("transitionAt"), nowInstant)) { "gps_recovery_window_expired" }
             val current = snapshot(db)
             if(command.optString("eventType") in setOf("shift_end","shift_rotate")) DriverCancellationFeeStore.requireNoPendingObligation(db)
             require(
                 command.optInt("expectedRevision", -1) == current.optInt("revision") &&
                     command.optString("expectedPriorState") == current.optString("state"),
             ) { "stale_revision" }
-            if (gps != null) DriverTransitionPolicy.validateGpsEvidence(gps, command.getString("transitionAt"), nowInstant)
             WorkDailyBusinessKilometreStore.validateTransition(current,command)
             val eventType=command.optString("eventType")
             if(command.optInt("workflowVersion",1)==2) {
@@ -255,8 +258,8 @@ object DriverWorkflowStore {
                 .put("committedAt", now)
                 .put("revision", revision)
                 .put("createdBy", author)
-            if (gps != null) eventRecord.put("gps", gps).put("evidenceStatus", "verified")
-            else eventRecord.put("evidenceStatus", "pending")
+            if (acceptedGps != null) eventRecord.put("gps", acceptedGps).put("evidenceStatus", "verified")
+            else eventRecord.put("evidenceStatus", if (gpsFailureReason != null) "failed" else "pending")
             if (command.optInt("workflowVersion", 1) == 2 &&
                 eventType in setOf("shift_end", "shift_rotate")) {
                 val shiftContext = current.optJSONObject("shiftContext") ?: error("work_shift_context_missing")
@@ -275,11 +278,12 @@ object DriverWorkflowStore {
                 .put("subjectType", "driver_event")
                 .put("subjectId", eventId)
                 .put("transitionAt", command.getString("transitionAt"))
-                .put("status", if (gps == null) "pending" else "verified")
+                .put("status", if (acceptedGps != null) "verified" else if (gpsFailureReason != null) "failed" else "pending")
                 .put("policyVersion", LocationEvidencePolicy.VERSION)
                 .put("createdAt", now)
                 .put("updatedAt", now)
-            if (gps != null) evidenceData.put("gps", gps)
+            if (acceptedGps != null) evidenceData.put("gps", acceptedGps)
+            if (gpsFailureReason != null) evidenceData.put("reason", gpsFailureReason)
             val evidenceEnvelope = JSONObject()
                 .put("id", evidenceId).put("schemaVersion", 1)
                 .put("createdAt", now).put("updatedAt", now)
