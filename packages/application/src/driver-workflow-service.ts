@@ -72,6 +72,21 @@ export class DriverWorkflowService {
 
   /** Resume only already-persisted in-window intents after a PWA process restart. */
   async resumePendingBackground(eventId?: string) {
+    // Upgrade durable intents left by an older build or a crash between queue
+    // and commit. Business recording is independent of the GPS deadline.
+    for (const queued of await this.repository.listPending()) {
+      if (eventId && queued.command.eventId !== eventId) continue;
+      if (queued.command.originSurface === "native_overlay") continue;
+      try {
+        const intent = queued.status === "needs_attention"
+          ? await this.repository.reactivateIntent(queued.command.eventId)
+          : queued;
+        await this.repository.completeIntent(intent.command.eventId);
+      } catch {
+        // A stale/conflicting intent is preserved for explicit reconciliation.
+        continue;
+      }
+    }
     const pendingEvidence = await this.repository.listPendingGpsEvidence();
     for (const evidence of pendingEvidence) {
       if (eventId && evidence.subjectId !== eventId) continue;
@@ -164,6 +179,8 @@ export class DriverWorkflowService {
     if (this.backgroundTasks.has(eventId)) return;
     const task = (async () => {
       try {
+        const evidence = await this.repository.getGpsEvidence(eventId);
+        if (!evidence || evidence.status !== "pending") return;
         const gps = await this.location.capture(intent.command.transitionAt);
         await this.repository.recordGpsEvidence(eventId, gps);
       } catch (cause) {
