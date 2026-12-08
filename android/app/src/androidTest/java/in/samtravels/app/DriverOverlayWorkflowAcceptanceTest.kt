@@ -77,8 +77,8 @@ class DriverOverlayWorkflowAcceptanceTest : DriverOverlayServicePresentationTest
                     val transitionAt = Instant.parse(command.getString("transitionAt"))
                     transitionTimes.add(transitionAt)
                     assertEquals("pending", DriverWorkflowStore.getGpsEvidence(db, eventId)!!.getString("status"))
-                    val committedEvent = DriverWorkflowStore.listEvents(db).single { it.eventId == eventId }
-                    assertTrue("GPS must not be embedded in the business event", committedEvent.gps == null)
+                    val committedEvent = DriverWorkflowStore.listEvents(db).single { it.optString("eventId") == eventId }
+                    assertTrue("GPS must not be embedded in the business event", !committedEvent.has("gps"))
 
                     // A separate durable worker acquires location. The next driver
                     // action remains enabled while this event's listener is active.
