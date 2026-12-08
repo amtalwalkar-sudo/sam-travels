@@ -128,7 +128,8 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
     "a denied GPS fix must not prevent exactly one shift-start business event");
   const failedShiftEvidence = await waitForDriverGpsEvidence(page, shiftStartEvent.eventId, "failed");
   assert.equal(failedShiftEvidence.data.reason, "permission_denied",
-    "GPS denial must fail only the evidence sidecar");
+    "GPS denial must fail only the evidence sidecar; persisted evidence: " +
+      JSON.stringify(failedShiftEvidence.data));
   await page.getByRole("button", { name: "Retry GPS", exact: true }).waitFor({ state: "visible" });
   await page.evaluate(() => window.__workflowGeoSetMode("pending"));
   await page.getByRole("button", { name: "Retry GPS", exact: true }).click();
