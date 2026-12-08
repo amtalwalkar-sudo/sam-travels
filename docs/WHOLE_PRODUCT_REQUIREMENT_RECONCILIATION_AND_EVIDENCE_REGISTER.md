@@ -315,6 +315,10 @@ Deduplication rules:
 | Implementation authorization | **None in this audit task** |
 | Branch / PR | `fix/driver-workflow-independent-gps` / PR #126 draft, unmerged |
 | Baseline SHA | `c6dc57e3ad2464f04438ab2620c3c1a207847b53` |
+| Latest source/test inspection head | `f6305583bd7601150cf9f09bc6783f3d8303a3a5` (application source unchanged by the subsequent documentation checkpoint) |
+| Latest repository head after lean checkpoint | `5cd6009e7b39232024cbbf1e34927bae52ee612f` (documentation-only) |
+| Focused reconciliation slice | WP-01…WP-04 and only their required identity, odometer, trip, GPS and recovery dependencies |
+| Tests / CI in this audit | Not run; source and assertion mapping only |
 | Latest documentation-only checkpoint before this ledger refresh | `21ce9295978be6e2dc41393e1f74f0a0fa25d49e` |
 | 19-point checklist | All 19 retained in Section 3; detailed atomic decomposition pending |
 | Normative inventory | 122 docs/contracts Markdown/JSON/YAML files enumerated; full section-by-section reconciliation pending |
@@ -381,6 +385,7 @@ The following documentation-only commits were created on the authorized PR #126 
 - `ad280dc4f3e7571e35888596bf05173b998824ca` — added the register to the Documentation Catalog.
 - `49d744b8df4337e47336496373a71f4b21ebd0c9` — corrected the Contract Index to reflect the Finance Loan Payment Workflow Contract's recorded 2026-11-22 owner ratification.
 - `21ce9295978be6e2dc41393e1f74f0a0fa25d49e` — corrected the Documentation Catalog's stale description of the same ratified contract.
+- `5cd6009e7b39232024cbbf1e34927bae52ee612f` — recorded the owner-directed lean WP-01…WP-04 source/test reconciliation checkpoint; no application or test files changed.
 
 These commits changed documentation only. They did not change application source, tests, schemas, migrations, CI workflows, branch protection, PR merge/readiness state or deferred acceptance. CI was not run as part of this documentation-only audit; no CI result is claimed.
 
