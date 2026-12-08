@@ -1,12 +1,12 @@
 import { DRIVER_EVENT_TYPES, type DriverStateProjection, type DriverTransitionCommand, type DriverEventType, type DriverWorkflowState } from "../../core/src/commands";
 import type { GpsFix } from "../../core/src/types";
-import { validateLocationEvidence } from "./location-evidence";
+import { validateLocationEvidence, type LocationEvidenceStatus } from "./location-evidence";
 import type { RecordEnvelope } from "../../core/src/types";
 import { resolveOperatingConfiguration } from "./work-driver-context";
 import { calculateShiftBusinessKm, isValidShiftStartOdometer } from "./work-distance-rules";
 export type DriverIntentStatus = "pending_location" | "needs_attention" | "recorded" | "rejected";
 export type DriverIntent = { command: DriverTransitionCommand; status: DriverIntentStatus; createdAt: string; updatedAt: string; reason?: string };
-export type DriverEvent = { eventId: string; command: DriverTransitionCommand; gps: GpsFix; committedAt: string; revision: number; createdBy?: { driverId: string; role: "driver" } | { personId: string; role: "driver" } };
+export type DriverEvent = { eventId: string; command: DriverTransitionCommand; gps?: GpsFix; evidenceStatus?: LocationEvidenceStatus; committedAt: string; revision: number; createdBy?: { driverId: string; role: "driver" } | { personId: string; role: "driver" } };
 export type DriverTransitionError = "invalid_command" | "stale_revision" | "invalid_transition" | "duplicate_command" | "gps_required" | "gps_invalid" | "intent_missing";
 export type DriverResult<T> = { ok: true; value: T } | { ok: false; error: DriverTransitionError };
 export const GPS_RECOVERY_WINDOW_MS = 30_000;
@@ -174,11 +174,18 @@ export function assertDriverEventContract(value: unknown): asserts value is Driv
   throw new Error("invalid_driver_event");
  }
  const gps = event.gps as Record<string, unknown> | undefined;
- if (!gps || typeof gps !== "object" || typeof gps.provider !== "string" || !gps.provider.trim() ||
-     !validInstant(gps.fixAt) || typeof gps.latitude !== "number" || typeof gps.longitude !== "number" ||
-     typeof gps.horizontalAccuracyM !== "number" ||
-     !validateLocationEvidence(gps as unknown as GpsFix, (event.command as DriverTransitionCommand).transitionAt, Date.parse(gps.fixAt)).accepted) {
-  throw new Error("invalid_driver_event_gps");
+ if (!gps) {
+  if (event.evidenceStatus !== "pending" && event.evidenceStatus !== "failed") {
+   throw new Error("invalid_driver_event_evidence");
+  }
+ } else {
+  if (typeof gps !== "object" || typeof gps.provider !== "string" || !gps.provider.trim() ||
+      !validInstant(gps.fixAt) || typeof gps.latitude !== "number" || typeof gps.longitude !== "number" ||
+      typeof gps.horizontalAccuracyM !== "number" ||
+      !validateLocationEvidence(gps as unknown as GpsFix, (event.command as DriverTransitionCommand).transitionAt, Date.parse(gps.fixAt)).accepted ||
+      (event.evidenceStatus !== undefined && event.evidenceStatus !== "verified")) {
+   throw new Error("invalid_driver_event_gps");
+  }
  }
 }
 /** Next 04:00 Asia/Kolkata boundary strictly after a shift start. */
