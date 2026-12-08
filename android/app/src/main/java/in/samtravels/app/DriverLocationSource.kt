@@ -16,6 +16,25 @@ internal interface DriverLocationSource {
     fun removeUpdates(listener: LocationListener)
 }
 
+/** Narrow seam around Android's LocationManager so registration and cleanup are unit-testable. */
+internal interface DriverLocationBackend {
+    fun isProviderEnabled(provider: String): Boolean
+    fun requestLocationUpdates(provider: String, listener: LocationListener, looper: Looper)
+    fun removeUpdates(listener: LocationListener)
+}
+
+internal class AndroidDriverLocationBackend(
+    private val manager: LocationManager,
+) : DriverLocationBackend {
+    override fun isProviderEnabled(provider: String): Boolean = manager.isProviderEnabled(provider)
+
+    override fun requestLocationUpdates(provider: String, listener: LocationListener, looper: Looper) {
+        manager.requestLocationUpdates(provider, 0L, 0f, listener, looper)
+    }
+
+    override fun removeUpdates(listener: LocationListener) = manager.removeUpdates(listener)
+}
+
 internal object DriverLocationProviders {
     const val GPS = LocationManager.GPS_PROVIDER
     const val NETWORK = LocationManager.NETWORK_PROVIDER
@@ -33,29 +52,28 @@ internal object DriverLocationProviders {
 }
 
 internal class AndroidDriverLocationSource(
-    private val manager: LocationManager,
+    private val backend: DriverLocationBackend,
 ) : DriverLocationSource {
     private val registered = IdentityHashMap<LocationListener, MutableList<String>>()
 
+    constructor(manager: LocationManager) : this(AndroidDriverLocationBackend(manager))
+
     override fun bestProvider(): String? =
         DriverLocationProviders.encode(
-            DriverLocationProviders.enabledProviders(manager::isProviderEnabled),
+            DriverLocationProviders.enabledProviders(backend::isProviderEnabled),
         )
 
     override fun requestLocationUpdates(provider: String, listener: LocationListener, looper: Looper) {
         val candidates = DriverLocationProviders.decode(provider)
         require(candidates.isNotEmpty()) { "location_provider_unavailable" }
         val started = mutableListOf<String>()
-        var lastFailure: Exception? = null
+        var lastFailure: RuntimeException? = null
         for (candidate in candidates) {
             try {
-                manager.requestLocationUpdates(candidate, 0L, 0f, listener, looper)
+                backend.requestLocationUpdates(candidate, listener, looper)
                 started += candidate
-            } catch (failure: SecurityException) {
-                lastFailure = failure
-            } catch (failure: IllegalArgumentException) {
-                lastFailure = failure
             } catch (failure: RuntimeException) {
+                // A disabled/unavailable provider must not prevent trying the other source.
                 lastFailure = failure
             }
         }
@@ -67,8 +85,7 @@ internal class AndroidDriverLocationSource(
 
     override fun removeUpdates(listener: LocationListener) {
         val providers = synchronized(registered) { registered.remove(listener) } ?: return
-        // LocationManager removes a listener across providers; one call is sufficient.
-        if (providers.isNotEmpty()) manager.removeUpdates(listener)
+        if (providers.isNotEmpty()) backend.removeUpdates(listener)
     }
 }
 
