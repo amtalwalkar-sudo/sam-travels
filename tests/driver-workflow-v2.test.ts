@@ -80,7 +80,7 @@ describe("version 2 Work trip lifecycle",()=>{
    const snapshot=await repository.getSnapshot();
    const command=createDriverCommandV2(snapshot,type,"pwa",id,transitionAt,odometer,rotation);
    await repository.queueIntent({command,status:"pending_location",createdAt:transitionAt,updatedAt:transitionAt});
-   return repository.completeIntent(id,gpsAt(transitionAt),new Date(Date.parse(transitionAt)+1_000).toISOString());
+   return repository.completeIntent(id,type==="shift_rotate"?undefined:gpsAt(transitionAt),new Date(Date.parse(transitionAt)+1_000).toISOString());
   };
   await send("shift_start","boundary-shift-start",startedAt,{schemaVersion:1,readingKm:45_000});
   await send("trip_create","boundary-trip-create",at(-60));
@@ -105,6 +105,9 @@ describe("version 2 Work trip lifecycle",()=>{
   await submitCompletedTripFinancials(recordsRepository,"web","boundary-trip-create",{farePaise:0},"boundary-fare-submission");
   await send("shift_rotate","boundary-shift-rotate",at(180),
    {schemaVersion:1,readingKm:45_100,businessKm:100},rotation);
+  expect(await repository.getGpsEvidence("boundary-shift-rotate")).toBeUndefined();
+  const rotationEvent=(await repository.listEvents()).find(event=>event.eventId==="boundary-shift-rotate");
+  expect(rotationEvent?.evidenceStatus).toBeUndefined();
   const operationalDate=operationalDateAt(startedAt);
   const daily=await browserDatabase.records.get("work:daily-business-km:"+encodeURIComponent("feature:vehicle:MH01AB1234")+":"+operationalDate);
   expect(daily?.data).toMatchObject({totalBusinessKm:100,unallocatedBusinessKm:0,
@@ -350,7 +353,9 @@ describe("version 2 Work trip lifecycle",()=>{
   );
   expect(daily?.data.totalBusinessKm).toBe(200);
   expect(daily?.data.entries).toMatchObject([{shiftId:"boundary-shift-start",shiftEndEventId:"boundary-rotate",shiftEndedAt:boundaryAt,businessKm:200,allocationStatus:"allocated"}]);
-  await repository.completeIntent("boundary-rotate",gpsAt(fixAt),new Date(base+1_000).toISOString());
+  expect(await repository.getGpsEvidence("boundary-rotate")).toBeUndefined();
+  const rotatedEvent=(await repository.listEvents()).find(event=>event.eventId==="boundary-rotate");
+  expect(rotatedEvent?.evidenceStatus).toBeUndefined();
   expect(await repository.listEvents()).toHaveLength(2);
   expect((await recordsRepository.get<{entries:Array<Record<string,unknown>>;totalBusinessKm:number}>(
    "work:daily-business-km:"+encodeURIComponent("feature:vehicle:MH01AB1234")+":"+operationalDateAt(active.shiftStartedAt!),
