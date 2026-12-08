@@ -82,7 +82,23 @@ This reconciliation has not rerun tests or CI. Do not treat the document commits
 - Verify historical odometer correction semantics once the open allocation decision is explicitly approved.
 - Rerun the required CI gates on the exact final PR head after code/documentation changes. PR #126 must remain draft/unmerged until separately authorised. Physical-device testing remains a separate deferred gate and must not be represented as emulator evidence.
 
-## 5. Next audit sequence — after these three reconciliations
+## 5. Additional contract inconsistency found during the follow-on audit: 04:00 rotation
+
+The first source-to-contract pass found that the driver and GPS/time contracts described the 04:00 logical-shift rotation as automatic, while the detailed Work/Shift odometer contract and implementation require explicit driver odometer confirmation.
+
+**Reconciled rule:** 04:00 automatically makes the boundary due; it does not silently commit a new logical shift. The driver confirms one shared odometer reading through the explicit `shift_rotate` action. That action atomically closes the outgoing logical shift at the exact 04:00 boundary instant and starts the incoming logical shift at that same reading. The actual confirmation/commit timestamp is retained separately. The driver remains Online continuously.
+
+- If no trip is active at 04:00, present the confirmation.
+- If pickup approach or a ride is active, defer the prompt until the trip is terminal and its required Cancellation Fee or Fare has been submitted.
+- Until rotation is committed, block new trip creation and manual End Shift; do not interrupt an active trip or synthesize Offline/Online.
+- The boundary instant is system-derived. The rotation is driver-confirmed. Do not fabricate GPS evidence for the boundary/rotation; the six actual driver-triggered shift/trip events retain their own GPS evidence.
+- The implementation's `pendingBoundary` gate blocks both new-trip progression and manual shift end. The UI presents a boundary confirmation action.
+
+**Source evidence inspected:** `DriverWorkflowPanel.tsx` displays “04:00 operational-day boundary reached” and the explicit “Confirm odometer and rotate shift” action; `driver-workflow.ts` derives the pending boundary and validates the `shift_rotate` command; `WorkDailyBusinessKilometreStore.kt` rejects rotation during an active trip and commits the outgoing contribution/incoming baseline; `tests/driver-workflow-v2.test.ts` covers exact boundary validation, active-trip deferral, Fare closeout and one-time rotation.
+
+**Normative documents updated:** `DRIVER_WORKFLOW_CONTRACT.md` and `LOCATION_AND_STATE_TIMING_CONTRACT.md`. The detailed odometer/rotation authority remains `WORK_SHIFT_ODOMETER_AND_DAILY_DISTANCE_CONTRACT.md`.
+
+## 5. Next audit sequence — after the reconciliations and follow-on findings
 
 Do not declare the driver workflow complete after this checkpoint. Continue a source-to-contract audit in this order and append every finding/decision here before implementation:
 
