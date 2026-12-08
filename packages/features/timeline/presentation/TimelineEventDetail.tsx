@@ -1,6 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent } from "react";
 
 export type TimelineEventDetailModel = Readonly<{
+  eventId: string;
   title: string;
   category: string;
   status: string;
