@@ -144,7 +144,7 @@ Recovery must be non-destructive. Corruption, migration failure, or an unknown t
 2. Fail the enqueue transaction; verify a clear not-safely-queued state and no business record.
 3. Kill after intent commit but before GPS; reopen and verify the same event ID and original transition instant resume.
 4. Interrupt GPS, revoke permission, return an invalid/stale fix, or time out; verify pending status and no fabricated coordinates.
-5. Kill after GPS returns but before completion commit; verify recovery reacquires a fresh fix and does not backdate it.
+5. Kill after GPS returns but before its evidence-sidecar transaction commits; verify the business event remains recorded, recovery reacquires evidence only while the original window remains open, and no business event/outbox is duplicated or backdated.
 6. Fail each write in the business completion transaction; verify event, initial evidence-sidecar status, projection, revision, intent terminal status and outbox are all committed or none are exposed as committed. Separately fail GPS-sidecar verification writes and verify the business event/state/outbox remain unchanged while evidence stays pending/recoverable.
 7. Kill immediately after completion commit but before notification; verify outbox replay updates both surfaces once.
 8. Deliver duplicate commands, notifications, and outbox messages; verify no duplicate records, payments, state transitions, or revisions.
