@@ -121,6 +121,7 @@ describe("Fuel GPS evidence retry", () => {
     const retry = retryFuelLocationCaptureForPurchase(
       "purchase-retry-1", queue, transitionAt, { getCurrentPosition } as unknown as Geolocation, false,
     );
+    await Promise.resolve();
     expect(getCurrentPosition).toHaveBeenCalledTimes(1);
     success!({
       coords: {
