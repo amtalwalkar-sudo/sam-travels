@@ -5,6 +5,7 @@ import { projectHistoricalCorrectionsV1, type HistoricalCorrectionV1 } from "../
 import type { SubmitHistoricalCorrectionV1 } from "./historical-correction-service";
 import type { OperatingConfigurationServiceV1 } from "./operating-configuration-service";
 import { driverRecordId } from "../../domain/src/driver-record-identity";
+import { createPendingLocationEvidence } from "../../domain/src/location-evidence";
 
 export type FuelPurchaseV1 = Readonly<{
   schemaVersion: 1; kind: "fuel_purchase"; id: string; revision: number;
@@ -87,7 +88,7 @@ export class BusinessExpensesService {
     private readonly repository: AtomicRecordRepository,
     private readonly domain: BusinessExpensesDomain,
     private readonly vehicles: BusinessExpenseVehicleDirectory,
-    now: () => string = () => new Date().toISOString(),
+    private readonly now: () => string = () => new Date().toISOString(),
     private readonly historicalCorrections?: BusinessExpenseHistoricalCorrectionPortV1,
     private readonly operatingConfiguration?: Pick<OperatingConfigurationServiceV1, "get" | "assertCurrent"> &
       Partial<Pick<OperatingConfigurationServiceV1, "getForReadOnly" | "getVehicleForReadOnly" | "assertCurrentForReadOnly" | "assertVehicleCurrentForReadOnly">>,
@@ -117,8 +118,18 @@ export class BusinessExpensesService {
     const data: FuelPurchaseV1 = { ...input.data, schemaVersion: 1, kind: "fuel_purchase", id, revision: 1 };
     this.domain.validateFuelPurchase(data);
     if (operating) await this.operatingConfiguration?.assertCurrent(operating);
-    return this.records.create({ id, data, source: input.source, businessDate: data.businessDate, operation: input.operation, now: input.now }) as
-      Promise<RecordEnvelope<FuelPurchaseV1>>;
+    const committedAt = input.now ?? this.now();
+    const eventId = "fuel:" + id;
+    const evidence = createPendingLocationEvidence("fuel_entry", eventId, data.occurredAt, committedAt);
+    const evidenceId = "location-evidence:fuel_entry:" + eventId;
+    const evidenceEnvelope: RecordEnvelope<typeof evidence> = {
+      id: evidenceId, schemaVersion: 1, createdAt: committedAt, updatedAt: committedAt,
+      source: "integration", revision: 1, data: evidence,
+    };
+    return this.records.create({
+      id, data, source: input.source, businessDate: data.businessDate,
+      operation: input.operation, now: committedAt, additionalRecords: [evidenceEnvelope],
+    }) as Promise<RecordEnvelope<FuelPurchaseV1>>;
   }
 
 
