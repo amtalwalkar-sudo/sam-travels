@@ -292,43 +292,7 @@ try {
     return control instanceof HTMLInputElement && !control.disabled;
   }, null, { timeout: 15000 });
   await startTripSwipe.press("End");
-  try {
-    await page.getByRole("heading", { name: "Trip Active", exact: true }).waitFor({ state: "visible", timeout: 15000 });
-  } catch (cause) {
-    const diagnostic = await page.evaluate(async () => {
-      const request = indexedDB.open("sam-travels-browser");
-      const db = await new Promise((resolve, reject) => {
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
-      const read = (store, key) => new Promise((resolve, reject) => {
-        const req = key === undefined ? db.transaction(store, "readonly").objectStore(store).getAll()
-          : db.transaction(store, "readonly").objectStore(store).get(key);
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      });
-      const [state, intents, events] = await Promise.all([
-        read("driverState", "driver-state"), read("driverIntents"), read("driverEvents"),
-      ]);
-      const control = document.querySelector('input[type="range"][aria-label="Swipe to Start trip"]');
-      const result = {
-        driverMessage: document.querySelector(".driver-message")?.textContent ?? "",
-        driverState: state?.value ?? null,
-        startTripControl: control ? { disabled: control.disabled, value: control.value, valueText: control.getAttribute("aria-valuetext") } : null,
-        pendingIntents: intents.filter(item => item.status !== "recorded").map(item => ({
-          eventType: item.command?.eventType, status: item.status, reason: item.reason,
-        })),
-        latestEvents: events.slice(-5).map(item => ({
-          eventType: item.command?.eventType, revision: item.revision, committedAt: item.committedAt,
-        })),
-        headings: [...document.querySelectorAll("h1,h2,h3")].map(item => item.textContent?.trim()),
-      };
-      db.close();
-      return result;
-    });
-    throw new Error("Start trip swipe did not commit after Going to pickup: " +
-      JSON.stringify(diagnostic) + "; original=" + (cause instanceof Error ? cause.message : String(cause)));
-  }
+  await page.getByRole("heading", { name: "Trip Active", exact: true }).waitFor({ state: "visible", timeout: 15000 });
   const endTripSwipe = page.locator('input[type="range"][aria-label="Swipe to End trip"]');
   await endTripSwipe.waitFor({ state: "visible" });
   await page.waitForFunction(() => {
@@ -377,36 +341,21 @@ try {
   await page.getByLabel("Shift-end odometer (km)").fill("1010");
   await page.getByRole("button", { name: "End shift", exact: true }).click();
   await page.getByRole("button", { name: "Start shift", exact: true }).waitFor({ state: "visible" });
-  const shiftEnd = await page.evaluate(async () => {
+  const shiftEndEvent = await page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");
-    const db = await new Promise((resolve, reject) => {
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
+    const db = await new Promise((resolve, reject) => { request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
+    const events = await new Promise((resolve, reject) => {
+      const read = db.transaction("driverEvents", "readonly").objectStore("driverEvents").getAll();
+      read.onsuccess = () => resolve(read.result); read.onerror = () => reject(read.error);
     });
-    const [events, records] = await Promise.all([
-      new Promise((resolve, reject) => {
-        const read = db.transaction("driverEvents", "readonly").objectStore("driverEvents").getAll();
-        read.onsuccess = () => resolve(read.result);
-        read.onerror = () => reject(read.error);
-      }),
-      new Promise((resolve, reject) => {
-        const read = db.transaction("records", "readonly").objectStore("records").getAll();
-        read.onsuccess = () => resolve(read.result);
-        read.onerror = () => reject(read.error);
-      }),
-    ]);
     db.close();
-    const event = events.find(item => item.command.eventType === "shift_end" &&
-      item.command.odometer?.readingKm === 1010) ?? null;
-    const evidence = event
-      ? records.find(item => item.id === "location-evidence:driver_event:" + event.eventId)?.data ?? null
-      : null;
-    return { event, evidence };
+    return events.find(item => item.command.eventType === "shift_end" && item.command.odometer?.readingKm === 1010) ?? null;
   });
-  const shiftEndEvent = shiftEnd.event;
-  const shiftEndGps = shiftEnd.evidence?.gps;
+  const shiftEndEvidence = (await readBrowserRecords(page)).find(row =>
+    row.id === "location-evidence:driver_event:" + shiftEndEvent?.eventId)?.data;
+  const shiftEndGps = shiftEndEvidence?.gps;
   assert.ok(shiftEndEvent, "End Shift must commit its business event independently of GPS");
-  assert.equal(shiftEnd.evidence?.status, "verified", "End Shift must persist verified GPS in its independent sidecar");
+  assert.equal(shiftEndEvidence?.status, "verified", "End Shift must persist verified GPS in its independent sidecar");
   assert.ok(shiftEndGps?.fixAt, "End Shift GPS sidecar must retain its own fix timestamp");
   assert.equal(shiftEndEvent.command.odometer.readingKm, 1010, "End Shift must persist the submitted authoritative odometer");
   await page.waitForFunction(async expected => {
