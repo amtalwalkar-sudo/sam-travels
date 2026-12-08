@@ -132,7 +132,7 @@ The first source-to-contract pass found that the driver and GPS/time contracts d
 
 **Additional GPS audit finding and code correction:** Both Browser and Android completion paths were creating a GPS evidence sidecar for every workflow event, and Android overlay scheduled a location worker after every event. This incorrectly included `shift_rotate`. A shared event-type policy now requires GPS only for Shift start, Shift end, Trip creation, Start ride, End ride and Cancel ride (plus legacy aliases for old v1 commands); new `shift_rotate` writes have no GPS field, evidence status, sidecar or location worker. Browser and Room validation enforce this for new commits. Historical `shift_rotate` rows written by older builds remain readable and immutable; they are not deleted or rewritten.
 
-**Code/test changes made:** `packages/domain/src/driver-workflow.ts`, `packages/storage-browser/src/driver-workflow.ts`, Android `DriverTransitionPolicy.kt`, `DriverWorkflowContract.kt`, `DriverWorkflowStore.kt`, and `DriverOverlayService.kt`; regression coverage added/updated in `tests/driver-workflow-v2.test.ts`, Android `DriverWorkflowV2Test.kt`, `DriverWorkflowCapacitorBridgeTest.kt`, and `DriverWorkflowContractTest.kt`. Tests assert no new GPS sidecar/evidence status is created for 04:00 rotation and preserve legacy read compatibility. These tests have not yet been run on the latest head.
+**Code/test changes made:** `packages/domain/src/driver-workflow.ts`, `packages/storage-browser/src/driver-workflow.ts`, `packages/features/logbook/runtime.ts` (the Log Book consumer now accepts non-GPS `shift_rotate` while retaining validation for GPS-required events and historical evidence), Android `DriverTransitionPolicy.kt`, `DriverWorkflowContract.kt`, `DriverWorkflowStore.kt`, `LocationEvidenceStore.kt`, and `DriverOverlayService.kt`; regression coverage added/updated in `tests/driver-workflow-rotation.test.ts`, `tests/work-shift-rotate-logbook-integration.test.ts`, Android `DriverWorkflowV2Test.kt`, `DriverWorkflowCapacitorBridgeTest.kt`, and `DriverWorkflowContractTest.kt`. Tests assert no new GPS sidecar/evidence status is created for 04:00 rotation and preserve legacy read compatibility. These tests have not yet been run on the latest head.
 
 **Normative documents updated:** `DRIVER_WORKFLOW_CONTRACT.md` and `LOCATION_AND_STATE_TIMING_CONTRACT.md`. The detailed odometer/rotation authority remains `WORK_SHIFT_ODOMETER_AND_DAILY_DISTANCE_CONTRACT.md`.
 
@@ -181,6 +181,19 @@ The 04:00 contract reconciliation uncovered that the implementation had not foll
 - Updated TypeScript and Android unit/instrumentation tests to assert no new rotation GPS evidence and preserve legacy read compatibility.
 
 **Status:** Code and regression tests have been authored. No test or CI result is claimed until the latest commit's required jobs actually run and pass.
+
+
+## 12. CI root-cause ledger for this reconciliation
+
+The failed CI runs are recorded by cause; do not treat a later commit as fixed until the same gate passes on that exact head.
+
+- **Run 48135210318 / earlier Android compile:** the new Capacitor instrumentation assertion lacked the `org.junit.Assert.assertNull` import. The import was added. No production-code change was needed for that compile error.
+- **Run 48136625694, head `8e074121bc3cbd5df9ee0b043abbaf5dcef659a5`:**
+  - Architecture failed because `tests/driver-workflow-v2.test.ts` exceeded the 24 KiB file limit and the first extracted helper `DriverWorkflowEvidenceStore.kt` was outside the approved Room gateway list. The rotation and Fare-after-End-Shift tests are now in focused files; initial evidence-sidecar persistence was moved into the already-approved `LocationEvidenceStore.kt` gateway, and the duplicate helper file was deleted.
+  - Web regression failed three Log Book integration tests because `logbook.work-driver-events.v1` still required GPS evidence for every event, including `shift_rotate`. `packages/features/logbook/runtime.ts` now validates GPS according to the shared domain event policy, accepts a new rotation without evidence, and remains compatible with historical evidence-bearing rotation rows.
+  - The old rotation integration fixture/helper was updated so new `shift_rotate` writes do not supply GPS.
+- **Run 48137402402, head `81cf9ca38a355b9b99f968977dc51041237bd747`:** Android GPS acceptance failed before the final gateway/test corrections. Recheck its current job log against the newer head; do not assume the previous failure persists or is fixed without the rerun.
+- **Current required CI:** still pending on the current PR head. The exact head SHA and all six required gate conclusions must be recorded here after completion.
 
 ## 11. Additional driver-input durability gap: odometer form drafts
 
