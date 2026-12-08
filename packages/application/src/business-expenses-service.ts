@@ -6,7 +6,6 @@ import type { SubmitHistoricalCorrectionV1 } from "./historical-correction-servi
 import type { OperatingConfigurationServiceV1 } from "./operating-configuration-service";
 import { driverRecordId } from "../../domain/src/driver-record-identity";
 import { createPendingLocationEvidence } from "../../domain/src/location-evidence";
-
 export type FuelPurchaseV1 = Readonly<{
   schemaVersion: 1; kind: "fuel_purchase"; id: string; revision: number;
   businessDate: string; occurredAt: string; vehicleId: string; odometerKm: number;
@@ -51,7 +50,6 @@ export type FuelReadModelsV1 = Readonly<{
   fuelCostRates: readonly FuelCostRateHistoryEntryV1[];
   dailyExpenseOutputs: readonly DailyBusinessExpenseV1[];
 }>;
-
 export type BusinessExpensesDomain = Readonly<{
   validateRecord(value: unknown): asserts value is BusinessExpenseRecordV1;
   validateFuelPurchase(value: unknown): asserts value is FuelPurchaseV1;
@@ -69,17 +67,14 @@ export type BusinessExpenseHistoricalCorrectionPortV1 = Readonly<{
     correction: HistoricalCorrectionV1; currentData: unknown; chainRevision: number;
   }>>;
 }>;
-
 const PREFIX = "feature:business-expenses:";
 const FUEL_PREFIX = PREFIX + "fuel:";
 const ENTRY_PREFIX = PREFIX + "entry:";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
 function sourceId(prefix: string, uuid: string): string {
   if (typeof uuid !== "string" || !UUID.test(uuid)) throw new Error("business_expense_uuid_invalid");
   return prefix + uuid.toLowerCase();
 }
-
 /** Shared application service for authoritative expense facts and deterministic read models. */
 export class BusinessExpensesService {
   private readonly records: FeatureRecordService<BusinessExpenseRecordV1>;
