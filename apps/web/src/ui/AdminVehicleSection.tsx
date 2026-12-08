@@ -14,7 +14,7 @@ const EMPTY_VEHICLE: VehicleForm = {
   fuelType: "Diesel", yearOfManufacture: "", ownership: "Owned", lifecycleState: "active",
 };
 
-export function VehicleSection() {
+export function VehicleSection({ autoStartOnEmpty = false, onSummaryChange }: { autoStartOnEmpty?: boolean; onSummaryChange?: (summary: string) => void }) {
   const services = useAdminVehicleServices();
   const workRuntime = useWorkApplicationRuntime();
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -28,17 +28,31 @@ export function VehicleSection() {
   const copyRef = useRef<Awaited<ReturnType<typeof services.formRuntime.open>> | undefined>(undefined);
   const updateQueue = useRef<Promise<void>>(Promise.resolve());
   const instanceIdRef = useRef("");
+  const autoStartAttempted = useRef(false);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      setVehicles(await services.vehicles.list());
+      const records = await services.vehicles.list();
+      setVehicles(records);
+      setLoadFailed(false);
+      const operating = records.find(vehicle => vehicle.data.lifecycleState === "active") ?? records[0];
+      onSummaryChange?.(operating?.data.registrationNumber ?? "");
       setMessage("");
     } catch (error) {
+      setLoadFailed(true);
       setMessage(error instanceof Error ? error.message : "Could not load vehicles.");
     } finally { setLoading(false); }
-  }, [services]);
+  }, [services, onSummaryChange]);
   useEffect(() => { void refresh(); }, [refresh]);
+  const hasActiveVehicle = vehicles.some(vehicle => vehicle.data.lifecycleState === "active");
+  useEffect(() => {
+    if (autoStartOnEmpty && !loading && !loadFailed && !hasActiveVehicle && !formOpen && !autoStartAttempted.current) {
+      autoStartAttempted.current = true;
+      void beginForm();
+    }
+  }, [autoStartOnEmpty, loading, loadFailed, hasActiveVehicle, formOpen]);
 
   async function beginForm(vehicle?: Vehicle) {
     const drafts = vehicle ? [] : await services.formRuntime.listDrafts(VEHICLE_FORM_V1);
@@ -131,7 +145,9 @@ export function VehicleSection() {
     } finally { setSaving(false); }
   }
 
-  const operatingVehicle = vehicles.find(vehicle => vehicle.data.lifecycleState === "active") ?? vehicles[0];
+  // Retired records remain in history, but only an active Vehicle can serve Work.
+  // With no active Vehicle, keep first-time setup available for its replacement.
+  const operatingVehicle = vehicles.find(vehicle => vehicle.data.lifecycleState === "active");
 
   return <div className="admin-capability-panel">
     <p className="admin-hint">This is the business’s operating car. Registration, ownership and vehicle-specific records belong to this Vehicle, not to a person. Work uses the single active Vehicle automatically; no vehicle selection is needed. Registration number cannot be changed after creation.</p>
@@ -150,12 +166,12 @@ export function VehicleSection() {
       <div className="loan-form-actions"><button className="admin-primary" type="submit" disabled={saving || !copy}>{saving ? "Saving…" : copy?.status === "pending" ? "Retry save" : editing ? "Save vehicle" : "Create vehicle"}</button><button className="admin-secondary" type="button" disabled={saving} onClick={closeForm}>Cancel</button></div>
       {copy && <small className="admin-hint">Draft status · {copy.status.replaceAll("_", " ")} · revision {copy.revision}</small>}
     </form>}
-    {loading ? <p className="admin-hint">Loading vehicle…</p> : !operatingVehicle
+    {loading ? <p className="admin-hint">Loading vehicle…</p> : vehicles.length === 0
       ? <p className="admin-hint">Set up the business’s single operating Vehicle to use Work.</p>
-      : <article className="admin-capability-record">
-        <div><strong>{operatingVehicle.data.registrationNumber}</strong><small>{operatingVehicle.data.make} {operatingVehicle.data.model} · {operatingVehicle.data.yearOfManufacture}</small><small>{operatingVehicle.data.vehicleType} · {operatingVehicle.data.fuelType} · {operatingVehicle.data.ownership}</small><small>{operatingVehicle.data.lifecycleState} · Single Vehicle used for Work</small></div>
-        <div className="admin-capability-record-actions"><button className="admin-secondary" type="button" onClick={() => { void beginForm(operatingVehicle); }}>Edit vehicle</button></div>
-      </article>}
+      : vehicles.map(vehicle => <article className="admin-capability-record" key={vehicle.id}>
+        <div><strong>{vehicle.data.registrationNumber}</strong><small>{vehicle.data.make} {vehicle.data.model} · {vehicle.data.yearOfManufacture}</small><small>{vehicle.data.vehicleType} · {vehicle.data.fuelType} · {vehicle.data.ownership}</small><small>{vehicle.data.lifecycleState}{vehicle.data.lifecycleState === "active" ? " · Single Vehicle used for Work" : " · Historical Vehicle"}</small></div>
+        <div className="admin-capability-record-actions"><span>{vehicle.data.lifecycleState}</span><button className="admin-secondary" type="button" onClick={() => { void beginForm(vehicle); }}>Edit vehicle</button></div>
+      </article>)}
     {message && <p className="admin-message" role="status">{message}</p>}
   </div>;
 }

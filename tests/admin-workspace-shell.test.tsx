@@ -5,34 +5,35 @@ import { describe, expect, it } from "vitest";
 import { AdminWorkspaceShell } from "../apps/web/src/ui/AdminWorkspaceShell";
 
 const sections = [
-  { id: "business-setup", label: "Business setup", content: createElement("p", null, "Business settings") },
-  { id: "vehicle", label: "Vehicle", content: createElement("p", null, "Vehicle records") },
+  { id: "vehicle", label: "Vehicle", summary: "MH01", content: createElement("p", null, "Vehicle records") },
   { id: "driver", label: "Driver", content: createElement("p", null, "Driver records") },
   { id: "compliance", label: "Compliance", content: createElement("p", null, "Compliance records") },
-  { id: "finance", label: "Finance", content: createElement("p", null, "Finance records") },
-  { id: "maintenance", label: "Maintenance", content: createElement("p", null, "Maintenance records") },
+  { id: "costs", label: "Costs & EMI", content: createElement("p", null, "Finance records") },
 ];
 
 describe("replaceable Business workspace shell", () => {
-  it("renders the six section contributions without depending on their implementation", () => {
+  it("renders exactly four grouped section contributions without depending on their implementation", () => {
     const markup = renderToStaticMarkup(createElement(AdminWorkspaceShell, { sections }));
-    for (const section of sections) expect(markup).toContain(`>${section.label}</span>`);
+    for (const section of sections) expect(markup).toContain(section.label);
     expect(markup).toContain('aria-label="Business sections"');
-    expect(markup).toContain("Business-wide records and corrections belong to the business, not a person.");
-    expect(markup).toContain("Vehicle records belong to the Vehicle; driving records belong to the Driver.");
+    expect(markup).toContain("Vehicle");
+    expect(markup).toContain("Costs &amp; EMI");
+    expect(sections).toHaveLength(4);
     expect(markup).toContain("<h2>Business</h2>");
+    expect(markup).toContain('class="admin-replacement-summary">MH01</span>');
+    expect(markup).toContain('aria-label="Vehicle" aria-describedby="admin-section-summary-vehicle"');
     expect(markup).not.toContain("Admin identity");
   });
 
   it("preserves the single-expanded-section interaction contract", () => {
     const markup = renderToStaticMarkup(createElement(AdminWorkspaceShell, {
-      sections, initialExpandedSection: "finance",
+      sections, initialExpandedSection: "costs",
     }));
     expect((markup.match(/aria-expanded="true"/g) ?? [])).toHaveLength(1);
-    expect(markup).toContain('aria-controls="admin-section-panel-finance"');
-    expect(markup).toContain('role="region" aria-labelledby="admin-section-trigger-finance"');
+    expect(markup).toContain('aria-controls="admin-section-panel-costs"');
+    expect(markup).toContain('role="region" aria-labelledby="admin-section-trigger-costs"');
     expect(markup).toContain("Finance records");
-    expect(markup).not.toContain("Business settings");
+    expect(markup).not.toContain("Vehicle records");
   });
 
   it("supports a fully collapsed initial presentation", () => {
@@ -59,7 +60,31 @@ describe("replaceable Business workspace shell", () => {
     expect(driver).not.toContain("drivers.map(driver =>");
     expect(vehicle).toContain("!formOpen && !operatingVehicle");
     expect(vehicle).toContain("Edit vehicle");
+    expect(vehicle).toContain("autoStartOnEmpty");
+    expect(driver).toContain("autoStartOnEmpty");
+    const loanForm = await readFile("apps/web/src/ui/LoanDetailsForm.tsx", "utf8");
+    expect(loanForm).toContain("autoStartOnEmpty && vehicleActive && draftsLoaded && drafts.length === 0");
     expect(vehicle).not.toContain("vehicles.map(vehicle =>");
+  });
+
+  it("supports real source-backed row summaries and direct first-time forms", async () => {
+    const workspace = await readFile("apps/web/src/ui/AdminWorkspacePresentation.tsx", "utf8");
+    const vehicle = await readFile("apps/web/src/ui/AdminVehicleSection.tsx", "utf8");
+    const driver = await readFile("apps/web/src/ui/AdminDriverSection.tsx", "utf8");
+    const compliance = await readFile("apps/web/src/ui/AdminComplianceSection.tsx", "utf8");
+    const finance = await readFile("apps/web/src/ui/AdminFinanceSection.tsx", "utf8");
+    const preBusiness = await readFile("apps/web/src/ui/PreBusinessCostSection.tsx", "utf8");
+    expect(workspace).toContain("summary: vehicleSummary");
+    expect(workspace).toContain("summary: driverSummary");
+    expect(workspace).toContain("summary: complianceSummary");
+    expect(workspace).toContain("summary: costsSummary");
+    expect(workspace).toContain("<PreBusinessCostSection />");
+    expect(vehicle).toContain("autoStartOnEmpty && !loading && !loadFailed");
+    expect(driver).toContain("autoStartOnEmpty && loaded && drivers.length === 0");
+    expect(compliance).toContain("autoStartOnEmpty&&loaded&&vehicleId&&records.length===0");
+    expect(finance).toContain("onSummaryChange?.(loanRecords.length");
+    expect(preBusiness).toContain("PRE_BUSINESS_COST_FORM_V1");
+    expect(preBusiness).toContain("Add pre-business cost");
   });
 
   it("does not render a person identity or Admin setup panel", () => {

@@ -36,28 +36,27 @@ class AdminFormsCapacitorAcceptanceTest {
             assertTrue("Admin loads", await(activity, "!!document.querySelector('.admin-replacement-shell')", 15000))
             assertTrue("Business workspace has no person enrollment or role activation controls",
                 await(activity, "!Array.from(document.querySelectorAll('label')).some(n=>n.textContent.includes('Person name') || n.textContent.includes('Select person') || n.textContent.includes('Active role'))", 10000))
-            val sections = listOf("business-setup" to "Business start date", "vehicle" to "Set up vehicle",
-                "driver" to "Set up driver", "compliance" to "Configure exactly one active Vehicle before recording compliance.",
-                "finance" to "Platform Fees", "maintenance" to "Add a vehicle before recording maintenance.")
+            val sections = listOf("vehicle" to "Registration number", "driver" to "Driver name",
+                "compliance" to "Configure exactly one active Vehicle before recording compliance.",
+                "costs" to "Configure exactly one active operating vehicle before creating a loan.")
             sections.forEach { (id, expected) ->
                 eval(activity, "document.getElementById('admin-section-trigger-$id')?.click()")
                 assertTrue("Section $id", await(activity,
                     "(()=>{const p=document.getElementById('admin-section-panel-$id');return !!p&&!p.hidden&&p.textContent.includes('$expected')})()", 10000))
             }
-            eval(activity, "document.getElementById('admin-section-trigger-business-setup')?.click()")
+            eval(activity, "document.getElementById('admin-section-trigger-vehicle')?.click()")
             assertTrue("Settings form", await(activity, "document.body.innerText.includes('Business start date')", 15000))
             set(activity, "Business start date", "2024-01-01")
             clickMatching(activity, "Set business start date|Save changes")
             assertTrue("Setting saved", await(activity, "document.body.innerText.includes('Business start date saved')", 15000))
             assertRoomOperationReceiptExists(db, "feature:business-settings:business", setOf("create", "update"))
-            eval(activity, "document.getElementById('admin-section-trigger-vehicle')?.click()")
             AdminTestUiControlSupport.retireProfileVehicle(
                 { label, value -> set(activity, label, value) },
                 { label -> click(activity, label) },
                 { script -> eval(activity, script) },
                 { script, timeout -> await(activity, script, timeout) },
             )
-            click(activity, "Set up vehicle")
+            
             val registration = "MH" + UUID.randomUUID().toString().replace("-", "").take(8).uppercase()
             set(activity, "Registration number", registration)
             set(activity, "Make", "Acceptance")
@@ -72,7 +71,7 @@ class AdminFormsCapacitorAcceptanceTest {
             assertTrue("Vehicle persisted", db.records().get(vehicleRecordId) != null)
             assertRoomOperationReceiptExists(db, vehicleRecordId)
             eval(activity, "document.getElementById('admin-section-trigger-driver')?.click()")
-            click(activity, "Set up driver")
+            
             set(activity, "Driver name", marker + " Driver")
             set(activity, "Driving licence number", "LIC-" + marker)
             set(activity, "Mobile number", "9990001111")
@@ -113,12 +112,14 @@ class AdminFormsCapacitorAcceptanceTest {
             val closingFuelRecordId = AdminEntryPathAuditTestSupport.submitClosingFuelCheckpoint(
                 activity, this, db, vehicleRecordId,
             )
-            eval(activity, "document.getElementById('admin-section-trigger-compliance')?.click()")
-            assertTrue("Compliance vehicle", await(activity,
-                "document.querySelector('#admin-section-panel-compliance .admin-operating-vehicle-context')?.textContent.includes('$registration')", 10000))
+            eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Business')n.click()})")
+            assertTrue("Business workspace returns after Fuel recovery", await(activity, "!!document.querySelector('.admin-replacement-shell')", 15000))
+            eval(activity, "(()=>{const b=document.getElementById('admin-section-trigger-compliance');if(b&&b.getAttribute('aria-expanded')!=='true')b.click()})()")
+            assertTrue("Compliance vehicle context",
+                await(activity, "document.querySelector('#admin-section-panel-compliance .admin-operating-vehicle-context')?.textContent.includes('$registration')", 10000))
             assertTrue("No selector", await(activity,
                 "!document.querySelector('#admin-section-panel-compliance .admin-operating-vehicle-context select')", 10000))
-            click(activity, "Add compliance / renewal")
+            
             set(activity, "Compliance type / name", marker + " Insurance")
             set(activity, "Valid from", "2026-11-15")
             set(activity, "Valid until", "2027-11-15")
@@ -137,10 +138,10 @@ class AdminFormsCapacitorAcceptanceTest {
             assertRoomOperationReceiptExists(db, savedCompliance!!.id)
             assertTrue("Challan form", await(activity,
                 "document.body.innerText.includes('Challan amount (₹)')&&document.body.innerText.includes('Save expense')", 15000))
-            eval(activity, "document.getElementById('admin-section-trigger-finance')?.click()")
+            eval(activity, "document.getElementById('admin-section-trigger-costs')?.click()")
             assertTrue("Finance vehicle", await(activity,
-                "document.querySelector('#admin-section-panel-finance .admin-vehicle-context')?.textContent.includes('$registration') && !document.querySelector('#admin-section-panel-finance #admin-vehicle')", 10000))
-            click(activity, "Add loan")
+                "document.querySelector('#admin-section-panel-costs .admin-vehicle-context')?.textContent.includes('$registration') && !document.querySelector('#admin-section-panel-finance #admin-vehicle')", 10000))
+            
             set(activity, "Loan name", marker + " Loan")
             set(activity, "Lender name", "Acceptance Bank")
             set(activity, "Original principal (₹)", "100000")
@@ -214,7 +215,7 @@ class AdminFormsCapacitorAcceptanceTest {
             set(activity, "Receipt / source reference", "PARK-" + marker)
             click(activity, "Save expense")
             assertTrue("Misc expense saved", await(activity, "document.body.innerText.includes('Saved.')", 15000))
-            eval(activity, "document.getElementById('admin-section-trigger-maintenance')?.click()")
+            eval(activity, "document.getElementById('admin-section-trigger-vehicle')?.click()")
             click(activity, "Start service visit")
             set(activity, "Maintenance type", marker + " service")
             set(activity, "Date", "2026-11-15")
@@ -225,7 +226,7 @@ class AdminFormsCapacitorAcceptanceTest {
             set(activity, "Amount (₹)", "1200")
             click(activity, "Save maintenance record")
             assertTrue("Visit saved", await(activity, "document.body.innerText.includes('Service visit saved')", 15000))
-            eval(activity, """(()=>{const s=document.querySelectorAll('#admin-section-panel-maintenance .admin-vehicle-context select')[0];if(!s)return false;Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,'expense');s.dispatchEvent(new Event('change',{bubbles:true}));return true})()""")
+            eval(activity, """(()=>{const s=document.querySelectorAll('#admin-section-panel-vehicle .admin-vehicle-context select')[0];if(!s)return false;Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,'expense');s.dispatchEvent(new Event('change',{bubbles:true}));return true})()""")
             click(activity, "Start general expense")
             set(activity, "Expense name", marker + " tyre repair")
             set(activity, "Date", "2026-11-15")

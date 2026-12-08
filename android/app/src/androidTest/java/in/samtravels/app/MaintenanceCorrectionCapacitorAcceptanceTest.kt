@@ -108,6 +108,10 @@ class MaintenanceCorrectionCapacitorAcceptanceTest {
       Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
     ) as MainActivity
     activityStarted = true
+    if (awaitMaintenanceJavascript(activity,
+        "!!document.querySelector('.device-readiness-footer button')", 5_000)) {
+      readMaintenanceWebViewText(activity, "document.querySelector('.device-readiness-footer button')?.click()")
+    }
     assertTrue("Drive; page=" + readMaintenanceWebViewText(activity, "document.body.innerText"),
         awaitMaintenanceJavascript(activity, "document.querySelector('.driver-card') !== null", 30_000))
     assertTrue("Admin nav", awaitMaintenanceJavascript(activity,
@@ -126,14 +130,15 @@ class MaintenanceCorrectionCapacitorAcceptanceTest {
         })
     assertTrue("Startup does not create a synthetic Admin identity",
         database.records().get("identity:person:operator-driver-one") == null)
-    val adminSections = listOf("business-setup" to "Business start date", "vehicle" to "Edit vehicle", "driver" to "Edit driver", "compliance" to "Add compliance / renewal", "finance" to "Add loan", "maintenance" to "Maintenance")
+    val adminSections = listOf("vehicle" to "Business start date", "driver" to "Edit driver", "compliance" to "Add compliance / renewal", "costs" to "Add loan")
     adminSections.forEach { (id, expected) ->
       readMaintenanceWebViewText(activity, "document.getElementById('admin-section-trigger-$id')?.click()")
       assertTrue("$id", awaitMaintenanceJavascript(activity,
         "(() => { const panel = document.getElementById('admin-section-panel-$id'); return !!panel && !panel.hidden && panel.textContent.includes('$expected'); })()", 10_000))
     }
-    assertTrue("Maintenance load; panel=" + readMaintenanceWebViewText(activity, "document.getElementById('admin-section-panel-maintenance')?.innerText || document.body.innerText"), awaitMaintenanceJavascript(activity,
-        "document.body.textContent.includes('Accept tyre repair')", 15_000))
+    readMaintenanceWebViewText(activity, "document.getElementById('admin-section-trigger-vehicle')?.click()")
+    assertTrue("Maintenance load; panel=" + readMaintenanceWebViewText(activity, "document.getElementById('admin-section-panel-vehicle')?.innerText || document.body.innerText"), awaitMaintenanceJavascript(activity,
+        "document.getElementById('admin-section-panel-vehicle')?.textContent.includes('Accept tyre repair') === true", 15_000))
     readMaintenanceWebViewText(activity, """
         (() => {
           document.querySelector('details.loan-schedule')?.setAttribute('open','');

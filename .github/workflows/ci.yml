@@ -146,7 +146,7 @@ jobs:
         run: node scripts/maintenance-correction-browser-acceptance.mjs
       - name: Verify fleet Compliance overview and overlap review through the rendered PWA
         run: node scripts/compliance-overview-browser-acceptance.mjs
-      - name: Verify all six replacement Admin sections through the rendered PWA
+      - name: Verify four grouped Business rows through the rendered PWA
         run: node scripts/admin-workspace-browser-acceptance.mjs
       - name: Verify Admin form workflows through the rendered PWA
         run: node scripts/admin-form-browser-acceptance.mjs

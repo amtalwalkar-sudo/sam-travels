@@ -106,7 +106,7 @@ function AppWorkspaceContent({
           fullCostBreakeven={fullCostBreakeven}
           performanceCalculation={performanceCalculation} businessExpenses={businessExpenses}
           onOpenBusinessAdmin={() => navigate("Admin")} />
-        <FuelEntryPanel />
+        {activeScreen !== "Admin" && <FuelEntryPanel />}
       </ShellRenderer>
       <DeviceReadinessPrompt />
     </>

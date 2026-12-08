@@ -31,8 +31,6 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
   val previousWorkSelection = db.records().get("work:selected-driver")
   val previousDriverState = db.records().get("driver-state")
   AdminTestUiControlSupport.resetDriverStateToIdle(db, java.time.Instant.now().toString())
-  // Historical backfill requires an inactive legacy driver, but the live setup
-  // still has exactly one active driver and one active vehicle.
   val historicalDriverId = "historical-backfill-" + UUID.randomUUID().toString().replace("-", "").take(12)
   val historicalAt = java.time.Instant.now().toString()
   val historicalData = JSONObject().put("schemaVersion", 1).put("driverId", historicalDriverId)
@@ -57,7 +55,12 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
           { script -> support.eval(activity, script) },
           { script, timeout -> support.await(activity, script, timeout) },
       )
-      support.click(activity, "Set up vehicle")
+      val registrationField = "!![...document.querySelectorAll('#admin-section-panel-vehicle label')].find(n=>n.textContent.includes('Registration number'))"
+      if (!support.await(activity, registrationField, 15000)) {
+          support.click(activity, "Set up vehicle")
+      }
+      assertTrue("Vehicle form",
+          support.await(activity, registrationField, 15000))
       val registration = "MH" + UUID.randomUUID().toString().replace("-", "").take(8).uppercase()
       support.set(activity, "Registration number", registration)
       support.set(activity, "Make", "Acceptance")
@@ -70,7 +73,6 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
       assertTrue("Vehicle saved", support.await(activity, "document.body.innerText.includes('$registration')", 15000))
       vehicleRecordId = "feature:vehicle:" + registration
       assertNotNull("Vehicle persists in Room", db.records().get(vehicleRecordId!!))
-      support.eval(activity, "document.getElementById('admin-section-trigger-business-setup')?.click()")
       support.set(activity, "Business start date", "2026-11-15")
       support.click(activity, "Set business start date")
       assertTrue("Start date saved",
@@ -117,7 +119,7 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
           activity, support, db, driverData.getString("driverId"), vehicleRecordId!!, assignmentRecordId!!,
       )
       support.eval(activity, "document.getElementById('admin-section-trigger-compliance')?.click()")
-      support.click(activity, "Add compliance / renewal")
+      
       support.set(activity, "Compliance type / name", marker + " Insurance")
       support.set(activity, "Valid from", "2026-11-15")
       support.set(activity, "Valid until", "2027-11-15")
@@ -180,7 +182,9 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
       adminFeeRecordId = recovery.adminFeeRecordId
       fuelRecordId = recovery.fuelRecordId
       fuelRecordIds.add(fuelRecordId!!)
-      support.click(activity, "Add loan")
+      if (!support.await(activity, "!![...document.querySelectorAll('label')].some(n=>n.textContent.includes('Loan name'))", 10000)) {
+          support.click(activity, "Add loan")
+      }
       support.set(activity, "Loan name", marker + " Loan")
       support.set(activity, "Lender name", "Acceptance Bank")
       support.set(activity, "Original principal (₹)", "100000")
@@ -262,17 +266,15 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
       }
       assertNotNull("Settlement entry", settlementEntry)
       AdminEntryPathAuditTestSupport.assertUnassignedActor(settlementEntry?.optJSONObject("createdBy"), "Settlement")
-      support.eval(activity, "document.getElementById('admin-section-trigger-performance')?.click()")
-      support.set(activity, "Monthly Driver Target (₹)", "9000")
-      support.click(activity, "Save monthly target")
-      assertTrue("Performance target saved", support.await(activity, "document.body.innerText.includes('Monthly Driver Target saved')", 15000))
+      AdminEntryPathAuditTestSupport.saveMonthlyDriverTarget(activity, support)
       assertEquals("Target in Room", 900000,
           JSONObject(db.records().get("feature:performance:settings")!!.json).getJSONObject("data").getInt("monthlyDriverTargetPaise"))
-      AdminEntryPathAuditTestSupport.setInPanel(activity, support, "div.admin-capability-panel", "Pre-business costs", "Amount (₹)", "200")
-      AdminEntryPathAuditTestSupport.setInPanel(activity, support, "div.admin-capability-panel", "Pre-business costs", "What was this cost for?", marker + " pre-business cost")
-      AdminEntryPathAuditTestSupport.clickInPanel(activity, support, "div.admin-capability-panel", "Pre-business costs", "Add pre-business cost")
+      AdminEntryPathAuditTestSupport.openCosts(activity, support)
+      AdminEntryPathAuditTestSupport.setInPanel(activity, support, ".admin-capability-panel", "Pre-business costs", "Amount (₹)", "200")
+      AdminEntryPathAuditTestSupport.setInPanel(activity, support, ".admin-capability-panel", "Pre-business costs", "What was this cost for?", marker + " pre-business cost")
+      AdminEntryPathAuditTestSupport.clickInPanel(activity, support, ".admin-capability-panel", "Pre-business costs", "Add pre-business cost")
       assertTrue("Pre-business cost saved", support.await(activity,
-          "(()=>{const p=[...document.querySelectorAll('div.admin-capability-panel')].find(n=>n.querySelector('h3')?.textContent.trim()==='Pre-business costs');return p?.querySelector('[role=status]')?.textContent.includes('Pre-business cost entry saved')===true})()", 15000))
+          "(()=>{const p=[...document.querySelectorAll('section.admin-capability-panel')].find(n=>n.querySelector('h3')?.textContent.trim()==='Pre-business costs');return p?.querySelector('[role=status]')?.textContent.includes('Pre-business cost entry saved')===true})()", 15000))
       val preBusinessCost = db.records().list().singleOrNull {
           it.id.startsWith("feature:performance:pre-business-cost:") && it.json.contains(marker)
       }

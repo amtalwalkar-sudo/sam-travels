@@ -28,10 +28,11 @@ export async function createSingleOperatorProfile(page, input = {}) {
   let records = await readRecords();
   let vehicles = records.filter(row => row.id.startsWith("feature:vehicle:") &&
     row.data?.lifecycleState === "active");
-  await page.getByRole("button", { name: "Vehicle", exact: true }).click();
+  const vehicleTrigger = page.getByRole("button", { name: "Vehicle", exact: true });
+  if (await vehicleTrigger.getAttribute("aria-expanded") !== "true") await vehicleTrigger.click();
   if (vehicles.length === 0) {
     const registration = input.registration ?? "MH99AA0001";
-    await page.getByRole("button", { name: "Set up vehicle", exact: true }).click();
+    await page.getByLabel("Registration number").waitFor({ state: "visible", timeout: 10000 });
     await page.getByLabel("Registration number").fill(registration);
     await page.getByLabel("Make").fill(input.make ?? "Acceptance Motors");
     await page.getByLabel("Model").fill(input.model ?? "Single Operator Car");
@@ -41,7 +42,7 @@ export async function createSingleOperatorProfile(page, input = {}) {
     await page.getByLabel("Ownership").selectOption(input.ownership ?? "Owned");
     await page.getByLabel("Lifecycle status").selectOption("active");
     await page.getByRole("button", { name: "Create vehicle", exact: true }).click();
-    await page.getByText(registration, { exact: true }).waitFor({ state: "visible" });
+    await page.locator("#admin-section-panel-vehicle").getByText(registration, { exact: true }).waitFor({ state: "visible" });
     records = await readRecords();
     vehicles = records.filter(row => row.id.startsWith("feature:vehicle:") &&
       row.data?.lifecycleState === "active");
@@ -51,10 +52,11 @@ export async function createSingleOperatorProfile(page, input = {}) {
 
   let drivers = records.filter(row => row.id.startsWith("feature:driver-records:driver:") &&
     row.data?.lifecycleState === "active");
-  await page.getByRole("button", { name: "Driver", exact: true }).click();
+  const driverTrigger = page.getByRole("button", { name: "Driver", exact: true });
+  if (await driverTrigger.getAttribute("aria-expanded") !== "true") await driverTrigger.click();
   if (drivers.length === 0) {
     const driverName = input.driverName ?? "Single Operator Driver";
-    await page.getByRole("button", { name: "Set up driver", exact: true }).click();
+    await page.getByLabel("Driver name").waitFor({ state: "visible", timeout: 10000 });
     await page.getByLabel("Driver name").fill(driverName);
     await page.getByLabel("Driving licence number").fill(input.licenceNumber ?? "ACCEPTANCE-LIC-1");
     await page.getByLabel("Mobile number").fill(input.mobileNumber ?? "9990001111");

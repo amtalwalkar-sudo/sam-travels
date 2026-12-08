@@ -30,7 +30,7 @@ try {
   await page.getByRole("button", { name: "Business", exact: true }).click();
   await page.getByRole("heading", { name: "Business", exact: true }).waitFor();
   await saveSingleAdminIdentity(page, "Fuel Entry Browser Admin");
-  await page.getByRole("button", { name: "Business setup", exact: true }).click();
+  await page.getByRole("button", { name: "Vehicle", exact: true }).click();
   await page.getByLabel("Business start date").fill("2024-01-01");
   await page.getByRole("button", { name: /Set business start date|Save changes/, exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Business start date saved." }).waitFor({ state: "visible" });

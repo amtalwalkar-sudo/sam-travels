@@ -140,18 +140,32 @@ try {
 
   await saveSingleAdminIdentity(page, "Performance Screen Acceptance Admin");
 
-  await adminSections.getByRole("button", { name: "Business setup", exact: true }).click();
+  await adminSections.getByRole("button", { name: "Vehicle", exact: true }).click();
   await page.getByLabel("Business start date").fill(businessStartDate);
   await page.getByRole("button", { name: /Set business start date|Save changes/, exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Business start date saved." }).waitFor();
 
-  await adminSections.getByRole("button", { name: "Performance", exact: true }).click();
+  await adminSections.getByRole("button", { name: "Driver", exact: true }).click();
   await page.getByLabel("Monthly Driver Target (₹)").fill(targetRupees);
   await page.getByRole("button", { name: "Save monthly target", exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Monthly Driver Target saved." }).waitFor();
-  await page.getByLabel("Amount (₹)").fill(preBusinessAmount);
-  await page.getByLabel("What was this cost for?").fill(note);
-  await page.getByRole("button", { name: "Add pre-business cost", exact: true }).click();
+  await adminSections.getByRole("button", { name: "Costs & EMI", exact: true }).click();
+  const preBusinessPanel = page.locator('section[aria-label="Pre-business costs"]');
+  await preBusinessPanel.getByLabel("Amount (₹)", { exact: true }).fill(preBusinessAmount);
+  await preBusinessPanel.getByLabel("What was this cost for?", { exact: true }).fill(note);
+  const addPreBusinessCost = preBusinessPanel.getByRole("button", { name: "Add pre-business cost", exact: true });
+  await page.waitForFunction(() => {
+    const button = [...document.querySelectorAll("button")].find(item => item.textContent?.trim() === "Add pre-business cost");
+    return Boolean(button && !button.disabled);
+  }, { timeout: 10000 }).catch(async () => {
+    const state = await page.locator('section[aria-label="Pre-business costs"] .admin-capability-form').evaluate(form => ({
+      fields: [...form.querySelectorAll("input")].map(input => ({ value: input.value, disabled: input.disabled })),
+      buttonDisabled: form.querySelector("button[type=submit]")?.disabled,
+      draft: form.querySelector("small")?.textContent ?? null,
+    }));
+    throw new Error("pre_business_cost_form_not_submittable:" + JSON.stringify(state));
+  });
+  await addPreBusinessCost.click();
   await page.getByRole("status").filter({ hasText: "Pre-business cost entry saved." }).waitFor();
   await page.getByText(note, { exact: true }).waitFor();
   const acceptanceRecords = buildPerformanceBackfillCorrectionFixtureV1(

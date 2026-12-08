@@ -107,7 +107,7 @@ internal object AdminEntryPathAuditTestSupport {
         support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Business')n.click()})")
         assertTrue("Admin workspace returns after restart",
             support.await(activity, "!!document.querySelector('.admin-replacement-shell')", 15000))
-        support.eval(activity, "(()=>{const p=document.getElementById('admin-section-panel-finance');if(p?.hidden)document.getElementById('admin-section-trigger-finance')?.click()})()")
+        support.eval(activity, "document.getElementById('admin-section-trigger-costs')?.click()")
         assertTrue("Pending Platform Fee draft is recovered in the rendered Admin form",
             support.await(activity, """(()=>{const s=[...document.querySelectorAll('.admin-capability-panel')].find(n=>n.querySelector('h3')?.textContent==='Platform Fees');return s?.textContent.includes('Draft · pending')&&[...s.querySelectorAll('input')].some(i=>i.value==='FEE-$marker')})()""", 15000))
         support.eval(activity, "(()=>{const s=[...document.querySelectorAll('.admin-capability-panel')].find(n=>n.querySelector('h3')?.textContent==='Platform Fees');s?.querySelector('form button[type=submit]')?.click()})()")
@@ -131,6 +131,14 @@ internal object AdminEntryPathAuditTestSupport {
     }
 
     fun submitClosingFuelCheckpoint(activity: MainActivity, support: AdminFormsCapacitorAcceptanceTest, db: LocalDatabase, vehicleId: String): String {
+        support.eval(activity, "document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Drive'&&!n.classList.contains('active'))n.click()})")
+        assertTrue("Drive screen exposes Fuel Entry for the closing checkpoint",
+            support.await(activity, "!!document.querySelector('.fuel-entry-toggle')", 15000))
+        if (!support.await(activity, "!!document.querySelector('.fuel-entry-panel')", 1000)) {
+            support.eval(activity, "document.querySelector('.fuel-entry-toggle')?.click()")
+        }
+        assertTrue("Closing Fuel form opens before its checkpoint is entered",
+            support.await(activity, "!!document.querySelector('.fuel-entry-panel')", 10000))
         SystemClock.sleep(1100)
         setInPanel(activity, support, ".fuel-entry-panel", "Fuel Entry", "Odometer (km)", "56042")
         setInPanel(activity, support, ".fuel-entry-panel", "Fuel Entry", "Price per kg (₹)", "82.5")
@@ -293,4 +301,17 @@ internal object AdminEntryPathAuditTestSupport {
         return activity to fuelRecordId
     }
 
+
+    fun openCosts(activity: MainActivity, support: AdminFormsCapacitorAcceptanceTest) {
+        support.eval(activity, "(()=>{const b=document.getElementById('admin-section-trigger-costs');if(b?.getAttribute('aria-expanded')!=='true')b?.click()})()")
+    }
+
+    fun saveMonthlyDriverTarget(activity: MainActivity, support: AdminFormsCapacitorAcceptanceTest) {
+        support.eval(activity, "document.getElementById('admin-section-trigger-driver')?.click()")
+        assertTrue("Driver row exposes the existing Performance settings form",
+            support.await(activity, "(()=>{const p=document.getElementById('admin-section-panel-driver');return !!p&&!p.hidden&&[...p.querySelectorAll('label')].some(n=>n.textContent.includes('Monthly Driver Target'))})()", 15000))
+        support.set(activity, "Monthly Driver Target (₹)", "9000")
+        support.click(activity, "Save monthly target")
+        assertTrue("Performance target saved", support.await(activity, "document.body.innerText.includes('Monthly Driver Target saved')", 15000))
+    }
 }
