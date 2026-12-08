@@ -34,17 +34,24 @@ export class FuelLocationEvidenceQueue {
     const transitionAt = existing?.data.transitionAt ?? purchase?.data.occurredAt ?? now;
     const evidenceId = fuelEvidenceId(eventId);
     const existingEvidence = await this.records.get<LocationEvidenceRecordV1>(evidenceId);
-    if (!existingEvidence) {
-      const pendingEvidence = createPendingLocationEvidence("fuel_entry", eventId, transitionAt, now);
-      await this.records.put({
-        id: evidenceId, schemaVersion: 1, createdAt: now, updatedAt: now,
-        source: "integration", revision: 1, data: pendingEvidence,
-      });
-    }
+    const pendingEvidence = existingEvidence?.data ??
+      createPendingLocationEvidence("fuel_entry", eventId, transitionAt, now);
     if (existing) {
       if (!existing.data.transitionAt) {
         await this.writeNext(existing, { ...existing.data, transitionAt,
           capturePolicyVersion: FUEL_LOCATION_CAPTURE_POLICY_V1.version }, now);
+      }
+      if (!existingEvidence) {
+        const evidenceEnvelope: RecordEnvelope<LocationEvidenceRecordV1> = {
+          id: evidenceId, schemaVersion: 1, createdAt: now, updatedAt: now,
+          source: "integration", revision: 1, data: pendingEvidence,
+        };
+        const batch = this.records as RecordRepository & {
+          compareAndSetMany?: (mutations: readonly { id: string; expectedRevision: number | null; next: RecordEnvelope<unknown> }[]) => Promise<boolean>;
+        };
+        if (!batch.compareAndSetMany || !await batch.compareAndSetMany([
+          { id: evidenceId, expectedRevision: null, next: evidenceEnvelope },
+        ])) throw new Error("fuel_location_evidence_revision_conflict");
       }
       return;
     }
@@ -53,10 +60,26 @@ export class FuelLocationEvidenceQueue {
       createdAt: now, transitionAt, attempts: 0, captureStatus: "pending",
       capturePolicyVersion: FUEL_LOCATION_CAPTURE_POLICY_V1.version,
     };
-    await this.records.put({
+    const timelineEnvelope: RecordEnvelope<TimelineEnrichmentRecord> = {
       id, schemaVersion: 1, createdAt: now, updatedAt: now,
       source: "integration", revision: 1, data,
+    };
+    const mutations: { id: string; expectedRevision: number | null; next: RecordEnvelope<unknown> }[] = [
+      { id, expectedRevision: null, next: timelineEnvelope },
+    ];
+    if (!existingEvidence) mutations.push({
+      id: evidenceId, expectedRevision: null,
+      next: { id: evidenceId, schemaVersion: 1, createdAt: now, updatedAt: now,
+        source: "integration", revision: 1, data: pendingEvidence },
     });
+    const batch = this.records as RecordRepository & {
+      compareAndSetMany?: (mutations: readonly { id: string; expectedRevision: number | null; next: RecordEnvelope<unknown> }[]) => Promise<boolean>;
+    };
+    if (!batch.compareAndSetMany) throw new Error("fuel_location_evidence_requires_atomic_batch");
+    if (!await batch.compareAndSetMany(mutations)) {
+      const latest = await this.records.get<TimelineEnrichmentRecord>(id);
+      if (!latest) throw new Error("fuel_location_evidence_revision_conflict");
+    }
   }
   /**
    * Browser callbacks cannot survive WebView destruction; native WorkManager jobs can.
@@ -226,15 +249,31 @@ export class FuelLocationEvidenceQueue {
       ...(current.data.captureReason ? { previousCaptureReason: current.data.captureReason } : {}),
     };
     try {
-      await this.writeNext(current, data, now);
       const evidenceId = fuelEvidenceId(eventId);
       const evidenceRow = await this.records.get<LocationEvidenceRecordV1>(evidenceId);
-      if (evidenceRow?.data.status === "failed") {
-        const pendingEvidence: LocationEvidenceRecordV1 = {
-          ...evidenceRow.data, status: "pending", reason: undefined, updatedAt: now,
-        };
-        await this.records.put({ ...evidenceRow, revision: evidenceRow.revision + 1, updatedAt: now, data: pendingEvidence });
-      }
+      const pendingEvidence = evidenceRow?.data.status === "failed"
+        ? { ...evidenceRow.data, status: "pending" as const, reason: undefined, updatedAt: now }
+        : evidenceRow?.data ?? createPendingLocationEvidence("fuel_entry", eventId, transitionAt!, now);
+      if (pendingEvidence.status !== "pending") return false;
+      const timelineNext: RecordEnvelope<TimelineEnrichmentRecord> = {
+        ...current, updatedAt: monotonicTimelineEnvelopeUpdatedAt(current.createdAt, now),
+        revision: current.revision + 1, data,
+      };
+      const evidenceNext: RecordEnvelope<LocationEvidenceRecordV1> = {
+        ...(evidenceRow ?? {
+          id: evidenceId, schemaVersion: 1, createdAt: now, updatedAt: now,
+          source: "integration" as const, revision: 0,
+        }),
+        updatedAt: now, revision: (evidenceRow?.revision ?? 0) + 1, data: pendingEvidence,
+      };
+      const batch = this.records as RecordRepository & {
+        compareAndSetMany?: (mutations: readonly { id: string; expectedRevision: number | null; next: RecordEnvelope<unknown> }[]) => Promise<boolean>;
+      };
+      if (!batch.compareAndSetMany) throw new Error("fuel_location_evidence_requires_atomic_batch");
+      if (!await batch.compareAndSetMany([
+        { id, expectedRevision: current.revision, next: timelineNext },
+        { id: evidenceId, expectedRevision: evidenceRow?.revision ?? null, next: evidenceNext },
+      ])) return false;
       return true;
     } catch (cause) {
       // A second tap can race the first before React disables the button. If
