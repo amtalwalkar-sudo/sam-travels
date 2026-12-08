@@ -31,7 +31,7 @@ export class FuelLocationEvidenceQueue {
     const id = recordId(eventId);
     const existing = await this.records.get<TimelineEnrichmentRecord>(id);
     const now = new Date(this.now()).toISOString();
-    const purchase = await this.records.get<RecordEnvelope<{ occurredAt?: string }>>(eventId.slice("fuel:".length));
+    const purchase = await this.records.get<{ occurredAt?: string }>(eventId.slice("fuel:".length));
     const transitionAt = existing?.data.transitionAt ?? purchase?.data?.occurredAt ?? now;
     const evidenceId = fuelEvidenceId(eventId);
     const existingEvidence = await this.records.get<LocationEvidenceRecordV1>(evidenceId);
