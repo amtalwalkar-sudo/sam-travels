@@ -13,11 +13,9 @@ object DriverWorkflowStore {
         DriverWorkflowContract.validateState(state)
         return state
     }
-
     private fun save(db: LocalDatabase, key: String, value: JSONObject, now: String) {
         db.records().put(StoredRecord(key, value.toString(), 1, now))
     }
-
     private fun sameCommand(left: JSONObject, right: JSONObject): Boolean {
         val fields = listOf(
             "schemaVersion", "commandId", "eventId", "eventType", "originSurface",
@@ -25,7 +23,6 @@ object DriverWorkflowStore {
         )
         return fields.all { field -> (left.opt(field)?.toString() ?: "null") == (right.opt(field)?.toString() ?: "null") }
     }
-
     fun queue(db: LocalDatabase, command: JSONObject, createdAt: Instant = Instant.now(), continuationId: String? = null): JSONObject {
         var result: JSONObject? = null
         var rejection: String? = null
@@ -46,7 +43,6 @@ object DriverWorkflowStore {
             require(command.optString("originSurface") in setOf("pwa", "native_overlay")) {
                 "invalid_command_surface"
             }
-
             val key = "driver-intent:$eventId"
             val oldRow = db.records().get(key)
             val storedIntents = db.records().list().filter { it.id.startsWith("driver-intent:") }.map { stored ->
@@ -89,7 +85,6 @@ object DriverWorkflowStore {
             require(
                 DriverTransitionPolicy.target(current.optString("state"), command.optString("eventType")) != null,
             ) { "invalid_transition" }
-
             val now = createdAt.toString()
             val intent = JSONObject()
                 .put("command", command)
