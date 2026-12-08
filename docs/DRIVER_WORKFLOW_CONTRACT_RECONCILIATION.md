@@ -151,3 +151,19 @@ The approved single-car/single-driver contract requires Work to use the sole act
 - Add Browser and Android/Room tests for zero/one/multiple active Driver/Vehicle records, stale selection, invalid/multiple assignment history, and recovery after the configuration is corrected.
 
 **Status:** Confirmed implementation/readiness gap; not yet implemented or tested. The normative rule exists in `SINGLE_CAR_SINGLE_DRIVER_OWNERSHIP_CONTRACT.md` and is now cross-referenced from `DRIVER_WORKFLOW_CONTRACT.md`.
+
+## 10. Additional driver-input durability gap: odometer form drafts
+
+The Work/Drive UX and Form Architecture contracts require recoverable working copies for interrupted forms. The Work/Shift Odometer contract now makes this explicit for shift-start, shift-end and 04:00 boundary readings.
+
+**Source finding:** `DriverWorkflowPanel.tsx` stores `shiftStartOdometer`, `shiftEndOdometer` and `boundaryOdometer` in component-local React `useState`; the effect resets them on workflow/odometer projection changes. No record-backed shared-form working-copy identity is used for these three inputs. By contrast, Fare, Toll, Parking and Cancellation Fee drafts are wired through `TripFinancialFormRuntimeV1` / `RecordFormWorkingCopyRepository`.
+
+**Required correction and acceptance:**
+- Define versioned form contracts/definitions for shift-start odometer, shift-end odometer and 04:00 boundary odometer confirmation (or explicitly versioned equivalents within the shared form framework).
+- Persist working copies through the shared form/persistence architecture, never a feature-local draft store or component-only state.
+- Tie shift-start draft identity to the intended Driver/operating context; shift-end draft to the active shift ID/revision; boundary draft to the outgoing shift ID and exact 04:00 boundary identity.
+- Restore values after navigation, app background/close, WebView recreation and supported process/device restart. A retained draft is not a confirmed odometer fact and must not update Work state, daily kilometres or the last-confirmed reading.
+- Preserve values after validation or transaction failure. Complete/clear the working copy only after the authoritative shift_start, shift_end or shift_rotate transaction commits. Detect stale drafts if the underlying shift/boundary revision changed; never silently apply them to a different shift.
+- Add PWA rendered tests for partial entry → navigate/reload/restart → resume same values; failure → retry same operation; successful commit → draft completion; and stale boundary/shift revision. Verify the exact odometer value is applied once and daily/personal/business kilometre calculations remain unchanged except through the authoritative committed event.
+
+**Status:** Confirmed implementation gap; contracts now require durable shared working copies, but the current `DriverWorkflowPanel` local-state implementation has not yet been replaced or acceptance-tested.
