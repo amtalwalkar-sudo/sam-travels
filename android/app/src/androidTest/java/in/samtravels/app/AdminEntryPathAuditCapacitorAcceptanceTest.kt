@@ -182,6 +182,9 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
       adminFeeRecordId = recovery.adminFeeRecordId
       fuelRecordId = recovery.fuelRecordId
       fuelRecordIds.add(fuelRecordId!!)
+      if (!support.await(activity, "!![...document.querySelectorAll('label')].some(n=>n.textContent.includes('Loan name'))", 10000)) {
+          support.click(activity, "Add loan")
+      }
       support.set(activity, "Loan name", marker + " Loan")
       support.set(activity, "Lender name", "Acceptance Bank")
       support.set(activity, "Original principal (₹)", "100000")
