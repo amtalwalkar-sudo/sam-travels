@@ -4,25 +4,6 @@ import java.time.Instant
 
 object DriverWorkflowStore {
 
-    fun selectedWorkContext(db: LocalDatabase, requireVehicle: Boolean): JSONObject {
-        val selected=db.records().get("work:selected-driver") ?: error("work_driver_not_selected")
-        val selection=JSONObject(selected.json).optJSONObject("data") ?: error("work_selected_driver_invalid")
-        require(selection.optInt("schemaVersion",-1)==1) { "work_selected_driver_invalid" }
-        val driverId=selection.optString("driverId")
-        require(driverId.matches(Regex("[A-Za-z0-9_-]{1,128}"))) { "work_selected_driver_invalid" }
-        val driverRow=db.records().get("feature:driver-records:driver:$driverId") ?: error("driver_not_active")
-        val driver=JSONObject(driverRow.json).optJSONObject("data") ?: error("driver_not_active")
-        require(driver.optString("driverId")==driverId&&driver.optString("lifecycleState")=="active") { "driver_not_active" }
-        val result=JSONObject().put("driverId",driverId).put("driverName",driver.optString("name"))
-        if(requireVehicle) {
-            val activeContext=snapshot(db).optJSONObject("shiftContext")
-            if(activeContext!=null)result.put("vehicleId",activeContext.getString("vehicleId"))
-            else if(snapshot(db).optString("state")=="idle")result.put("vehicleId",WorkDriverContextResolver.resolve(db,Instant.now().toString()).getString("vehicleId"))
-        }
-        return result
-    }
-
-
     internal fun operationalDateAt(value:String):String {
         val local=java.time.OffsetDateTime.parse(value).atZoneSameInstant(java.time.ZoneId.of("Asia/Kolkata"))
         return (if(local.hour<4)local.toLocalDate().minusDays(1) else local.toLocalDate()).toString()
@@ -35,11 +16,6 @@ object DriverWorkflowStore {
         DriverWorkflowContract.validateState(state)
         return state
     }
-
-    fun eventTypeForIntent(db: LocalDatabase, eventId: String): String =
-        db.records().get("driver-intent:$eventId")
-            ?.let { JSONObject(it.json).optJSONObject("command")?.optString("eventType") }
-            .orEmpty()
 
     private fun save(db: LocalDatabase, key: String, value: JSONObject, now: String) {
         db.records().put(StoredRecord(key, value.toString(), 1, now))
