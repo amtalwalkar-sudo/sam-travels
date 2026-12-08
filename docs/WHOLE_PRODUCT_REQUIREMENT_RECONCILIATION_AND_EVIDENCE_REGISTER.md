@@ -1273,22 +1273,22 @@ The 19 form definitions are not 19 new requirements independent of the existing 
 | Canonical form ID | Atomic WPR destinations | Form-specific owner acceptance beyond generic shared runtime |
 |---|---|---|
 | admin.business-setup | WPR-0075, WPR-0069, WPR-0051 | Business Start Date validation, revision/idempotency, historical allocation restatement, dependent Performance/Full-Cost provenance. |
-| admin.vehicle | WPR-0076, WPR-0078 | Canonical registration normalization/duplicate rejection, identity immutability, lifecycle and historical record ownership. |
-| admin.driver | WPR-0077, WPR-0078, WPR-0020 | No-Admin identity model, profile lifecycle, automatic sole Driver/Vehicle context, internal compatibility assignment and stale/ambiguous readiness. |
-| admin.compliance | WPR-0070, WPR-0048, WPR-0051, WPR-0056…WPR-0058 | Vehicle ownership, inclusive validity, renewal link, overlap review/gap handling, append-only correction, downstream allocation and restore. |
-| admin.maintenance-visit | WPR-0071, WPR-0048, WPR-0051, WPR-0056…WPR-0058 | Itemized visit total/paise, odometer/provider/date constraints, immutable visit, no generic edit, history and restore. |
-| admin.maintenance-expense | WPR-0071, WPR-0048, WPR-0051, WPR-0056…WPR-0058 | Immutable submitted expense, permitted amount correction, corrected actual expense projection and source lineage. |
-| admin.maintenance-rate | WPR-0071, WPR-0051, WPR-0056…WPR-0058 | Positive effective-dated rate, historical rate snapshot, confirmed distance accrual and restore. |
+| admin.vehicle | WPR-0123, WPR-0078 | Canonical registration normalization/duplicate rejection, identity immutability, lifecycle and historical record ownership. |
+| admin.driver | WPR-0124, WPR-0122, WPR-0078, WPR-0020 | No-Admin identity model, profile lifecycle, automatic sole Driver/Vehicle context, internal compatibility assignment and stale/ambiguous readiness. |
+| admin.compliance | WPR-0118…WPR-0121, WPR-0048, WPR-0051, WPR-0056…WPR-0058 | Vehicle ownership, inclusive validity, renewal link, overlap review/gap handling, append-only correction, downstream allocation and restore. |
+| admin.maintenance-visit | WPR-0109, WPR-0112, WPR-0113, WPR-0048, WPR-0051, WPR-0056…WPR-0058 | Itemized visit total/paise, odometer/provider/date constraints, immutable visit, no generic edit, history and restore. |
+| admin.maintenance-expense | WPR-0110, WPR-0112, WPR-0117, WPR-0051, WPR-0056…WPR-0058 | Immutable submitted expense, permitted amount correction, corrected actual expense projection and source lineage. |
+| admin.maintenance-rate | WPR-0111, WPR-0112, WPR-0051, WPR-0056…WPR-0058 | Positive effective-dated rate, historical rate snapshot, confirmed distance accrual and restore. |
 | admin.loan-details | WPR-0065, WPR-0068 | Immutable saved loan details, canonical identity, schedule generation, closure state and no ordinary edit. |
 | admin.loan-payment | WPR-0066, WPR-0068 | Ratified payment allocation, partial/excess credit, oldest due/manual allocations, idempotency and reversal/ledger consistency. |
-| admin.loan-prepayment | WPR-0067, WPR-0068 | Reduce-Tenure-only preview, paid-through-date eligibility, current schedule revision and atomic commit. |
-| admin.loan-settlement | WPR-0068 | Due-date and fully-paid-through-date gate, current settlement preview, atomic close and post-close prohibition. |
-| admin.platform-fee | WPR-0072, WPR-0048, WPR-0056…WPR-0058 | Actual dated fee, duplicate/netting rules, correction/reversal and backup. |
-| admin.misc-business-expense | WPR-0072, WPR-0048, WPR-0056…WPR-0058 | Conditional trip-financial link, Toll/Parking treatment, payer/owner mapping, no double count and correction. |
-| admin.traffic-challan | WPR-0072, WPR-0084, WPR-0085, WPR-0048 | Paid/unpaid date semantics, paid-only Full-Cost inclusion, Operating exclusion, challan-only failure isolation and correction. |
-| admin.performance-driver-target | WPR-0069, WPR-0088, WPR-0089, WPR-0090 | Positive target input, Full-Cost basis, first-month-only proration, later full-month target, readiness and Passbook pacing. |
-| admin.pre-business-cost | WPR-0069, WPR-0092, WPR-0051, WPR-0056…WPR-0058 | Immutable source fact, recovery-pool allocation over 18 months, exact paise reconciliation and restore. |
-| work.fuel-entry | WPR-0073, WPR-0074, WPR-0100, WPR-0084…WPR-0086 | Immutable purchase timestamp/facts, full/partial interval, historical Fuel rate/backfill, separate GPS/geocoding status and retry, Full-Cost consumption projection. |
+| admin.loan-prepayment | WPR-0067, WPR-0068, WPR-0136 | Reduce-Tenure-only preview, paid-through-date eligibility, current schedule revision and atomic commit. |
+| admin.loan-settlement | WPR-0068, WPR-0136 | Due-date and fully-paid-through-date gate, current settlement preview, atomic close and post-close prohibition. |
+| admin.platform-fee | WPR-0114, WPR-0117, WPR-0056…WPR-0058 | Actual dated fee, duplicate/netting rules, correction/reversal and backup. |
+| admin.misc-business-expense | WPR-0116, WPR-0117, WPR-0056…WPR-0058 | Conditional trip-financial link, Toll/Parking treatment, payer/owner mapping, no double count and correction. |
+| admin.traffic-challan | WPR-0115, WPR-0117, WPR-0084, WPR-0085, WPR-0048 | Paid/unpaid date semantics, paid-only Full-Cost inclusion, Operating exclusion, challan-only failure isolation and correction. |
+| admin.performance-driver-target | WPR-0088, WPR-0089, WPR-0090 | Positive target input, Full-Cost basis, first-month-only proration, later full-month target, readiness and Passbook pacing. |
+| admin.pre-business-cost | WPR-0133…WPR-0135, WPR-0092, WPR-0051, WPR-0056…WPR-0058 | Immutable source fact, recovery-pool allocation over 18 months, exact paise reconciliation and restore. |
+| work.fuel-entry | WPR-0125…WPR-0129, WPR-0137…WPR-0139, WPR-0100, WPR-0084…WPR-0086 | Immutable purchase timestamp/facts, full/partial interval, historical Fuel rate/backfill, separate GPS/geocoding status and retry, Full-Cost consumption projection. |
 | work.trip-completed-financials | WPR-0033, WPR-0034, WPR-0035, WPR-0041, WPR-0042, WPR-0098, WPR-0103 | Fare required/zero valid, optional Toll/Parking payer rules, immutable submitted obligation, correction, durable draft, Room/overlay parity and per-trip history readback. |
 | work.trip-cancellation-fee | WPR-0029, WPR-0032, WPR-0041, WPR-0042, WPR-0098 | Pickup-only cancellation, mandatory/zero-valid fee, no Toll/Parking, next-trip/End Shift gates, durable draft and explicit continuation. |
 
