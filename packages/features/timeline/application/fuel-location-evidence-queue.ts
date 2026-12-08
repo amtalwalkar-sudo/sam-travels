@@ -302,34 +302,57 @@ export class FuelLocationEvidenceQueue {
         gpsProvider: input.outcome.gpsProvider,
       } : { ...(input.outcome.status !== "captured" ? { captureReason: input.outcome.reason } : {}) }),
     };
-    if (current) {
-      await this.writeNext(current, data, now);
-    } else {
-      await this.records.put({
-        id, schemaVersion: 1, createdAt: now, updatedAt: now, source: "integration", revision: 1, data,
-      });
-    }
-    // Write the timeline capture first. If the process stops before the shared
-    // evidence sidecar update, startup reconciliation can rebuild it from this
-    // event-bound record without losing a verified fix.
     const evidenceId = fuelEvidenceId(input.eventId);
     const evidenceRow = await this.records.get<LocationEvidenceRecordV1>(evidenceId);
-    const pendingEvidence = evidenceRow?.data ??
+    let pendingEvidence = evidenceRow?.data ??
       createPendingLocationEvidence("fuel_entry", input.eventId, transitionAt, now);
-    if (pendingEvidence.status === "pending") {
-      const evidenceData = accepted && input.outcome.status === "captured"
-        ? verifyLocationEvidence(pendingEvidence, {
-            latitude: input.outcome.latitude, longitude: input.outcome.longitude,
-            horizontalAccuracyM: input.outcome.accuracyMeters, fixAt: input.outcome.fixAt,
-            provider: input.outcome.gpsProvider,
-          } satisfies GpsFix, now)
-        : failLocationEvidence(pendingEvidence,
-            captureReason ?? (input.outcome.status === "captured" ? "fuel_location_evidence_invalid" : input.outcome.reason), now);
-      await this.records.put({
-        id: evidenceId, schemaVersion: 1, createdAt: evidenceRow?.createdAt ?? now,
-        updatedAt: now, source: "integration", revision: (evidenceRow?.revision ?? 0) + 1,
-        data: evidenceData,
-      });
+    // A retry may have committed its pending timeline marker just before a
+    // process stop, leaving only the evidence sidecar to reopen. Reconcile that
+    // exact subject while its original capture window is still live.
+    if (pendingEvidence.status === "failed" &&
+        Math.abs(this.now() - Date.parse(transitionAt)) <= FUEL_LOCATION_CAPTURE_POLICY_V1.maxFixAgeMs &&
+        current?.data.captureStatus === "pending") {
+      pendingEvidence = { ...pendingEvidence, status: "pending", reason: undefined, updatedAt: now };
+    }
+    if (pendingEvidence.status !== "pending") return;
+    const evidenceData = accepted && input.outcome.status === "captured"
+      ? verifyLocationEvidence(pendingEvidence, {
+          latitude: input.outcome.latitude, longitude: input.outcome.longitude,
+          horizontalAccuracyM: input.outcome.accuracyMeters, fixAt: input.outcome.fixAt,
+          provider: input.outcome.gpsProvider,
+        } satisfies GpsFix, now)
+      : failLocationEvidence(pendingEvidence,
+          captureReason ?? (input.outcome.status === "captured" ? "fuel_location_evidence_invalid" : input.outcome.reason), now);
+    const timelineNext: RecordEnvelope<TimelineEnrichmentRecord> = {
+      ...(current ?? {
+        id, schemaVersion: 1, createdAt: now, updatedAt: now,
+        source: "integration" as const, revision: 0,
+      }),
+      updatedAt: current ? monotonicTimelineEnvelopeUpdatedAt(current.createdAt, now) : now,
+      revision: (current?.revision ?? 0) + 1,
+      data,
+    };
+    const evidenceNext: RecordEnvelope<LocationEvidenceRecordV1> = {
+      ...(evidenceRow ?? {
+        id: evidenceId, schemaVersion: 1, createdAt: now, updatedAt: now,
+        source: "integration" as const, revision: 0,
+      }),
+      updatedAt: now, revision: (evidenceRow?.revision ?? 0) + 1, data: evidenceData,
+    };
+    const batch = this.records as RecordRepository & {
+      compareAndSetMany?: (mutations: readonly {
+        id: string; expectedRevision: number | null; next: RecordEnvelope<unknown>;
+      }[]) => Promise<boolean>;
+    };
+    if (!batch.compareAndSetMany) throw new Error("fuel_location_evidence_requires_atomic_batch");
+    const committed = await batch.compareAndSetMany([
+      { id, expectedRevision: current?.revision ?? null, next: timelineNext },
+      { id: evidenceId, expectedRevision: evidenceRow?.revision ?? null, next: evidenceNext },
+    ]);
+    if (!committed) {
+      const latestEvidence = await this.records.get<LocationEvidenceRecordV1>(evidenceId);
+      if (latestEvidence?.data.status === "verified" || latestEvidence?.data.status === "failed") return;
+      throw new Error("fuel_location_evidence_revision_conflict");
     }
   }
 
