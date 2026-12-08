@@ -6,7 +6,8 @@ import {DexieRecordRepository} from "../packages/storage-browser/src";
 import {WorkDriverSelectionService} from "../packages/application/src/work-driver-selection-service";
 import {createDriverCommandV2,DriverWorkflowService} from "../packages/features/work";
 import {buildTripHistory} from "../packages/domain/src/trip-history";
-import {TripFinancialService} from "../packages/application/src/trip-financial-service";
+import {TripFinancialService,submitCompletedTripFinancials} from "../packages/application/src/trip-financial-service";
+import {isDriverWorkflowBlockedByForms} from "../packages/features/work/application/driver-form-workflow-gate";
 import {operationalDateAt} from "../packages/domain/src/work-driver-context";
 import {isOperationalBoundaryPending,nextOperationalBoundaryAt} from "../packages/domain/src/driver-workflow";
 import type {GpsFix} from "../packages/core/src/types";
@@ -152,6 +153,12 @@ describe("version 2 Work trip lifecycle",()=>{
   expect((await repository.getSnapshot()).state).toBe("shift_active");
   const completedObligation=await recordsRepository.get<{data:{kind:string;status:string;endRideEventId:string}}>("work:trip-financial-obligation:trip-v2-1");
   expect(completedObligation?.data).toMatchObject({kind:"completed_ride_financials",status:"pending",endRideEventId:"ride-v2-1-end"});
+  const formsReady={cancellationFeesReady:true,completedTripFinancialsReady:true,pendingCancellationFees:0,
+   pendingCompletedTripFinancials:1,cancellationFeeBusy:false,completedTripFinancialBusy:false,pendingDriverIntents:0,pendingBoundary:false};
+  expect(isDriverWorkflowBlockedByForms(formsReady)).toBe(true);
+  // The UI gate must keep the driver on shift_active until the required Fare form is submitted.
+  await submitCompletedTripFinancials(recordsRepository,"web","trip-v2-1",{farePaise:0},"trip-v2-1-fare");
+  expect(isDriverWorkflowBlockedByForms({...formsReady,pendingCompletedTripFinancials:0})).toBe(false);
 
   await send("trip_create","trip-v2-2",4_000);
   const cancelledTripContext=(await repository.getSnapshot()).tripContext;
@@ -171,7 +178,9 @@ describe("version 2 Work trip lifecycle",()=>{
   await expect(service.dispatch(blockedEnd)).rejects.toThrow("trip_cancellation_fee_required");
   expect(await repository.getIntent("shift-v2-end")).toBeUndefined();
   const financial=new TripFinancialService(recordsRepository,"web");
+  expect(isDriverWorkflowBlockedByForms({...formsReady,pendingCompletedTripFinancials:0,pendingCancellationFees:1})).toBe(true);
   await financial.submitCancellationFee("trip-v2-2",0,"cancellation-fee-op");
+  expect(isDriverWorkflowBlockedByForms({...formsReady,pendingCompletedTripFinancials:0,pendingCancellationFees:0})).toBe(false);
   await send("shift_end","shift-v2-end",6_000,45200);
   expect((await repository.getSnapshot()).state).toBe("idle");
   const dailyDistance=await recordsRepository.get<{schemaVersion:1;kind:string;vehicleId:string;operationalDate:string;entries:Array<{shiftId:string;shiftEndEventId:string;startOdometerKm:number;endOdometerKm:number;businessKm:number}>;totalBusinessKm:number}>(
