@@ -74,7 +74,7 @@ The driver workflow contract remains the owner of driver business semantics. The
 This reconciliation has not rerun tests or CI. Do not treat the document commits as test evidence.
 
 - Verify current sidecar status is surfaced consistently in PWA, Capacitor WebView, Android overlay, Timeline and diagnostics; the immutable event's initial `evidenceStatus` must not masquerade as the latest sidecar status.
-- Verify all six event types independently: shift start/end, trip creation, Start ride, End ride and cancellation (sixth event count in the owning contract includes each distinct shift/trip boundary action; preserve the exact enumerated list there).
+- Verify each of the six distinct GPS-required events independently: Shift start, Shift end, Trip creation, Start ride, End ride and Cancel ride.
 - Verify GPS permission denied/revoked, location disabled, coarse-only/poor accuracy, timeout, storage failure, offline capture, process death, reboot, retry inside the 30-second window, and expiry after it. Verify no later fix is mislabeled as event-time proof.
 - Verify a GPS failure does not block otherwise-valid workflow progression, while a business transaction failure does not advance state.
 - Verify Fare-pending End Shift in Browser and Android/Room, including after restart and restore; verify Fare-pending new trip is blocked; verify Cancellation Fee blocks both; verify zero-valued submissions.
