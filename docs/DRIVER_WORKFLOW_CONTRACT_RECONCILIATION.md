@@ -210,3 +210,19 @@ The Work/Drive UX and Form Architecture contracts require recoverable working co
 - Add PWA rendered tests for partial entry → navigate/reload/restart → resume same values; failure → retry same operation; successful commit → draft completion; and stale boundary/shift revision. Verify the exact odometer value is applied once and daily/personal/business kilometre calculations remain unchanged except through the authoritative committed event.
 
 **Status:** Confirmed implementation gap; contracts now require durable shared working copies, but the current `DriverWorkflowPanel` local-state implementation has not yet been replaced or acceptance-tested.
+
+## 13. Additional Fuel GPS/geocoding feedback gap
+
+Fuel Entry is adjacent to the shift/trip state machine but is explicitly part of the driver-operated Work/Drive workflow. Its purchase is durably submitted independently of GPS and locality enrichment.
+
+**Source finding:** The Fuel pipeline already captures a non-blocking event-scoped GPS result, persists a separate evidence/enrichment record, retries within its original 30-second window and drains reverse-geocoding work. `AdminPresentationServices` exposes `getFuelLocationCaptureStatus` and `retryFuelLocationCapture`, and `FuelEntryPanel` receives both through its adapter. However, the current `FuelEntryPanel.tsx` never calls either method and displays only the purchase values and calculation readbacks. It also does not display the reverse-geocoded locality. Its `timeline-enrichment-queue-updated` listener refreshes fuel calculation read models, not location/evidence status. The driver therefore cannot see whether the Fuel purchase's GPS evidence or reverse geocoding succeeded, is pending or failed, despite the durable queue existing.
+
+**Contract correction:** `WORK_DRIVE_MOBILE_UX_IMPLEMENTATION_CONTRACT.md` §8.6 now requires each recorded Fuel purchase row to show GPS capture status separately from reverse-geocoding status/locality, and requires any retry to reuse the existing purchase identity only within the original evidence window. Location failure must never imply purchase failure or cause resubmission.
+
+**Required implementation and acceptance:**
+- Expose a typed Fuel location readback for each purchase, including capture status/reason, evidence status, reverse-geocoding status and locality when available.
+- Wire the existing capture-status and retry service methods into the Fuel UI; add a bounded retry action only while the original evidence window remains valid.
+- Show pending/unavailable/permission-denied/timeout and geocoding pending/complete/failed states truthfully; never display a later fix as original event-time evidence.
+- Test online/offline submission, permission denial, timeout, valid GPS, stale/invalid GPS, reverse-geocode success/not-found/provider failure, restart recovery, retry before/after the 30-second window, and verify the Fuel purchase is committed once and never duplicated by retry.
+
+**Status:** Confirmed presentation/feedback gap; the contract is updated, but Fuel UI readback/retry wiring is not yet implemented or tested.
