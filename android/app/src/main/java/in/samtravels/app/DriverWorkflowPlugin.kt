@@ -40,6 +40,7 @@ class DriverWorkflowPlugin:Plugin(){
   super.load()
   executeBackground {
    try{
+    ensureStartupRecovery()
     if(recordObserver==null){
      recordObserver=object:androidx.room.InvalidationTracker.Observer("records"){
       override fun onInvalidated(tables:Set<String>){
