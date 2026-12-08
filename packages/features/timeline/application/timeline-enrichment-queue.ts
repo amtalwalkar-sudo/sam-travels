@@ -334,25 +334,6 @@ export class TimelineEnrichmentQueue {
     }, transitionAt, this.now()) : undefined;
     const accepted = captured && validation?.accepted === true;
     const captureReason = captured && !accepted ? validation?.reason ?? "fuel_location_evidence_invalid" : undefined;
-    const evidenceId = fuelEvidenceId(input.eventId);
-    const evidenceRow = await this.records.get<LocationEvidenceRecordV1>(evidenceId);
-    const pendingEvidence = evidenceRow?.data ??
-      createPendingLocationEvidence("fuel_entry", input.eventId, transitionAt, now);
-    if (pendingEvidence.status === "pending") {
-      const evidenceData = accepted && input.outcome.status === "captured"
-        ? verifyLocationEvidence(pendingEvidence, {
-            latitude: input.outcome.latitude, longitude: input.outcome.longitude,
-            horizontalAccuracyM: input.outcome.accuracyMeters, fixAt: input.outcome.fixAt,
-            provider: input.outcome.gpsProvider,
-          } satisfies GpsFix, now)
-        : failLocationEvidence(pendingEvidence,
-            captureReason ?? (input.outcome.status === "captured" ? "fuel_location_evidence_invalid" : input.outcome.reason), now);
-      await this.records.put({
-        id: evidenceId, schemaVersion: 1, createdAt: evidenceRow?.createdAt ?? now,
-        updatedAt: now, source: "integration", revision: (evidenceRow?.revision ?? 0) + 1,
-        data: evidenceData,
-      });
-    }
     const data: TimelineEnrichmentRecord = {
       eventId: input.eventId,
       transitionAt,
@@ -383,6 +364,28 @@ export class TimelineEnrichmentQueue {
     } else {
       await this.records.put({
         id, schemaVersion: 1, createdAt: now, updatedAt: now, source: "integration", revision: 1, data,
+      });
+    }
+    // Write the timeline capture first. If the process stops before the shared
+    // evidence sidecar update, startup reconciliation can rebuild it from this
+    // event-bound record without losing a verified fix.
+    const evidenceId = fuelEvidenceId(input.eventId);
+    const evidenceRow = await this.records.get<LocationEvidenceRecordV1>(evidenceId);
+    const pendingEvidence = evidenceRow?.data ??
+      createPendingLocationEvidence("fuel_entry", input.eventId, transitionAt, now);
+    if (pendingEvidence.status === "pending") {
+      const evidenceData = accepted && input.outcome.status === "captured"
+        ? verifyLocationEvidence(pendingEvidence, {
+            latitude: input.outcome.latitude, longitude: input.outcome.longitude,
+            horizontalAccuracyM: input.outcome.accuracyMeters, fixAt: input.outcome.fixAt,
+            provider: input.outcome.gpsProvider,
+          } satisfies GpsFix, now)
+        : failLocationEvidence(pendingEvidence,
+            captureReason ?? (input.outcome.status === "captured" ? "fuel_location_evidence_invalid" : input.outcome.reason), now);
+      await this.records.put({
+        id: evidenceId, schemaVersion: 1, createdAt: evidenceRow?.createdAt ?? now,
+        updatedAt: now, source: "integration", revision: (evidenceRow?.revision ?? 0) + 1,
+        data: evidenceData,
       });
     }
   }
