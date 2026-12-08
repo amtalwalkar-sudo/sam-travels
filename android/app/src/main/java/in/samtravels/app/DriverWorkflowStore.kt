@@ -74,6 +74,7 @@ object DriverWorkflowStore {
               else -> error("operational_command_decision_invalid")
           }
           if(command.optString("eventType") in setOf("shift_end","shift_rotate")) DriverCancellationFeeStore.requireNoPendingObligation(db)
+          if(command.optString("eventType") in setOf("trip_create","shift_rotate")) DriverTripFinancialStore.requireNoPendingObligation(db)
           WorkDailyBusinessKilometreStore.validateTransition(current,command)
           require(
               command.optInt("expectedRevision", -1) == current.optInt("revision") &&
@@ -166,6 +167,7 @@ object DriverWorkflowStore {
 
           val current = snapshot(db)
           if(command.optString("eventType") in setOf("shift_end","shift_rotate")) DriverCancellationFeeStore.requireNoPendingObligation(db)
+          if(command.optString("eventType") in setOf("trip_create","shift_rotate")) DriverTripFinancialStore.requireNoPendingObligation(db)
           require(
               command.optInt("expectedRevision", -1) == current.optInt("revision") &&
                   command.optString("expectedPriorState") == current.optString("state"),
