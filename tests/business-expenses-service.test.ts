@@ -71,6 +71,12 @@ describe("BusinessExpensesService", () => {
     });
     expect(purchase.id).toBe("feature:business-expenses:fuel:123e4567-e89b-42d3-a456-426614174000");
     expect(purchase.businessDate).toBe("2026-11-15");
+    const eventId = "fuel:" + purchase.id;
+    expect(await repository.get("location-evidence:fuel_entry:" + eventId)).toMatchObject({
+      data: { subjectType: "fuel_entry", subjectId: eventId,
+        transitionAt: "2026-11-14T20:00:00.000Z", status: "pending",
+        policyVersion: "location-evidence.v1" },
+    });
     expect((await service.listDailyExpenseOutputs())[0]).toMatchObject({
       businessDate: "2026-11-15", fuelPaise: 18000, normalOperatingExpensePaise: 18000,
     });
@@ -103,6 +109,10 @@ describe("BusinessExpensesService", () => {
     expect(first.data.occurredAt).toBe("2026-11-19T04:00:00.000Z");
     expect(first.data.businessDate).toBe("2026-11-19");
     expect((await repository.list()).filter(row => row.id === first.id)).toHaveLength(1);
+    expect((await repository.list()).filter(row => row.id === "location-evidence:fuel_entry:fuel:" + first.id)).toHaveLength(1);
+    expect(await repository.get("location-evidence:fuel_entry:fuel:" + first.id)).toMatchObject({
+      data: { status: "pending", transitionAt: "2026-11-19T04:00:00.000Z" },
+    });
     await expect(service.createFuelPurchase({
       ...input, data: { ...input.data, amountPaise: 90000 },
     })).rejects.toThrow("feature_record_operation_payload_conflict");
