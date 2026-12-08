@@ -329,22 +329,37 @@ try {
   await page.getByLabel("Shift-end odometer (km)").fill("1010");
   await page.getByRole("button", { name: "End shift", exact: true }).click();
   await page.getByRole("button", { name: "Start shift", exact: true }).waitFor({ state: "visible" });
-  const shiftEndEvent = await page.evaluate(async () => {
+  const shiftEnd = await page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => {
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
-    const rows = await new Promise((resolve, reject) => {
-      const read = db.transaction("driverEvents", "readonly").objectStore("driverEvents").getAll();
-      read.onsuccess = () => resolve(read.result);
-      read.onerror = () => reject(read.error);
-    });
+    const [events, records] = await Promise.all([
+      new Promise((resolve, reject) => {
+        const read = db.transaction("driverEvents", "readonly").objectStore("driverEvents").getAll();
+        read.onsuccess = () => resolve(read.result);
+        read.onerror = () => reject(read.error);
+      }),
+      new Promise((resolve, reject) => {
+        const read = db.transaction("records", "readonly").objectStore("records").getAll();
+        read.onsuccess = () => resolve(read.result);
+        read.onerror = () => reject(read.error);
+      }),
+    ]);
     db.close();
-    return rows.find(event => event.command.eventType === "shift_end" &&
-      event.command.odometer?.readingKm === 1010) ?? null;
+    const event = events.find(item => item.command.eventType === "shift_end" &&
+      item.command.odometer?.readingKm === 1010) ?? null;
+    const evidence = event
+      ? records.find(item => item.id === "location-evidence:driver_event:" + event.eventId)?.data ?? null
+      : null;
+    return { event, evidence };
   });
-  assert.ok(shiftEndEvent?.gps?.fixAt, "End Shift must commit its own event-scoped GPS evidence");
+  const shiftEndEvent = shiftEnd.event;
+  const shiftEndGps = shiftEnd.evidence?.gps;
+  assert.ok(shiftEndEvent, "End Shift must commit its business event independently of GPS");
+  assert.equal(shiftEnd.evidence?.status, "verified", "End Shift must persist verified GPS in its independent sidecar");
+  assert.ok(shiftEndGps?.fixAt, "End Shift GPS sidecar must retain its own fix timestamp");
   assert.equal(shiftEndEvent.command.odometer.readingKm, 1010, "End Shift must persist the submitted authoritative odometer");
   await page.waitForFunction(async expected => {
     const request = indexedDB.open("sam-travels-browser");
@@ -362,7 +377,7 @@ try {
     return row?.data?.fixAt === expected.fixAt && row?.data?.createdAt === expected.createdAt;
   }, {
     eventId: shiftEndEvent.eventId,
-    fixAt: shiftEndEvent.gps.fixAt,
+    fixAt: shiftEndGps.fixAt,
     createdAt: shiftEndEvent.committedAt,
   }, { timeout: 15000 });
   const shiftEndEnrichment = (await readBrowserRecords(page)).find(
@@ -370,8 +385,8 @@ try {
   );
   assert.deepEqual(
     [shiftEndEnrichment?.data?.fixAt, shiftEndEnrichment?.data?.createdAt],
-    [shiftEndEvent.gps.fixAt, shiftEndEvent.committedAt],
-    "End Shift GPS evidence must reach Timeline enrichment without changing its event timestamp",
+    [shiftEndGps.fixAt, shiftEndEvent.committedAt],
+    "End Shift GPS sidecar must reach Timeline enrichment without changing its event timestamp",
   );
 
   console.log("Rendered Timeline acceptance passed: day/week navigation, seven-day selection, persisted Work event readback, event details, GPS evidence and refresh verified.");
