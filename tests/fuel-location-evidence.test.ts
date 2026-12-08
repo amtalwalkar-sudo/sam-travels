@@ -85,6 +85,50 @@ describe("Fuel GPS evidence lifecycle", () => {
   });
 
 
+  it("commits the Fuel capture result and evidence sidecar as one atomic batch", async () => {
+    const records = new DexieRecordRepository();
+    const transitionAt = "2026-11-14T20:00:00.000Z";
+    const purchaseId = "feature:business-expenses:fuel:123e4567-e89b-42d3-a456-426614174061";
+    const eventId = "fuel:" + purchaseId;
+    await records.put({
+      id: purchaseId, schemaVersion: 1, createdAt: transitionAt, updatedAt: transitionAt,
+      source: "web", revision: 1,
+      data: { schemaVersion: 1, kind: "fuel_purchase", id: purchaseId, revision: 1,
+        businessDate: "2026-11-15", occurredAt: transitionAt, vehicleId: "vehicle-1",
+        odometerKm: 12345, pricePaisePerKg: 8250, amountPaise: 82500, partialRefill: false },
+    });
+    const queue = new TimelineEnrichmentQueue(
+      records, { run: operation => operation() }, { provider: "geoapify", reverse: vi.fn(async () => undefined) },
+      () => Date.parse("2026-11-14T20:00:02.000Z"),
+    );
+    await queue.beginFuelLocationCapture(eventId);
+    const batch = vi.spyOn(records, "compareAndSetMany").mockImplementation(async () => false);
+    const input = {
+      eventId, captureTiming: "submission_event" as const,
+      outcome: { status: "captured" as const, latitude: 19.076, longitude: 72.8777,
+        accuracyMeters: 12.5, fixAt: "2026-11-14T20:00:02.000Z", gpsProvider: "device" as const },
+    };
+    await expect(queue.recordFuelLocationCapture(input)).rejects.toThrow("fuel_location_evidence_revision_conflict");
+    expect(batch).toHaveBeenCalledTimes(1);
+    expect(batch.mock.calls[0][0].map(item => item.id).sort()).toEqual([
+      "location-evidence:fuel_entry:" + eventId, "timeline-enrichment:" + eventId,
+    ].sort());
+    expect(await records.get("timeline-enrichment:" + eventId)).toMatchObject({
+      data: { captureStatus: "pending" },
+    });
+    expect(await records.get("location-evidence:fuel_entry:" + eventId)).toMatchObject({
+      data: { status: "pending" },
+    });
+    batch.mockRestore();
+    await queue.recordFuelLocationCapture(input);
+    expect(await records.get("timeline-enrichment:" + eventId)).toMatchObject({
+      data: { captureStatus: "captured" },
+    });
+    expect(await records.get("location-evidence:fuel_entry:" + eventId)).toMatchObject({
+      data: { status: "verified" },
+    });
+  });
+
   it("rejects a fresh Fuel GPS fix when it is late for the purchase event", async () => {
     const records = new DexieRecordRepository();
     const transitionAt = "2026-11-14T20:00:00.000Z";
