@@ -75,7 +75,7 @@ describe("Timeline enrichment source reconciliation", () => {
 
   it("repairs incomplete source metadata without moving a future-dated envelope backwards", async () => {
     const records = new DexieRecordRepository();
-    const source = { ...event("event-legacy-future"), committedAt: "2026-12-03T05:00:00+05:30" } as DriverEvent;
+    const source = { ...event("event-legacy-future"), committedAt: "2026-12-03T05:00:00+05:30" } as DriverEvent & Readonly<{ gps: GpsFix }>;
     const sourceGps = source.gps;
     if (!sourceGps) throw new Error("legacy_event_fixture_requires_gps");
     const envelopeAt = source.committedAt;
