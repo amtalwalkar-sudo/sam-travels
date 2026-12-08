@@ -152,6 +152,9 @@ class DriverOverlayService:Service(){
   val intents=DriverWorkflowStore.listIntents(db)
   val pending=DriverWorkflowStore.firstRecoverableIntent(db)!=null
   val expiredPending=intents.any{it.optString("reason")=="gps_recovery_window_expired"}
+  val gpsEvidence=DriverWorkflowStore.listGpsEvidence(db)
+  val evidencePending=gpsEvidence.any{it.optString("status")=="pending"}
+  val evidenceFailed=gpsEvidence.any{it.optString("status")=="failed"}
   val feeData=DriverCancellationFeeStore.pendingObligation(db)?.optJSONObject("data")
   val feeTripId=feeData?.optString("tripId")?.takeIf{!it.isNullOrBlank()}
   val feeDraft=feeTripId?.let{DriverCancellationFeeStore.ensureCancellationFeeDraft(db,it)}
@@ -178,7 +181,7 @@ class DriverOverlayService:Service(){
     "swipe_readiness pending=$pending financialPending=$financialPending activeLocationRequest=${activeLocationEventId != null} shiftContext=${s.has("shiftContext")} actionPresent=${swipePresentation.action(state) != null} recoveryReady=$startupRecoveryReady")
    presentation.updateTimer(elapsedInterval())
    presentation.render(
-    state,s.optInt("revision"),pending,expiredPending,financialPending,canSwipe,
+    state,s.optInt("revision"),pending,expiredPending,evidencePending,evidenceFailed,financialPending,canSwipe,
     feeTripId,feePaise,financialPending&&feePaise!=null&&!pending&&activeLocationEventId==null,
     completedFinancialForms,message,
    )
