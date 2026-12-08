@@ -643,3 +643,47 @@ Phase 4B Gap Register Groups 1–16 align to the matrix groups above. Keep its b
 - Historical Phase 2/Phase 3 and PR/stage reports are baseline evidence, not current requirement authorities. Map their retained obligations to WPR rows; never count historical status lines as current acceptance.
 
 **Deduplication limitation:** This pass has mapped the stable A01–A18, G-01–G-24 and Phase 4B Groups 1–16 identifiers. It has not yet completed row-by-row reconciliation of every sub-row and numbered finding in the 471-line A matrix, 1,091-line architecture register, 185-line Phase 4B matrix, 123-line Phase 4B gap register, 1,024-line PR #99 matrix, or the remaining owner-specific audits. Therefore no final deduplicated atomic requirement total is published here.
+
+
+### 12.9 Canonical form inventory and reverse test mapping — 2026-12-09
+
+The current production registry `packages/application/src/form-definition-inventory.ts` composes 14 Admin form definitions with Performance, pre-business cost, Fuel and the two Work/Trip financial forms. `tests/form-definition-inventory.test.ts` asserts exactly 19 unique, versioned definitions. The exact current IDs are:
+
+1. `admin.business-setup`
+2. `admin.vehicle`
+3. `admin.driver`
+4. `admin.compliance`
+5. `admin.maintenance-visit`
+6. `admin.maintenance-expense`
+7. `admin.maintenance-rate`
+8. `admin.loan-details`
+9. `admin.loan-payment`
+10. `admin.loan-prepayment`
+11. `admin.loan-settlement`
+12. `admin.platform-fee`
+13. `admin.misc-business-expense`
+14. `admin.traffic-challan`
+15. `admin.performance-driver-target`
+16. `admin.pre-business-cost`
+17. `work.fuel-entry`
+18. `work.trip-completed-financials`
+19. `work.trip-cancellation-fee`
+
+**Shared form foundation reverse map**
+- Definition inventory and generic field validation: `packages/application/src/form-definition-inventory.ts`, `packages/application/src/shared-form-runtime.ts`, `tests/form-definition-inventory.test.ts`.
+- Generic per-field valid/invalid/required/max-length and runtime lifecycle over all 19 definitions: `tests/form-definition-conformance.test.ts`.
+- Persistent browser working-copy reopen using Dexie record repository: second conformance case in `tests/form-definition-conformance.test.ts`.
+- Commit failure, retained pending intent and retry after runtime recreation: `tests/shared-form-runtime-recovery.test.ts`, `tests/shared-form-runtime-failure.test.ts`.
+- Driver financial form-to-workflow gates: `packages/features/work` form gate and `tests/driver-form-workflow-gate.test.ts`.
+- Visible-control names and current family-level rendered evidence: `scripts/assert-visible-controls.mjs` and `docs/APPLICATION_WIDE_VISIBLE_CONTROL_INVENTORY_AND_FEEDBACK_MAP.md`.
+
+**Limits of this mapping**
+- The generic 19-form loop proves shared field schema and generic working-copy mechanics against the form definitions. It does not prove every feature's authoritative business validator, actual production submission handler, durable source record, error feedback, duplicate-submit handling, edit/correction path, backup participation or native Android presentation.
+- The form conformance test's first in-memory runtime loop is not durable persistence evidence; its separate Dexie test proves browser persistence/reopen for the generic shared repository path.
+- The visible-control helper checks accessible names in the rendered states where called; it does not prove the action works, all disabled/pending/failure states are visible, keyboard/assistive behaviour is complete, or every screen/control was traversed.
+- Phase 4B Group 16 independently requires per-form native presentation, draft reopen, Save/Submit action, authoritative Room owner and browser/native parity. Its explicit loan-settlement gap must remain open until a current-head native acceptance path proves it.
+- Therefore A12's generic form-field/lifecycle subclaim can be reported as automated evidence, but whole-form production conformance and native parity are not closed.
+
+**Current PR #126 CI scheduling**
+- On head `96be1c4c035839b1f691d1db90ff432fdc2fe800`, GitHub Actions has started Sam Travels CI run #48173922014 and Android driver GPS acceptance run #48173921458. At the time this checkpoint was written both were still running/pending; no result is claimed yet.
+- The prior six-gate green result on `8edc9cc455dc26deb3d098b6867dc6101d8df8d3` remains valid only for that exact earlier head. The new run must be checked job-by-job on the latest frozen head after documentation updates stop.
