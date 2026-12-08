@@ -19,7 +19,7 @@ class DriverLocationProvidersTest {
 
         override fun isProviderEnabled(provider: String): Boolean = provider in enabled
 
-        override fun requestLocationUpdates(provider: String, listener: LocationListener, looper: Looper) {
+        override fun requestLocationUpdates(provider: String, listener: LocationListener, looper: Looper?) {
             requests += provider
             failures[provider]?.let { throw it }
         }
