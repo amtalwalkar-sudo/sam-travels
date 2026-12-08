@@ -309,7 +309,6 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
     const event = eventById.get(eventId);
     if (!event) return;
     const location = locationLabel(event, model?.locations[eventId]);
-    const hasGpsEvidence = !!event.gps || !!model?.locations[eventId];
     setSelectedEvent({
       eventId,
       title: eventTitle(event),
