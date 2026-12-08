@@ -105,6 +105,24 @@ class DriverLocationProvidersTest {
         assertEquals(listOf(listener), backend.removals)
     }
 
+
+    @Test fun cleansUpSuccessfulProviderAfterTheOtherProviderFails() {
+        val backend = FakeBackend(failures = mapOf("gps" to SecurityException("gps denied")))
+        val listener = listener()
+        val source = AndroidDriverLocationSource(backend)
+        source.requestLocationUpdates("gps,network", listener, null)
+        source.removeUpdates(listener)
+        assertEquals(listOf(listener), backend.removals)
+    }
+
+    @Test fun rejectsUnknownProviderWithoutRegisteringAnything() {
+        val backend = FakeBackend()
+        assertThrows(IllegalArgumentException::class.java) {
+            AndroidDriverLocationSource(backend).requestLocationUpdates("passive", listener(), null)
+        }
+        assertEquals(emptyList<String>(), backend.requests)
+    }
+
     @Test fun doesNotRemoveListenerWhenNoRegistrationWasCompleted() {
         val backend = FakeBackend()
         AndroidDriverLocationSource(backend).removeUpdates(listener())
