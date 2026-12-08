@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { NetworkGateway } from "../../../../packages/core/src";
+import { useEffect, useState } from "react";
 import type { AtomicRecordRepository, RecordRepository } from "../../../../packages/core/src";
 import type { RuntimeRegistry } from "../../../../packages/core/src";
 import type { WorkDriverSelectionService } from "../../../../packages/application/src";
@@ -8,7 +7,6 @@ import { createDriverCommand, createDriverCommandV2, DriverWorkflowService, isDr
 import { useWorkApplicationRuntime } from "./work-application-runtime-context";
 import { useCancellationFeeWorkspace } from "./use-cancellation-fee-workspace";
 import { useCompletedTripFinancialsWorkspace } from "./use-completed-trip-financials-workspace";
-import { TimelineProjectionService, TimelineEnrichmentQueue, GeoapifyProxyReverseGeocoder } from "../../../../packages/features/timeline";
 
 import { useTripFinancialFormRuntime } from "./trip-financial-form-context";
 import { buildTripHistoryWithBackfills, type TripHistoryRecord } from "../../../../packages/features/logbook";
@@ -16,7 +14,7 @@ import { assertHistoricalTripBackfillV1, type HistoricalTripBackfillV1 } from ".
 import { HISTORICAL_TRIP_BACKFILL_PREFIX } from "../../../../packages/application/src/historical-trip-backfill-service";
 import { recordBrowserDiagnostic } from "../diagnostics";
 import type { LocationEvidenceRecordV1 } from "../../../../packages/domain/src/location-evidence";
-import { isNativeTimelineEnrichmentPlatform, scheduleNativeTimelineEnrichment } from "../timeline-enrichment-native";
+import { useDriverTimeline } from "./use-driver-timeline";
 
 
 export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository: RecordRepository & AtomicRecordRepository) {
@@ -43,11 +41,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
     return () => window.clearInterval(timer);
   }, []);
 
-  const gateway = useMemo(() => new NetworkGateway(), []);
-  const enrichmentQueue = useMemo(
-    () => new TimelineEnrichmentQueue(repo, gateway, new GeoapifyProxyReverseGeocoder()),
-    [repo, gateway],
-  );
+  const timeline = useDriverTimeline(repo, workflow);
 
   useEffect(() => { setReady(true); }, []);
 
@@ -72,7 +66,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
             service.events(), platformRepository.list<HistoricalTripBackfillV1>(),
           ]);
           if (!live) return;
-          const enqueued = await enrichmentQueue.enqueue(events);
+          const enqueued = await timeline.enqueueEvents(events);
           if (enqueued > 0) {
             window.dispatchEvent(new Event("timeline-enrichment-queue-updated"));
             window.dispatchEvent(new Event("timeline-enrichment-updated"));
@@ -180,7 +174,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
       live = false;
       unsubscribe?.();
     };
-  }, [workRuntime, platformRepository]);
+  }, [workRuntime, platformRepository, timeline.enqueueEvents]);
 
   async function retry(eventId: string) {
     if (!workflow || driverBusy) return;
@@ -322,23 +316,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
   });
 
 
-  const loadTimeline = useCallback(async (fromDate: string, toDate: string, _signal?: AbortSignal) => {
-    if (!workflow) throw new Error("Work history is still loading");
-    const readModel = await new TimelineProjectionService({ listEvents: () => workflow.events() })
-      .read(new Date().toISOString());
-    const visibleEventIds = new Set(readModel.projection.calendarDays
-      .filter(day => day.date >= fromDate && day.date <= toDate)
-      .flatMap(day => day.eventIds));
-    const visibleEvents = readModel.events.filter(event => visibleEventIds.has(event.eventId));
-    const locations = (async () => {
-      if (!enrichmentQueue) return {};
-      const enqueued = await enrichmentQueue.enqueue(visibleEvents);
-      if (isNativeTimelineEnrichmentPlatform() && enqueued > 0) await scheduleNativeTimelineEnrichment(true).catch(() => undefined);
-      else if (enqueued > 0) window.dispatchEvent(new Event("timeline-enrichment-queue-updated"));
-      return enrichmentQueue.locations(visibleEvents.map(event => event.eventId));
-    })();
-    return { model: readModel, locations };
-  }, [workflow, enrichmentQueue]);
+  const loadTimeline = timeline.loadTimeline;
 
 
   return {
