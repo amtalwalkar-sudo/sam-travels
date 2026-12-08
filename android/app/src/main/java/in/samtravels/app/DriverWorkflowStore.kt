@@ -150,6 +150,11 @@ object DriverWorkflowStore {
                         ?: error("location_evidence_missing")
                     val evidenceEnvelope = JSONObject(evidenceRow.json)
                     val evidenceData = evidenceEnvelope.getJSONObject("data")
+                    require(evidenceData.optString("subjectType") == "driver_event" &&
+                        evidenceData.optString("subjectId") == eventId &&
+                        evidenceData.optString("transitionAt") == command.getString("transitionAt")) {
+                        "location_evidence_identity_conflict"
+                    }
                     if (evidenceData.optString("status") == "pending") {
                         val evidenceNow = nowInstant.toString()
                         if (acceptedGps != null) evidenceData.put("status", "verified").put("gps", acceptedGps).put("updatedAt", evidenceNow)
