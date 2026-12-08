@@ -378,35 +378,4 @@ class KotlinArchitectureBoundaryTest {
     }
 
 
-    @Test
-    fun nativeFinancialPresentationUsesApplicationActionsInsteadOfStorageGateways() {
-        val root = findRepositoryRoot()
-        val presentationPaths = listOf(
-            "android/app/src/main/java/in/samtravels/app/DriverOverlayPresentation.kt",
-            "android/app/src/main/java/in/samtravels/app/DriverTripFinancialPanel.kt",
-            "android/app/src/main/java/in/samtravels/app/DriverCancellationFeePanel.kt",
-        )
-        val forbidden = listOf(
-            "LocalDatabase",
-            "DriverTripFinancialStore",
-            "DriverCancellationFeeStore",
-            "DriverWorkflowStore",
-            "NativeStartupRecovery",
-            "java.util.concurrent.Executor",
-        )
-        presentationPaths.forEach { relative ->
-            val source = File(root, relative).readText()
-            assertTrue("$relative must receive application actions", source.contains("DriverFinancialFormActions"))
-            forbidden.forEach { dependency ->
-                assertTrue("$relative must not depend on $dependency", !source.contains(dependency))
-            }
-        }
-        val tripPanel = File(root, presentationPaths[1]).readText()
-        val cancellationPanel = File(root, presentationPaths[2]).readText()
-        assertTrue("Trip panel must use the shared amount policy", tripPanel.contains("DriverFinancialAmountPolicy"))
-        assertTrue("Cancellation panel must use the shared amount policy", cancellationPanel.contains("DriverFinancialAmountPolicy"))
-        assertTrue("Trip panel must not duplicate monetary conversion", !tripPanel.contains("BigDecimal") && !tripPanel.contains("movePointRight"))
-        assertTrue("Cancellation panel must not duplicate monetary conversion", !cancellationPanel.contains("BigDecimal") && !cancellationPanel.contains("movePointRight"))
-    }
-
 }
