@@ -126,7 +126,10 @@ export async function retryFuelLocationCaptureForPurchase(
     await captureNativeFuelLocation(eventId);
     return true;
   }
-  const capture = beginFuelLocationCapture(undefined, transitionAt);
+  const capture = beginFuelLocationCapture(
+    typeof navigator === "undefined" ? undefined : navigator.geolocation,
+    transitionAt,
+  );
   const outcome = await capture.promise;
   await locationEnrichment.recordFuelLocationCapture({ eventId, outcome, captureTiming: "late" });
   if (typeof window !== "undefined") {
@@ -247,7 +250,10 @@ export function createBusinessExpenseFormSubmissionHandler(
       catch { return created; } // Purchase is authoritative; location recovery is best-effort.
       if (isNativeTimelineEnrichmentPlatform()) {
         void captureNativeFuelLocation(eventId).catch(async () => {
-          const outcome = await beginFuelLocationCapture(undefined, created.data.occurredAt).promise;
+          const outcome = await beginFuelLocationCapture(
+            typeof navigator === "undefined" ? undefined : navigator.geolocation,
+            created.data.occurredAt,
+          ).promise;
           await locationEnrichment.recordFuelLocationCapture({ eventId, outcome, captureTiming: "late" });
           if (typeof window !== "undefined") window.dispatchEvent(new Event("timeline-enrichment-queue-updated"));
         }).catch(() => undefined);
