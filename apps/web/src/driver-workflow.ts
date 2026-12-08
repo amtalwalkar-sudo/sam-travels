@@ -190,6 +190,10 @@ export class BrowserEventLocationProvider implements EventLocationProvider {
         },
         { enableHighAccuracy: true, maximumAge: 0, timeout: remainingMs },
       );
+      // Some test doubles and platform shims can invoke an error callback
+      // synchronously before watchPosition returns its handle. Release that
+      // handle after registration rather than leaking a completed watch.
+      if (finished && watchId !== undefined) navigator.geolocation.clearWatch(watchId);
     });
   }
 }
