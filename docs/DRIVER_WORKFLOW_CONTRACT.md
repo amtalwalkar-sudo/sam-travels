@@ -10,6 +10,7 @@ Authority: this contract owns the driver workflow's product semantics. It supple
 - The driver workflow has one domain-owned state machine and one application command pipeline. The PWA and native Android overlay are two presentation surfaces over that same workflow.
 - Business rules, validation, calculations, event identity, persistence, and recovery belong to domain/application capabilities. Forms and UI components collect input and render state; they do not own business rules or persistence.
 - Core driver operations work offline. Local PWA/overlay synchronization does not use Dropbox or another cloud service.
+- Work automatically uses the single configured active Driver and single active Vehicle; no manual driver/vehicle picker or Admin-person setup is part of normal driver operation. Startup/readiness must validate the operating configuration before enabling Start Shift: exactly one active Driver, exactly one active Vehicle and one valid active compatibility assignment. Missing configuration must show the specific setup requirement; duplicate/ambiguous active records must fail closed with a specific recoverable data-integrity message. Never silently choose one record or enable a shift that will fail later at commit.
 - Persisted state and immutable event history are authoritative. Screen memory, gesture animations, timers, overlay instances, and WebView instances are disposable.
 - All money is stored in integer minor units with explicit currency (initially INR); display formatting must not change stored values.
 
