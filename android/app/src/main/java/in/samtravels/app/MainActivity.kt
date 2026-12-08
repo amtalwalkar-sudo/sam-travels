@@ -33,6 +33,7 @@ class MainActivity : BridgeActivity() {
             (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0)
         BackgroundBackupScheduler.schedule(this)
         TimelineEnrichmentScheduler.schedule(this)
+        DriverLocationCaptureScheduler.scheduleRecovery(this)
     }
 
     override fun onResume() {
