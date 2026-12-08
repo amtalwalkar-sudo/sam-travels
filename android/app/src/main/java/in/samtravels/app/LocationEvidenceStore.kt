@@ -19,23 +19,25 @@ internal object LocationEvidenceStore {
         now: Instant = Instant.now(),
     ) {
         val id = recordId(subjectType, subjectId)
-        if (db.records().get(id) != null) return
         Instant.parse(transitionAt)
-        val timestamp = now.toString()
-        val data = JSONObject()
-            .put("schemaVersion", 1)
-            .put("subjectType", subjectType)
-            .put("subjectId", subjectId)
-            .put("transitionAt", transitionAt)
-            .put("status", "pending")
-            .put("policyVersion", LocationEvidencePolicy.VERSION)
-            .put("createdAt", timestamp)
-            .put("updatedAt", timestamp)
-        val envelope = JSONObject()
-            .put("id", id).put("schemaVersion", 1)
-            .put("createdAt", timestamp).put("updatedAt", timestamp)
-            .put("source", "integration").put("revision", 1).put("data", data)
-        db.records().put(StoredRecord(id, envelope.toString(), 1, timestamp))
+        db.runInTransaction {
+            if (db.records().get(id) != null) return@runInTransaction
+            val timestamp = now.toString()
+            val data = JSONObject()
+                .put("schemaVersion", 1)
+                .put("subjectType", subjectType)
+                .put("subjectId", subjectId)
+                .put("transitionAt", transitionAt)
+                .put("status", "pending")
+                .put("policyVersion", LocationEvidencePolicy.VERSION)
+                .put("createdAt", timestamp)
+                .put("updatedAt", timestamp)
+            val envelope = JSONObject()
+                .put("id", id).put("schemaVersion", 1)
+                .put("createdAt", timestamp).put("updatedAt", timestamp)
+                .put("source", "integration").put("revision", 1).put("data", data)
+            db.records().put(StoredRecord(id, envelope.toString(), 1, timestamp))
+        }
     }
 
     fun verify(
