@@ -31,21 +31,12 @@ object DriverTransitionPolicy {
         val accuracy = gps.optDouble("horizontalAccuracyM", Double.NaN)
         require(gps.optString("provider").isNotBlank()) { "invalid_gps_provider" }
         val fixAt = runCatching { Instant.parse(gps.getString("fixAt")).toEpochMilli() }.getOrElse {
-            throw IllegalArgumentException("invalid_gps_timestamp")
+            throw IllegalArgumentException("invalid_fix_timestamp")
         }
         val reason = LocationEvidencePolicy.failureReason(
             latitude, longitude, accuracy, fixAt, transitionAtValue, now.toEpochMilli(),
         )
-        val error = when (reason) {
-            "invalid_coordinates" -> "invalid_gps_coordinates"
-            "invalid_accuracy", "accuracy_exceeds_50m" -> "gps_accuracy_exceeds_50m"
-            "fix_from_future" -> "gps_fix_from_future"
-            "fix_outside_30s_window" -> "gps_fix_outside_30s_window"
-            "invalid_transition_timestamp" -> "invalid_transition_timestamp"
-            null -> null
-            else -> "invalid_gps_evidence"
-        }
-        require(error == null) { error ?: "invalid_gps_evidence" }
+        require(reason == null) { reason ?: "invalid_gps_evidence" }
     }
 
     /** Candidate fixes are sampled repeatedly; only evidence satisfying the event policy may finish acquisition. */
