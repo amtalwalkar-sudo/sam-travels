@@ -65,7 +65,7 @@ class DriverWorkflowParityInterruptionTest {
                 .put("vehicleType", "Sedan").put("fuelType", "Petrol").put("yearOfManufacture", 2024)
                 .put("ownership", "Owned").put("lifecycleState", "active"))
 
-            assertEquals("parity-driver", DriverWorkflowStore.selectedWorkContext(durable, true).getString("driverId"))
+            assertEquals("parity-driver", WorkDriverContextResolver.resolve(durable, java.time.Instant.now().toString()).getString("driverId"))
             val states = mutableListOf<String>()
             states.add(complete("parity-shift-start", "shift_start", "idle", 0).getString("state"))
             states.add(complete("parity-trip-create", "trip_create", "shift_active", 1).getString("state"))
