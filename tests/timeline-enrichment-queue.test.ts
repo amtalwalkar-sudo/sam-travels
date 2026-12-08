@@ -226,7 +226,7 @@ describe("durable Timeline enrichment queue", () => {
     await queue.recordFuelLocationCapture({
       eventId, captureTiming: "late",
       outcome: { status: "captured", latitude: 19.076, longitude: 72.8777,
-        accuracyMeters: 12.5, fixAt: "2026-11-14T20:00:40.000Z", gpsProvider: "device" },
+        accuracyMeters: 12.5, fixAt: "2026-11-14T20:00:00.000Z", gpsProvider: "device" },
     });
     expect(await records.get("timeline-enrichment:" + eventId)).toMatchObject({
       data: { status: "capture_unavailable", captureStatus: "unavailable",
