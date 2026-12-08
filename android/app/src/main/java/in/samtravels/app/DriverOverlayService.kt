@@ -268,6 +268,7 @@ class DriverOverlayService:Service(){
     .put("originSurface","native_overlay").put("transitionAt",transitionAt).put("expectedPriorState",snapshot.optString("state"))
     .put("expectedRevision",snapshot.optInt("revision")).put("idempotencyKey",id).put("workflowVersion",2)
    DriverWorkflowStore.queue(db,command)
+   DriverWorkflowStore.complete(db,id,null)
    val evidenceSchedule=runCatching { DriverLocationCaptureScheduler.schedule(applicationContext,id) }
    if(evidenceSchedule.isFailure)runCatching { DriverWorkflowStore.markGpsEvidenceFailed(db,id,"evidence_worker_schedule_failed") }
    main.post{
