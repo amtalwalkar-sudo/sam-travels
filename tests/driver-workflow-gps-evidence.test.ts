@@ -38,6 +38,22 @@ describe("driver workflow independent GPS evidence", () => {
   expect(await repo.listEvents()).toHaveLength(2);
   expect((await browserDatabase.table("driverOutbox").toArray())).toHaveLength(2);
  });
+ it("commits a first transition even when the supplied GPS fix is invalid",async()=>{
+  const repo=new DexieDriverWorkflowRepository();
+  const transitionAt=new Date().toISOString();
+  const command=createDriverCommand(await repo.getSnapshot(),"shift_start","pwa","gps-invalid-first-commit",transitionAt);
+  await repo.queueIntent({command,status:"pending_location",createdAt:transitionAt,updatedAt:transitionAt});
+  const invalidFix={...gps,horizontalAccuracyM:51,fixAt:transitionAt};
+  const snapshot=await repo.completeIntent(command.eventId,invalidFix,transitionAt);
+  expect(snapshot).toMatchObject({state:"shift_active",revision:1,lastEventId:command.eventId});
+  expect(await repo.getIntent(command.eventId)).toMatchObject({status:"recorded"});
+  expect(await repo.getGpsEvidence(command.eventId)).toMatchObject({status:"failed",reason:"accuracy_exceeds_50m"});
+  const event=(await repo.listEvents())[0];
+  expect(event).not.toHaveProperty("gps");
+  expect(event.evidenceStatus).toBe("failed");
+  expect((await browserDatabase.driverOutbox.toArray())).toHaveLength(1);
+ });
+
  it("recovers pending GPS evidence after restart without duplicating the driver event or outbox",async()=>{
   const firstRepo=new DexieDriverWorkflowRepository();
   const transitionAt=new Date().toISOString();
