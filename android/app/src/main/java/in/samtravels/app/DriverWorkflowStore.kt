@@ -112,15 +112,18 @@ object DriverWorkflowStore {
           val intent = JSONObject(row.json)
           DriverWorkflowContract.validateIntent(intent)
           val command = intent.getJSONObject("command")
+          val eventType = command.getString("eventType")
+          val gpsRequired = DriverTransitionPolicy.requiresGpsEvidence(eventType)
+          require(gpsRequired || gps == null) { "gps_not_required" }
           // A missing fix is not a failed fix. Commit the accepted workflow command
-          // with GPS evidence pending; the independent evidence worker expires it.
-          // Only an explicitly supplied but invalid fix is failed in this transaction.
-          val gpsFailureReason = gps?.let {
+          // with its GPS sidecar pending; the independent evidence worker expires it.
+          // Non-GPS events (notably shift_rotate) have no evidence sidecar at all.
+          val gpsFailureReason = if (gpsRequired) gps?.let {
               val validation = runCatching {
                   DriverTransitionPolicy.validateGpsEvidence(it, command.getString("transitionAt"), nowInstant)
               }
               if (validation.isSuccess) null else validation.exceptionOrNull()?.message ?: "invalid_gps_evidence"
-          }
+          } else null
           val acceptedGps = gps?.takeIf { gpsFailureReason == null }
           if (intent.optString("status") == "recorded") {
               val storedEvent = db.logBookEvents().list().firstOrNull { it.eventId == eventId }
@@ -171,7 +174,7 @@ object DriverWorkflowStore {
                   command.optString("expectedPriorState") == current.optString("state"),
           ) { "stale_revision" }
           WorkDailyBusinessKilometreStore.validateTransition(current,command)
-          val eventType=command.optString("eventType")
+          // eventType and GPS requirement were resolved before the transaction branch.
           if(command.optInt("workflowVersion",1)==2) {
               when(eventType) {
                   "shift_start" -> command.put("driverContext",WorkDriverContextResolver.resolve(db,command.getString("transitionAt")))
@@ -257,8 +260,10 @@ object DriverWorkflowStore {
               .put("committedAt", now)
               .put("revision", revision)
               .put("createdBy", author)
-          if (acceptedGps != null) eventRecord.put("gps", acceptedGps).put("evidenceStatus", "verified")
-          else eventRecord.put("evidenceStatus", if (gpsFailureReason != null) "failed" else "pending")
+          if (gpsRequired) {
+              if (acceptedGps != null) eventRecord.put("gps", acceptedGps).put("evidenceStatus", "verified")
+              else eventRecord.put("evidenceStatus", if (gpsFailureReason != null) "failed" else "pending")
+          }
           if (command.optInt("workflowVersion", 1) == 2 &&
               eventType in setOf("shift_end", "shift_rotate")) {
               val shiftContext = current.optJSONObject("shiftContext") ?: error("work_shift_context_missing")
@@ -271,25 +276,27 @@ object DriverWorkflowStore {
           intent.put("status", "recorded").put("updatedAt", now).remove("reason")
 
           DriverWorkflowContract.validateIntent(intent)
-          val evidenceId = "location-evidence:driver_event:" + eventId
-          val evidenceData = JSONObject()
-              .put("schemaVersion", 1)
-              .put("subjectType", "driver_event")
-              .put("subjectId", eventId)
-              .put("transitionAt", command.getString("transitionAt"))
-              .put("status", if (acceptedGps != null) "verified" else if (gpsFailureReason != null) "failed" else "pending")
-              .put("policyVersion", LocationEvidencePolicy.VERSION)
-              .put("createdAt", now)
-              .put("updatedAt", now)
-          if (acceptedGps != null) evidenceData.put("gps", acceptedGps)
-          if (gpsFailureReason != null) evidenceData.put("reason", gpsFailureReason)
-          val evidenceEnvelope = JSONObject()
-              .put("id", evidenceId).put("schemaVersion", 1)
-              .put("createdAt", now).put("updatedAt", now)
-              .put("source", "integration").put("revision", 1)
-              .put("data", evidenceData)
           db.logBookEvents().put(LogBookEventRecord(eventId, eventRecord.toString(), 1, now))
-          db.records().put(StoredRecord(evidenceId, evidenceEnvelope.toString(), 1, now))
+          if (gpsRequired) {
+              val evidenceId = "location-evidence:driver_event:" + eventId
+              val evidenceData = JSONObject()
+                  .put("schemaVersion", 1)
+                  .put("subjectType", "driver_event")
+                  .put("subjectId", eventId)
+                  .put("transitionAt", command.getString("transitionAt"))
+                  .put("status", if (acceptedGps != null) "verified" else if (gpsFailureReason != null) "failed" else "pending")
+                  .put("policyVersion", LocationEvidencePolicy.VERSION)
+                  .put("createdAt", now)
+                  .put("updatedAt", now)
+              if (acceptedGps != null) evidenceData.put("gps", acceptedGps)
+              if (gpsFailureReason != null) evidenceData.put("reason", gpsFailureReason)
+              val evidenceEnvelope = JSONObject()
+                  .put("id", evidenceId).put("schemaVersion", 1)
+                  .put("createdAt", now).put("updatedAt", now)
+                  .put("source", "integration").put("revision", 1)
+                  .put("data", evidenceData)
+              db.records().put(StoredRecord(evidenceId, evidenceEnvelope.toString(), 1, now))
+          }
           save(db, "driver-state", JSONObject().put("value", next), now)
           save(db, key, intent, now)
           val outbox = JSONObject()
