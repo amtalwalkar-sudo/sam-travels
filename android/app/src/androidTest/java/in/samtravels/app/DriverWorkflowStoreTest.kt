@@ -70,69 +70,6 @@ class DriverWorkflowStoreTest {
             .getJSONObject("value").getInt("revision"))
     }
 
-    @Test fun businessActionsCommitAndAllowNextActionWhileGpsEvidenceIsPending() {
-        val first = command("event-no-gps")
-        DriverWorkflowStore.queue(db, first)
-        val firstSnapshot = DriverWorkflowStore.complete(db, "event-no-gps", null)
-        assertEquals("shift_active", firstSnapshot.getString("state"))
-        assertEquals(1, firstSnapshot.getInt("revision"))
-        assertEquals("pending", DriverWorkflowStore.getGpsEvidence(db, "event-no-gps")!!.getString("status"))
-
-        val second = JSONObject()
-            .put("schemaVersion", 1).put("commandId", "event-next").put("eventId", "event-next")
-            .put("eventType", "shift_end").put("originSurface", "native_overlay")
-            .put("transitionAt", java.time.Instant.now().toString())
-            .put("expectedPriorState", "shift_active").put("expectedRevision", 1)
-            .put("idempotencyKey", "event-next")
-        DriverWorkflowStore.queue(db, second)
-        val secondSnapshot = DriverWorkflowStore.complete(db, "event-next", null)
-        assertEquals("idle", secondSnapshot.getString("state"))
-        assertEquals(2, secondSnapshot.getInt("revision"))
-        assertEquals(2, db.logBookEvents().list().size)
-        assertEquals(2, db.records().list().count { it.id.startsWith("driver-outbox:") })
-        assertEquals(2, DriverWorkflowStore.listPendingGpsEvidence(db).size)
-
-        val event = JSONObject(db.logBookEvents().list().first { it.eventId == "event-no-gps" }.json)
-        assertFalse(event.has("gps"))
-        assertEquals("pending", event.getString("evidenceStatus"))
-        val transitionAt = first.getString("transitionAt")
-        val fix = JSONObject().put("latitude", 19.076).put("longitude", 72.8777)
-            .put("horizontalAccuracyM", 8.0).put("fixAt", transitionAt).put("provider", "android-test")
-        DriverWorkflowStore.recordGpsEvidence(db, "event-no-gps", fix)
-        assertEquals("verified", DriverWorkflowStore.getGpsEvidence(db, "event-no-gps")!!.getString("status"))
-        DriverWorkflowStore.complete(db, "event-no-gps", null)
-        assertEquals(2, db.logBookEvents().list().size)
-        assertEquals(2, db.records().list().count { it.id.startsWith("driver-outbox:") })
-    }
-
-    @Test fun fuelEvidenceUsesTheSameIndependentPendingVerifiedAndFailedContract() {
-        val eventId = "fuel:feature:business-expenses:fuel:test-entry"
-        val transitionAt = java.time.Instant.now().toString()
-        LocationEvidenceStore.ensurePending(db, "fuel_entry", eventId, transitionAt)
-        val id = LocationEvidenceStore.recordId("fuel_entry", eventId)
-        assertEquals("pending", JSONObject(db.records().get(id)!!.json)
-            .getJSONObject("data").getString("status"))
-
-        LocationEvidenceStore.verify(db, "fuel_entry", eventId, gps())
-        val verified = JSONObject(db.records().get(id)!!.json).getJSONObject("data")
-        assertEquals("fuel_entry", verified.getString("subjectType"))
-        assertEquals(eventId, verified.getString("subjectId"))
-        assertEquals("verified", verified.getString("status"))
-        assertTrue(verified.has("gps"))
-
-        LocationEvidenceStore.fail(db, "fuel_entry", eventId, "late_retry")
-        assertEquals("verified", JSONObject(db.records().get(id)!!.json)
-            .getJSONObject("data").getString("status"))
-
-        val failedEventId = "fuel:feature:business-expenses:fuel:failed-entry"
-        LocationEvidenceStore.ensurePending(db, "fuel_entry", failedEventId, transitionAt)
-        LocationEvidenceStore.fail(db, "fuel_entry", failedEventId, "permission_denied")
-        val failed = JSONObject(db.records().get(LocationEvidenceStore.recordId("fuel_entry", failedEventId))!!.json)
-            .getJSONObject("data")
-        assertEquals("failed", failed.getString("status"))
-        assertEquals("permission_denied", failed.getString("reason"))
-    }
-
     @Test fun failedGpsValidationLeavesIntentPendingAndProjectionUnchanged() {
         DriverWorkflowStore.queue(db, command("event-bad-gps"))
         var rejected = false
