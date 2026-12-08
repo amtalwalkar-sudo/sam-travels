@@ -156,6 +156,52 @@ describe("durable Timeline enrichment queue", () => {
 
 
 
+  it("keeps Fuel purchase durable while its independent GPS evidence fails and retries", async () => {
+    const records = new DexieRecordRepository();
+    const purchaseId = "feature:business-expenses:fuel:123e4567-e89b-42d3-a456-426614174062";
+    const eventId = "fuel:" + purchaseId;
+    const transitionAt = "2026-11-14T20:00:00.000Z";
+    let now = Date.parse(transitionAt) + 1_000;
+    const purchase = {
+      id: purchaseId, schemaVersion: 1, createdAt: transitionAt, updatedAt: transitionAt,
+      source: "web" as const, revision: 1,
+      data: { schemaVersion: 1, kind: "fuel_purchase", id: purchaseId, revision: 1,
+        businessDate: "2026-11-15", occurredAt: transitionAt, vehicleId: "vehicle-1",
+        odometerKm: 12345, pricePaisePerKg: 8250, amountPaise: 82500, partialRefill: false },
+    };
+    await records.put(purchase);
+    const queue = new TimelineEnrichmentQueue(records, { run: operation => operation() },
+      { provider: "geoapify", reverse: vi.fn(async () => undefined) }, () => now);
+
+    await queue.beginFuelLocationCapture(eventId);
+    expect(await records.get("location-evidence:fuel_entry:" + eventId)).toMatchObject({
+      data: { subjectType: "fuel_entry", subjectId: eventId, status: "pending" },
+    });
+    await queue.recordFuelLocationCapture({
+      eventId, captureTiming: "late",
+      outcome: { status: "permission_denied", reason: "permission_denied" },
+    });
+    expect(await records.get("location-evidence:fuel_entry:" + eventId)).toMatchObject({
+      data: { status: "failed", reason: "permission_denied" },
+    });
+    expect(await records.get(purchaseId)).toEqual(purchase);
+
+    now += 1_000;
+    await expect(queue.prepareFuelLocationCaptureRetry(eventId)).resolves.toBe(true);
+    expect(await records.get("location-evidence:fuel_entry:" + eventId)).toMatchObject({
+      data: { status: "pending" },
+    });
+    await queue.recordFuelLocationCapture({
+      eventId, captureTiming: "late",
+      outcome: { status: "captured", latitude: 19.076, longitude: 72.8777,
+        accuracyMeters: 12.5, fixAt: new Date(now).toISOString(), gpsProvider: "device" },
+    });
+    expect(await records.get("location-evidence:fuel_entry:" + eventId)).toMatchObject({
+      data: { status: "verified", gps: { latitude: 19.076, longitude: 72.8777, horizontalAccuracyM: 12.5 } },
+    });
+    expect(await records.get(purchaseId)).toEqual(purchase);
+  });
+
   it("reconciles a purchase without a placeholder into resumable native GPS work", async () => {
     const records = new DexieRecordRepository();
     const purchaseId = "feature:business-expenses:fuel:123e4567-e89b-42d3-a456-426614174061";
@@ -173,6 +219,10 @@ describe("durable Timeline enrichment queue", () => {
     await expect(queue.recoverInterruptedFuelLocationCaptures(true)).resolves.toBe(1);
     expect(await records.get("timeline-enrichment:" + eventId)).toMatchObject({
       revision: 1, data: { status: "capture_pending", captureStatus: "pending" },
+    });
+    expect(await records.get("location-evidence:fuel_entry:" + eventId)).toMatchObject({
+      data: { subjectType: "fuel_entry", subjectId: eventId, status: "pending",
+        transitionAt: "2026-11-14T20:00:00.000Z" },
     });
   });
 
