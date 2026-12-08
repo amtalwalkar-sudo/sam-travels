@@ -62,6 +62,7 @@ class KotlinArchitectureBoundaryTest {
     private val approvedRoomGateways = setOf(
         "android/app/src/main/java/in/samtravels/app/LocalDatabase.kt",
         "android/app/src/main/java/in/samtravels/app/DriverWorkflowStore.kt",
+        "android/app/src/main/java/in/samtravels/app/LocationEvidenceStore.kt",
         "android/app/src/main/java/in/samtravels/app/DriverWorkflowIdentity.kt",
         "android/app/src/main/java/in/samtravels/app/DriverWorkflowOutbox.kt",
         "android/app/src/main/java/in/samtravels/app/OperationalConflictStore.kt",
@@ -179,7 +180,7 @@ class KotlinArchitectureBoundaryTest {
 
         val locationSource = File(root, "android/app/src/main/java/in/samtravels/app/DriverLocationSource.kt").readText()
         assertTrue("The platform adapter must forward the supplied looper to LocationManager", locationSource.contains(
-            "manager.requestLocationUpdates(provider, 0L, 0f, listener, looper)"
+            "manager.requestLocationUpdates(provider, 0L, 0f, listener, requireNotNull(looper) { \"location_looper_required\" })"
         ))
         assertTrue("The platform source must remove listener registrations", locationSource.contains(
             "manager.removeUpdates(listener)"
