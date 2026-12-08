@@ -305,11 +305,12 @@ class DriverOverlayService:Service(){
     .put("expectedRevision",snapshot.optInt("revision")).put("idempotencyKey",id).put("workflowVersion",2)
    DriverWorkflowStore.queue(db,command)
    DriverWorkflowStore.complete(db,id,null)
-   val evidenceSchedule=runCatching { DriverLocationCaptureScheduler.schedule(applicationContext,id) }
-   if(evidenceSchedule.isFailure)runCatching { DriverWorkflowStore.markGpsEvidenceFailed(db,id,"evidence_worker_schedule_failed") }
+   val gpsRequired=DriverTransitionPolicy.requiresGpsEvidence(event)
+   val evidenceSchedule=if(gpsRequired) runCatching { DriverLocationCaptureScheduler.schedule(applicationContext,id) } else Result.success(Unit)
+   if(gpsRequired&&evidenceSchedule.isFailure)runCatching { DriverWorkflowStore.markGpsEvidenceFailed(db,id,"evidence_worker_schedule_failed") }
    main.post{
     transitionInFlight=false
-    refresh(if(evidenceSchedule.isSuccess)"Action recorded · GPS evidence pending" else "Action recorded · GPS evidence unavailable")
+    refresh(if(!gpsRequired)"Shift boundary confirmed · shift rotated" else if(evidenceSchedule.isSuccess)"Action recorded · GPS evidence pending" else "Action recorded · GPS evidence unavailable")
    }
   }catch(e:Exception){eventId?.let{id->runCatching{DriverWorkflowStore.markNeedsAttention(db,id,e.message?:"business_transition_rejected")}};main.post{transitionInFlight=false;refresh("Action not recorded · "+(e.message?:"storage error"))}}}
   }
