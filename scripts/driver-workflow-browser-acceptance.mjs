@@ -285,8 +285,50 @@ try {
 
   await page.locator('input[type="range"][aria-label="Swipe to Going to pickup"]').press("End");
   await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
-  await page.locator('input[type="range"][aria-label="Swipe to Start trip"]').press("End");
-  await page.getByRole("heading", { name: "Trip Active", exact: true }).waitFor({ state: "visible" });
+  const startTripSwipe = page.locator('input[type="range"][aria-label="Swipe to Start trip"]');
+  await startTripSwipe.waitFor({ state: "visible" });
+  await page.waitForFunction(() => {
+    const control = document.querySelector('input[type="range"][aria-label="Swipe to Start trip"]');
+    return control instanceof HTMLInputElement && !control.disabled;
+  }, null, { timeout: 15000 });
+  await startTripSwipe.press("End");
+  try {
+    await page.getByRole("heading", { name: "Trip Active", exact: true }).waitFor({ state: "visible", timeout: 15000 });
+  } catch (cause) {
+    const diagnostic = await page.evaluate(async () => {
+      const request = indexedDB.open("sam-travels-browser");
+      const db = await new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const read = (store, key) => new Promise((resolve, reject) => {
+        const req = key === undefined ? db.transaction(store, "readonly").objectStore(store).getAll()
+          : db.transaction(store, "readonly").objectStore(store).get(key);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      const [state, intents, events] = await Promise.all([
+        read("driverState", "driver-state"), read("driverIntents"), read("driverEvents"),
+      ]);
+      const control = document.querySelector('input[type="range"][aria-label="Swipe to Start trip"]');
+      const result = {
+        driverMessage: document.querySelector(".driver-message")?.textContent ?? "",
+        driverState: state?.value ?? null,
+        startTripControl: control ? { disabled: control.disabled, value: control.value, valueText: control.getAttribute("aria-valuetext") } : null,
+        pendingIntents: intents.filter(item => item.status !== "recorded").map(item => ({
+          eventType: item.command?.eventType, status: item.status, reason: item.reason,
+        })),
+        latestEvents: events.slice(-5).map(item => ({
+          eventType: item.command?.eventType, revision: item.revision, committedAt: item.committedAt,
+        })),
+        headings: [...document.querySelectorAll("h1,h2,h3")].map(item => item.textContent?.trim()),
+      };
+      db.close();
+      return result;
+    });
+    throw new Error("Start trip swipe did not commit after Going to pickup: " +
+      JSON.stringify(diagnostic) + "; original=" + (cause instanceof Error ? cause.message : String(cause)));
+  }
   await page.locator('input[type="range"][aria-label="Swipe to End trip"]').press("End");
   try {
     await page.getByText("Fare and trip financials required", { exact: true }).waitFor({ state: "visible", timeout: 15000 });
