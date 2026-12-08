@@ -299,9 +299,7 @@ class DriverWorkflowCapacitorBridgeTest {
             val operationalDate = DriverWorkflowStore.operationalDateAt(startedAt)
             val encodedVehicle = java.net.URLEncoder.encode(vehicleId, "UTF-8")
             val dailyId = "work:daily-business-km:$encodedVehicle:$operationalDate"
-            assertNull("04:00 shift rotation must not create GPS evidence",DriverWorkflowStore.getGpsEvidence(database,rotationEventId))
-            val rotationEvent=DriverWorkflowStore.listEvents(database).first { it.optString("eventId")==rotationEventId }
-            assertFalse("04:00 shift rotation must not carry GPS evidence status",rotationEvent.has("evidenceStatus"))
+            assertNull("04:00 shift rotation must not create GPS evidence",DriverWorkflowStore.getGpsEvidence(database,rotationEventId)); assertFalse("04:00 rotation must not carry GPS status",DriverWorkflowStore.listEvents(database).first { it.optString("eventId")==rotationEventId }.has("evidenceStatus"))
             val dailyRow = database.records().get(dailyId)
             assertNotNull("Room must atomically commit the allocated daily distance before replay", dailyRow)
             val daily = JSONObject(dailyRow!!.json).getJSONObject("data")
@@ -317,7 +315,6 @@ class DriverWorkflowCapacitorBridgeTest {
             assertNotNull("Room must persist the shift-rotation outbox before WebView replay", pendingOutbox)
             assertFalse("Shift-rotation outbox must remain pending until application consumers finish",
                 JSONObject(pendingOutbox!!.json).optBoolean("delivered"))
-
             // The plugin writes the event/outbox to Room. Reloading the real WebView
             // reconstructs WorkApplicationRuntimeV1 and exercises its startup replay
             // through NativeDriverWorkflowRepository and WorkApplicationCoordinatorV1.
