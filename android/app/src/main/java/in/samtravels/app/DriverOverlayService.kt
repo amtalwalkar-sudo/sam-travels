@@ -3,10 +3,8 @@ package `in`.samtravels.app
 import android.app.*
 import android.content.*
 import android.content.pm.ServiceInfo
-import android.graphics.PixelFormat
 import android.os.*
 import android.provider.Settings
-import androidx.room.Room
 import org.json.JSONObject
 import java.util.UUID
 import java.util.concurrent.LinkedBlockingQueue
