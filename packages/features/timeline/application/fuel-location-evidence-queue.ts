@@ -86,20 +86,26 @@ export class FuelLocationEvidenceQueue {
         : undefined;
       const existingEvidence = await this.records.get<LocationEvidenceRecordV1>(evidenceId);
       if (existingEvidence) {
-        if (existingEvidence.data.status === "pending") {
+        let nextEvidence = existingEvidence.data;
+        if (nextEvidence.status === "pending") {
           const validation = gps
             ? validateLocationEvidence(gps, transitionAt, Date.parse(gps.fixAt))
             : undefined;
-          const nextEvidence = gps && validation?.accepted
-            ? verifyLocationEvidence(existingEvidence.data, gps, gps.fixAt)
+          nextEvidence = gps && validation?.accepted
+            ? verifyLocationEvidence(nextEvidence, gps, gps.fixAt)
             : !preservePendingForNativeWorker
-              ? failLocationEvidence(existingEvidence.data,
+              ? failLocationEvidence(nextEvidence,
                   validation && !validation.accepted ? validation.reason : timelineData?.captureReason ?? "capture_interrupted", now)
-              : existingEvidence.data;
-          if (nextEvidence !== existingEvidence.data) {
-            await this.records.put({ ...existingEvidence, revision: existingEvidence.revision + 1,
-              updatedAt: nextEvidence.updatedAt, data: nextEvidence });
-          }
+              : nextEvidence;
+        } else if (nextEvidence.status === "failed" && timelineData?.captureStatus === "pending" &&
+            Math.abs(Date.parse(now) - Date.parse(transitionAt)) <= 30_000) {
+          // A retry can stop after its timeline marker commits but before the
+          // evidence sidecar is reopened. Reconcile that exact interrupted step.
+          nextEvidence = { ...nextEvidence, status: "pending", reason: undefined, updatedAt: now };
+        }
+        if (nextEvidence !== existingEvidence.data) {
+          await this.records.put({ ...existingEvidence, revision: existingEvidence.revision + 1,
+            updatedAt: nextEvidence.updatedAt, data: nextEvidence });
         }
         return;
       }
