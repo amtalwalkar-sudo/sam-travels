@@ -286,3 +286,14 @@ A further source/test audit found that the current Android implementation does n
 **Narrow correction required:** unify all Driver-event initial/sidecar verification, reactivation, worker deadline, WorkManager deferral and retry checks on the approved 30,000 ms window; retain three bounded attempts at approximately 10-second intervals only within that deadline; replace the two-minute test with exact +30,000 accepted and +30,001/+119,000 rejected cases; prove deferred recovery after expiry cannot reacquire/verify or replay the business event. Do not change business transition rules or weaken evidence.
 
 No code or test changes were made in this audit. The exact finding and path/test evidence are recorded in the canonical whole-product register §12.30 (WPR-0102).
+
+
+## 18. Current exact-head test disposition for the Fare-after-End-Shift and 04:00 GPS corrections — 2026-12-09
+
+The historical statements in §§5 and 10 that the new Fare-after-End-Shift and no-GPS-on-rotation tests had not yet run are superseded by the following exact evidence:
+- On code-bearing PR #126 head 91ab0225ca1fce81d80361938a1152217a4685b8, the Web job in run #48177800941 passed. This includes the browser suite containing tests/driver-workflow-fare-after-shift-end.test.ts and tests/driver-workflow-rotation.test.ts. The Fare-after-End-Shift browser assertion and no-GPS-on-rotation browser assertion therefore ran and passed on that code head.
+- The same run's Android job failed only at DriverWorkflowSideRecordAtomicFailureTest.dailyDistanceProjectionFailureRollsBackRoomShiftEndAcrossReopen due to the 04:00 failure-injection target-date mismatch recorded in canonical register §12.19. This does not invalidate the Web assertions above.
+- Android DriverWorkflowV2Test.kt has a rotation test proving no GPS sidecar/evidence status is created for shift_rotate, and the dedicated Android GPS acceptance workflow #48177801008 passed. However, the exact Fare-after-End-Shift submission-while-idle sequence is not among the eight inspected DriverTripFinancialStoreTest.kt cases; keep Android sequence acceptance open.
+- All commits after 91ab0225ca1fce81d80361938a1152217a4685b8 through the current PR #126 head 01afb457443540f402c9bdb20ad0e76ce251a66a are documentation-only. The current head has a new CI run pending; do not carry the 91ab Web pass or Android failure forward as if they were new runs on the current docs head.
+
+The test correction status does not close the product decision in DG-04 about starting a later shift while an earlier Fare remains pending.
