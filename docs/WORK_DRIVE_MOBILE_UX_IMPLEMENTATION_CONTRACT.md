@@ -371,7 +371,7 @@ Use the existing Transaction/Recovery and Application Lifecycle contracts. This 
 
 The following presentation details were raised in the earlier UX draft but were not decided in this discussion. They must not be silently invented during implementation:
 
-1. Whether the single configured active Driver should be auto-selected or explicitly selected when entering Work.
+1. **Resolved by `SINGLE_CAR_SINGLE_DRIVER_OWNERSHIP_CONTRACT.md`:** Work automatically uses the one configured active Driver and Vehicle. No manual driver/vehicle selection is presented or required. The internal Work-selected Driver reference is established automatically at operating-configuration readiness and remains locked during an active shift.
 2. Exact Fuel action placement/prominence (persistent secondary action versus an action list/menu). Fuel remains accessible without an active shift either way.
 3. Exact placement and visual prominence of the pending 04:00 boundary indicator, and its safe-to-resolve priority relative to other non-mandatory actions.
 4. Exact contents and dismissal behaviour of the post-shift summary, beyond the already-required elapsed duration and confirmed end reading.
