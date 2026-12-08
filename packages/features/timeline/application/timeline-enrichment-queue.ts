@@ -1,8 +1,8 @@
 import type { NetworkGateway } from "../../../core/src/network";
 import type { RecordRepository } from "../../../core/src/repositories";
-import type { RecordEnvelope } from "../../../core/src/types";
+import type { GpsFix, RecordEnvelope } from "../../../core/src/types";
 import type { DriverEvent } from "../../../domain/src/driver-workflow";
-import { validateLocationEvidence, type LocationEvidenceRecordV1 } from "../../../domain/src/location-evidence";
+import { createPendingLocationEvidence, failLocationEvidence, validateLocationEvidence, verifyLocationEvidence, type LocationEvidenceRecordV1 } from "../../../domain/src/location-evidence";
 import type { ReverseGeocoderAdapter, TimelineLocationEnrichment, TimelineLocationMap } from "./timeline-reverse-geocoding";
 import type { TimelineEnrichmentRecord } from "./timeline-enrichment-record";
 import { monotonicTimelineEnvelopeUpdatedAt, reconcileTimelineEnrichment } from "./timeline-enrichment-reconciliation";
@@ -22,6 +22,9 @@ const eligibleEvents = new Set([
 ]);
 function recordId(eventId: string) {
   return TIMELINE_ENRICHMENT_RECORD_PREFIX + eventId;
+}
+function fuelEvidenceId(eventId: string) {
+  return "location-evidence:fuel_entry:" + eventId;
 }
 /**
  * Durable, separately-owned derived data. Source DriverEvent rows are only read;
@@ -99,6 +102,15 @@ export class TimelineEnrichmentQueue {
     const now = new Date(this.now()).toISOString();
     const purchase = await this.records.get<RecordEnvelope<{ occurredAt?: string }>>(eventId.slice("fuel:".length));
     const transitionAt = existing?.data.transitionAt ?? purchase?.data.occurredAt ?? now;
+    const evidenceId = fuelEvidenceId(eventId);
+    const existingEvidence = await this.records.get<LocationEvidenceRecordV1>(evidenceId);
+    if (!existingEvidence) {
+      const pendingEvidence = createPendingLocationEvidence("fuel_entry", eventId, transitionAt, now);
+      await this.records.put({
+        id: evidenceId, schemaVersion: 1, createdAt: now, updatedAt: now,
+        source: "integration", revision: 1, data: pendingEvidence,
+      });
+    }
     if (existing) {
       if (!existing.data.transitionAt) {
         await this.writeNext(existing, { ...existing.data, transitionAt,
@@ -223,6 +235,14 @@ export class TimelineEnrichmentQueue {
     };
     try {
       await this.writeNext(current, data, now);
+      const evidenceId = fuelEvidenceId(eventId);
+      const evidenceRow = await this.records.get<LocationEvidenceRecordV1>(evidenceId);
+      if (evidenceRow?.data.status === "failed") {
+        const pendingEvidence: LocationEvidenceRecordV1 = {
+          ...evidenceRow.data, status: "pending", reason: undefined, updatedAt: now,
+        };
+        await this.records.put({ ...evidenceRow, revision: evidenceRow.revision + 1, updatedAt: now, data: pendingEvidence });
+      }
       return true;
     } catch (cause) {
       // A second tap can race the first before React disables the button. If
@@ -265,6 +285,25 @@ export class TimelineEnrichmentQueue {
     }, transitionAt, this.now()) : undefined;
     const accepted = captured && validation?.accepted === true;
     const captureReason = captured && !accepted ? validation?.reason ?? "fuel_location_evidence_invalid" : undefined;
+    const evidenceId = fuelEvidenceId(input.eventId);
+    const evidenceRow = await this.records.get<LocationEvidenceRecordV1>(evidenceId);
+    const pendingEvidence = evidenceRow?.data ??
+      createPendingLocationEvidence("fuel_entry", input.eventId, transitionAt, now);
+    if (pendingEvidence.status === "pending") {
+      const evidenceData = accepted && input.outcome.status === "captured"
+        ? verifyLocationEvidence(pendingEvidence, {
+            latitude: input.outcome.latitude, longitude: input.outcome.longitude,
+            horizontalAccuracyM: input.outcome.accuracyMeters, fixAt: input.outcome.fixAt,
+            provider: input.outcome.gpsProvider,
+          } satisfies GpsFix, now)
+        : failLocationEvidence(pendingEvidence,
+            captureReason ?? (input.outcome.status === "captured" ? "fuel_location_evidence_invalid" : input.outcome.reason), now);
+      await this.records.put({
+        id: evidenceId, schemaVersion: 1, createdAt: evidenceRow?.createdAt ?? now,
+        updatedAt: now, source: "integration", revision: (evidenceRow?.revision ?? 0) + 1,
+        data: evidenceData,
+      });
+    }
     const data: TimelineEnrichmentRecord = {
       eventId: input.eventId,
       transitionAt,
