@@ -147,16 +147,6 @@ export class TimelineEnrichmentQueue {
       timelineData?: TimelineEnrichmentRecord,
     ) => {
       const evidenceId = fuelEvidenceId(eventId);
-      const existingEvidence = await this.records.get<LocationEvidenceRecordV1>(evidenceId);
-      if (existingEvidence) {
-        if (existingEvidence.data.status === "pending" && !preservePendingForNativeWorker) {
-          const failed = failLocationEvidence(existingEvidence.data, "capture_interrupted", now);
-          await this.records.put({ ...existingEvidence, revision: existingEvidence.revision + 1,
-            updatedAt: now, data: failed });
-        }
-        return;
-      }
-      let evidence = createPendingLocationEvidence("fuel_entry", eventId, transitionAt, now);
       const gps: GpsFix | undefined = timelineData?.captureStatus === "captured" &&
         typeof timelineData.latitude === "number" && typeof timelineData.longitude === "number" &&
         typeof timelineData.accuracyMeters === "number" && typeof timelineData.fixAt === "string"
@@ -164,6 +154,26 @@ export class TimelineEnrichmentQueue {
             horizontalAccuracyM: timelineData.accuracyMeters, fixAt: timelineData.fixAt,
             provider: timelineData.gpsProvider ?? "device" }
         : undefined;
+      const existingEvidence = await this.records.get<LocationEvidenceRecordV1>(evidenceId);
+      if (existingEvidence) {
+        if (existingEvidence.data.status === "pending") {
+          const validation = gps
+            ? validateLocationEvidence(gps, transitionAt, Date.parse(gps.fixAt))
+            : undefined;
+          const nextEvidence = gps && validation?.accepted
+            ? verifyLocationEvidence(existingEvidence.data, gps, gps.fixAt)
+            : !preservePendingForNativeWorker
+              ? failLocationEvidence(existingEvidence.data,
+                  validation && !validation.accepted ? validation.reason : timelineData?.captureReason ?? "capture_interrupted", now)
+              : existingEvidence.data;
+          if (nextEvidence !== existingEvidence.data) {
+            await this.records.put({ ...existingEvidence, revision: existingEvidence.revision + 1,
+              updatedAt: nextEvidence.updatedAt, data: nextEvidence });
+          }
+        }
+        return;
+      }
+      let evidence = createPendingLocationEvidence("fuel_entry", eventId, transitionAt, now);
       if (gps) {
         const validation = validateLocationEvidence(gps, transitionAt, Date.parse(gps.fixAt));
         evidence = validation.accepted
