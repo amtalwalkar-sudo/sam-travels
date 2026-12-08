@@ -122,3 +122,10 @@ The first immediate action is to diagnose the Android failure in `AdminFormsCapa
 ## Batch 3 closeout update — 2026-12-07
 
 Batch 3 (Migration, backup and restore; Groups 9, 10 and 13) implementation evidence is complete on the current branch candidate. The ownership inventory now contains exact browser/native owner test names for all 11 owners and distinguishes shared rollback transaction proofs from owner-specific semantic/round-trip proofs. Room v1→v2 and v2→v3 migration rollback/retry are covered; browser v4→v6 upgrade abort/retry is covered by `tests/storage-migrations.test.ts` (`aborts a browser schema upgrade atomically and retries through the production schema`). The only remaining Batch 3 action is the final six-gate CI run on the exact updated head. Batch 2 and Batch 4 remain untouched. Phase 4B remains open and Phase 5 is not authorized. PR #119 remains draft/unmerged.
+
+
+## Current scope-status clarification — Fuel historical maturation — 2026-12-09
+
+The historical statement in §1 that “Fuel historical backfill remains deferred” described the Phase 4B scope boundary before the separately authorized Fuel historical maturation slice. That slice is now implemented and merged in PR #116 (merge commit 3f014e616b816356d6fc975d671e2c4c9e4714ec); all six required CI jobs passed on PR head 9f9a7c368d5b42ab9727aa94054c19b2f6598a3c in run #47583590255. It must not be described as unimplemented or currently deferred.
+
+This does not add Fuel historical maturation to Phase 4B or authorize further Fuel work within Phase 4B. The merged projection is part of the existing baseline. Any new Fuel change must still map to a currently open owner requirement and be explicitly authorized. The separate Fuel GPS retry-count mismatch and missing Fuel location-status presentation remain open in the canonical whole-product register (WPR-0074 and WPR-0100). Physical phone/OEM acceptance remains a separate manual gate.
