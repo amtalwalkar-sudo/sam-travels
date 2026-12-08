@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isDriverWorkflowBlockedByForms, type DriverFormWorkflowGateInput } from "../packages/features/work/application/driver-form-workflow-gate";
+import { isDriverWorkflowBlockedByForms, type DriverFormWorkflowGateInput } from "../packages/features/work";
 
 const ready: DriverFormWorkflowGateInput = {
   cancellationFeesReady: true,
