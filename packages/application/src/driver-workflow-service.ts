@@ -136,19 +136,28 @@ export class DriverWorkflowService {
   }> {
     const existing = await this.repository.getIntent(eventId);
     if (!existing) throw new Error("intent_missing");
-    if (existing.status === "recorded") {
-      await this.publishById(eventId);
-      return { status: "recorded", snapshot: await this.snapshot() };
+    if (existing.status !== "recorded") {
+      if (!isWithinGpsRecoveryWindow(existing.command.transitionAt)) {
+        await this.repository.markNeedsAttention(eventId, "gps_recovery_window_expired");
+        this.notifyStatus();
+        return { status: "needs_attention", snapshot: await this.snapshot(), reason: "gps_recovery_window_expired" };
+      }
+      const intent = await this.repository.reactivateIntent(eventId);
+      await this.repository.completeIntent(eventId);
+      this.startBackgroundCompletion(intent);
+    } else {
+      const evidence = await this.repository.getGpsEvidence(eventId);
+      if (evidence?.status === "failed") {
+        if (!isWithinGpsRecoveryWindow(evidence.transitionAt)) {
+          return { status: "recorded", snapshot: await this.snapshot(), reason: "gps_recovery_window_expired" };
+        }
+        await this.repository.reactivateGpsEvidence(eventId);
+      }
+      if (evidence?.status !== "verified") this.startBackgroundCompletion(existing);
     }
-    if (!isWithinGpsRecoveryWindow(existing.command.transitionAt)) {
-      await this.repository.markNeedsAttention(eventId, "gps_recovery_window_expired");
-      this.notifyStatus();
-      return { status: "needs_attention", snapshot: await this.snapshot(), reason: "gps_recovery_window_expired" };
-    }
-    const intent = await this.repository.reactivateIntent(eventId);
+    await this.publishById(eventId);
     this.notifyStatus();
-    this.startBackgroundCompletion(intent);
-    return { status: "pending_location", snapshot: await this.snapshot() };
+    return { status: "recorded", snapshot: await this.snapshot() };
   }
 
   private startBackgroundCompletion(intent: DriverIntent) {
@@ -238,36 +247,27 @@ export class DriverWorkflowService {
   }> {
     const existing = await this.repository.getIntent(eventId);
     if (!existing) throw new Error("intent_missing");
-    if (existing.status === "recorded") {
-      const integrationPending = !(await this.publishById(eventId));
-      return {
-        status: "recorded",
-        snapshot: await this.snapshot(),
-        integrationPending,
-      };
+    if (existing.status !== "recorded") {
+      if (!isWithinGpsRecoveryWindow(existing.command.transitionAt)) {
+        const reason = "gps_recovery_window_expired";
+        await this.repository.markNeedsAttention(eventId, reason);
+        return { status: "needs_attention", snapshot: await this.snapshot(), reason };
+      }
+      const intent = await this.repository.reactivateIntent(eventId);
+      await this.repository.completeIntent(eventId);
+      this.startBackgroundCompletion(intent);
+    } else {
+      const evidence = await this.repository.getGpsEvidence(eventId);
+      if (evidence?.status === "failed") {
+        if (!isWithinGpsRecoveryWindow(evidence.transitionAt)) {
+          return { status: "recorded", snapshot: await this.snapshot(), reason: "gps_recovery_window_expired" };
+        }
+        await this.repository.reactivateGpsEvidence(eventId);
+      }
+      if (evidence?.status !== "verified") this.startBackgroundCompletion(existing);
     }
-    if (!isWithinGpsRecoveryWindow(existing.command.transitionAt)) {
-      const reason = "gps_recovery_window_expired";
-      await this.repository.markNeedsAttention(eventId, reason);
-      return { status: "needs_attention", snapshot: await this.snapshot(), reason };
-    }
-
-    const intent = await this.repository.reactivateIntent(eventId);
-    let snapshot: DriverStateProjection;
-    try {
-      const gps = await this.location.capture(existing.command.transitionAt);
-      const current = await this.snapshot();
-      const plan = validateDriverCompletion(current, intent, gps);
-      if (!plan.ok) throw new Error(plan.error);
-      snapshot = await this.repository.completeIntent(eventId, gps);
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : "location_unavailable";
-      await this.repository.markNeedsAttention(eventId, reason);
-      return { status: "needs_attention", snapshot: await this.snapshot(), reason };
-    }
-
     const integrationPending = !(await this.publishById(eventId));
-    return { status: "recorded", snapshot, integrationPending };
+    return { status: "recorded", snapshot: await this.snapshot(), integrationPending };
   }
 
   async dispatch(command: DriverTransitionCommand): Promise<{
