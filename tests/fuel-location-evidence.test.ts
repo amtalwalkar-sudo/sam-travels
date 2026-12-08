@@ -170,7 +170,7 @@ describe("Fuel GPS evidence lifecycle", () => {
       data: {
         eventId, status: "capture_unavailable", captureStatus: "unavailable",
         captureReason: "capture_interrupted_before_placeholder",
-        capturePolicyVersion: "fuel-submit-fix-v1",
+        capturePolicyVersion: "location-evidence.v1",
       },
     });
     await expect(queue.recoverInterruptedFuelLocationCaptures()).resolves.toBe(0);
@@ -209,7 +209,7 @@ describe("Fuel GPS evidence lifecycle", () => {
       },
     });
     const reverse = vi.fn(async () => "must not run");
-    const queue = new TimelineEnrichmentQueue(records, { run: operation => operation() }, { provider: "geoapify", reverse });
+    const queue = new TimelineEnrichmentQueue(records, { run: operation => operation() }, { provider: "geoapify", reverse }, () => Date.parse("2026-11-14T20:00:20.000Z"));
     await queue.recordFuelLocationCapture({
       eventId, captureTiming: "submission_event",
       outcome: { status: "permission_denied", reason: "permission_denied" },
