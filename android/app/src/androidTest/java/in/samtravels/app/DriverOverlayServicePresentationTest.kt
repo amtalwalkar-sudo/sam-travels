@@ -65,7 +65,8 @@ class DriverOverlayServicePresentationTest : DriverOverlayServicePresentationTes
         }) { ui, db ->
             assertTrue("Pending Fare must disable the next driver-state swipe", waitUntil {
                 findOverlayNode(ui) {
-                    it.contentDescription?.toString()?.contains("Swipe to Going to pickup") == true
+                    it.className?.toString() == "android.widget.SeekBar" &&
+                        it.contentDescription?.toString()?.contains("Swipe to Going to pickup") == true
                 }?.isEnabled == false
             })
             setText(ui, "Fare (₹)", "0")
