@@ -76,13 +76,15 @@ describe("Timeline enrichment source reconciliation", () => {
   it("repairs incomplete source metadata without moving a future-dated envelope backwards", async () => {
     const records = new DexieRecordRepository();
     const source = { ...event("event-legacy-future"), committedAt: "2026-12-03T05:00:00+05:30" } as DriverEvent;
+    const sourceGps = source.gps;
+    if (!sourceGps) throw new Error("legacy_event_fixture_requires_gps");
     const envelopeAt = source.committedAt;
     await records.put({
       id: "timeline-enrichment:event-legacy-future", schemaVersion: 1,
       createdAt: envelopeAt, updatedAt: envelopeAt, source: "integration", revision: 1,
       data: {
-        eventId: source.eventId, latitude: source.gps.latitude, longitude: source.gps.longitude,
-        accuracyMeters: source.gps.horizontalAccuracyM, fixAt: source.gps.fixAt,
+        eventId: source.eventId, latitude: sourceGps.latitude, longitude: sourceGps.longitude,
+        accuracyMeters: sourceGps.horizontalAccuracyM, fixAt: sourceGps.fixAt,
         captureStatus: "captured", status: "resolved",
         provider: "geoapify", label: "Mumbai", lookedUpAt: "2026-11-08T03:00:00.000Z",
         createdAt: source.committedAt, attempts: 1,
@@ -99,7 +101,7 @@ describe("Timeline enrichment source reconciliation", () => {
     expect(row?.updatedAt).toBe(envelopeAt);
     expect(row?.revision).toBe(2);
     expect(row?.data.status).toBe("resolved");
-    expect(row?.data.gpsProvider).toBe(source.gps.provider);
+    expect(row?.data.gpsProvider).toBe(sourceGps.provider);
     expect(row?.data.label).toBe("Mumbai");
     await expect(queue.enqueue([source])).resolves.toBe(0);
     expect((await records.get("timeline-enrichment:event-legacy-future"))?.revision).toBe(2);
