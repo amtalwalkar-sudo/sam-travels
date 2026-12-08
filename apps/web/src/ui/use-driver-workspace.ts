@@ -8,7 +8,7 @@ import { createDriverCommand, createDriverCommandV2, DriverWorkflowService, isOp
 import { useWorkApplicationRuntime } from "./work-application-runtime-context";
 import { useCancellationFeeWorkspace } from "./use-cancellation-fee-workspace";
 import { useCompletedTripFinancialsWorkspace } from "./use-completed-trip-financials-workspace";
-import { TimelineProjectionService, TimelineEnrichmentQueue, GeoapifyProxyReverseGeocoder } from "../../../../packages/features/timeline";
+import { TimelineProjectionService, TimelineEnrichmentQueue, GeoapifyProxyReverseGeocoder, operationalDayBounds } from "../../../../packages/features/timeline";
 
 import { useTripFinancialFormRuntime } from "./trip-financial-form-context";
 import { buildTripHistoryWithBackfills, type TripHistoryRecord } from "../../../../packages/features/logbook";
@@ -273,14 +273,35 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
     cancellationFees.pendingCancellationFees.length > 0 || cancellationFees.cancellationFeeBusy;
 
 
+  const loadShiftDuration = useCallback(async (fromDate: string, toDate: string) => {
+    if (!workflow) return { status: "unavailable" as const, reason: "Work history is still loading." };
+    try {
+      const readModel = await new TimelineProjectionService({ listEvents: () => workflow.events() })
+        .read(new Date().toISOString());
+      const shifts = readModel.projection.logicalShifts.filter(shift =>
+        shift.anchorDate >= fromDate && shift.anchorDate <= toDate);
+      const durations = shifts.map(shift => shift.metrics.shift_duration);
+      if (durations.some(metric => metric.status !== "available")) {
+        return { status: "incomplete" as const, reason: "One or more shift-duration records are incomplete." };
+      }
+      const minutes = durations.reduce((sum, metric) =>
+        sum + (metric.status === "available" ? metric.value : 0), 0);
+      return { status: "available" as const, minutes };
+    } catch {
+      return { status: "unavailable" as const, reason: "Work shift-duration source is unavailable." };
+    }
+  }, [workflow]);
+
   const loadTimeline = useCallback(async (fromDate: string, toDate: string, _signal?: AbortSignal) => {
     if (!workflow) throw new Error("Work history is still loading");
     const readModel = await new TimelineProjectionService({ listEvents: () => workflow.events() })
       .read(new Date().toISOString());
-    const visibleEventIds = new Set(readModel.projection.calendarDays
-      .filter(day => day.date >= fromDate && day.date <= toDate)
-      .flatMap(day => day.eventIds));
-    const visibleEvents = readModel.events.filter(event => visibleEventIds.has(event.eventId));
+    const from = operationalDayBounds(fromDate).start;
+    const to = operationalDayBounds(toDate).start;
+    const visibleEvents = readModel.events.filter(event => {
+      const at = Date.parse(event.command.transitionAt);
+      return Number.isFinite(at) && at >= from && at < to;
+    });
     const locations = (async () => {
       if (!enrichmentQueue) return {};
       const enqueued = await enrichmentQueue.enqueue(visibleEvents);
@@ -302,7 +323,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
       submitCancellationFee: cancellationFees.submitCancellationFee,
       updateCompletedTripFinancialDraft: completedTripFinancials.updateCompletedTripFinancialDraft,
       submitCompletedTripFinancials: completedTripFinancials.submitCompletedTripFinancials },
-    hasWorkDriverSelection, loadTimeline, lastShiftEnd,
+    hasWorkDriverSelection, loadTimeline, loadShiftDuration, lastShiftEnd,
   };
 }
 

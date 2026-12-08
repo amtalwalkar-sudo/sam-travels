@@ -1,11 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { indiaCalendarDate, moveTimelineDate, timelineWeekStart, timelineWeekDates, formatTimelineDate, formatTimelineEventTime } from "../packages/features/timeline";
+import { indiaCalendarDate, indiaOperationalDate, operationalDayBounds, moveTimelineDate, timelineWeekStart, timelineWeekDates, formatTimelineDate, formatTimelineEventTime } from "../packages/features/timeline";
 
 describe("Timeline presentation calendar helpers", () => {
   it("uses the Asia/Kolkata calendar date rather than the UTC date", () => {
     expect(indiaCalendarDate(new Date("2026-11-14T19:00:00.000Z"))).toBe("2026-11-15");
     expect(indiaCalendarDate(new Date("2026-11-15T18:29:59.000Z"))).toBe("2026-11-15");
     expect(indiaCalendarDate(new Date("2026-11-15T18:30:00.000Z"))).toBe("2026-11-16");
+  });
+
+  it("uses the 04:00 Asia/Kolkata operational-day cutoff", () => {
+    expect(indiaOperationalDate(new Date("2026-11-14T22:29:59.000Z"))).toBe("2026-11-14");
+    expect(indiaOperationalDate(new Date("2026-11-14T22:30:00.000Z"))).toBe("2026-11-15");
+    expect(operationalDayBounds("2026-11-15")).toEqual({
+      start: Date.parse("2026-11-14T22:30:00.000Z"),
+      end: Date.parse("2026-11-15T22:30:00.000Z"),
+    });
   });
 
   it("starts weeks on Monday for Monday, Sunday and month/year boundaries", () => {

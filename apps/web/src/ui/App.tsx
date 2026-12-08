@@ -12,7 +12,8 @@ import { useDriverWorkspace } from "./use-driver-workspace";
 import { WorkApplicationRuntimeV1 } from "../work-application-runtime";
 import type { TimelineEnrichmentQueue } from "../../../../packages/features/timeline";
 import { WorkApplicationRuntimeProvider } from "./work-application-runtime-context";
-import { useAdminMaintenanceServices } from "./admin-services-context";
+import { useAdminMaintenanceServices, useAdminFuelEntryServices } from "./admin-services-context";
+import type { BusinessExpensesService } from "../../../../packages/application/src/business-expenses-service";
 import { FuelEntryPanel } from "./FuelEntryPanel";
 import { ApplicationShell, primaryShellDefinition, type ApplicationShellProps, type PrimaryScreen } from "./ApplicationShell";
 import { PrimaryScreenComposition } from "./PrimaryScreenComposition";
@@ -62,6 +63,7 @@ function AppWorkspace({
   runtimeRegistry, platformRepository, fullCostBreakeven, performanceCalculation, timelineEnrichment,
 }: AppProps) {
   const { maintenance, recordSource } = useAdminMaintenanceServices();
+  const { businessExpenses } = useAdminFuelEntryServices();
   const workRuntime = useMemo(() => new WorkApplicationRuntimeV1({
     runtime: runtimeRegistry,
     records: platformRepository,
@@ -73,14 +75,15 @@ function AppWorkspace({
   return <WorkApplicationRuntimeProvider value={workRuntime}>
     <AppWorkspaceContent {...{
       runtimeRegistry, platformRepository, fullCostBreakeven, performanceCalculation,
-    }} />
+    }} businessExpenses={businessExpenses} />
   </WorkApplicationRuntimeProvider>;
 }
 
 function AppWorkspaceContent({
   ShellRenderer = ApplicationShell, runtimeRegistry, platformRepository,
   fullCostBreakeven, performanceCalculation,
-}: Omit<AppProps, "timelineEnrichment">) {
+  businessExpenses,
+}: Omit<AppProps, "timelineEnrichment"> & { businessExpenses: Pick<BusinessExpensesService, "listFuelPurchases" | "listExpenseEntries"> }) {
   const [activeScreen, setActiveScreen] = useState<PrimaryScreen>(() => screenFromLocation());
   useEffect(() => {
     const restore = () => setActiveScreen(screenFromLocation());
@@ -101,7 +104,8 @@ function AppWorkspaceContent({
         settingsContent={<BackupPanel />}>
         <PrimaryScreenComposition activeScreen={activeScreen} runtimeRegistry={runtimeRegistry} workspace={workspace}
           fullCostBreakeven={fullCostBreakeven}
-          performanceCalculation={performanceCalculation} />
+          performanceCalculation={performanceCalculation} businessExpenses={businessExpenses}
+          onOpenBusinessAdmin={() => navigate("Admin")} />
         <FuelEntryPanel />
       </ShellRenderer>
       <DeviceReadinessPrompt />

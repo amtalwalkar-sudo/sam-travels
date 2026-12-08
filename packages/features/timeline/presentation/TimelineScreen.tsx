@@ -1,15 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DriverEvent } from "../../../domain/src/driver-workflow";
 import type { TimelineMetric, TimelineMetricId, TimelineShiftProjection } from "../../../domain/src/timeline";
-import type { TimelineScreenContext } from "./timeline-screen-model";
+import type { TimelineDailyFinancialSummary, TimelineFinancialEvent, TimelineFilter, TimelineScreenContext } from "./timeline-screen-model";
 import type { TimelineLocationEnrichment, TimelineLocationMap } from "../application/timeline-reverse-geocoding";
-import type { TimelinePeriodMode } from "./PeriodNavigation";
 import type { TimelineEventDetailModel } from "./TimelineEventDetail";
 import type { TimelineShiftDetailModel } from "./TimelineShiftDetail";
 import { timelineShiftDisplayStatus } from "./timeline-shift-status";
-import { TimelineScreenShell, type TimelineDaySectionModel } from "./TimelineScreenShell";
+import { TimelineScreenShell } from "./TimelineScreenShell";
 import type { TimelineEventCardModel } from "./TimelineEventCard";
-import { indiaCalendarDate, moveTimelineDate, timelineWeekStart, formatTimelineDate, formatTimelineWeekday, formatTimelineEventTime } from "./timeline-date";
+import { indiaOperationalDate, moveTimelineDate, operationalDayBounds, formatTimelineDate, formatTimelineEventTime } from "./timeline-date";
+
 function eventTitle(event: DriverEvent): string {
   const names: Record<string, string> = {
     shift_start: "Shift started", shift_end: "Shift ended",
@@ -58,24 +58,6 @@ const METRICS: Array<[TimelineMetricId, string]> = [
   ["cancelled_attempt_count", "Cancelled attempts"], ["toll_total", "Toll"],
   ["parking_total", "Parking"], ["business_km", "Business distance"],
 ];
-
-function ShiftSummary({ shift, onOpen }: { shift: TimelineShiftProjection; onOpen: () => void }) {
-  return <section className="timeline-summary" aria-label={"Summary for " + shift.anchorDate}>
-    <header><strong>SHIFT SUMMARY</strong><button type="button" onClick={onOpen}>VIEW DETAILS ›</button></header>
-    <div className="timeline-summary-grid">
-      {METRICS.map(([id, label]) => {
-        const metric = shift.metrics[id];
-        return <div className="timeline-metric" key={id}>
-          <small>{label}</small>
-          <strong className={metric.status === "invalid" ? "needs-review" : metric.status === "unavailable" ? "not-available" : ""}>
-            {metricLabel(metric)}
-          </strong>
-        </div>;
-      })}
-    </div>
-  </section>;
-}
-
 function locationLabel(event: DriverEvent, location?: TimelineLocationEnrichment): string {
   if (location?.status === "resolved") return location.label ?? "Location captured · place name not available";
   if (location?.status === "pending") return "Location captured · place name pending";
@@ -110,27 +92,38 @@ function eventKind(event: DriverEvent): TimelineEventCardModel["kind"] {
   if (kind === "cancel_ride" || kind === "ride_cancel") return "cancelled";
   return "other";
 }
-
+function money(paise: number): string {
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR",
+    minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(paise / 100);
+}
+function isTripEvent(event: DriverEvent): boolean {
+  return ["trip_create", "start_ride", "end_ride", "cancel_ride", "trip_start", "trip_end", "ride_cancel"]
+    .includes(event.command.eventType);
+}
 type LoadedTimeline = Awaited<ReturnType<TimelineScreenContext["loadTimeline"]>>;
 type TimelineModel = LoadedTimeline["model"] & { locations: TimelineLocationMap };
 
 export function TimelineScreen({ context }: { context: TimelineScreenContext }) {
-  const [mode, setMode] = useState<TimelinePeriodMode>("day");
-  const [selectedDate, setSelectedDate] = useState(indiaCalendarDate(new Date()));
+  const [selectedDate, setSelectedDate] = useState(indiaOperationalDate(new Date()));
   const [followsToday, setFollowsToday] = useState(true);
   const [clockNow, setClockNow] = useState(() => Date.now());
   const [model, setModel] = useState<TimelineModel | null>(null);
+  const [financialEntries, setFinancialEntries] = useState<readonly TimelineFinancialEvent[]>([]);
+  const [dailySummary, setDailySummary] = useState<TimelineDailyFinancialSummary | undefined>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [financialError, setFinancialError] = useState("");
+  const [filter, setFilter] = useState<TimelineFilter>("all");
   const [selectedEvent, setSelectedEvent] = useState<TimelineEventDetailModel | null>(null);
   const [selectedShift, setSelectedShift] = useState<TimelineShiftDetailModel | null>(null);
+  const [expandedSummaryEventId, setExpandedSummaryEventId] = useState<string | null>(null);
   const detailReturnFocus = useRef<HTMLElement | null>(null);
   const detailWasOpen = useRef(false);
   const requestSequence = useRef(0);
   const activeRequest = useRef<AbortController | null>(null);
-  const today = indiaCalendarDate(new Date(clockNow));
-  const fromDate = mode === "week" ? timelineWeekStart(selectedDate) : selectedDate;
-  const toDate = mode === "week" ? moveTimelineDate(fromDate, 6) : selectedDate;
+  const today = indiaOperationalDate(new Date(clockNow));
+  const nextDate = moveTimelineDate(selectedDate, 1);
+  const bounds = operationalDayBounds(selectedDate);
 
   useEffect(() => {
     const updateClock = () => setClockNow(Date.now());
@@ -148,18 +141,33 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
     if (followsToday) setSelectedDate(today);
   }, [today, followsToday]);
 
-  const refresh = async () => {
+  useEffect(() => setExpandedSummaryEventId(null), [selectedDate]);
+
+  const refresh = useCallback(async () => {
     activeRequest.current?.abort();
     const controller = new AbortController();
     activeRequest.current = controller;
     const requestId = ++requestSequence.current;
     setLoading(true);
     setError("");
+    setFinancialError("");
+    const [timelineRead, financialRead, dailyRead] = await Promise.allSettled([
+      context.loadTimeline(selectedDate, nextDate, controller.signal),
+      context.loadFinancialEntries ? context.loadFinancialEntries(selectedDate, nextDate) : Promise.resolve([]),
+      context.loadDailySummary ? context.loadDailySummary(selectedDate) : Promise.resolve(undefined),
+    ]);
+    if (requestId !== requestSequence.current) return;
     try {
-      const result = await context.loadTimeline(fromDate, toDate, controller.signal);
-      if (requestId !== requestSequence.current) return;
-      setModel({ ...result.model, locations: {} });
-      void result.locations.then(locations => {
+      if (timelineRead.status === "rejected") throw timelineRead.reason;
+      setModel({ ...timelineRead.value.model, locations: {} });
+      if (financialRead.status === "fulfilled") setFinancialEntries(financialRead.value);
+      else {
+        setFinancialEntries([]);
+        setFinancialError("Fuel and Tolls/Park records are temporarily unavailable.");
+      }
+      if (dailyRead.status === "fulfilled") setDailySummary(dailyRead.value);
+      else setDailySummary(undefined);
+      void timelineRead.value.locations.then(locations => {
         if (requestId === requestSequence.current) setModel(current => current ? { ...current, locations } : current);
       }).catch(() => {
         // Optional locality enrichment never blocks or invalidates core history.
@@ -176,7 +184,7 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
         if (activeRequest.current === controller) activeRequest.current = null;
       }
     }
-  };
+  }, [context.loadTimeline, context.loadFinancialEntries, context.loadDailySummary, selectedDate, nextDate]);
 
   useEffect(() => {
     void refresh();
@@ -185,8 +193,7 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
       activeRequest.current?.abort();
       activeRequest.current = null;
     };
-  }, [context.loadTimeline, fromDate, toDate]);
-
+  }, [refresh]);
 
   useEffect(() => {
     const resume = () => {
@@ -194,7 +201,7 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
     };
     window.addEventListener("timeline-enrichment-updated", resume);
     return () => window.removeEventListener("timeline-enrichment-updated", resume);
-  }, [context.loadTimeline, fromDate, toDate]);
+  }, [refresh]);
 
   useEffect(() => {
     if (selectedEvent || selectedShift) detailWasOpen.current = true;
@@ -206,7 +213,8 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
   }, [selectedEvent, selectedShift]);
 
   const allEvents = model?.events ?? [];
-  const eventById = useMemo(() => new Map(allEvents.map(event => [event.eventId, event])), [model]);
+  const eventById = useMemo(() => new Map(allEvents.map(event => [event.eventId, event])), [allEvents]);
+  const financialById = useMemo(() => new Map(financialEntries.map(event => [event.id, event])), [financialEntries]);
   const shiftByEvent = useMemo(() => {
     const map = new Map<string, TimelineShiftProjection>();
     for (const shift of model?.projection.logicalShifts ?? []) {
@@ -214,91 +222,14 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
     }
     return map;
   }, [model]);
-  const daysByDate = useMemo(() => new Map((model?.projection.calendarDays ?? []).map(day => [day.date, day])), [model]);
-  const weekDays = useMemo(() => Array.from({ length: 7 }, (_, index) => {
-    const date = moveTimelineDate(fromDate, index);
-    const day = daysByDate.get(date);
-    return {
-      date,
-      label: formatTimelineWeekday(date),
-      activityCount: day?.eventIds.length ?? 0,
-      selected: date === selectedDate,
-    };
-  }), [fromDate, daysByDate, selectedDate]);
-
-  const day = daysByDate.get(selectedDate);
-  const groupedShifts = useMemo(() => {
-    if (!day) return [];
-    const grouped = new Map<string, DriverEvent[]>();
-    for (const id of day.eventIds) {
-      const event = eventById.get(id);
-      if (!event) continue;
-      const shift = shiftByEvent.get(id);
-      const key = shift?.id ?? "unassigned:" + id;
-      const events = grouped.get(key) ?? [];
-      events.push(event);
-      grouped.set(key, events);
-    }
-    return [...grouped.entries()].map(([id, events]) => {
-      const ordered = [...events].sort((a, b) =>
-        Date.parse(a.command.transitionAt) - Date.parse(b.command.transitionAt) ||
-        a.revision - b.revision || a.eventId.localeCompare(b.eventId));
-      const shift = shiftByEvent.get(ordered[0]?.eventId ?? "");
-      const { continued, status } = timelineShiftDisplayStatus(shift, ordered, allEvents, clockNow);
-      const cards: TimelineEventCardModel[] = ordered.map(event => {
-        const location = locationLabel(event, model?.locations[event.eventId]);
-        const kind = eventKind(event);
-        return {
-          id: event.eventId,
-          time: formatTimelineEventTime(event.command.transitionAt),
-          title: eventTitle(event),
-          description: eventDescription(event, allEvents),
-          secondary: event.command.eventType === "start_ride" || event.command.eventType === "trip_start"
-            ? "Fare · Not available"
-            : event.command.eventType === "cancel_ride" || event.command.eventType === "ride_cancel"
-              ? "Cancellation fee · Not available" : undefined,
-          location,
-          kind,
-        };
-      });
-      if (continued && shift && selectedDate === shift.anchorDate) {
-        cards.unshift({
-          id: "system-rotation:" + shift.id,
-          time: "04:00 AM",
-          title: "Logical shift boundary",
-          description: "Online session continued · system-generated",
-          location: shift.metrics.business_km.status === "pending" ? "Odometer confirmation pending" : "No new driver action",
-          kind: "system",
-        });
-      }
-      return {
-        id,
-        events: cards,
-        shift,
-        firstAt: Math.min(...ordered.map(event => Date.parse(event.command.transitionAt))),
-        status,
-      };
-    }).sort((a, b) => a.firstAt - b.firstAt || a.id.localeCompare(b.id));
-  }, [day, eventById, shiftByEvent, allEvents, model, selectedDate, clockNow]);
-
-  const openEvent = (eventId: string) => {
-    if (!selectedEvent && document.activeElement instanceof HTMLElement) detailReturnFocus.current = document.activeElement;
-    const event = eventById.get(eventId);
-    if (!event) return;
-    const location = locationLabel(event, model?.locations[eventId]);
-    setSelectedEvent({
-      title: eventTitle(event),
-      category: eventKind(event).toUpperCase(),
-      status: event.command.eventType === "cancel_ride" || event.command.eventType === "ride_cancel"
-        ? "Cancelled attempt" : event.command.eventType === "end_ride" || event.command.eventType === "trip_end"
-          ? "Completed" : "Recorded",
-      time: formatTimelineEventTime(event.command.transitionAt) + " · " + formatTimelineDate(selectedDate),
-      duration: eventDescription(event, allEvents),
-      location,
-      evidence: event.gps ? "GPS evidence is attached to this event" : "GPS evidence not available",
-      fare: "Not available from the current public Timeline detail contract",
-    });
-  };
+  const dayEvents = useMemo(() => allEvents.filter(event => {
+    const at = Date.parse(event.command.transitionAt);
+    return Number.isFinite(at) && at >= bounds.start && at < bounds.end;
+  }), [allEvents, bounds.start, bounds.end]);
+  const dayFinancialEntries = useMemo(
+    () => financialEntries.filter(entry => entry.businessDate === selectedDate),
+    [financialEntries, selectedDate],
+  );
 
   const openShift = (shiftId: string) => {
     if (!selectedEvent && !selectedShift && document.activeElement instanceof HTMLElement) detailReturnFocus.current = document.activeElement;
@@ -316,54 +247,140 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
     });
   };
 
+  const openEvent = (eventId: string) => {
+    if (!selectedEvent && document.activeElement instanceof HTMLElement) detailReturnFocus.current = document.activeElement;
+    const financial = financialById.get(eventId);
+    if (financial) {
+      setSelectedEvent({
+        title: financial.title,
+        category: financial.category === "fuel" ? "FUEL" : "TOLLS / PARKING",
+        status: financial.reversal ? "Reversal recorded" : "Recorded",
+        time: formatTimelineEventTime(financial.occurredAt) + " · " + formatTimelineDate(financial.businessDate),
+        duration: "Not applicable",
+        location: "Location not available from this record",
+        evidence: "Source record " + financial.sourceId + " · revision " + financial.revision + (financial.detail ? " · " + financial.detail : ""),
+        fare: (financial.reversal ? "Reversal · " : "") + money(financial.amountPaise),
+      });
+      return;
+    }
+    if (eventId.startsWith("system-rotation:")) {
+      setSelectedEvent({
+        title: "Operational-day boundary", category: "SYSTEM", status: "System-generated",
+        time: "04:00 AM · " + formatTimelineDate(selectedDate), duration: "Not applicable",
+        location: "No new driver action", evidence: "Logical shift boundary; no separate driver action was recorded",
+        fare: "Not applicable",
+      });
+      return;
+    }
+    const event = eventById.get(eventId);
+    if (!event) return;
+    const location = locationLabel(event, model?.locations[eventId]);
+    setSelectedEvent({
+      title: eventTitle(event),
+      category: eventKind(event).toUpperCase(),
+      status: event.command.eventType === "cancel_ride" || event.command.eventType === "ride_cancel"
+        ? "Cancelled attempt" : event.command.eventType === "end_ride" || event.command.eventType === "trip_end"
+          ? "Completed" : event.command.eventType === "shift_end" ? "Shift ended"
+            : event.command.eventType === "shift_start" ? "Shift started" : "Recorded",
+      time: formatTimelineEventTime(event.command.transitionAt) + " · " + formatTimelineDate(selectedDate),
+      duration: eventDescription(event, allEvents), location,
+      evidence: event.gps ? "GPS evidence is attached to this event" : "GPS evidence not available",
+      fare: "Not available from the current public Timeline detail contract",
+    });
+  };
+
   const onMove = (direction: -1 | 1) => {
     setFollowsToday(false);
-    setSelectedDate(value => moveTimelineDate(value, direction * (mode === "week" ? 7 : 1)));
+    setSelectedDate(value => {
+      const next = moveTimelineDate(value, direction);
+      return next > today ? today : next;
+    });
   };
-  const onModeChange = (nextMode: TimelinePeriodMode) => setMode(nextMode);
-  const onToday = () => { setFollowsToday(true); setSelectedDate(today); setMode("day"); };
+  const onDateChange = (date: string) => {
+    if (!date || date > today) return;
+    setFollowsToday(false);
+    setSelectedDate(date);
+  };
+  const onToday = () => { setFollowsToday(true); setSelectedDate(today); };
 
-  const daySections: TimelineDaySectionModel[] = groupedShifts.map(group => ({
-    id: group.id,
-    title: group.shift ? "Shift · " + group.shift.anchorDate : "Activity",
-    status: group.status,
-    events: group.events,
-    summary: group.shift && group.events.some(event => {
-      const source = eventById.get(event.id);
-      return source?.command.eventType === "shift_end";
-    })
-      ? <ShiftSummary shift={group.shift} onOpen={() => openShift(group.shift!.id)} /> : undefined,
+  const driverCards = dayEvents.map(event => {
+    const shift = shiftByEvent.get(event.eventId);
+    const type = event.command.eventType;
+    const isShift = type === "shift_start" || type === "shift_end";
+    const isTrip = isTripEvent(event);
+    const secondary = isShift ? undefined : isTrip
+      ? type === "start_ride" || type === "trip_start" ? "Fare · Not available"
+        : type === "cancel_ride" || type === "ride_cancel" ? "Cancellation fee · Not available" : undefined
+      : !shift ? "Off-shift activity" : undefined;
+    const summary = type === "shift_end" ? <div className="timeline-summary-actions">
+      {context.renderEndOfDaySummary && <button type="button" onClick={() =>
+        setExpandedSummaryEventId(current => current === event.eventId ? null : event.eventId)}>
+        {expandedSummaryEventId === event.eventId ? "Hide End-of-Day Summary" : "End-of-Day Summary"}
+      </button>}
+      {shift && <button type="button" onClick={() => openShift(shift.id)}>Shift details</button>}
+      {expandedSummaryEventId === event.eventId && context.renderEndOfDaySummary &&
+        context.renderEndOfDaySummary({ eventId: event.eventId, transitionAt: event.command.transitionAt })}
+    </div> : undefined;
+    return {
+      filterCategory: isTrip ? "trips" as const : "all" as const,
+      sortAt: Date.parse(event.command.transitionAt),
+      model: {
+        id: event.eventId, time: formatTimelineEventTime(event.command.transitionAt),
+        title: eventTitle(event), description: eventDescription(event, allEvents), secondary,
+        location: locationLabel(event, model?.locations[event.eventId]), kind: eventKind(event),
+        ...(secondary ? { secondary } : {}), ...(summary ? { summary } : {}),
+      },
+    };
+  });
+
+  const boundaryCards = (model?.projection.logicalShifts ?? [])
+    .filter(shift => shift.anchorDate === selectedDate)
+    .flatMap(shift => {
+      const shiftEvents = shift.eventIds.map(id => eventById.get(id))
+        .filter((event): event is DriverEvent => !!event)
+        .sort((a, b) => Date.parse(a.command.transitionAt) - Date.parse(b.command.transitionAt));
+      const { continued } = timelineShiftDisplayStatus(shift, shiftEvents, allEvents, clockNow);
+      return continued ? [{
+        filterCategory: "all" as const, sortAt: bounds.start,
+        model: { id: "system-rotation:" + shift.id, time: "04:00 AM",
+          title: "Operational-day boundary", description: "Online session continued · system-generated",
+          location: "No new driver action", kind: "system" as const },
+      }] : [];
+    });
+
+  const financialCards = dayFinancialEntries.map(entry => ({
+    filterCategory: entry.category,
+    sortAt: Date.parse(entry.occurredAt),
+    model: {
+      id: entry.id,
+      time: Number.isFinite(Date.parse(entry.occurredAt)) ? formatTimelineEventTime(entry.occurredAt) : "Time unavailable",
+      title: entry.title, description: entry.description,
+      secondary: (entry.reversal ? "Reversal · " : "Recorded amount · ") + money(entry.amountPaise) + " · Business expense record",
+      location: "Location not available",
+      kind: entry.category === "fuel" ? "fuel" as const : "expense" as const,
+    },
   }));
-  const weekEventCount = weekDays.reduce((count, item) => count + item.activityCount, 0);
-  const integrityIssues = (model?.projection.integrityIssues ?? []).map(issue => issue.code);
 
-  return <>
-    {context.endOfDaySummary}
-    <TimelineScreenShell
-    mode={mode}
-    selectedDate={selectedDate}
-    today={today}
-    weekStart={fromDate}
-    weekDays={weekDays}
-    selectedPeriodLabel={mode === "day"
-      ? formatTimelineDate(selectedDate)
-      : formatTimelineDate(fromDate) + " – " + formatTimelineDate(toDate)}
-    loading={loading}
-    hasLoadedModel={!!model}
-    error={error}
-    integrityIssues={integrityIssues}
-    daySections={daySections}
-    weekEventCount={weekEventCount}
-    selectedEvent={selectedEvent}
-    selectedShift={selectedShift}
-    onModeChange={onModeChange}
-    onDateChange={date => { setFollowsToday(false); setSelectedDate(date); }}
-    onMove={onMove}
-    onToday={onToday}
-    onRefresh={() => { void refresh(); }}
-    onOpenEvent={openEvent}
-    onCloseEvent={() => setSelectedEvent(null)}
-    onCloseShift={() => setSelectedShift(null)}
-    />
-  </>;
+  const allCards = [...driverCards, ...boundaryCards, ...financialCards];
+  const filteredCards = allCards.filter(item => filter === "all" || item.filterCategory === filter)
+    .sort((a, b) => a.sortAt - b.sortAt || a.model.id.localeCompare(b.model.id));
+  const events = filteredCards.map(item => item.model);
+  const integrityIssues = (model?.projection.integrityIssues ?? []).map(issue => issue.code);
+  const earnedLabel = dailySummary?.earned.status === "available" && dailySummary.earned.amountPaise !== undefined
+    ? money(dailySummary.earned.amountPaise) : loading ? "Loading…"
+      : dailySummary?.earned.status === "incomplete" ? "Incomplete" : "Unavailable";
+  const outflowLabel = dailySummary?.outflow.status === "available" && dailySummary.outflow.amountPaise !== undefined
+    ? money(dailySummary.outflow.amountPaise) : loading ? "Loading…"
+      : dailySummary?.outflow.status === "incomplete" ? "Incomplete" : "Unavailable";
+
+  return <TimelineScreenShell
+    selectedDate={selectedDate} today={today}
+    selectedPeriodLabel={formatTimelineDate(selectedDate) + " · 04:00–04:00"}
+    earnedLabel={earnedLabel} outflowLabel={outflowLabel} filter={filter}
+    loading={loading} hasLoadedModel={!!model} error={error} financialError={financialError}
+    integrityIssues={integrityIssues} events={events} selectedEvent={selectedEvent} selectedShift={selectedShift}
+    onDateChange={onDateChange} onMove={onMove} onToday={onToday} onFilterChange={setFilter}
+    onRefresh={() => { void refresh(); }} onOpenEvent={openEvent}
+    onCloseEvent={() => setSelectedEvent(null)} onCloseShift={() => setSelectedShift(null)}
+  />;
 }

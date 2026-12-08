@@ -18,7 +18,7 @@ try {
   const page = await browser.newPage();
   await page.goto(baseUrl + "/scripts/timeline-control-test-harness.html", { waitUntil: "domcontentloaded" });
   await page.getByRole("heading", { name: "Timeline", exact: true }).waitFor();
-  await page.getByText("No activity recorded for this day.", { exact: true }).waitFor();
+  await page.getByText("No activity recorded for this operational day.", { exact: true }).waitFor();
   await page.evaluate(() => { window.__timelineMode = "defer"; });
   const refresh = page.getByRole("button", { name: "Refresh", exact: true });
   await refresh.click();
@@ -31,11 +31,11 @@ try {
   await refresh.click();
   await page.getByText("Refreshing activity · showing the last loaded records", { exact: true }).waitFor();
   await page.evaluate(() => window.__timelineResolve?.());
-  await page.getByText("No activity recorded for this day.", { exact: true }).waitFor();
+  await page.getByText("No activity recorded for this operational day.", { exact: true }).waitFor();
   assert.equal(await page.getByRole("alert").count(), 0, "successful retry must clear Timeline read error");
   assert.equal(await refresh.isEnabled(), true, "Timeline refresh must re-enable after recovery");
 
-  const chooseDate = page.getByLabel("Choose date");
+  const chooseDate = page.locator('input[type="date"][aria-label="Choose operational day"]');
   const addDays = (value, days) => {
     const [year, month, day] = value.split("-").map(Number);
     return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
@@ -48,31 +48,19 @@ try {
     return part("year") + "-" + part("month") + "-" + part("day");
   };
   const initialSelectedDate = await chooseDate.inputValue();
-  await page.getByRole("button", { name: "Previous day", exact: true }).click();
+  await page.getByRole("button", { name: "Previous operational day", exact: true }).click();
   assert.equal(await chooseDate.inputValue(), addDays(initialSelectedDate, -1),
-    "Previous day must move the selected date back by exactly one calendar day");
-  await page.getByRole("button", { name: "Next day", exact: true }).click();
+    "Previous operational day must move the selected date back by exactly one day");
+  await page.getByRole("button", { name: "Next operational day", exact: true }).click();
   assert.equal(await chooseDate.inputValue(), initialSelectedDate,
-    "Next day must restore the exact selected calendar date");
+    "Next operational day must restore the exact selected date");
   await chooseDate.fill("2020-01-15");
   assert.equal(await chooseDate.inputValue(), "2020-01-15",
-    "direct date selection must update the controlled selected date");
+    "direct operational-day selection must update the controlled selected date");
   await page.getByRole("button", { name: "Today", exact: true }).click();
   assert.equal(await chooseDate.inputValue(), todayInIndia(),
-    "Today must select the current India calendar date");
-
-  await page.getByRole("button", { name: "Week", exact: true }).click();
-  await page.getByRole("heading", { name: "Week at a glance", exact: true }).waitFor();
-  const selectedWeekDate = await chooseDate.inputValue();
-  await page.getByRole("button", { name: "Next week", exact: true }).click();
-  assert.equal(await chooseDate.inputValue(), addDays(selectedWeekDate, 7),
-    "Next week must move the selected date forward by exactly seven calendar days");
-  await page.getByRole("button", { name: "Previous week", exact: true }).click();
-  assert.equal(await chooseDate.inputValue(), selectedWeekDate,
-    "Previous week must restore the exact selected calendar date");
-  assert.equal(await page.getByRole("button", { name: "Day", exact: true }).getAttribute("aria-pressed"), "false",
-    "period navigation must retain Week selection after moving the range");
-  console.log("Timeline rendered refresh pending/disabled, visible failure, retry/recovery, exact Day/Week date navigation and Today selection passed.");
+    "Today must select the current India operational date");
+  console.log("Timeline rendered refresh pending/disabled, visible failure, retry/recovery, 04:00 operational-day navigation, direct date selection and Today selection passed.");
 } finally {
   if (browser) await browser.close();
   try { process.kill(-server.pid, "SIGTERM"); } catch {}

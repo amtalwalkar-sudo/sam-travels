@@ -347,7 +347,8 @@ try {
     console.log("Performance dashboard present:", (await page.locator(".performance-dashboard").count()) === 1);
     throw new Error("performance_dashboard_results_not_rendered");
   }
-  await page.getByText("Target for selected period", { exact: true }).first().waitFor({ state: "visible" });
+  await page.getByRole("heading", { name: "Monthly Driver Target", exact: true }).waitFor({ state: "visible" });
+  await page.getByText("Fixed monthly surplus target above Full-Cost; active days do not prorate it", { exact: true }).waitFor({ state: "visible" });
   await page.getByRole("tab", { name: "Monthly roll-up", exact: true }).click();
   await page.getByRole("columnheader", { name: "Ledger cost subtotal", exact: true }).waitFor({ state: "visible" });
   await page.getByRole("tab", { name: "Pre-business recovery", exact: true }).click();

@@ -91,3 +91,39 @@
 .performance-source-readiness li span{font-weight:750;color:#344e5e}
 .performance-source-readiness li small{color:#82909a;overflow-wrap:anywhere;line-height:1.4}
 @media(max-width:760px){.performance-source-readiness ul{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Batch 4: driver-first milestones, readiness states, waterfall and unit economics. */
+.performance-milestones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:14px 0}
+.performance-milestone{min-width:0;padding:13px;border:1px solid var(--border,#344452);border-radius:12px;background:var(--surface,#182630);display:grid;gap:8px}
+.performance-milestone header,.performance-breakeven-card header{display:flex;align-items:flex-start;justify-content:space-between;gap:7px}
+.performance-milestone h3,.performance-breakeven-card h3{font-size:12px;line-height:1.35;margin:0}
+.performance-milestone>strong{font-size:clamp(15px,3vw,20px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.performance-milestone small{font-size:10px;line-height:1.45;color:var(--muted,#aab8c4)}
+.performance-readiness-badge{display:inline-flex;align-items:center;max-width:100%;padding:4px 7px;border:1px solid currentColor;border-radius:999px;font-size:9px;line-height:1.2;font-weight:700;white-space:normal}
+.performance-readiness-badge.fully-calculated{color:#72c59a}
+.performance-readiness-badge.partially-configured{color:#d7b56f}
+.performance-readiness-badge.calculation-incomplete{color:#d7b56f}
+.performance-readiness-badge.source-unavailable{color:#d98b83}
+.performance-readiness-badge.unconfigured{color:#d98b83}
+.performance-waterfall{margin:12px 0 16px;padding:12px;border:1px solid var(--border,#344452);border-radius:12px;background:var(--surface,#182630)}
+.performance-waterfall>summary{font-size:12px;font-weight:750;cursor:pointer}
+.performance-waterfall-steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin-top:12px}
+.performance-waterfall-steps article{display:grid;align-content:start;gap:6px;min-width:0;padding:9px;border-radius:9px;background:var(--surface-raised,#223441)}
+.performance-waterfall-steps small{font-size:9px;line-height:1.4;color:var(--muted,#aab8c4)}
+.performance-waterfall-steps strong{font-size:12px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.performance-waterfall-steps ul{margin:0;padding-left:14px;font-size:9px;line-height:1.4}
+.performance-waterfall>p{font-size:10px;color:var(--muted,#aab8c4);margin:10px 0 0}
+.performance-unit-economics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 18px}
+.performance-unit-economics article{display:grid;gap:5px;min-width:0;padding:11px;border:1px solid var(--border,#344452);border-radius:10px;background:var(--surface,#182630)}
+.performance-unit-economics small{font-size:9px;line-height:1.4;color:var(--muted,#aab8c4)}
+.performance-unit-economics strong{font-size:15px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.performance-breakeven-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}
+.performance-breakeven-card{display:grid;gap:7px;min-width:0;padding:12px;border:1px solid var(--border,#344452);border-radius:11px;background:var(--surface,#182630)}
+.performance-breakeven-card>strong{font-size:16px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.performance-breakeven-card>small{font-size:10px;line-height:1.4;color:var(--muted,#aab8c4)}
+.performance-setup-link{font-size:10px;line-height:1.5;padding:9px 11px;border:1px solid var(--border,#344452);border-radius:9px}
+.performance-setup-link a{font-weight:750;text-decoration:underline}
+@media(max-width:640px){.performance-milestones{grid-template-columns:1fr}.performance-waterfall-steps{grid-template-columns:repeat(2,minmax(0,1fr))}.performance-waterfall-steps article:last-child{grid-column:1/-1}.performance-breakeven-cards{grid-template-columns:1fr}}
+@media(max-width:420px){.performance-unit-economics{grid-template-columns:1fr}.performance-unit-economics article{grid-template-columns:1fr auto;align-items:center}.performance-unit-economics article small:last-child{grid-column:1/-1}}
+
+.performance-readiness-badge.configured{color:#72c59a}

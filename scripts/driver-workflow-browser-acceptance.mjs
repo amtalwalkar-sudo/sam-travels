@@ -253,22 +253,26 @@ try {
   await timeline.waitFor({ state: "visible" });
   await assertVisibleControlsAccessible(page, "Timeline screen");
   await page.getByText("Shift started", { exact: true }).first().waitFor({ state: "visible" });
-  await page.getByRole("button", { name: "Week", exact: true }).click();
-  await page.getByRole("region", { name: "Week activity summary" }).waitFor({ state: "visible" });
-  assert.equal(await page.locator(".timeline-week-day").count(), 7,
-    "Timeline week navigation must render seven selectable calendar days");
-  const dayWithActivity = page.locator(".timeline-week-day").filter({ hasText: /[1-9] events/ }).first();
-  await dayWithActivity.click();
+  const operationalDateInput = page.locator('input[type="date"][aria-label="Choose operational day"]');
+  await operationalDateInput.waitFor({ state: "visible" });
+  const todayOperationalDate = await operationalDateInput.inputValue();
+  await page.getByRole("button", { name: /Ride completed/ }).first().waitFor({ state: "visible" });
   await page.getByRole("button", { name: /Ride completed/ }).first().click();
   await page.getByRole("dialog").waitFor({ state: "visible" });
   await assertVisibleControlsAccessible(page, "Timeline event details");
   await exerciseVisibleDisclosureControls(page, "Timeline event details");
   await page.getByText("GPS evidence is attached to this event", { exact: true }).waitFor({ state: "visible" });
   await page.getByRole("button", { name: "Close event details", exact: true }).click();
-  await page.getByRole("button", { name: "Previous day", exact: true }).click();
-  await page.getByRole("button", { name: "Next day", exact: true }).click();
-  await page.getByRole("button", { name: "Previous day", exact: true }).click();
+  await page.getByRole("button", { name: "Previous operational day", exact: true }).click();
+  assert.notEqual(await operationalDateInput.inputValue(), todayOperationalDate,
+    "Timeline previous-day navigation must change the selected operational date");
+  await page.getByRole("button", { name: "Next operational day", exact: true }).click();
+  assert.equal(await operationalDateInput.inputValue(), todayOperationalDate,
+    "Timeline next-day navigation must restore the original operational date");
+  await page.getByRole("button", { name: "Previous operational day", exact: true }).click();
   await page.getByRole("button", { name: "Today", exact: true }).click();
+  assert.equal(await operationalDateInput.inputValue(), todayOperationalDate,
+    "Timeline Today control must return to the current 04:00 operational date");
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
   await page.getByText("Shift started", { exact: true }).first().waitFor({ state: "visible" });
 

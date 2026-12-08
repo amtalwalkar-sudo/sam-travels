@@ -1,6 +1,6 @@
 export { TIMELINE_FEATURE_EXTENSION, TIMELINE_PRESENTATION_SCREEN } from "./runtime";
 export { TimelineScreen } from "./presentation/TimelineScreen";
-export type { TimelineScreenContext } from "./presentation/timeline-screen-model";
+export type { TimelineScreenContext, TimelineFilter, TimelineFinancialEvent, TimelineDailyFinancialSummary, TimelineShiftEndRef } from "./presentation/timeline-screen-model";
 export { TimelineProjectionService } from "./application/timeline-projection-service";
 export type { TimelineReadModel, TimelineEventSource, TimelineEvidenceSource } from "./application/timeline-projection-service";
 export { GeoapifyProxyReverseGeocoder, TimelineReverseGeocodingService } from "./application/timeline-reverse-geocoding";
@@ -11,7 +11,7 @@ export {
 export type { TimelineEnrichmentRecord } from "./application/timeline-enrichment-record";
 
 export { PeriodNavigation } from "./presentation/PeriodNavigation";
-export type { TimelinePeriodMode, TimelinePeriodNavigationProps } from "./presentation/PeriodNavigation";
+export type { TimelinePeriodNavigationProps } from "./presentation/PeriodNavigation";
 export { TimelineEventCard } from "./presentation/TimelineEventCard";
 export type { TimelineEventCardModel, TimelineEventCardProps } from "./presentation/TimelineEventCard";
 export { TimelineEventDetail } from "./presentation/TimelineEventDetail";
@@ -21,9 +21,9 @@ export { TimelineShiftDetail } from "./presentation/TimelineShiftDetail";
 export type { TimelineShiftDetailModel, TimelineShiftDetailProps } from "./presentation/TimelineShiftDetail";
 export type { TimelineShiftSectionProps } from "./presentation/TimelineShiftSection";
 export { TimelineScreenShell } from "./presentation/TimelineScreenShell";
-export type { TimelineDaySectionModel, TimelineScreenShellProps } from "./presentation/TimelineScreenShell";
+export type { TimelineScreenShellProps } from "./presentation/TimelineScreenShell";
 export {
-  indiaCalendarDate, moveTimelineDate, timelineWeekStart, timelineWeekDates,
+  indiaCalendarDate, indiaOperationalDate, operationalDayBounds, moveTimelineDate, timelineWeekStart, timelineWeekDates,
   formatTimelineDate, formatTimelineWeekday, formatTimelineEventTime,
 } from "./presentation/timeline-date";
 export { timelineShiftDisplayStatus } from "./presentation/timeline-shift-status";

@@ -13,3 +13,5 @@ export type { PerformanceCalculationPortV1, PerformanceDistanceProjectionPortV1 
 export { PerformanceScreenServicesAdapterV1 } from "./application/performance-screen-services-adapter";
 export type { PerformanceScreenServicesV1 } from "./application/contracts";
 export { PerformanceFullCostReadinessPanel } from "./presentation/PerformanceFullCostReadinessPanel";
+
+export { costReadinessLabel } from "./presentation/performance-screen-model";
