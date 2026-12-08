@@ -69,10 +69,18 @@ export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
     updateCompletedTripFinancialDraft, submitCompletedTripFinancials } = workspace.actions;
   const swipeAction = getDriverSwipeAction(driver?.state);
   // A failed evidence sidecar and its retained workflow intent can describe
-  // the same event. The evidence-failure section owns its retry control; do
-  // not render a second Retry GPS button for that event in Pending recovery.
-  const pendingRecovery = pending.filter(item =>
-    !gpsEvidenceFailures.some(failure => failure.eventId === item.command.eventId)
+  // the same event. Async status refreshes can briefly publish one side before
+  // the other, so derive ownership from the authoritative pending IDs as well
+  // as the failure list. Pending recovery owns the retry while an intent exists.
+  const pendingEventIds = new Set(pending.map(item => item.command.eventId));
+  const visibleGpsEvidenceFailures = gpsEvidenceFailures.filter(
+    failure => !pendingEventIds.has(failure.eventId),
+  );
+  // Also collapse duplicate snapshots of the same intent during recovery.
+  const pendingRecovery = [...new Map(
+    pending.map(item => [item.command.eventId, item]),
+  ).values()].filter(item =>
+    !visibleGpsEvidenceFailures.some(failure => failure.eventId === item.command.eventId)
   );
 
   return (
@@ -87,7 +95,7 @@ export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
         {gpsEvidenceFailed > 0 && <small className="driver-note" role="status">
           {gpsEvidenceFailed} GPS evidence capture(s) could not be verified. The related driver actions remain recorded.
         </small>}
-        {gpsEvidenceFailures.map(item => {
+        {visibleGpsEvidenceFailures.map(item => {
           const retryAllowed = Number.isFinite(Date.parse(item.transitionAt)) &&
             Math.abs(Date.now() - Date.parse(item.transitionAt)) <= 30_000;
           return <div className="pending-row" key={item.eventId}>
