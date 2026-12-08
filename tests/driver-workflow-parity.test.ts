@@ -101,7 +101,7 @@ describe("shared driver workflow parity and interruption contract", () => {
 
     // Recovery commits the saved business action even though its original
     // evidence window has expired; it never replays the action or fabricates a fix.
-    await service.resumePendingBackground();
+    await service.resumePendingBackground(undefined, Date.parse(pendingAt) + 30_001);
     expect(await repository.getIntent(parity.interruptedEventId)).toMatchObject({ status: "recorded" });
     expect(captureRecoveredFix).not.toHaveBeenCalled();
     expect(await repository.getGpsEvidence(parity.interruptedEventId)).toMatchObject({
