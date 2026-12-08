@@ -22,18 +22,19 @@ describe("driver GPS recovery window", () => {
     const pending: Array<{ command: typeof command; status: "pending_location" | "recorded"; createdAt: string; updatedAt: string; reason?: string }> = [
       { command, status: "pending_location", createdAt: transitionAt, updatedAt: transitionAt },
     ];
+    let evidenceStatus: "pending" | "failed" = "pending";
     const completeIntent = vi.fn(async () => {
       pending[0] = { ...pending[0], status: "recorded" };
       return EMPTY_DRIVER_STATE;
     });
-    const markGpsEvidenceFailed = vi.fn(async () => undefined);
+    const markGpsEvidenceFailed = vi.fn(async () => { evidenceStatus = "failed"; });
     const markNeedsAttention = vi.fn(async () => undefined);
     const repository = {
       listPending: async () => pending.filter(item => item.status !== "recorded"),
-      listPendingGpsEvidence: async () => [{
+      listPendingGpsEvidence: async () => evidenceStatus === "pending" ? [{
         subjectType: "driver_event", subjectId: command.eventId, status: "pending",
         transitionAt, policyVersion: "location-evidence.v1",
-      }],
+      }] : [],
       getIntent: async () => pending[0],
       completeIntent,
       markGpsEvidenceFailed,
