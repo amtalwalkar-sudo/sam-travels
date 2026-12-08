@@ -42,7 +42,7 @@ class DeviceReadinessPlugin : Plugin() {
             items.put(item("precise_location", "Precise location access", "Allow precise location for verifiable trip, shift and Fuel evidence. Actions are never blocked by missing GPS.", fine, true))
             items.put(item("overlay_access", "Floating controls access", "Allow display over other apps to use optional floating driver controls.", overlayGranted, DeviceReadinessPolicy.isOverlayRequired(overlayEnabled)))
             if (DeviceReadinessPolicy.needsBackgroundLocation(Build.VERSION.SDK_INT)) {
-                items.put(item("background_location", "Background location", "Recommended for background GPS evidence capture. Driver actions and Fuel entries save even if this permission is not granted. Android may ask you to choose Allow all the time.", granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION), true))
+                items.put(item("background_location", "Background location", "Needed for automatic GPS evidence when Android runs capture outside the foreground service. Driver actions and Fuel entries still save without it; Android may require you to choose Allow all the time in app permissions.", granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION), true))
             }
             if (DeviceReadinessPolicy.needsNotificationPermission(Build.VERSION.SDK_INT, overlayEnabled)) {
                 items.put(item("notifications", "Foreground service notification", "Allow notifications so Android can show the active driver-control service.", granted(Manifest.permission.POST_NOTIFICATIONS), false))
