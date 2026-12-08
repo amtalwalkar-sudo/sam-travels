@@ -560,3 +560,86 @@ The following entries map the next five owner checklist areas. They are provisio
 - Preserve the Finance Loan Payment Workflow owner ratification dated 2026-11-22. Do not regress to stale pre-ratification wording.
 - Fuel historical maturation/backfill implementation is recorded under merged PR #116; do not count its implementation as deferred. Keep any still-open physical-device or external acceptance separate.
 - No tests were executed in this documentation pass. Existing test names/CI workflows are evidence candidates until fetched at the current head and their actual assertions, environment and outcomes are recorded.
+
+
+### 12.8 Existing matrix-ID crosswalk — first-pass deduplication map — 2026-12-09
+
+This crosswalk maps existing identifiers to the provisional canonical WPR rows. It is deliberately many-to-many: an A/G/group row may cover several atomic requirements, and one WPR may be evidenced by several source-specific rows. The original matrix row, wording, baseline and status remain unchanged. This is a **first-pass crosswalk**, not final reverse closure.
+
+**Application-wide A-series (18 stable rows)**
+
+| Existing ID | Existing row subject | Canonical WPR mapping |
+|---|---|---|
+| A01 | Initial Admin operating configuration | WPR-0001; additional WP-01 setup requirements to be atomized |
+| A02 | Work shift and trip lifecycle | WPR-0003, WPR-0005, WPR-0007, WPR-0008, WPR-0009 |
+| A03 | 04:00 boundary, odometer allocation and Maintenance accrual | WPR-0002, WPR-0008, WPR-0016 |
+| A04 | Fuel form, draft, offline submit and fuel interval | WPR-0013, WPR-0014, WPR-0010, WPR-0016 |
+| A05 | Compliance create, renewal, overlap and correction | WPR-0015, WPR-0016, WPR-0017 |
+| A06 | Loan, EMI payment/reversal, prepayment and settlement | WPR-0015, WPR-0016, WPR-0017 |
+| A07 | Platform Fees, Challans and Miscellaneous Expenses | WPR-0015, WPR-0016 |
+| A08 | Maintenance visits, expenses, rates, corrections and accruals | WPR-0015, WPR-0016 |
+| A09 | Performance outputs and provenance | WPR-0016, WPR-0017 |
+| A10 | PWA ↔ native overlay Work parity | WPR-0003, WPR-0004, WPR-0012, WPR-0017 |
+| A11 | Timeline rendered controls and read behaviour | WPR-0010, WPR-0011, WPR-0016 |
+| A12 | All 19 form definitions and field-level conformance | WPR-0002, WPR-0005, WPR-0006, WPR-0011, WPR-0013, WPR-0014 |
+| A13 | Deterministic populated backup/restore and post-restore calculation | WPR-0014, WPR-0015, WPR-0016, WPR-0017 |
+| A14 | Dependency security gate and reproducible install | WPR-0018, WPR-0019 |
+| A15 | Full visible-control inventory and feedback/failure semantics | WPR-0011, WPR-0012, WPR-0013, WPR-0018 |
+| A16 | Physical phone/OEM lifecycle and device-specific acceptance | WPR-0012, WPR-0014, WPR-0018; manual gate |
+| A17 | Live Dropbox account integration | WPR-0017; external/manual gate |
+| A18 | Live geocoding provider/network acceptance | WPR-0010, WPR-0013; external/manual gate |
+
+A-series status caution: A04/A11/A12/A14 rows have later additive evidence/status updates in the same matrix than their original Phase A baseline. A15 is explicitly partially evidenced/not closed in the 2026-12-04 current section. A16-A18 are external/manual gates, not automated CI passes. Use the latest dated section in that matrix, not the first table row, when determining its latest historical disposition; still revalidate exact current head before promoting any status.
+
+**Repository architecture gap IDs**
+
+| Existing ID family | Subject range / scope | Canonical WPR mapping | Deduplication treatment |
+|---|---|---|---|
+| G-01…G-08 | Work ownership/presentation, composition, Performance presentation, bootstrap, shell/overlay, feature code placement, Trip Financial composition, feature presentation typing | WPR-0001, WPR-0004, WPR-0011, WPR-0012, WPR-0019 | Preserve all eight separate architecture findings; inspect current source before changing status |
+| G-09…G-12 | Architecture enforcement, feature/backup registry, recovery matrix, diagnostics/privacy | WPR-0014, WPR-0017, WPR-0018, WPR-0019 | Preserve each gap and its own evidence boundary |
+| G-13…G-18 | Finance manifest parity, manifest metadata, validator parity, complete restore, restore transaction portability, populated cross-feature/correction-chain round-trip | WPR-0015, WPR-0017 | These are six distinct backup/restore gaps; do not collapse into one generic backup row |
+| G-19…G-21 | Maintenance, Business Expense, Compliance correction/provenance and dependency closure | WPR-0015, WPR-0016, WPR-0017 | Retain feature-specific source ownership and downstream projection obligations |
+| G-22 | Driver assignment history to Vehicle referential integrity | WPR-0001, WPR-0017 | Keep identity/assignment integrity distinct from general backup coverage |
+| G-23 | Performance source/recovery/correction provenance | WPR-0015, WPR-0016, WPR-0017 | Preserve source/recovery lineage as a distinct gap |
+| G-24 | Work intents/outbox and Log Book integrated event-history recovery | WPR-0008, WPR-0009, WPR-0014, WPR-0016, WPR-0017 | Keep event history, sidecar, outbox and restore obligations separately traceable |
+
+The architecture register contains later dated addenda and gap references beyond G-24; this crosswalk covers only the stable G-01…G-24 IDs confirmed in its titled gap sections. Any later numbered gap must be added after inspecting its exact title, source section and current status. The many dated subheadings (9.34 onward) are not themselves G IDs.
+
+**Phase 4B Shared Foundation Conformance Matrix — 16 groups**
+
+| Group | Scope | Canonical WPR mapping |
+|---|---|---|
+| 1 | Authoritative store and boundary | WPR-0017, WPR-0019 |
+| 2 | Atomic durability | WPR-0005, WPR-0006, WPR-0007, WPR-0008, WPR-0014, WPR-0017 |
+| 3 | Idempotency, stale revisions and concurrency | WPR-0005, WPR-0006, WPR-0008, WPR-0009, WPR-0014, WPR-0017 |
+| 4 | Startup, resume and interruption | WPR-0002, WPR-0012, WPR-0013, WPR-0014, WPR-0017 |
+| 5 | Event-scoped GPS | WPR-0009, WPR-0010, WPR-0013 |
+| 6 | UTC time and 04:00 operational date | WPR-0002, WPR-0008, WPR-0016 |
+| 7 | Offline-first and network gateway | WPR-0009, WPR-0010, WPR-0013, WPR-0014, WPR-0017 |
+| 8 | PWA/native overlay parity | WPR-0003, WPR-0004, WPR-0012, WPR-0017 |
+| 9 | Feature registration and compatibility | WPR-0017, WPR-0019 |
+| 10 | Backup participant discovery and safe restore | WPR-0014, WPR-0015, WPR-0017 |
+| 11 | Diagnostics privacy and non-interference | WPR-0018 |
+| 12 | TS/Kotlin architecture enforcement | WPR-0019 |
+| 13 | Migration and backup compatibility | WPR-0014, WPR-0017 |
+| 14 | Full required regression | All applicable WPR rows; release evidence gate, not a separate product behaviour |
+| 15 | Native overlay ergonomics and parity | WPR-0011, WPR-0012, WPR-0018 |
+| 16 | Form schema, lifecycle and cross-runtime conformance | WPR-0002, WPR-0005, WPR-0006, WPR-0011, WPR-0013, WPR-0014, WPR-0017 |
+
+Phase 4B Gap Register Groups 1–16 align to the matrix groups above. Keep its batch status and execution sequencing as a separate workstream control; the group number is not a new WPR requirement ID.
+
+**PR #99 evidence matrix / execution-plan families**
+- B0/B0a/B0b are source/entry-path and audit backlogs; map to whichever WPR rows their individual named findings affect. They are not 3 independent product requirements.
+- B1 covers Driver Workflow persistence/lifecycle and maps primarily to WPR-0001…WPR-0009 and WPR-0014.
+- B2 covers browser/Android data and backup coverage and maps primarily to WPR-0014, WPR-0015, WPR-0017.
+- B3/B4/B5/B6 are stage/batch execution and evidence sequencing labels in the PR #99 workstream. They are not atomic product IDs; link their individual acceptance rows to WPR-0015…WPR-0019 as applicable and preserve each exact historical SHA/run.
+- G-13…G-24 are already mapped above. PR #99's repeated references to those same G IDs are cross-references, not new gap instances.
+
+**Other retained evidence families**
+- `DRIVER_WORKFLOW_CONTRACT_RECONCILIATION.md`: sections 1–16 map to WPR-0001…WPR-0010, WPR-0014 and WPR-0015; its sections are reconciliation findings, not a competing requirement ID series.
+- `FORM_CONFORMANCE_AUDIT.md`: form inventory/recovery findings map to WPR-0002, WPR-0005, WPR-0006, WPR-0011, WPR-0013 and WPR-0014; retain per-form IDs from the canonical form registry when adding the complete 19-form matrix.
+- `BUSINESS_EVENT_RELIABILITY_AUDIT.md` and `RELIABILITY_AUDIT.md`: source/event/GPS/actor/recovery rows map to WPR-0001…WPR-0015 and WPR-0017; they are historical audit evidence unless re-run on current head.
+- `CALCULATION_IMPLEMENTATION_TRACEABILITY.md` and central-engine/calculation audits: map source-read, Operating/Full-Cost, Fuel maturation, Driver Target, provenance and Performance requirements to WPR-0015…WPR-0017. Preserve their phase/PR and formula-specific evidence; do not count phase headings as separate requirements.
+- Historical Phase 2/Phase 3 and PR/stage reports are baseline evidence, not current requirement authorities. Map their retained obligations to WPR rows; never count historical status lines as current acceptance.
+
+**Deduplication limitation:** This pass has mapped the stable A01–A18, G-01–G-24 and Phase 4B Groups 1–16 identifiers. It has not yet completed row-by-row reconciliation of every sub-row and numbered finding in the 471-line A matrix, 1,091-line architecture register, 185-line Phase 4B matrix, 123-line Phase 4B gap register, 1,024-line PR #99 matrix, or the remaining owner-specific audits. Therefore no final deduplicated atomic requirement total is published here.
