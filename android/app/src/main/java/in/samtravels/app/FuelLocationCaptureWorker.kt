@@ -14,7 +14,6 @@ import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import androidx.room.Room
 import org.json.JSONObject
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
@@ -42,12 +41,7 @@ internal object FuelLocationCaptureScheduler {
 }
 
 class FuelLocationCaptureWorker(context: Context, parameters: WorkerParameters) : Worker(context, parameters) {
-    private val db by lazy {
-        Room.databaseBuilder(applicationContext, LocalDatabase::class.java, "sam-travels.db")
-            .addMigrations(LocalDatabase.MIGRATION_1_2, LocalDatabase.MIGRATION_2_3)
-            .enableMultiInstanceInvalidation()
-            .build()
-    }
+    private val db by lazy { DriverOverlayDatabaseFactory.open(applicationContext) }
     private val store by lazy { TimelineEnrichmentStore(db) }
 
     override fun doWork(): Result {
