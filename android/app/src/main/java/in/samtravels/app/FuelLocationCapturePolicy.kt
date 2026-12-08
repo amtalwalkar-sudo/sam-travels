@@ -9,10 +9,11 @@ internal object LocationEvidencePolicy {
     const val VERSION = "location-evidence.v1"
     const val MAX_ACCURACY_METERS = 50.0
     const val MAX_FIX_AGE_MILLIS = 30_000L
+    const val DRIVER_EVENT_WINDOW_MILLIS = 120_000L
 
     fun isWithinEventWindow(transitionAt: String, nowMillis: Long): Boolean {
         val transitionMillis = runCatching { Instant.parse(transitionAt).toEpochMilli() }.getOrNull() ?: return false
-        return abs(nowMillis - transitionMillis) <= MAX_FIX_AGE_MILLIS
+        return abs(nowMillis - transitionMillis) <= DRIVER_EVENT_WINDOW_MILLIS
     }
 
     fun failureReason(
@@ -22,6 +23,7 @@ internal object LocationEvidencePolicy {
         fixAtMillis: Long,
         transitionAt: String,
         nowMillis: Long,
+        maxFixAgeMillis: Long = MAX_FIX_AGE_MILLIS,
     ): String? {
         if (!latitude.isFinite() || latitude !in -90.0..90.0 ||
             !longitude.isFinite() || longitude !in -180.0..180.0) return "invalid_coordinates"
@@ -30,8 +32,8 @@ internal object LocationEvidencePolicy {
         val transitionMillis = runCatching { Instant.parse(transitionAt).toEpochMilli() }.getOrNull()
             ?: return "invalid_transition_timestamp"
         if (fixAtMillis > nowMillis) return "fix_from_future"
-        if (abs(nowMillis - transitionMillis) > MAX_FIX_AGE_MILLIS ||
-            abs(fixAtMillis - transitionMillis) > MAX_FIX_AGE_MILLIS) return "fix_outside_30s_window"
+        if (abs(nowMillis - transitionMillis) > maxFixAgeMillis ||
+            abs(fixAtMillis - transitionMillis) > maxFixAgeMillis) return "fix_outside_event_window"
         return null
     }
 
