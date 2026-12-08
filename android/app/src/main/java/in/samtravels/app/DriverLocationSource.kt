@@ -12,7 +12,7 @@ import java.util.IdentityHashMap
  */
 internal interface DriverLocationSource {
     fun bestProvider(): String?
-    fun requestLocationUpdates(provider: String, listener: LocationListener, looper: Looper)
+    fun requestLocationUpdates(provider: String, listener: LocationListener, looper: Looper?)
     fun removeUpdates(listener: LocationListener)
 }
 
@@ -29,7 +29,7 @@ internal class AndroidDriverLocationBackend(
     override fun isProviderEnabled(provider: String): Boolean = manager.isProviderEnabled(provider)
 
     override fun requestLocationUpdates(provider: String, listener: LocationListener, looper: Looper) {
-        manager.requestLocationUpdates(provider, 0L, 0f, listener, looper)
+        manager.requestLocationUpdates(provider, 0L, 0f, listener, requireNotNull(looper) { "location_looper_required" })
     }
 
     override fun removeUpdates(listener: LocationListener) = manager.removeUpdates(listener)
