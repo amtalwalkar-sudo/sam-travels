@@ -88,6 +88,27 @@ async function readBrowserDriverEvents(page) {
   });
 }
 
+async function waitForDriverGpsEvidence(page, eventId, status) {
+  await page.waitForFunction(async ({ eventId, status }) => {
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const row = await new Promise((resolve, reject) => {
+      const read = db.transaction("records", "readonly").objectStore("records")
+        .get("location-evidence:driver_event:" + eventId);
+      read.onsuccess = () => resolve(read.result);
+      read.onerror = () => reject(read.error);
+    });
+    db.close();
+    return row?.data?.status === status;
+  }, { eventId, status }, { timeout: 15000 });
+  return (await readBrowserRecords(page)).find(row =>
+    row.id === "location-evidence:driver_event:" + eventId
+  );
+}
+
 async function readTripObligation(page, kind, status) {
   return page.evaluate(async ({ kind, status }) => {
     const request = indexedDB.open("sam-travels-browser");
@@ -142,55 +163,71 @@ async function completeWorkSwipe(page, label) {
 }
 
 export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
-  // Exercise the rendered shift-start recovery lifecycle independently of
-  // trip creation: GPS denial must not advance the shift; pending GPS must
-  // keep the shift uncommitted until the same action is retried and resolved.
+  // Business state is committed independently of GPS. A denied fix changes
+  // only the event's evidence sidecar; retry must never replay the action.
   await page.getByLabel("Shift-start odometer (km)").fill("1000");
   await page.evaluate(() => window.__workflowGeoSetMode("denied"));
   await exerciseWorkIntentPersistenceFailure(page,
     () => page.getByRole("button", { name: "Start shift", exact: true }).click(),
-    () => page.getByRole("button", { name: "Retry GPS", exact: true }).waitFor({ state: "visible" }),
+    () => page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" }),
     "shift_start");
-  await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "hidden" });
+  await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
   const failedShiftStartEvents = await readBrowserDriverEvents(page);
-  assert.equal(failedShiftStartEvents.filter(event => event.command.eventType === "shift_start").length, 0,
-    "a failed shift-start GPS check must not commit a shift event");
+  const shiftStartEvent = failedShiftStartEvents.find(event => event.command.eventType === "shift_start");
+  assert.equal(failedShiftStartEvents.filter(event => event.command.eventType === "shift_start").length, 1,
+    "a denied GPS fix must not prevent exactly one shift-start business event");
+  const failedShiftEvidence = await waitForDriverGpsEvidence(page, shiftStartEvent.eventId, "failed");
+  assert.equal(failedShiftEvidence.data.reason, "permission_denied",
+    "GPS denial must fail only the evidence sidecar");
+  await page.getByRole("button", { name: "Retry GPS", exact: true }).waitFor({ state: "visible" });
   await page.evaluate(() => window.__workflowGeoSetMode("pending"));
   await page.getByRole("button", { name: "Retry GPS", exact: true }).click();
-  await page.getByText("GPS check running in the background", { exact: true }).waitFor({ state: "visible" });
+  await page.locator(".driver-message").filter({
+    hasText: "GPS evidence retry running in the background",
+  }).waitFor({ state: "visible" });
   await page.waitForFunction(() => window.__workflowGeoPending());
-  await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "hidden" });
+  await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
   await page.evaluate(() => {
     window.__workflowGeoSetMode("success");
     window.__workflowGeoResolve();
   });
-  await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
+  const verifiedShiftEvidence = await waitForDriverGpsEvidence(page, shiftStartEvent.eventId, "verified");
+  assert.equal(verifiedShiftEvidence.data.subjectType, "driver_event");
   const recoveredShiftStartEvents = await readBrowserDriverEvents(page);
   assert.equal(recoveredShiftStartEvents.filter(event => event.command.eventType === "shift_start").length, 1,
-    "the successful retry must commit exactly one shift-start event");
+    "evidence retry must not duplicate the already-recorded shift-start event");
   await page.evaluate(() => window.__workflowGeoSetMode("success"));
 
-  // Exercise the rendered recovery lifecycle on one real state-aware swipe:
-  // permission failure -> same durable intent retried -> pending GPS -> commit.
+  // Repeat the same evidence-only retry contract for a trip transition.
   await page.evaluate(() => window.__workflowGeoSetMode("denied"));
   await exerciseWorkIntentPersistenceFailure(page,
     () => completeWorkSwipe(page, "Going to pickup"),
-    () => page.getByRole("button", { name: "Retry GPS", exact: true }).waitFor({ state: "visible" }),
+    () => page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" }),
     "trip_create");
-  await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
+  await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
   const beforeRecovery = await readBrowserDriverEvents(page);
-  assert.equal(beforeRecovery.filter(event => event.command.eventType === "trip_create").length, 0,
-    "a failed GPS check must not advance the rendered Work state or commit a trip");
-
+  const tripCreateEvent = beforeRecovery.find(event => event.command.eventType === "trip_create");
+  assert.equal(beforeRecovery.filter(event => event.command.eventType === "trip_create").length, 1,
+    "a denied GPS fix must not prevent exactly one trip-create business event");
+  const failedTripEvidence = await waitForDriverGpsEvidence(page, tripCreateEvent.eventId, "failed");
+  assert.equal(failedTripEvidence.data.reason, "permission_denied");
+  await page.getByRole("button", { name: "Retry GPS", exact: true }).waitFor({ state: "visible" });
   await page.evaluate(() => window.__workflowGeoSetMode("pending"));
   await page.getByRole("button", { name: "Retry GPS", exact: true }).click();
-  await page.getByText("GPS check running in the background", { exact: true }).waitFor({ state: "visible" });
-  await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
+  await page.locator(".driver-message").filter({
+    hasText: "GPS evidence retry running in the background",
+  }).waitFor({ state: "visible" });
   await page.waitForFunction(() => window.__workflowGeoPending());
+  await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
   await page.evaluate(() => {
     window.__workflowGeoSetMode("success");
     window.__workflowGeoResolve();
   });
+  await waitForDriverGpsEvidence(page, tripCreateEvent.eventId, "verified");
+  const recoveredEvents = await readBrowserDriverEvents(page);
+  assert.equal(recoveredEvents.filter(event => event.command.eventType === "trip_create").length, 1,
+    "GPS evidence retry must not duplicate the already-recorded trip event");
+
   await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
   const recoveredEvents = await readBrowserDriverEvents(page);
   assert.equal(recoveredEvents.filter(event => event.command.eventType === "trip_create").length, 1,
