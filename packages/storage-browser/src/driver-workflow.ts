@@ -92,8 +92,6 @@ export class DexieDriverWorkflowRepository implements DriverWorkflowRepository{
      throw new Error("shift_end_odometer_invalid");
    }
    await assertFinancialTransitionPrerequisites(intent.command.eventType);
-   await assertFinancialTransitionPrerequisites(intent.command.eventType);
-   await assertFinancialTransitionPrerequisites(intent.command.eventType);
    if(continuationId){
     if(intent.command.eventType!=="trip_create"||intent.command.workflowVersion!==2)
      throw new Error("trip_financial_continuation_command_invalid");
