@@ -4,7 +4,7 @@ import type { AtomicRecordRepository, RecordRepository } from "../../../../packa
 import type { RuntimeRegistry } from "../../../../packages/core/src";
 import type { WorkDriverSelectionService } from "../../../../packages/application/src";
 import type { DriverStateProjection, DriverTransitionCommand } from "../../../../packages/features/work-shift";
-import { createDriverCommand, createDriverCommandV2, DriverWorkflowService, isOperationalBoundaryPending, nextOperationalBoundaryAt } from "../../../../packages/features/work";
+import { createDriverCommand, createDriverCommandV2, DriverWorkflowService, isDriverWorkflowBlockedByForms, isOperationalBoundaryPending, nextOperationalBoundaryAt } from "../../../../packages/features/work";
 import { useWorkApplicationRuntime } from "./work-application-runtime-context";
 import { useCancellationFeeWorkspace } from "./use-cancellation-fee-workspace";
 import { useCompletedTripFinancialsWorkspace } from "./use-completed-trip-financials-workspace";
@@ -300,9 +300,16 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
     cancellationFees.pendingCancellationFees.length === 0 &&
     completedTripFinancials.pendingCompletedTripFinancials.length === 0 &&
     !cancellationFees.cancellationFeeBusy && !completedTripFinancials.completedTripFinancialBusy;
-  // A pending Fare does not block other actions: that product rule remains explicitly unresolved.
-  const pendingBlocksWorkflow = pendingBoundary || pending.some((item) => item.reason !== "gps_recovery_window_expired") ||
-    cancellationFees.pendingCancellationFees.length > 0 || cancellationFees.cancellationFeeBusy;
+  const pendingBlocksWorkflow = isDriverWorkflowBlockedByForms({
+    cancellationFeesReady: cancellationFees.obligationsReady,
+    completedTripFinancialsReady: completedTripFinancials.obligationsReady,
+    pendingCancellationFees: cancellationFees.pendingCancellationFees.length,
+    pendingCompletedTripFinancials: completedTripFinancials.pendingCompletedTripFinancials.length,
+    cancellationFeeBusy: cancellationFees.cancellationFeeBusy,
+    completedTripFinancialBusy: completedTripFinancials.completedTripFinancialBusy,
+    pendingDriverIntents: pending.filter(item => item.reason !== "gps_recovery_window_expired").length,
+    pendingBoundary,
+  });
 
 
   const loadTimeline = useCallback(async (fromDate: string, toDate: string, _signal?: AbortSignal) => {
