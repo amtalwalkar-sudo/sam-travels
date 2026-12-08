@@ -55,26 +55,12 @@ export class DriverWorkflowService {
   events() { return this.repository.listEvents(); }
 
   async reconcilePending(nowMs = Date.now()) {
-    const pending = await this.repository.listPending();
-    for (const intent of pending) {
-      if (
-        !isWithinGpsRecoveryWindow(intent.command.transitionAt, nowMs) &&
-        !(intent.status === "needs_attention" && intent.reason === "gps_recovery_window_expired")
-      ) {
-        await this.repository.markNeedsAttention(intent.command.eventId, "gps_recovery_window_expired");
-      }
-    }
-    const evidence = await this.repository.listPendingGpsEvidence();
-    for (const item of evidence) {
-      if (!isWithinGpsRecoveryWindow(item.transitionAt, nowMs)) {
-        await this.repository.markGpsEvidenceFailed(item.subjectId, "gps_recovery_window_expired");
-      }
-    }
+    await this.resumePendingBackground(undefined, nowMs);
     return this.repository.listPending();
   }
 
-  /** Resume only already-persisted in-window intents after a PWA process restart. */
-  async resumePendingBackground(eventId?: string) {
+  /** Resume persisted evidence after a PWA process restart; the action is never replayed. */
+  async resumePendingBackground(eventId?: string, nowMs = Date.now()) {
     // Upgrade durable intents left by an older build or a crash between queue
     // and commit. Business recording is independent of the GPS deadline.
     for (const queued of await this.repository.listPending()) {
@@ -98,7 +84,7 @@ export class DriverWorkflowService {
       // Native overlay evidence is recovered by the Android worker; the PWA
       // must not race it for the same event-scoped evidence task.
       if (intent.command.originSurface === "native_overlay") continue;
-      if (isWithinGpsRecoveryWindow(evidence.transitionAt)) {
+      if (isWithinGpsRecoveryWindow(evidence.transitionAt, nowMs)) {
         this.startBackgroundCompletion(intent);
       } else {
         await this.repository.markGpsEvidenceFailed(evidence.subjectId, "gps_recovery_window_expired");
