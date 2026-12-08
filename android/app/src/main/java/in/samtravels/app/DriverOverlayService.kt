@@ -257,11 +257,13 @@ class DriverOverlayService:Service(){
   transitionInFlight=true
   android.util.Log.i("DriverOverlayService", "transition_dispatch_accepted instance=${System.identityHashCode(this)} eventType=$event")
   presentation.setSavingStatus()
-  executor.execute{try{
+  executor.execute{
+   var eventId: String? = null
+   try{
    NativeStartupRecovery.ensure(db)
    startupRecoveryReady=true
    val snapshot=DriverWorkflowStore.snapshot(db)
-   val id=UUID.randomUUID().toString();val transitionAt=java.time.Instant.now().toString()
+   val id=UUID.randomUUID().toString();eventId=id;val transitionAt=java.time.Instant.now().toString()
    val command=JSONObject().put("schemaVersion",1).put("commandId",id).put("eventId",id).put("eventType",event)
     .put("originSurface","native_overlay").put("transitionAt",transitionAt).put("expectedPriorState",snapshot.optString("state"))
     .put("expectedRevision",snapshot.optInt("revision")).put("idempotencyKey",id).put("workflowVersion",2)
@@ -273,7 +275,8 @@ class DriverOverlayService:Service(){
     transitionInFlight=false
     refresh(if(evidenceSchedule.isSuccess)"Action recorded · GPS evidence pending" else "Action recorded · GPS evidence unavailable")
    }
-  }catch(e:Exception){runCatching{DriverWorkflowStore.markNeedsAttention(db,id,e.message?:"business_transition_rejected")};main.post{transitionInFlight=false;refresh("Action not recorded · "+(e.message?:"storage error"))}}}
+  }catch(e:Exception){eventId?.let{id->runCatching{DriverWorkflowStore.markNeedsAttention(db,id,e.message?:"business_transition_rejected")}};main.post{transitionInFlight=false;refresh("Action not recorded · "+(e.message?:"storage error"))}}}
+  }
  }
 
  private fun elapsedInterval():String{
