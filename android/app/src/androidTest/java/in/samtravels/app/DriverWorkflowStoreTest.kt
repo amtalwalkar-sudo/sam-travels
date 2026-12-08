@@ -84,6 +84,35 @@ class DriverWorkflowStoreTest {
         assertFalse(JSONObject(db.logBookEvents().list().single().json).has("gps"))
     }
 
+    @Test fun fuelEvidenceSidecarSupportsVerifiedFailedAndDeadlineBoundRetryStates() {
+        val transitionAt = java.time.Instant.now().toString()
+        val eventId = "fuel:feature:business-expenses:fuel:android-evidence-retry"
+        LocationEvidenceStore.ensurePending(db, "fuel_entry", eventId, transitionAt)
+        val id = LocationEvidenceStore.recordId("fuel_entry", eventId)
+        assertEquals("pending", JSONObject(db.records().get(id)!!.json)
+            .getJSONObject("data").getString("status"))
+
+        LocationEvidenceStore.verify(db, "fuel_entry", eventId, gps())
+        assertEquals("verified", JSONObject(db.records().get(id)!!.json)
+            .getJSONObject("data").getString("status"))
+        LocationEvidenceStore.fail(db, "fuel_entry", eventId, "late_retry")
+        assertEquals("verified", JSONObject(db.records().get(id)!!.json)
+            .getJSONObject("data").getString("status"))
+
+        val retryEventId = "fuel:feature:business-expenses:fuel:android-evidence-retry-failed"
+        LocationEvidenceStore.ensurePending(db, "fuel_entry", retryEventId, transitionAt)
+        LocationEvidenceStore.fail(db, "fuel_entry", retryEventId, "permission_denied")
+        assertTrue(LocationEvidenceStore.reactivate(db, "fuel_entry", retryEventId,
+            transitionAt, java.time.Instant.parse(transitionAt).plusSeconds(5)))
+        assertEquals("pending", JSONObject(db.records().get(
+            LocationEvidenceStore.recordId("fuel_entry", retryEventId),
+        )!!.json).getJSONObject("data").getString("status"))
+        LocationEvidenceStore.fail(db, "fuel_entry", retryEventId, "permission_denied",
+            java.time.Instant.parse(transitionAt).plusSeconds(6))
+        assertFalse(LocationEvidenceStore.reactivate(db, "fuel_entry", retryEventId,
+            transitionAt, java.time.Instant.parse(transitionAt).plusSeconds(31)))
+    }
+
     @Test fun competingPwaAndOverlayCommandsCannotBothQueueAtOneRevision() {
         val ready = CountDownLatch(2)
         val start = CountDownLatch(1)
