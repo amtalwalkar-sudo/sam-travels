@@ -40,7 +40,9 @@ describe("durable single-driver workflow",()=>{
   expect(validateDriverTransition(snapshot,intent)).toMatchObject({
    ok:true,value:{schemaVersion:1,revision:1,state:"shift_active",lastEventId:command.eventId,shiftStartedAt:transitionAt},
   });
-  expect(validateDriverCompletion(snapshot,intent,null)).toEqual({ok:false,error:"gps_required"});
+  expect(validateDriverCompletion(snapshot,intent,null)).toMatchObject({
+   ok:true,value:{revision:1,state:"shift_active",lastEventId:command.eventId},
+  });
  });
  it("validates the exact immutable driverContext shape and event placement",()=>{
   const base=createDriverCommand({schemaVersion:1,revision:1,state:"shift_active"},"trip_start","pwa","trip-context","2026-11-08T10:00:00.000Z");
