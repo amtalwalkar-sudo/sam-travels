@@ -44,5 +44,5 @@ export { driverPresentationContract, driverPresentationCssVars } from "./present
 export { WorkApplicationCoordinatorV1 } from "./application/work-application-coordinator";
 export type { WorkApplicationCoordinatorDependenciesV1 } from "./application/work-application-coordinator";
 
-export { isDriverWorkflowBlockedByForms } from "./application/driver-form-workflow-gate";
+export { isDriverWorkflowBlockedByForms, isDriverShiftEndBlockedByForms } from "./application/driver-form-workflow-gate";
 export type { DriverFormWorkflowGateInput } from "./application/driver-form-workflow-gate";
