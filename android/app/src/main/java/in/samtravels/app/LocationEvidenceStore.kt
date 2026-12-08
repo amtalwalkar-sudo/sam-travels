@@ -147,7 +147,7 @@ internal object LocationEvidenceStore {
                 "location_evidence_identity_conflict"
             }
             require(data.optString("status") == "failed") { "location_evidence_not_recoverable" }
-            require(LocationEvidencePolicy.isWithinEventWindow(data.getString("transitionAt"), now.toEpochMilli())) {
+            require(LocationEvidencePolicy.isWithinDriverEventWindow(data.getString("transitionAt"), now.toEpochMilli())) {
                 "gps_recovery_window_expired"
             }
             val timestamp = now.toString()
