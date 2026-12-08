@@ -20,6 +20,7 @@ export interface DriverWorkflowRepository {
   recordGpsEvidence(eventId: string, gps: GpsFix, now?: string): Promise<void>;
   markGpsEvidenceFailed(eventId: string, reason: string, now?: string): Promise<void>;
   reactivateGpsEvidence(eventId: string, now?: string): Promise<LocationEvidenceRecordV1>;
+  scheduleGpsEvidence?(eventId: string): Promise<boolean>;
   markNeedsAttention(eventId: string, reason: string): Promise<void>;
   listEvents(): Promise<DriverEvent[]>;
   listUndeliveredEvents(): Promise<DriverEvent[]>;
@@ -182,6 +183,7 @@ export class DriverWorkflowService {
       try {
         const evidence = await this.repository.getGpsEvidence(eventId);
         if (!evidence || evidence.status !== "pending") return;
+        if (this.repository.scheduleGpsEvidence && await this.repository.scheduleGpsEvidence(eventId)) return;
         const gps = await this.location.capture(intent.command.transitionAt);
         await this.repository.recordGpsEvidence(eventId, gps);
       } catch (cause) {
