@@ -115,6 +115,33 @@ describe("driver workflow independent GPS evidence", () => {
   expect(recordedEvent.evidenceStatus).toBe("pending");
  });
 
+ it("publishes GPS to derived consumers only after the independent evidence sidecar commits",async()=>{
+  const repo=new DexieDriverWorkflowRepository();
+  const transitionAt=new Date().toISOString();
+  const command=createDriverCommand(await repo.getSnapshot(),"shift_start","pwa","gps-sidecar-published",transitionAt);
+  let delivered=0;
+  const service=new DriverWorkflowService(
+   repo,
+   {capture:async at=>({...gps,fixAt:at})},
+   undefined,
+   async(eventId,fix)=>{
+    expect(eventId).toBe(command.eventId);
+    expect(fix).toMatchObject({latitude:gps.latitude,longitude:gps.longitude});
+    expect(await repo.getGpsEvidence(eventId)).toMatchObject({status:"verified",gps:fix});
+    delivered+=1;
+    throw new Error("derived_queue_temporarily_unavailable");
+   },
+  );
+  const result=await service.dispatchBackground(command);
+  expect(result.status).toBe("recorded");
+  for(let attempt=0;attempt<20&&delivered===0;attempt++) await new Promise(resolve=>setTimeout(resolve,0));
+  expect(delivered).toBe(1);
+  expect(await repo.getGpsEvidence(command.eventId)).toMatchObject({status:"verified"});
+  expect(await repo.getSnapshot()).toMatchObject({state:"shift_active",revision:1,lastEventId:command.eventId});
+  expect(await repo.listEvents()).toHaveLength(1);
+  expect((await browserDatabase.driverOutbox.toArray())).toHaveLength(1);
+ });
+
  it("records a driver action before GPS finishes and verifies evidence in the background",async()=>{
   const repo=new DexieDriverWorkflowRepository();
   const transitionAt=new Date().toISOString();
