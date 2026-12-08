@@ -192,23 +192,30 @@ class DriverOverlayService:Service(){
   }
  }}}
  private fun runRecovery(){
-  if(!startupRecoveryReady||activeLocationEventId!=null||transitionInFlight)return
+  if(!startupRecoveryReady||transitionInFlight)return
   executor.execute{try{
    NativeStartupRecovery.ensure(db)
    startupRecoveryReady=true
-   val intent=DriverWorkflowStore.firstRecoverableIntent(db)
-   if(intent==null){main.post{refresh("No pending action to recover")};return@execute}
-   val command=intent.optJSONObject("command")?:error("pending_command_missing");val id=command.optString("eventId")
-   if(!DriverRecoveryPolicy.isWithinGpsWindow(command.getString("transitionAt"))){
-    DriverWorkflowStore.markNeedsAttention(db,id,"gps_recovery_window_expired")
-    main.post{refresh("GPS evidence window expired · reissue the action when ready")}
-    return@execute
+   val legacyPending=DriverWorkflowStore.listIntents(db).filter{intent->
+    val command=intent.optJSONObject("command")
+    command?.optString("originSurface")=="native_overlay"&&
+     intent.optString("status") in setOf("pending_location","needs_attention")
    }
-   val resumed=DriverWorkflowStore.reactivate(db,id)
-   main.post{
-    if(transitionInFlight||activeLocationEventId!=null)return@post
-    acquireLocation(id,command,resumed)
+   for(intent in legacyPending){
+    val command=intent.optJSONObject("command")?:continue
+    val id=command.optString("eventId")
+    runCatching{
+     if(intent.optString("status")=="needs_attention")DriverWorkflowStore.reactivate(db,id)
+     DriverWorkflowStore.complete(db,id,null)
+    }
    }
+   val pendingEvidence=DriverWorkflowStore.listPendingGpsEvidence(db)
+   pendingEvidence.forEach{evidence->
+    val id=evidence.optString("subjectId")
+    if(id.isNotBlank())runCatching{DriverLocationCaptureScheduler.schedule(applicationContext,id)}
+     .onFailure{DriverWorkflowStore.markGpsEvidenceFailed(db,id,"evidence_worker_schedule_failed")}
+   }
+   main.post{refresh(if(pendingEvidence.isNotEmpty())"GPS evidence recovery scheduled" else "No pending GPS evidence")}
   }catch(e:Exception){main.post{refresh("Recovery unavailable · "+(e.message?:"retry later"))}}}
  }
  private fun runSwipeTransition(){
