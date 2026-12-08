@@ -18,14 +18,14 @@
 
 - Work/Shift is the sole authority for shift odometer readings and business-kilometre calculation.
 - PWA and Capacitor/native Android use the same v2 command fields and validation. Room is authoritative on installed Android; IndexedDB is authoritative for browser-only PWA use.
-- UI values are drafts only. A reading becomes authoritative only when the corresponding shift transition, event, projection and outbox are committed atomically.
+- UI values are drafts only. A reading becomes authoritative only when the corresponding shift transition, event, projection and outbox are committed atomically. The draft itself must be a durable shared-form working copy, not component-local React state: retain it across navigation, app background/close, WebView recreation and supported process/device recovery without creating an odometer fact or advancing Work state.
 - GPS, trip routes, fares, elapsed time and estimated map distance never substitute for odometer readings.
 
 ## Shift start
 
 - Every v2 shift start requires a non-negative whole-kilometre odometer reading.
 - The first-ever shift has no previous reading: the field starts empty and personal kilometres are reported as “Not available (first shift)”.
-- Later shift starts prefill the last confirmed shift-end reading. A reading below that value is rejected.
+- Later shift starts prefill the last confirmed shift-end reading. A reading below that value is rejected. The prefilled/edited value remains a recoverable draft until the explicit shift_start commit succeeds.
 - If the driver enters a higher reading, the command records the previous confirmed reading and the exact difference as personal kilometres. This is part of the immutable shift-start event.
 - The confirmed start reading becomes the current shift's start reading and the latest confirmed odometer reading.
 
@@ -34,7 +34,7 @@
 - Every v2 shift end requires a non-negative whole-kilometre reading greater than or equal to that shift's confirmed start reading.
 - Business kilometres are calculated as end reading minus start reading. The client-provided calculated value is checked again at the authoritative commit boundary; it is not trusted as an independent input.
 - The confirmed end reading becomes the latest confirmed reading for the next shift.
-- A failed or interrupted shift-end command does not update the confirmed reading or create a daily distance contribution.
+- A failed or interrupted shift-end command does not update the confirmed reading or create a daily distance contribution. Preserve the same shift-end odometer working copy for retry; do not lose or silently replace the driver's entered value.
 
 ## Daily business-kilometre projection
 
