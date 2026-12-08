@@ -223,7 +223,7 @@ class DriverLocationCaptureWorker(context: Context, parameters: WorkerParameters
         val transitionAt = evidence.optString("transitionAt")
         val withinWindow = LocationEvidencePolicy.isWithinDriverEventWindow(transitionAt, System.currentTimeMillis())
         if (withinWindow) return Result.retry()
-        return fail(eventId, if (withinWindow) reason else "gps_recovery_window_expired")
+        return fail(eventId, reason)
     }
 
     private fun retryOrFailFromInput(reason: String): Result {
