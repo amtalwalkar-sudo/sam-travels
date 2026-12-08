@@ -229,11 +229,6 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
     "GPS evidence retry must not duplicate the already-recorded trip event");
 
   await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
-  const recoveredEvents = await readBrowserDriverEvents(page);
-  assert.equal(recoveredEvents.filter(event => event.command.eventType === "trip_create").length, 1,
-    "retry must commit exactly one trip event for the original pending action");
-
-  await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
   await exerciseWorkIntentPersistenceFailure(page,
     () => completeWorkSwipe(page, "Start trip"),
     () => page.getByRole("heading", { name: "Trip Active", exact: true }).waitFor({ state: "visible" }),
