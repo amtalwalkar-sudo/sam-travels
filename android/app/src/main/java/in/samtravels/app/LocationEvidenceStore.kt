@@ -58,6 +58,48 @@ internal object LocationEvidenceStore {
         db.records().put(StoredRecord(id, envelope.toString(), row.schemaVersion, timestamp))
     }
 
+    fun getDriverEvent(db: LocalDatabase, eventId: String): JSONObject? =
+        db.records().get(recordId("driver_event", eventId))
+            ?.let { JSONObject(it.json).optJSONObject("data") }
+
+    fun listPendingDriverEvents(db: LocalDatabase): List<JSONObject> =
+        db.records().list().filter { it.id.startsWith("location-evidence:driver_event:") }
+            .mapNotNull { row -> runCatching { JSONObject(row.json).getJSONObject("data") }.getOrNull() }
+            .filter { it.optString("status") == "pending" }
+
+    fun listDriverEvents(db: LocalDatabase): List<JSONObject> =
+        db.records().list().filter { it.id.startsWith("location-evidence:driver_event:") }
+            .mapNotNull { row -> runCatching { JSONObject(row.json).getJSONObject("data") }.getOrNull() }
+
+    fun recordDriverEvent(db: LocalDatabase, eventId: String, gps: JSONObject, now: Instant = Instant.now()) {
+        db.runInTransaction { verify(db, "driver_event", eventId, gps, now) }
+    }
+
+    fun failDriverEvent(db: LocalDatabase, eventId: String, reason: String, now: Instant = Instant.now()) {
+        db.runInTransaction { fail(db, "driver_event", eventId, reason, now) }
+    }
+
+    fun reactivateDriverEvent(db: LocalDatabase, eventId: String, now: Instant = Instant.now()): JSONObject {
+        var result: JSONObject? = null
+        db.runInTransaction {
+            val id = recordId("driver_event", eventId)
+            val row = db.records().get(id) ?: error("location_evidence_missing")
+            val envelope = JSONObject(row.json)
+            val data = envelope.getJSONObject("data")
+            require(data.optString("status") == "failed") { "location_evidence_not_recoverable" }
+            require(LocationEvidencePolicy.isWithinEventWindow(data.getString("transitionAt"), now.toEpochMilli())) {
+                "gps_recovery_window_expired"
+            }
+            val timestamp = now.toString()
+            data.put("status", "pending").put("updatedAt", timestamp).remove("reason")
+            envelope.put("revision", envelope.optInt("revision", 0) + 1)
+                .put("updatedAt", timestamp).put("data", data)
+            db.records().put(StoredRecord(id, envelope.toString(), row.schemaVersion, timestamp))
+            result = data
+        }
+        return result ?: error("location_evidence_recovery_failed")
+    }
+
     fun fail(
         db: LocalDatabase,
         subjectType: String,
