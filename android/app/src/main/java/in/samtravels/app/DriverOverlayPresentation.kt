@@ -16,7 +16,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
-import java.util.concurrent.Executor
 
 /**
  * Owns only the native overlay's disposable presentation and WindowManager views.
@@ -25,8 +24,7 @@ import java.util.concurrent.Executor
  */
 internal class DriverOverlayPresentation(
     private val context: Context,
-    private val db: LocalDatabase,
-    private val executor: Executor,
+    private val financialActions: DriverFinancialFormActions,
     private val main: Handler,
     private val swipePresentation: DriverSwipePresentationContract,
     private val elapsedText: () -> String,
@@ -228,10 +226,10 @@ internal class DriverOverlayPresentation(
         cancelButton = cancel
         content.addView(cancel)
 
-        cancellationFeePanel = DriverCancellationFeePanel(context, db, executor, main) { message ->
+        cancellationFeePanel = DriverCancellationFeePanel(context, financialActions) { message ->
             onRefresh(message)
         }.also { it.attach(content) }
-        tripFinancialPanel = DriverTripFinancialPanel(context, db, executor, main) { message ->
+        tripFinancialPanel = DriverTripFinancialPanel(context, financialActions) { message ->
             onRefresh(message)
         }.also { it.attach(content) }
         recoveryButton = Button(context).apply {
