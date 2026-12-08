@@ -1,0 +1,113 @@
+import "fake-indexeddb/auto";
+import { beforeEach, describe, expect, it } from "vitest";
+import { browserDatabase } from "../packages/storage-browser/src/database";
+import { DexieDriverWorkflowRepository } from "../packages/storage-browser/src/driver-workflow";
+import { createDriverCommand, DriverWorkflowService } from "../packages/features/work";
+import type { GpsFix } from "../packages/core/src/types";
+
+const gps: GpsFix = {
+  latitude: 19.076, longitude: 72.8777, horizontalAccuracyM: 8,
+  fixAt: "2026-11-03T10:00:00.000Z", provider: "browser-geolocation",
+};
+describe("driver workflow independent GPS evidence", () => {
+  beforeEach(async () => { await browserDatabase.delete(); await browserDatabase.open(); });
+
+ it("records the driver action immediately while GPS evidence remains pending",async()=>{
+  const repo=new DexieDriverWorkflowRepository();
+  const transitionAt=new Date().toISOString();
+  const command=createDriverCommand(await repo.getSnapshot(),"shift_start","pwa","gps-does-not-block",transitionAt);
+  let resolveCapture:(fix:GpsFix)=>void=()=>undefined;
+  const capture=new Promise<GpsFix>(resolve=>{resolveCapture=resolve});
+  const service=new DriverWorkflowService(repo,{capture:()=>capture});
+  const result=await service.dispatch(command);
+  expect(result.status).toBe("recorded");
+  expect(result.snapshot).toMatchObject({state:"shift_active",revision:1,lastEventId:command.eventId});
+  expect(await repo.listPending()).toHaveLength(0);
+  expect(await repo.getGpsEvidence(command.eventId)).toMatchObject({status:"pending",subjectType:"driver_event",subjectId:command.eventId});
+  expect(await repo.listEvents()).toHaveLength(1);
+  const nextCommand=createDriverCommand(result.snapshot,"shift_end","pwa","gps-does-not-block-next",new Date(Date.parse(transitionAt)+1_000).toISOString());
+  const nextResult=await service.dispatch(nextCommand);
+  expect(nextResult.status).toBe("recorded");
+  expect(nextResult.snapshot).toMatchObject({state:"idle",revision:2,lastEventId:nextCommand.eventId});
+  expect(await repo.listPending()).toHaveLength(0);
+  expect((await repo.listGpsEvidence()).filter(item=>item.status==="pending")).toHaveLength(2);
+  resolveCapture({...gps,fixAt:transitionAt});
+  await new Promise(resolve=>setTimeout(resolve,0));
+  expect(await repo.getGpsEvidence(command.eventId)).toMatchObject({status:"verified"});
+  expect(await repo.getGpsEvidence(nextCommand.eventId)).toMatchObject({status:"verified"});
+  expect(await repo.listEvents()).toHaveLength(2);
+  expect((await browserDatabase.table("driverOutbox").toArray())).toHaveLength(2);
+ });
+ it("recovers pending GPS evidence after restart without duplicating the driver event or outbox",async()=>{
+  const firstRepo=new DexieDriverWorkflowRepository();
+  const transitionAt=new Date().toISOString();
+  const command=createDriverCommand(await firstRepo.getSnapshot(),"shift_start","pwa","evidence-restart",transitionAt);
+  let resolveOldCapture:(fix:GpsFix)=>void=()=>undefined;
+  const oldCapture=new Promise<GpsFix>(resolve=>{resolveOldCapture=resolve});
+  const firstService=new DriverWorkflowService(firstRepo,{capture:()=>oldCapture});
+  const committed=await firstService.dispatch(command);
+  expect(committed.snapshot.revision).toBe(1);
+  await browserDatabase.close();
+  await browserDatabase.open();
+
+  const recoveredRepo=new DexieDriverWorkflowRepository();
+  const recoveredService=new DriverWorkflowService(recoveredRepo,{capture:async at=>({...gps,fixAt:at})});
+  await recoveredService.resumePendingBackground();
+  await new Promise(resolve=>setTimeout(resolve,0));
+  expect(await recoveredRepo.getGpsEvidence(command.eventId)).toMatchObject({status:"verified"});
+  expect(await recoveredRepo.getSnapshot()).toMatchObject({revision:1,state:"shift_active",lastEventId:command.eventId});
+  expect(await recoveredRepo.listEvents()).toHaveLength(1);
+  expect((await browserDatabase.table("driverOutbox").toArray())).toHaveLength(1);
+
+  resolveOldCapture({...gps,fixAt:transitionAt});
+  await new Promise(resolve=>setTimeout(resolve,0));
+  expect(await recoveredRepo.listEvents()).toHaveLength(1);
+  expect((await browserDatabase.table("driverOutbox").toArray())).toHaveLength(1);
+ });
+ it("keeps the recorded driver action when background GPS acquisition fails",async()=>{
+  const repo=new DexieDriverWorkflowRepository();
+  const transitionAt=new Date().toISOString();
+  const command=createDriverCommand(await repo.getSnapshot(),"shift_start","pwa","gps-fails-later",transitionAt);
+  const service=new DriverWorkflowService(repo,{capture:async()=>{throw new Error("permission_denied")}});
+  const result=await service.dispatch(command);
+  expect(result.status).toBe("recorded");
+  expect(result.snapshot.revision).toBe(1);
+  await new Promise(resolve=>setTimeout(resolve,0));
+  expect(await repo.getIntent(command.eventId)).toMatchObject({status:"recorded"});
+  expect(await repo.getGpsEvidence(command.eventId)).toMatchObject({status:"failed",reason:"permission_denied"});
+  expect(await repo.listEvents()).toHaveLength(1);
+  expect((await browserDatabase.table("driverOutbox").toArray())).toHaveLength(1);
+ });
+
+ it("records a driver action before GPS finishes and verifies evidence in the background",async()=>{
+  const repo=new DexieDriverWorkflowRepository();
+  const transitionAt=new Date().toISOString();
+  const command=createDriverCommand(await repo.getSnapshot(),"shift_start","pwa","cmd-background",transitionAt);
+  let finishGps:(fix:GpsFix)=>void=()=>{throw new Error("GPS resolver not initialized")};
+  const service=new DriverWorkflowService(repo,{capture:()=>new Promise(resolve=>{finishGps=resolve})});
+  const statusChanges:number[]=[];
+  const unsubscribe=service.subscribeStatus(()=>statusChanges.push(Date.now()));
+  const result=await service.dispatchBackground(command);
+
+  expect(result.status).toBe("recorded");
+  expect(result.snapshot.revision).toBe(1);
+  expect((await repo.getSnapshot()).revision).toBe(1);
+  expect((await repo.getIntent(command.eventId))?.status).toBe("recorded");
+  expect(await repo.getGpsEvidence(command.eventId)).toMatchObject({status:"pending"});
+
+  finishGps({...gps,fixAt:transitionAt});
+  for(let attempt=0;attempt<20&&(await repo.getGpsEvidence(command.eventId))?.status!=="verified";attempt++){
+   await new Promise(resolve=>setTimeout(resolve,0));
+  }
+  expect((await repo.getSnapshot()).revision).toBe(1);
+  expect((await repo.getGpsEvidence(command.eventId))?.status).toBe("verified");
+  expect(await repo.listEvents()).toHaveLength(1);
+  expect((await browserDatabase.driverOutbox.toArray())).toHaveLength(1);
+  expect(statusChanges.length).toBeGreaterThan(0);
+  unsubscribe();
+ });
+
+
+
+
+});
