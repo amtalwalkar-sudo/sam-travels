@@ -91,6 +91,18 @@ The event's immutable initial `evidenceStatus` may remain `pending`; the sidecar
 
 The Android Native contract also contained a stale in-app Internet Access master-toggle requirement. The Network Access contract and the owner's offline-first addendum explicitly reject that toggle. The Android Native contract now follows the shared rule: connectivity is environmental, optional network calls use the shared gateway, and local driver/GPS operations never wait for internet.
 
+## 5. Additional financial continuity gap: Fare submitted after End Shift
+
+The approved rule permits the driver to end a shift while a completed-trip Fare remains pending. That creates a valid state in which the Fare form is submitted after the originating shift has already ended.
+
+**Contract correction:** Financial submission closes the financial obligation; it does not itself mutate the current Work state. If a shift is still active, Work remains `shift_active` (subject to the 04:00 boundary and other gates). If the shift has already ended, Work remains `idle`; submitting Fare must not reopen the ended shift, synthesize another shift, or display Going to pickup. The next shift requires an explicit Start shift.
+
+**Source evidence:** `DriverWorkflowFinancialGuards.kt` and the PWA form gate allow manual End Shift with pending Fare while blocking new trip creation. `TripFinancialService` updates the financial obligation; it does not issue a shift_start or trip_create command. The pending form remains discoverable after the shift ends.
+
+**Code/test status:** The continuation contract and Work/Drive UX contract now specify this conditional state behaviour. A regression test was added to `tests/driver-workflow-v2.test.ts` for End Ride → Fare pending → End Shift → submit Fare while idle, asserting the state/revision/event list remain unchanged and no synthetic trip is created. This test has not yet run on the latest head.
+
+**Still open:** Current code permits a subsequent `shift_start` while a previous Fare remains pending. The product rule has not explicitly decided whether that should be allowed. It remains an owner decision; do not infer approval from implementation.
+
 ## 6. Required verification still outstanding
 
 This reconciliation has not rerun tests or CI. Do not treat the document commits as test evidence.
@@ -157,7 +169,7 @@ The approved single-car/single-driver contract requires Work to use the sole act
 **Status:** Confirmed implementation/readiness gap; not yet implemented or tested. The normative rule exists in `SINGLE_CAR_SINGLE_DRIVER_OWNERSHIP_CONTRACT.md` and is now cross-referenced from `DRIVER_WORKFLOW_CONTRACT.md`.
 
 
-## 11. Additional GPS event-type implementation gap corrected
+## 10. Additional GPS event-type implementation gap corrected
 
 The 04:00 contract reconciliation uncovered that the implementation had not followed the six-event GPS boundary: Browser `completeIntent` and Android `DriverWorkflowStore.complete` created a pending evidence sidecar unconditionally, and the native overlay scheduled GPS work unconditionally. This meant a confirmed `shift_rotate` also triggered GPS capture.
 
@@ -170,7 +182,7 @@ The 04:00 contract reconciliation uncovered that the implementation had not foll
 
 **Status:** Code and regression tests have been authored. No test or CI result is claimed until the latest commit's required jobs actually run and pass.
 
-## 10. Additional driver-input durability gap: odometer form drafts
+## 11. Additional driver-input durability gap: odometer form drafts
 
 The Work/Drive UX and Form Architecture contracts require recoverable working copies for interrupted forms. The Work/Shift Odometer contract now makes this explicit for shift-start, shift-end and 04:00 boundary readings.
 
