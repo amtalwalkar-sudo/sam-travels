@@ -60,7 +60,7 @@ export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
     setBoundaryOdometer("");
   }, [workspace.driver?.state, workspace.driver?.lastConfirmedOdometerKm, workspace.driver?.shiftStartOdometerKm]);
   const {
-    driver, pending, gpsEvidencePending, gpsEvidenceFailed, gpsEvidenceFailures, pendingBlocksWorkflow, pendingBoundary, boundaryAt, driverBusy,
+    driver, pending, gpsEvidencePending, gpsEvidenceFailed, gpsEvidenceFailures = [], pendingBlocksWorkflow, pendingBoundary, boundaryAt, driverBusy,
     driverMessage, shiftOn, hasWorkDriverSelection,
     pendingCancellationFees, cancellationFeeDrafts, cancellationFeeBusy,
     pendingCompletedTripFinancials, completedTripFinancialDrafts, completedTripFinancialBusy, completedTripFinancialSummaries,
