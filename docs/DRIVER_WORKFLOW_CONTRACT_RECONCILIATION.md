@@ -258,3 +258,13 @@ The driver can submit Fare, Toll, Parking and Cancellation Fee, and the applicat
 - Cover zero Fare/fee, optional Toll/Parking, customer-paid versus driver-paid expenses, correction history, missing legacy context, offline/reload and Browser/Android parity.
 
 **Status:** Confirmed UI/read-model gap; the UX contract is updated, but the Timeline financial detail placeholder remains in code and has not been replaced or acceptance-tested.
+
+## 16. Android overlay/GPS permission coupling — explicit platform limitation
+
+The overlay contract previously described `SYSTEM_ALERT_WINDOW` permission as the overlay prerequisite but did not explain the additional location-permission gate in the implementation.
+
+**Source finding:** `DriverWorkflowPlugin.enableOverlay()` requests the Android location permission before `startOverlay()`. `AndroidManifest.xml` declares `DriverOverlayService` as `foregroundServiceType="location|specialUse"`, and `DriverOverlayService` starts with both foreground-service types on API 34+ (location on earlier supported API levels). This couples overlay startup availability to location permission on Android versions enforcing location-FGS prerequisites.
+
+**Contract clarification:** `DRIVER_OVERLAY_CONTRACT.md` now explicitly separates `SYSTEM_ALERT_WINDOW` from event-location permission, records the current location-FGS coupling, and states that denial may make the overlay unavailable but must never block the PWA or the underlying business transition. GPS evidence failure remains a separate status.
+
+**Still open:** Whether the product should accept this Android platform coupling or fund a separate service strategy that keeps the overlay available without location permission. Do not remove the location gate or change FGS types without API-level analysis and physical-device testing. Verify Android 13 and API 34+ permission denial/revocation paths separately. Physical-device acceptance remains deferred.
