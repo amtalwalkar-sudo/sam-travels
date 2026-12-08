@@ -2,17 +2,12 @@ import type { NetworkGateway } from "../../../core/src/network";
 import type { RecordRepository } from "../../../core/src/repositories";
 import type { RecordEnvelope } from "../../../core/src/types";
 import type { DriverEvent } from "../../../domain/src/driver-workflow";
-import { FuelLocationEvidenceQueue, FUEL_LOCATION_CAPTURE_POLICY_V1 } from "./fuel-location-evidence-queue";
+import { FuelLocationEvidenceQueue } from "./fuel-location-evidence-queue";
 export { FUEL_LOCATION_CAPTURE_POLICY_V1 } from "./fuel-location-evidence-queue";
 import type { ReverseGeocoderAdapter, TimelineLocationEnrichment, TimelineLocationMap } from "./timeline-reverse-geocoding";
 import type { TimelineEnrichmentRecord } from "./timeline-enrichment-record";
 import { monotonicTimelineEnvelopeUpdatedAt, reconcileTimelineEnrichment } from "./timeline-enrichment-reconciliation";
 export const TIMELINE_ENRICHMENT_RECORD_PREFIX = "timeline-enrichment:";
-export const FUEL_LOCATION_CAPTURE_POLICY_V1 = Object.freeze({
-  version: "location-evidence.v1" as const,
-  maxFixAgeMs: 30_000,
-  maxAccuracyMeters: 50,
-});
 const MAX_BATCH_SIZE = 5;
 const SUCCESS_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const NEGATIVE_CACHE_TTL_MS = 60 * 60 * 1000;
@@ -23,9 +18,6 @@ const eligibleEvents = new Set([
 ]);
 function recordId(eventId: string) {
   return TIMELINE_ENRICHMENT_RECORD_PREFIX + eventId;
-}
-function fuelEvidenceId(eventId: string) {
-  return "location-evidence:fuel_entry:" + eventId;
 }
 /**
  * Durable, separately-owned derived data. Source DriverEvent rows are only read;
