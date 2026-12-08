@@ -128,7 +128,10 @@ export class BusinessExpensesService {
     };
     return this.records.create({
       id, data, source: input.source, businessDate: data.businessDate,
-      operation: input.operation, now: committedAt, additionalRecords: [evidenceEnvelope],
+      operation: input.operation, now: committedAt,
+      // Historical imports are not new driver actions and must not trigger GPS
+      // capture or imply a retrospective evidence requirement.
+      additionalRecords: input.source === "import" ? [] : [evidenceEnvelope],
     }) as Promise<RecordEnvelope<FuelPurchaseV1>>;
   }
 
