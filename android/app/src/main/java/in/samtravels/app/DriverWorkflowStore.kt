@@ -162,13 +162,7 @@ object DriverWorkflowStore {
             result = intent
         }
         rejection?.let { error(it) }
-        val queued = result ?: error("intent_enqueue_failed")
-        if (queued.optString("status") == "pending_location") {
-            complete(db, queued.getJSONObject("command").getString("eventId"), null, createdAt)
-            return db.records().get("driver-intent:" + queued.getJSONObject("command").getString("eventId"))
-                ?.let { JSONObject(it.json) } ?: error("driver_intent_missing_after_commit")
-        }
-        return queued
+        return result ?: error("intent_enqueue_failed")
     }
 
     fun complete(db: LocalDatabase, eventId: String, gps: JSONObject? = null, nowInstant: Instant = Instant.now()): JSONObject {
