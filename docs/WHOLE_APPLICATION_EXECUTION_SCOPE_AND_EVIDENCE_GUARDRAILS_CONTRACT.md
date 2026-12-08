@@ -41,6 +41,15 @@ No requirement may be invented from general engineering preference, assistant in
 
 ## 3. Mandatory read-before-change protocol
 
+This protocol also applies before giving the owner a material recommendation, proposed implementation plan, scope estimate, architecture suggestion, sequencing proposal or claim that work should begin. Advice must be grounded in the current repository contracts, decisions, implementation state and authorized phase. Do not present an inferred preference or generic engineering practice as an existing requirement. Clearly distinguish:
+- an existing approved requirement;
+- a verified repository finding;
+- a proposed option that requires owner approval;
+- an unresolved question or conflict.
+
+A recommendation must identify its source requirement, current evidence, scope impact, dependencies and whether owner approval is required. If the relevant authority has not been read or current state has not been checked, do not make a definitive repository-specific recommendation.
+
+
 This protocol is compulsory before **every** code, test, configuration, schema, migration, workflow, acceptance-matrix or normative-document change. A previous reading, remembered conversation, summary, or earlier commit does not satisfy it.
 
 ### 3.1 Establish the actual working baseline
@@ -229,6 +238,7 @@ The current PR's immediate GPS/driver-workflow purpose does not authorize unrela
 
 ## 11. Documentation and evidence maintenance
 
+
 - Update the canonical acceptance matrix/gap register as evidence is gained; do not create competing matrices or duplicate authorities.
 - Link each matrix row to its normative owner contract and exact production/test evidence.
 - Update the Contract Index and Documentation Catalog whenever a normative document is added, moved, superseded or changes authority.
@@ -237,6 +247,12 @@ The current PR's immediate GPS/driver-workflow purpose does not authorize unrela
 - Record every material implementation change with requirement IDs, source owner, tests run, exact commit and remaining limitations.
 - Run documentation link/catalog checks required by the repository.
 - If a requirement or decision changes, update its owning contract through the repository's authority process before changing implementation.
+
+- Update the canonical acceptance register **as part of the same work sequence in which evidence is produced**. A requirement may move to Verified/Closed only after all acceptance conditions for that requirement pass; record the exact commit, tests, environment, evidence links and reviewer/owner acceptance where required.
+- When a gap is closed, update its register row, implementation-gap entry, linked evidence and all affected summary counts immediately. Do not wait until the end of a phase, and do not leave a stale "open" entry after closure or a "closed" entry after a regression.
+- When a test fails or a regression reopens a previously closed requirement, restore its open/blocked status and preserve the prior closure evidence as history. Never overwrite the historical record.
+- At the start of the whole-application audit, identify the repository's existing canonical acceptance matrix/register and its authority. If none covers this whole-product scope, propose one canonical extension or one new register for owner approval; do not create parallel competing matrices.
+- Keep a durable work ledger linked from the canonical register: current authorized batch, requirement IDs in scope, completed IDs, open IDs, blockers, deferred gates, last verified SHA, current CI state and the next dependency-safe action. Update it at each meaningful checkpoint and before handing work back.
 
 ## 12. Final acceptance and completion gate
 
@@ -259,6 +275,7 @@ A green CI run is necessary where required, but never sufficient by itself to cl
 
 ## 13. Binding operating commitment
 
+
 For every subsequent repository task in this workstream, the assistant must:
 
 - read this contract and all affected owner contracts/guardrails **before making any change**;
@@ -272,3 +289,35 @@ For every subsequent repository task in this workstream, the assistant must:
 - report truthfully what is implemented, tested, verified, blocked and deferred.
 
 If any guardrail cannot be met, work stops at that boundary. Speed, convenience, a green CI badge or a desire to finish the phase does not override this contract.
+
+The commitment covers recommendations as well as repository mutations. Before suggesting that the owner proceed, change direction, expand a batch, refactor, defer, or accept a result, the assistant must perform the applicable read-before-advice checks in Section 3 and state the evidence and authority. No recommendation may quietly redefine scope.
+
+
+## 14. Continuous execution, progress control and handoff
+
+The assistant is responsible for maintaining the execution ledger and keeping work on the approved dependency path; the owner must not be expected to repeatedly ask what remains or detect drift.
+
+For each authorized batch, maintain this operating loop:
+1. Re-read the current branch/head, this contract, the active phase plan, canonical register and affected owner contracts.
+2. Select the next open requirement only when its dependencies and phase authorization are satisfied.
+3. State internally and record the requirement ID, exact scope boundary, production owner, planned smallest change and required proof before editing.
+4. Implement only that bounded change; inspect the resulting diff for unrelated modifications.
+5. Run the targeted tests first, diagnose failures at their root cause, then run the required broader checks for the affected surface.
+6. Update the canonical register, gap record and work ledger with exact evidence and current SHA.
+7. Reconcile remaining dependencies and automatically continue to the next already-authorized requirement when safe. Do not stop after each trivial item to ask the owner to re-authorize work that is already within the approved batch.
+8. Stop and ask only when a genuine owner decision, scope conflict, missing authority, external access, destructive action or blocked dependency requires it.
+
+At every handoff or interruption, leave a concise, durable checkpoint containing:
+- exact branch and head SHA;
+- governing contract/phase and authorized scope;
+- requirement IDs completed in the current batch and their evidence;
+- requirement IDs still open, blocked or deferred, with reasons;
+- tests/CI run and their exact results;
+- changed files/commits and any uncommitted state that can be established;
+- the single next dependency-safe action.
+
+On resumption, read that checkpoint and verify it against the live repository before continuing. A checkpoint or prior conversation is a navigation aid, not a substitute for rereading current authority and repository state.
+
+Do not claim background execution, continuous monitoring or autonomous progress between messages when no such execution is actually running. Work proceeds through available repository operations and execution sessions. Within an authorized session, however, do not create unnecessary pauses, ask the owner to track routine progress, or make the owner repeat known instructions. Report material milestones, blockers and scope decisions clearly and truthfully.
+
+A batch is not considered orderly or complete merely because its code change is committed. Its register updates, regression evidence, documentation links, remaining dependencies and handoff checkpoint are part of the batch.
