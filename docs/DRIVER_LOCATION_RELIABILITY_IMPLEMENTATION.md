@@ -82,3 +82,10 @@ The approved gps-event-fix-v1 contract in this plan requires a 30-second maximum
 The worker declares three attempts at approximately 10-second intervals, but its deadline is 120 seconds, despite comments saying 30 seconds. Direct command validation uses the 30-second MAX_FIX_AGE_MILLIS, so initial supplied evidence and background sidecar evidence currently disagree.
 
 **Status: NOT CONFORMANT.** This implementation plan's 30-second requirement remains authoritative; the 120-second implementation/test behaviour is not an approved change. Correct all Driver-event paths to one 30,000 ms deadline and replace the two-minute acceptance test with exact-boundary rejection tests before claiming GPS event evidence complete. See whole-product register §12.30 / WPR-0102.
+
+
+## Attempt-count authority conflict — 2026-12-09
+
+The three-attempt statement in §3 matches the current Android implementation, but it conflicts with an earlier user-approved project requirement recorded in the project continuation context: 12 bounded attempts at 10-second intervals. This audit does not silently supersede that user instruction. Track as AUTH-11 in the canonical whole-product register pending explicit owner confirmation of the attempt count.
+
+The 30-second original event-time evidence deadline and <=50m accuracy rule remain mandatory under either attempt count. The current 120-second Android sidecar/recovery window is non-compliant and must be corrected; the attempt count must be resolved separately before changing MAX_ATTEMPTS. Do not extend the evidence deadline to accommodate more attempts, and do not accept a late fix.
