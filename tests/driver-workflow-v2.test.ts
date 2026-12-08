@@ -156,6 +156,13 @@ describe("version 2 Work trip lifecycle",()=>{
   const formsReady={cancellationFeesReady:true,completedTripFinancialsReady:true,pendingCancellationFees:0,
    pendingCompletedTripFinancials:1,cancellationFeeBusy:false,completedTripFinancialBusy:false,pendingDriverIntents:0,pendingBoundary:false};
   expect(isDriverWorkflowBlockedByForms(formsReady)).toBe(true);
+  // The durable command boundary must reject a new trip while Fare is pending,
+  // even when a caller bypasses the disabled swipe control.
+  fixAt=new Date(base+3_500).toISOString();
+  const pendingFareSnapshot=await repository.getSnapshot();
+  const prematureTrip=createDriverCommandV2(pendingFareSnapshot,"trip_create","pwa","trip-v2-premature",fixAt);
+  await expect(service.dispatch(prematureTrip)).rejects.toThrow("trip_completed_financials_required");
+  expect(await repository.getIntent("trip-v2-premature")).toBeUndefined();
   // The UI gate must keep the driver on shift_active until the required Fare form is submitted.
   await submitCompletedTripFinancials(recordsRepository,"web","trip-v2-1",{farePaise:0},"trip-v2-1-fare");
   expect(isDriverWorkflowBlockedByForms({...formsReady,pendingCompletedTripFinancials:0})).toBe(false);
