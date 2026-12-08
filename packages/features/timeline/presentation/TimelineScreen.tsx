@@ -315,7 +315,7 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
       category: eventKind(event).toUpperCase(),
       status: event.command.eventType === "cancel_ride" || event.command.eventType === "ride_cancel"
         ? "Cancelled attempt" : event.command.eventType === "end_ride" || event.command.eventType === "trip_end"
-          ? "Completed" : "Recorded",
+          ? "Completed" : event.command.eventType === "shift_rotate" ? "Shift rotated" : "Recorded",
       time: formatTimelineEventTime(event.command.transitionAt) + " · " + formatTimelineDate(selectedDate),
       duration: eventDescription(event, allEvents),
       location,
