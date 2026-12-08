@@ -94,7 +94,9 @@ describe("driver workflow independent GPS evidence", () => {
   expect(await repo.getGpsEvidence(command.eventId)).toMatchObject({status:"failed",reason:"accuracy_exceeds_50m"});
   expect(await repo.listEvents()).toHaveLength(1);
   expect((await browserDatabase.driverOutbox.toArray())).toHaveLength(1);
-  expect(await repo.listEvents()).toMatchObject([{gps:undefined,evidenceStatus:"pending"}]);
+  const recordedEvent=(await repo.listEvents())[0];
+  expect(recordedEvent).not.toHaveProperty("gps");
+  expect(recordedEvent.evidenceStatus).toBe("pending");
  });
 
  it("records a driver action before GPS finishes and verifies evidence in the background",async()=>{
