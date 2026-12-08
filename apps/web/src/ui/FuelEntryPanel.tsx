@@ -184,7 +184,7 @@ export function FuelEntryPanel() {
     ...fuelPurchases.map(purchase => purchase.data.businessDate),
   ]), [dailyExpenseOutputs, fuelPurchases]);
 
-  return <aside className="fuel-entry-launcher" aria-label="Fuel entry">
+  return <aside className={"fuel-entry-launcher" + (open ? " is-open" : "")} aria-label="Fuel entry">
     <button className="fuel-entry-toggle" type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}>
       {open ? "Close fuel entry" : "＋ Fuel entry"}
     </button>

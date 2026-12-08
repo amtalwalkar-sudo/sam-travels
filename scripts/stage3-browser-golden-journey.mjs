@@ -150,11 +150,12 @@ export async function assertBrowserWorkDistanceThroughUi(page) {
   await page.getByRole("button", { name: "Drive", exact: true }).click();
   await page.evaluate(() => { window.__fuel_allow_work_gps = true; });
   await page.getByLabel("Shift-start odometer (km)").fill("12387");
-  await page.getByRole("button", { name: "Start shift", exact: true }).click();
+  await page.getByRole("button", { name: "Go Online", exact: true }).click();
   await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ timeout: 30000 });
+  await page.getByRole("button", { name: "Online · Go Offline", exact: true }).click();
   await page.getByLabel("Shift-end odometer (km)").fill("12429");
   await page.getByText("Business kilometres: 42 km", { exact: true }).waitFor();
-  await page.getByRole("button", { name: "End shift", exact: true }).click();
+  await page.getByRole("button", { name: "Confirm Offline", exact: true }).click();
   await page.getByRole("heading", { name: "Idle", exact: true }).waitFor({ timeout: 30000 });
   const state = await page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");

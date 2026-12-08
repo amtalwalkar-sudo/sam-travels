@@ -173,12 +173,13 @@ try {
       scrollHeight: scroller.scrollHeight, clientHeight: scroller.clientHeight,
     };
   });
+  console.log("[work-layout] " + JSON.stringify(workLayout));
   assert.ok(workLayout.action.bottom <= workLayout.navigation.top + 1,
     "the fixed Work swipe bar must sit above bottom navigation with the configured safe-area inset");
   assert.ok(workLayout.navigation.bottom <= workLayout.viewportHeight + 1,
     "bottom navigation must remain within the viewport including the safe-area inset");
   assert.ok(workLayout.history.bottom <= workLayout.action.top + 1,
-    "scrolling to the end of Work history must not leave content obscured behind the fixed swipe bar");
+    "scrolling to the end of Work history must not leave content obscured behind the fixed swipe bar: " + JSON.stringify(workLayout));
   assert.ok(workLayout.scrollTop > 0 && workLayout.scrollHeight > workLayout.clientHeight,
     "Work content must remain independently scrollable beneath the fixed controls");
 
@@ -317,9 +318,10 @@ try {
   await page.getByLabel("Fare in rupees").fill("0");
   await page.getByRole("button", { name: "Submit trip financials", exact: true }).click();
   await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
+  await page.getByRole("button", { name: "Online · Go Offline", exact: true }).click();
   await page.getByLabel("Shift-end odometer (km)").fill("1010");
-  await page.getByRole("button", { name: "End shift", exact: true }).click();
-  await page.getByRole("button", { name: "Start shift", exact: true }).waitFor({ state: "visible" });
+  await page.getByRole("button", { name: "Confirm Offline", exact: true }).click();
+  await page.getByRole("button", { name: "Go Online", exact: true }).waitFor({ state: "visible" });
   const shiftEndEvent = await page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => {

@@ -36,8 +36,12 @@ export type {
 } from "../../core/src/commands";
 export type { GpsFix } from "../../core/src/types";
 export { WORK_FEATURE_EXTENSION } from "./runtime";
-export type { DriveScreenContextV1, DriveScreenWorkspaceV1 } from "./presentation/drive-screen-model";
+export type { DriveScreenContextV1, DriveScreenWorkspaceV1, DriveDailyReadModelV1 } from "./presentation/drive-screen-model";
 export { WorkScreenShell } from "./presentation/WorkScreenShell";
+export { EndOfDaySummary } from "./presentation/EndOfDaySummary";
+export { DriverWorkflowPanel } from "./presentation/DriverWorkflowPanel";
+export { DriveShiftDutyControl } from "./presentation/DriveShiftDutyControl";
+export type { DriverWorkflowWorkspace } from "./presentation/DriverWorkflowPanel";
 export type { WorkScreenShellProps } from "./presentation/WorkScreenShell";
 export { driverPresentationContract, driverPresentationCssVars } from "./presentation/driver-presentation";
 

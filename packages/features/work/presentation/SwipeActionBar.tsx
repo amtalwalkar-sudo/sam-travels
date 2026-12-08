@@ -74,6 +74,10 @@ export function SwipeActionBar({ label, disabled = false, onConfirm }: SwipeActi
         onBlur={reset}
       />
       <span className="swipe-action-hint">Drag the handle fully to the right</span>
+      <button type="button" className="swipe-action-accessible-confirm" disabled={disabled || firedRef.current}
+        onClick={() => { if (disabled || firedRef.current) return; firedRef.current = true; updateProgress(0); onConfirm(); }}>
+        Confirm {label}
+      </button>
     </div>
   );
 }

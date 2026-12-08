@@ -1,7 +1,8 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import type { FullCostBreakevenService, PerformanceCalculationServiceV1 } from "../../../../packages/application/src";
 import type { RuntimeRegistry } from "../../../../packages/core/src";
-import type { DriveScreenContextV1, DriveScreenWorkspaceV1 } from "../../../../packages/features/work";
+import { EndOfDaySummary } from "../../../../packages/features/work";
+import type { DriveScreenContextV1, DriveScreenWorkspaceV1, DriveDailyReadModelV1 } from "../../../../packages/features/work";
 import type { TimelineScreenContext } from "../../../../packages/features/timeline";
 import { PerformanceScreenControllerV1, PerformanceScreenServicesAdapterV1, type PerformanceScreenContextV1 } from "../../../../packages/features/performance";
 import type { AdminPresentationContextV1 } from "../../../../packages/features/admin";
@@ -45,8 +46,28 @@ export function PrimaryScreenComposition({
     [performanceCalculation, fullCostBreakeven],
   );
 
+  const loadDaily = useCallback(async (date: string): Promise<DriveDailyReadModelV1> => {
+    const [performanceRead, breakevenRead] = await Promise.allSettled([
+      performanceCalculation.calculate(date, date),
+      fullCostBreakeven.calculate(date, date),
+    ]);
+    return {
+      ...(performanceRead.status === "fulfilled" ? {
+        performanceDaily: performanceRead.value.daily.find(row => row.date === date),
+      } : {
+        performanceError: performanceRead.reason instanceof Error ? performanceRead.reason.message : "Performance revenue sources unavailable.",
+      }),
+      revenueAvailable: performanceRead.status === "fulfilled" &&
+        performanceRead.value.sourceReadiness.revenue.status === "available",
+      ...(breakevenRead.status === "fulfilled" ? { breakeven: breakevenRead.value } : {
+        breakevenError: breakevenRead.reason instanceof Error ? breakevenRead.reason.message : "Breakeven sources unavailable.",
+      }),
+    };
+  }, [performanceCalculation, fullCostBreakeven]);
+
   const workContext: DriveScreenContextV1 = {
     workspace,
+    loadDaily,
     extensions: (
       <>
         <TripHistory trips={workspace.tripHistory ?? []} />
@@ -57,6 +78,9 @@ export function PrimaryScreenComposition({
   };
   const timelineContext: TimelineScreenContext = {
     loadTimeline: workspace.loadTimeline,
+    endOfDaySummary: workspace.lastShiftEnd
+      ? <EndOfDaySummary shiftEnd={workspace.lastShiftEnd} loadDaily={loadDaily} alwaysVisible />
+      : undefined,
   };
   const performanceContext: PerformanceScreenContextV1 = {
     loadPeriod: (from, to) => performanceController.loadPeriod(from, to),

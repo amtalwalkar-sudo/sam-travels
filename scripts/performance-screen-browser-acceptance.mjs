@@ -67,9 +67,9 @@ try {
   await shiftStartOdometer.waitFor({ state: "visible" });
   await shiftStartOdometer.fill("1000");
   await page.waitForFunction(() => [...document.querySelectorAll("button")].some(button =>
-    button.textContent?.trim() === "Start shift" && !button.disabled
+    button.textContent?.trim() === "Go Online" && !button.disabled
   ), { timeout: 30000 });
-  await page.getByRole("button", { name: "Start shift", exact: true }).click();
+  await page.getByRole("button", { name: "Go Online", exact: true }).click();
   await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ timeout: 30000 });
 
   async function completeSwipe(label, nextState) {

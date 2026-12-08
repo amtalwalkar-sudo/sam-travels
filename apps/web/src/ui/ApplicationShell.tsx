@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { defineApplicationShell, type ApplicationShellDefinition } from "../../../../packages/presentation/src/shell-contracts";
 
 export const primaryShellDefinition = defineApplicationShell({
@@ -52,7 +52,31 @@ export function ApplicationShell({
   children,
 }: ApplicationShellProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
-  return <main className="shell">
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const update = () => {
+      const active = document.activeElement;
+      const editable = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement ||
+        (active instanceof HTMLElement && active.isContentEditable);
+      const height = viewport?.height ?? window.innerHeight;
+      document.documentElement.style.setProperty("--app-visual-viewport-height", height + "px");
+      setKeyboardOpen(!!editable && window.innerHeight - height > 120);
+    };
+    const focusOut = () => window.setTimeout(update, 0);
+    document.addEventListener("focusin", update);
+    document.addEventListener("focusout", focusOut);
+    window.addEventListener("resize", update);
+    viewport?.addEventListener("resize", update);
+    update();
+    return () => {
+      document.removeEventListener("focusin", update);
+      document.removeEventListener("focusout", focusOut);
+      window.removeEventListener("resize", update);
+      viewport?.removeEventListener("resize", update);
+    };
+  }, []);
+  return <main className={"shell" + (keyboardOpen ? " keyboard-open" : "")}>
     <header className="topbar">
       <div className="brand">
         <div className="brand-mark">ST</div>

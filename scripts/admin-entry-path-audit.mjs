@@ -2,14 +2,14 @@ import { exerciseWorkIntentPersistenceFailure, exerciseWorkFinancialCommitFailur
 import assert from "node:assert/strict";
 export async function exerciseWorkShiftEntryPath(page) {
   await page.getByLabel("Shift-start odometer (km)").fill("1000");
-  await page.getByRole("button", { name: "Start shift", exact: true }).click();
-  await page.getByLabel("Shift-end odometer (km)").waitFor({ state: "visible" });
+  await page.getByRole("button", { name: "Go Online", exact: true }).click();
+  await page.getByRole("button", { name: "Online · Go Offline", exact: true }).click();
   await page.getByLabel("Shift-end odometer (km)").fill("1000");
-  await page.getByRole("button", { name: "End shift", exact: true }).click();
-  await page.getByRole("button", { name: "Start shift", exact: true }).waitFor({ state: "visible" });
+  await page.getByRole("button", { name: "Confirm Offline", exact: true }).click();
+  await page.getByRole("button", { name: "Go Online", exact: true }).waitFor({ state: "visible" });
   await page.getByText("1,050 km", { exact: true }).waitFor({ state: "visible" });
   await page.reload({ waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: "Start shift", exact: true }).waitFor({ state: "visible" });
+  await page.getByRole("button", { name: "Go Online", exact: true }).waitFor({ state: "visible" });
   await page.getByText("1,050 km", { exact: true }).waitFor({ state: "visible" });
 }
 export async function exerciseComplianceRenewalEntryPath(page, monthDateOffset, complianceValidTo) {
@@ -33,7 +33,6 @@ export async function enrollAndLinkDriverPerson(page, driverName) {
   await page.getByLabel("Link " + driverName + " to person").selectOption({ label: driverName });
   await page.getByRole("status").filter({ hasText: "Driver profile link saved." }).waitFor({ state: "visible" });
 }
-
 async function readDriverPersonLink(page, driverId) {
   return page.evaluate(async id => {
     const request = indexedDB.open("sam-travels-browser");
@@ -51,7 +50,6 @@ async function readDriverPersonLink(page, driverId) {
     return rows.find(row => row.id === "identity:driver-person-link:" + id && !row.deletedAt)?.data?.personId ?? null;
   }, driverId);
 }
-
 async function readBrowserRecords(page) {
   return page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");
@@ -69,7 +67,6 @@ async function readBrowserRecords(page) {
     return rows;
   });
 }
-
 async function readBrowserDriverEvents(page) {
   return page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");
@@ -87,7 +84,6 @@ async function readBrowserDriverEvents(page) {
     return rows;
   });
 }
-
 async function readTripObligation(page, kind, status) {
   return page.evaluate(async ({ kind, status }) => {
     const request = indexedDB.open("sam-travels-browser");
@@ -106,7 +102,6 @@ async function readTripObligation(page, kind, status) {
       row.data?.kind === kind && row.data?.status === status) ?? null;
   }, { kind, status });
 }
-
 async function waitForTripObligation(page, kind, status) {
   for (let attempt = 0; attempt < 30; attempt++) {
     const row = await readTripObligation(page, kind, status);
@@ -133,7 +128,6 @@ async function waitForTripObligation(page, kind, status) {
   throw new Error(kind + "_" + status + "_not_committed: " +
     JSON.stringify({ message, rows }));
 }
-
 async function completeWorkSwipe(page, label) {
   const slider = page.getByRole("slider", { name: "Swipe to " + label });
   await slider.waitFor({ state: "visible", timeout: 15000 });
@@ -148,7 +142,7 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
   await page.getByLabel("Shift-start odometer (km)").fill("1000");
   await page.evaluate(() => window.__workflowGeoSetMode("denied"));
   await exerciseWorkIntentPersistenceFailure(page,
-    () => page.getByRole("button", { name: "Start shift", exact: true }).click(),
+    () => page.getByRole("button", { name: "Go Online", exact: true }).click(),
     () => page.getByRole("button", { name: "Retry GPS", exact: true }).waitFor({ state: "visible" }),
     "shift_start");
   await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "hidden" });
@@ -244,7 +238,7 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
     () => page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" }),
     "trip_create");
   await exerciseWorkIntentPersistenceFailure(page,
-    () => page.getByRole("button", { name: "Cancel trip", exact: true }).click(),
+    () => page.getByRole("button", { name: "Cancel Ride", exact: true }).click(),
     () => page.getByText("Cancellation fee required", { exact: true }).waitFor({ state: "visible" }),
     "cancel_ride");
   const cancellationPending = await readTripObligation(page, "cancellation_fee", "pending");
@@ -269,21 +263,27 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
   }
 
   // Cancellation-fee submission returns to shift_active and must not
-  // create a trip. End Shift is available at this ready stage; a manual swipe
-  // is required before pickup approach begins again.
+  // create a trip. The Offline toggle opens the pre-commit odometer confirmation.
   await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
+  assert.equal(await page.getByRole("button", { name: "Online · Go Offline", exact: true }).count(), 1,
+    "Offline toggle must be offered at the ready shift_active stage");
+  await page.getByRole("button", { name: "Online · Go Offline", exact: true }).click();
   assert.equal(await page.getByLabel("Shift-end odometer (km)").count(), 1,
-    "shift end must be offered at the ready shift_active stage");
+    "shift-end odometer must appear in the pre-commit confirmation");
+  await page.getByRole("button", { name: "Keep Online", exact: true }).click();
 
   // Verify End Shift has the same durable pending/failure/retry discipline:
   // a denied fix must not close the shift, a pending fix must not advance it,
   // and retry must commit exactly one shift_end event.
-  await page.getByLabel("Shift-end odometer (km)").fill("1000");
   const shiftEndCountBefore = (await readBrowserDriverEvents(page))
     .filter(event => event.command.eventType === "shift_end").length;
   await page.evaluate(() => window.__workflowGeoSetMode("denied"));
   await exerciseWorkIntentPersistenceFailure(page,
-    () => page.getByRole("button", { name: "End shift", exact: true }).click(),
+    async () => {
+      await page.getByRole("button", { name: "Online · Go Offline", exact: true }).click();
+      await page.getByLabel("Shift-end odometer (km)").fill("1000");
+      await page.getByRole("button", { name: "Confirm Offline", exact: true }).click();
+    },
     () => page.getByRole("button", { name: "Retry GPS", exact: true }).waitFor({ state: "visible" }),
     "shift_end");
   await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
@@ -299,7 +299,7 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
     window.__workflowGeoSetMode("success");
     window.__workflowGeoResolve();
   });
-  await page.getByRole("button", { name: "Start shift", exact: true }).waitFor({ state: "visible" });
+  await page.getByRole("button", { name: "Go Online", exact: true }).waitFor({ state: "visible" });
   assert.equal((await readBrowserDriverEvents(page))
     .filter(event => event.command.eventType === "shift_end").length, shiftEndCountBefore + 1,
   "End Shift retry must commit exactly one shift_end event");
@@ -309,7 +309,7 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
   await page.getByLabel("Shift-start odometer (km)").fill("1000");
   await page.evaluate(() => window.__workflowGeoSetMode("success"));
   await exerciseWorkIntentPersistenceFailure(page,
-    () => page.getByRole("button", { name: "Start shift", exact: true }).click(),
+    () => page.getByRole("button", { name: "Go Online", exact: true }).click(),
     () => page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" }),
     "shift_start");
   assert.equal((await readBrowserDriverEvents(page))
