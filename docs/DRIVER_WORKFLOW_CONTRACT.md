@@ -19,9 +19,12 @@ Authority: this contract owns the driver workflow's product semantics. It supple
 
 - The driver manually switches from Offline to Online to start a shift.
 - A shift cannot start until the driver has entered and confirmed the required shift-start odometer reading.
-- Shift start records its actual transition timestamp and its own event-scoped GPS evidence under `gps-event-fix-v1`.
-- A shift becomes active only after the authoritative durable transition and required evidence are committed. Gesture receipt or a pending GPS request is not a completed shift start.
-- A failed or pending start must not cause the overlay to appear as though the shift were active.
+- Shift start records its actual transition timestamp and creates its own event-scoped GPS evidence record under `gps-event-fix-v1`.
+- The validated business transition and its event/state/projection/outbox commit are authoritative independently of GPS acquisition. GPS evidence is a separately persisted sidecar with its own `pending`, `verified`, or `failed` status; it is not a prerequisite for committing the business transition.
+- The driver UI must distinguish **action recorded** from **location evidence pending/verified/needs attention**. It must never claim GPS verification before the evidence sidecar is durably verified.
+- A pending or failed GPS sidecar does not roll back an already committed business event and does not, by itself, block a later business transition. Existing domain guards (active ride, financial obligations, odometer requirements, 04:00 boundary, stale revisions and unresolved business intents) continue to govern which later actions are valid.
+- A failed evidence capture remains linked to the original event and retains its original transition timestamp and failure reason. A later fix may be accepted only if it passes the original event-time evidence policy; a fix outside the original 30-second window cannot be relabelled as proof of the original event location.
+- Overlay visibility follows the committed Work business state, not whether the independent GPS sidecar has finished.
 
 ### Active shift and going Offline
 
@@ -50,7 +53,7 @@ Authority: this contract owns the driver workflow's product semantics. It supple
 
 - The driver manually creates each trip. Never create trips automatically from GPS, motion, elapsed time, or shift state.
 - Creating a trip immediately creates the trip record and enters the pickup-approach state `GOING_TO_PICKUP`.
-- Trip creation records its own event ID, actual timestamp, and event-scoped GPS evidence. It starts the pickup-approach duration.
+- Trip creation records its own event ID and actual timestamp, and creates its own independent event-scoped GPS evidence sidecar. It starts the pickup-approach duration when the business transition commits; GPS verification is tracked separately.
 - Trip creation and Start ride are distinct business events. Do not collapse them into one generic trip-start event.
 - Do not require a separate pickup-arrival confirmation or create a pickup-arrival event. The driver can proceed to Start ride or Cancel ride when ready.
 - The driver-facing state-aware bottom swipe bar is positioned immediately above the bottom navigation and presents the current action stage. Its state-to-action labels and event mapping are defined by `contracts/driver-swipe-presentation-v1.json`; this mapping is presentation metadata, not a second workflow state machine. The domain/application workflow remains authoritative and validates each command against the latest committed state and revision. The interaction contract defines left-to-right completion, intent travel, one-action-per-gesture, cancellation/reset, pending feedback, and accessibility semantics. PWA and native overlay adapters may use different platform gesture controls but must preserve those semantics:
@@ -62,21 +65,21 @@ Authority: this contract owns the driver workflow's product semantics. It supple
 ### Start ride
 
 - Start ride is a separate explicit driver action from trip creation.
-- It records its own actual timestamp and event-scoped GPS evidence, closes the pickup-approach interval, and starts the ride-duration interval.
+- It records its own actual timestamp and independent event-scoped GPS evidence sidecar, closes the pickup-approach interval, and starts the ride-duration interval when the business transition commits.
 - Once the ride is active, the driver cannot go Offline or end the shift until the ride is ended.
 - The ride duration is derived from the persisted Start ride and End ride instants.
 
 ### Cancel ride
 
 - Cancel ride is permitted only before Start ride, while the trip is in pickup approach / ready-to-start.
-- Cancellation records a distinct cancellation event, actual timestamp, and GPS evidence at the cancellation location.
+- Cancellation records a distinct cancellation event and actual timestamp, and creates an independent GPS evidence sidecar for the cancellation location.
 - Cancellation closes the pickup-approach interval and closes that trip as cancelled. It does not create a replacement trip.
 - After cancellation, the shift remains Online and the driver may manually create another trip or go Offline.
 - A cancelled trip must not later accrue ride duration unless a new trip is explicitly created.
 
 ### End ride
 
-- End ride records its own actual timestamp and event-scoped GPS evidence, closes the ride-duration interval, and ends the active ride.
+- End ride records its own actual timestamp and independent event-scoped GPS evidence sidecar, closes the ride-duration interval, and ends the active ride when the business transition commits.
 - Ending a ride does not end the shift. The driver remains Online.
 - After the End ride transition is durably recorded, the required Fare-entry workflow is presented. Ride completion and financial finalization are distinct states; the trip must not be represented as financially finalized while required Fare data is missing.
 - Preserve a pending financial-entry state across navigation, app restart, WebView recreation, and recovery. Do not lose the ended ride or ask the driver to recreate it.
@@ -118,7 +121,7 @@ The additive v2 implementation and daily-distance projection are specified by [W
 - For a completed ride, Fare is required before the trip can be financially finalized.
 - An empty Fare means “not entered” and blocks financial finalization.
 - An explicitly entered Fare of ₹0 is valid (for example, a complimentary ride). Zero must not be treated as missing.
-- Present the Fare entry after the End ride event has been recorded with its timestamp/GPS evidence and the ride-duration interval has been closed.
+- Present the Fare entry after the End ride business event has been durably recorded and the ride-duration interval has been closed. GPS evidence status is independent and must not delay the Fare workflow.
 - Keep the ended ride and its pending Fare state durable if the user leaves the form or the app is interrupted.
 
 ### Toll and parking
@@ -146,7 +149,7 @@ The additive v2 implementation and daily-distance projection are specified by [W
 | Fare ₹1,850; customer Toll ₹320 | ₹2,170 | ₹0 | ₹1,850 |
 | Fare ₹0; no Toll/Parking | ₹0 | ₹0 | ₹0 |
 
-- Financial values may be changed while the linked obligation is an unsubmitted working draft. Once Fare/Toll/Parking or Cancellation Fee is submitted as a business record, it is immutable and must not be edited or deleted. The only permitted post-submission exception is correction of a driver-entered mistake. That correction must append a linked correction record preserving the original value and business-event identity, record the driver context, correction time and reason, remain idempotent, and be covered by backup/restore and PWA/Capacitor/overlay parity. The correction UX and detailed correction schema are not yet defined by this contract; do not enable post-submit edits until a dedicated financial correction contract and acceptance tests are approved.
+- Financial values may be changed while the linked obligation is an unsubmitted working draft. Once Fare/Toll/Parking or Cancellation Fee is submitted as a business record, it is immutable and must not be edited or deleted. A post-submission mistake is corrected only through the append-only historical-correction model: preserve the original obligation and Work event; append a correction linked to the exact source record/revision; require an attributable authorised actor and reason; use stable correction identity and chain revision for idempotency/concurrency; and derive the current business view from the original plus its valid correction chain. The existing `TripFinancialCorrectionServiceV1` defines the allowed trip-financial fields and validates the complete corrected Fare/Toll/Parking or Cancellation Fee record. The correction interaction must be a separate correction action, never an ordinary edit of the submitted form. It must show the original/current value, proposed replacement and required reason before submission, then expose the corrected projection and audit history. PWA, Capacitor WebView and native overlay must preserve equivalent semantics. Backup/restore and downstream financial read models must retain correction lineage. Presentation-level acceptance remains a separate gate; do not claim it is complete solely because the domain service exists.
 
 ## 6. Shared PWA and native Android overlay workflow
 
@@ -169,22 +172,29 @@ Driver business semantics remain owned by this contract: the PWA controls shift 
 
 ## 8. Timing, GPS, and durability integration
 
-- Required GPS evidence is event-scoped and must follow `gps-event-fix-v1`: horizontal accuracy no worse than 50 metres and fix age no greater than 30 seconds relative to the original transition timestamp.
-- Capture separate event identities/timestamps and GPS evidence for shift start, shift end, trip creation/Going to pickup, Start ride, End ride, and Cancel ride. These are separate events; a trip-creation GPS fix must not be reused as Start ride evidence.
-- Keep the existing non-blocking gesture, durable-intent, atomic-completion, idempotency, ordered-command, recovery, and outbox rules. A later recovery fix is not proof of the original event-time location.
+- Every driver transition creates a distinct event-scoped GPS evidence sidecar for shift start, shift end, trip creation/Going to pickup, Start ride, End ride, and Cancel ride. A trip-creation fix must never be reused as Start ride evidence.
+- The evidence policy `gps-event-fix-v1` requires horizontal accuracy no worse than 50 metres and a fix no more than 30 seconds from the original transition timestamp. The policy validates the actual fix timestamp and the original transition window; it is not a promise that every environment can obtain a compliant fix.
+- Business event/state/projection/outbox commitment and GPS sidecar acquisition/verification are separate durable operations. GPS acquisition failure must not erase, roll back, or duplicate a committed business action. UI and diagnostics must report business-event status and evidence status separately.
+- A retry may verify evidence only while the original event-time window remains valid. After expiry, preserve the failure/needs-attention status and original timestamps; do not use a later fix as proof of the original event location.
+- Keep non-blocking gestures, durable intents, atomic business transitions, idempotency, ordered business commands, independent evidence recovery and outbox rules.
 - Persist state interval boundaries and derive pickup approach, ride, and shift durations from their persisted instants. Cancellation closes the approach interval; End ride closes the ride interval.
 - The Work screen must not display a prominent live shift timer, but duration calculations and historical reporting remain required. See the shift-duration presentation decision in Section 2.
 - No continuous GPS tracking is permitted between these user-triggered events.
 
-## 9. Explicitly unresolved product decisions
+## 9. Decisions and explicitly open product work
 
-The following are intentionally not guessed or silently decided by this contract:
-1. Whether a pending Fare entry blocks creation of another trip or other driver actions.
-2. Whether controlled odometer corrections alter only the corrected shift or require recalculation/review of later shift distance allocations.
-4. Thresholds or warnings for unusually large odometer differences.
-5. The exact user interaction for editing a financial entry after trip finalization, while preserving auditable corrections.
+The following driver-workflow decisions are resolved and normative:
+1. A pending completed-trip Fare blocks creation of another trip, but does **not** by itself block manually ending the shift. The driver may go Offline with the Fare obligation still pending; the obligation remains durable and must be completed before another trip can be created.
+2. A pending Cancellation Fee blocks both creation of another trip and manual End Shift. An explicitly submitted fee of ₹0 is valid and closes the obligation.
+3. Submitted trip-financial records use append-only corrections; ordinary in-place edits are prohibited. The domain correction service and shared correction model exist. The correction presentation and cross-surface acceptance evidence remain separately tracked.
+4. GPS evidence is independent of business-event commitment. Pending/failed GPS evidence does not undo a recorded transition or independently block a later valid business action; evidence status must remain visible and truthful.
 
-No implementation may invent these behaviours. Each requires an explicit product decision and an update to this contract before the corresponding workflow is finalized.
+The following product questions remain open and must not be guessed:
+- Whether a controlled odometer correction changes only its target shift or requires deterministic recalculation/review of later shift-distance allocations. The original readings and historical projection lineage must remain preserved either way.
+- Whether unusually large odometer differences should produce configurable warnings/review prompts. The shared forgiving-entry policy requires warnings rather than arbitrary universal hard limits; no numeric threshold is approved here.
+- The final visual interaction details for trip-financial correction (placement, navigation and confirmation layout). The required semantic flow and data-integrity rules are defined above; presentation acceptance is still required.
+
+No implementation may invent the unresolved odometer-allocation or numeric-warning policy. Record any later decision here and in the owning odometer contract before implementing it.
 
 ## 10. Contract ownership and acceptance
 
