@@ -22,7 +22,7 @@ Execution discipline is governed by [Whole-Application Execution, Scope and Evid
 
 At the inspected baseline:
 
-- The recursive Git tree contained **1,028 entries**, was **not truncated**, and included **122 Markdown/JSON/YAML files under `docs/` and `contracts/`**.
+- At the historical baseline commit c6dc57e3ad2464f04438ab2620c3c1a207847b53, the recursive Git tree contained **1,028 entries**, was **not truncated**, and included **122 Markdown/JSON/YAML files under docs/ and contracts/**. This is a historical baseline count, not the current count.
 - The six versioned machine-readable contracts are:
   - `contracts/operational-truth-v1.json`
   - `contracts/driver-presentation-v1.json`
@@ -32,10 +32,23 @@ At the inspected baseline:
   - `contracts/work-distance-rules-v1.json`
 - The separate `docs/PHASE_4B_PERSISTENCE_OWNERSHIP_INVENTORY.json` is a machine-readable persistence inventory, not a seventh product interaction/state contract.
 - PR #126 was confirmed open, draft, unmerged, based on `main`, with head SHA `c6dc57e3ad2464f04438ab2620c3c1a207847b53`.
-- PRs #116 and #117 remain protected: untouched, draft and unmerged.
+- At this historical baseline, PRs #116 and #117 were recorded as protected, untouched, draft and unmerged. Their current state is reconciled in Section 12.3; the earlier restriction is preserved as history and is not retroactively treated as merge authorization.
 - No application code, tests, schemas, migrations, workflow configuration or PR state is changed by this audit record.
 
 **Important limitation:** the repository-wide file inventory and major contract families have been identified, but the contract-by-contract, section-by-section atomic extraction, two-way register reconciliation, source/test mapping and evidence classification are not yet complete. Therefore this document deliberately does **not** publish final atomic requirement totals, claim that all 19 points are fully reconciled, or mark any new requirement Verified. Counts must be calculated only after every applicable obligation is atomized and deduplicated.
+
+### 2.1 Current inventory reconciliation — 2026-12-09
+
+The live recursive tree at PR #126 documentation checkpoint bf0a7965722c27e27dc578f2a0cf41eb36ea55ee contains **1,029 entries** and is not truncated. Current scoped inventory:
+
+- docs/: **117 files** — **116 Markdown** and **1 JSON** persistence ownership inventory.
+- contracts/: **6 JSON machine-readable product contracts**.
+- Total in docs/ plus contracts/: **123 Markdown/JSON/YAML files**.
+- The difference from the 122-file historical baseline is exactly this canonical register, docs/WHOLE_PRODUCT_REQUIREMENT_RECONCILIATION_AND_EVIDENCE_REGISTER.md, added after the old baseline; no other scoped document was added or removed.
+- DOCUMENTATION_CATALOG.md now links **116/116** tracked Markdown files under docs/, with no missing or duplicate primary catalog entries. The Phase 4B persistence inventory JSON and all six contracts/*.json files are listed separately as machine-readable references.
+- Catalog coverage is an inventory/navigation check. It does **not** mean every normative section has been atomized or every requirement has implementation/test evidence.
+
+The current inventory count is exact. Atomic requirement totals remain unpublished until the requirement extraction and deduplication process in Sections 4 and 11 is complete.
 
 ## 3. Mandatory owner checklist — all 19 points retained
 
@@ -166,7 +179,7 @@ These are preserved as known decisions from the current owner contracts and prio
 - A challan-source failure must not withhold an otherwise complete Operating Breakeven; a shared required-source failure blocks both outputs.
 - Driver Target achievement uses the real Full-Cost Breakeven, not a placeholder or inferred total.
 - Driver Target is a fixed monthly surplus above Full-Cost Breakeven. Active days affect classification and averages; they do not prorate the monthly target.
-- Historical fuel backfill remains deferred. Fuel purchase source facts remain distinct from consumption cost derived from valid intervals and applied under the current Fuel/Calculation contracts.
+- The earlier register checkpoint recorded Fuel historical backfill as deferred. That statement is no longer current repository state: PR #116 contains the historical interval-to-daily-kilometre projection, Full-Cost integration, correction/retry coverage and browser/Room backup-restore parity, and PR #116 is now merged. This conflicts with the earlier explicit deferral and draft/unmerged restriction. Record the implementation and merge as facts, but do not treat the merge as retroactive owner authorization; the owner disposition/acceptance history must be reconciled. Fuel purchase source facts remain distinct from consumption cost derived from valid intervals and applied under the current Fuel/Calculation contracts.
 - Maintenance remains independently owned; Fuel/odometer projection must not silently become a Maintenance source of truth.
 
 ### 6.4 Identity, ownership and bounded scope
@@ -245,12 +258,12 @@ These are known constraints, not deletions from scope:
 
 | Gate | Current treatment | What does not satisfy it |
 |---|---|---|
-| Fuel historical backfill | Deferred until the preceding acceptance sequence is complete and separately authorized | New historical backfill code, inferred projections or documentation alone |
+| Fuel historical backfill | Earlier explicit deferral is contradicted by merged PR #116, which implements the historical projection and automated acceptance. Record actual code/merge evidence; retain the earlier owner restriction as a historical authority conflict pending owner disposition. | Physical-device acceptance, owner disposition of the earlier deferral/merge restriction, or release acceptance cannot be inferred from PR merge or automated CI alone |
 | Physical Android phone/OEM acceptance | Distinct final-stage manual gate | CI, unit tests, browser tests or emulator results |
 | Live Dropbox account/OAuth and owner-run real restore | Deferred external/manual gate where required by the Dropbox contract | Deterministic package tests or mocked account operations |
 | Live production geocoder/provider acceptance | Deferred external gate where specified | Deterministic/mock geocoder tests or queue tests alone |
 | PR #126 merge/readiness | PR stays draft and unmerged | Green CI or documentation completion |
-| PRs #116 and #117 | Untouched, draft and unmerged | Any activity in this audit |
+| PRs #116 and #117 | Both are now closed/merged (PR #116 merge commit 3f014e616b816356d6fc975d671e2c4c9e4714ec; PR #117 merge commit e0bee203d85483ceeb1149ced7e4c4b68d9e9e29). This contradicts the earlier explicit draft/unmerged restriction. Do not modify or reverse them; preserve the discrepancy and seek owner disposition for any remaining decision. | Historical restriction was not satisfied by current repository state; no retroactive authorization is inferred |
 
 When an owner-authorized decision changes a deferral, update this table with the decision/date and the affected WPR IDs. Do not change application scope merely because a deferred condition is discovered.
 
@@ -375,6 +388,66 @@ Operating method for the remaining audit:
 **Evidence boundary:** the PR head inspected was `f6305583bd7601150cf9f09bc6783f3d8303a3a5`. No test command or CI workflow was run for this checkpoint. The observations above are source inspection and test-assertion mapping, not Verified (automated), emulator or physical-device acceptance.
 
 **Next dependency-safe action:** finish the focused WP-01…WP-04 Android workflow audit by checking the remaining relevant negative/recovery assertions and the actual rendered driver action path; then classify only the real residual blockers. Do not expand to other workflow areas until this priority slice is reconciled.
+
+
+### 12.3 Live repository and acceptance reconciliation — 2026-12-09
+
+This checkpoint supersedes stale current-state statements in earlier ledger rows. It does not rewrite their historical baselines or convert an observed merge into owner approval.
+
+**Exact repository state**
+
+| Item | Live observation |
+|---|---|
+| Repository | amtalwalkar-sudo/sam-travels |
+| PR #126 | Open, draft, unmerged; base main at 5674c45268c9034af26b94adf8fdb660235a86b2 |
+| PR #126 source/test head before documentation reconciliation | 930e1e9ed5b2f41f64de30dc1670d9f368684cac |
+| Documentation commits added in this checkpoint | 415b065e895442d5710d355e0bd07814e1ccd7fc (catalog inventory); bf0a7965722c27e27dc578f2a0cf41eb36ea55ee (missing normative-owner links in Contract Index) |
+| PR #126 head after those two documentation commits | bf0a7965722c27e27dc578f2a0cf41eb36ea55ee; exact-head CI is pending |
+| PR #126 changed files / commits | 129 changed files; 503 commits ahead of its base according to live PR metadata. The changed-file list is concentrated on driver workflow, GPS/evidence, Fuel evidence, Timeline and their tests/docs; retain the exact diff as the scope boundary. |
+| Main | 5674c45268c9034af26b94adf8fdb660235a86b2 |
+| Current tree inventory | 1,029 entries; 117 files under docs/ (116 Markdown + 1 JSON) and 6 JSON contracts under contracts/; 123 scoped docs/contracts files total |
+| Catalog | 116/116 tracked docs/*.md files have exactly one catalog entry; no missing or duplicate Markdown entries |
+
+**Actual PR state — do not rely on stale PR bodies or earlier ledgers**
+
+- PR #111 was merged to main on 2026-12-03 (merge commit 077a06b3079f7483b7f1c59d90483e9ac010eed7). Its recorded A15 automated visible-control scope was closed on the final PR head; physical-device/OEM, live Dropbox account/restore and separate live-provider acceptance were not thereby passed.
+- PR #116 was merged to main on 2026-12-07 (merge commit 3f014e616b816356d6fc975d671e2c4c9e4714ec). It implements Fuel historical maturation/backfill and records all six automated gates passing on PR head ecfecff777976fe739cba70587102d7b018bd3e7, run [#47582143758](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/47582143758). This conflicts with the earlier explicit Fuel-backfill deferral and PR #116 draft/unmerged restriction; record the fact without inferring retroactive authorization.
+- PR #117 was merged to main on 2026-12-07 (merge commit e0bee203d85483ceeb1149ced7e4c4b68d9e9e29). Its dual-output Operating/Full-Cost Breakeven implementation records six-gate CI passing on head dcaccf1869be291da523bd6ba2743deda666c2f0, run [#47600180096](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/47600180096). This conflicts with the earlier PR #117 draft/unmerged restriction.
+- PR #118 was merged to main on 2026-12-07 (merge commit 7cefdfca6c988145bdead2ee8585d3474626fc01). Its body records Phase 4 implementation and six-gate validation on code-bearing head aab373c4e184ebc58a200b669c4310003b4942d0, run [#47683502805](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/47683502805); its own final documentation-head rerun status must not be inferred from that code-bearing-head result.
+- PRs #119 and #120 were merged to main on 2026-12-07 (merge commits 12605d7a2b3e51debdf9e0b4d46ffc568fbc0cd2 and a06df8970375b0270198c6280f4ff7b0bf24d971). Their recorded six-gate runs passed on heads 7f23642d40ff7cfd1a4d21f264e00e314305a2f5 (run [#47738000078](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/47738000078)) and a5b2880700e985f0e58b94daa400f11e86136cd7 (run [#47749925462](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/47749925462)). This does **not** close Phase 4B: the current gap register still records Group 10 owner-specific rollback evidence as partial/open, and Batch 4/remaining group acceptance has not been demonstrated closed. Their PR bodies and Phase 4B docs contain stale draft/unmerged and in-progress statements that must be reconciled against actual state and exact group evidence.
+- PR #121 was merged to main (merge commit equals current main SHA 5674c45268c9034af26b94adf8fdb660235a86b2); its six-gate run [#47761007918](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/47761007918) passed on its exact head.
+- PR #122–#125 are closed/merged into a stacked UI/UX feature-branch chain, not into main. Their heads each have passing six-gate runs: #122 [#47773556037](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/47773556037), #123 [#47785359030](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/47785359030), #124 [#47805316568](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/47805316568), #125 [#47960542844](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/47960542844). The #125 head 92529bbfa5d03590b1ae7a358247f0129d196ec7 and PR #126 head 930e1e9... are diverged; UI/UX Batch 2–5 changes are not included in PR #126 or current main. Do not claim those batches are integrated into main, and do not merge/retarget them without explicit authorization.
+- PR #110 is closed without merge. It remains a historical UI/UX workstream restriction/evidence item, not an open draft PR.
+
+**Exact-head automated evidence for PR #126 before documentation-only updates**
+
+- On source/test head 930e1e9ed5b2f41f64de30dc1670d9f368684cac, CI run [#48162303221](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/48162303221) completed successfully with all six required jobs: Architecture, Web/PWA, Android, Production geocoder verification, Cross-platform encrypted backup/restore and Integrated regression.
+- Separate Android driver GPS workflow [#48162303308](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/48162303308) passed on that same source/test head.
+- These runs predate the documentation commits above. They are not exact-head evidence for bf0a796...; the current PR head requires a fresh six-gate run before a new exact-head pass can be recorded.
+- PR #126's current body still says CI has not run and that PRs #116/#117 remain draft/unmerged. Both statements are stale; correct the PR body only after the final documentation-head CI result is available, without changing its draft/unmerged state.
+
+**Focused WP-01…WP-04 source/test reconciliation at source/test head 930e1e9...**
+
+| Area | Exact source/test finding | Current classification |
+|---|---|---|
+| WP-01 startup operating configuration | apps/web/src/main.tsx ensureSingleOperatorSetup silently returns unless exactly one active Driver and Vehicle exist; it does not emit a typed missing/duplicate/invalid readiness state. use-driver-workspace.ts refreshWorkDriverSelection sets hasWorkDriverSelection from the presence of any selected Driver ID. Android WorkDriverContextResolver.resolve independently validates one selected Driver, one active Driver, one active Vehicle, exactly one active assignment, matching IDs and effective time. | Android commit boundary is fail-closed; user-visible setup readiness remains incomplete. Android resolver negative-case coverage is not yet exhaustive. |
+| WP-01 readiness policy | DeviceReadinessPolicyTest.kt exists and covers precise-location readiness, overlay-required gating, background-location API level, notification permission gating, settings-launch fallback and location-service API selection. | Automated policy unit evidence exists; rendered startup/resume readiness acceptance still needs mapping to the whole workflow. |
+| WP-02 odometer drafts | DriverWorkflowPanel.tsx stores shift-start, shift-end and 04:00 boundary odometer values in component-local React state and resets them when workflow projections change. This conflicts with the Work/Shift Odometer and Form Architecture durable shared-working-copy requirement. Existing authoritative commit/calculation tests do not prove unsubmitted draft survival. | Confirmed implementation gap; open. |
+| WP-03/04 rendered Android WebView path | DriverWorkflowCrossSurfaceEventParityTest.kt pwaCommittedTripCreationRefreshesOverlayAndOverlayRideStartRefreshesPwa renders the PWA inside WebView but commits trip creation by directly invoking the Capacitor queueIntent/completeIntent API from JavaScript; it does not perform the rendered swipe gesture. driver-workflow-browser-acceptance.mjs exercises the actual rendered PWA swipe in browser, not the Android WebView. | Business transition and cross-surface refresh have evidence; actual Android WebView rendered gesture acceptance remains open. |
+| WP-04 Room workflow | DriverWorkflowV2Test.kt covers missing-selection fail-closed behavior, Driver/Vehicle/assignment context capture, trip_create → start_ride → end_ride, Fare-pending gate, cancellation and zero-fee continuation, shift-end odometer and daily distance facts. | Strong Android Room transition evidence; not a substitute for rendered Android WebView swipe acceptance or physical-device acceptance. |
+
+No tests were executed in this documentation reconciliation. The CI results above are fetched existing GitHub workflow evidence, not tests run interactively in this session.
+
+**Remaining work order**
+
+1. Complete atomic extraction and deduplication across all 19 owner workflow areas, reusing the Phase A A-series, Phase 4B 16-group matrix, PR #99 B-series, form/control inventories and calculation evidence IDs rather than creating duplicates.
+2. Complete the two-way crosswalk from every current normative contract section and approved addendum to the atomic inventory, and from every existing matrix/gap ID back to the same atomic requirement(s).
+3. Map every atomic requirement to current production owner/source paths, relevant consumers and named test assertions; classify historical evidence separately from current exact-head proof.
+4. Close the known WP-01 readiness, WP-02 durable draft and WP-03/04 Android WebView gesture evidence gaps through the already-authorized driver workflow scope before declaring those areas accepted.
+5. Reconcile Phase 4B Group 10 partial status and Batch 4/remaining groups against the merged PR #119/#120 state; do not claim Phase 4B complete from merge or CI alone.
+6. Keep UI/UX Batch 2–5 integration into main as a separate owner-controlled integration decision; their passing stacked-branch CI does not prove main contains them.
+7. Run all six required CI gates on the final frozen PR #126 head after the documentation reconciliation; retain physical-device/OEM, live Dropbox/owner-run restore and any separately required owner acceptance as distinct gates.
+
 
 ## 13. Documentation change history
 
