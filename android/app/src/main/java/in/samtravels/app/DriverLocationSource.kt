@@ -74,7 +74,7 @@ internal class AndroidDriverLocationSource(
                 started += candidate
             } catch (failure: RuntimeException) {
                 // A disabled/unavailable provider must not prevent trying the other source.
-                lastFailure = failure
+                if (lastFailure == null) lastFailure = failure
             }
         }
         if (started.isEmpty()) {
