@@ -285,9 +285,7 @@ class DriverWorkflowCapacitorBridgeTest {
 
             commit("coordinator-ride-end", "end_ride", "trip_active", 2)
             val completedFare = JSONObject().put("farePaise", 0L)
-            DriverTripFinancialStore.ensureDraft(database, "coordinator-trip-create")
-            DriverTripFinancialStore.updateDraft(database, "coordinator-trip-create", completedFare)
-            DriverTripFinancialStore.submit(database, "coordinator-trip-create", completedFare)
+            DriverTripFinancialStore.ensureDraft(database, "coordinator-trip-create"); DriverTripFinancialStore.updateDraft(database, "coordinator-trip-create", completedFare); DriverTripFinancialStore.submit(database, "coordinator-trip-create", completedFare)
             commit(
                 rotationEventId, "shift_rotate", "shift_active", 3,
                 JSONObject().put("schemaVersion", 1).put("readingKm", 45_100).put("businessKm", 100),
