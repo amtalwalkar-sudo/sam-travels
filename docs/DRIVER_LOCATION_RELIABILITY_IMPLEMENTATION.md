@@ -68,3 +68,17 @@ There is no periodic internet polling and no continuous GPS tracking. The app re
 ## Acceptance and release claims
 
 A green CI run is necessary but does not prove every physical-device behavior. Report automated CI separately from physical Android verification, especially offline GPS acquisition, background scheduling, process death, battery restrictions, and a live Geoapify proxy request.
+
+
+## Current implementation conformance finding — 2026-12-09
+
+The approved gps-event-fix-v1 contract in this plan requires a 30-second maximum event-to-fix window. A current source/test inspection found that the Android Driver-event asynchronous path still uses a 120-second window:
+
+- FuelLocationCapturePolicy.DRIVER_EVENT_WINDOW_MILLIS = 120_000L.
+- DriverRecoveryPolicy.GPS_EVIDENCE_WINDOW_MILLIS = 120_000L.
+- DriverLocationCaptureWorker uses the 120-second Driver-event constant for recovery, deferral, retry and acquisition deadline.
+- DriverTransitionPolicyTest explicitly accepts a reliable fix at 119 seconds.
+
+The worker declares three attempts at approximately 10-second intervals, but its deadline is 120 seconds, despite comments saying 30 seconds. Direct command validation uses the 30-second MAX_FIX_AGE_MILLIS, so initial supplied evidence and background sidecar evidence currently disagree.
+
+**Status: NOT CONFORMANT.** This implementation plan's 30-second requirement remains authoritative; the 120-second implementation/test behaviour is not an approved change. Correct all Driver-event paths to one 30,000 ms deadline and replace the two-minute acceptance test with exact-boundary rejection tests before claiming GPS event evidence complete. See whole-product register §12.30 / WPR-0102.
