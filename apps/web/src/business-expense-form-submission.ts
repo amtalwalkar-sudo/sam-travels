@@ -119,6 +119,7 @@ export async function retryFuelLocationCaptureForPurchase(
   purchaseId: string,
   locationEnrichment: TimelineEnrichmentQueue,
   transitionAt = new Date().toISOString(),
+  geolocation: Geolocation | undefined = typeof navigator === "undefined" ? undefined : navigator.geolocation,
 ): Promise<boolean> {
   const eventId = "fuel:" + purchaseId;
   if (!await locationEnrichment.prepareFuelLocationCaptureRetry(eventId)) return false;
@@ -126,10 +127,7 @@ export async function retryFuelLocationCaptureForPurchase(
     await captureNativeFuelLocation(eventId);
     return true;
   }
-  const capture = beginFuelLocationCapture(
-    typeof navigator === "undefined" ? undefined : navigator.geolocation,
-    transitionAt,
-  );
+  const capture = beginFuelLocationCapture(geolocation, transitionAt);
   const outcome = await capture.promise;
   await locationEnrichment.recordFuelLocationCapture({ eventId, outcome, captureTiming: "late" });
   if (typeof window !== "undefined") {
