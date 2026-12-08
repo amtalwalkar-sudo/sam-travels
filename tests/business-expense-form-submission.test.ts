@@ -120,7 +120,9 @@ describe("Fuel GPS evidence retry", () => {
     const recordFuelLocationCapture = vi.fn(async () => undefined);
     const queue = { prepareFuelLocationCaptureRetry, recordFuelLocationCapture } as never;
 
-    const retry = retryFuelLocationCaptureForPurchase("purchase-retry-1", queue, transitionAt);
+    const retry = retryFuelLocationCaptureForPurchase(
+      "purchase-retry-1", queue, transitionAt, { getCurrentPosition } as unknown as Geolocation,
+    );
     expect(getCurrentPosition).toHaveBeenCalledTimes(1);
     success!({
       coords: {
