@@ -46,7 +46,16 @@ describe("durable Timeline enrichment queue", () => {
   });
 
 
-  it("enqueues every current Work location-event type with its own GPS evidence", async () => {
+  it("does not create Timeline enrichment for a new 04:00 rotation without GPS", async () => {
+    const records = new DexieRecordRepository();
+    const queue = new TimelineEnrichmentQueue(records, { run: operation => operation() },
+      { provider: "geoapify", reverse: vi.fn(async () => "Mumbai") });
+    const rotation = { ...event("rotation-without-gps", "shift_rotate"), gps: undefined, evidenceStatus: undefined };
+    await expect(queue.enqueue([rotation])).resolves.toBe(0);
+    expect(await records.get("timeline-enrichment:rotation-without-gps")).toBeUndefined();
+  });
+
+  it("enqueues GPS-bearing Work events and preserves legacy rotation evidence", async () => {
     const records = new DexieRecordRepository();
     const reverse = vi.fn(async () => "Mumbai");
     const queue = new TimelineEnrichmentQueue(records, { run: operation => operation() },
