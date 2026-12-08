@@ -37,12 +37,14 @@ describe("shared location evidence policy", () => {
       .toMatchObject({ accepted: false, reason: "fix_outside_30s_window" });
   });
 
-  it("rejects future timestamps and invalid coordinates", () => {
+  it("rejects future timestamps, invalid coordinates and missing provider identity", () => {
     expect(validateLocationEvidence({
       ...fix, fixAt: new Date(transitionMs + 1).toISOString(),
     }, transitionAt, transitionMs)).toMatchObject({ accepted: false, reason: "fix_from_future" });
     expect(validateLocationEvidence({ ...fix, latitude: 91 }, transitionAt, transitionMs))
       .toMatchObject({ accepted: false, reason: "invalid_coordinates" });
+    expect(validateLocationEvidence({ ...fix, provider: "" }, transitionAt, transitionMs))
+      .toMatchObject({ accepted: false, reason: "invalid_provider" });
   });
 
   it("keeps evidence pending until a valid event-bound fix is verified", () => {
