@@ -106,7 +106,7 @@ class DriverLocationCaptureWorker(context: Context, parameters: WorkerParameters
             val transitionAt = evidence.optString("transitionAt").takeIf { it.isNotBlank() }
                 ?: return fail(eventId, "evidence_event_time_missing")
             val now = System.currentTimeMillis()
-            if (!LocationEvidencePolicy.isWithinEventWindow(transitionAt, now)) {
+            if (!LocationEvidencePolicy.isWithinDriverEventWindow(transitionAt, now)) {
                 return fail(eventId, "gps_recovery_window_expired")
             }
 
@@ -170,6 +170,11 @@ class DriverLocationCaptureWorker(context: Context, parameters: WorkerParameters
                 }
             }
 
+            if (acceptedFix == null) {
+                val remaining = LocationEvidencePolicy.DRIVER_EVENT_WINDOW_MILLIS -
+                    (System.currentTimeMillis() - transitionMillis)
+                if (remaining > 0L) Thread.sleep(remaining)
+            }
             val fix = acceptedFix
             if (fix == null) return fail(eventId, "location_timeout")
             DriverWorkflowStore.recordGpsEvidence(db, eventId, fix, Instant.now())
