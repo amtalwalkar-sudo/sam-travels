@@ -44,13 +44,6 @@ const event: DriverEvent = {
       boundaryAt: "2026-11-10T04:00:00.000Z",
     },
   },
-  gps: {
-    latitude: 19.076,
-    longitude: 72.8777,
-    horizontalAccuracyM: 8,
-    fixAt: at,
-    provider: "test",
-  },
 };
 
 const dailyDistance: RecordEnvelope<unknown> = {
@@ -192,7 +185,8 @@ describe("production Work shift-rotation integration", () => {
           command, status: "pending_location", createdAt: transitionAt, updatedAt: transitionAt,
         });
         await baseRepository.completeIntent(
-          eventId, gpsAt(transitionAt), new Date(Date.parse(transitionAt) + 1_000).toISOString(),
+          eventId, eventType === "shift_rotate" ? undefined : gpsAt(transitionAt),
+          new Date(Date.parse(transitionAt) + 1_000).toISOString(),
         );
       };
 
@@ -218,6 +212,7 @@ describe("production Work shift-rotation integration", () => {
         { schemaVersion: 1, outgoingShiftId: shiftId, outgoingShiftStartedAt: startedAt,
           outgoingStartOdometerKm: 45_000, boundaryAt },
       );
+      expect(await baseRepository.getGpsEvidence(rotationEventId)).toBeUndefined();
 
       const dailyId = `work:daily-business-km:${encodedVehicleId}:${operationalDate}`;
       const dailyBeforeReplay = await records.get<Record<string, unknown>>(dailyId);
