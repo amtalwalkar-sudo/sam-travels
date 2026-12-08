@@ -45,6 +45,19 @@ internal object DriverLocationCaptureScheduler {
             request,
         )
     }
+
+    /** Re-enqueue sidecars committed just before a process death interrupted scheduling. */
+    fun scheduleRecovery(context: Context) {
+        val request = OneTimeWorkRequestBuilder<DriverLocationCaptureWorker>()
+            .setInputData(workDataOf("recoverPending" to true))
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 3, TimeUnit.SECONDS)
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            "sam-travels-driver-gps-recovery",
+            ExistingWorkPolicy.KEEP,
+            request,
+        )
+    }
 }
 
 class DriverLocationCaptureWorker(context: Context, parameters: WorkerParameters) : Worker(context, parameters) {
@@ -52,7 +65,25 @@ class DriverLocationCaptureWorker(context: Context, parameters: WorkerParameters
 
     override fun doWork(): Result {
         try {
-            val eventId = inputData.getString("eventId")?.takeIf { it.isNotBlank() } ?: return Result.failure()
+            val eventId = inputData.getString("eventId")?.takeIf { it.isNotBlank() }
+            if (eventId == null) {
+                // The business transaction may commit immediately before Android
+                // kills the process and before its per-event WorkManager request is
+                // enqueued. Re-scan durable sidecars on every app launch; unique
+                // event work makes this safe to repeat without duplicate actions.
+                DriverWorkflowStore.listPendingGpsEvidence(db).forEach { pending ->
+                    val pendingEventId = pending.optString("subjectId")
+                    if (pendingEventId.isNotBlank()) {
+                        runCatching { DriverLocationCaptureScheduler.schedule(applicationContext, pendingEventId) }
+                            .onFailure {
+                                runCatching {
+                                    DriverWorkflowStore.markGpsEvidenceFailed(db, pendingEventId, "evidence_worker_schedule_failed")
+                                }
+                            }
+                    }
+                }
+                return Result.success()
+            }
             val evidence = DriverWorkflowStore.getGpsEvidence(db, eventId) ?: return Result.failure()
             if (evidence.optString("status") != "pending") return Result.success()
             val transitionAt = evidence.optString("transitionAt").takeIf { it.isNotBlank() }
