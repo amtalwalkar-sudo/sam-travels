@@ -82,6 +82,20 @@ export class DexieDriverWorkflowRepository implements DriverWorkflowRepository{
     if(calculateShiftBusinessKm(start,odometer.readingKm,odometer.businessKm)===undefined)
      throw new Error("shift_end_odometer_invalid");
    }
+   if(intent.command.eventType==="trip_create"||intent.command.eventType==="shift_rotate"){
+    const outstandingFare=(await browserDatabase.records.toArray()).some(record=>
+     record.id.startsWith("work:trip-financial-obligation:")&&
+     (record.data as {kind?:string;status?:string}).kind==="completed_ride_financials"&&
+     (record.data as {kind?:string;status?:string}).status==="pending");
+    if(outstandingFare)throw new Error("trip_completed_financials_required");
+   }
+   if(intent.command.eventType==="trip_create"||intent.command.eventType==="shift_rotate"){
+    const outstandingFare=(await browserDatabase.records.toArray()).some(record=>
+     record.id.startsWith("work:trip-financial-obligation:")&&
+     (record.data as {kind?:string;status?:string}).kind==="completed_ride_financials"&&
+     (record.data as {kind?:string;status?:string}).status==="pending");
+    if(outstandingFare)throw new Error("trip_completed_financials_required");
+   }
    if(intent.command.eventType==="shift_end"||intent.command.eventType==="shift_rotate"){
     const outstanding=(await browserDatabase.records.toArray()).some(record=>
      record.id.startsWith("work:trip-financial-obligation:")&&
