@@ -30,7 +30,8 @@ internal object LocationEvidencePolicy {
         val transitionMillis = runCatching { Instant.parse(transitionAt).toEpochMilli() }.getOrNull()
             ?: return "invalid_transition_timestamp"
         if (fixAtMillis > nowMillis) return "fix_from_future"
-        if (abs(fixAtMillis - transitionMillis) > MAX_FIX_AGE_MILLIS) return "fix_outside_30s_window"
+        if (abs(nowMillis - transitionMillis) > MAX_FIX_AGE_MILLIS ||
+            abs(fixAtMillis - transitionMillis) > MAX_FIX_AGE_MILLIS) return "fix_outside_30s_window"
         return null
     }
 
