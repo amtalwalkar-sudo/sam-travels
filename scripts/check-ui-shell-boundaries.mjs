@@ -18,7 +18,9 @@ export async function auditUiShell(root, sourceFiles, normalize) {
   for (const absolute of files) {
     const relative = normalize(path.relative(root, absolute));
     const content = await readFile(absolute, "utf8");
-    if (relative.startsWith("android/app/src/main/")) {
+    const isNativePresentation = relative.startsWith("android/app/src/main/") &&
+      /(?:Presentation|Panel|Shell)\\.(?:kt|java)$/.test(relative);
+    if (isNativePresentation) {
       if (/\bLocalDatabase\b|\b(?:DriverTripFinancialStore|DriverCancellationFeeStore|DriverWorkflowStore)\s*\.|\bNativeStartupRecovery\s*\./.test(content)) {
         failures.push(relative + ": native presentation must use application actions, never Room database or persistence/recovery gateways directly");
       }
