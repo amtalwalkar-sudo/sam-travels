@@ -7,7 +7,7 @@ import {WorkDriverSelectionService} from "../packages/application/src/work-drive
 import {createDriverCommandV2,DriverWorkflowService} from "../packages/features/work";
 import {buildTripHistory} from "../packages/domain/src/trip-history";
 import {TripFinancialService,submitCompletedTripFinancials} from "../packages/application/src/trip-financial-service";
-import {isDriverWorkflowBlockedByForms} from "../packages/features/work/application/driver-form-workflow-gate";
+import {isDriverWorkflowBlockedByForms} from "../packages/features/work";
 import {operationalDateAt} from "../packages/domain/src/work-driver-context";
 import {isOperationalBoundaryPending,nextOperationalBoundaryAt} from "../packages/domain/src/driver-workflow";
 import type {GpsFix} from "../packages/core/src/types";
