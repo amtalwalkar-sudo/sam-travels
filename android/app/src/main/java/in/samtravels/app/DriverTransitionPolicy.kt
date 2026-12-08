@@ -5,6 +5,13 @@ import java.time.Instant
 
 /** Pure driver transition and GPS policy shared by native persistence callers. */
 object DriverTransitionPolicy {
+    private val gpsRequiredEventTypes = setOf(
+        "shift_start", "shift_end", "trip_start", "trip_end", "ride_cancel",
+        "trip_create", "start_ride", "end_ride", "cancel_ride",
+    )
+
+    fun requiresGpsEvidence(eventType: String): Boolean = eventType in gpsRequiredEventTypes
+
     fun swipeEvent(state: String): String? = when (state) {
         "shift_active" -> "trip_create"
         "going_to_pickup" -> "start_ride"
