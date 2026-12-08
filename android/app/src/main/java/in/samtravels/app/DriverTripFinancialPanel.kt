@@ -10,7 +10,6 @@ import android.view.WindowManager
 import android.widget.*
 import android.text.InputType
 import org.json.JSONObject
-import java.math.BigDecimal
 
 /** Native presentation adapter for the shared work.trip-completed-financials v1 definition. */
 class DriverTripFinancialPanel(
@@ -106,13 +105,8 @@ class DriverTripFinancialPanel(
   }
   private fun selectPayer(spinner:Spinner,value:String){spinner.setSelection(when(value){"driver"->1;"customer"->2;else->0})}
   private fun setText(input:EditText,value:String){if(!input.hasFocus()&&input.text.toString()!=value)input.setText(value)}
-  private fun format(values:JSONObject,key:String):String=if(values.has(key))BigDecimal.valueOf(values.optLong(key),2).setScale(2).toPlainString()else ""
-  private fun parse(value:String):Long?{
-   val parts=value.split(".")
-   if(value.isEmpty()||parts.size>2||parts[0].isEmpty()||!parts[0].all{it in '0'..'9'}||
-      (parts.size==2&&(parts[1].length>2||!parts[1].all{it in '0'..'9'})))return null
-   return runCatching{BigDecimal(value).movePointRight(2).longValueExact()}.getOrNull()?.takeIf{it>=0L}
-  }
+  private fun format(values:JSONObject,key:String):String=if(values.has(key))DriverFinancialAmountPolicy.formatPaise(values.optLong(key))else ""
+  private fun parse(value:String):Long? = DriverFinancialAmountPolicy.parsePaise(value)
   private fun payer(spinner:Spinner):String?=when(spinner.selectedItemPosition){1->"driver";2->"customer";else->null}
   private fun values():JSONObject{
    val result=JSONObject();parse(fare.text.toString())?.let{result.put("farePaise",it)}
