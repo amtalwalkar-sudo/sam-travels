@@ -257,7 +257,7 @@ Follow the existing Form Architecture and Behaviour Contract:
 
 ### 7.3 Draft and interruption behaviour
 
-- If the driver partially completes a form and closes it, navigates away, backgrounds the app or returns later, the same form instance's entered values must be available for resumption under the shared form contract.
+- If the driver partially completes a form and closes it, navigates away, backgrounds the app or returns later, the same form instance's entered values must be available for resumption under the shared form contract. This explicitly includes shift-start odometer, shift-end odometer and 04:00 boundary odometer confirmation; component-local state is not sufficient.
 - Do not show an explicit Saved-success message merely because an in-progress working copy was retained.
 - Do not mix working-copy values between different feature forms, records or business-event identities.
 - A retry must preserve the original operation identity where it is a retry of the same intended submission.
@@ -273,6 +273,7 @@ This section defines only how the already-approved feature forms should be prese
 
 - Present a focused odometer entry with a large numeric input and an explicit unit (km).
 - On the first-ever shift, leave the reading blank; do not invent a default or display personal km as zero.
+- Persist the entered reading as a durable working copy tied to the intended shift-start operation. Restore it after supported interruption/restart and clear/complete it only after the authoritative shift_start commit succeeds.
 - On later shifts, show the previous confirmed end reading as the prefill/reference according to the odometer contract.
 - If the entered value is higher, show the provisional personal-kilometre difference before confirmation.
 - A lower-than-previous confirmed reading must follow the existing controlled correction path; do not silently accept it.
@@ -283,6 +284,7 @@ This section defines only how the already-approved feature forms should be prese
 - Present one large numeric odometer input and the last confirmed/start reading as context.
 - Show the calculated business-kilometre difference as read-only information.
 - Use the End shift action only when the authoritative workflow permits it.
+- Persist the entered reading as a durable working copy tied to the active shift ID/revision. Restore it after supported interruption/restart; preserve it on failure and clear/complete it only after the authoritative shift_end commit succeeds.
 - Do not show shift ended until the durable shift-end operation succeeds.
 - Show the elapsed shift duration after the shift ends, in accordance with the Driver Workflow contract.
 
@@ -290,6 +292,7 @@ This section defines only how the already-approved feature forms should be prese
 
 - Reuse the generic form presentation, but retain the boundary operation's own feature/workflow identity.
 - Prefill from the last confirmed odometer reading as specified by the odometer contract.
+- Persist edits as a durable working copy keyed to the outgoing shift and exact 04:00 boundary identity. Restore the same value if the prompt is dismissed/interrupted; discard or mark stale only through an explicit reconciliation if the underlying shift/boundary revision changes. Complete the draft only after the atomic shift_rotate commit succeeds.
 - Explain an upward adjustment as personal kilometres where calculable.
 - Do not present while a ride is active.
 - If the boundary occurs during pickup approach, defer until the trip is cancelled and its required cancellation fee is saved.
