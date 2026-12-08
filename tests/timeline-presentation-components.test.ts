@@ -43,7 +43,7 @@ describe("Timeline presentation component contracts", () => {
   it("keeps the event detail layer read-only and renders only supplied evidence", () => {
     const html = renderToStaticMarkup(createElement(TimelineEventDetail, {
       event: {
-        title: "Ride completed", category: "RIDE", status: "Completed",
+        eventId: "ride-42", title: "Ride completed", category: "RIDE", status: "Completed",
         time: "09:30 AM", duration: "24m 10s", location: "Bandra West",
         evidence: "GPS evidence is attached to this event", fare: "Not available",
       },
