@@ -377,6 +377,40 @@ for (const absolute of sourceFiles) {
   if (/initializeApplication[A-Z][A-Za-z0-9_]*\s*\(/.test(content) && relative !== "apps/web/src/main.tsx") failures.push(relative + ": only the application composition root may initialize application services or lifecycle");
 }
 
+// Component-level UI/Shell audit across the complete checked-in source tree.
+const uiShellFiles = sourceFiles.filter(absolute => {
+  const relative = normalize(path.relative(root, absolute));
+  return relative.startsWith("apps/web/src/ui/") ||
+    /^packages\/features\/[^/]+\/presentation\//.test(relative) ||
+    (relative.startsWith("android/app/src/main/") &&
+      /(?:Presentation|Panel|Shell)\.(?:kt|java)$/.test(relative));
+});
+for (const absolute of uiShellFiles) {
+  const relative = normalize(path.relative(root, absolute));
+  const content = await readFile(absolute, "utf8");
+  if (relative.startsWith("android/app/src/main/")) {
+    if (/\bLocalDatabase\b|\b(?:DriverTripFinancialStore|DriverCancellationFeeStore|DriverWorkflowStore)\s*\.|\bNativeStartupRecovery\s*\./.test(content)) {
+      failures.push(relative + ": native presentation must use application actions, never Room database or persistence/recovery gateways directly");
+    }
+    if (/\bBigDecimal\b|\bmovePointRight\s*\(/.test(content)) {
+      failures.push(relative + ": monetary parsing/formatting belongs to shared policies, not individual UI panels");
+    }
+    if (/\b(?:records|logBookEvents)\s*\(/.test(content)) {
+      failures.push(relative + ": native presentation must not access Room DAOs");
+    }
+  }
+  if (relative.startsWith("apps/web/src/ui/") ||
+      /^packages\/features\/[^/]+\/presentation\//.test(relative)) {
+    if (/^(?:export\s+)?(?:let|var)\s+[A-Za-z_$][\w$]*(?:\s*:[^=\n]+)?\s*=/m.test(content)) {
+      failures.push(relative + ": presentation modules may not own mutable module-scoped state");
+    }
+    if (/^(?:export\s+)?const\s+[A-Za-z_$][\w$]*\s*=\s*new\s+(?:Map|Set)\s*\(/m.test(content)) {
+      failures.push(relative + ": presentation modules may not own shared mutable Map/Set instances");
+    }
+  }
+}
+if (uiShellFiles.length === 0) failures.push("UI/Shell audit found no presentation components; inventory must not silently be empty");
+
 if (failures.length) {
   console.error("Architecture gate failed:");
   for (const failure of failures) console.error(` - ${failure}`);
