@@ -6,6 +6,7 @@ import {
 } from "../../../domain/src/location-evidence";
 import type { TimelineEnrichmentRecord } from "./timeline-enrichment-record";
 import { monotonicTimelineEnvelopeUpdatedAt } from "./timeline-enrichment-reconciliation";
+import { recoverFuelLocationEvidence } from "./fuel-location-evidence-recovery";
 
 export const FUEL_LOCATION_CAPTURE_POLICY_V1 = Object.freeze({
   version: "location-evidence.v1" as const,
