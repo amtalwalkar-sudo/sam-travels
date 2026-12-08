@@ -468,3 +468,17 @@ This is the current A15 disposition and supersedes the open-gap wording in §10.
 - Device Readiness refresh failure/retry, preferred Settings → app-details → general-Settings fallback, and rendered handoff/return/recheck are covered. Physical OEM behaviour remains separate.
 
 **A15 disposition: PASSED — automated visible-control evidence scope closed.** This does not mark the separately scoped A16 physical phone/OEM, A17 live Dropbox account, or A18 live geocoder/provider acceptance as passed. Those remain explicitly deferred and unpassed. PR #111 remains open, draft and unmerged; PR #110 remains untouched. No feature PR has been started.
+
+
+## Current merged assurance-state reconciliation — 2026-12-09
+
+The Phase A baseline and intermediate Phase B/PR #111 entries above are historical snapshots. The latest A15 control closure and current PR metadata are reconciled here:
+
+- PR #111 is closed/merged at 077a06b3079f7483b7f1c59d90483e9ac010eed7. PR head 29ef030866910660f72ba90382c5904cea0af91d passed Web, Architecture, Android, Cross-platform encrypted backup restore and Integrated regression in run #47208929269. Production geocoder verification was skipped by PR workflow condition and is not a pass.
+- A15 is PASSED for the automated visible-control scope explicitly listed in §10.11 on PR #111's historical exact head; this does not certify new PR #126 requirements or every current product control. The separate A16 physical phone/OEM, A17 live Dropbox and A18 live geocoder/provider gates remain deferred/unpassed.
+- The earlier A04/F-001 statement that Fuel GPS is not verified/no GPS should be read against the later Fuel v1.3 and 2026-12-02 owner clarification: submit-time Fuel GPS sidecar is required and PR #111 implements the production capture path. Current remaining gaps are Android Fuel retry count (WPR-0074) and Fuel UI location-status/retry feedback (WPR-0100), not the existence of the Fuel sidecar.
+- The earlier A11/F-002 “no rendered Timeline acceptance” baseline is superseded for the named Day/Week/date/Refresh and positive detail journeys by PR #111 rendered acceptance. Current PR #126 adds a distinct requirement to display authoritative GPS sidecar pending/verified/failed separately from reverse geocoding; this remains open as WPR-0101.
+- The earlier A12 “19 form inventory only” baseline is superseded for generic shared schema/field validation and working-copy lifecycle by the all-19 loop tests; feature-specific business validation, rendered route/handler wiring and Android Room/overlay submit proof remain form-specific open items in §12.20 of the canonical register.
+- The earlier A15 “partially evidenced” sections are superseded by §10.11 final control-evidence closure for that historical scope. The source document's own §10.10 partial wording remains as dated history; §10.11 is the later disposition. PR #126's new requirements do not reopen historical A15 closure but remain separate current WPR acceptance items.
+
+Use the canonical whole-product register for current atomic counts, current exact PR #126 head/CI status and the cross-matrix deduplication ledger. No production code or test assertions were changed by this reconciliation.
