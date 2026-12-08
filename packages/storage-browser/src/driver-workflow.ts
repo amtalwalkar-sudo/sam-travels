@@ -230,6 +230,47 @@ export class DexieDriverWorkflowRepository implements DriverWorkflowRepository{
    return next});
   this.listeners.forEach(fn=>fn(snapshot));return snapshot;
  }
+ async getGpsEvidence(eventId:string):Promise<LocationEvidenceRecordV1|undefined>{
+  const row=await browserDatabase.records.get("location-evidence:driver_event:"+eventId);
+  return row?.data as LocationEvidenceRecordV1|undefined;
+ }
+ async listPendingGpsEvidence():Promise<LocationEvidenceRecordV1[]>{
+  const rows=await browserDatabase.records.where("id").startsWith("location-evidence:driver_event:").toArray();
+  return rows.map(row=>row.data as LocationEvidenceRecordV1).filter(row=>row.status==="pending");
+ }
+ async recordGpsEvidence(eventId:string,gps:GpsFix,now=new Date().toISOString()):Promise<void>{
+  await browserDatabase.transaction("rw",browserDatabase.records,events(),async()=>{
+   const event=await events().get(eventId);if(!event)throw new Error("driver_event_missing");assertDriverEventContract(event);
+   const id="location-evidence:driver_event:"+eventId;
+   const row=await browserDatabase.records.get(id);if(!row)throw new Error("location_evidence_missing");
+   const current=row.data as LocationEvidenceRecordV1;
+   if(current.status!=="pending")return;
+   const verified=verifyLocationEvidence(current,gps,now);
+   await browserDatabase.records.put({...row,revision:row.revision+1,updatedAt:now,data:verified});
+  });
+ }
+ async markGpsEvidenceFailed(eventId:string,reason:string,now=new Date().toISOString()):Promise<void>{
+  await browserDatabase.transaction("rw",browserDatabase.records,async()=>{
+   const id="location-evidence:driver_event:"+eventId;
+   const row=await browserDatabase.records.get(id);if(!row)throw new Error("location_evidence_missing");
+   const current=row.data as LocationEvidenceRecordV1;
+   if(current.status!=="pending")return;
+   const failed={...current,status:"failed" as const,reason,updatedAt:now};
+   await browserDatabase.records.put({...row,revision:row.revision+1,updatedAt:now,data:failed});
+  });
+ }
+ async reactivateGpsEvidence(eventId:string,now=new Date().toISOString()):Promise<LocationEvidenceRecordV1>{
+  return browserDatabase.transaction("rw",browserDatabase.records,async()=>{
+   const id="location-evidence:driver_event:"+eventId;
+   const row=await browserDatabase.records.get(id);if(!row)throw new Error("location_evidence_missing");
+   const current=row.data as LocationEvidenceRecordV1;
+   if(current.status!=="failed")throw new Error("location_evidence_not_recoverable");
+   if(Math.abs(Date.parse(now)-Date.parse(current.transitionAt))>30_000)throw new Error("gps_recovery_window_expired");
+   const pending:LocationEvidenceRecordV1={...current,status:"pending",reason:undefined,updatedAt:now};
+   await browserDatabase.records.put({...row,revision:row.revision+1,updatedAt:now,data:pending});
+   return pending;
+  });
+ }
  async markNeedsAttention(id:string,reason:string){await browserDatabase.transaction("rw",states(),intents(),async()=>{const i=await intents().get(id);if(i){assertDriverIntentContract(i);if(i.status!=="recorded"){const next={...i,status:"needs_attention" as const,reason,updatedAt:new Date().toISOString()};assertDriverIntentContract(next);await intents().put(next)}}})}
  async listEvents(){const result=await events().orderBy("committedAt").toArray();result.forEach(assertDriverEventContract);return result}
  async listUndeliveredEvents(){
