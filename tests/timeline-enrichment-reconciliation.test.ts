@@ -109,4 +109,36 @@ describe("Timeline enrichment source reconciliation", () => {
     expect((await records.get("timeline-enrichment:event-legacy-future"))?.revision).toBe(2);
   });
 
+
+  it("reconciles an existing enrichment row using verified sidecar GPS when the event has no inline GPS", async () => {
+    const records = new DexieRecordRepository();
+    const queue = new TimelineEnrichmentQueue(records, { run: operation => operation() },
+      { provider: "geoapify", reverse: vi.fn(async () => "Mumbai") });
+    const source = { ...event("event-sidecar-gps"), gps: undefined } as unknown as DriverEvent;
+    const gps = { latitude: 19.076, longitude: 72.8777, horizontalAccuracyM: 8,
+      fixAt: "2026-11-08T03:00:00.000Z", provider: "gps" };
+    await records.put({
+      id: "location-evidence:driver_event:" + source.eventId, schemaVersion: 1,
+      createdAt: source.committedAt, updatedAt: source.committedAt, source: "integration", revision: 1,
+      data: { schemaVersion: 1, subjectType: "driver_event", subjectId: source.eventId,
+        transitionAt: source.committedAt, status: "verified", gps,
+        policyVersion: "location-evidence.v1", createdAt: source.committedAt,
+        updatedAt: source.committedAt },
+    });
+    await records.put({
+      id: "timeline-enrichment:" + source.eventId, schemaVersion: 1,
+      createdAt: source.committedAt, updatedAt: source.committedAt, source: "integration", revision: 1,
+      data: { eventId: source.eventId, status: "pending", provider: "geoapify",
+        createdAt: "", attempts: 0 } as unknown as import("../packages/features/timeline").TimelineEnrichmentRecord,
+    });
+
+    await expect(queue.enqueue([source])).resolves.toBe(1);
+    expect(await records.get("timeline-enrichment:" + source.eventId)).toMatchObject({
+      revision: 2,
+      data: { eventId: source.eventId, latitude: gps.latitude, longitude: gps.longitude,
+        accuracyMeters: gps.horizontalAccuracyM, fixAt: gps.fixAt, gpsProvider: gps.provider,
+        captureStatus: "captured" },
+    });
+  });
+
 });
