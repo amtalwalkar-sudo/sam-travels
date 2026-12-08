@@ -90,6 +90,29 @@ describe("BusinessExpensesService", () => {
     })).rejects.toThrow("feature_record_already_exists");
   });
 
+  it("rolls back the Fuel purchase if its pending evidence sidecar cannot commit", async () => {
+    const { service, repository } = setup();
+    const uuid = "123e4567-e89b-42d3-a456-426614174097";
+    const purchaseId = "feature:business-expenses:fuel:" + uuid;
+    const eventId = "fuel:" + purchaseId;
+    await repository.put({
+      id: "location-evidence:fuel_entry:" + eventId,
+      schemaVersion: 1, createdAt: "2026-11-15T00:00:00.000Z",
+      updatedAt: "2026-11-15T00:00:00.000Z", source: "integration", revision: 1,
+      data: { schemaVersion: 1, subjectType: "fuel_entry", subjectId: eventId,
+        transitionAt: "2026-11-14T20:00:00.000Z", status: "pending",
+        policyVersion: "location-evidence.v1", createdAt: "2026-11-15T00:00:00.000Z",
+        updatedAt: "2026-11-15T00:00:00.000Z" },
+    });
+    await expect(service.createFuelPurchase({
+      uuid, source: "web",
+      data: { businessDate: "2026-11-15", occurredAt: "2026-11-14T20:00:00.000Z",
+        vehicleId, odometerKm: 45000, pricePaisePerKg: 9000, amountPaise: 18000,
+        partialRefill: true },
+    })).rejects.toThrow("feature_record_sidecar_commit_conflict");
+    expect(await repository.get(purchaseId)).toBeUndefined();
+  });
+
   it("replays a committed Fuel purchase with its original timestamp and rejects changed payload reuse", async () => {
     const { service, repository } = setup();
     const input = {
