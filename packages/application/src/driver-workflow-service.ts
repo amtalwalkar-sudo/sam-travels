@@ -196,9 +196,12 @@ export class DriverWorkflowService {
         }
       } catch (cause) {
         const reason = cause instanceof Error ? cause.message : "location_unavailable";
+        console.warn("Work GPS background acquisition failed", eventId, reason);
         try {
           await this.repository.markGpsEvidenceFailed(eventId, reason);
-        } catch {
+        } catch (failure) {
+          console.warn("Work GPS evidence failure status could not be persisted", eventId,
+            failure instanceof Error ? failure.message : String(failure));
           // The committed business event remains durable even if evidence status needs later repair.
         }
       } finally {
