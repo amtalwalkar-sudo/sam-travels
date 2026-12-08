@@ -216,10 +216,18 @@ try {
   assert.equal(committedEvents.length, 9, "the rendered journey must commit all nine Work events");
   assert.deepEqual(committedEvents.map(event => event.command.eventType),
     ["shift_start", "trip_create", "start_ride", "end_ride", "trip_create", "cancel_ride", "shift_end", "shift_start", "trip_create"]);
-  assert.equal(new Set(committedEvents.map(event => event.gps.fixAt)).size, 9,
-    "each persisted Work event must retain its own GPS fix timestamp");
-  assert.equal(new Set(committedEvents.map(event => event.gps.latitude)).size, 9,
-    "each persisted Work event must retain its own independently acquired coordinates");
+  const evidenceRows = await readBrowserRecords(page);
+  const evidenceByEventId = new Map(committedEvents.map(event => {
+    const row = evidenceRows.find(item => item.id === "location-evidence:driver_event:" + event.eventId);
+    assert.ok(row, "every committed Work event must have an independent GPS evidence sidecar: " + event.command.eventType);
+    assert.equal(row.data.status, "verified", "every simulated successful GPS capture must be verified");
+    return [event.eventId, row.data.gps];
+  }));
+  const evidenceFixes = committedEvents.map(event => evidenceByEventId.get(event.eventId));
+  assert.equal(new Set(evidenceFixes.map(fix => fix.fixAt)).size, 9,
+    "each independent GPS evidence sidecar must retain its own fix timestamp");
+  assert.equal(new Set(evidenceFixes.map(fix => fix.latitude)).size, 9,
+    "each independent GPS evidence sidecar must retain its own independently acquired coordinates");
   assert.equal(await page.evaluate(() => Number(localStorage.getItem("__workflow_geo_calls") || "0")), 12,
     "each committed event plus the three deliberate failed-and-retried GPS attempts (initial shift start, trip creation and shift end) must acquire its own fix request");
   await page.waitForFunction(async eventIds => {
@@ -242,7 +250,8 @@ try {
     assert.ok(row, "every committed Work location source must enter Timeline enrichment: " + source.command.eventType);
     assert.deepEqual(
       [row.data.eventId, row.data.latitude, row.data.longitude, row.data.fixAt, row.data.createdAt],
-      [source.eventId, source.gps.latitude, source.gps.longitude, source.gps.fixAt, source.committedAt],
+      [source.eventId, evidenceByEventId.get(source.eventId).latitude, evidenceByEventId.get(source.eventId).longitude,
+        evidenceByEventId.get(source.eventId).fixAt, source.committedAt],
       "Timeline enrichment must retain the exact source event and GPS evidence: " + source.command.eventType,
     );
   }
