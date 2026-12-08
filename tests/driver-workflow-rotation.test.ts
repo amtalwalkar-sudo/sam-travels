@@ -5,7 +5,8 @@ import {DexieDriverWorkflowRepository} from "../packages/storage-browser/src/dri
 import {DexieRecordRepository} from "../packages/storage-browser/src";
 import {WorkDriverSelectionService} from "../packages/application/src/work-driver-selection-service";
 import {createDriverCommandV2,DriverWorkflowService} from "../packages/features/work";
-import {isOperationalBoundaryPending,nextOperationalBoundaryAt,operationalDateAt} from "../packages/domain/src/driver-workflow";
+import {isOperationalBoundaryPending,nextOperationalBoundaryAt} from "../packages/domain/src/driver-workflow";
+import {operationalDateAt} from "../packages/domain/src/work-driver-context";
 import type {GpsFix} from "../packages/core/src/types";
 
 const base=Date.now()-20_000;
