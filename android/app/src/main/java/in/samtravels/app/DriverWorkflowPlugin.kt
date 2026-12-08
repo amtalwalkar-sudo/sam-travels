@@ -198,7 +198,7 @@ class DriverWorkflowPlugin:Plugin(){
   execute(call) {try{
    ensureStartupRecovery()
    val committed=DriverWorkflowStore.complete(db,eventId,gps)
-   val eventType=DriverWorkflowStore.eventTypeForIntent(db,eventId)
+   val eventType=DriverWorkflowStore.getIntent(db,eventId)?.optJSONObject("command")?.optString("eventType").orEmpty()
    reconcileOverlayForCommittedState(eventType,committed)
    val out=JSObject();out.put("snapshot",committed);call.resolve(out)
    val eventData=JSObject();eventData.put("snapshot",committed);notifyListeners("driverStateChanged",eventData)
