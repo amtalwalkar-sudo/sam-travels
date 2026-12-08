@@ -3,7 +3,6 @@ import type { GpsFix } from "../../core/src/types";
 import {
   isWithinGpsRecoveryWindow,
   validateDriverCommand,
-  validateDriverCompletion,
   type DriverEvent,
   type DriverIntent,
 } from "../../domain/src/driver-workflow";
