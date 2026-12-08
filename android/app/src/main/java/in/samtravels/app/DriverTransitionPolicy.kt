@@ -29,6 +29,7 @@ object DriverTransitionPolicy {
         val latitude = gps.optDouble("latitude", Double.NaN)
         val longitude = gps.optDouble("longitude", Double.NaN)
         val accuracy = gps.optDouble("horizontalAccuracyM", Double.NaN)
+        require(gps.optString("provider").isNotBlank()) { "invalid_gps_provider" }
         val fixAt = runCatching { Instant.parse(gps.getString("fixAt")).toEpochMilli() }.getOrElse {
             throw IllegalArgumentException("invalid_gps_timestamp")
         }
