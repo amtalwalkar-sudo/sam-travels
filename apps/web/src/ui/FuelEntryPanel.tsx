@@ -41,6 +41,9 @@ export function FuelEntryPanel() {
   }, [services]);
 
   const start = useCallback(async () => {
+    // Keep the mounted form instance authoritative across close/reopen. A new
+    // page load has no copyRef and will recover the durable working copy below.
+    if (copyRef.current) return;
     // Opening can be retriggered by provider updates while the async load is
     // still running. Share that load so two empty working copies cannot race
     // and leave the populated draft hidden behind a newer blank one.
@@ -111,18 +114,41 @@ export function FuelEntryPanel() {
     return () => window.removeEventListener("timeline-enrichment-queue-updated", refreshEvidence);
   }, [refreshFuelReadModels]);
 
+  const draftWriteFailure = useRef<unknown>(null);
+
   function change(field: string, value: unknown) {
     if (copyRef.current?.status === "pending") {
       setMessage("A previous submission is pending. Retry it without changing its saved values.");
       return;
     }
     setValues(previous => ({ ...previous, [field]: value }));
-    queue.current = queue.current.then(async () => {
+    // Serialize writes and rebase once if another surface advanced the same
+    // working-copy revision. A conflict must never be swallowed and followed
+    // by a submit using an older revision.
+    queue.current = queue.current.catch(() => undefined).then(async () => {
       const current = copyRef.current;
       if (!current) return;
-      const updated = await services.formRuntime.update(FUEL_ENTRY_FORM_V1, current, field, value);
-      copyRef.current = updated; setCopy(updated);
-    }).catch(error => setMessage(error instanceof Error ? error.message : "Fuel draft could not be saved."));
+      try {
+        const updated = await services.formRuntime.update(FUEL_ENTRY_FORM_V1, current, field, value);
+        copyRef.current = updated;
+        setCopy(updated);
+        draftWriteFailure.current = null;
+      } catch (cause) {
+        if (!(cause instanceof Error) || cause.message !== "form_copy_revision_conflict") throw cause;
+        const latest = await services.formRuntime.open(FUEL_ENTRY_FORM_V1, current.instanceId);
+        if (latest.status === "pending") {
+          throw new Error("A previous submission is pending. Retry it without changing its saved values.");
+        }
+        const rebased = await services.formRuntime.update(FUEL_ENTRY_FORM_V1, latest, field, value);
+        copyRef.current = rebased;
+        setCopy(rebased);
+        draftWriteFailure.current = null;
+      }
+    }).catch(error => {
+      draftWriteFailure.current = error;
+      setMessage(error instanceof Error ? error.message : "Fuel draft could not be saved.");
+      throw error;
+    });
   }
 
   async function submit(event: FormEvent) {
@@ -133,6 +159,7 @@ export function FuelEntryPanel() {
     let purchaseCommitted = false;
     try {
       await queue.current;
+      if (draftWriteFailure.current) throw draftWriteFailure.current;
       const current = copyRef.current;
       if (!current) throw new Error("fuel_entry_form_not_ready");
       const commandSnapshot = await services.operatingConfiguration.get();
