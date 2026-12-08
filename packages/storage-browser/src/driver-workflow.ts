@@ -2,7 +2,7 @@ import type { Table } from "dexie";
 import type { DriverStateProjection } from "../../core/src/commands";
 import type { GpsFix, RecordEnvelope } from "../../core/src/types";
 import type { DriverEvent,DriverIntent } from "../../domain/src/driver-workflow";
-import { EMPTY_DRIVER_STATE,assertDriverEventContract,assertDriverIntentContract,assertDriverOutboxContract,assertDriverStateContract,requiresDriverGpsEvidence,validateDriverTransition } from "../../domain/src/driver-workflow";
+import { EMPTY_DRIVER_STATE,assertDriverEventContract,assertNewDriverEventContract,assertDriverIntentContract,assertDriverOutboxContract,assertDriverStateContract,requiresDriverGpsEvidence,validateDriverTransition } from "../../domain/src/driver-workflow";
 import { createPendingLocationEvidence, failLocationEvidence, validateLocationEvidence, verifyLocationEvidence, type LocationEvidenceRecordV1 } from "../../domain/src/location-evidence";
 import type { DriverWorkflowRepository } from "../../application/src/driver-workflow-service";
 import { browserDatabase } from "./database";
@@ -205,7 +205,7 @@ export class DexieDriverWorkflowRepository implements DriverWorkflowRepository{
    }
    assertDriverStateContract(next);
    intent.command=command;
-   const event={eventId:id,command,...(gpsRequired?(acceptedGps?{gps:acceptedGps,evidenceStatus:"verified" as const}:{evidenceStatus:gpsFailureReason?"failed" as const:"pending" as const}):{}),committedAt:now,revision:next.revision};assertDriverEventContract(event);
+   const event={eventId:id,command,...(gpsRequired?(acceptedGps?{gps:acceptedGps,evidenceStatus:"verified" as const}:{evidenceStatus:gpsFailureReason?"failed" as const:"pending" as const}):{}),committedAt:now,revision:next.revision};assertNewDriverEventContract(event);
    await events().add(event);
    if(gpsRequired){
     const pendingEvidence=createPendingLocationEvidence("driver_event",id,command.transitionAt,now);
