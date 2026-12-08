@@ -326,7 +326,6 @@ class DriverWorkflowCapacitorBridgeTest {
             )
             val workspaceStatus = javascriptValue(activity!!, "document.querySelector('.work-local-status')?.textContent || 'missing'")
             assertTrue("The restarted WebView should complete its Work startup recovery; status=$workspaceStatus", workspaceReady)
-
             val accrualId = "feature:maintenance:daily-accrual:$encodedVehicle:$operationalDate"
             val receiptId = "integration-receipt:logbook.work-driver-events.v1:$rotationEventId"
             val deadline = SystemClock.uptimeMillis() + 60_000
