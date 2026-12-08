@@ -12,6 +12,7 @@ import androidx.room.Room
 import androidx.work.BackoffPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
@@ -30,6 +31,9 @@ internal object DriverLocationCaptureScheduler {
         val request = OneTimeWorkRequestBuilder<DriverLocationCaptureWorker>()
             .setInputData(workDataOf("eventId" to eventId))
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 5, TimeUnit.SECONDS)
+            // Evidence has a strict 30-second event window. Ask WorkManager to
+            // start promptly; quota exhaustion falls back safely to normal work.
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(
             "sam-travels-driver-gps-" + eventId,
