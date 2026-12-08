@@ -220,6 +220,14 @@ The workflow must preserve the existing approved rule that:
 
 Do not invent new obligation ordering if multiple obligations coexist. Follow the authoritative workflow contract and document any unresolved ordering conflict before changing it.
 
+### 6.1 Completed trip and cancellation financial readback
+
+- The driver must be able to inspect a submitted financial record after its pending form disappears. Work's pending-obligation list alone is not a history/readback surface.
+- Completed-trip detail must show Fare, Toll amount and payer, Parking amount and payer, and Net Trip Earnings before fuel, linked to the immutable trip ID/context. Show zero values as submitted values, not as missing data.
+- Cancelled-trip detail must show Cancellation Fee and whether the obligation is pending or submitted.
+- Distinguish a pending form, a submitted immutable record, and an auditable correction. Do not infer per-trip amounts from aggregate shift totals or display a generic “not available” placeholder as if it were a final product state.
+- A corrected submitted value must retain a visible link to its original value and correction history; the correction UX remains governed by the dedicated financial-correction decision/contract.
+
 ## 7. Shared form experience — presentation only
 
 All Work/Drive forms should feel consistent while remaining independently owned.
