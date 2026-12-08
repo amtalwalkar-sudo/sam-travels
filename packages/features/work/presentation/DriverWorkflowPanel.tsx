@@ -17,6 +17,7 @@ export type DriverWorkflowWorkspace = Readonly<{
   pending: ReadonlyArray<{ command: DriverTransitionCommand; status: string; reason?: string }>;
   gpsEvidencePending: number;
   gpsEvidenceFailed: number;
+  gpsEvidenceFailures: ReadonlyArray<{ eventId: string; reason?: string; transitionAt: string }>;
   pendingBlocksWorkflow: boolean;
   pendingBoundary: boolean;
   boundaryAt?: string;
@@ -59,7 +60,7 @@ export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
     setBoundaryOdometer("");
   }, [workspace.driver?.state, workspace.driver?.lastConfirmedOdometerKm, workspace.driver?.shiftStartOdometerKm]);
   const {
-    driver, pending, gpsEvidencePending, gpsEvidenceFailed, pendingBlocksWorkflow, pendingBoundary, boundaryAt, driverBusy,
+    driver, pending, gpsEvidencePending, gpsEvidenceFailed, gpsEvidenceFailures, pendingBlocksWorkflow, pendingBoundary, boundaryAt, driverBusy,
     driverMessage, shiftOn, hasWorkDriverSelection,
     pendingCancellationFees, cancellationFeeDrafts, cancellationFeeBusy,
     pendingCompletedTripFinancials, completedTripFinancialDrafts, completedTripFinancialBusy, completedTripFinancialSummaries,
@@ -80,6 +81,16 @@ export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
         {gpsEvidenceFailed > 0 && <small className="driver-note" role="status">
           {gpsEvidenceFailed} GPS evidence capture(s) could not be verified. The related driver actions remain recorded.
         </small>}
+        {gpsEvidenceFailures.map(item => {
+          const retryAllowed = Number.isFinite(Date.parse(item.transitionAt)) &&
+            Math.abs(Date.now() - Date.parse(item.transitionAt)) <= 30_000;
+          return <div className="pending-row" key={item.eventId}>
+            <span>GPS evidence · {item.reason ?? "location unavailable"}</span>
+            {retryAllowed
+              ? <button disabled={driverBusy} onClick={() => retry(item.eventId)}>Retry GPS</button>
+              : <small className="pending-expired">The 30-second evidence window expired. The action remains recorded.</small>}
+          </div>;
+        })}
         <div className="driver-odometer-summary">
           <small>LATEST CONFIRMED ODOMETER</small>
           <strong>{driver?.lastConfirmedOdometerKm === undefined ? "Not available yet" : driver.lastConfirmedOdometerKm.toLocaleString("en-IN") + " km"}</strong>
