@@ -366,6 +366,10 @@ object DriverWorkflowStore {
             .mapNotNull { row -> runCatching { JSONObject(row.json).getJSONObject("data") }.getOrNull() }
             .filter { it.optString("status") == "pending" }
 
+    fun listGpsEvidence(db: LocalDatabase): List<JSONObject> =
+        db.records().list().filter { it.id.startsWith("location-evidence:driver_event:") }
+            .mapNotNull { row -> runCatching { JSONObject(row.json).getJSONObject("data") }.getOrNull() }
+
     fun recordGpsEvidence(db: LocalDatabase, eventId: String, gps: JSONObject, nowInstant: Instant = Instant.now()) {
         db.runInTransaction {
             val row = db.records().get("location-evidence:driver_event:" + eventId)
