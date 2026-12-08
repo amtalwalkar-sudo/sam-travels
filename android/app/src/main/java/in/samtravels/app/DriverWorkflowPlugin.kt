@@ -116,14 +116,14 @@ class DriverWorkflowPlugin:Plugin(){
  }
  @PermissionCallback private fun locationPermissionCallback(call:PluginCall){
   val transitionAt=call.getString("transitionAt")
-  if(!hasLocationPermission())call.reject("Location permission denied; intent remains pending","PERMISSION_DENIED")
+  if(!hasLocationPermission())call.reject("Driver action remains recorded; GPS evidence permission was denied","PERMISSION_DENIED")
   else if(transitionAt.isNullOrBlank())call.reject("Original transition timestamp missing","INVALID_TRANSITION_TIME")
   else requestReliableFix(call,transitionAt)
  }
  private fun requestReliableFix(call:PluginCall,transitionAtValue:String){
   try{
    val remainingMs=DriverRecoveryPolicy.remainingGpsWindowMillis(transitionAtValue)
-   if(remainingMs<=0L){call.reject("Original GPS evidence window expired; intent remains pending","GPS_WINDOW_EXPIRED");return}
+   if(remainingMs<=0L){call.reject("Driver action remains recorded; original GPS evidence window expired","GPS_WINDOW_EXPIRED");return}
    val locationSource=DriverLocationSourceFactory.create(context)
    val provider=locationSource.bestProvider()?:run{call.reject("No enabled location provider","LOCATION_UNAVAILABLE");return}
    val wakeLock=(context.getSystemService(Context.POWER_SERVICE) as PowerManager)
@@ -142,7 +142,7 @@ class DriverWorkflowPlugin:Plugin(){
      val out=JSObject();out.put("latitude",location.latitude);out.put("longitude",location.longitude)
      out.put("horizontalAccuracyM",location.accuracy.toDouble());out.put("fixAt",java.time.Instant.ofEpochMilli(location.time).toString())
      out.put("provider",location.provider?:"android");call.resolve(out)
-    }else call.reject(error?:"Location request timed out; intent remains pending",if(error=="gps_recovery_window_expired")"GPS_WINDOW_EXPIRED" else "LOCATION_TIMEOUT")
+    }else call.reject(error?:"Driver action remains recorded; GPS evidence capture timed out",if(error=="gps_recovery_window_expired")"GPS_WINDOW_EXPIRED" else "LOCATION_TIMEOUT")
    }
    timeout=Runnable{finish("Location request timed out; intent remains pending")}
    listener=LocationListener{location:Location->
