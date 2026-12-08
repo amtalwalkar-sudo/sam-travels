@@ -323,7 +323,7 @@ internal class DriverOverlayPresentation(
         cancelButton?.visibility = if (state == "going_to_pickup") View.VISIBLE else View.GONE
         cancelButton?.isEnabled = !pending && !financialPending && state == "going_to_pickup"
         cancellationFeePanel?.render(
-            feeTripId, feePaise, financialPending, feeCanSubmit,
+            feeTripId, feePaise, financialPending && feeTripId != null, feeCanSubmit,
             window, panel, panelParams,
         )
         tripFinancialPanel?.render(completedFinancialForms, financialPending, window, panel, panelParams)
