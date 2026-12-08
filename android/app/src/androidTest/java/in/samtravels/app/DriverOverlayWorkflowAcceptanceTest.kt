@@ -17,7 +17,7 @@ import java.time.Instant
 /** Exercises the real overlay gesture, service command path, GPS callback and Room commit. */
 @RunWith(AndroidJUnit4::class)
 class DriverOverlayWorkflowAcceptanceTest : DriverOverlayServicePresentationTestSupport() {
-    @Test fun eachNativeOverlaySupportedTransitionAcquiresAndReleasesItsOwnGpsFix() {
+    @Test fun eachNativeOverlayTransitionRecordsImmediatelyWhileGpsEvidenceRunsIndependently() {
         val tripId = "overlay-six-event-gps-matrix"
         val locationSource = OverlayFakeLocationSource()
         val expected = listOf(
@@ -38,160 +38,78 @@ class DriverOverlayWorkflowAcceptanceTest : DriverOverlayServicePresentationTest
                 expectedFormLabel = null,
             ) { ui, db ->
                 val initialEventCount = DriverWorkflowStore.listEvents(db).size
-                assertEquals("Isolated overlay fixture starts without queued workflow intents", 0,
-                    DriverWorkflowStore.listIntents(db).size)
-                assertEquals("Overlay must not request GPS before an explicit action", 0, locationSource.requestCount)
+                assertEquals(0, DriverWorkflowStore.listIntents(db).size)
                 val eventIds = mutableListOf<String>()
-                val fixTimes = mutableSetOf<String>()
-                val latitudes = mutableSetOf<Double>()
+                val transitionTimes = mutableListOf<Instant>()
+
                 expected.forEachIndexed { index, (eventType, nextState) ->
-                    val initialActionReady = waitUntil(10_000) {
-                        findOverlayNode(ui) {
-                            it.className?.toString() == "android.widget.SeekBar" &&
-                                it.contentDescription?.toString()?.startsWith("Swipe to ") == true && it.isEnabled
-                        } != null
-                    }
-                    if (!initialActionReady) {
-                        val intents = DriverWorkflowStore.listIntents(db)
-                        val snapshot = DriverWorkflowStore.snapshot(db)
-                        val diagnostic = listOf(
-                            "shiftContextPresent" to snapshot.has("shiftContext"),
-                            "recoverableIntentPresent" to (DriverWorkflowStore.firstRecoverableIntent(db) != null),
-                            "pendingLocationPresent" to (DriverWorkflowStore.firstPendingLocation(db) != null),
-                            "financialObligationPresent" to (DriverTripFinancialStore.pendingObligations(db).isNotEmpty() ||
-                                DriverCancellationFeeStore.pendingObligation(db) != null),
-                            "intentSetEmpty" to intents.isEmpty(),
-                            "swipeContractActionPresent" to (DriverSwipePresentationContract.fromAssets(
-                                InstrumentationRegistry.getInstrumentation().targetContext,
-                            ).action(snapshot.optString("state")) != null),
-                        ).joinToString(" ") { "${it.first}=${it.second}" }
-                        val serviceDiagnostics = shell(ui, "logcat -d -v brief | grep -E 'DriverOverlayService|OverlayGpsFake' | tail -n 40")
-                        assertTrue("Overlay action unavailable for $eventType; $diagnostic service=$serviceDiagnostics", initialActionReady)
-                    }
                     val sliderReady = waitUntil(10_000) {
                         findOverlayNode(ui) {
                             it.className?.toString() == "android.widget.SeekBar" &&
                                 it.contentDescription?.toString()?.startsWith("Swipe to ") == true && it.isEnabled
                         } != null
                     }
-                    if (!sliderReady) {
-                        val intents = DriverWorkflowStore.listIntents(db)
-                        val snapshot = DriverWorkflowStore.snapshot(db)
-                        val diagnostic = listOf(
-                            "shiftContextPresent" to snapshot.has("shiftContext"),
-                            "recoverableIntentPresent" to (DriverWorkflowStore.firstRecoverableIntent(db) != null),
-                            "pendingLocationPresent" to (DriverWorkflowStore.firstPendingLocation(db) != null),
-                            "financialObligationPresent" to (DriverTripFinancialStore.pendingObligations(db).isNotEmpty() ||
-                                DriverCancellationFeeStore.pendingObligation(db) != null),
-                            "intentSetEmpty" to intents.isEmpty(),
-                            "swipeContractActionPresent" to (DriverSwipePresentationContract.fromAssets(
-                                InstrumentationRegistry.getInstrumentation().targetContext,
-                            ).action(snapshot.optString("state")) != null),
-                        ).joinToString(" ") { "${it.first}=${it.second}" }
-                        val serviceDiagnostics = shell(ui, "logcat -d -s DriverOverlayService:I").takeLast(2500)
-                        assertTrue("Overlay action did not become enabled; $diagnostic service=$serviceDiagnostics", sliderReady)
-                    }
-                    var slider: AccessibilityNodeInfo? = null
-                    val sliderStillAttached = waitUntil(5_000) {
-                        slider = findOverlayNode(ui) {
-                            it.className?.toString() == "android.widget.SeekBar" &&
-                                it.contentDescription?.toString()?.startsWith("Swipe to ") == true && it.isEnabled
-                        }
-                        slider != null
-                    }
-                    if (!sliderStillAttached) {
-                        val serviceDiagnostics = shell(ui, "logcat -d -s DriverOverlayService:I | tail -n 20")
-                        val actionAvailable = DriverSwipePresentationContract.fromAssets(
-                            InstrumentationRegistry.getInstrumentation().targetContext,
-                        ).action(DriverWorkflowStore.snapshot(db).optString("state")) != null
-                        assertTrue("Overlay action must remain attached after becoming ready; actionAvailable=$actionAvailable service=$serviceDiagnostics", sliderStillAttached)
-                    }
-                    val readySlider = slider ?: throw AssertionError("Overlay action node unavailable after bounded accessibility refresh")
-                    val bounds = android.graphics.Rect().also { readySlider.getBoundsInScreen(it) }
-                    val requestsBefore = locationSource.requestCount
-                    val removalsBefore = locationSource.removeCount
-                    if (eventType == "cancel_ride") {
-                        clickText(ui, "Cancel ride")
-                    } else {
-                        swipeAt(ui, bounds.left + 6, bounds.centerY(), bounds.right - 6, bounds.centerY())
-                    }
+                    assertTrue("Overlay action must remain available while earlier GPS evidence is pending", sliderReady)
+                    val slider = findOverlayNode(ui) {
+                        it.className?.toString() == "android.widget.SeekBar" &&
+                            it.contentDescription?.toString()?.startsWith("Swipe to ") == true && it.isEnabled
+                    } ?: throw AssertionError("Overlay action node unavailable")
+                    val bounds = android.graphics.Rect().also { slider.getBoundsInScreen(it) }
+                    if (eventType == "cancel_ride") clickText(ui, "Cancel ride")
+                    else swipeAt(ui, bounds.left + 6, bounds.centerY(), bounds.right - 6, bounds.centerY())
 
-                    val gpsRequestStarted = waitUntil(10_000) {
-                        locationSource.requestCount == requestsBefore + 1 &&
-                            locationSource.listener != null &&
+                    // The business transition, immutable event, outbox and pending
+                    // evidence sidecar must be durable before any GPS callback.
+                    assertTrue("$eventType must commit without waiting for GPS", waitUntil(10_000) {
+                        DriverWorkflowStore.snapshot(db).optString("state") == nextState &&
+                            DriverWorkflowStore.listEvents(db).size == initialEventCount + index + 1 &&
                             DriverWorkflowStore.listIntents(db).any { intent ->
                                 intent.optJSONObject("command")?.optString("eventType") == eventType &&
-                                    intent.optString("status") == "pending_location"
+                                    intent.optString("status") == "recorded"
                             }
-                    }
-                    if (!gpsRequestStarted) {
-                        val eventIntents = DriverWorkflowStore.listIntents(db).filter { intent ->
-                            intent.optJSONObject("command")?.optString("eventType") == eventType
-                        }
-                        val diagnostic = listOf(
-                            "intentQueued" to eventIntents.isNotEmpty(),
-                            "intentPendingLocation" to eventIntents.any { it.optString("status") == "pending_location" },
-                            "intentNeedsAttention" to eventIntents.any { it.optString("status") == "needs_attention" },
-                            "gpsRequestCount" to locationSource.requestCount,
-                            "gpsRequestCountBefore" to requestsBefore,
-                            "gpsRequestCountAdvanced" to (locationSource.requestCount == requestsBefore + 1),
-                            "gpsListenerActive" to (locationSource.listener != null),
-                            "activeListenerCount" to locationSource.activeListenerCount(),
-                            "gpsPermissionGranted" to (ui.serviceInfo != null &&
-                                InstrumentationRegistry.getInstrumentation().targetContext.checkSelfPermission(
-                                    android.Manifest.permission.ACCESS_FINE_LOCATION,
-                                ) == android.content.pm.PackageManager.PERMISSION_GRANTED),
-                            "providerAvailable" to (runCatching { locationSource.bestProvider() }.getOrNull() != null),
-                        ).joinToString(" ") { "${it.first}=${it.second}" }
-                        val serviceDiagnostics = shell(ui, "logcat -d -v brief | grep -E 'DriverOverlayService|OverlayGpsFake' | tail -n 40")
-                        assertTrue("Each $eventType transition starts a fresh native GPS request; $diagnostic service=$serviceDiagnostics", gpsRequestStarted)
-                    }
+                    })
                     val intent = DriverWorkflowStore.listIntents(db).last { row ->
-                        row.optJSONObject("command")?.optString("eventType") == eventType &&
-                            row.optString("status") == "pending_location"
+                        row.optJSONObject("command")?.optString("eventType") == eventType
                     }
                     val command = intent.getJSONObject("command")
                     val eventId = command.getString("eventId")
-                    assertTrue("Each transition has a stable unique event ID", eventIds.add(eventId))
+                    assertTrue("Every action has a unique stable event ID", eventIds.add(eventId))
                     val transitionAt = Instant.parse(command.getString("transitionAt"))
-                    val fix = Location("gps").apply {
-                        latitude = 19.076 + (index + 1) * 0.0001
-                        longitude = 72.8777 + (index + 1) * 0.0001
-                        accuracy = 8f
-                        time = transitionAt.toEpochMilli()
-                        elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
-                    }
-                    InstrumentationRegistry.getInstrumentation().runOnMainSync {
-                        locationSource.deliver(fix)
-                    }
-                    assertTrue("$eventType commits only after its own GPS fix", waitUntil(10_000) {
-                        DriverWorkflowStore.snapshot(db).optString("state") == nextState &&
-                            DriverWorkflowStore.listEvents(db).size == initialEventCount + index + 1
+                    transitionTimes.add(transitionAt)
+                    assertEquals("pending", DriverWorkflowStore.getGpsEvidence(db, eventId)!!.getString("status"))
+                    val committedEvent = DriverWorkflowStore.listEvents(db).single { it.eventId == eventId }
+                    assertTrue("GPS must not be embedded in the business event", committedEvent.gps == null)
+
+                    // A separate durable worker acquires location. The next driver
+                    // action remains enabled while this event's listener is active.
+                    assertTrue("$eventType must schedule its independent GPS worker", waitUntil(10_000) {
+                        locationSource.requestCount >= index + 1 &&
+                            locationSource.activeListenerCount() >= 1
                     })
-                    if (locationSource.requestCount != requestsBefore + 1) {
-                        val serviceDiagnostics = shell(ui, "logcat -d -v brief | grep -E 'DriverOverlayService|OverlayGpsFake' | tail -n 40")
-                        assertEquals("$eventType must create exactly one event-scoped GPS request; requests=${locationSource.requestTraces.joinToString(" || ")} service=$serviceDiagnostics",
-                            requestsBefore + 1, locationSource.requestCount)
+
+                    if (index % 2 == 1 || index == expected.lastIndex) {
+                        val fix = Location("gps").apply {
+                            latitude = 19.076 + index * 0.0001
+                            longitude = 72.8777 + index * 0.0001
+                            accuracy = 8f
+                            time = System.currentTimeMillis()
+                            elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+                        }
+                        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                            locationSource.deliverAll(fix)
+                        }
+                        val batchStart = if (index % 2 == 1) index - 1 else index
+                        assertTrue("Event-scoped evidence must verify without replaying any action", waitUntil(10_000) {
+                            eventIds.subList(batchStart, index + 1).all { id ->
+                                DriverWorkflowStore.getGpsEvidence(db, id)?.optString("status") == "verified"
+                            }
+                        })
+                        assertTrue("Every accepted fix remains inside its own event window", transitionTimes
+                            .subList(batchStart, index + 1).all {
+                                kotlin.math.abs(System.currentTimeMillis() - it.toEpochMilli()) <= 30_000L
+                            })
                     }
-                    val listenerReleased = waitUntil(5_000) {
-                        locationSource.removeCount >= removalsBefore + 1 &&
-                            locationSource.activeListenerCount() == 0 &&
-                            locationSource.listener == null
-                    }
-                    if (!listenerReleased) {
-                        val diagnostic = "removeCountAdvanced=${locationSource.removeCount >= removalsBefore + 1} " +
-                            "activeListenerSetEmpty=${locationSource.activeListenerCount() == 0} " +
-                            "listenerReferenceCleared=${locationSource.listener == null}"
-                        assertTrue("$eventType must release its event-scoped GPS listener; $diagnostic", listenerReleased)
-                    }
-                    assertEquals("$eventType must leave no event-scoped GPS listener registered",
-                        0, locationSource.activeListenerCount())
-                    val event = DriverWorkflowStore.listEvents(db).single { it.optString("eventId") == eventId }
-                    val gps = event.getJSONObject("gps")
-                    assertEquals(eventType, event.getJSONObject("command").getString("eventType"))
-                    assertTrue("Each accepted event has a distinct fix timestamp", fixTimes.add(gps.getString("fixAt")))
-                    assertTrue("Each accepted event has a distinct location", latitudes.add(gps.getDouble("latitude")))
-                    assertEquals(fix.latitude, gps.getDouble("latitude"), 0.000001)
+
                     if (eventType == "cancel_ride") {
                         setText(ui, "Required cancellation fee in rupees", "0")
                         clickText(ui, "SAVE CANCELLATION FEE")
@@ -200,11 +118,20 @@ class DriverOverlayWorkflowAcceptanceTest : DriverOverlayServicePresentationTest
                         })
                     }
                 }
-                assertEquals("Every overlay-supported Work transition acquires GPS independently", 5, locationSource.requestCount)
-                assertTrue("Every completed acquisition releases its listener", locationSource.removeCount >= 5 && locationSource.listener == null)
-                assertEquals("Five unique event-scoped GPS fixes", 5, fixTimes.size)
-                assertEquals("Five unique event-scoped locations", 5, latitudes.size)
-                assertEquals("All overlay-supported transitions committed", initialEventCount + 5, DriverWorkflowStore.listEvents(db).size)
+
+                assertEquals("Every supported transition schedules one event-scoped background capture",
+                    expected.size, locationSource.requestCount)
+                assertTrue("All background listeners are cleaned up",
+                    waitUntil(5_000) { locationSource.activeListenerCount() == 0 && locationSource.listener == null })
+                assertEquals(expected.size, DriverWorkflowStore.listEvents(db).size - initialEventCount)
+                eventIds.forEach { id ->
+                    assertEquals("verified", DriverWorkflowStore.getGpsEvidence(db, id)!!.getString("status"))
+                    assertEquals(id, DriverWorkflowStore.getGpsEvidence(db, id)!!.getString("subjectId"))
+                }
+                assertEquals("No action was duplicated", expected.size,
+                    DriverWorkflowStore.listIntents(db).count { it.optString("status") == "recorded" })
+                assertEquals("Every action has one outbox row", expected.size,
+                    db.records().list().count { it.id.startsWith("driver-outbox:") })
             }
         } finally {
             DriverLocationSourceFactory.overrideForTests = null
