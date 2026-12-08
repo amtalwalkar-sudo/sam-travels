@@ -5,7 +5,6 @@ import android.location.LocationManager
 import android.os.Looper
 import java.lang.reflect.Proxy
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -67,21 +66,21 @@ class DriverLocationProvidersTest {
     @Test fun registersBothEnabledProvidersForTheSameListener() {
         val backend = FakeBackend()
         val listener = listener()
-        AndroidDriverLocationSource(backend).requestLocationUpdates("gps,network", listener, null as Looper)
+        AndroidDriverLocationSource(backend).requestLocationUpdates("gps,network", listener, null)
         assertEquals(listOf("gps", "network"), backend.requests)
     }
 
     @Test fun continuesWithNetworkWhenGpsRegistrationFails() {
         val backend = FakeBackend(failures = mapOf("gps" to SecurityException("gps denied")))
         val listener = listener()
-        AndroidDriverLocationSource(backend).requestLocationUpdates("gps,network", listener, null as Looper)
+        AndroidDriverLocationSource(backend).requestLocationUpdates("gps,network", listener, null)
         assertEquals(listOf("gps", "network"), backend.requests)
     }
 
     @Test fun continuesWithGpsWhenNetworkRegistrationFails() {
         val backend = FakeBackend(failures = mapOf("network" to IllegalArgumentException("network unavailable")))
         val listener = listener()
-        AndroidDriverLocationSource(backend).requestLocationUpdates("gps,network", listener, null as Looper)
+        AndroidDriverLocationSource(backend).requestLocationUpdates("gps,network", listener, null)
         assertEquals(listOf("gps", "network"), backend.requests)
     }
 
@@ -91,7 +90,7 @@ class DriverLocationProvidersTest {
             "network" to IllegalArgumentException("network unavailable"),
         ))
         assertThrows(SecurityException::class.java) {
-            AndroidDriverLocationSource(backend).requestLocationUpdates("gps,network", listener(), null as Looper)
+            AndroidDriverLocationSource(backend).requestLocationUpdates("gps,network", listener(), null)
         }
         assertEquals(listOf("gps", "network"), backend.requests)
     }
@@ -100,7 +99,7 @@ class DriverLocationProvidersTest {
         val backend = FakeBackend()
         val listener = listener()
         val source = AndroidDriverLocationSource(backend)
-        source.requestLocationUpdates("gps,network", listener, null as Looper)
+        source.requestLocationUpdates("gps,network", listener, null)
         source.removeUpdates(listener)
         source.removeUpdates(listener)
         assertEquals(listOf(listener), backend.removals)
@@ -109,8 +108,6 @@ class DriverLocationProvidersTest {
     @Test fun doesNotRemoveListenerWhenNoRegistrationWasCompleted() {
         val backend = FakeBackend()
         AndroidDriverLocationSource(backend).removeUpdates(listener())
-        assertTrueNoRemoval(backend)
+        assertEquals(0, backend.removals.size)
     }
-
-    private fun assertTrueNoRemoval(backend: FakeBackend) = assertFalse(backend.removals.isNotEmpty())
 }
