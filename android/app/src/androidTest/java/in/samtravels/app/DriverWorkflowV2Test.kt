@@ -272,10 +272,10 @@ class DriverWorkflowV2Test {
         fun complete(id:String,event:String,state:String,revision:Int,at:String,
             odometer:JSONObject?=null,rotation:JSONObject?=null):JSONObject {
             DriverWorkflowStore.queue(db,command(id,event,state,revision,at,odometer,rotation),java.time.Instant.parse(at))
-            return DriverWorkflowStore.complete(db,id,
-                JSONObject().put("latitude",19.076).put("longitude",72.8777).put("horizontalAccuracyM",8)
-                    .put("fixAt",at).put("provider","deferred-boundary-test"),
-                java.time.Instant.parse(at).plusSeconds(1))
+            val gps = if(event=="shift_rotate") null else JSONObject()
+                .put("latitude",19.076).put("longitude",72.8777).put("horizontalAccuracyM",8)
+                .put("fixAt",at).put("provider","deferred-boundary-test")
+            return DriverWorkflowStore.complete(db,id,gps,java.time.Instant.parse(at).plusSeconds(1))
         }
 
         complete("boundary-shift-start","shift_start","idle",0,startedAt,
@@ -298,6 +298,9 @@ class DriverWorkflowV2Test {
         DriverTripFinancialStore.submit(db, "boundary-trip-create", completedFare)
         complete("boundary-shift-rotate","shift_rotate","shift_active",4,at(180),
             JSONObject().put("schemaVersion",1).put("readingKm",45100).put("businessKm",100),rotation)
+        assertNull("04:00 shift rotation must not create GPS evidence",DriverWorkflowStore.getGpsEvidence(db,"boundary-shift-rotate"))
+        val rotationEvent=DriverWorkflowStore.listEvents(db).first { it.optString("eventId")=="boundary-shift-rotate" }
+        assertFalse("04:00 shift rotation must not carry GPS evidence status",rotationEvent.has("evidenceStatus"))
         val dailyId="work:daily-business-km:"+java.net.URLEncoder.encode("feature:vehicle:MH01AB1234","UTF-8")+":2026-11-08"
         val daily=JSONObject(db.records().get(dailyId)!!.json).getJSONObject("data")
         assertEquals(100,daily.getLong("totalBusinessKm"))
