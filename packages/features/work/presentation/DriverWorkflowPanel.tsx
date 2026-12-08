@@ -145,7 +145,7 @@ export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
             onChange={event => setShiftEndOdometer(event.target.value)} disabled={driverBusy} />
               </label>
               <small className="driver-note">Business kilometres: {Math.max(0, Number(shiftEndOdometer || driver.shiftStartOdometerKm) - driver.shiftStartOdometerKm)} km</small>
-              <button className="secondary-action" disabled={driverBusy || pendingBlocksWorkflow ||
+              <button className="secondary-action" disabled={driverBusy || pendingBlocksShiftEnd ||
                 !Number.isSafeInteger(Number(shiftEndOdometer || driver.shiftStartOdometerKm)) ||
                 Number(shiftEndOdometer || driver.shiftStartOdometerKm) < driver.shiftStartOdometerKm}
                 onClick={() => dispatch("shift_end", Number(shiftEndOdometer || driver.shiftStartOdometerKm))}>End shift</button>
