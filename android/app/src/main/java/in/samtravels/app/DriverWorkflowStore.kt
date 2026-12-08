@@ -112,12 +112,12 @@ object DriverWorkflowStore {
           val intent = JSONObject(row.json)
           DriverWorkflowContract.validateIntent(intent)
           val command = intent.getJSONObject("command")
-          val gpsFailureReason = if (gps == null) {
-              val transitionAt = Instant.parse(command.getString("transitionAt"))
-              if (nowInstant.isAfter(transitionAt.plusSeconds(30))) "gps_recovery_window_expired" else null
-          } else {
+          // A missing fix is not a failed fix. Commit the accepted workflow command
+          // with GPS evidence pending; the independent evidence worker expires it.
+          // Only an explicitly supplied but invalid fix is failed in this transaction.
+          val gpsFailureReason = gps?.let {
               val validation = runCatching {
-                  DriverTransitionPolicy.validateGpsEvidence(gps, command.getString("transitionAt"), nowInstant)
+                  DriverTransitionPolicy.validateGpsEvidence(it, command.getString("transitionAt"), nowInstant)
               }
               if (validation.isSuccess) null else validation.exceptionOrNull()?.message ?: "invalid_gps_evidence"
           }
