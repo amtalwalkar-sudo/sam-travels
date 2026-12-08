@@ -85,7 +85,7 @@ class DriverLocationCaptureWorkerAcceptanceTest {
         DriverLocationCaptureScheduler.schedule(context, eventId)
         val uniqueName = "sam-travels-driver-gps-" + eventId
         val registrationDeadline = SystemClock.uptimeMillis() + 10_000L
-        while (SystemClock.uptimeMillis() < registrationDeadline && backend.listener == null) {
+        while (SystemClock.uptimeMillis() < registrationDeadline && backend.requested.size < 2) {
             SystemClock.sleep(50)
         }
         val listener = backend.listener
