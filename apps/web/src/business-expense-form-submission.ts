@@ -256,13 +256,16 @@ export function createBusinessExpenseFormSubmissionHandler(
         void captureNativeFuelLocation(eventId).catch(async () => {
           const outcome = await beginFuelLocationCapture(
             typeof navigator === "undefined" ? undefined : navigator.geolocation,
-            created.data.occurredAt,
+            occurredAt,
           ).promise;
           await locationEnrichment.recordFuelLocationCapture({ eventId, outcome, captureTiming: "late" });
           if (typeof window !== "undefined") window.dispatchEvent(new Event("timeline-enrichment-queue-updated"));
         }).catch(() => undefined);
       } else {
-        const outcome = beginFuelLocationCapture(undefined, created.data.occurredAt).promise;
+        const outcome = beginFuelLocationCapture(
+          typeof navigator === "undefined" ? undefined : navigator.geolocation,
+          occurredAt,
+        ).promise;
         void outcome.then(value => locationEnrichment.recordFuelLocationCapture({
           eventId, outcome: value, captureTiming: "late",
         })).then(() => {
