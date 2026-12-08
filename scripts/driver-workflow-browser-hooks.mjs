@@ -36,7 +36,7 @@ export async function installWorkflowBrowserHooks(page) {
         getCurrentPosition(success) {
           const calls = Number(localStorage.getItem("__workflow_geo_calls") || "0") + 1;
           localStorage.setItem("__workflow_geo_calls", String(calls));
-          success(nextPosition(calls));
+          queueMicrotask(() => success(nextPosition(calls)));
         },
         watchPosition(success, failure) {
           const calls = Number(localStorage.getItem("__workflow_geo_calls") || "0") + 1;
@@ -45,9 +45,11 @@ export async function installWorkflowBrowserHooks(page) {
           if (mode === "pending") {
             pendingGeoSuccess = () => success(nextPosition(calls));
           } else if (mode === "denied") {
-            failure?.({ code: 1 });
+            // Browser geolocation callbacks are asynchronous. Preserve that
+            // contract so watchPosition has returned its ID before cleanup.
+            queueMicrotask(() => failure?.({ code: 1 }));
           } else {
-            success(nextPosition(calls));
+            queueMicrotask(() => success(nextPosition(calls)));
           }
           return calls;
         },
