@@ -302,6 +302,10 @@ internal object AdminEntryPathAuditTestSupport {
     }
 
 
+    fun openCosts(activity: MainActivity, support: AdminFormsCapacitorAcceptanceTest) {
+        support.eval(activity, "(()=>{const b=document.getElementById('admin-section-trigger-costs');if(b?.getAttribute('aria-expanded')!=='true')b?.click()})()")
+    }
+
     fun saveMonthlyDriverTarget(activity: MainActivity, support: AdminFormsCapacitorAcceptanceTest) {
         support.eval(activity, "document.getElementById('admin-section-trigger-driver')?.click()")
         assertTrue("Driver row exposes the existing Performance settings form",
