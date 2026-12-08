@@ -38,11 +38,11 @@ class DeviceReadinessPlugin : Plugin() {
                 .getBoolean("overlay_enabled", false)
             val overlayGranted = Settings.canDrawOverlays(context)
             val items = JSArray()
-            items.put(item("location_services", "Location services", "Turn on your phone's location setting.", locationEnabled, true))
-            items.put(item("precise_location", "Precise location access", "Allow Sam Travels to use precise location for trip and shift records.", fine, true))
+            items.put(item("location_services", "Location services", "Enable location to improve background GPS evidence. Driver actions still save if it is off.", locationEnabled, false))
+            items.put(item("precise_location", "Precise location access", "Allow precise location for verifiable trip, shift and Fuel evidence. Actions are never blocked by missing GPS.", fine, false))
             items.put(item("overlay_access", "Floating controls access", "Allow display over other apps to use optional floating driver controls.", overlayGranted, DeviceReadinessPolicy.isOverlayRequired(overlayEnabled)))
             if (DeviceReadinessPolicy.needsBackgroundLocation(Build.VERSION.SDK_INT)) {
-                items.put(item("background_location", "Background location", "Needed for durable background Fuel GPS capture and supported floating-control recovery. Android may ask you to choose Allow all the time.", granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION), true))
+                items.put(item("background_location", "Background location", "Recommended for background GPS evidence capture. Driver actions and Fuel entries save even if this permission is not granted. Android may ask you to choose Allow all the time.", granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION), false))
             }
             if (DeviceReadinessPolicy.needsNotificationPermission(Build.VERSION.SDK_INT, overlayEnabled)) {
                 items.put(item("notifications", "Foreground service notification", "Allow notifications so Android can show the active driver-control service.", granted(Manifest.permission.POST_NOTIFICATIONS), false))
