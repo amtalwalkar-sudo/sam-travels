@@ -379,3 +379,22 @@ The closeout includes the date-scoped historical Fuel correction regression, sou
 
 **Phase 3 automated acceptance: complete.** Physical phone testing remains deferred to the agreed final stage and is not claimed as complete. PR #117 remains draft and unmerged; PR #116 remains untouched, draft and unmerged. Phase 4 may now begin on a separate stacked draft PR.
 
+
+
+## Current merged PR reconciliation and remaining calculation conformance — 2026-12-09
+
+The phase/PR state recorded in earlier entries above is historical and must not be used as current status. The current main baseline (and PR #126 base) is 5674c45268c9034af26b94adf8fdb660235a86b2 and includes these merged changes:
+
+| Workstream | Current PR state and exact CI evidence | Current disposition |
+|---|---|---|
+| Fuel historical maturation / interval-to-daily-kilometre projection | PR #116 merged at 3f014e616b816356d6fc975d671e2c4c9e4714ec. PR head 9f9a7c368d5b42ab9727aa94054c19b2f6598a3c passed all six required jobs in run #47583590255. | Automated historical maturation acceptance merged and complete; no longer deferred. |
+| Separate Operating and Full-Cost Breakeven outputs | PR #117 merged at e0bee203d85483ceeb1149ced7e4c4b68d9e9e29. PR head dcaccf1869be291da523bd6ba2743deda666c2f0 passed all six required jobs in run #47600180096. | Dual-output composition, challan inclusion/exclusion, challan-only failure isolation, rendered output and Full-Cost Driver Target composition merged. |
+| Performance P&L/source readiness and Phase 4 composition | PR #118 merged at 7cefdfca6c988145bdead2ee8585d3474626fc01. PR head 2f27b19276a44119595bbd7610a3fbeb3769f90c passed all six required jobs in run #47685812342. | Independent source-readiness and withheld-subtotal behaviour, missing-target/P&L independence and historical Fuel correction propagation merged. This is not a blanket whole-application acceptance pass. |
+
+**Current calculation requirements still open in the canonical whole-product register**
+- WPR-0088: Breakeven Contract v2.1 Addendum J and Performance End-to-End Conformance Audit §15 require only the initial Business Start Date month to be prorated; every later calendar month retains the full configured monthly target, including a custom selected range intersecting only part of a later month. Current performance-calculation-v1.ts still computes periodTargetPaise by proratedDriverTargetForRangeV1(periodFrom, periodTo); performance-driver-target-v1.ts also prorates each monthlyTargetPositions entry by the selected range's first/last included dates. tests/performance-calculation-v1.test.ts still contains tests explicitly expecting later partial-month and one-day selected-period proration. PR #118 did not remove this conflict. Treat this as a real source/test/contract mismatch; correct it only in an authorized implementation slice, preserving the first Business Start Date month proration and full subsequent month target.
+- WPR-0089: Driver Target withholding on incomplete Full-Cost, shared prerequisites, active-day evidence, revenue, target setting and source revision mismatch has strong service assertions; rendered status/reason combinations remain a separate acceptance requirement.
+- WPR-0090: Passbook shortfall/recovery arithmetic is tested, but its daily pacing still uses the same prorated calendar-range helper. Reconcile Passbook daily expected-target pacing against Addendum J before claiming the fixed monthly target contract is fully met.
+- WPR-0084…WPR-0087 and WPR-0091…WPR-0093 remain governed by their source owner contracts and the current canonical register. In particular, snapshot consistency is an optimistic revision-drift fence, not database-wide MVCC/serializable isolation.
+
+Historical statements above saying PR #116, #117 or #118 remain draft/unmerged are superseded by the merge records in this section. PR #126 remains a separate open draft PR; no merge authorization is inferred.
