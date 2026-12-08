@@ -278,6 +278,8 @@ internal class DriverOverlayPresentation(
         revision: Int,
         pending: Boolean,
         expiredPending: Boolean,
+        evidencePending: Boolean,
+        evidenceFailed: Boolean,
         financialPending: Boolean,
         canSwipe: Boolean,
         feeTripId: String?,
@@ -292,9 +294,13 @@ internal class DriverOverlayPresentation(
         }
         val baseStatus = "Sam Travels · " + state.replace("_", " ") + " · r" + revision
         val nextStatus = message ?: if (pending) {
-            "Action awaiting GPS · " + state.replace("_", " ")
+            "Action awaiting save · " + state.replace("_", " ")
         } else if (expiredPending) {
-            baseStatus + " · previous GPS action expired"
+            baseStatus + " · previous action needs review"
+        } else if (evidencePending) {
+            baseStatus + " · GPS evidence pending"
+        } else if (evidenceFailed) {
+            baseStatus + " · GPS evidence unavailable"
         } else {
             baseStatus
         }
@@ -313,7 +319,7 @@ internal class DriverOverlayPresentation(
         swipeBar?.isEnabled = canSwipe
         swipeBar?.animate()?.alpha(if (canSwipe) 1f else visual.disabledOpacity)?.setDuration(visual.motionDurationMs.toLong())
         swipeLabel?.setTextColor(if (canSwipe) visual.state("default").text else visual.state("disabled").text)
-        status?.setTextColor(if (pending) visual.state("pending").text else if (expiredPending) visual.state("error").text else visual.state("default").text)
+        status?.setTextColor(if (pending || evidencePending) visual.state("pending").text else if (expiredPending || evidenceFailed) visual.state("error").text else visual.state("default").text)
         cancelButton?.visibility = if (state == "going_to_pickup") View.VISIBLE else View.GONE
         cancelButton?.isEnabled = !pending && !financialPending && state == "going_to_pickup"
         cancellationFeePanel?.render(
