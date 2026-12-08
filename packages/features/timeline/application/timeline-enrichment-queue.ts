@@ -186,7 +186,8 @@ export class TimelineEnrichmentQueue {
     }
     const now = new Date(this.now()).toISOString();
     const transitionAt = current.data.transitionAt;
-    if (!transitionAt || Math.abs(this.now() - Date.parse(transitionAt)) > FUEL_LOCATION_CAPTURE_POLICY_V1.maxFixAgeMs) return false;
+    const transitionMs = transitionAt ? Date.parse(transitionAt) : Number.NaN;
+    if (!Number.isFinite(transitionMs) || Math.abs(this.now() - transitionMs) > FUEL_LOCATION_CAPTURE_POLICY_V1.maxFixAgeMs) return false;
     const data: TimelineEnrichmentRecord = {
       eventId,
       transitionAt,
