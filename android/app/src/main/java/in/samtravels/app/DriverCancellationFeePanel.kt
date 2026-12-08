@@ -12,7 +12,6 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.text.InputType
-import java.math.BigDecimal
 
 /** Focused native presentation adapter for the shared cancellation-fee v1 form. */
 class DriverCancellationFeePanel(
@@ -75,7 +74,7 @@ class DriverCancellationFeePanel(
         label?.visibility=if(visible)View.VISIBLE else View.GONE
         input?.visibility=if(visible)View.VISIBLE else View.GONE
         saveButton?.visibility=if(visible)View.VISIBLE else View.GONE
-        val text=feePaise?.let{BigDecimal.valueOf(it,2).setScale(2).toPlainString()}.orEmpty()
+        val text=feePaise?.let(DriverFinancialAmountPolicy::formatPaise).orEmpty()
         if(!hasLocalEdits&&input?.text?.toString()!=text) {
             suppressChanges=true
             input?.setText(text)
@@ -90,10 +89,7 @@ class DriverCancellationFeePanel(
         }
     }
 
-    private fun parsePaise(value:String):Long? {
-        if(!value.matches(Regex("\\d+(\\.\\d{1,2})?")))return null
-        return runCatching{BigDecimal(value).movePointRight(2).longValueExact()}.getOrNull()?.takeIf{it>=0L}
-    }
+    private fun parsePaise(value:String):Long? = DriverFinancialAmountPolicy.parsePaise(value)
 
     private fun submit() {
         val currentTrip=tripId?:return
