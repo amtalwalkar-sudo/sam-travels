@@ -26,6 +26,10 @@ class DriverOverlayServiceRecoveryPresentationTest : DriverOverlayServicePresent
                 .put("transitionAt", transitionAt).put("expectedPriorState", "shift_active")
                 .put("expectedRevision", DriverWorkflowStore.snapshot(db).optInt("revision"))
                 .put("idempotencyKey", commandId)
+            val fareValues = JSONObject().put("farePaise", 0L)
+            DriverTripFinancialStore.ensureDraft(db, tripId)
+            DriverTripFinancialStore.updateDraft(db, tripId, fareValues)
+            DriverTripFinancialStore.submit(db, tripId, fareValues)
             DriverWorkflowStore.queue(db, command)
             val revisionBefore = DriverWorkflowStore.snapshot(db).optInt("revision")
             val eventsBefore = DriverWorkflowStore.listEvents(db).size
