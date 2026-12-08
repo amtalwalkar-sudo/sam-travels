@@ -110,7 +110,7 @@ export class DriverWorkflowService {
 
   /** Persist the intent, return promptly, and finish GPS acquisition/commit asynchronously. */
   async dispatchBackground(command: DriverTransitionCommand, continuationId?: string): Promise<{
-    status: "pending_location" | "recorded";
+    status: "pending_location" | "recorded" | "needs_attention";
     snapshot: DriverStateProjection;
   }> {
     const checked = validateDriverCommand(command);
@@ -123,8 +123,18 @@ export class DriverWorkflowService {
     const intent: DriverIntent = { command, status: "pending_location", createdAt: now, updatedAt: now };
     const queued = await this.repository.queueIntent(intent, continuationId);
     this.notifyStatus();
+    if (queued.status === "needs_attention") {
+      return { status: "needs_attention", snapshot: await this.snapshot() };
+    }
     if (queued.status !== "recorded") {
-      await this.repository.completeIntent(command.eventId);
+      try {
+        await this.repository.completeIntent(command.eventId);
+      } catch (cause) {
+        const reason = cause instanceof Error ? cause.message : "business_transition_rejected";
+        await this.repository.markNeedsAttention(command.eventId, reason);
+        this.notifyStatus();
+        return { status: "needs_attention", snapshot: await this.snapshot() };
+      }
     }
     await this.publishById(command.eventId);
     this.startBackgroundCompletion(queued);
@@ -294,7 +304,19 @@ export class DriverWorkflowService {
     const now = new Date().toISOString();
     const intent: DriverIntent = { command, status: "pending_location", createdAt: now, updatedAt: now };
     const queued = await this.repository.queueIntent(intent);
-    if (queued.status !== "recorded") await this.repository.completeIntent(command.eventId);
+    if (queued.status === "needs_attention") {
+      return { status: "needs_attention", snapshot: await this.snapshot(), reason: queued.reason };
+    }
+    if (queued.status !== "recorded") {
+      try {
+        await this.repository.completeIntent(command.eventId);
+      } catch (cause) {
+        const reason = cause instanceof Error ? cause.message : "business_transition_rejected";
+        await this.repository.markNeedsAttention(command.eventId, reason);
+        this.notifyStatus();
+        return { status: "needs_attention", snapshot: await this.snapshot(), reason };
+      }
+    }
     this.startBackgroundCompletion(queued);
     const integrationPending = !(await this.publishById(command.eventId));
     return { status: "recorded", snapshot: await this.snapshot(), integrationPending };
