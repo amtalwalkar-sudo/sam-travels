@@ -38,24 +38,33 @@ async function readBrowserDriverEvents(page) {
 }
 
 async function waitForDriverGpsEvidence(page, eventId, status) {
-  // Return the exact evidence payload from the record that satisfied the wait.
-  // A second, independent IndexedDB read could observe an older snapshot.
-  const evidence = await page.waitForFunction(async ({ eventId, status }) => {
+  // Poll the durable IndexedDB record explicitly. Do not rely on a page
+  // waitForFunction wrapper: the acceptance harness must distinguish a
+  // missing/pending record from the requested terminal evidence state.
+  const readEvidence = () => page.evaluate(async eventId => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => {
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
     const row = await new Promise((resolve, reject) => {
-      const read = db.transaction("records", "readonly").objectStore("records")
-        .get("location-evidence:driver_event:" + eventId);
-      read.onsuccess = () => resolve(read.result);
+      const tx = db.transaction("records", "readonly");
+      const read = tx.objectStore("records").get("location-evidence:driver_event:" + eventId);
+      read.onsuccess = () => resolve(read.result ?? null);
       read.onerror = () => reject(read.error);
     });
     db.close();
-    return row?.data?.status === status ? row.data : false;
-  }, { eventId, status }, { timeout: 15000 });
-  return evidence.jsonValue();
+    return row;
+  }, eventId);
+
+  let lastRow = null;
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    lastRow = await readEvidence();
+    if (lastRow?.data?.status === status) return lastRow.data;
+    await page.waitForTimeout(250);
+  }
+  throw new Error("GPS evidence did not reach " + status + " for " + eventId +
+    "; last persisted row: " + JSON.stringify(lastRow));
 }
 
 async function readTripObligation(page, kind, status) {
