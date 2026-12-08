@@ -1,4 +1,5 @@
 import { readFile, readdir, stat } from "node:fs/promises";
+import { auditUiShell } from "./check-ui-shell-boundaries.mjs";
 import path from "node:path";
 import { analyzeBrowserPersistenceReferences, analyzeModuleReferences } from "./architecture-import-parser.mjs";
 import { createAliasResolver, isBrowserPersistenceModule, isForbiddenLayerDependency, isPublicFeatureEntry, resolveImport, targetLayer } from "./architecture-import-policy.mjs";
@@ -377,40 +378,8 @@ for (const absolute of sourceFiles) {
   if (/initializeApplication[A-Z][A-Za-z0-9_]*\s*\(/.test(content) && relative !== "apps/web/src/main.tsx") failures.push(relative + ": only the application composition root may initialize application services or lifecycle");
 }
 
-// Component-level UI/Shell audit across the complete checked-in source tree.
-const uiShellFiles = sourceFiles.filter(absolute => {
-  const relative = normalize(path.relative(root, absolute));
-  return relative.startsWith("apps/web/src/ui/") ||
-    /^packages\/features\/[^/]+\/presentation\//.test(relative) ||
-    relative.startsWith("packages/presentation/src/") ||
-    (relative.startsWith("android/app/src/main/") &&
-      /(?:MainActivity|DriverOverlayService|Presentation|Panel|Shell)\.(?:kt|java)$/.test(relative));
-});
-for (const absolute of uiShellFiles) {
-  const relative = normalize(path.relative(root, absolute));
-  const content = await readFile(absolute, "utf8");
-  if (relative.startsWith("android/app/src/main/")) {
-    if (/\bLocalDatabase\b|\b(?:DriverTripFinancialStore|DriverCancellationFeeStore|DriverWorkflowStore)\s*\.|\bNativeStartupRecovery\s*\./.test(content)) {
-      failures.push(relative + ": native presentation must use application actions, never Room database or persistence/recovery gateways directly");
-    }
-    if (/\bBigDecimal\b|\bmovePointRight\s*\(/.test(content)) {
-      failures.push(relative + ": monetary parsing/formatting belongs to shared policies, not individual UI panels");
-    }
-    if (/\b(?:records|logBookEvents)\s*\(/.test(content)) {
-      failures.push(relative + ": native presentation must not access Room DAOs");
-    }
-  }
-  if (relative.startsWith("apps/web/src/ui/") ||
-      /^packages\/features\/[^/]+\/presentation\//.test(relative)) {
-    if (/^(?:export\s+)?(?:let|var)\s+[A-Za-z_$][\w$]*(?:\s*:[^=\n]+)?\s*=/m.test(content)) {
-      failures.push(relative + ": presentation modules may not own mutable module-scoped state");
-    }
-    if (/^(?:export\s+)?const\s+[A-Za-z_$][\w$]*\s*=\s*new\s+(?:Map|Set)\s*\(/m.test(content)) {
-      failures.push(relative + ": presentation modules may not own shared mutable Map/Set instances");
-    }
-  }
-}
-if (uiShellFiles.length === 0) failures.push("UI/Shell audit found no presentation components; inventory must not silently be empty");
+const uiShellAudit = await auditUiShell(root, sourceFiles, normalize);
+failures.push(...uiShellAudit.failures);
 
 if (failures.length) {
   console.error("Architecture gate failed:");
@@ -418,5 +387,5 @@ if (failures.length) {
   process.exitCode = 1;
 } else {
   const dependencyCount = [...featureGraph.values()].reduce((sum, edges) => sum + edges.size, 0);
-  console.log(`Architecture gate passed: ${sourceFiles.length} source files checked; ${uiShellFiles.length} UI/Shell components audited for injected dependencies, module-scoped mutable state, direct persistence, duplicated monetary conversion, shell contracts, and dependency direction; public feature boundaries (${featureGraph.size} feature packages / ${dependencyCount} declared edges), Android/Kotlin adapter boundaries, cycle checks, and source-size limits are within policy.`);
+  console.log(`Architecture gate passed: ${sourceFiles.length} source files checked; ${uiShellAudit.componentCount} UI/Shell components audited for injected dependencies, module-scoped mutable state, direct persistence, duplicated monetary conversion, shell contracts, and dependency direction; public feature boundaries (${featureGraph.size} feature packages / ${dependencyCount} declared edges), Android/Kotlin adapter boundaries, cycle checks, and source-size limits are within policy.`);
 }
