@@ -115,9 +115,12 @@ object DriverWorkflowStore {
             val intent = JSONObject(row.json)
             DriverWorkflowContract.validateIntent(intent)
             val command = intent.getJSONObject("command")
-            val gpsFailureReason = gps?.let { fix ->
+            val gpsFailureReason = if (gps == null) {
+                val transitionAt = Instant.parse(command.getString("transitionAt"))
+                if (nowInstant.isAfter(transitionAt.plusSeconds(30))) "gps_recovery_window_expired" else null
+            } else {
                 val validation = runCatching {
-                    DriverTransitionPolicy.validateGpsEvidence(fix, command.getString("transitionAt"), nowInstant)
+                    DriverTransitionPolicy.validateGpsEvidence(gps, command.getString("transitionAt"), nowInstant)
                 }
                 if (validation.isSuccess) null else validation.exceptionOrNull()?.message ?: "invalid_gps_evidence"
             }
