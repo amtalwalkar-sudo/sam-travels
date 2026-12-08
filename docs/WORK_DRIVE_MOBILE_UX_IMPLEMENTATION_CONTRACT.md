@@ -201,7 +201,8 @@ The following describes the intended presentation. The Driver Workflow, Odometer
 | Online / no active trip | Create trip, or End shift when valid | Fuel Entry as a separate independent action; current confirmed reading | Automatically create a trip |
 | Going to pickup | Start ride | Cancel trip as a valid secondary action | Invent pickup-arrival step/event |
 | Ride active | End ride | Clear active-ride state | Offer Offline or End shift |
-| Ride ended / Fare outstanding | Complete required trip financial entry | Fare required; optional Toll/Parking sections | Treat trip as financially finalised before successful submission |
+| Ride ended / Fare outstanding, shift still active | Complete required trip financial entry | Fare required; optional Toll/Parking sections | Treat trip as financially finalised before successful submission; create next trip automatically |
+| Shift ended / Fare outstanding | Complete the pending Fare while Offline | Preserve ended shift state and durable Fare obligation; next shift still requires manual Start shift | Reopen the ended shift or create a trip when Fare is submitted |
 | Trip cancelled / cancellation fee outstanding | Complete cancellation-fee entry | Fee required; ₹0 valid | Allow the next Work action or shift end before required fee is saved |
 | 04:00 boundary pending during a trip | Continue the current trip workflow | Nonintrusive pending indication only if it does not interrupt the trip | Show odometer modal during active ride or before required cancellation/Fare save |
 | 04:00 boundary pending and safe to resolve | Confirm boundary odometer | Existing confirmed reading and personal-km consequence where applicable | Represent rotation as Offline/Online or split a trip |
@@ -212,6 +213,7 @@ The workflow must preserve the existing approved rule that:
 - an active ride prevents manual Offline/shift end;
 - pickup-approach cancellation requires the cancellation-fee entry to be saved before another Work action or shift end;
 - End ride creates a required Fare-entry obligation;
+- a pending Fare may remain after manual End Shift; later Fare submission closes only that obligation and never reopens the ended shift;
 - Fare and cancellation fee may explicitly be ₹0;
 - the 04:00 boundary does not interrupt a trip, and its odometer confirmation is deferred until the required trip workflow is resolved;
 - a Fuel Entry can be opened without an active shift and does not mutate shift/trip state.
@@ -313,7 +315,7 @@ This section defines only how the already-approved feature forms should be prese
 - Do not combine the cancellation fee with Fare.
 - Do not add Toll/Parking fields to the cancellation form.
 - Preserve the cancellation-fee obligation until successfully submitted.
-- Do not permit another Work action or shift end while the required fee remains unsaved, as required by the Driver Workflow contract.
+- Do not permit another trip or shift end while the required Cancellation Fee remains unsaved, as required by the Driver Workflow contract. This cancellation-fee rule is distinct from pending completed-trip Fare, which permits manual End Shift.
 
 ### 8.6 Fuel Entry form
 
