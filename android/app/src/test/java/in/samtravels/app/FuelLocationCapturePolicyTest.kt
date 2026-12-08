@@ -49,9 +49,17 @@ class FuelLocationCapturePolicyTest {
         ))
     }
 
-    @Test fun refusesRecoveryAfterTheOriginalThirtySecondWindow() {
+    @Test fun refusesFuelRecoveryAfterTheOriginalThirtySecondWindow() {
         assertFalse(FuelLocationCapturePolicy.isWithinEventWindow(
             transitionAt, now + FuelLocationCapturePolicy.MAX_FIX_AGE_MILLIS + 1,
+        ))
+    }
+    @Test fun driverEvidenceRemainsEligibleThroughoutTheTwoMinuteRetryWindow() {
+        assertTrue(LocationEvidencePolicy.isWithinDriverEventWindow(
+            transitionAt, now + 119_999L,
+        ))
+        assertFalse(LocationEvidencePolicy.isWithinDriverEventWindow(
+            transitionAt, now + LocationEvidencePolicy.DRIVER_EVENT_WINDOW_MILLIS + 1,
         ))
     }
 }
