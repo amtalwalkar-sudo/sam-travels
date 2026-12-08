@@ -68,6 +68,12 @@ export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
   const { retry, dispatch, updateCancellationFeeDraft, submitCancellationFee,
     updateCompletedTripFinancialDraft, submitCompletedTripFinancials } = workspace.actions;
   const swipeAction = getDriverSwipeAction(driver?.state);
+  // A failed evidence sidecar and its retained workflow intent can describe
+  // the same event. The evidence-failure section owns its retry control; do
+  // not render a second Retry GPS button for that event in Pending recovery.
+  const pendingRecovery = pending.filter(item =>
+    !gpsEvidenceFailures.some(failure => failure.eventId === item.command.eventId)
+  );
 
   return (
 <section className="driver-card work-driver-card" style={driverPresentationCssVars}>
@@ -218,9 +224,9 @@ export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
             </div>;
           })}
         </div>}
-        {pending.length > 0 && <div className="pending-list">
+        {pendingRecovery.length > 0 && <div className="pending-list">
           <strong>Pending recovery</strong>
-          {pending.map((item) => <div className="pending-row" key={item.command.eventId}>
+          {pendingRecovery.map((item) => <div className="pending-row" key={item.command.eventId}>
             <span>{item.command.eventType.replaceAll("_", " ")} · {item.status.replaceAll("_", " ")}{item.reason === "gps_recovery_window_expired" ? " · GPS window expired" : ""}</span>
             {item.reason === "gps_recovery_window_expired"
               ? <small className="pending-expired">Reissue as a new action when ready</small>
