@@ -5,11 +5,20 @@ import { verifyLocationEvidence, type LocationEvidenceRecordV1 } from "../../dom
 import { browserDatabase } from "./database";
 
 const evidenceId = (eventId: string) => "location-evidence:driver_event:" + eventId;
+function assertEvidenceIdentity(evidence: LocationEvidenceRecordV1, eventId: string, transitionAt?: string) {
+  if (evidence.subjectType !== "driver_event" || evidence.subjectId !== eventId ||
+      (transitionAt !== undefined && evidence.transitionAt !== transitionAt)) {
+    throw new Error("location_evidence_identity_conflict");
+  }
+}
 
 export class DexieDriverWorkflowEvidenceStore {
   async get(eventId: string): Promise<LocationEvidenceRecordV1 | undefined> {
     const row = await browserDatabase.records.get(evidenceId(eventId));
-    return row?.data as LocationEvidenceRecordV1 | undefined;
+    if (!row) return undefined;
+    const evidence = row.data as LocationEvidenceRecordV1;
+    assertEvidenceIdentity(evidence, eventId);
+    return evidence;
   }
 
   async listPending(): Promise<LocationEvidenceRecordV1[]> {
@@ -33,6 +42,7 @@ export class DexieDriverWorkflowEvidenceStore {
       const row = await browserDatabase.records.get(id);
       if (!row) throw new Error("location_evidence_missing");
       const current = row.data as LocationEvidenceRecordV1;
+      assertEvidenceIdentity(current, eventId, event.command.transitionAt);
       if (current.status !== "pending") return;
       const verified = verifyLocationEvidence(current, gps, now);
       await browserDatabase.records.put({ ...row, revision: row.revision + 1, updatedAt: now, data: verified });
@@ -45,6 +55,7 @@ export class DexieDriverWorkflowEvidenceStore {
       const row = await browserDatabase.records.get(id);
       if (!row) throw new Error("location_evidence_missing");
       const current = row.data as LocationEvidenceRecordV1;
+      assertEvidenceIdentity(current, eventId);
       if (current.status !== "pending") return;
       const failed = { ...current, status: "failed" as const, reason, updatedAt: now };
       await browserDatabase.records.put({ ...row, revision: row.revision + 1, updatedAt: now, data: failed });
@@ -57,6 +68,7 @@ export class DexieDriverWorkflowEvidenceStore {
       const row = await browserDatabase.records.get(id);
       if (!row) throw new Error("location_evidence_missing");
       const current = row.data as LocationEvidenceRecordV1;
+      assertEvidenceIdentity(current, eventId);
       if (current.status !== "failed") throw new Error("location_evidence_not_recoverable");
       const nowMs = Date.parse(now), transitionMs = Date.parse(current.transitionAt);
       if (!Number.isFinite(nowMs) || !Number.isFinite(transitionMs) || Math.abs(nowMs - transitionMs) > 30_000) {
