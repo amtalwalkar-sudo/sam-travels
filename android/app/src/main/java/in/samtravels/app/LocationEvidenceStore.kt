@@ -60,7 +60,9 @@ internal object LocationEvidenceStore {
             return false
         }
         val timestamp = now.toString()
-        data.put("status", "pending").remove("reason").put("updatedAt", timestamp)
+        data.put("status", "pending")
+        data.remove("reason")
+        data.put("updatedAt", timestamp)
         envelope.put("revision", envelope.optInt("revision", 0) + 1)
             .put("updatedAt", timestamp).put("data", data)
         db.records().put(StoredRecord(id, envelope.toString(), row.schemaVersion, timestamp))
