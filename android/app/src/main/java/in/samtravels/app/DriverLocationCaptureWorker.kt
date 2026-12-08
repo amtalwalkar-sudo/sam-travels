@@ -136,7 +136,6 @@ class DriverLocationCaptureWorker(context: Context, parameters: WorkerParameters
         val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(applicationContext, LOCATION_CHANNEL_ID)
         } else {
-            @Suppress("DEPRECATION")
             Notification.Builder(applicationContext)
         }
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
