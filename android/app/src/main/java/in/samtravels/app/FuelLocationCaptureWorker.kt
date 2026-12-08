@@ -58,6 +58,15 @@ class FuelLocationCaptureWorker(context: Context, parameters: WorkerParameters) 
             val data = envelope.getJSONObject("data")
             if (data.optString("captureStatus") != "pending") return Result.success()
 
+            val transitionAt = data.optString("transitionAt")
+                .takeIf { it.isNotBlank() }
+                ?: return finishFailureOrRetry("unavailable", "evidence_event_time_missing")
+            if (!FuelLocationCapturePolicy.isWithinEventWindow(transitionAt, System.currentTimeMillis())) {
+                persistFailure(row, "unavailable", "gps_recovery_window_expired")
+                notifyChanged()
+                return Result.success()
+            }
+
             val hasFine = applicationContext.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
                 android.content.pm.PackageManager.PERMISSION_GRANTED
             val hasCoarse = applicationContext.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==
@@ -72,7 +81,7 @@ class FuelLocationCaptureWorker(context: Context, parameters: WorkerParameters) 
             }
 
             val fix = acquireFreshFix(hasFine)
-            if (fix == null || !FuelLocationCapturePolicy.accepts(fix.latitude, fix.longitude, fix.accuracy.toDouble(), fix.time, System.currentTimeMillis())) {
+            if (fix == null || !FuelLocationCapturePolicy.accepts(fix.latitude, fix.longitude, fix.accuracy.toDouble(), fix.time, transitionAt, System.currentTimeMillis())) {
                 if (runAttemptCount < MAX_RETRIES) return Result.retry()
                 persistFailure(row, "timeout", if (fix == null) "location_timeout" else "fix_outside_policy")
                 notifyChanged()
@@ -86,7 +95,7 @@ class FuelLocationCaptureWorker(context: Context, parameters: WorkerParameters) 
                 .put("fixAt", Instant.ofEpochMilli(fix.time).toString())
                 .put("gpsProvider", fix.provider ?: "android")
                 .put("captureStatus", "captured")
-                .put("captureTiming", "late")
+                .put("captureTiming", "submission_event")
                 .put("capturePolicyVersion", FuelLocationCapturePolicy.VERSION)
                 .put("status", "pending")
             val updatedAt = monotonicTimelineEnvelopeUpdatedAt(envelope, now)
