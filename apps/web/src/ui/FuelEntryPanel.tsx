@@ -221,22 +221,22 @@ export function FuelEntryPanel() {
       {vehicles.length === 1 && <p className="admin-vehicle-context"><strong>Configured operating vehicle</strong><span>{vehicles[0].data.registrationNumber} · {vehicles[0].data.make} {vehicles[0].data.model}</span></p>}
       <form onSubmit={submit}>
         <label>Odometer (km)
-          <input required disabled={!copy || copy.status === "pending"} type="number" min="1" step="1" inputMode="numeric" value={String(values.odometerKm ?? "")}
+          <input required disabled={busy || !copy || copy.status === "pending"} type="number" min="1" step="1" inputMode="numeric" value={String(values.odometerKm ?? "")}
             onChange={event => change("odometerKm", event.target.value === "" ? undefined : Number(event.target.value))} />
         </label>
         <label>Price per kg (₹)
-          <input required disabled={!copy || copy.status === "pending"} type="number" min="0.01" step="0.01" inputMode="decimal" value={String(values.priceRupeesPerKg ?? "")}
+          <input required disabled={busy || !copy || copy.status === "pending"} type="number" min="0.01" step="0.01" inputMode="decimal" value={String(values.priceRupeesPerKg ?? "")}
             onChange={event => change("priceRupeesPerKg", event.target.value === "" ? undefined : Number(event.target.value))} />
         </label>
         <label>Amount paid (₹)
-          <input required disabled={!copy || copy.status === "pending"} type="number" min="0.01" step="0.01" inputMode="decimal" value={String(values.amountRupees ?? "")}
+          <input required disabled={busy || !copy || copy.status === "pending"} type="number" min="0.01" step="0.01" inputMode="decimal" value={String(values.amountRupees ?? "")}
             onChange={event => change("amountRupees", event.target.value === "" ? undefined : Number(event.target.value))} />
         </label>
         {calculatedQuantityMilliKg !== undefined && <p className="fuel-derived-preview">Calculated fuel quantity: <strong>{(calculatedQuantityMilliKg / 1000).toFixed(3)} kg</strong></p>}
         {latestOdometer !== undefined && <small>Latest recorded odometer for this vehicle: {latestOdometer.toLocaleString("en-IN")} km</small>}
         {odometerRegression && <p className="fuel-odometer-warning" role="status">This reading is below the latest recorded odometer ({latestOdometer} km). Check it before submitting; the entry will not be blocked.</p>}
         <label className="fuel-partial-choice">
-          <input type="checkbox" disabled={!copy || copy.status === "pending"} checked={values.partialRefill === true} onChange={event => change("partialRefill", event.target.checked)} />
+          <input type="checkbox" disabled={busy || !copy || copy.status === "pending"} checked={values.partialRefill === true} onChange={event => change("partialRefill", event.target.checked)} />
           Partial refill
         </label>
         <small>Full tank is the default. All purchases count as fuel expense; only full-tank refills form mileage checkpoints.</small>
