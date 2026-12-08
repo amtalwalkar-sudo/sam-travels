@@ -277,7 +277,7 @@ object DriverWorkflowStore {
 
           DriverWorkflowContract.validateIntent(intent)
           db.logBookEvents().put(LogBookEventRecord(eventId, eventRecord.toString(), 1, now))
-          if (gpsRequired) DriverWorkflowEvidenceStore.persistInitial(
+          if (gpsRequired) LocationEvidenceStore.persistInitialDriverEvent(
               db, eventId, command.getString("transitionAt"), now, acceptedGps, gpsFailureReason,
           )
           save(db, "driver-state", JSONObject().put("value", next), now)
