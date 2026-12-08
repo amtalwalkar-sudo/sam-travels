@@ -60,6 +60,7 @@ class FuelLocationCaptureWorker(context: Context, parameters: WorkerParameters) 
             val transitionAt = data.optString("transitionAt")
                 .takeIf { it.isNotBlank() }
                 ?: return finishFailureOrRetry("unavailable", "evidence_event_time_missing")
+            LocationEvidenceStore.ensurePending(db, "fuel_entry", eventId, transitionAt)
             if (!FuelLocationCapturePolicy.isWithinEventWindow(transitionAt, System.currentTimeMillis())) {
                 persistFailure(row, "unavailable", "gps_recovery_window_expired")
                 notifyChanged()
@@ -99,7 +100,15 @@ class FuelLocationCaptureWorker(context: Context, parameters: WorkerParameters) 
                 .put("status", "pending")
             val updatedAt = monotonicTimelineEnvelopeUpdatedAt(envelope, now)
             envelope.put("revision", envelope.optInt("revision") + 1).put("updatedAt", updatedAt)
-            store.putRecord(StoredRecord(id, envelope.toString(), row.schemaVersion, updatedAt))
+            val gpsEvidence = JSONObject()
+                .put("latitude", fix.latitude).put("longitude", fix.longitude)
+                .put("horizontalAccuracyM", fix.accuracy.toDouble())
+                .put("fixAt", Instant.ofEpochMilli(fix.time).toString())
+                .put("provider", fix.provider ?: "android")
+            db.runInTransaction {
+                store.putRecord(StoredRecord(id, envelope.toString(), row.schemaVersion, updatedAt))
+                LocationEvidenceStore.verify(db, "fuel_entry", eventId, gpsEvidence, Instant.parse(now))
+            }
             notifyChanged()
             TimelineEnrichmentScheduler.schedule(applicationContext, appendAfterCurrent = true)
             return Result.success()
@@ -157,7 +166,11 @@ class FuelLocationCaptureWorker(context: Context, parameters: WorkerParameters) 
             .put("capturePolicyVersion", FuelLocationCapturePolicy.VERSION)
         val updatedAt = monotonicTimelineEnvelopeUpdatedAt(envelope, now)
         envelope.put("revision", envelope.optInt("revision") + 1).put("updatedAt", updatedAt)
-        store.putRecord(StoredRecord(row.id, envelope.toString(), row.schemaVersion, updatedAt))
+        db.runInTransaction {
+            store.putRecord(StoredRecord(row.id, envelope.toString(), row.schemaVersion, updatedAt))
+            LocationEvidenceStore.fail(db, "fuel_entry",
+                data.optString("eventId"), reason, Instant.parse(now))
+        }
     }
 
     private fun finishFailureOrRetry(status: String, reason: String): Result {
