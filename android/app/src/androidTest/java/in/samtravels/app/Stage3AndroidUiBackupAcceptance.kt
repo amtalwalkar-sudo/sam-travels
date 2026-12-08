@@ -77,11 +77,11 @@ internal object Stage3AndroidUiBackupAcceptance {
         evaluate("document.querySelectorAll('.bottom-navigation-item').forEach(n=>{if(n.textContent.trim()==='Business'&&!n.classList.contains('active'))n.click()})")
         org.junit.Assert.assertTrue("Admin workspace remains available for Performance setup",
             waitFor("!!document.querySelector('.admin-replacement-shell')", 20000))
-        evaluate("""(()=>{const b=document.getElementById('admin-section-trigger-performance');if(b&&b.getAttribute('aria-expanded')!=='true')b.click()})()""")
-        org.junit.Assert.assertTrue("Admin Performance section expands before calculation",
-            waitFor("document.getElementById('admin-section-trigger-performance')?.getAttribute('aria-expanded')==='true'&&!document.getElementById('admin-section-panel-performance')?.hidden", 15000))
-        org.junit.Assert.assertTrue("Admin Performance settings render before calculation",
-            waitFor("[...document.querySelectorAll('#admin-section-panel-performance label')].some(l=>l.textContent.includes('Monthly Driver Target'))", 20000))
+        evaluate("""(()=>{const b=document.getElementById('admin-section-trigger-driver');if(b&&b.getAttribute('aria-expanded')!=='true')b.click()})()""")
+        org.junit.Assert.assertTrue("Driver section expands before Performance settings are configured",
+            waitFor("document.getElementById('admin-section-trigger-driver')?.getAttribute('aria-expanded')==='true'&&!document.getElementById('admin-section-panel-driver')?.hidden", 15000))
+        org.junit.Assert.assertTrue("Performance settings render inside the existing Driver section",
+            waitFor("[...document.querySelectorAll('#admin-section-panel-driver label')].some(l=>l.textContent.includes('Monthly Driver Target'))", 20000))
         evaluate("""(()=>{const l=[...document.querySelectorAll('label')].find(n=>n.textContent.includes('Monthly Driver Target'));const i=l?.querySelector('input');if(!i)return false;Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,'5000');i.dispatchEvent(new Event('input',{bubbles:true}));return true})()""")
         click("Save monthly target")
         org.junit.Assert.assertTrue("Monthly Driver Target is saved through the rendered Admin form",
