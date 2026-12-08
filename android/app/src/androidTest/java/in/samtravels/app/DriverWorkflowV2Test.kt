@@ -118,6 +118,10 @@ class DriverWorkflowV2Test {
         val fareGateFailure=runCatching { DriverWorkflowStore.queue(db,prematureTrip) }.exceptionOrNull()
         assertEquals("trip_completed_financials_required",fareGateFailure?.message)
         assertNull(db.records().get("driver-intent:trip-before-fare"))
+        val completedFare = JSONObject().put("farePaise", 0L)
+        DriverTripFinancialStore.ensureDraft(db, "trip-v2")
+        DriverTripFinancialStore.updateDraft(db, "trip-v2", completedFare)
+        DriverTripFinancialStore.submit(db, "trip-v2", completedFare)
         val secondPickup=run("trip-v2-cancel","trip_create","shift_active",4)
         assertEquals("going_to_pickup",secondPickup.getString("state"))
         val cancelled=run("ride-cancel-v2","cancel_ride","going_to_pickup",5)
@@ -288,6 +292,10 @@ class DriverWorkflowV2Test {
         assertNull(db.records().get("driver-intent:boundary-rotation-deferred"))
 
         complete("boundary-ride-end","end_ride","trip_active",3,at(120))
+        val completedFare = JSONObject().put("farePaise", 0L)
+        DriverTripFinancialStore.ensureDraft(db, "boundary-trip-create")
+        DriverTripFinancialStore.updateDraft(db, "boundary-trip-create", completedFare)
+        DriverTripFinancialStore.submit(db, "boundary-trip-create", completedFare)
         complete("boundary-shift-rotate","shift_rotate","shift_active",4,at(180),
             JSONObject().put("schemaVersion",1).put("readingKm",45100).put("businessKm",100),rotation)
         val dailyId="work:daily-business-km:"+java.net.URLEncoder.encode("feature:vehicle:MH01AB1234","UTF-8")+":2026-11-08"
