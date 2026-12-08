@@ -174,6 +174,7 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
   await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
   const failedShiftStartEvents = await readBrowserDriverEvents(page);
   const shiftStartEvent = failedShiftStartEvents.find(event => event.command.eventType === "shift_start");
+  assert.ok(shiftStartEvent, "the shift-start action must remain recorded after GPS denial");
   assert.equal(failedShiftStartEvents.filter(event => event.command.eventType === "shift_start").length, 1,
     "a denied GPS fix must not prevent exactly one shift-start business event");
   const failedShiftEvidence = await waitForDriverGpsEvidence(page, shiftStartEvent.eventId, "failed");
@@ -207,6 +208,7 @@ export async function exerciseWorkTripEntryPaths(page, { adminName } = {}) {
   await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
   const beforeRecovery = await readBrowserDriverEvents(page);
   const tripCreateEvent = beforeRecovery.find(event => event.command.eventType === "trip_create");
+  assert.ok(tripCreateEvent, "the trip-create action must remain recorded after GPS denial");
   assert.equal(beforeRecovery.filter(event => event.command.eventType === "trip_create").length, 1,
     "a denied GPS fix must not prevent exactly one trip-create business event");
   const failedTripEvidence = await waitForDriverGpsEvidence(page, tripCreateEvent.eventId, "failed");
