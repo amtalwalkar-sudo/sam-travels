@@ -38,6 +38,9 @@ class MainActivity : BridgeActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Foregrounding the app is a recovery opportunity for event GPS work
+        // deferred by Android background-execution restrictions.
+        DriverLocationCaptureScheduler.scheduleRecovery(this)
         resumeEnabledOverlayFromForeground()
     }
 
