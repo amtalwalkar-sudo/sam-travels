@@ -88,8 +88,7 @@ class DriverCancellationFeePanel(
         }
         saveButton?.isEnabled=if(hasLocalEdits)parsePaise(input?.text?.toString().orEmpty())!=null else canSubmit
         params?.let {
-            it.flags=if(visible)it.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
-                else it.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+            DriverOverlayWindowPolicy.applyInputFocus(it, visible)
             runCatching { panel?.let { view -> window.updateViewLayout(view,it) } }
         }
     }

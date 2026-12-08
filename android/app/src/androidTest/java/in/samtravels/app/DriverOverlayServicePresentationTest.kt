@@ -11,6 +11,7 @@ import android.provider.Settings
 import android.view.MotionEvent
 import android.view.InputDevice
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import android.app.UiAutomation
 import android.accessibilityservice.AccessibilityServiceInfo
 import androidx.room.Room
@@ -250,4 +251,45 @@ class DriverOverlayServicePresentationTest : DriverOverlayServicePresentationTes
     }
 
 
+    @Test fun accessibleTripActionButtonDispatchesTheSharedValidatedCommand() {
+        withAttachedOverlay("overlay-accessible-trip-action", prepare = { _, _ -> }, expectedFormLabel = null) { ui, db ->
+            val actionReady = waitUntil { scrollToNode(ui) { it.contentDescription?.toString() == "Continue without swiping: Going to pickup" && it.isEnabled } != null }
+            assertTrue("Native overlay must expose an enabled accessible non-swipe action", actionReady)
+            val fallback = scrollToNode(ui) { it.contentDescription?.toString() == "Continue without swiping: Going to pickup" && it.isEnabled }
+            assertTrue("Accessible fallback must invoke the same swipe action callback", fallback!!.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            assertTrue("Accessible fallback must enqueue the shared trip_create command", waitUntil {
+                DriverWorkflowStore.listIntents(db).any { intent ->
+                    val command = intent.optJSONObject("command") ?: return@any false
+                    command.optString("eventType") == "trip_create" && command.optString("originSurface") == "native_overlay"
+                }
+            })
+        }
+    }
+    @Test fun focusingOverlayFinancialInputShowsImeAndResizesNativeScrollViewport() {
+        withAttachedOverlay(
+            "overlay-ime-resize",
+            prepare = { db, now ->
+                DriverTripFinancialStore.createPendingObligation(db, "overlay-ime-resize", "overlay-ime-end", now, null)
+                DriverTripFinancialStore.ensureDraft(db, "overlay-ime-resize")
+            },
+        ) { ui, _ ->
+            val scrollBefore = findOverlayNode(ui) { it.className?.toString() == "android.widget.ScrollView" }
+            assertTrue("Native overlay scroll viewport must be attached", scrollBefore != null)
+            val before = android.graphics.Rect().also { scrollBefore!!.getBoundsInScreen(it) }
+            val fare = findOverlayNode(ui) { it.contentDescription?.toString() == "Fare (₹)" }
+            assertTrue("Fare input must be accessible", fare != null)
+            assertTrue("Fare input must accept focus", fare!!.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            assertTrue("Native overlay must receive the software keyboard while a form is active", waitUntil(12_000) {
+                ui.windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+            })
+            val resized = waitUntil(8_000) {
+                val current = findOverlayNode(ui) { it.className?.toString() == "android.widget.ScrollView" } ?: return@waitUntil false
+                val after = android.graphics.Rect().also { current.getBoundsInScreen(it) }
+                after.height() in 1 until before.height()
+            }
+            val afterNode = findOverlayNode(ui) { it.className?.toString() == "android.widget.ScrollView" }
+            val after = android.graphics.Rect().also { afterNode?.getBoundsInScreen(it) }
+            assertTrue("Native overlay viewport must shrink to the keyboard-safe bounds; before=$before after=$after", resized)
+        }
+    }
 }

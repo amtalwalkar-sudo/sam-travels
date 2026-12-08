@@ -10,6 +10,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
@@ -17,7 +18,6 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import java.util.concurrent.Executor
-
 /**
  * Owns only the native overlay's disposable presentation and WindowManager views.
  * Workflow commands, durable state, GPS, recovery, and service lifecycle remain in
@@ -53,8 +53,8 @@ internal class DriverOverlayPresentation(
     var recoveryButton: Button? = null
         private set
     private var swipeLabel: TextView? = null
-    private var swipeBar: SeekBar? = null
-    private var cancelButton: Button? = null
+    private var swipeBar: SeekBar? = null; private var swipeActionButton: Button? = null
+    private var keyboardBoundsListener: ViewTreeObserver.OnGlobalLayoutListener? = null; private var cancelButton: Button? = null
     private var timerText: TextView? = null
     private var cancellationFeePanel: DriverCancellationFeePanel? = null
     private var tripFinancialPanel: DriverTripFinancialPanel? = null
@@ -83,6 +83,9 @@ internal class DriverOverlayPresentation(
         }
         scroll.addView(content, ViewGroup.LayoutParams(-1, -2))
         root.addView(scroll, LinearLayout.LayoutParams(dp(visual.overlayWidth), dp(visual.overlayMaxHeight)))
+        val boundsListener = DriverOverlayPresentationControls.keyboardBoundsListener(root, scroll, context, visual.overlayMaxHeight, ::dp)
+        keyboardBoundsListener = boundsListener
+        root.viewTreeObserver.addOnGlobalLayoutListener(boundsListener)
 
         val headerRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -214,6 +217,9 @@ internal class DriverOverlayPresentation(
         }
         swipeBar = slider
         content.addView(slider, LinearLayout.LayoutParams(dp(visual.overlayWidth - visual.overlayPanelPadding * 2), dp(visual.swipeHeight)))
+        val accessibleAction = DriverOverlayPresentationControls.accessibleTripAction(context, visual) { onSwipeTransition() }
+        swipeActionButton = accessibleAction
+        content.addView(accessibleAction)
 
         val cancel = Button(context).apply {
             text = swipePresentation.secondaryAction("going_to_pickup")?.label ?: "Cancel ride"
@@ -227,6 +233,9 @@ internal class DriverOverlayPresentation(
         }
         cancelButton = cancel
         content.addView(cancel)
+
+        val fuel = DriverOverlayPresentationControls.fuelEntry(context, visual, onRefresh)
+        content.addView(fuel)
 
         cancellationFeePanel = DriverCancellationFeePanel(context, db, executor, main) { message ->
             onRefresh(message)
@@ -254,6 +263,7 @@ internal class DriverOverlayPresentation(
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT,
         ).apply {
+            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
             x = 12
             y = 0
@@ -311,6 +321,10 @@ internal class DriverOverlayPresentation(
         swipeBar?.visibility = if (swipeText == null) View.GONE else View.VISIBLE
         swipeBar?.progress = 0
         swipeBar?.isEnabled = canSwipe
+        swipeActionButton?.text = swipeAction?.label ?: "Trip action unavailable"
+        swipeActionButton?.contentDescription = swipeAction?.let { "Continue without swiping: " + it.label } ?: "Trip action unavailable"
+        swipeActionButton?.visibility = if (swipeAction == null) View.GONE else View.VISIBLE
+        swipeActionButton?.isEnabled = canSwipe
         swipeBar?.animate()?.alpha(if (canSwipe) 1f else visual.disabledOpacity)?.setDuration(visual.motionDurationMs.toLong())
         swipeLabel?.setTextColor(if (canSwipe) visual.state("default").text else visual.state("disabled").text)
         status?.setTextColor(if (pending) visual.state("pending").text else if (expiredPending) visual.state("error").text else visual.state("default").text)
@@ -338,6 +352,8 @@ internal class DriverOverlayPresentation(
 
     fun minimizePanel() {
         val current = panel ?: return
+        keyboardBoundsListener?.let { listener -> if (current.viewTreeObserver.isAlive) current.viewTreeObserver.removeOnGlobalLayoutListener(listener) }
+        keyboardBoundsListener = null
         runCatching { window.removeView(current) }
         panel = null
         panelParams = null
@@ -366,7 +382,10 @@ internal class DriverOverlayPresentation(
     fun removePanel() {
         main.removeCallbacks(timerTick)
         if (::window.isInitialized) {
-            panel?.let { try { window.removeView(it) } catch (_: Exception) {} }
+            panel?.let { view ->
+                keyboardBoundsListener?.let { listener -> if (view.viewTreeObserver.isAlive) view.viewTreeObserver.removeOnGlobalLayoutListener(listener) }
+                try { window.removeView(view) } catch (_: Exception) {}
+            }
             bubble?.let { try { window.removeView(it) } catch (_: Exception) {} }
         }
         panel = null
