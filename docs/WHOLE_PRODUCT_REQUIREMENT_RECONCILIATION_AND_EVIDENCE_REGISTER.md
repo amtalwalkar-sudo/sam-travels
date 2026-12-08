@@ -1,0 +1,358 @@
+# Whole-Product Requirement Reconciliation and Evidence Register
+
+**Document ID:** ST-WHOLE-PRODUCT-RECONCILIATION-REGISTER  
+**Status:** Canonical whole-product register — initial baseline recorded; atomic reconciliation is IN PROGRESS and no requirement is closed by this document alone.  
+**Owner direction:** Owner-directed documentation and audit control. This register does not authorize product implementation or change any product rule.  
+**Baseline branch:** `fix/driver-workflow-independent-gps`  
+**Baseline commit inspected:** `c6dc57e3ad2464f04438ab2620c3c1a207847b53`  
+**PR:** #126, draft and unmerged; base `main`.  
+**Last baseline inspection:** 2026-12-09.
+
+> This is the single whole-product traceability and evidence register. Existing phase, feature, architecture, calculation, platform and historical matrices remain source-specific evidence records. They are linked and reconciled here; they are not competing whole-product registers and are not deleted or rewritten.
+
+## 1. Purpose and authority
+
+This register exists to prevent omissions across the complete Sam Travels product. It joins the owner's 19-point end-to-end checklist with every applicable approved requirement in the repository's normative product, calculation, architecture, persistence, platform, UI/UX, security, integration and machine-readable contracts.
+
+The register is subordinate to the normative owner contracts. It does not create product semantics, amend calculations, supersede an owner contract, or convert a proposal or historical plan into approval. If this register and an owner contract disagree, the owner contract controls and the discrepancy must be recorded and resolved through the established authority process.
+
+Execution discipline is governed by [Whole-Application Execution, Scope and Evidence Guardrails Contract](WHOLE_APPLICATION_EXECUTION_SCOPE_AND_EVIDENCE_GUARDRAILS_CONTRACT.md). The [Contract Index](CONTRACT_INDEX.md) defines the authority map; the [Documentation Catalog](DOCUMENTATION_CATALOG.md) is the repository document-role inventory.
+
+## 2. Baseline facts and audit limits
+
+At the inspected baseline:
+
+- The recursive Git tree contained **1,028 entries**, was **not truncated**, and included **122 Markdown/JSON/YAML files under `docs/` and `contracts/`**.
+- The six versioned machine-readable contracts are:
+  - `contracts/operational-truth-v1.json`
+  - `contracts/driver-presentation-v1.json`
+  - `contracts/driver-swipe-presentation-v1.json`
+  - `contracts/trip-financial-facts-v1.json`
+  - `contracts/trip-financial-source-link-v1.json`
+  - `contracts/work-distance-rules-v1.json`
+- The separate `docs/PHASE_4B_PERSISTENCE_OWNERSHIP_INVENTORY.json` is a machine-readable persistence inventory, not a seventh product interaction/state contract.
+- PR #126 was confirmed open, draft, unmerged, based on `main`, with head SHA `c6dc57e3ad2464f04438ab2620c3c1a207847b53`.
+- PRs #116 and #117 remain protected: untouched, draft and unmerged.
+- No application code, tests, schemas, migrations, workflow configuration or PR state is changed by this audit record.
+
+**Important limitation:** the repository-wide file inventory and major contract families have been identified, but the contract-by-contract, section-by-section atomic extraction, two-way register reconciliation, source/test mapping and evidence classification are not yet complete. Therefore this document deliberately does **not** publish final atomic requirement totals, claim that all 19 points are fully reconciled, or mark any new requirement Verified. Counts must be calculated only after every applicable obligation is atomized and deduplicated.
+
+## 3. Mandatory owner checklist — all 19 points retained
+
+Each point remains independently visible. A point may expand into many atomic requirements; it may not be marked complete merely because a related screen or broad journey works.
+
+| Owner ID | Required coverage | Primary owner-contract families to reconcile | Required proof dimensions |
+|---|---|---|---|
+| WP-01 | App launch, readiness, identity and Driver/Vehicle setup | Application Lifecycle; Android Device Readiness; Single-Car/Single-Driver Ownership; Admin Capability/Functional Specification; Feature Module | First launch, returning launch, missing/invalid setup, readiness gates, ownership/attribution, assignment and recovery on each applicable runtime |
+| WP-02 | Shift start, odometer confirmation and shift recovery | Driver Workflow; Work/Shift Odometer and Daily Distance; Form Architecture; Transaction and Recovery; Operational Truth | Validation, durable working copy, confirmed odometer, atomic transition, interruption/reopen/retry, duplicate/stale commands |
+| WP-03 | Trip creation and pickup approach | Driver Workflow; Location and State Timing; Work/Driver/Trip Snapshot Integration; Operational Truth | Manual trip creation, immutable identity snapshot, pickup approach/presentation, no implicit GPS-created trip or invented arrival event |
+| WP-04 | Start Ride, active ride and End Ride | Driver Workflow; Operational Truth and `operational-truth-v1.json`; Location and State Timing; Driver Overlay; Trip Financial Continuation | Valid transition order, event identity, GPS evidence independence, active-ride recovery, terminal transition and consumer updates |
+| WP-05 | Cancellation, cancellation fee and continuation | Driver Workflow; Trip Financial Continuation and Recovery; Trip Financial Facts and Source Link machine contracts | Cancellation semantics, fee obligation, zero-fee validity, pending-fee blocking, retry/idempotency, continuation rules |
+| WP-06 | Fare, Toll, Parking, payer validation and financial recovery | Driver Workflow; Trip Financial Continuation; machine-readable Trip Financial Facts/Source Link; Form Architecture | Per-component amounts/payer validation, zero Fare validity, durable submit/recovery, financial readback and source linkage |
+| WP-07 | Manual shift end and distinct pending-Fare rule | Driver Workflow; Trip Financial Continuation; Work/Shift Odometer | Manual end path, pending Fare permits Offline where approved, required odometer, no conflation with cancellation-fee blocking |
+| WP-08 | Automatic 04:00 rotation and deferred confirmation | Driver Workflow; Work/Shift Odometer; Location and State Timing; `work-distance-rules-v1.json` | Asia/Kolkata operational date, active-trip/financial prerequisite handling, deferred confirmation, idempotent rotation, unallocated distance |
+| WP-09 | GPS acquisition, accuracy, age, event identity and recovery | Location and State Timing; Driver Workflow; Android Native; Runtime Capability and Bridge; Operational Truth | Event-scoped evidence, original event timestamp vs fix timestamp, 50m/30s acceptance, bounded retries, stale/poor/missing fix, process recovery |
+| WP-10 | Reverse geocoding, durable queues, retries and address-enrichment failure | Network Access; Offline Connectivity/Cross-Runtime Parity; Location and State Timing; Fuel owner contract; Transaction and Recovery | Durable/idempotent enrichment, provider proxy, bounded retry, non-blocking source commit, immutable GPS facts, honest pending/failed status |
+| WP-11 | Swipe bar, gestures, form interaction and all visible controls | Driver Swipe machine contract; Driver Presentation machine contract; Form Architecture; UI/UX Shell; Visible Control Inventory | Every control's real action, enabled/disabled/pending/success/failure feedback, gesture/focus/keyboard/accessibility and lifecycle |
+| WP-12 | Native overlay permissions, lifecycle, minimize, dock and restore | Driver Overlay; Android Native; Application Lifecycle; Runtime Capability and Bridge; WebView Security/Release Compatibility | Permission independence, service lifecycle, WebView recreation, insets/IME, dock/restore, unavailable overlay fallback and device constraints |
+| WP-13 | Fuel entry and independent GPS/evidence lifecycle | Fuel Entry and Business Expense; Location and State Timing; Form Architecture; Network Access; Trip/Work evidence policies | Purchase timestamp vs GPS fix timestamp, non-blocking offline submit, Fuel-scoped evidence, status/retry, interval derivation, downstream cost use |
+| WP-14 | Offline operation, app interruption, reboot and device limitations | Transaction and Recovery; Local Persistence; Persistence Schema; PWA Lifecycle; Android Native; Network Access; Platform Acceptance | Offline command capture, atomicity, close/reopen/process death/reboot, replay/ack loss, stale revisions, bounded failure and physical-device limitations |
+| WP-15 | Odometer and financial corrections, history and auditability | Forgiving Data Entry and Historical Correction; Work/Shift Odometer; feature-specific Finance/Compliance/Fuel/Maintenance/Trip contracts | Immutable source preservation, correction lineage, effective dates, recalculation, history/readback and audit events |
+| WP-16 | Timeline, reports, operational-day assignment and downstream calculations | Timeline Presentation Replacement; Central Engines and End-to-End Data Flow; Breakeven and Driver Target; Performance Passbook addendum; Work/Shift Odometer | Timeline event truth, operational date, financial readback, source-to-consumer provenance, completeness, snapshot consistency and rendered presentation |
+| WP-17 | Browser/Android parity, backup/restore and migrations | Platform Acceptance; Local Persistence; Persistence Schema; Dropbox Backup; Android Native; Offline/Parity addendum; Phase 4B persistence inventory | Same business outcome and identity/revision semantics, Room/IndexedDB boundaries, schema migration, populated backup/restore, rollback and compatibility |
+| WP-18 | Accessibility, diagnostics, security and failure feedback | UI/UX Shell; Form Architecture; Security and Compatibility; Stage 5 Diagnostics; Android Device Readiness; Platform Acceptance | Accessibility, privacy/redaction, non-interference, actionable errors, secure bridges/storage, compatibility and failure-path feedback |
+| WP-19 | Component-level and layer-level architectural independence | Architecture Foundation; Shared Foundation Enforcement; Feature Module; Feature Extension Lifecycle; Architecture Enforcement; Authority/Responsibility map | Ownership, narrow public API, dependency direction, replaceability, test isolation, persistence gateway, registration and enforcement positive/negative tests |
+
+The owner checklist's documentation, traceability, automated guardrails and regression-evidence requirement applies across **all** WP-01 through WP-19. It is not a twentieth substitute item and does not reduce the 19-point coverage.
+
+## 4. Atomic requirement record schema
+
+Every atomic requirement receives a stable ID: `WPR-####`. IDs are assigned only after its acceptance meaning has been separated from compound text. IDs are never recycled or silently renumbered.
+
+Each atomic row must contain:
+
+1. **ID and concise title.**
+2. **Normative requirement:** exact obligation in faithful paraphrase or a short quotation; preserve conditions, exclusions, thresholds and distinct outcomes.
+3. **Authority:** exact document path, section/subsection, version/addendum and approval status.
+4. **Owner:** capability and accountable production owner; do not assign ownership based only on presentation location.
+5. **Checklist links:** one or more WP-01…WP-19 links. One requirement can support several points without being counted multiple times.
+6. **Workflow/dependency:** trigger, preconditions, upstream facts, transition, durable output and downstream consumers.
+7. **Runtime/surface:** browser/PWA + IndexedDB; Android + Room; WebView; native overlay; shared service; shell; external provider, as applicable.
+8. **Production mapping:** exact source path, public API/port, coordinator and persistence boundary. Identify source owner separately from consumers.
+9. **Verification mapping:** exact test path/name and what production path/assertion it exercises. Separate unit, integration, rendered browser, Android instrumentation/emulator, physical device and live-provider evidence.
+10. **Evidence:** exact commit SHA, workflow/run/job or command, environment/device/provider/build, result, artifact/log and date.
+11. **Classification:** one status from Section 8, plus a separate acceptance-evidence state where useful.
+12. **Gap/blocker/decision:** reproducible finding, dependency, conflict, deferral authority or owner decision required.
+13. **History:** previous state, evidence and reason for change; never overwrite a prior closure.
+
+### 4.1 Atomicity rules
+
+Split requirements whenever they have independently pass/fail-able:
+- preconditions, transitions or terminal states;
+- source facts, validation rules, thresholds or timestamps;
+- failure, retry, recovery, interruption or concurrency cases;
+- runtime/platform/surface obligations;
+- persistence, migration, backup/restore or rollback obligations;
+- presentation controls or feedback states;
+- downstream consumers or calculation outputs with separate correctness;
+- manual, emulator, automated or external-provider acceptance gates.
+
+Do not split one acceptance condition into artificial duplicate rows merely because multiple tests cover it. Use linked evidence records and many-to-many source/test mappings. One normative requirement referenced by several checklist points remains one atomic requirement unless its acceptance conditions differ.
+
+### 4.2 Required two-way reconciliation
+
+The audit is not complete until all four directions are accounted for:
+
+- **Contract → register:** every applicable normative obligation and approved addendum is represented.
+- **Register → contract:** every normative register row has an exact approved authority or explicit owner decision.
+- **Register → implementation:** every row has a production owner/path, or a clear finding that implementation is absent/unknown.
+- **Implementation → verification → evidence:** every relevant path is mapped to meaningful tests and exact-head evidence; test names alone do not prove coverage.
+
+Also reconcile every existing matrix/gap ID to one or more WPR IDs, or explicitly classify it as historical, duplicate evidence, superseded, proposal, not applicable or deferred. Preserve its original meaning and baseline.
+
+## 5. Existing evidence registers and matrices — preserve and reconcile
+
+The following are distinct evidence sources and must remain intact. The master register links their IDs and evidence; it does not flatten them into one vague status.
+
+| Existing artifact | What it owns / records | Reconciliation treatment |
+|---|---|---|
+| `PHASE_4B_SHARED_FOUNDATION_CONFORMANCE_MATRIX.md` | 16 shared-foundation acceptance groups, implementation evidence and final gates | Preserve all 16 groups separately; map each sub-obligation to WPR IDs; retain exact-head and manual-gate distinctions |
+| `PHASE_4B_GAP_REGISTER.md` | Phase 4B implementation gaps, owner paths, batch sequencing and blockers | Preserve every gap ID, owner, scope and batch; link to WPR rows without silently closing or rewording |
+| `PHASE_4B_EXECUTION_AND_SCOPE_GUARDRAILS.md` and `PHASE_4B_BATCH_2_EXECUTION_PLAN.md` | Authorized execution scope, order, stop conditions and batch plan | Treat as workstream execution controls, not product authority or independent whole-product registers |
+| `APPLICATION_WIDE_FUNCTIONAL_ASSURANCE_AND_END_TO_END_TESTING_CONTRACT.md` | Normative application-wide assurance method | Preserve its acceptance levels and requirements as contract-derived rows |
+| `APPLICATION_WIDE_FUNCTIONAL_ASSURANCE_PHASE_A_BASELINE_AND_GAP_MATRIX.md` | Phase A baseline and A-series workflow/evidence rows | Historical exact-baseline evidence; re-inspect current head before current status claims |
+| `APPLICATION_WIDE_VISIBLE_CONTROL_INVENTORY_AND_FEEDBACK_MAP.md` | Visible controls and feedback states | Map every control/action/state separately; do not treat screen presence as control acceptance |
+| `APPLICATION_WIDE_OFFLINE_CONNECTIVITY_AND_CROSS_RUNTIME_PARITY_ADDENDUM.md` | Offline, network, and cross-runtime obligations | Preserve independent parity and offline conditions |
+| `REPOSITORY_WIDE_ARCHITECTURE_FOUNDATION_GAP_REGISTER.md` | G-01 onward architecture, calculation, composition, recovery and evidence gaps | Keep original G IDs and baseline history; classify current status only after reinspection |
+| `DRIVER_WORKFLOW_CONTRACT_RECONCILIATION.md` | Driver workflow contract-to-code reconciliation and documented workflow gaps | Retain original section/gap references and verify current production path |
+| `PR_99_IMPLEMENTATION_EVIDENCE_MATRIX.md` | Historical PR #99 end-to-end evidence | Historical evidence only; reuse test design, not current-head closure |
+| `PR_99_WHOLE_CONTRACT_EXECUTION_PLAN.md` and `PR_99_END_TO_END_DATA_CALCULATION_PERSISTENCE_BACKUP_CONTRACT.md` | Historical workstream scope and contract/evidence plan | Preserve baseline and original acceptance meaning |
+| `CONSOLIDATED_PRODUCT_FOUNDATION_IMPLEMENTATION_CONTROL.md` | Cross-workstream implementation control history | Reconcile each retained obligation; do not promote historical status into current verification |
+| `STAGE_5_DIAGNOSTICS_AND_CHANGE_IMPACT.md` | Diagnostics/change-impact evidence snapshot | Preserve privacy, correlation and non-interference evidence separately |
+| `FORM_CONFORMANCE_AUDIT.md` | Form-level implementation/conformance evidence | Map each form, field/action/lifecycle and runtime condition to atomic rows |
+| `BUSINESS_EVENT_RELIABILITY_AUDIT.md`, `RELIABILITY_AUDIT.md`, `DRIVER_LOCATION_RELIABILITY_IMPLEMENTATION.md` | Event/GPS/reliability findings at recorded baselines | Historical evidence; inspect current code and tests before status promotion |
+| `CALCULATION_IMPLEMENTATION_TRACEABILITY.md`, calculation audits and central-engine records | Calculation source/consumer and provenance evidence | Preserve source owner, consumer and formula-specific acceptance separately |
+| `PHASE_2_FOUNDATION.md`, `PHASE_3_WORKFLOW.md`, historical stage/PR audits | Historical phase/implementation records | Never rewrite history as current acceptance; link only reusable, baseline-qualified evidence |
+
+The documentation catalog and recursive tree are the inventory controls. The table above is the known matrix/gap-register family identified in this pass; discovery of another register requires adding it here before final totals are declared.
+
+## 6. Approved decisions and non-negotiable product rules captured so far
+
+These are preserved as known decisions from the current owner contracts and prior explicit owner directions. During atomic extraction, each must be linked to its exact current authority section; if an authority passage cannot be confirmed, classify that mapping as unresolved rather than assuming.
+
+### 6.1 Driver workflow and operational truth
+
+- Manual trip creation is distinct from Start Ride. GPS must not create a trip automatically; do not invent a pickup-arrival event.
+- A completed trip with Fare pending blocks creation of the next trip, but may permit the driver to go Offline under the approved continuation rule.
+- A cancelled trip with cancellation fee pending blocks both next-trip creation and going Offline.
+- ₹0 Fare and ₹0 cancellation fee are valid values where the relevant obligation exists.
+- Financial submission returns the workflow to ready; the driver explicitly starts the next trip.
+- The 04:00 Asia/Kolkata rotation does not interrupt an active trip and waits for the required terminal/financial conditions and odometer confirmation under the current owner contracts.
+- Active-working-day classification derives from Work/Shift plus assigned completed rides and follows the 04:00 operational-date rule.
+
+### 6.2 GPS and reverse geocoding
+
+- Six user-triggered GPS evidence snapshots are associated with the defined transitions: shift start, shift end, trip creation, Start Ride, End Ride and cancellation.
+- The 04:00 system `shift_rotate` event is not a seventh user GPS snapshot.
+- Evidence acceptance uses the approved accuracy and freshness constraints: accuracy no worse than 50 metres and fix no older than 30 seconds relative to the original transition timestamp. Event timestamp and fix timestamp are distinct facts.
+- GPS retry policy is bounded (12 attempts at 10-second intervals); retries do not make stale evidence acceptable.
+- Reverse geocoding is optional enrichment. It uses durable/idempotent bounded retry and the approved server-side provider boundary. It must not block source-event commit or mutate original GPS evidence.
+- Evidence-capture status and address-enrichment status are separate facts and must not be conflated in UI or Timeline.
+
+### 6.3 Driver economics and calculations
+
+- Operating Breakeven and Full-Cost Breakeven are separate outputs.
+- Paid traffic challans are excluded from Operating Breakeven and included in Full-Cost Breakeven.
+- A challan-source failure must not withhold an otherwise complete Operating Breakeven; a shared required-source failure blocks both outputs.
+- Driver Target achievement uses the real Full-Cost Breakeven, not a placeholder or inferred total.
+- Driver Target is a fixed monthly surplus above Full-Cost Breakeven. Active days affect classification and averages; they do not prorate the monthly target.
+- Historical fuel backfill remains deferred. Fuel purchase source facts remain distinct from consumption cost derived from valid intervals and applied under the current Fuel/Calculation contracts.
+- Maintenance remains independently owned; Fuel/odometer projection must not silently become a Maintenance source of truth.
+
+### 6.4 Identity, ownership and bounded scope
+
+- The current Single-Car/Single-Driver ownership contract is authoritative for business ownership, attribution and the removal of an Admin person/account/role.
+- The bounded Driver profile and Driver-to-Vehicle assignment history exception approved by the Feature Module owner must not be expanded into fleet dispatch, multi-driver shifts or tenancy.
+- A presentation destination or workspace called Admin does not reinstate a separate Admin identity.
+- Historical Admin identity/setup wording must be classified as superseded where it conflicts with the current ownership contract.
+
+### 6.5 Forms, persistence and correction semantics
+
+- Save/Submit are business-record actions as defined by the current Form Architecture contract; automatic working-copy preservation is not business-record creation.
+- Edit and Delete remain governed by the owning feature's rules.
+- Working copies must survive the lifecycle required by the form contract; transient React state is not durable evidence.
+- Corrections preserve immutable source facts and lineage; they do not silently overwrite history.
+- Android Room and browser IndexedDB remain distinct authoritative stores for their respective runtimes, with the approved shared contracts and interchange/backup semantics.
+
+## 7. Authority conflict and supersession ledger
+
+The following conflicts were already identified during the audit and must remain visible until the exact source sections and reconciliation disposition are recorded in the atomic rows.
+
+| Conflict ID | Topic | Current controlling direction | Conflicting/stale source treatment | State |
+|---|---|---|---|---|
+| AUTH-01 | Admin identity/person/account/role | Current Single-Car/Single-Driver Ownership Contract (2026-12-04) removes separate Admin identity/role | Older Admin Functional Specification identity/setup language is superseded to the extent it conflicts; Admin workspace/navigation may remain a presentation destination | Reconciliation required at exact section level |
+| AUTH-02 | Admin setup and Driver assignment | Current ownership and feature contracts control bounded setup and attribution | Legacy instructions to create/link an Admin identity are stale where inconsistent | Reconciliation required |
+| AUTH-03 | Finance Loan payment allocation ratification | Finance Loan Payment Workflow Contract records owner ratification dated 2026-11-22 | Contract Index description saying proposal pending ratification is stale and must be corrected in a separate authorized index update | Confirmed stale index wording; no product change |
+| AUTH-04 | App-level Internet Access toggle | Owner-approved offline/parity addendum dated 2026-12-02 removes app-level Internet Access master toggle and Timeline opt-in | Older Network Access toggle language is superseded where inconsistent | Reconciliation required |
+| AUTH-05 | Breakeven single-output legacy wording | Current Breakeven contract and Addendum K establish separate Operating and Full-Cost outputs | Older single-output text is superseded; preserve all distinct input failure and inclusion/exclusion semantics | Reconciliation required |
+| AUTH-06 | PR #99 / PR #111 historical status | Current-head source/tests and current acceptance evidence govern present status | Historical baseline evidence is reusable only with its exact SHA/runtime limits | Historical, not current verification |
+| AUTH-07 | Single-driver profile/assignment exception | Feature Module contract's bounded exception applies within single-driver Work flow | Must not be misread as fleet, dispatch, multiple concurrent drivers or tenancy authority | Reconciliation required |
+| AUTH-08 | Fuel and expense effective dates | Current Fuel/Business Expense and allocation contracts control immutable source dates, paid/business dates and derived consumption costs | Older PR 1/PR 2 wording is historical where amended by later owner decisions | Reconciliation required |
+| AUTH-09 | Challan failure isolation | Addendum K: paid challans excluded from Operating and included in Full-Cost; challan-only failure does not block complete Operating output | Do not reintroduce shared failure for challan-only source | Reconciliation required |
+| AUTH-10 | Admin specification / index/catalog stale statements | Current owner contracts control; indexes must accurately describe them | Correct navigation/description documents only after the source reconciliation is complete and authorized | Open documentation reconciliation |
+
+A conflict is not resolved merely by choosing one interpretation in this register. Record both passages, their authority/date, the controlling approved decision and the exact documents requiring later correction. Never silently edit a historical audit to hide the conflict.
+
+## 8. Evidence status vocabulary — use exactly
+
+Requirement implementation and acceptance evidence are separate dimensions. Do not conflate “code exists” with “verified.”
+
+### 8.1 Requirement status
+
+- **Not audited** — the applicable source, implementation or evidence has not yet been inspected.
+- **Not implemented** — the required production behaviour is absent.
+- **Partially implemented** — some, but not all, approved behaviour exists.
+- **Implemented, verification open** — code appears present, but required acceptance proof is incomplete.
+- **Blocked** — a named dependency, reproducible failure, missing access or unresolved owner decision prevents verification.
+- **Verified (automated)** — required automated production-path tests pass on the recorded exact commit and environment.
+- **Verified (manual)** — required manual acceptance has been performed and recorded with device/provider/build details.
+- **Deferred by explicit decision** — acceptance is intentionally postponed by a recorded owner decision; it remains an open acceptance obligation, not a pass.
+- **Not applicable** — an authoritative contract/scope rule proves the condition does not apply; cite the exact reason and authority.
+
+### 8.2 Evidence maturity
+
+Record independently:
+- requirement located;
+- authority reconciled;
+- production owner/path mapped;
+- test mapped;
+- automated evidence passed;
+- rendered workflow evidence passed;
+- emulator evidence passed;
+- physical-device evidence passed;
+- live-provider/account evidence passed;
+- owner acceptance recorded.
+
+A single requirement may have multiple evidence states. An automated pass does not imply rendered UI, emulator, physical device, live account/provider or owner acceptance.
+
+### 8.3 Closure rule
+
+A requirement closes only when every applicable acceptance condition and runtime/case has passed and the exact evidence is attached. If one applicable case is open, the requirement remains open/partial. A deferred external/manual gate stays visible and is not silently converted into a verified result. A regression reopens the requirement while preserving prior closure evidence in history.
+
+## 9. Deferrals and external gates — remain visible
+
+These are known constraints, not deletions from scope:
+
+| Gate | Current treatment | What does not satisfy it |
+|---|---|---|
+| Fuel historical backfill | Deferred until the preceding acceptance sequence is complete and separately authorized | New historical backfill code, inferred projections or documentation alone |
+| Physical Android phone/OEM acceptance | Distinct final-stage manual gate | CI, unit tests, browser tests or emulator results |
+| Live Dropbox account/OAuth and owner-run real restore | Deferred external/manual gate where required by the Dropbox contract | Deterministic package tests or mocked account operations |
+| Live production geocoder/provider acceptance | Deferred external gate where specified | Deterministic/mock geocoder tests or queue tests alone |
+| PR #126 merge/readiness | PR stays draft and unmerged | Green CI or documentation completion |
+| PRs #116 and #117 | Untouched, draft and unmerged | Any activity in this audit |
+
+When an owner-authorized decision changes a deferral, update this table with the decision/date and the affected WPR IDs. Do not change application scope merely because a deferred condition is discovered.
+
+## 10. Required evidence chain and row format
+
+For each WPR row, evidence must identify:
+
+- exact branch and commit SHA;
+- source contract revision and section;
+- production source path and owner;
+- test file and exact test name or rendered script;
+- command/workflow, run ID, job name and outcome;
+- runtime/environment (browser, Android API/device, emulator, Room/IndexedDB, WebView/overlay);
+- external provider/account state where relevant;
+- logs/artifacts and assertion observed;
+- known exclusions and remaining acceptance;
+- reviewer/owner acceptance where required.
+
+Example row (illustrative schema only; not an assertion of current passing evidence):
+
+| WPR ID | Requirement / authority | Production owner/path | Test/evidence | Runtime/SHA | Status | Open point |
+|---|---|---|---|---|---|---|
+| WPR-0000 | Example only — replace with an actual extracted requirement and exact section | Exact source path required | Exact test name + observed assertion required | Exact SHA + environment required | Not audited | Placeholder; not a real requirement |
+
+No fabricated test names, guessed source paths, assumed evidence, or generic “CI green” entries are allowed.
+
+## 11. Canonical counts and deduplication rules
+
+Publish totals only after atomic extraction and deduplication are complete. Required totals:
+
+1. unique atomic requirements identified;
+2. authority mappings complete / unresolved;
+3. production mappings complete / missing;
+4. test mappings complete / missing;
+5. Verified (automated);
+6. Verified (manual);
+7. Not implemented;
+8. Partially implemented;
+9. Implemented, verification open;
+10. Blocked;
+11. Deferred by explicit decision;
+12. Not applicable;
+13. Not audited;
+14. reopened after regression.
+
+All requirement-status totals must reconcile to the unique atomic requirement total. Evidence maturity totals are separate and may overlap; never add overlapping evidence counts as though they were unique requirements.
+
+Deduplication rules:
+- same normative obligation referenced by multiple checklist points = one requirement with multiple checklist links;
+- same requirement repeated in several documents = one row with all source references, unless the passages impose independently testable obligations;
+- separate runtime obligations = separate rows only where acceptance can independently pass/fail or the contract requires distinct platform proof;
+- separate failure/recovery cases = separate rows where each has its own acceptance outcome;
+- matrix/gap IDs remain preserved as source references and do not inflate the unique requirement count;
+- historical/proposed/superseded text is not counted as a current approved requirement unless a current authority explicitly retains it;
+- Not applicable requires positive authority; absence of evidence is Not audited, not Not applicable.
+
+## 12. Work ledger and next dependency-safe actions
+
+| Field | Current value |
+|---|---|
+| Authorized activity | Read-only contract/register reconciliation and documentation of its method/findings |
+| Implementation authorization | **None in this audit task** |
+| Branch / PR | `fix/driver-workflow-independent-gps` / PR #126 draft, unmerged |
+| Baseline SHA | `c6dc57e3ad2464f04438ab2620c3c1a207847b53` |
+| 19-point checklist | All 19 retained in Section 3; detailed atomic decomposition pending |
+| Normative inventory | 122 docs/contracts Markdown/JSON/YAML files enumerated; full section-by-section reconciliation pending |
+| Machine-readable contracts | Six versioned product contracts plus separate Phase 4B persistence inventory identified |
+| Existing registers/matrices | Known family listed in Section 5; complete row-level crosswalk pending |
+| Authority conflicts | AUTH-01…AUTH-10 recorded; exact passage mapping and disposition pending |
+| Production/test mapping | Partial findings exist; complete per-WPR mapping pending |
+| Exact unique totals | **Not yet established**; do not estimate or infer |
+| CI state for this documentation baseline | Not re-run as part of this audit; no new CI claim |
+| Deferred gates | Section 9; remain open/deferred, not passed |
+| PR restrictions | #126 draft/unmerged; #116/#117 untouched, draft/unmerged; main unchanged |
+| Next action | Finish source-by-source atomic extraction, then two-way register/matrix reconciliation, then production/test/evidence classification; only after that publish deduplicated totals |
+
+### 12.1 Required audit order
+
+1. Enumerate all normative owner contracts, approved addenda, referenced authorities and machine-readable contracts from the exact branch/head.
+2. Follow references and links to their owning documents; classify each document as normative, supporting, execution plan, evidence snapshot, historical, proposal or superseded.
+3. Extract every applicable normative section into atomic obligations; retain exact source section/version.
+4. Reconcile the full 19-point checklist against those obligations without dropping or merging distinct acceptance meaning.
+5. Reconcile every existing matrix/gap ID in both directions and preserve its historical baseline.
+6. Map each atomic obligation to production owner/source path, consumers and applicable runtime.
+7. Map production paths to named tests and inspect the assertions/coverage rather than trusting test titles.
+8. Classify evidence by exact SHA, workflow, environment and acceptance type.
+9. Resolve authority conflicts through the existing authority process; do not make product decisions by inference.
+10. Deduplicate and publish exact totals only when the inventory is complete and every count is reproducible.
+11. Update the Contract Index and Documentation Catalog when the canonical register and authority references are added.
+12. Only after this audit is complete may an implementation batch be proposed, and it must still obey the current phase/PR/scope restrictions and explicit owner authorization.
+
+## 13. Session execution rules — mandatory for every continuation
+
+Before any repository-specific answer, recommendation, estimate, plan, implementation or test change:
+- reread this register and the [Whole-Application Execution, Scope and Evidence Guardrails Contract](WHOLE_APPLICATION_EXECUTION_SCOPE_AND_EVIDENCE_GUARDRAILS_CONTRACT.md);
+- reread the current [Contract Index](CONTRACT_INDEX.md) and relevant sections of the [Documentation Catalog](DOCUMENTATION_CATALOG.md);
+- re-establish the actual PR head SHA and PR state rather than relying on this recorded baseline;
+- read the current applicable owner contracts, addenda, machine-readable contracts, existing matrix/gap rows and current source/test files;
+- state what is approved, what is verified, what is proposed and what remains unresolved;
+- do not implement during a reconciliation-only instruction;
+- do not skip a source or claim completeness because the document inventory is large;
+- if a source cannot be fetched or a reference cannot be followed, record it as an explicit audit limitation and leave the affected requirements Not audited/Blocked;
+- never use a remembered summary as a substitute for rereading the current repository authority.
+
+This register must be updated as the atomic reconciliation and evidence classification progress. Its baseline history must remain intact. A later exact-head audit is a new checkpoint, not a rewrite of this one.
