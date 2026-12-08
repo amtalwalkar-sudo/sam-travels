@@ -277,26 +277,9 @@ object DriverWorkflowStore {
 
           DriverWorkflowContract.validateIntent(intent)
           db.logBookEvents().put(LogBookEventRecord(eventId, eventRecord.toString(), 1, now))
-          if (gpsRequired) {
-              val evidenceId = "location-evidence:driver_event:" + eventId
-              val evidenceData = JSONObject()
-                  .put("schemaVersion", 1)
-                  .put("subjectType", "driver_event")
-                  .put("subjectId", eventId)
-                  .put("transitionAt", command.getString("transitionAt"))
-                  .put("status", if (acceptedGps != null) "verified" else if (gpsFailureReason != null) "failed" else "pending")
-                  .put("policyVersion", LocationEvidencePolicy.VERSION)
-                  .put("createdAt", now)
-                  .put("updatedAt", now)
-              if (acceptedGps != null) evidenceData.put("gps", acceptedGps)
-              if (gpsFailureReason != null) evidenceData.put("reason", gpsFailureReason)
-              val evidenceEnvelope = JSONObject()
-                  .put("id", evidenceId).put("schemaVersion", 1)
-                  .put("createdAt", now).put("updatedAt", now)
-                  .put("source", "integration").put("revision", 1)
-                  .put("data", evidenceData)
-              db.records().put(StoredRecord(evidenceId, evidenceEnvelope.toString(), 1, now))
-          }
+          if (gpsRequired) DriverWorkflowEvidenceStore.persistInitial(
+              db, eventId, command.getString("transitionAt"), now, acceptedGps, gpsFailureReason,
+          )
           save(db, "driver-state", JSONObject().put("value", next), now)
           save(db, key, intent, now)
           val outbox = JSONObject()
