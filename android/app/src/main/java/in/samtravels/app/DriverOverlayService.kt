@@ -265,8 +265,14 @@ class DriverOverlayService:Service(){
    val command=JSONObject().put("schemaVersion",1).put("commandId",id).put("eventId",id).put("eventType",event)
     .put("originSurface","native_overlay").put("transitionAt",transitionAt).put("expectedPriorState",snapshot.optString("state"))
     .put("expectedRevision",snapshot.optInt("revision")).put("idempotencyKey",id).put("workflowVersion",2)
-   val intent=DriverWorkflowStore.queue(db,command);acquireLocation(id,command,intent)
-  }catch(e:Exception){main.post{transitionInFlight=false;refresh("Action not queued · "+(e.message?:"storage error"))}}}
+   DriverWorkflowStore.queue(db,command)
+   val evidenceSchedule=runCatching { DriverLocationCaptureScheduler.schedule(applicationContext,id) }
+   if(evidenceSchedule.isFailure)runCatching { DriverWorkflowStore.markGpsEvidenceFailed(db,id,"evidence_worker_schedule_failed") }
+   main.post{
+    transitionInFlight=false
+    refresh(if(evidenceSchedule.isSuccess)"Action recorded · GPS evidence pending" else "Action recorded · GPS evidence unavailable")
+   }
+  }catch(e:Exception){main.post{transitionInFlight=false;refresh("Action not recorded · "+(e.message?:"storage error"))}}}
  }
 
  private fun acquireLocation(id:String,command:JSONObject,intent:JSONObject){
