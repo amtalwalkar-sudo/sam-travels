@@ -5,7 +5,7 @@ import java.time.Instant
 import kotlin.math.abs
 
 /** Shared native policy for event-bound location evidence; never accepts late fixes. */
-internal object FuelLocationCapturePolicy {
+internal object LocationEvidencePolicy {
     const val VERSION = "location-evidence.v1"
     const val MAX_ACCURACY_METERS = 50.0
     const val MAX_FIX_AGE_MILLIS = 30_000L
@@ -15,6 +15,25 @@ internal object FuelLocationCapturePolicy {
         return abs(nowMillis - transitionMillis) <= MAX_FIX_AGE_MILLIS
     }
 
+    fun failureReason(
+        latitude: Double,
+        longitude: Double,
+        accuracyMeters: Double,
+        fixAtMillis: Long,
+        transitionAt: String,
+        nowMillis: Long,
+    ): String? {
+        if (!latitude.isFinite() || latitude !in -90.0..90.0 ||
+            !longitude.isFinite() || longitude !in -180.0..180.0) return "invalid_coordinates"
+        if (!accuracyMeters.isFinite() || accuracyMeters <= 0.0) return "invalid_accuracy"
+        if (accuracyMeters > MAX_ACCURACY_METERS) return "accuracy_exceeds_50m"
+        val transitionMillis = runCatching { Instant.parse(transitionAt).toEpochMilli() }.getOrNull()
+            ?: return "invalid_transition_timestamp"
+        if (fixAtMillis > nowMillis) return "fix_from_future"
+        if (abs(fixAtMillis - transitionMillis) > MAX_FIX_AGE_MILLIS) return "fix_outside_30s_window"
+        return null
+    }
+
     fun accepts(
         latitude: Double,
         longitude: Double,
@@ -22,13 +41,8 @@ internal object FuelLocationCapturePolicy {
         fixAtMillis: Long,
         transitionAt: String,
         nowMillis: Long,
-    ): Boolean {
-        val transitionMillis = runCatching { Instant.parse(transitionAt).toEpochMilli() }.getOrNull() ?: return false
-        return latitude.isFinite() && latitude in -90.0..90.0 &&
-            longitude.isFinite() && longitude in -180.0..180.0 &&
-            accuracyMeters.isFinite() && accuracyMeters > 0.0 &&
-            accuracyMeters <= MAX_ACCURACY_METERS &&
-            fixAtMillis <= nowMillis &&
-            abs(fixAtMillis - transitionMillis) <= MAX_FIX_AGE_MILLIS
-    }
+    ): Boolean = failureReason(latitude, longitude, accuracyMeters, fixAtMillis, transitionAt, nowMillis) == null
 }
+
+/** Compatibility alias while Fuel and driver callers migrate to the shared policy. */
+internal typealias FuelLocationCapturePolicy = LocationEvidencePolicy
