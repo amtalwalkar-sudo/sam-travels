@@ -14,7 +14,7 @@ import type {GpsFix} from "../packages/core/src/types";
 import parity from "./fixtures/driver-workflow-parity-v1.json";
 
 const base=Date.now()-20_000;
-const timestamp=new Date(base-60_000).toISOString();
+const timestamp=new Date(base-26*60*60_000).toISOString();
 const records=[
  {id:"feature:driver-records:driver:driver-v2",schemaVersion:1,createdAt:timestamp,updatedAt:timestamp,source:"web" as const,revision:1,data:{schemaVersion:1,driverId:"driver-v2",name:"Driver V2",lifecycleState:"active"}},
  {id:"feature:driver-records:assignment:driver-v2",schemaVersion:1,createdAt:timestamp,updatedAt:timestamp,source:"web" as const,revision:1,data:{schemaVersion:1,driverId:"driver-v2",assignments:[{assignmentId:"assignment-v2",vehicleId:"feature:vehicle:MH01AB1234",assignedAt:timestamp}]}},
