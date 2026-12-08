@@ -1,0 +1,80 @@
+package `in`.samtravels.app
+
+import org.json.JSONObject
+import java.time.Instant
+
+/** Shared Room representation for event-scoped GPS evidence, independent of business records. */
+internal object LocationEvidenceStore {
+    fun recordId(subjectType: String, subjectId: String): String {
+        require(subjectType == "driver_event" || subjectType == "fuel_entry") { "location_evidence_subject_invalid" }
+        require(subjectId.isNotBlank()) { "location_evidence_identity_invalid" }
+        return "location-evidence:" + subjectType + ":" + subjectId
+    }
+
+    fun ensurePending(
+        db: LocalDatabase,
+        subjectType: String,
+        subjectId: String,
+        transitionAt: String,
+        now: Instant = Instant.now(),
+    ) {
+        val id = recordId(subjectType, subjectId)
+        if (db.records().get(id) != null) return
+        Instant.parse(transitionAt)
+        val timestamp = now.toString()
+        val data = JSONObject()
+            .put("schemaVersion", 1)
+            .put("subjectType", subjectType)
+            .put("subjectId", subjectId)
+            .put("transitionAt", transitionAt)
+            .put("status", "pending")
+            .put("policyVersion", LocationEvidencePolicy.VERSION)
+            .put("createdAt", timestamp)
+            .put("updatedAt", timestamp)
+        val envelope = JSONObject()
+            .put("id", id).put("schemaVersion", 1)
+            .put("createdAt", timestamp).put("updatedAt", timestamp)
+            .put("source", "integration").put("revision", 1).put("data", data)
+        db.records().put(StoredRecord(id, envelope.toString(), 1, timestamp))
+    }
+
+    fun verify(
+        db: LocalDatabase,
+        subjectType: String,
+        subjectId: String,
+        gps: JSONObject,
+        now: Instant = Instant.now(),
+    ) {
+        val id = recordId(subjectType, subjectId)
+        val row = db.records().get(id) ?: error("location_evidence_missing")
+        val envelope = JSONObject(row.json)
+        val data = envelope.getJSONObject("data")
+        if (data.optString("status") != "pending") return
+        DriverTransitionPolicy.validateGpsEvidence(gps, data.getString("transitionAt"), now)
+        val timestamp = now.toString()
+        data.put("status", "verified").put("gps", gps).put("updatedAt", timestamp)
+        envelope.put("revision", envelope.optInt("revision", 0) + 1)
+            .put("updatedAt", timestamp).put("data", data)
+        db.records().put(StoredRecord(id, envelope.toString(), row.schemaVersion, timestamp))
+    }
+
+    fun fail(
+        db: LocalDatabase,
+        subjectType: String,
+        subjectId: String,
+        reason: String,
+        now: Instant = Instant.now(),
+    ) {
+        require(reason.isNotBlank()) { "location_evidence_failure_invalid" }
+        val id = recordId(subjectType, subjectId)
+        val row = db.records().get(id) ?: return
+        val envelope = JSONObject(row.json)
+        val data = envelope.getJSONObject("data")
+        if (data.optString("status") != "pending") return
+        val timestamp = now.toString()
+        data.put("status", "failed").put("reason", reason).put("updatedAt", timestamp)
+        envelope.put("revision", envelope.optInt("revision", 0) + 1)
+            .put("updatedAt", timestamp).put("data", data)
+        db.records().put(StoredRecord(id, envelope.toString(), row.schemaVersion, timestamp))
+    }
+}
