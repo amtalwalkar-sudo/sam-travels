@@ -11,9 +11,15 @@ internal object LocationEvidencePolicy {
     const val MAX_FIX_AGE_MILLIS = 30_000L
     const val DRIVER_EVENT_WINDOW_MILLIS = 120_000L
 
-    fun isWithinEventWindow(transitionAt: String, nowMillis: Long): Boolean {
+    fun isWithinEventWindow(transitionAt: String, nowMillis: Long): Boolean =
+        isWithinWindow(transitionAt, nowMillis, MAX_FIX_AGE_MILLIS)
+
+    fun isWithinDriverEventWindow(transitionAt: String, nowMillis: Long): Boolean =
+        isWithinWindow(transitionAt, nowMillis, DRIVER_EVENT_WINDOW_MILLIS)
+
+    private fun isWithinWindow(transitionAt: String, nowMillis: Long, windowMillis: Long): Boolean {
         val transitionMillis = runCatching { Instant.parse(transitionAt).toEpochMilli() }.getOrNull() ?: return false
-        return abs(nowMillis - transitionMillis) <= DRIVER_EVENT_WINDOW_MILLIS
+        return abs(nowMillis - transitionMillis) <= windowMillis
     }
 
     fun failureReason(
