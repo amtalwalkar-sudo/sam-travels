@@ -27,6 +27,7 @@ type NativeApi = {
   getIntent(options: { eventId: string }): Promise<{ intent?: DriverIntent }>;
   getGpsEvidence(options: { eventId: string }): Promise<{ evidence?: LocationEvidenceRecordV1 }>;
   listPendingGpsEvidence(): Promise<{ evidence: LocationEvidenceRecordV1[] }>;
+  listGpsEvidence(): Promise<{ evidence: LocationEvidenceRecordV1[] }>;
   recordGpsEvidence(options: { eventId: string; gps: GpsFix }): Promise<void>;
   markGpsEvidenceFailed(options: { eventId: string; reason: string }): Promise<void>;
   reactivateGpsEvidence(options: { eventId: string }): Promise<{ evidence: LocationEvidenceRecordV1 }>;
@@ -86,6 +87,10 @@ export class NativeDriverWorkflowRepository implements DriverWorkflowRepository 
 
   async listPendingGpsEvidence() {
     return (await NativeDriver.listPendingGpsEvidence()).evidence;
+  }
+
+  async listGpsEvidence() {
+    return (await NativeDriver.listGpsEvidence()).evidence;
   }
 
   recordGpsEvidence(eventId: string, gps: GpsFix) {
