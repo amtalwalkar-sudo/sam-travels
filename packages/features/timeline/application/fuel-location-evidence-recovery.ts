@@ -90,6 +90,10 @@ export async function recoverFuelLocationEvidence(
       const eventId = "fuel:" + purchase.id;
       const id = recordId(eventId);
       const existing = enrichmentRows.get(id);
+      const existingEvidence = await records.get<LocationEvidenceRecordV1>(fuelEvidenceId(eventId));
+      // Do not backfill historical Fuel purchases. A durable sidecar or an
+      // existing capture row proves that this purchase had a live evidence task.
+      if (!existing && !existingEvidence) continue;
       const now = new Date(nowFn()).toISOString();
       const transitionAt = (purchase.data as { occurredAt?: string }).occurredAt ?? purchase.createdAt;
       if (existing) {
