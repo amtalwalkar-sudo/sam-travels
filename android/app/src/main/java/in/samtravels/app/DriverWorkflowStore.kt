@@ -357,6 +357,9 @@ object DriverWorkflowStore {
         return committed ?: error("transition_not_committed")
     }
 
+    fun getIntent(db: LocalDatabase, eventId: String): JSONObject? =
+        db.records().get("driver-intent:" + eventId)?.let { JSONObject(it.json).also(DriverWorkflowContract::validateIntent) }
+
     fun getGpsEvidence(db: LocalDatabase, eventId: String): JSONObject? =
         db.records().get("location-evidence:driver_event:" + eventId)
             ?.let { JSONObject(it.json).optJSONObject("data") }
@@ -401,6 +404,26 @@ object DriverWorkflowStore {
                 .put("updatedAt", now).put("data", data)
             db.records().put(StoredRecord(row.id, envelope.toString(), row.schemaVersion, now))
         }
+    }
+
+    fun reactivateGpsEvidence(db: LocalDatabase, eventId: String, nowInstant: Instant = Instant.now()): JSONObject {
+        var result: JSONObject? = null
+        db.runInTransaction {
+            val row = db.records().get("location-evidence:driver_event:" + eventId)
+                ?: error("location_evidence_missing")
+            val envelope = JSONObject(row.json)
+            val data = envelope.getJSONObject("data")
+            require(data.optString("status") == "failed") { "location_evidence_not_recoverable" }
+            val transitionAt = data.getString("transitionAt")
+            require(DriverRecoveryPolicy.isWithinGpsWindow(transitionAt, nowInstant)) { "gps_recovery_window_expired" }
+            val now = nowInstant.toString()
+            data.put("status", "pending").put("updatedAt", now).remove("reason")
+            envelope.put("revision", envelope.optInt("revision", 0) + 1)
+                .put("updatedAt", now).put("data", data)
+            db.records().put(StoredRecord(row.id, envelope.toString(), row.schemaVersion, now))
+            result = data
+        }
+        return result ?: error("location_evidence_recovery_failed")
     }
 
     fun reactivate(db: LocalDatabase, eventId: String): JSONObject {
