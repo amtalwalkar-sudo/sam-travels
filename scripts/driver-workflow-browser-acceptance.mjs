@@ -365,8 +365,9 @@ try {
       read.onerror = () => reject(read.error);
     });
     db.close();
+    const evidence = rows.find(item => item.id === "location-evidence:driver_event:" + expected.eventId);
     const row = rows.find(item => item.id === "timeline-enrichment:" + expected.eventId);
-    return typeof row?.data?.fixAt === "string" && row?.data?.createdAt === expected.createdAt;
+    return evidence?.data?.status === "verified" && row?.data?.fixAt === evidence.data.gps?.fixAt && row?.data?.createdAt === expected.createdAt;
   }, { eventId: shiftEndEvent.eventId, createdAt: shiftEndEvent.committedAt }, { timeout: 15000 });
   const shiftEndEvidence = (await readBrowserRecords(page)).find(row =>
     row.id === "location-evidence:driver_event:" + shiftEndEvent.eventId)?.data;
