@@ -21,7 +21,16 @@ internal object LocationEvidenceStore {
         val id = recordId(subjectType, subjectId)
         Instant.parse(transitionAt)
         db.runInTransaction {
-            if (db.records().get(id) != null) return@runInTransaction
+            val existing = db.records().get(id)
+            if (existing != null) {
+                val existingData = JSONObject(existing.json).getJSONObject("data")
+                require(existingData.optString("subjectType") == subjectType &&
+                    existingData.optString("subjectId") == subjectId &&
+                    existingData.optString("transitionAt") == transitionAt) {
+                    "location_evidence_identity_conflict"
+                }
+                return@runInTransaction
+            }
             val timestamp = now.toString()
             val data = JSONObject()
                 .put("schemaVersion", 1)
@@ -49,24 +58,33 @@ internal object LocationEvidenceStore {
         now: Instant = Instant.now(),
     ): Boolean {
         val id = recordId(subjectType, subjectId)
-        val row = db.records().get(id) ?: return false
-        val envelope = JSONObject(row.json)
-        val data = envelope.getJSONObject("data")
-        val status = data.optString("status")
-        if (status == "pending") return true
-        if (status != "failed") return false
         val transitionMillis = runCatching { Instant.parse(transitionAt).toEpochMilli() }.getOrNull() ?: return false
-        if (kotlin.math.abs(now.toEpochMilli() - transitionMillis) > LocationEvidencePolicy.MAX_FIX_AGE_MILLIS) {
-            return false
+        var reactivated = false
+        db.runInTransaction {
+            val row = db.records().get(id) ?: return@runInTransaction
+            val envelope = JSONObject(row.json)
+            val data = envelope.getJSONObject("data")
+            if (data.optString("subjectType") != subjectType || data.optString("subjectId") != subjectId ||
+                data.optString("transitionAt") != transitionAt) return@runInTransaction
+            val status = data.optString("status")
+            if (status == "pending") {
+                reactivated = true
+                return@runInTransaction
+            }
+            if (status != "failed" ||
+                kotlin.math.abs(now.toEpochMilli() - transitionMillis) > LocationEvidencePolicy.MAX_FIX_AGE_MILLIS) {
+                return@runInTransaction
+            }
+            val timestamp = now.toString()
+            data.put("status", "pending")
+            data.remove("reason")
+            data.put("updatedAt", timestamp)
+            envelope.put("revision", envelope.optInt("revision", 0) + 1)
+                .put("updatedAt", timestamp).put("data", data)
+            db.records().put(StoredRecord(id, envelope.toString(), row.schemaVersion, timestamp))
+            reactivated = true
         }
-        val timestamp = now.toString()
-        data.put("status", "pending")
-        data.remove("reason")
-        data.put("updatedAt", timestamp)
-        envelope.put("revision", envelope.optInt("revision", 0) + 1)
-            .put("updatedAt", timestamp).put("data", data)
-        db.records().put(StoredRecord(id, envelope.toString(), row.schemaVersion, timestamp))
-        return true
+        return reactivated
     }
 
     fun verify(
@@ -80,6 +98,9 @@ internal object LocationEvidenceStore {
         val row = db.records().get(id) ?: error("location_evidence_missing")
         val envelope = JSONObject(row.json)
         val data = envelope.getJSONObject("data")
+        require(data.optString("subjectType") == subjectType && data.optString("subjectId") == subjectId) {
+            "location_evidence_identity_conflict"
+        }
         if (data.optString("status") != "pending") return
         DriverTransitionPolicy.validateGpsEvidence(gps, data.getString("transitionAt"), now)
         val timestamp = now.toString()
@@ -117,6 +138,9 @@ internal object LocationEvidenceStore {
             val row = db.records().get(id) ?: error("location_evidence_missing")
             val envelope = JSONObject(row.json)
             val data = envelope.getJSONObject("data")
+            require(data.optString("subjectType") == "driver_event" && data.optString("subjectId") == eventId) {
+                "location_evidence_identity_conflict"
+            }
             require(data.optString("status") == "failed") { "location_evidence_not_recoverable" }
             require(LocationEvidencePolicy.isWithinEventWindow(data.getString("transitionAt"), now.toEpochMilli())) {
                 "gps_recovery_window_expired"
@@ -143,6 +167,9 @@ internal object LocationEvidenceStore {
         val row = db.records().get(id) ?: return
         val envelope = JSONObject(row.json)
         val data = envelope.getJSONObject("data")
+        require(data.optString("subjectType") == subjectType && data.optString("subjectId") == subjectId) {
+            "location_evidence_identity_conflict"
+        }
         if (data.optString("status") != "pending") return
         val timestamp = now.toString()
         data.put("status", "failed").put("reason", reason).put("updatedAt", timestamp)
