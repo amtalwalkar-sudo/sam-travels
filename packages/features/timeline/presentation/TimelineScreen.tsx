@@ -102,15 +102,15 @@ function eventDescription(event: DriverEvent, allEvents: readonly DriverEvent[])
   }
   if (kind === "trip_create") return "Pickup journey started";
   if (kind === "shift_rotate") return "04:00 boundary confirmed · logical shift rotated";
-  if (kind === "shift_start" || kind === "shift_end" || kind === "shift_rotate") return "Recorded driver action";
+  if (kind === "shift_start" || kind === "shift_end") return "Recorded driver action";
   return "Recorded system activity";
 }
-export export function eventEvidenceLabel(event: DriverEvent, hasLocation: boolean, locationsLoaded: boolean): string {
+export function eventEvidenceLabel(event: DriverEvent, hasLocation: boolean, locationsLoaded: boolean): string {
   if (event.gps || hasLocation) return "GPS evidence is attached to this event";
   if (!requiresDriverGpsEvidence(event.command.eventType)) return "GPS evidence not required for this event";
   return locationsLoaded ? "GPS evidence not available" : "Checking GPS evidence…";
 }
-function eventKind(event: DriverEvent): TimelineEventCardModel["kind"] {
+export function eventKind(event: DriverEvent): TimelineEventCardModel["kind"] {
   const kind = event.command.eventType;
   if (kind === "shift_start" || kind === "shift_end" || kind === "shift_rotate") return "shift";
   if (kind === "trip_create") return "pickup";
