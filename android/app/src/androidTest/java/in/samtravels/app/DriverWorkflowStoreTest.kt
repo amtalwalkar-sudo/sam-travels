@@ -96,6 +96,35 @@ class DriverWorkflowStoreTest {
         assertFalse(JSONObject(db.logBookEvents().list().single().json).has("gps"))
     }
 
+    @Test fun fuelEntryEvidenceUsesTheSharedPendingVerifiedAndFailedSidecarContract() {
+        val transitionAt = java.time.Instant.now().toString()
+        val eventId = "fuel:feature:business-expenses:fuel:android-test-entry"
+        LocationEvidenceStore.ensurePending(db, "fuel_entry", eventId, transitionAt)
+        val id = LocationEvidenceStore.recordId("fuel_entry", eventId)
+        assertEquals("pending", JSONObject(db.records().get(id)!!.json)
+            .getJSONObject("data").getString("status"))
+
+        LocationEvidenceStore.verify(db, "fuel_entry", eventId, gps())
+        val verified = JSONObject(db.records().get(id)!!.json).getJSONObject("data")
+        assertEquals("fuel_entry", verified.getString("subjectType"))
+        assertEquals(eventId, verified.getString("subjectId"))
+        assertEquals("verified", verified.getString("status"))
+        assertTrue(verified.has("gps"))
+
+        LocationEvidenceStore.fail(db, "fuel_entry", eventId, "late_retry")
+        assertEquals("verified", JSONObject(db.records().get(id)!!.json)
+            .getJSONObject("data").getString("status"))
+
+        val failedEventId = "fuel:feature:business-expenses:fuel:android-test-failed"
+        LocationEvidenceStore.ensurePending(db, "fuel_entry", failedEventId, transitionAt)
+        LocationEvidenceStore.fail(db, "fuel_entry", failedEventId, "permission_denied")
+        val failed = JSONObject(db.records().get(
+            LocationEvidenceStore.recordId("fuel_entry", failedEventId),
+        )!!.json).getJSONObject("data")
+        assertEquals("failed", failed.getString("status"))
+        assertEquals("permission_denied", failed.getString("reason"))
+    }
+
     @Test fun failedGpsValidationLeavesIntentPendingAndProjectionUnchanged() {
         DriverWorkflowStore.queue(db, command("event-bad-gps"))
         var rejected = false
