@@ -69,14 +69,14 @@ class FuelLocationCaptureWorker(context: Context, parameters: WorkerParameters) 
                 android.content.pm.PackageManager.PERMISSION_GRANTED
             val hasCoarse = applicationContext.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==
                 android.content.pm.PackageManager.PERMISSION_GRANTED
-            val hasBackground = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
-                applicationContext.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
-                android.content.pm.PackageManager.PERMISSION_GRANTED
-            if (!hasFine && !hasCoarse || !hasBackground) {
-                persistFailure(row, "permission_denied", if (hasBackground) "permission_denied" else "background_location_permission_required")
+            if (!hasFine && !hasCoarse) {
+                persistFailure(row, "permission_denied", "permission_denied")
                 notifyChanged()
                 return Result.success()
             }
+            // The provider enforces ACCESS_BACKGROUND_LOCATION only when Android
+            // considers the app backgrounded; an active foreground service can
+            // capture with fine/coarse permission alone.
 
             val fix = acquireFreshFix(transitionAt)
             if (fix == null || !FuelLocationCapturePolicy.accepts(fix.latitude, fix.longitude, fix.accuracy.toDouble(), fix.time, transitionAt, System.currentTimeMillis())) {
