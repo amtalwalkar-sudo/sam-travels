@@ -1,14 +1,11 @@
 package `in`.samtravels.app
 import org.json.JSONObject
 import java.time.Instant
-
 object DriverWorkflowStore {
-
     internal fun operationalDateAt(value:String):String {
         val local=java.time.OffsetDateTime.parse(value).atZoneSameInstant(java.time.ZoneId.of("Asia/Kolkata"))
         return (if(local.hour<4)local.toLocalDate().minusDays(1) else local.toLocalDate()).toString()
     }
-
     fun snapshot(db: LocalDatabase): JSONObject {
         val state = db.records().get("driver-state")
             ?.let { JSONObject(it.json).optJSONObject("value") }
