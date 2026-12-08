@@ -156,31 +156,39 @@ class KotlinArchitectureBoundaryTest {
     @Test
     fun overlayLocationRequestLifecycleIsConfinedToMainThread() {
         val root = findRepositoryRoot()
-        val source = File(root, "android/app/src/main/java/in/samtravels/app/DriverOverlayService.kt").readText()
-        assertTrue("Background callers must marshal location acquisition to main", source.contains(
-            "if(Looper.myLooper()!=Looper.getMainLooper()){"
+        val service = File(root, "android/app/src/main/java/in/samtravels/app/DriverOverlayService.kt").readText()
+        assertTrue("The overlay must commit the business action before scheduling GPS evidence", service.contains(
+            "DriverWorkflowStore.complete(db,id,null)"
         ))
-        assertTrue("Posted acquisition must not run after service destruction", source.contains(
-            "main.post{if(!serviceDestroyed)acquireLocationOnMain(id,command,intent)}"
+        assertTrue("The overlay must schedule evidence only after the business commit", service.contains(
+            "DriverLocationCaptureScheduler.schedule(applicationContext,id)"
         ))
-        assertTrue("The service must request platform location through its main-thread boundary", source.contains(
-            "locationSource.requestLocationUpdates(provider,listener,Looper.getMainLooper())"
+        assertTrue("The overlay must not own or gate on a live GPS listener",
+            !service.contains("requestLocationUpdates") && !service.contains("activeLocationEventId"))
+
+        val worker = File(root, "android/app/src/main/java/in/samtravels/app/DriverLocationCaptureWorker.kt").readText()
+        assertTrue("The background worker must register callbacks on the main looper", worker.contains(
+            "source.requestLocationUpdates(provider, listener, Looper.getMainLooper())"
         ))
-        val locationSource = File(root, "android/app/src/main/java/in/samtravels/app/DriverOverlayRuntimeFactories.kt").readText()
-        assertTrue("The platform adapter must forward the supplied main looper to LocationManager", locationSource.contains(
+        assertTrue("The worker must unregister every provider listener", worker.contains(
+            "source.removeUpdates(listener)"
+        ))
+        assertTrue("The worker must release listeners in a finally block", worker.contains(
+            "finally {"
+        ))
+
+        val locationSource = File(root, "android/app/src/main/java/in/samtravels/app/DriverLocationSource.kt").readText()
+        assertTrue("The platform adapter must forward the supplied looper to LocationManager", locationSource.contains(
             "manager.requestLocationUpdates(provider, 0L, 0f, listener, looper)"
         ))
-        assertTrue("Service completion must unregister the active location listener", source.contains(
-            "locationSource.removeUpdates(listener)"
+        assertTrue("The platform source must remove listener registrations", locationSource.contains(
+            "manager.removeUpdates(listener)"
         ))
-        assertTrue("Location completion must remain on main", source.contains(
-            "location_finish_must_run_on_main_thread"
-        ))
-        assertTrue("Service teardown must be main-thread-owned", source.contains(
+        assertTrue("Service teardown must remain main-thread-owned", service.contains(
             "service_destroy_must_run_on_main_thread"
         ))
-        assertTrue("Database completion must remain delegated to the executor", source.contains(
-            "private fun complete(id:String,command:JSONObject,intent:JSONObject,location:Location){\n  executor.execute"
+        assertTrue("Database completion must remain delegated to the executor", service.contains(
+            "executor.execute{try{"
         ))
     }
 
