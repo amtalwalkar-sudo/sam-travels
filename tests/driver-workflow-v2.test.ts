@@ -9,6 +9,7 @@ import {buildTripHistory} from "../packages/domain/src/trip-history";
 import {TripFinancialService,submitCompletedTripFinancials} from "../packages/application/src/trip-financial-service";
 import {isDriverWorkflowBlockedByForms} from "../packages/features/work";
 import {operationalDateAt} from "../packages/domain/src/work-driver-context";
+import {nextOperationalBoundaryAt} from "../packages/domain/src/driver-workflow";
 
 import type {GpsFix} from "../packages/core/src/types";
 import parity from "./fixtures/driver-workflow-parity-v1.json";
