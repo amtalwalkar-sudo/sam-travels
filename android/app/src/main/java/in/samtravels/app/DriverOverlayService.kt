@@ -15,7 +15,7 @@ class DriverOverlayService:Service(){
  private val swipePresentation by lazy{DriverSwipePresentationContract.fromAssets(this)}
  private val presentation by lazy {
   DriverOverlayPresentation(
-   this,db,executor,main,swipePresentation,{elapsedInterval()},
+   this,financialFormActions,main,swipePresentation,{elapsedInterval()},
    {message->refresh(message)},
    {runSwipeTransition()},
    {event->runTransition(event)},
@@ -58,6 +58,41 @@ class DriverOverlayService:Service(){
 
  private var databaseNameForService:String?=null
  private val db by lazy{DriverOverlayDatabaseFactory.open(applicationContext,databaseNameForService)}
+ private val financialFormActions by lazy {
+  object : DriverFinancialFormActions {
+   override fun updateTripDraft(tripId:String,values:JSONObject) {
+    executor.execute { runCatching { DriverTripFinancialStore.updateDraft(db,tripId,values) } }
+   }
+   override fun submitTripFinancials(tripId:String,values:JSONObject,onComplete:(String)->Unit) {
+    executor.execute {
+     val message=try {
+      DriverTripFinancialStore.updateDraft(db,tripId,values)
+      DriverTripFinancialStore.submit(db,tripId,values)
+      "Fare and trip financials submitted"
+     } catch(error:Exception) {
+      "Trip financials not submitted · "+(error.message?:"retry")
+     }
+     main.post { onComplete(message) }
+    }
+   }
+   override fun updateCancellationFeeDraft(tripId:String,feePaise:Long?) {
+    executor.execute { runCatching { DriverCancellationFeeStore.updateCancellationFeeDraft(db,tripId,feePaise) } }
+   }
+   override fun submitCancellationFee(tripId:String,feePaise:Long,onComplete:(String)->Unit) {
+    executor.execute {
+     val message=try {
+      NativeStartupRecovery.ensure(db)
+      DriverCancellationFeeStore.updateCancellationFeeDraft(db,tripId,feePaise)
+      DriverCancellationFeeStore.submitCancellationFee(db,tripId,feePaise)
+      "Cancellation fee saved"
+     } catch(error:Exception) {
+      "Cancellation fee not saved · "+(error.message?:"retry")
+     }
+     main.post { onComplete(message) }
+    }
+   }
+  }
+ }
  override fun onCreate(){
   super.onCreate(); databaseNameForService=DriverOverlayDatabaseFactory.databaseNameOverrideForTests
   if(databaseNameForService==null)TimelineEnrichmentScheduler.schedule(this)
