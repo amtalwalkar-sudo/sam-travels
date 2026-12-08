@@ -167,6 +167,10 @@ export function startAutomaticFuelLocationRetries(
       // Never cause a permission prompt from background recovery. A denied
       // permission is retried only after the driver changes it in OS/browser settings.
       if (!nativeCapture && (permissionState === "denied" || permissionState === "prompt")) return;
+      // Reconcile purchases that committed just before the WebView/process stopped.
+      // Native pending tasks remain owned by WorkManager; browser-only callbacks
+      // are marked interrupted and may retry only inside the original 30s window.
+      await locationEnrichment.recoverInterruptedFuelLocationCaptures(nativeCapture).catch(() => 0);
       const purchases = await service.listFuelPurchases();
       for (const purchase of purchases) {
         const eventId = "fuel:" + purchase.id;
