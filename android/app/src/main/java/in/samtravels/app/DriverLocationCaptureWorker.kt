@@ -71,9 +71,20 @@ class DriverLocationCaptureWorker(context: Context, parameters: WorkerParameters
                 // kills the process and before its per-event WorkManager request is
                 // enqueued. Re-scan durable sidecars on every app launch; unique
                 // event work makes this safe to repeat without duplicate actions.
-                DriverWorkflowStore.listPendingGpsEvidence(db).forEach { pending ->
-                    val pendingEventId = pending.optString("subjectId")
-                    if (pendingEventId.isNotBlank()) {
+                DriverWorkflowStore.listGpsEvidence(db).forEach { evidence ->
+                    val pendingEventId = evidence.optString("subjectId")
+                    if (pendingEventId.isBlank()) return@forEach
+                    // A background-start restriction can interrupt location work while
+                    // the app is not visible. Reopen only failed evidence whose original
+                    // event-time window is still valid; never replay the business action.
+                    if (evidence.optString("status") == "failed" &&
+                        LocationEvidencePolicy.isWithinEventWindow(
+                            evidence.optString("transitionAt"), System.currentTimeMillis(),
+                        )) {
+                        runCatching { DriverWorkflowStore.reactivateGpsEvidence(db, pendingEventId) }
+                    }
+                    val current = DriverWorkflowStore.getGpsEvidence(db, pendingEventId)
+                    if (current?.optString("status") == "pending") {
                         runCatching { DriverLocationCaptureScheduler.schedule(applicationContext, pendingEventId) }
                             .onFailure {
                                 runCatching {
@@ -96,13 +107,9 @@ class DriverLocationCaptureWorker(context: Context, parameters: WorkerParameters
             val fine = applicationContext.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
             val coarse = applicationContext.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
             if (!fine && !coarse) return fail(eventId, "permission_denied")
-            // This is an explicitly background-capable evidence worker. Android 10+
-            // requires the separate all-the-time grant when WorkManager runs it
-            // after the driver screen/service is no longer foregrounded.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-                applicationContext.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-                return fail(eventId, "background_permission_denied")
-            }
+            // Do not fail evidence solely because the app is currently backgrounded.
+            // Attempt the bounded location foreground task; Android may defer it until
+            // the app returns to the foreground, where startup/resume recovery retries it.
             // Promote the bounded location request to a typed location foreground
             // service. This keeps Android from treating the provider listeners as
             // an unannounced background location poll and exposes the ongoing task.
@@ -149,7 +156,10 @@ class DriverLocationCaptureWorker(context: Context, parameters: WorkerParameters
             TimelineEnrichmentScheduler.schedule(applicationContext, appendAfterCurrent = true)
             return Result.success()
         } catch (_: SecurityException) {
-            return failFromInput("permission_denied")
+            // Fine/coarse permission was checked above. A SecurityException here can
+            // be Android's background-FGS start restriction; preserve/retry the event
+            // while its original evidence window remains open.
+            return retryOrFailFromInput("background_execution_deferred")
         } catch (_: Exception) {
             return retryOrFailFromInput("location_capture_failed")
         } finally {
