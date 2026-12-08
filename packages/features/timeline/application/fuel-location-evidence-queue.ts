@@ -195,7 +195,7 @@ export class FuelLocationEvidenceQueue {
       provider: input.outcome.gpsProvider,
     }, transitionAt, this.now()) : undefined;
     const accepted = captured && validation?.accepted === true;
-    const captureReason = captured && !accepted ? validation?.reason ?? "fuel_location_evidence_invalid" : undefined;
+    const captureReason = captured && validation && !validation.accepted ? validation.reason : undefined;
     const data: TimelineEnrichmentRecord = {
       eventId: input.eventId,
       transitionAt,
