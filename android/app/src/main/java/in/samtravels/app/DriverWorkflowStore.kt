@@ -197,12 +197,26 @@ object DriverWorkflowStore {
                 val outbox = JSONObject(outboxRow.json)
                 DriverWorkflowContract.validateOutbox(outbox)
                 require(outbox.optString("eventId") == eventId) { "recorded_outbox_identity_conflict" }
+                if (gps != null) {
+                    val evidenceRow = db.records().get("location-evidence:driver_event:" + eventId)
+                        ?: error("location_evidence_missing")
+                    val evidenceEnvelope = JSONObject(evidenceRow.json)
+                    val evidenceData = evidenceEnvelope.getJSONObject("data")
+                    if (evidenceData.optString("status") == "pending") {
+                        DriverTransitionPolicy.validateGpsEvidence(gps, evidenceData.getString("transitionAt"), nowInstant)
+                        val evidenceNow = nowInstant.toString()
+                        evidenceData.put("status", "verified").put("gps", gps).put("updatedAt", evidenceNow)
+                        evidenceEnvelope.put("revision", evidenceEnvelope.optInt("revision", 0) + 1)
+                            .put("updatedAt", evidenceNow).put("data", evidenceData)
+                        db.records().put(StoredRecord(evidenceRow.id, evidenceEnvelope.toString(), evidenceRow.schemaVersion, evidenceNow))
+                    }
+                }
                 committed = current
                 return@runInTransaction
             }
             require(intent.optString("status") == "pending_location") { "intent_not_pending" }
 
-            require(DriverRecoveryPolicy.isWithinGpsWindow(command.getString("transitionAt"), nowInstant)) { "gps_recovery_window_expired" }
+            if (gps != null) require(DriverRecoveryPolicy.isWithinGpsWindow(command.getString("transitionAt"), nowInstant)) { "gps_recovery_window_expired" }
             val current = snapshot(db)
             if(command.optString("eventType") in setOf("shift_end","shift_rotate")) DriverCancellationFeeStore.requireNoPendingObligation(db)
             require(
