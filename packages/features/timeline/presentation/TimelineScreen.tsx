@@ -79,6 +79,7 @@ function ShiftSummary({ shift, onOpen }: { shift: TimelineShiftProjection; onOpe
 export function locationLabel(event: DriverEvent, location?: TimelineLocationEnrichment): string {
   if (location?.status === "resolved") return location.label ?? "Location captured · place name not available";
   if (location?.status === "pending") return "Location captured · place name pending";
+  if (location?.status === "not_found") return "Location captured · no place name found";
   if (location?.status === "unavailable") return "Location captured · place name will retry";
   if (event.gps) return "Location captured · name not available";
   return requiresDriverGpsEvidence(event.command.eventType) ? "Location not available" : "GPS not required for this shift rotation";
