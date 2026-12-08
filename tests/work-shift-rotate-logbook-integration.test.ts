@@ -5,6 +5,7 @@ import type { DriverEvent } from "../packages/domain/src/driver-workflow";
 import { createApplicationRuntimeRegistry } from "../packages/application/src/runtime-registry";
 import { LOGBOOK_FEATURE_EXTENSION } from "../packages/features/logbook";
 import { createDriverCommandV2, WorkApplicationCoordinatorV1 } from "../packages/features/work";
+import { submitCompletedTripFinancials } from "../packages/application/src/trip-financial-service";
 import { browserDatabase } from "../packages/storage-browser/src/database";
 import { DexieDriverWorkflowRepository } from "../packages/storage-browser/src/driver-workflow";
 import { DexieRecordRepository } from "../packages/storage-browser/src";
@@ -210,6 +211,7 @@ describe("production Work shift-rotation integration", () => {
       expect(await baseRepository.getIntent("dexie-rotation-blocked")).toBeUndefined();
 
       await commit("end_ride", "dexie-ride-end", at(150));
+      await submitCompletedTripFinancials(records, "web", "dexie-trip-create", { farePaise: 0 }, "dexie-trip-fare");
       await commit(
         "shift_rotate", rotationEventId, at(180),
         { schemaVersion: 1, readingKm: 45_100, businessKm: 100 },
