@@ -71,12 +71,12 @@ Required duration measures:
 - Ride duration: Start ride to End ride; while active, show elapsed time.
 
 ### 04:00 logical-shift rotation
-- At 04:00 Asia/Kolkata, rotate the logical shift automatically while preserving the driver's continuous Online session. This is not an Offline/Online transition and must not be rendered as one.
+- At 04:00 Asia/Kolkata, mark the logical-shift boundary as due while preserving the driver's continuous Online session. The system must not silently commit the outgoing/incoming shift rotation without the driver's required shared odometer confirmation. This is not an Offline/Online transition and must not be rendered as one.
 - Assign each trip to the logical-shift ID active when that trip is created. A trip crossing 04:00 remains wholly assigned to its creation shift; trips created at or after 04:00 use the new logical shift.
-- Persist the boundary and new logical-shift identity with stable identity/idempotency so delayed startup, offline operation, process death, or reboot can recover exactly one boundary without duplicate shifts.
+- Persist the due-boundary identity and recover it after delayed startup, offline operation, process death or reboot. The confirmed `shift_rotate` must use stable identity/idempotency and commit exactly once; do not create duplicate shifts or daily-distance contributions.
 - Do not interrupt an active trip with an odometer-confirmation prompt. If a trip is active at 04:00, defer the new shift's odometer confirmation until the trip is resolved: after the cancellation-fee form is saved for a cancelled pickup-approach trip, or after the Fare form is saved for a completed ride. If no trip is active, present the confirmation at the boundary.
 - Prefill the new logical shift's odometer confirmation with the last confirmed odometer reading. Allow the driver to confirm or edit it; an upward edit is recorded as personal kilometres under the approved driver-workflow rule.
-- The automatic logical boundary is a system-generated shift-segmentation event, not a fabricated driver action. Preserve its actual 04:00 local boundary instant and timezone context. Do not invent a GPS fix for it; GPS evidence rules continue to apply to actual user-triggered shift/trip events defined by the driver workflow contract.
+- The 04:00 boundary instant is system-derived, but the logical-shift rotation is committed by the driver's explicit odometer-confirmation action. Preserve the actual 04:00 local boundary instant and timezone context separately from the later confirmation/commit timestamp. Do not invent a GPS fix for the system boundary or the rotation; GPS evidence rules apply only to the six actual driver-triggered shift/trip events defined by the driver workflow contract.
 - Pickup approach duration: entering the going-to-pickup state (ride accepted/approach begins) until pickup/trip start, or until ride cancellation if cancelled first.
 - Cancellation closes the active approach interval and records the cancellation GPS snapshot/time. A cancelled ride must not later accrue ride duration unless a new trip is explicitly created and its Start ride event is recorded.
 
