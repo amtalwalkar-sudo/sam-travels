@@ -17,6 +17,7 @@ export interface DriverWorkflowRepository {
   completeIntent(eventId: string, gps?: GpsFix, now?: string): Promise<DriverStateProjection>;
   getGpsEvidence(eventId: string): Promise<LocationEvidenceRecordV1 | undefined>;
   listPendingGpsEvidence(): Promise<LocationEvidenceRecordV1[]>;
+  listGpsEvidence(): Promise<LocationEvidenceRecordV1[]>;
   recordGpsEvidence(eventId: string, gps: GpsFix, now?: string): Promise<void>;
   markGpsEvidenceFailed(eventId: string, reason: string, now?: string): Promise<void>;
   reactivateGpsEvidence(eventId: string, now?: string): Promise<LocationEvidenceRecordV1>;
@@ -50,6 +51,7 @@ export class DriverWorkflowService {
   snapshot() { return this.repository.getSnapshot(); }
   pending() { return this.repository.listPending(); }
   pendingEvidence() { return this.repository.listPendingGpsEvidence(); }
+  evidence() { return this.repository.listGpsEvidence(); }
   events() { return this.repository.listEvents(); }
 
   async reconcilePending(nowMs = Date.now()) {
