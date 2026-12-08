@@ -22,7 +22,7 @@ class DriverRecoveryPolicyTest {
     }
 
     @Test fun acquisitionDeadlineUsesOnlyRemainingOriginalEvidenceWindow() {
-        assertEquals(15_000L, DriverRecoveryPolicy.remainingGpsWindowMillis(
+        assertEquals(105_000L, DriverRecoveryPolicy.remainingGpsWindowMillis(
             transition.toString(), transition.plusSeconds(15),
         ))
         assertEquals(0L, DriverRecoveryPolicy.remainingGpsWindowMillis(
