@@ -10,11 +10,11 @@ class DriverRecoveryPolicyTest {
     private val transition = Instant.parse("2026-11-04T10:00:00Z")
 
     @Test fun acceptsPendingEventInsideOriginalGpsWindow() {
-        assertTrue(DriverRecoveryPolicy.isWithinGpsWindow(transition.toString(), transition.plusSeconds(29)))
+        assertTrue(DriverRecoveryPolicy.isWithinGpsWindow(transition.toString(), transition.plusSeconds(119)))
     }
 
     @Test fun rejectsPendingEventOutsideOriginalGpsWindow() {
-        assertFalse(DriverRecoveryPolicy.isWithinGpsWindow(transition.toString(), transition.plusSeconds(31)))
+        assertFalse(DriverRecoveryPolicy.isWithinGpsWindow(transition.toString(), transition.plusSeconds(121)))
     }
 
     @Test fun rejectsMalformedTransitionTimestamp() {
@@ -26,12 +26,12 @@ class DriverRecoveryPolicyTest {
             transition.toString(), transition.plusSeconds(15),
         ))
         assertEquals(0L, DriverRecoveryPolicy.remainingGpsWindowMillis(
-            transition.toString(), transition.plusSeconds(30),
+            transition.toString(), transition.plusSeconds(120),
         ))
     }
 
-    @Test fun acquisitionDeadlineNeverExceedsOneWindowForFutureTimestamp() {
-        assertEquals(30_000L, DriverRecoveryPolicy.remainingGpsWindowMillis(
+    @Test fun acquisitionDeadlineNeverExceedsTwoMinutesForFutureTimestamp() {
+        assertEquals(120_000L, DriverRecoveryPolicy.remainingGpsWindowMillis(
             transition.plusSeconds(5).toString(), transition,
         ))
     }
