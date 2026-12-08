@@ -5,9 +5,9 @@ import {
   verifyLocationEvidence, type LocationEvidenceRecordV1,
 } from "../../../domain/src/location-evidence";
 import type { TimelineEnrichmentRecord } from "./timeline-enrichment-record";
-import { monotonicTimelineEnvelopeUpdatedAt } from "./timeline-enrichment-reconciliation";
 
 const TIMELINE_ENRICHMENT_RECORD_PREFIX = "timeline-enrichment:";
+const FUEL_LOCATION_CAPTURE_POLICY_V1 = Object.freeze({ version: "location-evidence.v1" as const, maxFixAgeMs: 30_000 });
 function recordId(eventId: string) { return TIMELINE_ENRICHMENT_RECORD_PREFIX + eventId; }
 function fuelEvidenceId(eventId: string) { return "location-evidence:fuel_entry:" + eventId; }
 
