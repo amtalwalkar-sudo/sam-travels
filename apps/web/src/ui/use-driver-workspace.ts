@@ -119,7 +119,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
                 ? "Action recorded · GPS evidence window expired"
                 : "Action retained · " + (attention.reason ?? "location needs attention");
               if (pendingCount > 0) return "Recorded securely · GPS evidence pending in background";
-              if (failedCount > 0) return "Recorded securely · GPS evidence unavailable";
+              if (failedItems.length > 0) return "Recorded securely · GPS evidence unavailable";
               if (/GPS verification|Retry queued|Retrying the original pending action|GPS evidence retry/.test(current)) {
                 return "Action remains recorded · GPS evidence verified";
               }
