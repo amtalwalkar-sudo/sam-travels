@@ -15,6 +15,7 @@ import { buildTripHistoryWithBackfills, type TripHistoryRecord } from "../../../
 import { assertHistoricalTripBackfillV1, type HistoricalTripBackfillV1 } from "../../../../packages/domain/src/historical-trip-backfill";
 import { HISTORICAL_TRIP_BACKFILL_PREFIX } from "../../../../packages/application/src/historical-trip-backfill-service";
 import { recordBrowserDiagnostic } from "../diagnostics";
+import type { LocationEvidenceRecordV1 } from "../../../../packages/domain/src/location-evidence";
 import { isNativeTimelineEnrichmentPlatform, scheduleNativeTimelineEnrichment } from "../timeline-enrichment-native";
 
 
@@ -31,6 +32,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
   const [pending, setPending] = useState<{ command: DriverTransitionCommand; status: string; reason?: string }[]>([]);
   const [gpsEvidencePending, setGpsEvidencePending] = useState(0);
   const [gpsEvidenceFailed, setGpsEvidenceFailed] = useState(0);
+  const [gpsEvidenceFailures, setGpsEvidenceFailures] = useState<Array<{ eventId: string; reason?: string; transitionAt: string }>>([]);
   const [driverBusy, setDriverBusy] = useState(false);
   const [driverMessage, setDriverMessage] = useState("Restoring driver state…");
   const [hasWorkDriverSelection, setHasWorkDriverSelection] = useState(false);
@@ -91,7 +93,9 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
         setPending(pendingItems);
         const initialEvidence = await service.evidence();
         setGpsEvidencePending(initialEvidence.filter(item => item.status === "pending").length);
-        setGpsEvidenceFailed(initialEvidence.filter(item => item.status === "failed").length);
+        const initialFailures = failedDriverEvidence(initialEvidence, pendingItems);
+        setGpsEvidenceFailed(initialFailures.length);
+        setGpsEvidenceFailures(initialFailures);
         setDriverMessage(
           pendingItems.length
             ? pendingItems.length + " action(s) awaiting location/recovery"
@@ -105,9 +109,10 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
             const acquiring = items.some(item => item.status === "pending_location");
             const attention = items.find(item => item.status === "needs_attention");
             const pendingCount = evidence.filter(item => item.status === "pending").length;
-            const failedCount = evidence.filter(item => item.status === "failed").length;
+            const failedItems = failedDriverEvidence(evidence, items);
             setGpsEvidencePending(pendingCount);
-            setGpsEvidenceFailed(failedCount);
+            setGpsEvidenceFailed(failedItems.length);
+            setGpsEvidenceFailures(failedItems);
             setDriverMessage(current => {
               if (acquiring) return "Action recorded · GPS verification continuing in the background";
               if (attention) return attention.reason === "gps_recovery_window_expired"
@@ -144,7 +149,9 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
             void service.evidence().then(evidence => {
               if (!live) return;
               setGpsEvidencePending(evidence.filter(item => item.status === "pending").length);
-              setGpsEvidenceFailed(evidence.filter(item => item.status === "failed").length);
+              const failedItems = failedDriverEvidence(evidence, state.pending);
+              setGpsEvidenceFailed(failedItems.length);
+              setGpsEvidenceFailures(failedItems);
             });
           });
         };
@@ -178,7 +185,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
   async function retry(eventId: string) {
     if (!workflow || driverBusy) return;
     setDriverBusy(true);
-    setDriverMessage("Retrying the original pending action…");
+    setDriverMessage("Retrying GPS evidence in the background…");
     try {
       const result = await workflow.retryBackground(eventId);
       setDriver(result.snapshot);
@@ -186,7 +193,9 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
       setPending(items);
       const evidence = await workflow.evidence();
       setGpsEvidencePending(evidence.filter(item => item.status === "pending").length);
-      setGpsEvidenceFailed(evidence.filter(item => item.status === "failed").length);
+      const failedItems = failedDriverEvidence(evidence, items);
+      setGpsEvidenceFailed(failedItems.length);
+      setGpsEvidenceFailures(failedItems);
       const actionItem = items.find(item => item.command.eventId === eventId);
       const stillPending = actionItem?.status === "pending_location";
       setDriverMessage(
@@ -235,7 +244,9 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
       setPending(items);
       const evidence = await workflow.evidence();
       setGpsEvidencePending(evidence.filter(item => item.status === "pending").length);
-      setGpsEvidenceFailed(evidence.filter(item => item.status === "failed").length);
+      const failedItems = failedDriverEvidence(evidence, items);
+      setGpsEvidenceFailed(failedItems.length);
+      setGpsEvidenceFailures(failedItems);
       const actionItem = items.find(item => item.command.eventId === command.eventId);
       const stillPending = actionItem?.status === "pending_location";
       setDriverMessage(
@@ -307,7 +318,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
 
 
   return {
-    repo, error, ready, driver, tripHistory, pending, gpsEvidencePending, gpsEvidenceFailed, pendingBlocksWorkflow, pendingBoundary, boundaryAt, driverBusy, driverMessage,
+    repo, error, ready, driver, tripHistory, pending, gpsEvidencePending, gpsEvidenceFailed, gpsEvidenceFailures, pendingBlocksWorkflow, pendingBoundary, boundaryAt, driverBusy, driverMessage,
     ...cancellationFees,
     ...completedTripFinancials,
     shiftOn, tripOn, localClock, elapsed,
@@ -328,4 +339,15 @@ function refreshWorkDriverSelection(
   void selection.getSelectedDriver().then(value => {
     if (isLive()) setConfigured(!!value?.driverId);
   });
+}
+
+function failedDriverEvidence(
+  evidence: readonly LocationEvidenceRecordV1[],
+  pending: readonly { command: DriverTransitionCommand }[],
+): Array<{ eventId: string; reason?: string; transitionAt: string }> {
+  const pendingIds = new Set(pending.map(item => item.command.eventId));
+  return evidence.filter(item => item.subjectType === "driver_event" && item.status === "failed" &&
+    !pendingIds.has(item.subjectId)).map(item => ({
+      eventId: item.subjectId, reason: item.reason, transitionAt: item.transitionAt,
+    }));
 }
