@@ -58,7 +58,7 @@
 - `docs/DRIVER_WORKFLOW_CONTRACT.md`: independent GPS sidecar semantics; pending Fare versus Cancellation Fee action gates; correction model and remaining product decisions.
 - `docs/LOCATION_AND_STATE_TIMING_CONTRACT.md`: three distinct UI states; business commit versus GPS sidecar lifecycle; recovery/failure semantics; current evidence-status authority.
 - `docs/TRIP_FINANCIAL_CONTINUATION_AND_RECOVERY_CONTRACT.md`: precise Fare/Cancellation Fee gates and regression requirements.
-- `docs/DRIVER_LOCATION_RELIABILITY_IMPLEMENTATION.md`: implementation plan aligned with independent evidence commitment.
+- `docs/DRIVER_LOCATION_RELIABILITY_IMPLEMENTATION.md`: implementation plan aligned with independent evidence commitment and the 30-second retry deadline (Android worker bounded to three attempts at approximately 10-second intervals).
 - `docs/ANDROID_NATIVE_CONTRACT.md`: native Room transaction now commits the business event plus initial pending evidence sidecar before asynchronous GPS verification; removed its obsolete app-level Internet Access toggle in favour of the Network Access contract.
 - `docs/LOCAL_PERSISTENCE_CONTRACT.md`: Browser/Room transaction boundary distinguishes initial evidence-sidecar persistence from later GPS verification.
 - `docs/TRANSACTION_AND_RECOVERY_CONTRACT.md`: durable intent, business completion and independent evidence-sidecar transactions; recovery and failure-injection semantics updated.
@@ -118,6 +118,10 @@ The first source-to-contract pass found that the driver and GPS/time contracts d
 
 **Source evidence inspected:** `DriverWorkflowPanel.tsx` displays “04:00 operational-day boundary reached” and the explicit “Confirm odometer and rotate shift” action; `driver-workflow.ts` derives the pending boundary and validates the `shift_rotate` command; `WorkDailyBusinessKilometreStore.kt` rejects rotation during an active trip and commits the outgoing contribution/incoming baseline; `tests/driver-workflow-v2.test.ts` covers exact boundary validation, active-trip deferral, Fare closeout and one-time rotation.
 
+**Additional GPS audit finding and code correction:** Both Browser and Android completion paths were creating a GPS evidence sidecar for every workflow event, and Android overlay scheduled a location worker after every event. This incorrectly included `shift_rotate`. A shared event-type policy now requires GPS only for Shift start, Shift end, Trip creation, Start ride, End ride and Cancel ride (plus legacy aliases for old v1 commands); new `shift_rotate` writes have no GPS field, evidence status, sidecar or location worker. Browser and Room validation enforce this for new commits. Historical `shift_rotate` rows written by older builds remain readable and immutable; they are not deleted or rewritten.
+
+**Code/test changes made:** `packages/domain/src/driver-workflow.ts`, `packages/storage-browser/src/driver-workflow.ts`, Android `DriverTransitionPolicy.kt`, `DriverWorkflowContract.kt`, `DriverWorkflowStore.kt`, and `DriverOverlayService.kt`; regression coverage added/updated in `tests/driver-workflow-v2.test.ts`, Android `DriverWorkflowV2Test.kt`, `DriverWorkflowCapacitorBridgeTest.kt`, and `DriverWorkflowContractTest.kt`. Tests assert no new GPS sidecar/evidence status is created for 04:00 rotation and preserve legacy read compatibility. These tests have not yet been run on the latest head.
+
 **Normative documents updated:** `DRIVER_WORKFLOW_CONTRACT.md` and `LOCATION_AND_STATE_TIMING_CONTRACT.md`. The detailed odometer/rotation authority remains `WORK_SHIFT_ODOMETER_AND_DAILY_DISTANCE_CONTRACT.md`.
 
 ## 8. Next audit sequence — after the reconciliations and follow-on findings
@@ -151,6 +155,20 @@ The approved single-car/single-driver contract requires Work to use the sole act
 - Add Browser and Android/Room tests for zero/one/multiple active Driver/Vehicle records, stale selection, invalid/multiple assignment history, and recovery after the configuration is corrected.
 
 **Status:** Confirmed implementation/readiness gap; not yet implemented or tested. The normative rule exists in `SINGLE_CAR_SINGLE_DRIVER_OWNERSHIP_CONTRACT.md` and is now cross-referenced from `DRIVER_WORKFLOW_CONTRACT.md`.
+
+
+## 11. Additional GPS event-type implementation gap corrected
+
+The 04:00 contract reconciliation uncovered that the implementation had not followed the six-event GPS boundary: Browser `completeIntent` and Android `DriverWorkflowStore.complete` created a pending evidence sidecar unconditionally, and the native overlay scheduled GPS work unconditionally. This meant a confirmed `shift_rotate` also triggered GPS capture.
+
+**Correction now committed on this branch:**
+- Added one explicit GPS-required event policy covering the six current driver event types (with legacy v1 aliases retained for compatibility).
+- New `shift_rotate` events commit the odometer/shift transaction and outbox without GPS coordinates, evidence status, evidence sidecar or scheduled location worker.
+- Browser and Android new-event validators reject accidental GPS evidence on non-GPS events.
+- Historical rotation events containing GPS evidence from older builds remain readable; they are not rewritten or deleted.
+- Updated TypeScript and Android unit/instrumentation tests to assert no new rotation GPS evidence and preserve legacy read compatibility.
+
+**Status:** Code and regression tests have been authored. No test or CI result is claimed until the latest commit's required jobs actually run and pass.
 
 ## 10. Additional driver-input durability gap: odometer form drafts
 
