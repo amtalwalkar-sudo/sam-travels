@@ -168,39 +168,71 @@ describe("durable Timeline enrichment queue", () => {
   });
 
 
-  it("persists submit-time Fuel GPS evidence separately and preserves late-fix provenance", async () => {
+  it("accepts Fuel GPS evidence only when it matches the purchase event time", async () => {
     const records = new DexieRecordRepository();
     const reverse = vi.fn(async () => "Andheri, Mumbai");
-    const queue = new TimelineEnrichmentQueue(records, { run: operation => operation() }, { provider: "geoapify", reverse });
-    const eventId = "fuel:feature:business-expenses:fuel:123e4567-e89b-42d3-a456-426614174050";
+    const transitionAt = "2026-11-14T20:00:00.000Z";
+    const now = Date.parse("2026-11-14T20:00:02.000Z");
+    const queue = new TimelineEnrichmentQueue(records, { run: operation => operation() },
+      { provider: "geoapify", reverse }, () => now);
+    const purchaseId = "feature:business-expenses:fuel:123e4567-e89b-42d3-a456-426614174050";
+    const eventId = "fuel:" + purchaseId;
+    await records.put({
+      id: purchaseId, schemaVersion: 1, createdAt: transitionAt, updatedAt: transitionAt,
+      source: "web", revision: 1,
+      data: { schemaVersion: 1, kind: "fuel_purchase", id: purchaseId, revision: 1,
+        businessDate: "2026-11-15", occurredAt: transitionAt, vehicleId: "vehicle-1",
+        odometerKm: 12345, pricePaisePerKg: 8250, amountPaise: 82500, partialRefill: false },
+    });
     await queue.beginFuelLocationCapture(eventId);
     expect(await records.get("timeline-enrichment:" + eventId)).toMatchObject({
-      data: { status: "capture_pending", captureStatus: "pending", eventId },
+      data: { status: "capture_pending", captureStatus: "pending", eventId, transitionAt },
     });
     await queue.recordFuelLocationCapture({
-      eventId,
-      captureTiming: "late",
-      outcome: {
-        status: "captured", latitude: 19.076, longitude: 72.8777,
-        accuracyMeters: 12.5, fixAt: "2026-11-14T20:00:02.000Z", gpsProvider: "device",
-      },
+      eventId, captureTiming: "submission_event",
+      outcome: { status: "captured", latitude: 19.076, longitude: 72.8777,
+        accuracyMeters: 12.5, fixAt: "2026-11-14T20:00:02.000Z", gpsProvider: "device" },
     });
     expect(await records.get("timeline-enrichment:" + eventId)).toMatchObject({
-      data: {
-        eventId, status: "pending", captureStatus: "captured", captureTiming: "late",
-        capturePolicyVersion: "fuel-submit-fix-v1",
+      data: { eventId, status: "pending", captureStatus: "captured", captureTiming: "submission_event",
+        capturePolicyVersion: "location-evidence.v1", transitionAt,
         latitude: 19.076, longitude: 72.8777, accuracyMeters: 12.5,
-        fixAt: "2026-11-14T20:00:02.000Z", gpsProvider: "device",
-      },
+        fixAt: "2026-11-14T20:00:02.000Z", gpsProvider: "device" },
     });
     await queue.drain();
     expect(await records.get("timeline-enrichment:" + eventId)).toMatchObject({
-      data: {
-        status: "resolved", captureStatus: "captured", captureTiming: "late",
-        accuracyMeters: 12.5, fixAt: "2026-11-14T20:00:02.000Z",
-      },
+      data: { status: "resolved", captureStatus: "captured", captureTiming: "submission_event",
+        accuracyMeters: 12.5, fixAt: "2026-11-14T20:00:02.000Z" },
     });
     expect(reverse).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects a fresh Fuel GPS fix when it is late for the purchase event", async () => {
+    const records = new DexieRecordRepository();
+    const transitionAt = "2026-11-14T20:00:00.000Z";
+    const now = Date.parse("2026-11-14T20:00:40.000Z");
+    const queue = new TimelineEnrichmentQueue(records, { run: operation => operation() },
+      { provider: "geoapify", reverse: vi.fn(async () => "must not run") }, () => now);
+    const purchaseId = "feature:business-expenses:fuel:123e4567-e89b-42d3-a456-426614174051";
+    const eventId = "fuel:" + purchaseId;
+    await records.put({
+      id: purchaseId, schemaVersion: 1, createdAt: transitionAt, updatedAt: transitionAt,
+      source: "web", revision: 1,
+      data: { schemaVersion: 1, kind: "fuel_purchase", id: purchaseId, revision: 1,
+        businessDate: "2026-11-15", occurredAt: transitionAt, vehicleId: "vehicle-1",
+        odometerKm: 12345, pricePaisePerKg: 8250, amountPaise: 82500, partialRefill: false },
+    });
+    await queue.beginFuelLocationCapture(eventId);
+    await queue.recordFuelLocationCapture({
+      eventId, captureTiming: "late",
+      outcome: { status: "captured", latitude: 19.076, longitude: 72.8777,
+        accuracyMeters: 12.5, fixAt: "2026-11-14T20:00:40.000Z", gpsProvider: "device" },
+    });
+    expect(await records.get("timeline-enrichment:" + eventId)).toMatchObject({
+      data: { status: "capture_unavailable", captureStatus: "unavailable",
+        captureTiming: "late", captureReason: "fix_outside_30s_window" },
+    });
+    expect(await queue.prepareFuelLocationCaptureRetry(eventId)).toBe(false);
   });
 
   it("recovers a Fuel GPS capture interrupted by WebView or process recreation", async () => {
