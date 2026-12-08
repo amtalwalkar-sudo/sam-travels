@@ -18,7 +18,7 @@ export type LocationEvidenceRecordV1 = Readonly<{
 
 export type LocationEvidenceValidation =
   | Readonly<{ accepted: true }>
-  | Readonly<{ accepted: false; reason: "invalid_coordinates" | "invalid_accuracy" | "accuracy_exceeds_50m" | "invalid_fix_timestamp" | "fix_from_future" | "fix_outside_30s_window" }>;
+  | Readonly<{ accepted: false; reason: "invalid_coordinates" | "invalid_accuracy" | "accuracy_exceeds_50m" | "invalid_provider" | "invalid_fix_timestamp" | "fix_from_future" | "fix_outside_30s_window" }>;
 
 export const LOCATION_EVIDENCE_POLICY_V1 = Object.freeze({
   version: "location-evidence.v1" as const,
@@ -40,6 +40,9 @@ export function validateLocationEvidence(
   }
   if (fix.horizontalAccuracyM > LOCATION_EVIDENCE_POLICY_V1.maxAccuracyMeters) {
     return { accepted: false, reason: "accuracy_exceeds_50m" };
+  }
+  if (typeof fix.provider !== "string" || !fix.provider.trim()) {
+    return { accepted: false, reason: "invalid_provider" };
   }
   const transitionMs = Date.parse(transitionAt);
   const fixMs = Date.parse(fix.fixAt);
