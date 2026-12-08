@@ -162,10 +162,16 @@ object DriverWorkflowStore {
             result = intent
         }
         rejection?.let { error(it) }
-        return result ?: error("intent_enqueue_failed")
+        val queued = result ?: error("intent_enqueue_failed")
+        if (queued.optString("status") == "pending_location") {
+            complete(db, queued.getJSONObject("command").getString("eventId"), null, createdAt)
+            return db.records().get("driver-intent:" + queued.getJSONObject("command").getString("eventId"))
+                ?.let { JSONObject(it.json) } ?: error("driver_intent_missing_after_commit")
+        }
+        return queued
     }
 
-    fun complete(db: LocalDatabase, eventId: String, gps: JSONObject, nowInstant: Instant = Instant.now()): JSONObject {
+    fun complete(db: LocalDatabase, eventId: String, gps: JSONObject? = null, nowInstant: Instant = Instant.now()): JSONObject {
         var committed: JSONObject? = null
         db.runInTransaction {
             val key = "driver-intent:$eventId"
@@ -203,7 +209,7 @@ object DriverWorkflowStore {
                 command.optInt("expectedRevision", -1) == current.optInt("revision") &&
                     command.optString("expectedPriorState") == current.optString("state"),
             ) { "stale_revision" }
-            DriverTransitionPolicy.validateGpsEvidence(gps, command.getString("transitionAt"), nowInstant)
+            if (gps != null) DriverTransitionPolicy.validateGpsEvidence(gps, command.getString("transitionAt"), nowInstant)
             WorkDailyBusinessKilometreStore.validateTransition(current,command)
             val eventType=command.optString("eventType")
             if(command.optInt("workflowVersion",1)==2) {
@@ -288,10 +294,11 @@ object DriverWorkflowStore {
             val eventRecord = JSONObject()
                 .put("eventId", eventId)
                 .put("command", command)
-                .put("gps", gps)
                 .put("committedAt", now)
                 .put("revision", revision)
                 .put("createdBy", author)
+            if (gps != null) eventRecord.put("gps", gps).put("evidenceStatus", "verified")
+            else eventRecord.put("evidenceStatus", "pending")
             if (command.optInt("workflowVersion", 1) == 2 &&
                 eventType in setOf("shift_end", "shift_rotate")) {
                 val shiftContext = current.optJSONObject("shiftContext") ?: error("work_shift_context_missing")
@@ -304,7 +311,24 @@ object DriverWorkflowStore {
             intent.put("status", "recorded").put("updatedAt", now).remove("reason")
 
             DriverWorkflowContract.validateIntent(intent)
+            val evidenceId = "location-evidence:driver_event:" + eventId
+            val evidenceData = JSONObject()
+                .put("schemaVersion", 1)
+                .put("subjectType", "driver_event")
+                .put("subjectId", eventId)
+                .put("transitionAt", command.getString("transitionAt"))
+                .put("status", if (gps == null) "pending" else "verified")
+                .put("policyVersion", LocationEvidencePolicy.VERSION)
+                .put("createdAt", now)
+                .put("updatedAt", now)
+            if (gps != null) evidenceData.put("gps", gps)
+            val evidenceEnvelope = JSONObject()
+                .put("id", evidenceId).put("schemaVersion", 1)
+                .put("createdAt", now).put("updatedAt", now)
+                .put("source", "integration").put("revision", 1)
+                .put("data", evidenceData)
             db.logBookEvents().put(LogBookEventRecord(eventId, eventRecord.toString(), 1, now))
+            db.records().put(StoredRecord(evidenceId, evidenceEnvelope.toString(), 1, now))
             save(db, "driver-state", JSONObject().put("value", next), now)
             save(db, key, intent, now)
             val outbox = JSONObject()
@@ -323,6 +347,48 @@ object DriverWorkflowStore {
             committed = next
         }
         return committed ?: error("transition_not_committed")
+    }
+
+    fun getGpsEvidence(db: LocalDatabase, eventId: String): JSONObject? =
+        db.records().get("location-evidence:driver_event:" + eventId)
+            ?.let { JSONObject(it.json).optJSONObject("data") }
+
+    fun listPendingGpsEvidence(db: LocalDatabase): List<JSONObject> =
+        db.records().list().filter { it.id.startsWith("location-evidence:driver_event:") }
+            .mapNotNull { row -> runCatching { JSONObject(row.json).getJSONObject("data") }.getOrNull() }
+            .filter { it.optString("status") == "pending" }
+
+    fun recordGpsEvidence(db: LocalDatabase, eventId: String, gps: JSONObject, nowInstant: Instant = Instant.now()) {
+        db.runInTransaction {
+            val row = db.records().get("location-evidence:driver_event:" + eventId)
+                ?: error("location_evidence_missing")
+            val envelope = JSONObject(row.json)
+            val data = envelope.getJSONObject("data")
+            if (data.optString("status") != "pending") return@runInTransaction
+            DriverTransitionPolicy.validateGpsEvidence(gps, data.getString("transitionAt"), nowInstant)
+            val now = nowInstant.toString()
+            data.put("status", "verified").put("gps", gps).put("updatedAt", now)
+            val updatedAt = now
+            envelope.put("revision", envelope.optInt("revision", 0) + 1)
+                .put("updatedAt", updatedAt).put("data", data)
+            db.records().put(StoredRecord(row.id, envelope.toString(), row.schemaVersion, updatedAt))
+        }
+    }
+
+    fun markGpsEvidenceFailed(db: LocalDatabase, eventId: String, reason: String, nowInstant: Instant = Instant.now()) {
+        require(reason.isNotBlank()) { "location_evidence_failure_invalid" }
+        db.runInTransaction {
+            val row = db.records().get("location-evidence:driver_event:" + eventId)
+                ?: error("location_evidence_missing")
+            val envelope = JSONObject(row.json)
+            val data = envelope.getJSONObject("data")
+            if (data.optString("status") != "pending") return@runInTransaction
+            val now = nowInstant.toString()
+            data.put("status", "failed").put("reason", reason).put("updatedAt", now)
+            envelope.put("revision", envelope.optInt("revision", 0) + 1)
+                .put("updatedAt", now).put("data", data)
+            db.records().put(StoredRecord(row.id, envelope.toString(), row.schemaVersion, now))
+        }
     }
 
     fun reactivate(db: LocalDatabase, eventId: String): JSONObject {
