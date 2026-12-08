@@ -315,6 +315,7 @@ Deduplication rules:
 | Implementation authorization | **None in this audit task** |
 | Branch / PR | `fix/driver-workflow-independent-gps` / PR #126 draft, unmerged |
 | Baseline SHA | `c6dc57e3ad2464f04438ab2620c3c1a207847b53` |
+| Latest documentation-only checkpoint before this ledger refresh | `21ce9295978be6e2dc41393e1f74f0a0fa25d49e` |
 | 19-point checklist | All 19 retained in Section 3; detailed atomic decomposition pending |
 | Normative inventory | 122 docs/contracts Markdown/JSON/YAML files enumerated; full section-by-section reconciliation pending |
 | Machine-readable contracts | Six versioned product contracts plus separate Phase 4B persistence inventory identified |
@@ -342,7 +343,19 @@ Deduplication rules:
 11. Update the Contract Index and Documentation Catalog when the canonical register and authority references are added.
 12. Only after this audit is complete may an implementation batch be proposed, and it must still obey the current phase/PR/scope restrictions and explicit owner authorization.
 
-## 13. Session execution rules — mandatory for every continuation
+## 13. Documentation change history
+
+The following documentation-only commits were created on the authorized PR #126 branch for this register and its navigation/authority reconciliation:
+
+- `95b6119040c6b2903f001f88bdc30d6de881e992` — added this canonical whole-product reconciliation/evidence register.
+- `93b205cc223e312164de64309f531015c02e9e6e` — indexed the register in the Contract Index.
+- `ad280dc4f3e7571e35888596bf05173b998824ca` — added the register to the Documentation Catalog.
+- `49d744b8df4337e47336496373a71f4b21ebd0c9` — corrected the Contract Index to reflect the Finance Loan Payment Workflow Contract's recorded 2026-11-22 owner ratification.
+- `21ce9295978be6e2dc41393e1f74f0a0fa25d49e` — corrected the Documentation Catalog's stale description of the same ratified contract.
+
+These commits changed documentation only. They did not change application source, tests, schemas, migrations, CI workflows, branch protection, PR merge/readiness state or deferred acceptance. CI was not run as part of this documentation-only audit; no CI result is claimed.
+
+## 14. Session execution rules — mandatory for every continuation
 
 Before any repository-specific answer, recommendation, estimate, plan, implementation or test change:
 - reread this register and the [Whole-Application Execution, Scope and Evidence Guardrails Contract](WHOLE_APPLICATION_EXECUTION_SCOPE_AND_EVIDENCE_GUARDRAILS_CONTRACT.md);
