@@ -10,6 +10,10 @@ const TIMELINE_ENRICHMENT_RECORD_PREFIX = "timeline-enrichment:";
 const FUEL_LOCATION_CAPTURE_POLICY_V1 = Object.freeze({ version: "location-evidence.v1" as const, maxFixAgeMs: 30_000 });
 function recordId(eventId: string) { return TIMELINE_ENRICHMENT_RECORD_PREFIX + eventId; }
 function fuelEvidenceId(eventId: string) { return "location-evidence:fuel_entry:" + eventId; }
+function assertFuelEvidenceIdentity(evidence: LocationEvidenceRecordV1, eventId: string, transitionAt: string) {
+  if (evidence.subjectType !== "fuel_entry" || evidence.subjectId !== eventId ||
+      evidence.transitionAt !== transitionAt) throw new Error("location_evidence_identity_conflict");
+}
 
 export async function recoverFuelLocationEvidence(
   records: RecordRepository,
@@ -41,6 +45,7 @@ export async function recoverFuelLocationEvidence(
         : undefined;
       const existingEvidence = await records.get<LocationEvidenceRecordV1>(evidenceId);
       if (existingEvidence) {
+        assertFuelEvidenceIdentity(existingEvidence.data, eventId, transitionAt);
         let nextEvidence = existingEvidence.data;
         if (nextEvidence.status === "pending") {
           const validation = gps
@@ -134,6 +139,7 @@ export async function recoverFuelLocationEvidence(
       await writeNext(row, data, updatedAt);
       const evidenceId = fuelEvidenceId(row.data.eventId);
       const evidenceRow = await records.get<LocationEvidenceRecordV1>(evidenceId);
+      if (evidenceRow) assertFuelEvidenceIdentity(evidenceRow.data, row.data.eventId, row.data.transitionAt ?? "");
       if (evidenceRow?.data.status === "pending") {
         const failed = failLocationEvidence(evidenceRow.data, "capture_interrupted", updatedAt);
         await records.put({ ...evidenceRow, revision: evidenceRow.revision + 1,
