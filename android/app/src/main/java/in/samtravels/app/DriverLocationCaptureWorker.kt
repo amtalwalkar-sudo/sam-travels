@@ -50,7 +50,7 @@ internal object DriverLocationCaptureScheduler {
     fun scheduleRecovery(context: Context) {
         val request = OneTimeWorkRequestBuilder<DriverLocationCaptureWorker>()
             .setInputData(workDataOf("recoverPending" to true))
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 3, TimeUnit.SECONDS)
+            .setBackoffCriteria(BackoffPolicy.LINEAR, 10, TimeUnit.SECONDS)
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(
             "sam-travels-driver-gps-recovery",
@@ -77,7 +77,7 @@ class DriverLocationCaptureWorker(context: Context, parameters: WorkerParameters
                     // A background-start restriction can interrupt location work while
                     // the app is not visible. Reopen only failed evidence whose original
                     // event-time window is still valid; never replay the business action.
-                    val withinWindow = LocationEvidencePolicy.isWithinEventWindow(
+                    val withinWindow = LocationEvidencePolicy.isWithinDriverEventWindow(
                         evidence.optString("transitionAt"), System.currentTimeMillis(),
                     )
                     if (evidence.optString("status") == "failed" && withinWindow) {
