@@ -28,6 +28,10 @@
 | [Timeline Design Proposal](TIMELINE_DESIGN_PROPOSAL.md) | Frozen Timeline product design and approved presentation baseline |
 | [Intelligent Business Advisor Vision](INTELLIGENT_BUSINESS_ADVISOR_VISION.md) | Product vision; not implementation authority |
 | [Authoritative Workflow v2 Migration and Integration](AUTHORITATIVE_WORKFLOW_V2_MIGRATION_AND_INTEGRATION.md) | Retained migration/product decision history; current semantics defer to current owner contracts |
+| [Operational Truth Contract](OPERATIONAL_TRUTH_CONTRACT.md) | Normative local single-installation facts and invariants for Work/Shift distance, Trip lifecycle/financial facts and offline conflict recovery |
+| [Single-Car / Single-Driver Ownership Contract](SINGLE_CAR_SINGLE_DRIVER_OWNERSHIP_CONTRACT.md) | Owner-approved business ownership, attribution, bootstrap and no-Admin-identity rules |
+| [Trip-Financial Continuation and Recovery Contract](TRIP_FINANCIAL_CONTINUATION_AND_RECOVERY_CONTRACT.md) | Financial hand-off, pending-obligation recovery and explicit manual next-trip transition |
+| [Performance Passbook and Active Driving Day Addendum v1](PERFORMANCE_PASSBOOK_AND_ACTIVE_DRIVING_DAY_ADDENDUM_V1.md) | Owner-approved cumulative Passbook and active-driving-day product rules |
 
 ## 2. Calculation foundation
 
@@ -49,6 +53,10 @@
 | [Breakeven Source Reconciliation Audit](BREAKEVEN_SOURCE_RECONCILIATION_AUDIT.md) | Historical source-contract/code comparison evidence |
 | [Performance End-to-End Conformance Audit](PERFORMANCE_END_TO_END_IMPLEMENTATION_CONFORMANCE_AUDIT.md) | Performance implementation and acceptance evidence |
 | [Temporary Breakeven Sanity Check](TEMPORARY_BREAKEVEN_SANITY_CHECK.md) | Temporary diagnostic/reference; not normative policy |
+| [Calculation Input Dependency Investigation](CALCULATION_INPUT_DEPENDENCY_INVESTIGATION.md) | Authoritative end-to-end calculation input, completeness, dependency and implementation contract |
+| [Calculation Implementation Guardrails](CALCULATION_IMPLEMENTATION_GUARDRAILS.md) | Binding calculation implementation scope, testing and change-control rules |
+| [Calculation Implementation Traceability](CALCULATION_IMPLEMENTATION_TRACEABILITY.md) | Calculation phase/source/test/UI evidence ledger; status is baseline-qualified |
+| [Fuel Historical Maturation Implementation Plan](FUEL_HISTORICAL_MATURATION_IMPLEMENTATION_PLAN.md) | Historical Phase 2 delivery and acceptance record; automated backfill was implemented on merged PR #116, while physical-device acceptance remains separate |
 
 ## 3. Application architecture
 
@@ -89,6 +97,7 @@
 | [Timeline Mockup Visual Fidelity Contract](TIMELINE_MOCKUP_VISUAL_FIDELITY_CONTRACT.md) | Reference visual fidelity and artifact constraints |
 | [Timeline Presentation Replacement Contract](TIMELINE_PRESENTATION_REPLACEMENT_IMPLEMENTATION_CONTRACT.md) | Timeline presentation replacement boundary |
 | [Timeline Presentation Replacement Plan](TIMELINE_PRESENTATION_REPLACEMENT_IMPLEMENTATION_PLAN.md) | Timeline presentation delivery plan |
+| [UI/UX Redesign Execution Contract](UI_UX_REDESIGN_EXECUTION_CONTRACT.md) | Owner-approved frozen redesign decisions and staged presentation delivery boundaries; current integration status is tracked by the relevant PRs |
 
 ## 5. Quality and release
 
@@ -118,6 +127,17 @@
 | [Driver Location Reliability Implementation](DRIVER_LOCATION_RELIABILITY_IMPLEMENTATION.md) | GPS reliability implementation record |
 | [Stage 5 Diagnostics and Change Impact](STAGE_5_DIAGNOSTICS_AND_CHANGE_IMPACT.md) | Diagnostics/change-impact verification |
 | [Development Plan](../DEVELOPMENT_PLAN.md) | Staged delivery and exit-gate history |
+| [Application-Wide Functional Assurance and End-to-End Testing Contract](APPLICATION_WIDE_FUNCTIONAL_ASSURANCE_AND_END_TO_END_TESTING_CONTRACT.md) | Normative assurance method for end-to-end workflows, data flow, recovery, parity and evidence; PR #111 merged, external/manual gates remain distinct |
+| [Application-Wide Functional Assurance Phase A Baseline and Gap Matrix](APPLICATION_WIDE_FUNCTIONAL_ASSURANCE_PHASE_A_BASELINE_AND_GAP_MATRIX.md) | Historical Phase A baseline and A-series evidence; A15 automated scope has a later recorded closure |
+| [Application-Wide Offline Connectivity and Cross-Runtime Parity Addendum](APPLICATION_WIDE_OFFLINE_CONNECTIVITY_AND_CROSS_RUNTIME_PARITY_ADDENDUM.md) | Owner-approved offline-first, location-enrichment and browser–Room parity requirements |
+| [Application-Wide Visible Control Inventory and Feedback Map](APPLICATION_WIDE_VISIBLE_CONTROL_INVENTORY_AND_FEEDBACK_MAP.md) | Control-instance/action/feedback crosswalk and A15 automated acceptance evidence; not physical-device acceptance |
+| [Driver Workflow Contract Reconciliation Log](DRIVER_WORKFLOW_CONTRACT_RECONCILIATION.md) | PR #126 decision, source-path and outstanding driver-workflow evidence ledger; not a substitute for normative owner contracts |
+| [Operational Truth Acceptance Audit](OPERATIONAL_TRUTH_ACCEPTANCE_AUDIT.md) | Historical PR #107 operational-truth acceptance record; physical-device acceptance remains separate |
+| [Phase 4B Batch 2 Execution Plan](PHASE_4B_BATCH_2_EXECUTION_PLAN.md) | Historical batch execution/evidence plan; current merged state and remaining Phase 4B gaps must be read from exact-head evidence |
+| [Phase 4B Execution Plan and Scope Guardrails](PHASE_4B_EXECUTION_AND_SCOPE_GUARDRAILS.md) | Owner-authorized Phase 4B scope and exit criteria; recorded PR/branch state is historical and requires live verification |
+| [Phase 4B Consolidated Gap Register](PHASE_4B_GAP_REGISTER.md) | Phase 4B group-level production/test gaps; entries remain open unless current exact-head evidence closes them |
+| [Phase 4B Shared Foundation Conformance Matrix](PHASE_4B_SHARED_FOUNDATION_CONFORMANCE_MATRIX.md) | Sixteen-group shared-foundation acceptance matrix; not a whole-product completion certificate |
+| [PR #111 Single-PR Expense-Foundation Execution Addendum](PR_111_SINGLE_PR_EXPENSE_FOUNDATION_EXECUTION_ADDENDUM.md) | Historical owner-approved scope amendment for the now-merged PR #111 delivery |
 
 ## 6. Historical records and references
 
@@ -138,6 +158,12 @@ These documents are retained for auditability. Their original baseline, scope an
 | [Phase 2 Foundation](PHASE_2_FOUNDATION.md) | Completed phase record |
 | [Phase 3 Workflow](PHASE_3_WORKFLOW.md) | Completed phase record |
 | [Architecture Hardening Implementation Contract](ARCHITECTURE_HARDENING_IMPLEMENTATION_CONTRACT.md) | Historical implementation workstream record |
+| [Initial Admin Profile Import](INITIAL_ADMIN_PROFILE_IMPORT.md) | Retired legacy setup instructions; current setup is governed by Single-Car / Single-Driver Ownership |
+| [PR #97 Architecture and Calculation-Wiring Conformance](PR_97_ARCHITECTURE_CONFORMANCE.md) | Historical merged PR #97 implementation/conformance evidence |
+| [PR #99 End-to-End Data, Calculation, Persistence and Backup/Restore Contract](PR_99_END_TO_END_DATA_CALCULATION_PERSISTENCE_BACKUP_CONTRACT.md) | Historical PR #99 whole-contract scope and acceptance record; current owner contracts and exact-head evidence control |
+| [PR #99 Implementation Evidence Matrix](PR_99_IMPLEMENTATION_EVIDENCE_MATRIX.md) | Historical PR #99 source/test evidence baseline; not current-head verification |
+| [PR #99 Whole-Contract Completion Execution Plan](PR_99_WHOLE_CONTRACT_EXECUTION_PLAN.md) | Historical PR #99 execution and closeout record; preserve its original baseline |
+| [UI/UX Shell Audit](UI_UX_SHELL_AUDIT.md) | Historical Batch 1 shell audit; later UI/UX delivery branches have separate exact-head evidence |
 | [Reference Timeline README](reference/timeline-mockup/README.md) | Reference artifact navigation and provenance |
 | [Timeline manifest v1](reference/timeline-mockup/manifest-v1.md) | Immutable visual artifact manifest |
 | [Timeline manifest v2 proposal](reference/timeline-mockup/manifest-v2-proposal.md) | Proposed reference evolution; not approval to alter v1 |
@@ -151,6 +177,11 @@ These documents are retained for auditability. Their original baseline, scope an
 
 - `contracts/driver-swipe-presentation-v1.json` — versioned driver interaction policy.
 - `contracts/driver-presentation-v1.json` — versioned presentation states/tokens/motion.
+- `contracts/operational-truth-v1.json` — versioned operational facts and state-transition contract.
+- `contracts/trip-financial-facts-v1.json` — versioned trip-financial facts and validation rules.
+- `contracts/trip-financial-source-link-v1.json` — versioned trip-financial source-link semantics.
+- `contracts/work-distance-rules-v1.json` — versioned Work/Shift distance allocation rules.
+- `docs/PHASE_4B_PERSISTENCE_OWNERSHIP_INVENTORY.json` — machine-readable feature/schema/migration/backup/restore ownership inventory; not a seventh product interaction contract.
 - The geocoder service setup is listed once under Historical Records and References.
 - The Timeline reference directory contains immutable and proposed mockup manifests; see its README.
 
