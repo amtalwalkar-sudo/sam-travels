@@ -35,6 +35,7 @@ object DriverTransitionPolicy {
         }
         val reason = LocationEvidencePolicy.failureReason(
             latitude, longitude, accuracy, fixAt, transitionAtValue, now.toEpochMilli(),
+            LocationEvidencePolicy.DRIVER_EVENT_WINDOW_MILLIS,
         )
         require(reason == null) { reason ?: "invalid_gps_evidence" }
     }
