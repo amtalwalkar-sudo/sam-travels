@@ -382,8 +382,9 @@ const uiShellFiles = sourceFiles.filter(absolute => {
   const relative = normalize(path.relative(root, absolute));
   return relative.startsWith("apps/web/src/ui/") ||
     /^packages\/features\/[^/]+\/presentation\//.test(relative) ||
+    relative.startsWith("packages/presentation/src/") ||
     (relative.startsWith("android/app/src/main/") &&
-      /(?:Presentation|Panel|Shell)\.(?:kt|java)$/.test(relative));
+      /(?:MainActivity|DriverOverlayService|Presentation|Panel|Shell)\.(?:kt|java)$/.test(relative));
 });
 for (const absolute of uiShellFiles) {
   const relative = normalize(path.relative(root, absolute));
@@ -417,5 +418,5 @@ if (failures.length) {
   process.exitCode = 1;
 } else {
   const dependencyCount = [...featureGraph.values()].reduce((sum, edges) => sum + edges.size, 0);
-  console.log(`Architecture gate passed: ${sourceFiles.length} source files checked; dependency direction, public feature boundaries (${featureGraph.size} feature packages / ${dependencyCount} declared edges), Android/Kotlin adapter boundaries, cycle checks, and source-size limits are within policy.`);
+  console.log(`Architecture gate passed: ${sourceFiles.length} source files checked; ${uiShellFiles.length} UI/Shell components audited for injected dependencies, module-scoped mutable state, direct persistence, duplicated monetary conversion, shell contracts, and dependency direction; public feature boundaries (${featureGraph.size} feature packages / ${dependencyCount} declared edges), Android/Kotlin adapter boundaries, cycle checks, and source-size limits are within policy.`);
 }
