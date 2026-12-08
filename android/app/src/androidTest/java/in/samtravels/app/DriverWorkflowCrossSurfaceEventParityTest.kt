@@ -23,7 +23,7 @@ class DriverWorkflowCrossSurfaceEventParityTest : DriverOverlayServicePresentati
     private class FakeLocationSource : DriverLocationSource {
         @Volatile var listener: LocationListener? = null
         override fun bestProvider(): String = "gps"
-        override fun requestLocationUpdates(provider: String, listener: LocationListener, looper: Looper) {
+        override fun requestLocationUpdates(provider: String, listener: LocationListener, looper: Looper?) {
             assertEquals(Looper.getMainLooper(), looper)
             this.listener = listener
         }
