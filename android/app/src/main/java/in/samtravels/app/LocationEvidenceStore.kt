@@ -49,7 +49,7 @@ internal object LocationEvidenceStore {
         }
     }
 
-    /** Reopens a failed evidence task only while its original 30-second window is valid. */
+    /** Reopens a failed evidence task only while its original evidence window is valid. */
     fun reactivate(
         db: LocalDatabase,
         subjectType: String,
@@ -71,8 +71,13 @@ internal object LocationEvidenceStore {
                 reactivated = true
                 return@runInTransaction
             }
+            val recoveryWindow = if (subjectType == "driver_event") {
+                LocationEvidencePolicy.DRIVER_EVENT_WINDOW_MILLIS
+            } else {
+                LocationEvidencePolicy.MAX_FIX_AGE_MILLIS
+            }
             if (status != "failed" ||
-                kotlin.math.abs(now.toEpochMilli() - transitionMillis) > LocationEvidencePolicy.MAX_FIX_AGE_MILLIS) {
+                kotlin.math.abs(now.toEpochMilli() - transitionMillis) > recoveryWindow) {
                 return@runInTransaction
             }
             val timestamp = now.toString()
