@@ -94,6 +94,12 @@
 
 | Document | Primary role |
 |---|---|
+| [Whole-Product Requirement Reconciliation and Evidence Register](WHOLE_PRODUCT_REQUIREMENT_RECONCILIATION_AND_EVIDENCE_REGISTER.md) | Canonical whole-product atomic requirement/evidence register; preserves the 19-point owner checklist, cross-links existing matrices, tracks authority conflicts and deferrals, and records exact-head production/test/evidence classification. Initial atomic reconciliation remains in progress. |
+
+
+
+| Document | Primary role |
+|---|---|
 | [Architecture Enforcement](ARCHITECTURE_ENFORCEMENT.md) | Executable source-boundary and architecture CI rules |
 | `scripts/check-markdown-links.mjs` | Local Markdown link validator, run by `npm run check:docs` and required in CI |
 | [Admin Implementation Plan](ADMIN_IMPLEMENTATION_PLAN.md) | Admin delivery plan and completion gates |
