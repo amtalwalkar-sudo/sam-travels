@@ -2,10 +2,8 @@ package `in`.samtravels.app
 
 import android.Manifest
 import android.content.Context
-import android.location.Criteria
 import android.location.Location
 import android.location.LocationListener
-import android.location.LocationManager
 import android.os.Build
 import android.os.Looper
 import androidx.work.BackoffPolicy
@@ -20,6 +18,7 @@ import org.json.JSONObject
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 /** Durable, event-scoped GPS acquisition for Fuel; no last-known location fallback. */
@@ -80,7 +79,7 @@ class FuelLocationCaptureWorker(context: Context, parameters: WorkerParameters) 
                 return Result.success()
             }
 
-            val fix = acquireFreshFix(hasFine)
+            val fix = acquireFreshFix(transitionAt)
             if (fix == null || !FuelLocationCapturePolicy.accepts(fix.latitude, fix.longitude, fix.accuracy.toDouble(), fix.time, transitionAt, System.currentTimeMillis())) {
                 if (runAttemptCount < MAX_RETRIES) return Result.retry()
                 persistFailure(row, "timeout", if (fix == null) "location_timeout" else "fix_outside_policy")
@@ -114,35 +113,38 @@ class FuelLocationCaptureWorker(context: Context, parameters: WorkerParameters) 
         }
     }
 
-    private fun acquireFreshFix(hasFine: Boolean): Location? {
-        val manager = applicationContext.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        val provider = if (hasFine && manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-            LocationManager.GPS_PROVIDER
-        } else if (manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-            LocationManager.NETWORK_PROVIDER
-        } else {
-            val criteria = Criteria().apply { accuracy = if (hasFine) Criteria.ACCURACY_FINE else Criteria.ACCURACY_COARSE }
-            manager.getBestProvider(criteria, true) ?: return null
-        }
+    private fun acquireFreshFix(transitionAt: String): Location? {
+        val source = DriverLocationSourceFactory.create(applicationContext)
+        val provider = source.bestProvider() ?: return null
         val result = AtomicReference<Location?>()
+        val finished = AtomicBoolean(false)
         val latch = CountDownLatch(1)
         val listener = LocationListener { location ->
-            result.set(location)
-            latch.countDown()
+            if (finished.get()) return@LocationListener
+            if (LocationEvidencePolicy.accepts(
+                    location.latitude, location.longitude, location.accuracy.toDouble(),
+                    location.time, transitionAt, System.currentTimeMillis(),
+                ) && finished.compareAndSet(false, true)) {
+                result.set(location)
+                latch.countDown()
+            }
         }
         return try {
-            manager.requestSingleUpdate(provider, listener, Looper.getMainLooper())
-            latch.await(LOCATION_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            source.requestLocationUpdates(provider, listener, Looper.getMainLooper())
+            val transitionMillis = Instant.parse(transitionAt).toEpochMilli()
+            val remaining = (LocationEvidencePolicy.MAX_FIX_AGE_MILLIS -
+                kotlin.math.abs(System.currentTimeMillis() - transitionMillis)).coerceAtLeast(1L)
+            latch.await(minOf(LOCATION_TIMEOUT_MS, remaining), TimeUnit.MILLISECONDS)
             result.get()
         } catch (_: SecurityException) {
             null
         } catch (_: Exception) {
             null
         } finally {
-            runCatching { manager.removeUpdates(listener) }
+            finished.set(true)
+            runCatching { source.removeUpdates(listener) }
         }
     }
-
 
     private fun persistFailure(row: StoredRecord, status: String, reason: String) {
         val envelope = JSONObject(row.json)
