@@ -29,6 +29,8 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
   const [driver, setDriver] = useState<DriverStateProjection | null>(null);
   const [workflow, setWorkflow] = useState<DriverWorkflowService | null>(null);
   const [pending, setPending] = useState<{ command: DriverTransitionCommand; status: string; reason?: string }[]>([]);
+  const [gpsEvidencePending, setGpsEvidencePending] = useState(0);
+  const [gpsEvidenceFailed, setGpsEvidenceFailed] = useState(0);
   const [driverBusy, setDriverBusy] = useState(false);
   const [driverMessage, setDriverMessage] = useState("Restoring driver state…");
   const [hasWorkDriverSelection, setHasWorkDriverSelection] = useState(false);
@@ -87,6 +89,9 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
         setDriver(restored.snapshot);
         const pendingItems = restored.pending;
         setPending(pendingItems);
+        const initialEvidence = await service.evidence();
+        setGpsEvidencePending(initialEvidence.filter(item => item.status === "pending").length);
+        setGpsEvidenceFailed(initialEvidence.filter(item => item.status === "failed").length);
         setDriverMessage(
           pendingItems.length
             ? pendingItems.length + " action(s) awaiting location/recovery"
@@ -94,16 +99,22 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
         );
 
         const refreshWorkflowStatus = () => {
-          void service.pending().then(items => {
+          void Promise.all([service.pending(), service.evidence()]).then(([items, evidence]) => {
             if (!live) return;
             setPending(items);
             const acquiring = items.some(item => item.status === "pending_location");
             const attention = items.find(item => item.status === "needs_attention");
+            const pendingCount = evidence.filter(item => item.status === "pending").length;
+            const failedCount = evidence.filter(item => item.status === "failed").length;
+            setGpsEvidencePending(pendingCount);
+            setGpsEvidenceFailed(failedCount);
             setDriverMessage(current => {
-              if (acquiring) return "Action saved · GPS verification continuing in the background";
+              if (acquiring) return "Action recorded · GPS verification continuing in the background";
               if (attention) return attention.reason === "gps_recovery_window_expired"
-                ? "GPS evidence window expired · reissue the action when ready"
+                ? "Action recorded · GPS evidence window expired"
                 : "Action retained · " + (attention.reason ?? "location needs attention");
+              if (pendingCount > 0) return "Recorded securely · GPS evidence pending in background";
+              if (failedCount > 0) return "Recorded securely · GPS evidence unavailable";
               if (/GPS verification|Retry queued|Retrying the original pending action/.test(current)) {
                 return "Recorded securely on this device";
               }
@@ -130,6 +141,11 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
             if (!live) return;
             setDriver(state.snapshot);
             setPending(state.pending);
+            void service.evidence().then(evidence => {
+              if (!live) return;
+              setGpsEvidencePending(evidence.filter(item => item.status === "pending").length);
+              setGpsEvidenceFailed(evidence.filter(item => item.status === "failed").length);
+            });
           });
         };
         window.addEventListener("focus", resumeWorkflow);
@@ -168,6 +184,9 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
       setDriver(result.snapshot);
       const items = await workflow.pending();
       setPending(items);
+      const evidence = await workflow.evidence();
+      setGpsEvidencePending(evidence.filter(item => item.status === "pending").length);
+      setGpsEvidenceFailed(evidence.filter(item => item.status === "failed").length);
       const actionItem = items.find(item => item.command.eventId === eventId);
       const stillPending = actionItem?.status === "pending_location";
       setDriverMessage(
@@ -214,6 +233,9 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
       setDriver(result.snapshot);
       const items = await workflow.pending();
       setPending(items);
+      const evidence = await workflow.evidence();
+      setGpsEvidencePending(evidence.filter(item => item.status === "pending").length);
+      setGpsEvidenceFailed(evidence.filter(item => item.status === "failed").length);
       const actionItem = items.find(item => item.command.eventId === command.eventId);
       const stillPending = actionItem?.status === "pending_location";
       setDriverMessage(
@@ -285,7 +307,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
 
 
   return {
-    repo, error, ready, driver, tripHistory, pending, pendingBlocksWorkflow, pendingBoundary, boundaryAt, driverBusy, driverMessage,
+    repo, error, ready, driver, tripHistory, pending, gpsEvidencePending, gpsEvidenceFailed, pendingBlocksWorkflow, pendingBoundary, boundaryAt, driverBusy, driverMessage,
     ...cancellationFees,
     ...completedTripFinancials,
     shiftOn, tripOn, localClock, elapsed,
