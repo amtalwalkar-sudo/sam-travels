@@ -4,10 +4,17 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.content.pm.ServiceInfo
+import android.os.Build
 import android.location.Location
 import android.location.LocationListener
 import android.os.Looper
 import androidx.work.BackoffPolicy
+import androidx.work.ForegroundInfo
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
@@ -59,10 +66,17 @@ class DriverLocationCaptureWorker(context: Context, parameters: WorkerParameters
             val fine = applicationContext.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
             val coarse = applicationContext.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
             if (!fine && !coarse) return fail(eventId, "permission_denied")
-            // Fine/coarse permission is enough while the app's location
-            // foreground service is active. If Android runs this worker after
-            // that service has stopped, ACCESS_BACKGROUND_LOCATION is required;
-            // without it the request is rejected and only this evidence task fails.
+            // This is an explicitly background-capable evidence worker. Android 10+
+            // requires the separate all-the-time grant when WorkManager runs it
+            // after the driver screen/service is no longer foregrounded.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                applicationContext.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                return fail(eventId, "background_permission_denied")
+            }
+            // Promote the bounded location request to a typed location foreground
+            // service. This keeps Android from treating the provider listeners as
+            // an unannounced background location poll and exposes the ongoing task.
+            setForegroundAsync(locationForegroundInfo()).get(5, TimeUnit.SECONDS)
 
             val source = DriverLocationSourceFactory.create(applicationContext)
             val provider = source.bestProvider() ?: return retryOrFail(eventId, "location_unavailable")
@@ -113,6 +127,32 @@ class DriverLocationCaptureWorker(context: Context, parameters: WorkerParameters
         }
     }
 
+    private fun locationForegroundInfo(): ForegroundInfo {
+        val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(
+                NotificationChannel(LOCATION_CHANNEL_ID, "Driver location evidence", NotificationManager.IMPORTANCE_LOW),
+            )
+        }
+        val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(applicationContext, LOCATION_CHANNEL_ID)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(applicationContext)
+        }
+            .setSmallIcon(android.R.drawable.ic_menu_mylocation)
+            .setContentTitle("Sam Travels")
+            .setContentText("Saving location evidence for your driver action")
+            .setCategory(Notification.CATEGORY_SERVICE)
+            .setOngoing(true)
+            .build()
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ForegroundInfo(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+        } else {
+            ForegroundInfo(NOTIFICATION_ID, notification)
+        }
+    }
+
     private fun retryOrFail(eventId: String, reason: String): Result {
         val evidence = DriverWorkflowStore.getGpsEvidence(db, eventId) ?: return Result.failure()
         val transitionAt = evidence.optString("transitionAt")
@@ -146,5 +186,7 @@ class DriverLocationCaptureWorker(context: Context, parameters: WorkerParameters
     companion object {
         private const val MAX_RETRIES = 1
         private const val LOCATION_TIMEOUT_MS = 8_000L
+        private const val NOTIFICATION_ID = 7310
+        private const val LOCATION_CHANNEL_ID = "sam_travels_driver_gps_evidence"
     }
 }
