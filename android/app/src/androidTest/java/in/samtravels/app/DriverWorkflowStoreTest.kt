@@ -70,23 +70,18 @@ class DriverWorkflowStoreTest {
             .getJSONObject("value").getInt("revision"))
     }
 
-    @Test fun failedGpsValidationLeavesIntentPendingAndProjectionUnchanged() {
+    @Test fun invalidGpsFailsOnlyEvidenceAndStillCommitsTheBusinessAction() {
         DriverWorkflowStore.queue(db, command("event-bad-gps"))
-        var rejected = false
-        try {
-            DriverWorkflowStore.complete(db, "event-bad-gps", gps(51.0))
-        } catch (_: IllegalArgumentException) {
-            rejected = true
-        }
-        assertTrue(rejected)
-        // A failed first transition must not create a projection; its implicit baseline is idle/revision 0.
-        val persistedState = db.records().get("driver-state")?.let { JSONObject(it.json).getJSONObject("value") }
-        assertEquals("idle", persistedState?.optString("state", "idle") ?: "idle")
-        assertEquals(0, persistedState?.optInt("revision", 0) ?: 0)
-        assertEquals("pending_location", JSONObject(db.records().get("driver-intent:event-bad-gps")!!.json)
-            .getString("status"))
-        assertTrue(db.logBookEvents().list().isEmpty())
-        assertFalse(db.records().list().any { it.id.startsWith("driver-outbox:") })
+        val committed = DriverWorkflowStore.complete(db, "event-bad-gps", gps(51.0))
+        assertEquals("shift_active", committed.getString("state"))
+        assertEquals(1, committed.getInt("revision"))
+        assertEquals("recorded", DriverWorkflowStore.getIntent(db, "event-bad-gps")!!.getString("status"))
+        val evidence = DriverWorkflowStore.getGpsEvidence(db, "event-bad-gps")!!
+        assertEquals("failed", evidence.getString("status"))
+        assertEquals("gps_accuracy_exceeds_50m", evidence.getString("reason"))
+        assertEquals(1, db.logBookEvents().list().size)
+        assertEquals(1, db.records().list().count { it.id.startsWith("driver-outbox:") })
+        assertFalse(JSONObject(db.logBookEvents().list().single().json).has("gps"))
     }
 
     @Test fun competingPwaAndOverlayCommandsCannotBothQueueAtOneRevision() {
