@@ -166,6 +166,11 @@ internal object DriverWorkflowContract {
         parseInstant(event.optString("committedAt"), "invalid_driver_event_timestamp")
         val evidenceStatus = event.optString("evidenceStatus")
         val gps = event.optJSONObject("gps")
+        val gpsRequired = DriverTransitionPolicy.requiresGpsEvidence(command.optString("eventType"))
+        if (!gpsRequired) {
+            require(gps == null && evidenceStatus.isBlank()) { "unexpected_driver_event_gps_evidence" }
+            return
+        }
         if (gps == null) {
             require(evidenceStatus == "pending" || evidenceStatus == "failed") {
                 "invalid_driver_event_evidence"
