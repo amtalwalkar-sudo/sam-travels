@@ -32,7 +32,7 @@ class DriverLocationCaptureWorkerAcceptanceTest {
         @Volatile var removals = 0
 
         override fun isProviderEnabled(provider: String) = provider == "gps" || provider == "network"
-        override fun requestLocationUpdates(provider: String, listener: LocationListener, looper: Looper) {
+        override fun requestLocationUpdates(provider: String, listener: LocationListener, looper: Looper?) {
             requested += provider
             this.listener = listener
         }
