@@ -14,7 +14,7 @@ import android.widget.TextView
 import android.text.InputType
 
 /** Focused native presentation adapter for the shared cancellation-fee v1 form. */
-class DriverCancellationFeePanel(
+internal class DriverCancellationFeePanel(
     private val context:Context,
     private val financialActions:DriverFinancialFormActions,
     private val onRefresh:(String)->Unit,
