@@ -226,3 +226,19 @@ Fuel Entry is adjacent to the shift/trip state machine but is explicitly part of
 - Test online/offline submission, permission denial, timeout, valid GPS, stale/invalid GPS, reverse-geocode success/not-found/provider failure, restart recovery, retry before/after the 30-second window, and verify the Fuel purchase is committed once and never duplicated by retry.
 
 **Status:** Confirmed presentation/feedback gap; the contract is updated, but Fuel UI readback/retry wiring is not yet implemented or tested.
+
+## 14. Additional Timeline evidence-state gap
+
+The Timeline presentation previously treated every event without an attached GPS coordinate or geocoding record as `GPS evidence not available`. That conflated a non-GPS event with missing evidence and also conflates pending GPS capture with failed capture.
+
+**Corrections now made:** New 04:00 rotation events are titled/categorized as shift rotation, show the confirmed odometer value in event detail, and display `GPS not required` rather than a missing-location warning. The Timeline enrichment queue regression now proves that a new rotation without GPS creates no geocoding record. Historical rotation rows that already contain GPS remain readable/enrichable.
+
+**Still missing:** `TimelineScreen` currently derives its evidence label from the immutable event GPS field and the reverse-geocoding `locations` map. That map represents geocoding, not the current GPS evidence-sidecar state. A GPS-required event whose sidecar is still pending or has failed can therefore be displayed as simply `GPS evidence not available`; the Timeline does not reliably distinguish pending from failed. The Work screen/overlay have separate status handling, but Timeline does not.
+
+**Required correction and acceptance:**
+- Extend the Timeline load/read model with the authoritative per-event GPS evidence-sidecar status: pending, verified, failed, or not_required. Do not infer GPS capture state from reverse-geocoding state.
+- Keep reverse-geocoding status separate: pending, resolved, not_found, unavailable/retryable.
+- Render accurate combinations: GPS pending; GPS verified + place-name pending/resolved/not found/unavailable; GPS failed with reason; GPS not required.
+- Test all six GPS-required event types and non-GPS `shift_rotate` through Timeline card and detail, including sidecar updates after the detail is already open and after app reload.
+
+**Status:** Non-GPS rotation labelling and odometer detail are implemented with tests authored; pending-versus-failed GPS sidecar readback in Timeline remains an implementation gap.
