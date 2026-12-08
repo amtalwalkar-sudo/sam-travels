@@ -120,10 +120,11 @@ export async function retryFuelLocationCaptureForPurchase(
   locationEnrichment: TimelineEnrichmentQueue,
   transitionAt = new Date().toISOString(),
   geolocation: Geolocation | undefined = typeof navigator === "undefined" ? undefined : navigator.geolocation,
+  nativePlatform = isNativeTimelineEnrichmentPlatform(),
 ): Promise<boolean> {
   const eventId = "fuel:" + purchaseId;
   if (!await locationEnrichment.prepareFuelLocationCaptureRetry(eventId)) return false;
-  if (isNativeTimelineEnrichmentPlatform()) {
+  if (nativePlatform) {
     await captureNativeFuelLocation(eventId);
     return true;
   }
