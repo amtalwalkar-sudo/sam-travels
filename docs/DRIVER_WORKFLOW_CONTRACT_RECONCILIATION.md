@@ -136,3 +136,18 @@ Do not declare the driver workflow complete after this checkpoint. Continue a so
 10. Per-component and per-layer ownership, dependencies, replaceability, tests, documentation and automated architecture guardrails.
 
 For each audit item record: normative rule, owning source path/API, PWA path, Android path, persistence records/transaction, visible status/error/recovery, automated tests, backup/restore participation, documentation reference, and exact-head CI evidence. Mark an item complete only when all applicable evidence is present.
+
+## 9. Additional startup/readiness gap found during source audit
+
+The approved single-car/single-driver contract requires Work to use the sole active Driver and Vehicle automatically, and requires duplicate/ambiguous active records to produce a specific recoverable data-integrity issue. The driver workflow contract now repeats that requirement at the Start Shift boundary.
+
+**Source finding:** `apps/web/src/main.tsx` runs `ensureSingleOperatorSetup`, but it returns silently whenever the count of active Drivers or Vehicles is not exactly one. `WorkApplicationRuntimeV1.initialize` then reads the existing Work-selected Driver record; `useDriverWorkspace` treats any selected Driver ID as `hasWorkDriverSelection`; and `DriverWorkflowPanel` can render an enabled Start Shift action from that boolean. A stale selected Driver record can therefore survive missing/duplicate operating configuration. The final shift-start domain validation may reject an inactive or inconsistent selected record, but the user can still be offered an action before the readiness problem is explained. Duplicate active records are not given the required specific recovery message at startup.
+
+**Required correction and acceptance:**
+- Return a typed operating-readiness result from the bootstrap/configuration boundary: ready, missing Driver, missing Vehicle, duplicate active Drivers, duplicate active Vehicles, invalid/multiple active assignment, or stale/inactive selected context.
+- Disable Start Shift until readiness is exactly ready; show the specific repair action/message, not the generic “setup incomplete” message for duplicate data.
+- Do not silently pick one duplicate, clear history, or rewrite trip/shift snapshots.
+- Recheck readiness after Admin operating-configuration changes and on app resume/restart before enabling Start Shift.
+- Add Browser and Android/Room tests for zero/one/multiple active Driver/Vehicle records, stale selection, invalid/multiple assignment history, and recovery after the configuration is corrected.
+
+**Status:** Confirmed implementation/readiness gap; not yet implemented or tested. The normative rule exists in `SINGLE_CAR_SINGLE_DRIVER_OWNERSHIP_CONTRACT.md` and is now cross-referenced from `DRIVER_WORKFLOW_CONTRACT.md`.
