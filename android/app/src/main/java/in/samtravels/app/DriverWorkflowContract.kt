@@ -167,13 +167,17 @@ internal object DriverWorkflowContract {
         val evidenceStatus = event.optString("evidenceStatus")
         val gps = event.optJSONObject("gps")
         val gpsRequired = DriverTransitionPolicy.requiresGpsEvidence(command.optString("eventType"))
-        if (!gpsRequired) {
-            require(gps == null && evidenceStatus.isBlank()) { "unexpected_driver_event_gps_evidence" }
-            return
-        }
+        // Read historical shift_rotate rows written by older builds without rewriting them.
+        // New commits are held to the stricter rule in validateNewlyCommittedEvent.
         if (gps == null) {
-            require(evidenceStatus == "pending" || evidenceStatus == "failed") {
-                "invalid_driver_event_evidence"
+            if (gpsRequired) {
+                require(evidenceStatus == "pending" || evidenceStatus == "failed") {
+                    "invalid_driver_event_evidence"
+                }
+            } else {
+                require(evidenceStatus.isBlank() || evidenceStatus == "pending" || evidenceStatus == "failed") {
+                    "invalid_driver_event_evidence"
+                }
             }
         } else {
             val latitude = number(gps, "latitude")
@@ -201,6 +205,10 @@ internal object DriverWorkflowContract {
     /** New commits must be attributable; legacy command rows remain readable through validateStoredEvent. */
     fun validateNewlyCommittedEvent(event: JSONObject) {
         validateEvent(event)
+        val command = event.getJSONObject("command")
+        if (!DriverTransitionPolicy.requiresGpsEvidence(command.optString("eventType"))) {
+            require(!event.has("gps") && !event.has("evidenceStatus")) { "unexpected_driver_event_gps_evidence" }
+        }
         require(event.has("createdBy")) { "driver_event_author_required" }
     }
 
