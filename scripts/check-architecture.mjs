@@ -156,6 +156,7 @@ for (const absolute of sourceFiles) {
 const androidPersistenceGateways = new Set([
   "android/app/src/main/java/in/samtravels/app/LocalDatabase.kt",
   "android/app/src/main/java/in/samtravels/app/DriverWorkflowStore.kt",
+  "android/app/src/main/java/in/samtravels/app/LocationEvidenceStore.kt",
   "android/app/src/main/java/in/samtravels/app/DriverFinancialContinuationStore.kt",
   "android/app/src/main/java/in/samtravels/app/DriverWorkflowIdentity.kt",
   "android/app/src/main/java/in/samtravels/app/DriverWorkflowOutbox.kt",
