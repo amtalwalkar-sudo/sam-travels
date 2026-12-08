@@ -1279,10 +1279,10 @@ The 19 form definitions are not 19 new requirements independent of the existing 
 | admin.maintenance-visit | WPR-0109, WPR-0112, WPR-0113, WPR-0048, WPR-0051, WPR-0056…WPR-0058 | Itemized visit total/paise, odometer/provider/date constraints, immutable visit, no generic edit, history and restore. |
 | admin.maintenance-expense | WPR-0110, WPR-0112, WPR-0117, WPR-0051, WPR-0056…WPR-0058 | Immutable submitted expense, permitted amount correction, corrected actual expense projection and source lineage. |
 | admin.maintenance-rate | WPR-0111, WPR-0112, WPR-0051, WPR-0056…WPR-0058 | Positive effective-dated rate, historical rate snapshot, confirmed distance accrual and restore. |
-| admin.loan-details | WPR-0065, WPR-0068 | Immutable saved loan details, canonical identity, schedule generation, closure state and no ordinary edit. |
-| admin.loan-payment | WPR-0066, WPR-0068 | Ratified payment allocation, partial/excess credit, oldest due/manual allocations, idempotency and reversal/ledger consistency. |
-| admin.loan-prepayment | WPR-0067, WPR-0068, WPR-0136 | Reduce-Tenure-only preview, paid-through-date eligibility, current schedule revision and atomic commit. |
-| admin.loan-settlement | WPR-0068, WPR-0136 | Due-date and fully-paid-through-date gate, current settlement preview, atomic close and post-close prohibition. |
+| admin.loan-details | WPR-0140…WPR-0143 | Immutable saved loan details, canonical identity, schedule generation, closure state and no ordinary edit. |
+| admin.loan-payment | WPR-0144…WPR-0147 | Ratified payment allocation, partial/excess credit, oldest due/manual allocations, idempotency and reversal/ledger consistency. |
+| admin.loan-prepayment | WPR-0148, WPR-0149, WPR-0136 | Reduce-Tenure-only preview, paid-through-date eligibility, current schedule revision and atomic commit. |
+| admin.loan-settlement | WPR-0150, WPR-0151, WPR-0136 | Due-date and fully-paid-through-date gate, current settlement preview, atomic close and post-close prohibition. |
 | admin.platform-fee | WPR-0114, WPR-0117, WPR-0056…WPR-0058 | Actual dated fee, duplicate/netting rules, correction/reversal and backup. |
 | admin.misc-business-expense | WPR-0116, WPR-0117, WPR-0056…WPR-0058 | Conditional trip-financial link, Toll/Parking treatment, payer/owner mapping, no double count and correction. |
 | admin.traffic-challan | WPR-0115, WPR-0117, WPR-0084, WPR-0085, WPR-0048 | Paid/unpaid date semantics, paid-only Full-Cost inclusion, Operating exclusion, challan-only failure isolation and correction. |
