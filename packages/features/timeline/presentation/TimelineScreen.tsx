@@ -10,7 +10,7 @@ import { timelineShiftDisplayStatus } from "./timeline-shift-status";
 import { TimelineScreenShell, type TimelineDaySectionModel } from "./TimelineScreenShell";
 import type { TimelineEventCardModel } from "./TimelineEventCard";
 import { indiaCalendarDate, moveTimelineDate, timelineWeekStart, formatTimelineDate, formatTimelineWeekday, formatTimelineEventTime } from "./timeline-date";
-function eventTitle(event: DriverEvent): string {
+export function eventTitle(event: DriverEvent): string {
   const names: Record<string, string> = {
     shift_start: "Shift started", shift_end: "Shift ended", shift_rotate: "04:00 shift rotation",
     trip_create: "Pickup started", start_ride: "Ride started",
@@ -76,7 +76,7 @@ function ShiftSummary({ shift, onOpen }: { shift: TimelineShiftProjection; onOpe
   </section>;
 }
 
-function locationLabel(event: DriverEvent, location?: TimelineLocationEnrichment): string {
+export function locationLabel(event: DriverEvent, location?: TimelineLocationEnrichment): string {
   if (location?.status === "resolved") return location.label ?? "Location captured · place name not available";
   if (location?.status === "pending") return "Location captured · place name pending";
   if (location?.status === "unavailable") return "Location captured · place name will retry";
@@ -103,6 +103,11 @@ function eventDescription(event: DriverEvent, allEvents: readonly DriverEvent[])
   if (kind === "shift_rotate") return "04:00 boundary confirmed · logical shift rotated";
   if (kind === "shift_start" || kind === "shift_end" || kind === "shift_rotate") return "Recorded driver action";
   return "Recorded system activity";
+}
+export export function eventEvidenceLabel(event: DriverEvent, hasLocation: boolean, locationsLoaded: boolean): string {
+  if (event.gps || hasLocation) return "GPS evidence is attached to this event";
+  if (!requiresDriverGpsEvidence(event.command.eventType)) return "GPS evidence not required for this event";
+  return locationsLoaded ? "GPS evidence not available" : "Checking GPS evidence…";
 }
 function eventKind(event: DriverEvent): TimelineEventCardModel["kind"] {
   const kind = event.command.eventType;
@@ -221,9 +226,7 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
     if (!selectedEvent || !model?.locationsLoaded) return;
     const source = eventById.get(selectedEvent.eventId);
     if (!source) return;
-    const evidence = source.gps || model.locations[selectedEvent.eventId]
-      ? "GPS evidence is attached to this event" : requiresDriverGpsEvidence(source.command.eventType)
-        ? "GPS evidence not available" : "GPS evidence not required for this event";
+    const evidence = eventEvidenceLabel(source, !!model.locations[selectedEvent.eventId], true);
     setSelectedEvent(current => current && current.evidence !== evidence
       ? { ...current, evidence } : current);
   }, [selectedEvent?.eventId, selectedEvent?.evidence, model?.locations, model?.locationsLoaded, eventById]);
@@ -317,9 +320,7 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
       time: formatTimelineEventTime(event.command.transitionAt) + " · " + formatTimelineDate(selectedDate),
       duration: eventDescription(event, allEvents),
       location,
-      evidence: hasGpsEvidence ? "GPS evidence is attached to this event" :
-        !requiresDriverGpsEvidence(event.command.eventType) ? "GPS evidence not required for this event" :
-          model?.locationsLoaded ? "GPS evidence not available" : "Checking GPS evidence…",
+      evidence: eventEvidenceLabel(event, !!model?.locations[eventId], !!model?.locationsLoaded),
       odometerKm: event.command.odometer?.readingKm,
       fare: "Not available from the current public Timeline detail contract",
     });
