@@ -13,7 +13,7 @@ function fuelEvidenceId(eventId: string) { return "location-evidence:fuel_entry:
 
 export async function recoverFuelLocationEvidence(
   records: RecordRepository,
-  now: () => number,
+  nowFn: () => number,
   writeNext: (current: RecordEnvelope<TimelineEnrichmentRecord>, data: TimelineEnrichmentRecord, updatedAt: string) => Promise<void>,
   preservePendingForNativeWorker = false,
 ): Promise<number> {
@@ -85,7 +85,7 @@ export async function recoverFuelLocationEvidence(
       const eventId = "fuel:" + purchase.id;
       const id = recordId(eventId);
       const existing = enrichmentRows.get(id);
-      const now = new Date(now()).toISOString();
+      const now = new Date(nowFn()).toISOString();
       const transitionAt = (purchase.data as { occurredAt?: string }).occurredAt ?? purchase.createdAt;
       if (existing) {
         let timelineData = existing.data;
@@ -123,7 +123,7 @@ export async function recoverFuelLocationEvidence(
     // not: retain their durable pending marker so the worker can finish or resume.
     for (const row of enrichmentRows.values()) {
       if (row.data.captureStatus !== "pending" || preservePendingForNativeWorker) continue;
-      const updatedAt = new Date(now()).toISOString();
+      const updatedAt = new Date(nowFn()).toISOString();
       const data: TimelineEnrichmentRecord = {
         ...row.data,
         status: "capture_unavailable",
