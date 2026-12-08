@@ -47,7 +47,8 @@ export function validateLocationEvidence(
     return { accepted: false, reason: "invalid_fix_timestamp" };
   }
   if (fixMs > nowMs) return { accepted: false, reason: "fix_from_future" };
-  if (Math.abs(fixMs - transitionMs) > LOCATION_EVIDENCE_POLICY_V1.maxTimestampDeltaMs) {
+  if (Math.abs(nowMs - transitionMs) > LOCATION_EVIDENCE_POLICY_V1.maxTimestampDeltaMs ||
+      Math.abs(fixMs - transitionMs) > LOCATION_EVIDENCE_POLICY_V1.maxTimestampDeltaMs) {
     return { accepted: false, reason: "fix_outside_30s_window" };
   }
   return { accepted: true };
