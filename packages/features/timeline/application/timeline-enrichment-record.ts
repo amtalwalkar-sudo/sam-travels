@@ -1,5 +1,6 @@
 export type TimelineEnrichmentRecord = Readonly<{
   eventId: string;
+  transitionAt?: string;
   latitude?: number;
   longitude?: number;
   accuracyMeters?: number;
