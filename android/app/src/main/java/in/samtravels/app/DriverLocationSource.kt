@@ -19,7 +19,7 @@ internal interface DriverLocationSource {
 /** Narrow seam around Android's LocationManager so registration and cleanup are unit-testable. */
 internal interface DriverLocationBackend {
     fun isProviderEnabled(provider: String): Boolean
-    fun requestLocationUpdates(provider: String, listener: LocationListener, looper: Looper)
+    fun requestLocationUpdates(provider: String, listener: LocationListener, looper: Looper?)
     fun removeUpdates(listener: LocationListener)
 }
 
@@ -28,7 +28,7 @@ internal class AndroidDriverLocationBackend(
 ) : DriverLocationBackend {
     override fun isProviderEnabled(provider: String): Boolean = manager.isProviderEnabled(provider)
 
-    override fun requestLocationUpdates(provider: String, listener: LocationListener, looper: Looper) {
+    override fun requestLocationUpdates(provider: String, listener: LocationListener, looper: Looper?) {
         manager.requestLocationUpdates(provider, 0L, 0f, listener, requireNotNull(looper) { "location_looper_required" })
     }
 
@@ -63,7 +63,7 @@ internal class AndroidDriverLocationSource(
             DriverLocationProviders.enabledProviders(backend::isProviderEnabled),
         )
 
-    override fun requestLocationUpdates(provider: String, listener: LocationListener, looper: Looper) {
+    override fun requestLocationUpdates(provider: String, listener: LocationListener, looper: Looper?) {
         val candidates = DriverLocationProviders.decode(provider)
         require(candidates.isNotEmpty()) { "location_provider_unavailable" }
         val started = mutableListOf<String>()
