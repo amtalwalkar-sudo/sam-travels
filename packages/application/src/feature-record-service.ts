@@ -137,6 +137,7 @@ export class FeatureRecordService<Data> {
     operation: FeatureRecordOperationIdentityV1,
     action: "create" | "update",
     expectedRevision: number | null,
+    additionalRecords: readonly RecordEnvelope<unknown>[] = [],
   ): Promise<RecordEnvelope<Data>> {
     const batch = this.repository as AtomicRecordBatchRepository;
     if (typeof batch.compareAndSetMany !== "function") throw new Error("feature_record_durable_operation_requires_atomic_batch");
@@ -150,9 +151,19 @@ export class FeatureRecordService<Data> {
         payloadFingerprint: operation.payloadFingerprint, action, targetRecordId: record.id, result: record,
       },
     };
+    const reservedIds = new Set([record.id, receiptId]);
+    const sidecarMutations = additionalRecords.map(sidecar => {
+      assertRecordEnvelope(sidecar);
+      if (reservedIds.has(sidecar.id) || sidecar.revision !== 1) {
+        throw new Error("feature_record_sidecar_invalid");
+      }
+      reservedIds.add(sidecar.id);
+      return { id: sidecar.id, expectedRevision: null, next: sidecar };
+    });
     const committed = await batch.compareAndSetMany([
       { id: record.id, expectedRevision, next: record },
       { id: receiptId, expectedRevision: null, next: receipt },
+      ...sidecarMutations,
     ]);
     if (committed) return record;
     const replay = await this.findOperationReceipt(operation, action, record.id, record.data);
@@ -173,6 +184,7 @@ export class FeatureRecordService<Data> {
     now?: string;
     createdBy?: RecordAuthorV1;
     operation?: FeatureRecordOperationIdentityV1;
+    additionalRecords?: readonly RecordEnvelope<unknown>[];
   }): Promise<RecordEnvelope<Data>> {
     this.assertOwnedId(input.id);
     this.definition.validate(input.data);
@@ -199,7 +211,27 @@ export class FeatureRecordService<Data> {
       data: input.data,
     };
     assertRecordEnvelope(record);
-    if (input.operation) return this.commitOperation(record, input.operation, "create", null);
+    const additionalRecords = input.additionalRecords ?? [];
+    if (input.operation) return this.commitOperation(record, input.operation, "create", null, additionalRecords);
+    if (additionalRecords.length) {
+      const batch = this.repository as AtomicRecordBatchRepository;
+      if (typeof batch.compareAndSetMany !== "function") {
+        throw new Error("feature_record_sidecars_require_atomic_batch");
+      }
+      const ids = new Set([record.id]);
+      const mutations = additionalRecords.map(sidecar => {
+        assertRecordEnvelope(sidecar);
+        if (ids.has(sidecar.id) || sidecar.revision !== 1) throw new Error("feature_record_sidecar_invalid");
+        ids.add(sidecar.id);
+        return { id: sidecar.id, expectedRevision: null, next: sidecar };
+      });
+      const committed = await batch.compareAndSetMany([
+        { id: record.id, expectedRevision: null, next: record },
+        ...mutations,
+      ]);
+      if (!committed) throw new Error("feature_record_sidecar_commit_conflict");
+      return record;
+    }
     const committed = await this.repository.compareAndSet(input.id, null, record);
     if (!committed) throw new Error("feature_record_already_exists:" + input.id);
     return record;
