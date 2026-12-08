@@ -74,9 +74,10 @@ class FuelLocationCaptureWorker(context: Context, parameters: WorkerParameters) 
                 notifyChanged()
                 return Result.success()
             }
-            // The provider enforces ACCESS_BACKGROUND_LOCATION only when Android
-            // considers the app backgrounded; an active foreground service can
-            // capture with fine/coarse permission alone.
+            // Fine/coarse permission is enough while the location foreground
+            // service is active. If Android runs this worker after that service
+            // has stopped, ACCESS_BACKGROUND_LOCATION is required; without it
+            // only this evidence task fails and the Fuel entry remains saved.
 
             val fix = acquireFreshFix(transitionAt)
             if (fix == null || !FuelLocationCapturePolicy.accepts(fix.latitude, fix.longitude, fix.accuracy.toDouble(), fix.time, transitionAt, System.currentTimeMillis())) {
