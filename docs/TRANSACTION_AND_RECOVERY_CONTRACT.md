@@ -29,16 +29,23 @@ Validate command shape and identity, then atomically persist:
 - Its immutable original transition timestamp, origin, schema version, and expected state/revision.
 - Its lifecycle status and ordering metadata needed by the coordinator.
 
-This transaction establishes recoverable work. It does not by itself mean a GPS-required business transition is complete.
+This transaction establishes recoverable work. It does not by itself mean the business transition is committed; GPS evidence has its own independent lifecycle.
 
 ### 2. Completion transaction
 
-After the ordered coordinator validates the command and the event-specific GPS request returns a fix that passes the named, versioned reliability policy, atomically commit in the authoritative database:
-- The accepted immutable transition event and its event-specific GPS evidence, keeping transition time distinct from fix time.
+After the ordered coordinator validates the command, its expected state/revision, business invariants and required non-GPS inputs, atomically commit in the authoritative database:
+- The accepted immutable business transition event, preserving its original transition timestamp.
+- The initial event-specific GPS evidence sidecar with `pending` status (or `verified` only if a compliant fix is already available and validated); the sidecar is linked to the same immutable event ID and keeps fix time separate from transition time.
 - The resulting authoritative state projection and next revision.
-- The terminal event status (recorded) and any durable outbox entries required for post-commit publication or follow-up.
+- The terminal business-intent status (`recorded`) and any durable outbox entries required for post-commit publication or follow-up.
 
-Where a command does not require GPS, its domain event, projection/revision, completion status, and outbox entries use the same atomic completion principle without a location step.
+GPS acquisition must not delay this business completion transaction. The committed event is a recorded business action, not a claim that GPS has already been verified.
+
+### 2A. Independent GPS evidence transaction
+
+After business completion, acquire the event-specific fix asynchronously within the original evidence window. Validate coordinate range, provider, accuracy and actual fix timestamp against the original transition timestamp and the named, versioned policy. In a separate authoritative transaction, update only the matching evidence sidecar from `pending` to `verified` with the actual fix, or to `failed` with a durable reason. Do not rewrite the immutable business event, transition timestamp, state projection, business revision, or original outbox entry. Evidence-sidecar failure never rolls back the business event and never creates a replacement event.
+
+If a compliant fix is already available before the business completion transaction, it may be validated and stored as `verified` in that same transaction; this is an optimization, not a prerequisite. A command that does not require GPS has no GPS sidecar.
 
 If the completion transaction fails, none of its writes may be exposed as committed. The previously committed pending intent remains available for retry/recovery. Never publish the new revision or mark the transition recorded on a failed/unknown commit.
 
@@ -50,11 +57,12 @@ Bridge notifications, UI rendering, and other external side effects occur only a
 
 Every state-changing command follows one ordered lifecycle on both IndexedDB and Room:
 
-1. **Validate** the versioned command/event envelope, required evidence, timestamps, and allowed transition before mutation.
-2. **Resolve identity and ordering** using stable event ID, command ID, idempotency key, expected prior state, and expected revision. An exact replay resolves to its durable prior outcome; reuse of an identity with a different payload is rejected; stale or competing commands do not overwrite newer state.
-3. **Commit authoritative data atomically**: immutable source event/evidence, next state and revision, terminal intent status, and durable outbox work share one database transaction. A failure at any write boundary exposes none of those completion writes as committed; the previously durable intent remains retryable.
-4. **Rebuild derived projections** from the committed source event stream after the authoritative transaction. Timeline, trip-history, summaries, and caches are read models only: they are not accepted as command input, are not a source of truth, and are reconstructible after process/database restart or restore.
-5. **Acknowledge durable completion** only after the authoritative commit succeeds. Notifications and projection refreshes are post-commit effects; replay may repeat delivery but must not repeat the business effect.
+1. **Validate** the versioned command/event envelope, original timestamp, allowed business transition, required business inputs and current state/revision. GPS evidence is not a precondition for the business transition commit.
+2. **Resolve identity and ordering** using stable event ID, command ID, idempotency key, expected prior state and expected revision. An exact replay resolves to its durable prior outcome; reuse of an identity with a different payload is rejected; stale or competing commands do not overwrite newer state.
+3. **Commit business data atomically**: immutable source event, initial GPS sidecar status, next state/revision, terminal intent status and durable outbox work share one database transaction. A failure at any write boundary exposes none of those completion writes as committed; the previously durable intent remains retryable.
+4. **Verify GPS independently**: update only the sidecar after a compliant fix is durably obtained, or persist its failure reason. This does not mutate the event, business revision or original outbox entry.
+5. **Rebuild derived projections** from committed source events and verified evidence where required. Timeline, trip-history, summaries and caches are read models only; they are not accepted as command input, are not a source of truth, and are reconstructible after process/database restart or restore.
+6. **Acknowledge durable completion** only after the business transaction succeeds. Notifications and projection refreshes are post-commit effects; replay may repeat delivery but must not repeat the business effect.
 
 Restore uses the same ordering discipline. Validate/decrypt the complete backup before mutation; capture a consistent pre-restore checkpoint; replace all registered participants atomically; read back and compare the committed dataset; and retain the checkpoint until verification is explicitly recorded. If the process stops after replacement but before verification, startup recovery rolls back the unverified restore from the checkpoint. If replacement transaction aborts before commit, the old dataset remains authoritative and no partial replacement is exposed.
 
@@ -62,11 +70,11 @@ Startup recovery is a process boundary, not a repeated read-side action. Browser
 
 ## Event-scoped GPS and interruption
 
-- Only the defined lifecycle actions request location: shift start/end, trip start/end, and ride cancellation. No continuous tracking, periodic polling, or background location listener is permitted between events.
+- Only the six defined driver events request location: shift start, shift end, trip creation/Going to pickup, Start ride, End ride, and Cancel ride. The 04:00 system-derived boundary/confirmed `shift_rotate` does not request GPS. No continuous tracking, periodic polling, or background location listener is permitted between events.
 - Each accepted GPS-required event owns one bounded fresh-fix request. Stop that request after success or recoverable timeout/failure.
 - Keep the original transition instant immutable. Store the actual GPS fix instant separately.
-- If the process/device stops before a fix is durably committed, preserve the pending intent and resume/retry acquisition when execution is available. A later fix is evidence of the later fix time; never backdate it or claim it proves the original location.
-- If a fix was obtained in memory but the completion transaction did not commit, it is not durable evidence. Reacquire and validate a fresh fix rather than inventing or assuming the lost snapshot was stored.
+- If the process/device stops after the business event commits but before a fix is durably verified, preserve the recorded event and its pending GPS sidecar; resume/retry only the sidecar when execution is available. Do not replay the business action. A later fix is evidence of the later fix time and is acceptable only inside the original 30-second evidence window; never backdate it or claim it proves the original location after expiry.
+- If a fix was obtained in memory but the GPS-sidecar transaction did not commit, it is not durable evidence. Reacquire and validate a fresh fix while the original evidence window remains open; do not replay the already-committed business event.
 - Never substitute stale last-known coordinates, merge fixes between rapid events, or associate one event's fix with another event.
 - GPS acquisition and persistence run off the Android main/UI thread. Internet is not required for GNSS acquisition or local recovery.
 
@@ -94,12 +102,13 @@ This provides exactly-once **business effects through idempotency and transactio
 Persist enough status to distinguish at least:
 - `received`: gesture/command observed in the current presentation; not yet durable.
 - `pending_persistence`: enqueue or completion persistence is in progress.
-- `pending_location`: durable intent exists; event-specific GPS acquisition is outstanding.
-- `recorded`: required evidence, event, projection/revision, and completion status committed durably.
-- `needs_attention`: a durable or validation failure requires retry, permission action, or user review.
+- `pending_location`: the durable business intent has not yet reached its business-event commit; it must be recovered through the ordered coordinator.
+- `recorded`: the business event, state projection/revision, initial evidence-sidecar status and completion status committed durably. This does not imply GPS verification.
+- GPS sidecar status is independently `pending`, `verified`, or `failed`; a failed sidecar does not change the business intent from `recorded`.
+- `needs_attention`: a business-intent/transaction failure or an evidence-sidecar failure requires the corresponding recovery, permission action or review. The UI must identify which one failed.
 - `rejected`: command was stale or invalid and did not change business state.
 
-A status shown after restart must be reconstructed from durable data, not a volatile component flag. Explain whether an action is safely queued, awaiting location, recorded, or requires attention. Never imply a pending intent is a completed business record.
+A status shown after restart must be reconstructed from durable data, not a volatile component flag. Explain separately whether the business action is safely queued/recorded and whether its GPS sidecar is pending/verified/failed. Never imply a pending business intent is a completed business record or a recorded action has verified GPS when its sidecar has not.
 
 ## Recovery sequence
 
@@ -108,7 +117,7 @@ On startup, WebView recreation, overlay reattachment, process recreation, or dev
 2. Load the latest committed projection/revision and restore active shift/trip/approach state from durable transitions.
 3. Scan durable pending intents, incomplete completion work, and undelivered outbox entries.
 4. Re-submit pending commands to the ordered coordinator using their original IDs and timestamps; deduplicate already completed outcomes.
-5. Resume eligible event-scoped GPS acquisition only when the app/runtime can legally execute it. If Android defers execution (including force-stop or OEM restrictions), retain the intent and show the deferred/needs-attention reason.
+5. Resume eligible GPS acquisition only for recorded events whose evidence sidecar is still pending and only when the app/runtime can legally execute it. If Android defers execution (including force-stop or OEM restrictions), retain the sidecar and show the deferred/needs-attention reason; do not replay the business event.
 6. Retry outbox delivery idempotently. Publish committed revisions only after reading/confirming the durable commit.
 7. Reconcile each active surface from the latest durable revision; do not depend on notifications having been received while it was inactive.
 
@@ -119,9 +128,10 @@ Recovery must be non-destructive. Corruption, migration failure, or an unknown t
 | Interruption point | Required outcome |
 |---|---|
 | Gesture acknowledged, before durable enqueue | Not safely queued; do not claim saved. Offer retry/review. |
-| Pending intent committed, before GPS starts | Recover the same intent and request its event-scoped fix when execution is available. |
-| GPS request interrupted or times out | Keep intent pending/needs-attention; retry only under the bounded location policy. |
-| Fix obtained, before completion commit | Treat in-memory fix as non-durable; preserve intent and reacquire a fresh fix. |
+| Pending business intent committed, before business completion | Recover the same intent and commit it only after current business state/revision and domain guards validate. |
+| Business event commits, before GPS starts | Business action remains recorded with a pending evidence sidecar; recover only the sidecar. |
+| GPS request interrupted or times out | Keep the business event recorded and mark/retry its evidence sidecar under the bounded original-window policy. |
+| Fix obtained, before evidence-sidecar commit | Treat the in-memory fix as non-durable; preserve the recorded event and reacquire a fresh fix only while its original evidence window remains open. |
 | Completion transaction commits, before notification | Business event remains recorded; replay outbox/notification without duplicating it. |
 | Receiver commits, acknowledgement is lost | Redelivery is deduplicated by inbox/message ID. |
 | WebView or overlay closes during work | Durable Room state remains authoritative; reattach by reading latest revision. |
@@ -135,7 +145,7 @@ Recovery must be non-destructive. Corruption, migration failure, or an unknown t
 3. Kill after intent commit but before GPS; reopen and verify the same event ID and original transition instant resume.
 4. Interrupt GPS, revoke permission, return an invalid/stale fix, or time out; verify pending status and no fabricated coordinates.
 5. Kill after GPS returns but before completion commit; verify recovery reacquires a fresh fix and does not backdate it.
-6. Fail each write in the completion transaction; verify event, evidence, projection, revision, and outbox are all committed or none are exposed as committed.
+6. Fail each write in the business completion transaction; verify event, initial evidence-sidecar status, projection, revision, intent terminal status and outbox are all committed or none are exposed as committed. Separately fail GPS-sidecar verification writes and verify the business event/state/outbox remain unchanged while evidence stays pending/recoverable.
 7. Kill immediately after completion commit but before notification; verify outbox replay updates both surfaces once.
 8. Deliver duplicate commands, notifications, and outbox messages; verify no duplicate records, payments, state transitions, or revisions.
 9. Race conflicting End Ride and Cancel Ride commands from PWA and overlay; verify one valid transition wins and the other is explicitly rejected/flagged.
