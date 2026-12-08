@@ -388,7 +388,7 @@ try {
 
   console.log("Rendered Timeline acceptance passed: day/week navigation, seven-day selection, persisted Work event readback, event details, GPS evidence and refresh verified.");
   console.log("Rendered End Shift acceptance passed: trip financial completion, shift-end odometer, event-scoped GPS and persisted return to idle verified.");
-  console.log("Rendered Work acceptance passed: Fare and cancellation submissions return to shift_active, manual swipes alone create subsequent trips, Admin fare correction, immutable Work/GPS events, actor provenance and seven committed event fixes plus one failed/retried GPS acquisition verified.");
+  console.log("Rendered Work acceptance passed: Fare/cancellation, manual swipes, immutable events, GPS sidecars and retries verified.");
 } finally {
   await browser?.close();
   try { process.kill(-server.pid, "SIGTERM"); } catch { server.kill("SIGTERM"); }
