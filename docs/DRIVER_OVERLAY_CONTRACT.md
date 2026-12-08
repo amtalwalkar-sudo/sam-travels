@@ -18,7 +18,7 @@ Authority: this is the single normative contract for overlay-specific behaviour 
 - Permission denial/revocation or user disablement affects overlay availability only. It must not block otherwise valid PWA operations or create a second shift state.
 - When enabled and authorized, show the operational overlay only after the PWA-controlled shift-start transition has durably committed.
 - Keep the overlay available through the active shift, including when the WebView is paused, recreated, or not visible.
-- Dismiss both the operational panel and minimized bubble only after the shift-end transition has durably committed. A failed, rejected, or pending shift start/end must not be represented as completed by overlay visibility changes.
+- Dismiss both the operational panel and minimized bubble only after the shift-end business transition has durably committed. Show the operational overlay after the shift-start business transition commits, even if its independent GPS evidence sidecar is still pending or later fails. A failed/rejected business transition or an uncommitted business intent must not be represented as completed by overlay visibility changes.
 - Visibility is a projection of the authoritative durable shift state. On service start, process restart, WebView recreation, overlay reattachment, app resume, and display wake, reconcile the latest durable state before showing operational controls.
 - Android cannot display an overlay while the physical display is off. Reconcile and restore the correct panel/bubble state after the display wakes if the shift remains active and the feature remains enabled/authorized.
 - The overlay lifecycle must not depend on a particular WebView instance.
@@ -77,7 +77,7 @@ Additional interaction requirements:
 
 - Durable Room state, immutable transition events, pending intents, and the shared repository revision are authoritative. React state, WebView memory, Android service instances, overlay views, gesture progress, and bubble state are disposable.
 - The overlay must submit actions through the shared durable-intent and transaction boundary. Visual acknowledgement is not proof of durable acceptance or completion.
-- A command may be shown as safely queued only after its authoritative local intent commit. A completed transition is shown only after required event evidence and the authoritative state commit succeed.
+- A command may be shown as safely queued only after its authoritative local intent commit. A business transition is shown as recorded after its event and authoritative state commit succeed. GPS evidence status is shown separately; pending or failed evidence must never be presented as verified, but it does not reverse the committed shift/trip state.
 - Preserve command/event identity, idempotency, ordered transitions, atomic state/event/outbox completion, and at-least-once recovery as defined by the Transaction and Recovery Contract.
 - On process death, service recreation, WebView recreation, or reboot, recover the same active shift/trip and pending workflow from durable state. Never infer an active shift from a stale overlay view or silently reset to idle.
 - Recovery must not fabricate GPS evidence, backdate a transition, duplicate a command, create a second trip, or finalize a financial form twice.
@@ -97,7 +97,7 @@ Additional interaction requirements:
 
 Automated tests and CI must verify:
 
-1. Overlay visibility follows only committed PWA-controlled shift start/end state, including failed and pending transitions.
+1. Overlay visibility follows only committed PWA-controlled shift start/end business state. A committed shift start activates the overlay even while its GPS evidence sidecar is pending/failed; an uncommitted or rejected business transition does not.
 2. Permission denied, revoked, disabled, re-enabled, and granted states affect overlay availability only.
 3. Dragging the expanded panel to minimize works and does not dispatch a driver action.
 4. Upward-swipe minimization works at the defined threshold and does not dispatch or duplicate a workflow action.
