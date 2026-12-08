@@ -72,6 +72,27 @@ class DriverWorkflowGpsEvidenceTest {
         assertEquals(2, db.records().list().count { it.id.startsWith("driver-outbox:") })
     }
 
+    @Test fun failedShiftGpsEvidenceCanRecoverOnForegroundResumeWithoutReplayingTheShift() {
+        val eventId = "event-resume-gps-recovery"
+        val transitionAt = java.time.Instant.now().toString()
+        val command = JSONObject()
+            .put("schemaVersion", 1).put("commandId", eventId).put("eventId", eventId)
+            .put("eventType", "shift_start").put("originSurface", "native_overlay")
+            .put("transitionAt", transitionAt).put("expectedPriorState", "idle")
+            .put("expectedRevision", 0).put("idempotencyKey", eventId)
+        DriverWorkflowIdentityTestFixtures.seed(db, "driver-resume-recovery")
+        DriverWorkflowStore.queue(db, command)
+        DriverWorkflowStore.complete(db, eventId, null)
+        DriverWorkflowStore.markGpsEvidenceFailed(db, eventId, "background_execution_deferred")
+
+        val recovered = DriverWorkflowStore.reactivateGpsEvidence(db, eventId)
+        assertEquals("pending", recovered.getString("status"))
+        assertFalse(recovered.has("reason"))
+        assertEquals("shift_active", DriverWorkflowStore.snapshot(db).getString("state"))
+        assertEquals(1, DriverWorkflowStore.listEvents(db).size)
+        assertEquals(1, db.records().list().count { it.id.startsWith("driver-outbox:") })
+    }
+
     @Test fun fuelEvidenceUsesTheSameIndependentPendingVerifiedAndFailedContract() {
         val eventId = "fuel:feature:business-expenses:fuel:test-entry"
         val transitionAt = java.time.Instant.now().toString()
