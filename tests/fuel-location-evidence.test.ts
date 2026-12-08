@@ -244,6 +244,10 @@ describe("Fuel GPS evidence lifecycle", () => {
         latitude: 19.076, longitude: 72.8777, fixAt: "2026-11-14T20:00:20.000Z",
       },
     });
+    expect(await records.get("location-evidence:fuel_entry:" + eventId)).toMatchObject({
+      data: { status: "verified", subjectType: "fuel_entry", subjectId: eventId,
+        gps: { latitude: 19.076, longitude: 72.8777, horizontalAccuracyM: 8 } },
+    });
     await queue.recordFuelLocationCapture({
       eventId, captureTiming: "late",
       outcome: { status: "timeout", reason: "late_duplicate_callback" },
@@ -271,6 +275,9 @@ describe("Fuel GPS evidence lifecycle", () => {
         eventId, status: "capture_unavailable", captureStatus: "permission_denied",
         captureTiming: "submission_event", captureReason: "permission_denied",
       },
+    });
+    expect(await records.get("location-evidence:fuel_entry:" + eventId)).toMatchObject({
+      data: { status: "failed", reason: "permission_denied" },
     });
     await queue.drain();
     expect(reverse).not.toHaveBeenCalled();
