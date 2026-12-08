@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isDriverWorkflowBlockedByForms, type DriverFormWorkflowGateInput } from "../packages/features/work";
+import { isDriverWorkflowBlockedByForms, isDriverShiftEndBlockedByForms, type DriverFormWorkflowGateInput } from "../packages/features/work";
 
 const ready: DriverFormWorkflowGateInput = {
   cancellationFeesReady: true,
@@ -33,5 +33,20 @@ describe("driver form-to-state workflow gate", () => {
   it("keeps Fare and cancellation closeout independent: either outstanding form blocks progression", () => {
     expect(isDriverWorkflowBlockedByForms({ ...ready, pendingCompletedTripFinancials: 2 })).toBe(true);
     expect(isDriverWorkflowBlockedByForms({ ...ready, pendingCancellationFees: 2 })).toBe(true);
+  });
+});
+
+describe("approved End Shift financial distinction", () => {
+  it("allows manual End Shift with a pending completed-ride Fare", () => {
+    expect(isDriverShiftEndBlockedByForms({ ...ready, pendingCompletedTripFinancials: 1 })).toBe(false);
+  });
+
+  it("blocks End Shift with a pending cancellation fee", () => {
+    expect(isDriverShiftEndBlockedByForms({ ...ready, pendingCancellationFees: 1 })).toBe(true);
+  });
+
+  it("fails closed while cancellation prerequisites are unavailable or busy", () => {
+    expect(isDriverShiftEndBlockedByForms({ ...ready, cancellationFeesReady: false })).toBe(true);
+    expect(isDriverShiftEndBlockedByForms({ ...ready, cancellationFeeBusy: true })).toBe(true);
   });
 });
