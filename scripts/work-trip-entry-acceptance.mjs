@@ -38,7 +38,10 @@ async function readBrowserDriverEvents(page) {
 }
 
 async function waitForDriverGpsEvidence(page, eventId, status) {
-  await page.waitForFunction(async ({ eventId, status }) => {
+  // Return the exact committed record that satisfied the wait. A second,
+  // independent IndexedDB read can race another transaction/status refresh
+  // and observe an older snapshot after the expected state was already seen.
+  const evidence = await page.waitForFunction(async ({ eventId, status }) => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => {
       request.onsuccess = () => resolve(request.result);
@@ -51,11 +54,9 @@ async function waitForDriverGpsEvidence(page, eventId, status) {
       read.onerror = () => reject(read.error);
     });
     db.close();
-    return row?.data?.status === status;
+    return row?.data?.status === status ? row : false;
   }, { eventId, status }, { timeout: 15000 });
-  return (await readBrowserRecords(page)).find(row =>
-    row.id === "location-evidence:driver_event:" + eventId
-  );
+  return evidence.jsonValue();
 }
 
 async function readTripObligation(page, kind, status) {
