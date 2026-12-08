@@ -23,7 +23,7 @@ class FuelLocationCapturePolicyTest {
 
     @Test fun rejectsFixOutsideTheEventWindowEvenWhenItWasJustCaptured() {
         assertFalse(FuelLocationCapturePolicy.accepts(
-            19.076, 72.8777, 8.0, now - 30_001, transitionAt, now,
+            19.076, 72.8777, 8.0, now - 35_001, transitionAt, now,
         ))
     }
 
