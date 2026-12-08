@@ -40,6 +40,33 @@ internal object LocationEvidenceStore {
         }
     }
 
+    /** Reopens a failed evidence task only while its original 30-second window is valid. */
+    fun reactivate(
+        db: LocalDatabase,
+        subjectType: String,
+        subjectId: String,
+        transitionAt: String,
+        now: Instant = Instant.now(),
+    ): Boolean {
+        val id = recordId(subjectType, subjectId)
+        val row = db.records().get(id) ?: return false
+        val envelope = JSONObject(row.json)
+        val data = envelope.getJSONObject("data")
+        val status = data.optString("status")
+        if (status == "pending") return true
+        if (status != "failed") return false
+        val transitionMillis = runCatching { Instant.parse(transitionAt).toEpochMilli() }.getOrNull() ?: return false
+        if (kotlin.math.abs(now.toEpochMilli() - transitionMillis) > LocationEvidencePolicy.MAX_FIX_AGE_MILLIS) {
+            return false
+        }
+        val timestamp = now.toString()
+        data.put("status", "pending").remove("reason").put("updatedAt", timestamp)
+        envelope.put("revision", envelope.optInt("revision", 0) + 1)
+            .put("updatedAt", timestamp).put("data", data)
+        db.records().put(StoredRecord(id, envelope.toString(), row.schemaVersion, timestamp))
+        return true
+    }
+
     fun verify(
         db: LocalDatabase,
         subjectType: String,
