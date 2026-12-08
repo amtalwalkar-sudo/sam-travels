@@ -269,6 +269,7 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
       AdminEntryPathAuditTestSupport.saveMonthlyDriverTarget(activity, support)
       assertEquals("Target in Room", 900000,
           JSONObject(db.records().get("feature:performance:settings")!!.json).getJSONObject("data").getInt("monthlyDriverTargetPaise"))
+      AdminEntryPathAuditTestSupport.openCosts(activity, support)
       AdminEntryPathAuditTestSupport.setInPanel(activity, support, "div.admin-capability-panel", "Pre-business costs", "Amount (₹)", "200")
       AdminEntryPathAuditTestSupport.setInPanel(activity, support, "div.admin-capability-panel", "Pre-business costs", "What was this cost for?", marker + " pre-business cost")
       AdminEntryPathAuditTestSupport.clickInPanel(activity, support, "div.admin-capability-panel", "Pre-business costs", "Add pre-business cost")
