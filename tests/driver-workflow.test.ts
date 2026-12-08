@@ -157,6 +157,39 @@ describe("durable single-driver workflow",()=>{
   expect((await repo.getIntent(expired.eventId))?.reason).toBe("gps_recovery_window_expired");
  });
 
+ it("records the driver action immediately while GPS evidence remains pending",async()=>{
+  const repo=new DexieDriverWorkflowRepository();
+  const transitionAt=new Date().toISOString();
+  const command=createDriverCommand(await repo.getSnapshot(),"shift_start","pwa","gps-does-not-block",transitionAt);
+  let resolveCapture:(fix:GpsFix)=>void=()=>undefined;
+  const capture=new Promise<GpsFix>(resolve=>{resolveCapture=resolve});
+  const service=new DriverWorkflowService(repo,{capture:()=>capture});
+  const result=await service.dispatch(command);
+  expect(result.status).toBe("recorded");
+  expect(result.snapshot).toMatchObject({state:"shift_active",revision:1,lastEventId:command.eventId});
+  expect(await repo.listPending()).toHaveLength(0);
+  expect(await repo.getGpsEvidence(command.eventId)).toMatchObject({status:"pending",subjectType:"driver_event",subjectId:command.eventId});
+  expect(await repo.listEvents()).toHaveLength(1);
+  resolveCapture({...gps,fixAt:transitionAt});
+  await new Promise(resolve=>setTimeout(resolve,0));
+  expect(await repo.getGpsEvidence(command.eventId)).toMatchObject({status:"verified"});
+  expect(await repo.listEvents()).toHaveLength(1);
+  expect((await browserDatabase.table("driverOutbox").toArray())).toHaveLength(1);
+ });
+ it("keeps the recorded driver action when background GPS acquisition fails",async()=>{
+  const repo=new DexieDriverWorkflowRepository();
+  const transitionAt=new Date().toISOString();
+  const command=createDriverCommand(await repo.getSnapshot(),"shift_start","pwa","gps-fails-later",transitionAt);
+  const service=new DriverWorkflowService(repo,{capture:async()=>{throw new Error("permission_denied")}});
+  const result=await service.dispatch(command);
+  expect(result.status).toBe("recorded");
+  expect(result.snapshot.revision).toBe(1);
+  await new Promise(resolve=>setTimeout(resolve,0));
+  expect(await repo.getIntent(command.eventId)).toMatchObject({status:"recorded"});
+  expect(await repo.getGpsEvidence(command.eventId)).toMatchObject({status:"failed",reason:"permission_denied"});
+  expect(await repo.listEvents()).toHaveLength(1);
+  expect((await browserDatabase.table("driverOutbox").toArray())).toHaveLength(1);
+ });
  it("automatically publishes committed Work events and retries failed consumer delivery",async()=>{
   const repo=new DexieDriverWorkflowRepository();
   const transitionAt=new Date().toISOString();
