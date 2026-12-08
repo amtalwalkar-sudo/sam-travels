@@ -154,7 +154,7 @@ class DriverWorkflowProcessRestartTest {
                 .getString("status"))
             assertEquals("gps_recovery_window_expired",
                 DriverWorkflowStore.getGpsEvidence(db, "restart-pending-trip")!!.getString("reason"))
-            assertFalse(JSONObject(DriverWorkflowStore.listEvents(db).last().toString()).has("gps"))
+            assertTrue(!DriverWorkflowStore.listEvents(db).last().has("gps"))
 
             // Replaying completion for the same command must return the committed
             // projection and must not append another event or outbox entry.
