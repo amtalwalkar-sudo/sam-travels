@@ -99,6 +99,10 @@ class DriverLocationCaptureWorker(context: Context, parameters: WorkerParameters
             if (fix == null) return retryOrFail(eventId, "location_timeout")
             DriverWorkflowStore.recordGpsEvidence(db, eventId, fix, Instant.now())
             notifyChanged()
+            // The initial Timeline drain may have run before this asynchronous
+            // sidecar existed. Schedule another drain only after the verified
+            // evidence transaction commits so the event can now be enriched.
+            TimelineEnrichmentScheduler.schedule(applicationContext, appendAfterCurrent = true)
             return Result.success()
         } catch (_: SecurityException) {
             return failFromInput("permission_denied")
