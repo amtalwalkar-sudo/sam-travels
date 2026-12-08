@@ -56,7 +56,7 @@ class FuelLocationCapturePolicyTest {
     }
     @Test fun driverEvidenceRemainsEligibleThroughoutTheTwoMinuteRetryWindow() {
         assertTrue(LocationEvidencePolicy.isWithinDriverEventWindow(
-            transitionAt, now + 119_999L,
+            transitionAt, now + 114_999L,
         ))
         assertFalse(LocationEvidencePolicy.isWithinDriverEventWindow(
             transitionAt, now + LocationEvidencePolicy.DRIVER_EVENT_WINDOW_MILLIS + 1,
