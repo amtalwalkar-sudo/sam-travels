@@ -188,6 +188,9 @@ describe("durable Timeline enrichment queue", () => {
     expect(await records.get("timeline-enrichment:" + eventId)).toMatchObject({
       data: { status: "capture_pending", captureStatus: "pending", eventId, transitionAt },
     });
+    expect(await records.get("location-evidence:fuel_entry:" + eventId)).toMatchObject({
+      data: { subjectType: "fuel_entry", subjectId: eventId, status: "pending", transitionAt },
+    });
     await queue.recordFuelLocationCapture({
       eventId, captureTiming: "submission_event",
       outcome: { status: "captured", latitude: 19.076, longitude: 72.8777,
@@ -198,6 +201,10 @@ describe("durable Timeline enrichment queue", () => {
         capturePolicyVersion: "location-evidence.v1", transitionAt,
         latitude: 19.076, longitude: 72.8777, accuracyMeters: 12.5,
         fixAt: "2026-11-14T20:00:02.000Z", gpsProvider: "device" },
+    });
+    expect(await records.get("location-evidence:fuel_entry:" + eventId)).toMatchObject({
+      data: { subjectType: "fuel_entry", subjectId: eventId, status: "verified",
+        gps: { latitude: 19.076, longitude: 72.8777, horizontalAccuracyM: 12.5 } },
     });
     await queue.drain();
     expect(await records.get("timeline-enrichment:" + eventId)).toMatchObject({
@@ -232,6 +239,9 @@ describe("durable Timeline enrichment queue", () => {
       data: { status: "capture_unavailable", captureStatus: "unavailable",
         captureTiming: "late", captureReason: "fix_outside_30s_window" },
     });
+    expect(await records.get("location-evidence:fuel_entry:" + eventId)).toMatchObject({
+      data: { status: "failed", reason: "fix_outside_30s_window" },
+    });
     expect(await queue.prepareFuelLocationCaptureRetry(eventId)).toBe(false);
   });
 
@@ -255,6 +265,9 @@ describe("durable Timeline enrichment queue", () => {
         captureReason: "capture_interrupted",
       },
       revision: 2,
+    });
+    expect(await records.get("location-evidence:fuel_entry:" + eventId)).toMatchObject({
+      data: { status: "failed", reason: "capture_interrupted" },
     });
     await expect(restartedSession.recoverInterruptedFuelLocationCaptures()).resolves.toBe(0);
     expect(reverse).not.toHaveBeenCalled();
