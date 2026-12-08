@@ -330,7 +330,7 @@ internal class DriverOverlayPresentation(
     }
 
     fun setSavingStatus() {
-        status?.text = "Saving action · GPS pending"
+        status?.text = "Saving action"
         main.post {
             swipeBar?.isEnabled = false
             cancelButton?.isEnabled = false
