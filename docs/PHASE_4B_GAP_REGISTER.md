@@ -120,3 +120,10 @@ See `docs/PHASE_4B_PERSISTENCE_OWNERSHIP_INVENTORY.json` → `restoreRollbackEvi
 - All six required jobs passed: architecture, web, android, Production geocoder verification, Cross-platform encrypted backup restore, and Integrated regression gate.
 - The Android receipt schema assertion correction in `4b9984a98868d7e07f61317f92a84a511a7c6874` is validated by this run; the simultaneous duplicate receiver-delivery tests and production coordinator replay race also passed in the complete suite.
 - This run validates the pre-evidence documentation head only. Updating these tracking documents creates a new head, so all six gates must run again on that exact final documentation head before Batch 2 or Group 3 is closed.
+
+
+## Current merged-scope supersession — Fuel historical maturation — 2026-12-09
+
+The earlier Explicit non-goals sentence “Fuel historical backfill remains deferred” is a historical Phase 4B scope boundary and is no longer the current implementation status. The owner-authorized Fuel historical maturation slice was implemented and merged in PR #116 at 3f014e616b816356d6fc975d671e2c4c9e4714ec. Its PR head passed all six required CI jobs in run #47583590255. The exact implementation includes full-to-full interval-to-daily-kilometre projection, Full-Cost integration, correction/reversal/retry regressions, rendered readiness, browser encrypted restore recomputation and canonical Browser–Room parity. Do not continue to report Fuel historical backfill as deferred or use the old non-goal to exclude the merged functionality.
+
+This supersession does not authorize additional Fuel scope. Fuel GPS retry parity (WPR-0074) and Fuel screen location-status feedback (WPR-0100) remain separate open requirements; physical phone/OEM acceptance remains a separate manual gate. Preserve the historical non-goal wording above as a dated scope snapshot, not as the current status.
