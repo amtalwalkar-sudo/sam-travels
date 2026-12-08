@@ -112,7 +112,7 @@ function eventKind(event: DriverEvent): TimelineEventCardModel["kind"] {
 }
 
 type LoadedTimeline = Awaited<ReturnType<TimelineScreenContext["loadTimeline"]>>;
-type TimelineModel = LoadedTimeline["model"] & { locations: TimelineLocationMap };
+type TimelineModel = LoadedTimeline["model"] & { locations: TimelineLocationMap; locationsLoaded: boolean };
 
 export function TimelineScreen({ context }: { context: TimelineScreenContext }) {
   const [mode, setMode] = useState<TimelinePeriodMode>("day");
@@ -158,11 +158,16 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
     try {
       const result = await context.loadTimeline(fromDate, toDate, controller.signal);
       if (requestId !== requestSequence.current) return;
-      setModel({ ...result.model, locations: {} });
+      setModel({ ...result.model, locations: {}, locationsLoaded: false });
       void result.locations.then(locations => {
-        if (requestId === requestSequence.current) setModel(current => current ? { ...current, locations } : current);
+        if (requestId === requestSequence.current) {
+          setModel(current => current ? { ...current, locations, locationsLoaded: true } : current);
+        }
       }).catch(() => {
         // Optional locality enrichment never blocks or invalidates core history.
+        if (requestId === requestSequence.current) {
+          setModel(current => current ? { ...current, locationsLoaded: true } : current);
+        }
       }).finally(() => {
         if (requestId === requestSequence.current && activeRequest.current === controller) activeRequest.current = null;
       });
@@ -207,6 +212,18 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
 
   const allEvents = model?.events ?? [];
   const eventById = useMemo(() => new Map(allEvents.map(event => [event.eventId, event])), [model]);
+
+  // Event detail can open before asynchronous Timeline locality reads finish.
+  // Reconcile the visible evidence statement when the independent sidecar map arrives.
+  useEffect(() => {
+    if (!selectedEvent || !model?.locationsLoaded) return;
+    const source = eventById.get(selectedEvent.eventId);
+    if (!source) return;
+    const evidence = source.gps || model.locations[selectedEvent.eventId]
+      ? "GPS evidence is attached to this event" : "GPS evidence not available";
+    setSelectedEvent(current => current && current.evidence !== evidence
+      ? { ...current, evidence } : current);
+  }, [selectedEvent?.eventId, selectedEvent?.evidence, model?.locations, model?.locationsLoaded, eventById]);
   const shiftByEvent = useMemo(() => {
     const map = new Map<string, TimelineShiftProjection>();
     for (const shift of model?.projection.logicalShifts ?? []) {
@@ -286,7 +303,9 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
     const event = eventById.get(eventId);
     if (!event) return;
     const location = locationLabel(event, model?.locations[eventId]);
+    const hasGpsEvidence = !!event.gps || !!model?.locations[eventId];
     setSelectedEvent({
+      eventId,
       title: eventTitle(event),
       category: eventKind(event).toUpperCase(),
       status: event.command.eventType === "cancel_ride" || event.command.eventType === "ride_cancel"
@@ -295,7 +314,8 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
       time: formatTimelineEventTime(event.command.transitionAt) + " · " + formatTimelineDate(selectedDate),
       duration: eventDescription(event, allEvents),
       location,
-      evidence: event.gps ? "GPS evidence is attached to this event" : "GPS evidence not available",
+      evidence: hasGpsEvidence ? "GPS evidence is attached to this event" :
+        model?.locationsLoaded ? "GPS evidence not available" : "Checking GPS evidence…",
       fare: "Not available from the current public Timeline detail contract",
     });
   };
