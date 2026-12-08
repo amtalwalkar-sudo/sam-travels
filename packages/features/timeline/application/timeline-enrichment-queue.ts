@@ -2,6 +2,7 @@ import type { NetworkGateway } from "../../../core/src/network";
 import type { RecordRepository } from "../../../core/src/repositories";
 import type { RecordEnvelope } from "../../../core/src/types";
 import type { DriverEvent } from "../../../domain/src/driver-workflow";
+import type { LocationEvidenceRecordV1 } from "../../../domain/src/location-evidence";
 import { FuelLocationEvidenceQueue } from "./fuel-location-evidence-queue";
 export { FUEL_LOCATION_CAPTURE_POLICY_V1 } from "./fuel-location-evidence-queue";
 import type { ReverseGeocoderAdapter, TimelineLocationEnrichment, TimelineLocationMap } from "./timeline-reverse-geocoding";
