@@ -59,9 +59,10 @@ class DriverLocationCaptureWorker(context: Context, parameters: WorkerParameters
             val fine = applicationContext.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
             val coarse = applicationContext.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
             if (!fine && !coarse) return fail(eventId, "permission_denied")
-            // When the app or overlay is foreground, fine/coarse permission is
-            // sufficient. In a true background state Android enforces the
-            // optional ACCESS_BACKGROUND_LOCATION permission at provider registration.
+            // Fine/coarse permission is enough while the app's location
+            // foreground service is active. If Android runs this worker after
+            // that service has stopped, ACCESS_BACKGROUND_LOCATION is required;
+            // without it the request is rejected and only this evidence task fails.
 
             val source = DriverLocationSourceFactory.create(applicationContext)
             val provider = source.bestProvider() ?: return retryOrFail(eventId, "location_unavailable")
