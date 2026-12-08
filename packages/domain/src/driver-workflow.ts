@@ -1,6 +1,6 @@
 import { DRIVER_EVENT_TYPES, type DriverStateProjection, type DriverTransitionCommand, type DriverEventType, type DriverWorkflowState } from "../../core/src/commands";
 import type { GpsFix } from "../../core/src/types";
-import { validateGpsFix } from "../../core/src/gps";
+import { validateLocationEvidence } from "./location-evidence";
 import type { RecordEnvelope } from "../../core/src/types";
 import { resolveOperatingConfiguration } from "./work-driver-context";
 import { calculateShiftBusinessKm, isValidShiftStartOdometer } from "./work-distance-rules";
@@ -177,7 +177,7 @@ export function assertDriverEventContract(value: unknown): asserts value is Driv
  if (!gps || typeof gps !== "object" || typeof gps.provider !== "string" || !gps.provider.trim() ||
      !validInstant(gps.fixAt) || typeof gps.latitude !== "number" || typeof gps.longitude !== "number" ||
      typeof gps.horizontalAccuracyM !== "number" ||
-     !validateGpsFix(gps as unknown as GpsFix, (event.command as DriverTransitionCommand).transitionAt, Date.parse(gps.fixAt)).accepted) {
+     !validateLocationEvidence(gps as unknown as GpsFix, (event.command as DriverTransitionCommand).transitionAt, Date.parse(gps.fixAt)).accepted) {
   throw new Error("invalid_driver_event_gps");
  }
 }
@@ -216,7 +216,7 @@ export function validateDriverCompletion(snapshot:DriverStateProjection,intent:D
  }
  if(c.eventType==="shift_rotate"){const r=c.rotation;if(!r||snapshot.state!=="shift_active"||snapshot.shiftId!==r.outgoingShiftId||snapshot.shiftStartedAt!==r.outgoingShiftStartedAt||snapshot.shiftStartOdometerKm!==r.outgoingStartOdometerKm||Date.parse(r.boundaryAt)!==Date.parse(nextOperationalBoundaryAt(r.outgoingShiftStartedAt))||Date.parse(c.transitionAt)<Date.parse(r.boundaryAt))return{ok:false,error:"invalid_command"};}
 
- if(!validateGpsFix(gps,c.transitionAt,nowMs).accepted)return{ok:false,error:"gps_invalid"};
+ if(!validateLocationEvidence(gps,c.transitionAt,nowMs).accepted)return{ok:false,error:"gps_invalid"};
  const next:DriverStateProjection={...snapshot,schemaVersion:1,revision:snapshot.revision+1,state:target,lastEventId:c.eventId};
  if(c.eventType==="shift_start"){
   next.shiftStartedAt=c.transitionAt;
