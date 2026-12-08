@@ -3,7 +3,7 @@
 **Purpose:** Durable working record for the driver-workflow contract reconciliation. This document exists to prevent decisions, discovered gaps, and verification status from being lost between implementation sessions.
 **Branch:** `fix/driver-workflow-independent-gps` (PR #126; draft and unmerged).
 **Audit starting code SHA:** `5b346b0a65d969d99d044a536af8d489af5b3345`.
-**Current status:** The three previously identified contract conflicts have been reconciled in the normative documents listed below. This is a documentation/contract checkpoint, not a declaration that the complete driver workflow is implemented or accepted.
+**Current status:** The three initially identified contract conflicts, plus the 04:00 rotation contradiction and the cross-layer GPS transaction contradictions found during follow-on review, have been reconciled in the normative documents listed below. This is a documentation/contract checkpoint, not a declaration that the complete driver workflow is implemented or accepted.
 
 ## 1. Reconciled decisions
 
@@ -59,6 +59,10 @@
 - `docs/LOCATION_AND_STATE_TIMING_CONTRACT.md`: three distinct UI states; business commit versus GPS sidecar lifecycle; recovery/failure semantics; current evidence-status authority.
 - `docs/TRIP_FINANCIAL_CONTINUATION_AND_RECOVERY_CONTRACT.md`: precise Fare/Cancellation Fee gates and regression requirements.
 - `docs/DRIVER_LOCATION_RELIABILITY_IMPLEMENTATION.md`: implementation plan aligned with independent evidence commitment.
+- `docs/ANDROID_NATIVE_CONTRACT.md`: native Room transaction now commits the business event plus initial pending evidence sidecar before asynchronous GPS verification.
+- `docs/LOCAL_PERSISTENCE_CONTRACT.md`: Browser/Room transaction boundary distinguishes initial evidence-sidecar persistence from later GPS verification.
+- `docs/TRANSACTION_AND_RECOVERY_CONTRACT.md`: durable intent, business completion and independent evidence-sidecar transactions; recovery and failure-injection semantics updated.
+- `docs/DRIVER_OVERLAY_CONTRACT.md`: overlay visibility follows committed shift business state, not GPS sidecar completion.
 - `docs/CONTRACT_INDEX.md`: navigation to this living reconciliation log.
 
 The driver workflow contract remains the owner of driver business semantics. The location contract owns GPS evidence/time semantics. The trip-financial continuation contract owns post-trip hand-off and next-trip rules. The shared historical-correction contract owns cross-feature correction safeguards.
@@ -69,7 +73,20 @@ The driver workflow contract remains the owner of driver business semantics. The
 2. **Unusual odometer differences:** whether configurable warnings/review prompts are wanted and what thresholds should apply. Do not invent universal numeric limits; the forgiving-entry policy prefers warnings for unusual but potentially valid values unless a domain hard limit is approved.
 3. **Correction presentation details:** final placement/navigation/confirmation layout for the trip-financial correction action. Semantic safeguards are specified; visual acceptance remains open.
 
-## 4. Required verification still outstanding
+## 4. Cross-layer GPS consistency check
+
+The first contract-only edits were not sufficient by themselves. The follow-on review found that the same old GPS-as-a-prerequisite rule also remained in the Android Native, Local Persistence, Transaction/Recovery and Driver Overlay contracts. Those were updated so the ownership chain now agrees:
+
+1. The gesture is acknowledged immediately.
+2. The authoritative store durably queues the command intent.
+3. The business completion transaction validates business rules and atomically commits the event, state/revision, outbox, terminal intent status and initial GPS evidence sidecar status.
+4. GPS acquisition/verification happens asynchronously and updates only the evidence sidecar.
+5. Evidence failure never rolls back or duplicates the business event; recovery retries only the sidecar.
+6. UI/overlay visibility follows the committed business state and displays evidence status separately.
+
+The event's immutable initial `evidenceStatus` may remain `pending`; the sidecar is authoritative for current `pending/verified/failed` status. This distinction must be preserved by every consumer and presentation surface.
+
+## 5. Required verification still outstanding
 
 This reconciliation has not rerun tests or CI. Do not treat the document commits as test evidence.
 
@@ -98,7 +115,7 @@ The first source-to-contract pass found that the driver and GPS/time contracts d
 
 **Normative documents updated:** `DRIVER_WORKFLOW_CONTRACT.md` and `LOCATION_AND_STATE_TIMING_CONTRACT.md`. The detailed odometer/rotation authority remains `WORK_SHIFT_ODOMETER_AND_DAILY_DISTANCE_CONTRACT.md`.
 
-## 5. Next audit sequence — after the reconciliations and follow-on findings
+## 6. Next audit sequence — after the reconciliations and follow-on findings
 
 Do not declare the driver workflow complete after this checkpoint. Continue a source-to-contract audit in this order and append every finding/decision here before implementation:
 
