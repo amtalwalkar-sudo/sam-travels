@@ -341,10 +341,11 @@ Use the existing Transaction/Recovery and Application Lifecycle contracts. This 
 
 - Core driver operations and form entry must not require internet connectivity.
 - Clearly distinguish local app/store unavailability from lack of internet.
-- Distinguish at least the meanings already represented by the runtime: in progress, safely queued/pending, GPS verification, committed/recorded, failed, and needs attention.
+- Distinguish at least the meanings already represented by the runtime: in progress, safely queued/pending, GPS verification, committed/recorded, failed, and needs attention. GPS status is applicable only to the event types that require GPS; for events such as `shift_rotate`, show “GPS not required”/“Not applicable”, never “GPS unavailable”, “failed” or a retry warning merely because no sidecar exists.
 - Never show “saved”, “recorded”, “submitted” or “complete” before the authoritative durable commit.
 - If durable intent acceptance fails, say the action was not safely queued/needs attention; do not imply it will recover automatically.
 - If an operation is pending, identify the operation and retain its identity and entered values.
+- Timeline cards and event details must distinguish `GPS not required` from `GPS pending`, `GPS verified`, and `GPS failed/unavailable`. A non-GPS event must not create a missing-evidence warning or offer a GPS retry.
 - A retry of the same intended operation must reuse its stable identity and be idempotent.
 - A failure in one feature's form must not corrupt another feature's form or data.
 - After app resume, process restart, WebView recreation or supported service recreation, reconcile authoritative state before enabling state-changing controls.
