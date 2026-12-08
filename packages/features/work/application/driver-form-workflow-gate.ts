@@ -11,8 +11,8 @@ export type DriverFormWorkflowGateInput = Readonly<{
 
 /**
  * Fail closed while obligation reads are stale or incomplete. A driver must
- * close every required post-trip form before starting another action, ending
- * the shift, or rotating the operational day.
+ * close every required post-trip form before starting another trip. Manual End
+ * Shift and automatic 04:00 rotation have their own contract-specific gates.
  */
 export function isDriverWorkflowBlockedByForms(input: DriverFormWorkflowGateInput): boolean {
   return !input.cancellationFeesReady ||
