@@ -202,9 +202,10 @@ describe("durable Timeline enrichment queue", () => {
     expect(await records.get(purchaseId)).toEqual(purchase);
   });
 
-  it("reconciles a purchase without a placeholder into resumable native GPS work", async () => {
+  it("recovers a purchase with an atomic pending evidence task into resumable native GPS work", async () => {
     const records = new DexieRecordRepository();
     const purchaseId = "feature:business-expenses:fuel:123e4567-e89b-42d3-a456-426614174061";
+    const eventId = "fuel:" + purchaseId;
     await records.put({
       id: purchaseId, schemaVersion: 1, createdAt: "2026-11-14T20:00:00.000Z",
       updatedAt: "2026-11-14T20:00:00.000Z", source: "web", revision: 1,
@@ -213,9 +214,37 @@ describe("durable Timeline enrichment queue", () => {
         vehicleId: "vehicle-1", odometerKm: 12345, pricePaisePerKg: 8250,
         amountPaise: 82500, partialRefill: false },
     });
+  it("does not backfill historical imported Fuel purchases without a live evidence task", async () => {
+    const records = new DexieRecordRepository();
+    const purchaseId = "feature:business-expenses:fuel:123e4567-e89b-42d3-a456-426614174060";
+    await records.put({
+      id: purchaseId, schemaVersion: 1, createdAt: "2026-10-01T00:00:00.000Z",
+      updatedAt: "2026-10-01T00:00:00.000Z", source: "import", revision: 1,
+      data: { schemaVersion: 1, kind: "fuel_purchase", id: purchaseId, revision: 1,
+        businessDate: "2026-10-01", occurredAt: "2026-10-01T00:00:00.000Z",
+        vehicleId: "vehicle-1", odometerKm: 12345, pricePaisePerKg: 8250,
+        amountPaise: 82500, partialRefill: false },
+    });
     const queue = new TimelineEnrichmentQueue(records, { run: operation => operation() },
       { provider: "geoapify", reverse: vi.fn(async () => undefined) });
     const eventId = "fuel:" + purchaseId;
+    await expect(queue.recoverInterruptedFuelLocationCaptures(true)).resolves.toBe(0);
+    expect(await records.get("timeline-enrichment:" + eventId)).toBeUndefined();
+    expect(await records.get("location-evidence:fuel_entry:" + eventId)).toBeUndefined();
+    expect(await records.get(purchaseId)).toBeDefined();
+  });
+
+    await records.put({
+      id: "location-evidence:fuel_entry:" + eventId, schemaVersion: 1,
+      createdAt: "2026-11-14T20:00:00.000Z", updatedAt: "2026-11-14T20:00:00.000Z",
+      source: "integration", revision: 1,
+      data: { schemaVersion: 1, subjectType: "fuel_entry", subjectId: eventId,
+        transitionAt: "2026-11-14T20:00:00.000Z", status: "pending",
+        policyVersion: "location-evidence.v1", createdAt: "2026-11-14T20:00:00.000Z",
+        updatedAt: "2026-11-14T20:00:00.000Z" },
+    });
+    const queue = new TimelineEnrichmentQueue(records, { run: operation => operation() },
+      { provider: "geoapify", reverse: vi.fn(async () => undefined) });
     await expect(queue.recoverInterruptedFuelLocationCaptures(true)).resolves.toBe(1);
     expect(await records.get("timeline-enrichment:" + eventId)).toMatchObject({
       revision: 1, data: { status: "capture_pending", captureStatus: "pending" },
