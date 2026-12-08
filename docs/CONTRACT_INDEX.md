@@ -44,6 +44,7 @@ Start with the [Sam Travels System Blueprint](SAM_TRAVELS_SYSTEM_BLUEPRINT.md) f
 - [Documentation Catalog](DOCUMENTATION_CATALOG.md) — complete six-area Markdown inventory and document roles.
 - [Architecture overview](../ARCHITECTURE.md) — high-level system map; detailed rules remain in the owner contracts below.
 - [Development Plan](../DEVELOPMENT_PLAN.md) — staged delivery history and plan.
+- [Driver Workflow Contract Reconciliation Log](DRIVER_WORKFLOW_CONTRACT_RECONCILIATION.md) — durable decision, contradiction, implementation-evidence and outstanding-acceptance ledger for the driver workflow; this records status but does not override normative owner contracts.
 
 ## Normative contracts and their scope
 
