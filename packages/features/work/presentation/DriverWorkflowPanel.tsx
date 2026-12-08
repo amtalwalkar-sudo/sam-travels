@@ -15,6 +15,8 @@ type CompletedTripFinancialDraft = {
 export type DriverWorkflowWorkspace = Readonly<{
   driver: DriverStateProjection | null;
   pending: ReadonlyArray<{ command: DriverTransitionCommand; status: string; reason?: string }>;
+  gpsEvidencePending: number;
+  gpsEvidenceFailed: number;
   pendingBlocksWorkflow: boolean;
   pendingBoundary: boolean;
   boundaryAt?: string;
@@ -57,7 +59,7 @@ export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
     setBoundaryOdometer("");
   }, [workspace.driver?.state, workspace.driver?.lastConfirmedOdometerKm, workspace.driver?.shiftStartOdometerKm]);
   const {
-    driver, pending, pendingBlocksWorkflow, pendingBoundary, boundaryAt, driverBusy,
+    driver, pending, gpsEvidencePending, gpsEvidenceFailed, pendingBlocksWorkflow, pendingBoundary, boundaryAt, driverBusy,
     driverMessage, shiftOn, hasWorkDriverSelection,
     pendingCancellationFees, cancellationFeeDrafts, cancellationFeeBusy,
     pendingCompletedTripFinancials, completedTripFinancialDrafts, completedTripFinancialBusy, completedTripFinancialSummaries,
@@ -72,6 +74,12 @@ export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
           <div><small>YOUR CURRENT STATUS</small><h2>{!driver ? "Restoring your work" : driver.state.replaceAll("_", " ").replace(/\b\w/g, (c) => c.toUpperCase())}</h2></div>
         </div>
         <p className="driver-message" aria-live="polite">{driverMessage}</p>
+        {gpsEvidencePending > 0 && <small className="driver-note" aria-live="polite">
+          {gpsEvidencePending} GPS evidence capture(s) pending in the background. You can continue with the next driver action.
+        </small>}
+        {gpsEvidenceFailed > 0 && <small className="driver-note" role="status">
+          {gpsEvidenceFailed} GPS evidence capture(s) could not be verified. The related driver actions remain recorded.
+        </small>}
         <div className="driver-odometer-summary">
           <small>LATEST CONFIRMED ODOMETER</small>
           <strong>{driver?.lastConfirmedOdometerKm === undefined ? "Not available yet" : driver.lastConfirmedOdometerKm.toLocaleString("en-IN") + " km"}</strong>
