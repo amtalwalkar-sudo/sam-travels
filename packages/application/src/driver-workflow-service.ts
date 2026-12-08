@@ -7,6 +7,7 @@ import {
   type DriverEvent,
   type DriverIntent,
 } from "../../domain/src/driver-workflow";
+import type { LocationEvidenceRecordV1 } from "../../domain/src/location-evidence";
 
 export interface DriverWorkflowRepository {
   getSnapshot(): Promise<DriverStateProjection>;
@@ -14,7 +15,12 @@ export interface DriverWorkflowRepository {
   getIntent(eventId: string): Promise<DriverIntent | undefined>;
   reactivateIntent(eventId: string): Promise<DriverIntent>;
   listPending(): Promise<DriverIntent[]>;
-  completeIntent(eventId: string, gps: GpsFix, now?: string): Promise<DriverStateProjection>;
+  completeIntent(eventId: string, gps?: GpsFix, now?: string): Promise<DriverStateProjection>;
+  getGpsEvidence(eventId: string): Promise<LocationEvidenceRecordV1 | undefined>;
+  listPendingGpsEvidence(): Promise<LocationEvidenceRecordV1[]>;
+  recordGpsEvidence(eventId: string, gps: GpsFix, now?: string): Promise<void>;
+  markGpsEvidenceFailed(eventId: string, reason: string, now?: string): Promise<void>;
+  reactivateGpsEvidence(eventId: string, now?: string): Promise<LocationEvidenceRecordV1>;
   markNeedsAttention(eventId: string, reason: string): Promise<void>;
   listEvents(): Promise<DriverEvent[]>;
   listUndeliveredEvents(): Promise<DriverEvent[]>;
@@ -43,6 +49,7 @@ export class DriverWorkflowService {
 
   snapshot() { return this.repository.getSnapshot(); }
   pending() { return this.repository.listPending(); }
+  pendingEvidence() { return this.repository.listPendingGpsEvidence(); }
   events() { return this.repository.listEvents(); }
 
   async reconcilePending(nowMs = Date.now()) {
@@ -55,21 +62,29 @@ export class DriverWorkflowService {
         await this.repository.markNeedsAttention(intent.command.eventId, "gps_recovery_window_expired");
       }
     }
+    const evidence = await this.repository.listPendingGpsEvidence();
+    for (const item of evidence) {
+      if (!isWithinGpsRecoveryWindow(item.transitionAt, nowMs)) {
+        await this.repository.markGpsEvidenceFailed(item.subjectId, "gps_recovery_window_expired");
+      }
+    }
     return this.repository.listPending();
   }
 
   /** Resume only already-persisted in-window intents after a PWA process restart. */
   async resumePendingBackground(eventId?: string) {
-    const pending = await this.repository.listPending();
-    for (const intent of pending) {
-      if (eventId && intent.command.eventId !== eventId) continue;
-      // Native overlay events are completed by DriverOverlayService. A PWA
-      // startup/focus recovery must never race that service for the same GPS fix.
+    const pendingEvidence = await this.repository.listPendingGpsEvidence();
+    for (const evidence of pendingEvidence) {
+      if (eventId && evidence.subjectId !== eventId) continue;
+      const intent = await this.repository.getIntent(evidence.subjectId);
+      if (!intent || intent.status !== "recorded") continue;
+      // Native overlay evidence is recovered by the Android worker; the PWA
+      // must not race it for the same event-scoped evidence task.
       if (intent.command.originSurface === "native_overlay") continue;
-      if (intent.status === "pending_location" && isWithinGpsRecoveryWindow(intent.command.transitionAt)) {
+      if (isWithinGpsRecoveryWindow(evidence.transitionAt)) {
         this.startBackgroundCompletion(intent);
-      } else if (intent.status === "pending_location") {
-        await this.repository.markNeedsAttention(intent.command.eventId, "gps_recovery_window_expired");
+      } else {
+        await this.repository.markGpsEvidenceFailed(evidence.subjectId, "gps_recovery_window_expired");
       }
     }
     this.notifyStatus();
@@ -105,12 +120,13 @@ export class DriverWorkflowService {
     const intent: DriverIntent = { command, status: "pending_location", createdAt: now, updatedAt: now };
     const queued = await this.repository.queueIntent(intent, continuationId);
     this.notifyStatus();
-    if (queued.status === "recorded") {
-      await this.publishById(command.eventId);
-      return { status: "recorded", snapshot: await this.snapshot() };
+    if (queued.status !== "recorded") {
+      await this.repository.completeIntent(command.eventId);
     }
+    await this.publishById(command.eventId);
     this.startBackgroundCompletion(queued);
-    return { status: "pending_location", snapshot: await this.snapshot() };
+    this.notifyStatus();
+    return { status: "recorded", snapshot: await this.snapshot() };
   }
 
   async retryBackground(eventId: string): Promise<{
@@ -141,17 +157,13 @@ export class DriverWorkflowService {
     const task = (async () => {
       try {
         const gps = await this.location.capture(intent.command.transitionAt);
-        const current = await this.snapshot();
-        const plan = validateDriverCompletion(current, intent, gps);
-        if (!plan.ok) throw new Error(plan.error);
-        await this.repository.completeIntent(eventId, gps);
-        await this.publishById(eventId);
+        await this.repository.recordGpsEvidence(eventId, gps);
       } catch (cause) {
         const reason = cause instanceof Error ? cause.message : "location_unavailable";
         try {
-          await this.repository.markNeedsAttention(eventId, reason);
+          await this.repository.markGpsEvidenceFailed(eventId, reason);
         } catch {
-          // The original durable intent remains available for startup recovery.
+          // The committed business event remains durable even if evidence status needs later repair.
         }
       } finally {
         this.backgroundTasks.delete(eventId);
@@ -274,26 +286,10 @@ export class DriverWorkflowService {
     const now = new Date().toISOString();
     const intent: DriverIntent = { command, status: "pending_location", createdAt: now, updatedAt: now };
     const queued = await this.repository.queueIntent(intent);
-    if (queued.status === "recorded") {
-      const integrationPending = !(await this.publishById(command.eventId));
-      return { status: "recorded", snapshot: await this.snapshot(), integrationPending };
-    }
-
-    let snapshot: DriverStateProjection;
-    try {
-      const gps = await this.location.capture(command.transitionAt);
-      const latest = await this.snapshot();
-      const plan = validateDriverCompletion(latest, queued, gps);
-      if (!plan.ok) throw new Error(plan.error);
-      snapshot = await this.repository.completeIntent(command.eventId, gps);
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : "location_unavailable";
-      await this.repository.markNeedsAttention(command.eventId, reason);
-      return { status: "needs_attention", snapshot: await this.snapshot(), reason };
-    }
-
+    if (queued.status !== "recorded") await this.repository.completeIntent(command.eventId);
+    this.startBackgroundCompletion(queued);
     const integrationPending = !(await this.publishById(command.eventId));
-    return { status: "recorded", snapshot, integrationPending };
+    return { status: "recorded", snapshot: await this.snapshot(), integrationPending };
   }
 }
 
