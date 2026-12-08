@@ -8,7 +8,7 @@ import type { TimelineEnrichmentRecord } from "./timeline-enrichment-record";
 import { monotonicTimelineEnvelopeUpdatedAt, reconcileTimelineEnrichment } from "./timeline-enrichment-reconciliation";
 export const TIMELINE_ENRICHMENT_RECORD_PREFIX = "timeline-enrichment:";
 export const FUEL_LOCATION_CAPTURE_POLICY_V1 = Object.freeze({
-  version: "fuel-submit-fix-v1" as const,
+  version: "location-evidence.v1" as const,
   maxFixAgeMs: 30_000,
   maxAccuracyMeters: 50,
 });
