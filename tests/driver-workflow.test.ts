@@ -183,6 +183,32 @@ describe("durable single-driver workflow",()=>{
   expect(await repo.listEvents()).toHaveLength(2);
   expect((await browserDatabase.table("driverOutbox").toArray())).toHaveLength(2);
  });
+ it("recovers pending GPS evidence after restart without duplicating the driver event or outbox",async()=>{
+  const firstRepo=new DexieDriverWorkflowRepository();
+  const transitionAt=new Date().toISOString();
+  const command=createDriverCommand(await firstRepo.getSnapshot(),"shift_start","pwa","evidence-restart",transitionAt);
+  let resolveOldCapture:(fix:GpsFix)=>void=()=>undefined;
+  const oldCapture=new Promise<GpsFix>(resolve=>{resolveOldCapture=resolve});
+  const firstService=new DriverWorkflowService(firstRepo,{capture:()=>oldCapture});
+  const committed=await firstService.dispatch(command);
+  expect(committed.snapshot.revision).toBe(1);
+  await browserDatabase.close();
+  await browserDatabase.open();
+
+  const recoveredRepo=new DexieDriverWorkflowRepository();
+  const recoveredService=new DriverWorkflowService(recoveredRepo,{capture:async at=>({...gps,fixAt:at})});
+  await recoveredService.resumePendingBackground();
+  await new Promise(resolve=>setTimeout(resolve,0));
+  expect(await recoveredRepo.getGpsEvidence(command.eventId)).toMatchObject({status:"verified"});
+  expect(await recoveredRepo.getSnapshot()).toMatchObject({revision:1,state:"shift_active",lastEventId:command.eventId});
+  expect(await recoveredRepo.listEvents()).toHaveLength(1);
+  expect((await browserDatabase.table("driverOutbox").toArray())).toHaveLength(1);
+
+  resolveOldCapture({...gps,fixAt:transitionAt});
+  await new Promise(resolve=>setTimeout(resolve,0));
+  expect(await recoveredRepo.listEvents()).toHaveLength(1);
+  expect((await browserDatabase.table("driverOutbox").toArray())).toHaveLength(1);
+ });
  it("keeps the recorded driver action when background GPS acquisition fails",async()=>{
   const repo=new DexieDriverWorkflowRepository();
   const transitionAt=new Date().toISOString();
