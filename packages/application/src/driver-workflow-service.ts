@@ -46,6 +46,7 @@ export class DriverWorkflowService {
     private readonly repository: DriverWorkflowRepository,
     private readonly location: EventLocationProvider,
     private readonly publishEvent?: DriverEventPublisher,
+    private readonly publishGpsEvidence?: (eventId: string, gps: GpsFix) => Promise<void>,
   ) {}
 
   snapshot() { return this.repository.getSnapshot(); }
@@ -184,6 +185,15 @@ export class DriverWorkflowService {
         if (this.repository.scheduleGpsEvidence && await this.repository.scheduleGpsEvidence(eventId)) return;
         const gps = await this.location.capture(intent.command.transitionAt);
         await this.repository.recordGpsEvidence(eventId, gps);
+        // Evidence is committed independently of the business event. Notify
+        // derived consumers only after the sidecar is durable; a consumer
+        // failure must never turn a verified fix into a failed business action.
+        try {
+          await this.publishGpsEvidence?.(eventId, gps);
+        } catch (cause) {
+          console.warn("Committed Work GPS evidence delivery failed", eventId,
+            cause instanceof Error ? cause.message : String(cause));
+        }
       } catch (cause) {
         const reason = cause instanceof Error ? cause.message : "location_unavailable";
         try {
