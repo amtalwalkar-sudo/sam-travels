@@ -11,6 +11,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+afterEach(() => vi.restoreAllMocks());
+
 describe("Fuel Entry submit-time GPS acquisition", () => {
   it("requests a fresh device fix and resolves with its actual timestamp and accuracy", async () => {
     vi.useFakeTimers();
