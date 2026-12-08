@@ -95,10 +95,17 @@ export class TimelineEnrichmentQueue {
       throw new Error("fuel_location_event_identity_invalid");
     }
     const id = recordId(eventId);
-    if (await this.records.get<TimelineEnrichmentRecord>(id)) return;
+    const existing = await this.records.get<TimelineEnrichmentRecord>(id);
     const now = new Date(this.now()).toISOString();
     const purchase = await this.records.get<RecordEnvelope<{ occurredAt?: string }>>(eventId.slice("fuel:".length));
-    const transitionAt = purchase?.data.occurredAt ?? now;
+    const transitionAt = existing?.data.transitionAt ?? purchase?.data.occurredAt ?? now;
+    if (existing) {
+      if (!existing.data.transitionAt) {
+        await this.writeNext(existing, { ...existing.data, transitionAt,
+          capturePolicyVersion: FUEL_LOCATION_CAPTURE_POLICY_V1.version }, now);
+      }
+      return;
+    }
     const data: TimelineEnrichmentRecord = {
       eventId, status: "capture_pending", provider: "geoapify",
       createdAt: now, transitionAt, attempts: 0, captureStatus: "pending",
@@ -128,13 +135,24 @@ export class TimelineEnrichmentQueue {
     for (const purchase of fuelPurchases) {
       const eventId = "fuel:" + purchase.id;
       const id = recordId(eventId);
-      if (enrichmentRows.has(id)) continue;
+      const existing = enrichmentRows.get(id);
       const now = new Date(this.now()).toISOString();
+      const transitionAt = (purchase.data as { occurredAt?: string }).occurredAt ?? purchase.createdAt;
+      if (existing) {
+        if (!existing.data.transitionAt) {
+          const migrated: TimelineEnrichmentRecord = { ...existing.data, transitionAt,
+            capturePolicyVersion: FUEL_LOCATION_CAPTURE_POLICY_V1.version };
+          await this.writeNext(existing, migrated, now);
+          enrichmentRows.set(id, { ...existing, revision: existing.revision + 1, updatedAt: now, data: migrated });
+          recovered += 1;
+        }
+        continue;
+      }
       const data: TimelineEnrichmentRecord = {
         eventId, status: preservePendingForNativeWorker ? "capture_pending" : "capture_unavailable",
         provider: "geoapify", createdAt: purchase.createdAt, attempts: 0,
         captureStatus: preservePendingForNativeWorker ? "pending" : "unavailable",
-        transitionAt: (purchase.data as { occurredAt?: string }).occurredAt ?? purchase.createdAt,
+        transitionAt,
         ...(preservePendingForNativeWorker ? {} : { captureReason: "capture_interrupted_before_placeholder" }),
         capturePolicyVersion: FUEL_LOCATION_CAPTURE_POLICY_V1.version,
       };
