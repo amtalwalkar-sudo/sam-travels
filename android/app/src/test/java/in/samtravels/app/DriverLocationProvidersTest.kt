@@ -33,7 +33,14 @@ class DriverLocationProvidersTest {
         Proxy.newProxyInstance(
             LocationListener::class.java.classLoader,
             arrayOf(LocationListener::class.java),
-        ) { _, _, _ -> null } as LocationListener
+        ) { proxy, method, args ->
+            when (method.name) {
+                "equals" -> proxy === args?.firstOrNull()
+                "hashCode" -> System.identityHashCode(proxy)
+                "toString" -> "FakeLocationListener"
+                else -> null
+            }
+        } as LocationListener
 
     @Test fun selectsGpsAndNetworkTogetherWhenBothAreEnabled() {
         val enabled = DriverLocationProviders.enabledProviders {
