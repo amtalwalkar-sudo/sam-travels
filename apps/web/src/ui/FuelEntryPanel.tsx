@@ -177,13 +177,12 @@ export function FuelEntryPanel() {
           ...previous, [vehicleId]: Math.max(previous[vehicleId] ?? 0, current.values.odometerKm as number),
         }));
       }
-      await refreshFuelReadModels();
+      // The submitted copy is immutable now. Detach it before any follow-up
+      // read so a transient read-model failure cannot leave the UI editing a
+      // stale in-progress object whose durable status is already submitted.
       copyRef.current = undefined; setCopy(undefined); setValues({});
-      await services.operatingConfiguration.assertCurrent(commandSnapshot);
-      const opened = await services.formRuntime.open(FUEL_ENTRY_FORM_V1, crypto.randomUUID());
-      const withVehicle = await services.formRuntime.update(FUEL_ENTRY_FORM_V1, opened, "vehicleId", vehicles[0]?.id);
-      const next = await services.formRuntime.update(FUEL_ENTRY_FORM_V1, withVehicle, "partialRefill", false);
-      copyRef.current = next; setCopy(next); setValues({ vehicleId: vehicles[0]?.id, partialRefill: false });
+      draftWriteFailure.current = null;
+      await start();
     } catch (error) {
       const detail = error instanceof Error ? error.message : "Unknown follow-up error.";
       setMessage(purchaseCommitted
