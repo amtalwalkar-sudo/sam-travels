@@ -53,6 +53,13 @@ class DriverWorkflowPlugin:Plugin(){
      }
      db.invalidationTracker.addObserver(recordObserver!!)
     }
+    DriverWorkflowStore.listIntents(db).filter{it.optString("status") in setOf("pending_location","needs_attention")}.forEach{intent->
+     val eventId=intent.optJSONObject("command")?.optString("eventId")?:return@forEach
+     runCatching{
+      if(intent.optString("status")=="needs_attention")DriverWorkflowStore.reactivate(db,eventId)
+      DriverWorkflowStore.complete(db,eventId,null)
+     }
+    }
     DriverWorkflowStore.listPendingGpsEvidence(db).forEach{evidence->
      val eventId=evidence.optString("subjectId")
      if(eventId.isNotBlank())runCatching{DriverLocationCaptureScheduler.schedule(context,eventId)}
