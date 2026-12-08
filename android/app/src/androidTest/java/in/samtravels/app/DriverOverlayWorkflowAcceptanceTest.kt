@@ -1,10 +1,7 @@
 package `in`.samtravels.app
 
 import android.location.Location
-import android.location.LocationListener
-import android.os.Looper
 import android.os.SystemClock
-import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -14,7 +11,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.Instant
 
-/** Exercises the real overlay gesture, service command path, GPS callback and Room commit. */
+/** Exercises immediate overlay commits and independent event-scoped background GPS evidence. */
 @RunWith(AndroidJUnit4::class)
 class DriverOverlayWorkflowAcceptanceTest : DriverOverlayServicePresentationTestSupport() {
     @Test fun eachNativeOverlayTransitionRecordsImmediatelyWhileGpsEvidenceRunsIndependently() {
