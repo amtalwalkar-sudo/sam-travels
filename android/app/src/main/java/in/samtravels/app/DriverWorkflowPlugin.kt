@@ -144,7 +144,7 @@ class DriverWorkflowPlugin:Plugin(){
      out.put("provider",location.provider?:"android");call.resolve(out)
     }else call.reject(error?:"Driver action remains recorded; GPS evidence capture timed out",if(error=="gps_recovery_window_expired")"GPS_WINDOW_EXPIRED" else "LOCATION_TIMEOUT")
    }
-   timeout=Runnable{finish("Location request timed out; intent remains pending")}
+   timeout=Runnable{finish("Driver action remains recorded; GPS evidence capture timed out")}
    listener=LocationListener{location:Location->
     if(!finished){
      val candidate=JSONObject().put("latitude",location.latitude).put("longitude",location.longitude)
