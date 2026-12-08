@@ -80,6 +80,25 @@ describe("browser event GPS acquisition", () => {
     expect(new Set(accepted.map(fix => fix.latitude)).size).toBe(eventTypes.length);
   });
 
+  it("rejects a permission denial with a stable reason and releases its watch", async () => {
+    const clearWatch = vi.fn();
+    vi.stubGlobal("navigator", {
+      geolocation: {
+        watchPosition: (_success: PositionCallback, failure: PositionErrorCallback) => {
+          queueMicrotask(() => failure({
+            code: 1, message: "permission denied", PERMISSION_DENIED: 1,
+            POSITION_UNAVAILABLE: 2, TIMEOUT: 3,
+          } as GeolocationPositionError));
+          return 29;
+        },
+        clearWatch,
+      },
+    });
+    const transitionAt = new Date().toISOString();
+    await expect(new BrowserEventLocationProvider().capture(transitionAt)).rejects.toThrow("permission_denied");
+    expect(clearWatch).toHaveBeenCalledWith(29);
+  });
+
   it("does not start acquisition after the original evidence window expires", async () => {
     const watchPosition = vi.fn();
     vi.stubGlobal("navigator", {
