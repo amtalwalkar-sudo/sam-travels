@@ -9,6 +9,13 @@ export type DriverIntent = { command: DriverTransitionCommand; status: DriverInt
 export type DriverEvent = { eventId: string; command: DriverTransitionCommand; gps?: GpsFix; evidenceStatus?: LocationEvidenceStatus; committedAt: string; revision: number; createdBy?: { driverId: string; role: "driver" } | { personId: string; role: "driver" } };
 export type DriverTransitionError = "invalid_command" | "stale_revision" | "invalid_transition" | "duplicate_command" | "gps_required" | "gps_invalid" | "intent_missing";
 export type DriverResult<T> = { ok: true; value: T } | { ok: false; error: DriverTransitionError };
+export const DRIVER_GPS_REQUIRED_EVENT_TYPES = [
+ "shift_start","shift_end","trip_start","trip_end","ride_cancel",
+ "trip_create","start_ride","end_ride","cancel_ride",
+] as const;
+export function requiresDriverGpsEvidence(eventType: DriverEventType): boolean {
+ return (DRIVER_GPS_REQUIRED_EVENT_TYPES as readonly string[]).includes(eventType);
+}
 export const GPS_RECOVERY_WINDOW_MS = 30_000;
 export function isWithinGpsRecoveryWindow(transitionAt: string, nowMs = Date.now()): boolean {
  const transitionMs = Date.parse(transitionAt);
@@ -174,6 +181,11 @@ export function assertDriverEventContract(value: unknown): asserts value is Driv
   throw new Error("invalid_driver_event");
  }
  const gps = event.gps as Record<string, unknown> | undefined;
+ const gpsRequired = requiresDriverGpsEvidence((event.command as DriverTransitionCommand).eventType);
+ if (!gpsRequired) {
+  if (gps !== undefined || event.evidenceStatus !== undefined) throw new Error("unexpected_driver_event_gps_evidence");
+  return;
+ }
  if (!gps) {
   if (event.evidenceStatus !== "pending" && event.evidenceStatus !== "failed") {
    throw new Error("invalid_driver_event_evidence");
