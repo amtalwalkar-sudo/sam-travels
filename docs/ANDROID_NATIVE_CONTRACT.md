@@ -105,11 +105,11 @@ This contract continues to own the cross-cutting Android guarantees used by the 
 1. On gesture receipt, create a stable event ID/idempotency key and capture the transition timestamp.
 2. Immediately update the UI to a non-blocking pending state; do not wait for GPS.
 3. Enqueue the pending intent durably in Room using background I/O.
-4. Acquire a fresh GPS fix for that event and validate it against the named, versioned reliability policy.
-5. Commit the transition, GPS snapshot, and native journal status to Room in a transaction.
-6. Reconcile the journal into web/domain storage asynchronously.
-7. Mark the event reconciled only after the receiving transaction commits.
-8. Replay safely after crashes; duplicates must be idempotently ignored.
+4. In the business completion transaction, create the event's GPS evidence sidecar with `pending` status and commit the accepted business event, state projection/revision, terminal intent status, and outbox to Room atomically. Do not wait for a GPS fix to commit the business transition.
+5. Start bounded event-specific GPS acquisition asynchronously. Validate the actual fix against the named, versioned policy and update only that event's evidence sidecar in a separate Room transaction.
+6. Reconcile the committed business event and its initial evidence status into web/domain storage asynchronously; subsequent evidence-status changes must also propagate idempotently.
+7. Mark each reconciliation step complete only after the receiving transaction commits.
+8. Replay safely after crashes; evidence recovery must not replay the business action, and duplicates must be idempotently ignored.
 
 ## Clock and timer continuity
 
@@ -136,4 +136,4 @@ Test on physical Android devices for immediate gesture feedback under slow/cold 
 
 ## Crash-safe transition transaction and recovery
 
-The native implementation must conform to [the Transaction and Recovery Contract](TRANSACTION_AND_RECOVERY_CONTRACT.md). Room first durably queues each command intent; after the event-scoped GPS fix is validated, one completion transaction commits event/evidence, projection/revision, terminal status, and outbox. A failed completion leaves the prior intent recoverable and must not publish a committed revision. Outbox and bridge delivery are at-least-once and idempotent. Recovery must tolerate every documented crash window, preserve the original transition instant, and never backdate a later GPS fix.
+The native implementation must conform to [the Transaction and Recovery Contract](TRANSACTION_AND_RECOVERY_CONTRACT.md). Room first durably queues each command intent; the business completion transaction then validates the command and commits the immutable event, resulting projection/revision, terminal intent status, initial `pending` GPS evidence sidecar, and outbox. GPS acquisition and evidence verification run asynchronously; a later transaction updates only the sidecar. A GPS failure never rolls back a committed business transition. A failed business completion leaves the prior intent recoverable and must not publish a committed revision. Outbox and bridge delivery are at-least-once and idempotent. Recovery must tolerate every documented crash window, preserve the original transition instant, and never backdate a later GPS fix.
