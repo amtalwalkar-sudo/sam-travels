@@ -2,7 +2,7 @@ import type { NetworkGateway } from "../../../core/src/network";
 import type { RecordRepository } from "../../../core/src/repositories";
 import type { RecordEnvelope } from "../../../core/src/types";
 import type { DriverEvent } from "../../../domain/src/driver-workflow";
-import { validateLocationEvidence } from "../../../domain/src/location-evidence";
+import { validateLocationEvidence, type LocationEvidenceRecordV1 } from "../../../domain/src/location-evidence";
 import type { ReverseGeocoderAdapter, TimelineLocationEnrichment, TimelineLocationMap } from "./timeline-reverse-geocoding";
 import type { TimelineEnrichmentRecord } from "./timeline-enrichment-record";
 import { monotonicTimelineEnvelopeUpdatedAt, reconcileTimelineEnrichment } from "./timeline-enrichment-reconciliation";
@@ -52,7 +52,9 @@ export class TimelineEnrichmentQueue {
     }
     let enqueued = 0;
     for (const event of events) {
-      const gps = event.gps;
+      const evidence = event.gps ? undefined :
+        await this.records.get<LocationEvidenceRecordV1>("location-evidence:driver_event:" + event.eventId);
+      const gps = event.gps ?? (evidence?.data.status === "verified" ? evidence.data.gps : undefined);
       if (!eligibleEvents.has(event.command.eventType) || !gps ||
           !Number.isFinite(gps.latitude) || !Number.isFinite(gps.longitude) ||
           gps.latitude < -90 || gps.latitude > 90 || gps.longitude < -180 || gps.longitude > 180) continue;
