@@ -2,7 +2,6 @@ package `in`.samtravels.app
 
 import org.json.JSONObject
 import java.time.Instant
-import kotlin.math.abs
 
 /** Pure driver transition and GPS policy shared by native persistence callers. */
 object DriverTransitionPolicy {
@@ -30,23 +29,22 @@ object DriverTransitionPolicy {
         val latitude = gps.optDouble("latitude", Double.NaN)
         val longitude = gps.optDouble("longitude", Double.NaN)
         val accuracy = gps.optDouble("horizontalAccuracyM", Double.NaN)
-
-        require(
-            latitude.isFinite() && longitude.isFinite()
-                && latitude in -90.0..90.0 && longitude in -180.0..180.0,
-        ) { "invalid_gps_coordinates" }
-        require(accuracy.isFinite() && accuracy >= 0.0 && accuracy <= MAX_ACCURACY_METRES) {
-            "gps_accuracy_exceeds_50m"
+        val fixAt = runCatching { Instant.parse(gps.getString("fixAt")).toEpochMilli() }.getOrElse {
+            throw IllegalArgumentException("invalid_gps_timestamp")
         }
-
-        val fixAt = Instant.parse(gps.getString("fixAt"))
-        val transitionAt = Instant.parse(transitionAtValue)
-        require(fixAt.toEpochMilli() <= now.toEpochMilli() + FUTURE_TOLERANCE_MILLIS) {
-            "gps_fix_from_future"
+        val reason = LocationEvidencePolicy.failureReason(
+            latitude, longitude, accuracy, fixAt, transitionAtValue, now.toEpochMilli(),
+        )
+        val error = when (reason) {
+            "invalid_coordinates" -> "invalid_gps_coordinates"
+            "invalid_accuracy", "accuracy_exceeds_50m" -> "gps_accuracy_exceeds_50m"
+            "fix_from_future" -> "gps_fix_from_future"
+            "fix_outside_30s_window" -> "gps_fix_outside_30s_window"
+            "invalid_transition_timestamp" -> "invalid_transition_timestamp"
+            null -> null
+            else -> "invalid_gps_evidence"
         }
-        require(abs(fixAt.toEpochMilli() - transitionAt.toEpochMilli()) <= MAX_FIX_AGE_MILLIS) {
-            "gps_fix_outside_30s_window"
-        }
+        require(error == null) { error ?: "invalid_gps_evidence" }
     }
 
     /** Candidate fixes are sampled repeatedly; only evidence satisfying the event policy may finish acquisition. */
@@ -56,7 +54,4 @@ object DriverTransitionPolicy {
             true
         }.getOrDefault(false)
 
-    private const val MAX_ACCURACY_METRES = 50.0
-    private const val MAX_FIX_AGE_MILLIS = 30_000L
-    private const val FUTURE_TOLERANCE_MILLIS = 5_000L
 }
