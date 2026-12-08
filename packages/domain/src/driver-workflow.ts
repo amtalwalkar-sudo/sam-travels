@@ -182,7 +182,7 @@ export function assertDriverEventContract(value: unknown): asserts value is Driv
   if (typeof gps !== "object" || typeof gps.provider !== "string" || !gps.provider.trim() ||
       !validInstant(gps.fixAt) || typeof gps.latitude !== "number" || typeof gps.longitude !== "number" ||
       typeof gps.horizontalAccuracyM !== "number" ||
-      !validateLocationEvidence(gps as unknown as GpsFix, (event.command as DriverTransitionCommand).transitionAt, Date.parse(gps.fixAt)).accepted ||
+      !validateLocationEvidence(gps as unknown as GpsFix, (event.command as DriverTransitionCommand).transitionAt, Date.parse(event.committedAt as string)).accepted ||
       (event.evidenceStatus !== undefined && event.evidenceStatus !== "verified")) {
    throw new Error("invalid_driver_event_gps");
   }
