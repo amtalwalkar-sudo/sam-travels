@@ -73,8 +73,7 @@ object DriverWorkflowStore {
               "accept" -> Unit
               else -> error("operational_command_decision_invalid")
           }
-          if(command.optString("eventType") in setOf("shift_end","shift_rotate")) DriverCancellationFeeStore.requireNoPendingObligation(db)
-          if(command.optString("eventType") in setOf("trip_create","shift_rotate")) DriverTripFinancialStore.requireNoPendingObligation(db)
+          DriverWorkflowFinancialGuards.validate(db,command.optString("eventType"))
           WorkDailyBusinessKilometreStore.validateTransition(current,command)
           require(
               command.optInt("expectedRevision", -1) == current.optInt("revision") &&
@@ -166,8 +165,7 @@ object DriverWorkflowStore {
           require(intent.optString("status") == "pending_location") { "intent_not_pending" }
 
           val current = snapshot(db)
-          if(command.optString("eventType") in setOf("shift_end","shift_rotate")) DriverCancellationFeeStore.requireNoPendingObligation(db)
-          if(command.optString("eventType") in setOf("trip_create","shift_rotate")) DriverTripFinancialStore.requireNoPendingObligation(db)
+          DriverWorkflowFinancialGuards.validate(db,command.optString("eventType"))
           require(
               command.optInt("expectedRevision", -1) == current.optInt("revision") &&
                   command.optString("expectedPriorState") == current.optString("state"),
