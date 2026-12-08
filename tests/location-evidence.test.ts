@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+import {
+  createPendingLocationEvidence,
+  validateLocationEvidence,
+  verifyLocationEvidence,
+} from "../packages/domain/src/location-evidence";
+import type { GpsFix } from "../packages/core/src/types";
+
+const transitionAt = "2026-12-08T10:00:00.000Z";
+const transitionMs = Date.parse(transitionAt);
+const fix: GpsFix = {
+  latitude: 19.076,
+  longitude: 72.8777,
+  horizontalAccuracyM: 50,
+  fixAt: transitionAt,
+  provider: "test",
+};
+
+describe("shared location evidence policy", () => {
+  it("accepts fixes at the 50 metre and 30 second limits", () => {
+    expect(validateLocationEvidence({
+      ...fix, fixAt: new Date(transitionMs + 30_000).toISOString(),
+    }, transitionAt, transitionMs + 30_000)).toEqual({ accepted: true });
+  });
+
+  it("rejects inaccurate fixes and fixes outside the original event window", () => {
+    expect(validateLocationEvidence({ ...fix, horizontalAccuracyM: 50.1 }, transitionAt, transitionMs))
+      .toMatchObject({ accepted: false, reason: "accuracy_exceeds_50m" });
+    expect(validateLocationEvidence({
+      ...fix, fixAt: new Date(transitionMs + 30_001).toISOString(),
+    }, transitionAt, transitionMs + 30_001))
+      .toMatchObject({ accepted: false, reason: "fix_outside_30s_window" });
+  });
+
+  it("rejects a cached timestamp if acquisition happens after the event window", () => {
+    expect(validateLocationEvidence(fix, transitionAt, transitionMs + 30_001))
+      .toMatchObject({ accepted: false, reason: "fix_outside_30s_window" });
+  });
+
+  it("rejects future timestamps and invalid coordinates", () => {
+    expect(validateLocationEvidence({
+      ...fix, fixAt: new Date(transitionMs + 1).toISOString(),
+    }, transitionAt, transitionMs)).toMatchObject({ accepted: false, reason: "fix_from_future" });
+    expect(validateLocationEvidence({ ...fix, latitude: 91 }, transitionAt, transitionMs))
+      .toMatchObject({ accepted: false, reason: "invalid_coordinates" });
+  });
+
+  it("keeps evidence pending until a valid event-bound fix is verified", () => {
+    const pending = createPendingLocationEvidence("driver_event", "event-1", transitionAt, transitionAt);
+    expect(pending).toMatchObject({ status: "pending", subjectId: "event-1", transitionAt });
+    expect("gps" in pending).toBe(false);
+    expect(verifyLocationEvidence(pending, fix, transitionAt)).toMatchObject({ status: "verified", gps: fix });
+  });
+});
