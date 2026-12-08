@@ -116,6 +116,13 @@ async function waitForTripObligation(page, kind, status) {
 async function completeWorkSwipe(page, label) {
   const slider = page.getByRole("slider", { name: "Swipe to " + label });
   await slider.waitFor({ state: "visible", timeout: 15000 });
+  const handle = await slider.elementHandle();
+  if (!handle) throw new Error("work_swipe_control_missing: " + label);
+  // The previous transition can render its new state before dispatch's
+  // finally block clears driverBusy. Wait for the actual enabled control
+  // instead of attempting a keyboard action against a transiently disabled
+  // slider and then misreporting a persistence failure.
+  await page.waitForFunction(element => !element.disabled, handle, { timeout: 15000 });
   await slider.focus();
   await slider.press("End");
 }
