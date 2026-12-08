@@ -182,10 +182,9 @@ export function assertDriverEventContract(value: unknown): asserts value is Driv
  }
  const gps = event.gps as Record<string, unknown> | undefined;
  const gpsRequired = requiresDriverGpsEvidence((event.command as DriverTransitionCommand).eventType);
- if (!gpsRequired) {
-  if (gps !== undefined || event.evidenceStatus !== undefined) throw new Error("unexpected_driver_event_gps_evidence");
-  return;
- }
+ // Historical shift_rotate rows may contain GPS evidence written by older builds.
+ // New commits are checked more strictly by assertNewDriverEventContract below.
+ if (!gps && !gpsRequired && event.evidenceStatus === undefined) return;
  if (!gps) {
   if (event.evidenceStatus !== "pending" && event.evidenceStatus !== "failed") {
    throw new Error("invalid_driver_event_evidence");
@@ -198,6 +197,14 @@ export function assertDriverEventContract(value: unknown): asserts value is Driv
       (event.evidenceStatus !== undefined && event.evidenceStatus !== "verified")) {
    throw new Error("invalid_driver_event_gps");
   }
+ }
+}
+export function assertNewDriverEventContract(value: unknown): asserts value is DriverEvent {
+ assertDriverEventContract(value);
+ const event = value as DriverEvent;
+ if (!requiresDriverGpsEvidence(event.command.eventType) &&
+     (event.gps !== undefined || event.evidenceStatus !== undefined)) {
+  throw new Error("unexpected_driver_event_gps_evidence");
  }
 }
 /** Next 04:00 Asia/Kolkata boundary strictly after a shift start. */
