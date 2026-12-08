@@ -68,7 +68,8 @@ describe("version 2 Work trip lifecycle",()=>{
  it("commits the deferred 04:00 rotation once after an active trip closes",async()=>{
   await browserDatabase.records.bulkPut(records);
   const repository=new DexieDriverWorkflowRepository();
-  const selection=new WorkDriverSelectionService(new DexieRecordRepository(),repository);
+  const recordsRepository=new DexieRecordRepository();
+  const selection=new WorkDriverSelectionService(recordsRepository,repository);
   await selection.selectDriver("driver-v2");
   const startedAt=timestamp;
   const boundaryAt=nextOperationalBoundaryAt(startedAt);
@@ -95,6 +96,13 @@ describe("version 2 Work trip lifecycle",()=>{
   expect(await repository.getIntent("boundary-rotation-deferred")).toBeUndefined();
 
   await send("end_ride","boundary-ride-end",at(120));
+  const farePending=await repository.getSnapshot();
+  const prematureRotation=createDriverCommandV2(farePending,"shift_rotate","pwa","boundary-rotation-before-fare",at(150),
+   {schemaVersion:1,readingKm:45_100,businessKm:100},rotation);
+  await expect(repository.queueIntent({command:prematureRotation,status:"pending_location",createdAt:at(150),updatedAt:at(150)}))
+   .rejects.toThrow("trip_completed_financials_required");
+  expect(await repository.getSnapshot()).toMatchObject({state:"shift_active",revision:4});
+  await submitCompletedTripFinancials(recordsRepository,"web","boundary-trip-create",{farePaise:0},"boundary-fare-submission");
   await send("shift_rotate","boundary-shift-rotate",at(180),
    {schemaVersion:1,readingKm:45_100,businessKm:100},rotation);
   const operationalDate=operationalDateAt(startedAt);
