@@ -19,6 +19,7 @@ export type DriverWorkflowWorkspace = Readonly<{
   gpsEvidenceFailed: number;
   gpsEvidenceFailures: ReadonlyArray<{ eventId: string; reason?: string; transitionAt: string }>;
   pendingBlocksWorkflow: boolean;
+  pendingBlocksShiftEnd: boolean;
   pendingBoundary: boolean;
   boundaryAt?: string;
   driverBusy: boolean;
@@ -60,7 +61,7 @@ export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
     setBoundaryOdometer("");
   }, [workspace.driver?.state, workspace.driver?.lastConfirmedOdometerKm, workspace.driver?.shiftStartOdometerKm]);
   const {
-    driver, pending, gpsEvidencePending, gpsEvidenceFailed, gpsEvidenceFailures = [], pendingBlocksWorkflow, pendingBoundary, boundaryAt, driverBusy,
+    driver, pending, gpsEvidencePending, gpsEvidenceFailed, gpsEvidenceFailures = [], pendingBlocksWorkflow, pendingBlocksShiftEnd, pendingBoundary, boundaryAt, driverBusy,
     driverMessage, shiftOn, hasWorkDriverSelection,
     pendingCancellationFees, cancellationFeeDrafts, cancellationFeeBusy,
     pendingCompletedTripFinancials, completedTripFinancialDrafts, completedTripFinancialBusy, completedTripFinancialSummaries,
@@ -148,7 +149,7 @@ export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
                 !Number.isSafeInteger(Number(shiftEndOdometer || driver.shiftStartOdometerKm)) ||
                 Number(shiftEndOdometer || driver.shiftStartOdometerKm) < driver.shiftStartOdometerKm}
                 onClick={() => dispatch("shift_end", Number(shiftEndOdometer || driver.shiftStartOdometerKm))}>End shift</button>
-            </> : !pendingBoundary && <button className="secondary-action" disabled={driverBusy || pendingBlocksWorkflow}
+            </> : !pendingBoundary && <button className="secondary-action" disabled={driverBusy || pendingBlocksShiftEnd}
               onClick={() => dispatch("shift_end")}>End legacy shift</button>}
             {!driver?.shiftContext && <small className="driver-note">This shift uses legacy v1 history. End it and start a new shift to create v2 trips with a fixed Driver and Vehicle snapshot.</small>}
           </>}
