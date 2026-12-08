@@ -1,6 +1,6 @@
 import {describe,expect,it} from "vitest";
 import type {DriverEvent} from "../packages/domain/src/driver-workflow";
-import {eventEvidenceLabel,eventKind,eventTitle,locationLabel} from "../packages/features/timeline/presentation/TimelineScreen";
+import {eventEvidenceLabel,eventKind,eventTitle,locationLabel} from "../packages/features/timeline";
 
 const makeEvent=(eventType:string,gps?:DriverEvent["gps"])=>({
  eventId:"event-1",
