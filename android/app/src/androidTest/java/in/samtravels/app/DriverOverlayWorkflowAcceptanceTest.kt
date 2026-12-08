@@ -40,18 +40,16 @@ class DriverOverlayWorkflowAcceptanceTest : DriverOverlayServicePresentationTest
                 val transitionTimes = mutableListOf<Instant>()
 
                 expected.forEachIndexed { index, (eventType, nextState) ->
+                    var slider: android.view.accessibility.AccessibilityNodeInfo? = null
                     val sliderReady = waitUntil(10_000) {
-                        findOverlayNode(ui) {
+                        slider = findOverlayNode(ui) {
                             it.className?.toString() == "android.widget.SeekBar" &&
                                 it.contentDescription?.toString()?.startsWith("Swipe to ") == true && it.isEnabled
-                        } != null
+                        }
+                        slider != null
                     }
-                    assertTrue("Overlay action must remain available while earlier GPS evidence is pending", sliderReady)
-                    val slider = findOverlayNode(ui) {
-                        it.className?.toString() == "android.widget.SeekBar" &&
-                            it.contentDescription?.toString()?.startsWith("Swipe to ") == true && it.isEnabled
-                    } ?: throw AssertionError("Overlay action node unavailable")
-                    val bounds = android.graphics.Rect().also { slider.getBoundsInScreen(it) }
+                    assertTrue("Overlay action must remain available while earlier GPS evidence is pending; nodes=\${describeNodes(ui)}", sliderReady)
+                    val bounds = android.graphics.Rect().also { requireNotNull(slider).getBoundsInScreen(it) }
                     if (eventType == "cancel_ride") clickText(ui, "Cancel ride")
                     else swipeAt(ui, bounds.left + 6, bounds.centerY(), bounds.right - 6, bounds.centerY())
 
@@ -105,7 +103,7 @@ class DriverOverlayWorkflowAcceptanceTest : DriverOverlayServicePresentationTest
                         })
                         assertTrue("Every accepted fix remains inside its own event window", transitionTimes
                             .subList(batchStart, index + 1).all {
-                                kotlin.math.abs(System.currentTimeMillis() - it.toEpochMilli()) <= 30_000L
+                                kotlin.math.abs(System.currentTimeMillis() - it.toEpochMilli()) <= LocationEvidencePolicy.DRIVER_EVENT_WINDOW_MILLIS
                             })
                     }
 
@@ -156,18 +154,16 @@ class DriverOverlayWorkflowAcceptanceTest : DriverOverlayServicePresentationTest
                 val eventsBefore = DriverWorkflowStore.listEvents(db).size
                 val intentsBefore = DriverWorkflowStore.listIntents(db).size
                 assertEquals(0, intentsBefore)
+                var slider: android.view.accessibility.AccessibilityNodeInfo? = null
                 val sliderReady = waitUntil(10_000) {
-                    findOverlayNode(ui) {
+                    slider = findOverlayNode(ui) {
                         it.className?.toString() == "android.widget.SeekBar" &&
                             it.contentDescription?.toString()?.startsWith("Swipe to ") == true && it.isEnabled
-                    } != null
+                    }
+                    slider != null
                 }
-                assertTrue("Active native overlay must expose its enabled workflow swipe", sliderReady)
-                val slider = findOverlayNode(ui) {
-                    it.className?.toString() == "android.widget.SeekBar" &&
-                        it.contentDescription?.toString()?.startsWith("Swipe to ") == true && it.isEnabled
-                } ?: throw AssertionError("Overlay swipe not attached")
-                val bounds = android.graphics.Rect().also { slider.getBoundsInScreen(it) }
+                assertTrue("Active native overlay must expose its enabled workflow swipe; nodes=\${describeNodes(ui)}", sliderReady)
+                val bounds = android.graphics.Rect().also { requireNotNull(slider).getBoundsInScreen(it) }
                 swipeAt(ui, bounds.left + 6, bounds.centerY(), bounds.right - 6, bounds.centerY())
 
                 assertTrue("A real overlay swipe must commit before GPS returns", waitUntil(10_000) {
