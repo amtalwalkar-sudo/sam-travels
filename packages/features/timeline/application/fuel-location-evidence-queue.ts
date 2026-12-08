@@ -16,6 +16,16 @@ export const FUEL_LOCATION_CAPTURE_POLICY_V1 = Object.freeze({
 const TIMELINE_ENRICHMENT_RECORD_PREFIX = "timeline-enrichment:";
 function recordId(eventId: string) { return TIMELINE_ENRICHMENT_RECORD_PREFIX + eventId; }
 function fuelEvidenceId(eventId: string) { return "location-evidence:fuel_entry:" + eventId; }
+function assertFuelEvidenceIdentity(
+  evidence: LocationEvidenceRecordV1,
+  eventId: string,
+  transitionAt?: string,
+) {
+  if (evidence.subjectType !== "fuel_entry" || evidence.subjectId !== eventId ||
+      (transitionAt !== undefined && evidence.transitionAt !== transitionAt)) {
+    throw new Error("location_evidence_identity_conflict");
+  }
+}
 
 /** Fuel's event-scoped GPS evidence lifecycle, separate from the authoritative purchase. */
 export class FuelLocationEvidenceQueue {
@@ -36,6 +46,7 @@ export class FuelLocationEvidenceQueue {
     const transitionAt = existing?.data.transitionAt ?? purchaseData?.occurredAt ?? now;
     const evidenceId = fuelEvidenceId(eventId);
     const existingEvidence = await this.records.get<LocationEvidenceRecordV1>(evidenceId);
+    if (existingEvidence) assertFuelEvidenceIdentity(existingEvidence.data, eventId, transitionAt);
     const pendingEvidence = existingEvidence?.data ??
       createPendingLocationEvidence("fuel_entry", eventId, transitionAt, now);
     if (existing) {
@@ -132,6 +143,7 @@ export class FuelLocationEvidenceQueue {
     try {
       const evidenceId = fuelEvidenceId(eventId);
       const evidenceRow = await this.records.get<LocationEvidenceRecordV1>(evidenceId);
+      if (evidenceRow) assertFuelEvidenceIdentity(evidenceRow.data, eventId, transitionAt);
       const pendingEvidence = evidenceRow?.data.status === "failed"
         ? { ...evidenceRow.data, status: "pending" as const, reason: undefined, updatedAt: now }
         : evidenceRow?.data ?? createPendingLocationEvidence("fuel_entry", eventId, transitionAt!, now);
@@ -188,7 +200,10 @@ export class FuelLocationEvidenceQueue {
     const current = await this.records.get<TimelineEnrichmentRecord>(id);
     if (current && current.data.captureStatus !== "pending") return;
     const now = new Date(this.now()).toISOString();
-    const transitionAt = current?.data.transitionAt ?? now;
+    const evidenceId = fuelEvidenceId(input.eventId);
+    const evidenceRow = await this.records.get<LocationEvidenceRecordV1>(evidenceId);
+    const transitionAt = current?.data.transitionAt ?? evidenceRow?.data.transitionAt ?? now;
+    if (evidenceRow) assertFuelEvidenceIdentity(evidenceRow.data, input.eventId, transitionAt);
     const captured = input.outcome.status === "captured";
     const validation = captured ? validateLocationEvidence({
       latitude: input.outcome.latitude, longitude: input.outcome.longitude,
@@ -222,8 +237,6 @@ export class FuelLocationEvidenceQueue {
         gpsProvider: input.outcome.gpsProvider,
       } : { ...(input.outcome.status !== "captured" ? { captureReason: input.outcome.reason } : {}) }),
     };
-    const evidenceId = fuelEvidenceId(input.eventId);
-    const evidenceRow = await this.records.get<LocationEvidenceRecordV1>(evidenceId);
     let pendingEvidence = evidenceRow?.data ??
       createPendingLocationEvidence("fuel_entry", input.eventId, transitionAt, now);
     // A retry may have committed its pending timeline marker just before a
