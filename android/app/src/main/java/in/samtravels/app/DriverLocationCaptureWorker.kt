@@ -1,0 +1,150 @@
+package `in`.samtravels.app
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
+import android.os.Build
+import android.os.Looper
+import androidx.room.Room
+import androidx.work.BackoffPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.Worker
+import androidx.work.WorkerParameters
+import androidx.work.workDataOf
+import org.json.JSONObject
+import java.time.Instant
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+
+/** Schedules durable event-scoped evidence capture; it never records the business action. */
+internal object DriverLocationCaptureScheduler {
+    fun schedule(context: Context, eventId: String) {
+        require(eventId.isNotBlank()) { "driver_location_event_identity_invalid" }
+        val request = OneTimeWorkRequestBuilder<DriverLocationCaptureWorker>()
+            .setInputData(workDataOf("eventId" to eventId))
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 5, TimeUnit.SECONDS)
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            "sam-travels-driver-gps-" + eventId,
+            ExistingWorkPolicy.KEEP,
+            request,
+        )
+    }
+}
+
+class DriverLocationCaptureWorker(context: Context, parameters: WorkerParameters) : Worker(context, parameters) {
+    private val db by lazy {
+        Room.databaseBuilder(applicationContext, LocalDatabase::class.java, "sam-travels.db")
+            .addMigrations(LocalDatabase.MIGRATION_1_2, LocalDatabase.MIGRATION_2_3)
+            .enableMultiInstanceInvalidation()
+            .build()
+    }
+
+    override fun doWork(): Result {
+        try {
+            val eventId = inputData.getString("eventId")?.takeIf { it.isNotBlank() } ?: return Result.failure()
+            val evidence = DriverWorkflowStore.getGpsEvidence(db, eventId) ?: return Result.failure()
+            if (evidence.optString("status") != "pending") return Result.success()
+            val transitionAt = evidence.optString("transitionAt").takeIf { it.isNotBlank() }
+                ?: return fail(eventId, "evidence_event_time_missing")
+            val now = System.currentTimeMillis()
+            if (!LocationEvidencePolicy.isWithinEventWindow(transitionAt, now)) {
+                return fail(eventId, "gps_recovery_window_expired")
+            }
+
+            val fine = applicationContext.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            val coarse = applicationContext.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            val background = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+                applicationContext.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if ((!fine && !coarse) || !background) {
+                return fail(eventId, if (background) "permission_denied" else "background_location_permission_required")
+            }
+
+            val source = DriverLocationSourceFactory.create(applicationContext)
+            val provider = source.bestProvider() ?: return retryOrFail(eventId, "location_unavailable")
+            val result = AtomicReference<JSONObject?>()
+            val finished = AtomicBoolean(false)
+            val latch = CountDownLatch(1)
+            val listener = LocationListener { location: Location ->
+                if (finished.get()) return@LocationListener
+                val fix = JSONObject()
+                    .put("latitude", location.latitude)
+                    .put("longitude", location.longitude)
+                    .put("horizontalAccuracyM", location.accuracy.toDouble())
+                    .put("fixAt", Instant.ofEpochMilli(location.time).toString())
+                    .put("provider", location.provider ?: "android")
+                if (DriverTransitionPolicy.isAcceptableGpsEvidence(fix, transitionAt)) {
+                    if (finished.compareAndSet(false, true)) {
+                        result.set(fix)
+                        latch.countDown()
+                    }
+                }
+            }
+
+            try {
+                source.requestLocationUpdates(provider, listener, Looper.getMainLooper())
+                val remaining = (30_000L - kotlin.math.abs(System.currentTimeMillis() - Instant.parse(transitionAt).toEpochMilli()))
+                    .coerceAtLeast(1L)
+                latch.await(minOf(LOCATION_TIMEOUT_MS, remaining), TimeUnit.MILLISECONDS)
+            } finally {
+                finished.set(true)
+                runCatching { source.removeUpdates(listener) }
+            }
+
+            val fix = result.get()
+            if (fix == null) return retryOrFail(eventId, "location_timeout")
+            DriverWorkflowStore.recordGpsEvidence(db, eventId, fix, Instant.now())
+            notifyChanged()
+            return Result.success()
+        } catch (_: SecurityException) {
+            return failFromInput("permission_denied")
+        } catch (_: Exception) {
+            return retryOrFailFromInput("location_capture_failed")
+        } finally {
+            runCatching { db.close() }
+        }
+    }
+
+    private fun retryOrFail(eventId: String, reason: String): Result {
+        val evidence = DriverWorkflowStore.getGpsEvidence(db, eventId) ?: return Result.failure()
+        val transitionAt = evidence.optString("transitionAt")
+        if (LocationEvidencePolicy.isWithinEventWindow(transitionAt, System.currentTimeMillis()) && runAttemptCount < MAX_RETRIES) {
+            return Result.retry()
+        }
+        return fail(eventId, if (reason == "location_timeout") reason else "gps_recovery_window_expired")
+    }
+
+    private fun retryOrFailFromInput(reason: String): Result {
+        val eventId = inputData.getString("eventId") ?: return Result.failure()
+        return retryOrFail(eventId, reason)
+    }
+
+    private fun failFromInput(reason: String): Result {
+        val eventId = inputData.getString("eventId") ?: return Result.failure()
+        return fail(eventId, reason)
+    }
+
+    private fun fail(eventId: String, reason: String): Result {
+        DriverWorkflowStore.markGpsEvidenceFailed(db, eventId, reason)
+        notifyChanged()
+        return Result.success()
+    }
+
+    private fun notifyChanged() {
+        applicationContext.sendBroadcast(
+            Intent(TimelineEnrichmentPlugin.ACTION_CHANGED).setPackage(applicationContext.packageName),
+        )
+    }
+
+    companion object {
+        private const val MAX_RETRIES = 2
+        private const val LOCATION_TIMEOUT_MS = 8_000L
+    }
+}
