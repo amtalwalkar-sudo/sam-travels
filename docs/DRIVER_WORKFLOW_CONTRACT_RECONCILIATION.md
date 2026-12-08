@@ -242,3 +242,19 @@ The Timeline presentation previously treated every event without an attached GPS
 - Test all six GPS-required event types and non-GPS `shift_rotate` through Timeline card and detail, including sidecar updates after the detail is already open and after app reload.
 
 **Status:** Non-GPS rotation labelling and odometer detail are implemented with tests authored; pending-versus-failed GPS sidecar readback in Timeline remains an implementation gap.
+
+## 15. Additional trip-financial history/readback gap
+
+The driver can submit Fare, Toll, Parking and Cancellation Fee, and the application service retains submitted source records. However, the Work panel only renders pending obligations; after submission the form disappears. The Timeline event detail currently sets `fare` to the literal placeholder `Not available from the current public Timeline detail contract`, and the detail model has no per-trip Toll, Parking, payer or net-earnings fields. The Timeline shift summary shows aggregates, not the individual submitted trip record.
+
+**Required contract correction:** `WORK_DRIVE_MOBILE_UX_IMPLEMENTATION_CONTRACT.md` §6.1 now requires readback of submitted trip financials by immutable trip ID/context: Fare, Toll and payer, Parking and payer, Net Trip Earnings before fuel, and Cancellation Fee for cancelled trips. Pending, submitted, and corrected records must be distinct; aggregate shift metrics cannot substitute for per-trip history.
+
+**Source evidence:** `TripFinancialService.submittedTripFinancialRecords()` provides the submitted record read port; `TimelineProjectionService` already consumes financial records for aggregate metrics. The missing part is the per-trip presentation/read model and its wiring to `TimelineEventDetail`.
+
+**Required implementation and acceptance:**
+- Join submitted financial obligations to the correct completed/cancelled trip using immutable trip ID and snapshot context, never the currently selected Driver/Vehicle.
+- Populate Timeline event detail with Fare, Toll/payer, Parking/payer, Net Trip Earnings before fuel, or Cancellation Fee and obligation status.
+- Keep pending form state visible until submitted; after submission show a read-only financial record. Do not lose the record when the shift ends.
+- Cover zero Fare/fee, optional Toll/Parking, customer-paid versus driver-paid expenses, correction history, missing legacy context, offline/reload and Browser/Android parity.
+
+**Status:** Confirmed UI/read-model gap; the UX contract is updated, but the Timeline financial detail placeholder remains in code and has not been replaced or acceptance-tested.
