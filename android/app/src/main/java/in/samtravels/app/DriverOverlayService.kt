@@ -277,7 +277,6 @@ class DriverOverlayService:Service(){
    }
   }catch(e:Exception){eventId?.let{id->runCatching{DriverWorkflowStore.markNeedsAttention(db,id,e.message?:"business_transition_rejected")}};main.post{transitionInFlight=false;refresh("Action not recorded · "+(e.message?:"storage error"))}}}
   }
- }
 
  private fun elapsedInterval():String{
   val start=intervalStartedAt?.let{runCatching{java.time.Instant.parse(it).toEpochMilli()}.getOrNull()}?:return "00:00:00"
