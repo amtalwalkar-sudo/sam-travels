@@ -151,14 +151,15 @@ export class DriverWorkflowService {
     const existing = await this.repository.getIntent(eventId);
     if (!existing) throw new Error("intent_missing");
     if (existing.status !== "recorded") {
-      if (!isWithinGpsRecoveryWindow(existing.command.transitionAt)) {
-        await this.repository.markNeedsAttention(eventId, "gps_recovery_window_expired");
-        this.notifyStatus();
-        return { status: "needs_attention", snapshot: await this.snapshot(), reason: "gps_recovery_window_expired" };
-      }
-      const intent = await this.repository.reactivateIntent(eventId);
+      const intent = existing.status === "needs_attention"
+        ? await this.repository.reactivateIntent(eventId)
+        : existing;
       await this.repository.completeIntent(eventId);
-      this.startBackgroundCompletion(intent);
+      const evidence = await this.repository.getGpsEvidence(eventId);
+      if (evidence?.status === "pending") {
+        if (isWithinGpsRecoveryWindow(evidence.transitionAt)) this.startBackgroundCompletion(intent);
+        else await this.repository.markGpsEvidenceFailed(eventId, "gps_recovery_window_expired");
+      }
     } else {
       const evidence = await this.repository.getGpsEvidence(eventId);
       if (evidence?.status === "failed") {
@@ -264,14 +265,15 @@ export class DriverWorkflowService {
     const existing = await this.repository.getIntent(eventId);
     if (!existing) throw new Error("intent_missing");
     if (existing.status !== "recorded") {
-      if (!isWithinGpsRecoveryWindow(existing.command.transitionAt)) {
-        const reason = "gps_recovery_window_expired";
-        await this.repository.markNeedsAttention(eventId, reason);
-        return { status: "needs_attention", snapshot: await this.snapshot(), reason };
-      }
-      const intent = await this.repository.reactivateIntent(eventId);
+      const intent = existing.status === "needs_attention"
+        ? await this.repository.reactivateIntent(eventId)
+        : existing;
       await this.repository.completeIntent(eventId);
-      this.startBackgroundCompletion(intent);
+      const evidence = await this.repository.getGpsEvidence(eventId);
+      if (evidence?.status === "pending") {
+        if (isWithinGpsRecoveryWindow(evidence.transitionAt)) this.startBackgroundCompletion(intent);
+        else await this.repository.markGpsEvidenceFailed(eventId, "gps_recovery_window_expired");
+      }
     } else {
       const evidence = await this.repository.getGpsEvidence(eventId);
       if (evidence?.status === "failed") {
