@@ -23,7 +23,11 @@ internal class TimelineEnrichmentStore(private val database: LocalDatabase) {
             val eventId = event.optString("eventId").ifBlank { stored.eventId }
             val command = event.optJSONObject("command") ?: continue
             if (command.optString("eventType") !in eligible) continue
-            val gps = event.optJSONObject("gps") ?: continue
+            val gps = event.optJSONObject("gps") ?: database.records().get("location-evidence:driver_event:" + eventId)
+                ?.let { row ->
+                    runCatching { JSONObject(row.json).getJSONObject("data") }
+                        .getOrNull()?.takeIf { it.optString("status") == "verified" }?.optJSONObject("gps")
+                } ?: continue
             val latitude = gps.optDouble("latitude", Double.NaN)
             val longitude = gps.optDouble("longitude", Double.NaN)
             val accuracy = gps.optDouble("horizontalAccuracyM", Double.NaN)
