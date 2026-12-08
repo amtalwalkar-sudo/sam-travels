@@ -28,6 +28,9 @@ describe("durable single-driver workflow",()=>{
   expect(()=>assertDriverEventContract(event)).not.toThrow();
   expect(()=>assertDriverEventContract({...event,createdBy:{personId:"person-001",role:"driver" as const}})).not.toThrow();
   expect(()=>assertDriverEventContract({...event,createdBy:{personId:"person-001",driverId:"driver-001",role:"driver" as const}})).toThrow("invalid_driver_event_author");
+  const {gps: _gps, ...pendingEvent}=event;
+  expect(()=>assertDriverEventContract({...pendingEvent,evidenceStatus:"pending"})).not.toThrow();
+  expect(()=>assertDriverEventContract(pendingEvent)).toThrow("invalid_driver_event_evidence");
  });
  it("validates the business transition without requiring a GPS fix",()=>{
   const snapshot={schemaVersion:1 as const,revision:0,state:"idle" as const};
