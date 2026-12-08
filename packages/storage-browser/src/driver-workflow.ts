@@ -6,6 +6,7 @@ import { EMPTY_DRIVER_STATE,assertDriverEventContract,assertDriverIntentContract
 import { createPendingLocationEvidence, verifyLocationEvidence, type LocationEvidenceRecordV1 } from "../../domain/src/location-evidence";
 import type { DriverWorkflowRepository } from "../../application/src/driver-workflow-service";
 import { browserDatabase } from "./database";
+import { DexieDriverWorkflowEvidenceStore } from "./driver-workflow-evidence";
 import { operationalDateAt, resolveWorkDriverContext } from "../../domain/src/work-driver-context";
 import { resolveDriverContextV1 } from "../../domain/src/driver-workflow";
 import { calculateShiftBusinessKm, classifyDailyDistanceAllocation, isValidShiftStartOdometer, reconcileDailyDistanceEntries } from "../../domain/src/work-distance-rules";
