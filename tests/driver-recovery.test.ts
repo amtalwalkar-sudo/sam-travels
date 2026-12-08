@@ -27,6 +27,7 @@ describe("driver GPS recovery window", () => {
     });
     const repository = {
       listPending: async () => [...pending],
+      listPendingGpsEvidence: async () => [],
       markNeedsAttention,
       getSnapshot: async () => EMPTY_DRIVER_STATE,
     } as unknown as DriverWorkflowRepository;
