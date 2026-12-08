@@ -171,6 +171,13 @@ export class FuelLocationEvidenceQueue {
         capturePolicyVersion: FUEL_LOCATION_CAPTURE_POLICY_V1.version,
       };
       await this.writeNext(row, data, updatedAt);
+      const evidenceId = fuelEvidenceId(row.data.eventId);
+      const evidenceRow = await this.records.get<LocationEvidenceRecordV1>(evidenceId);
+      if (evidenceRow?.data.status === "pending") {
+        const failed = failLocationEvidence(evidenceRow.data, "capture_interrupted", updatedAt);
+        await this.records.put({ ...evidenceRow, revision: evidenceRow.revision + 1,
+          updatedAt: failed.updatedAt, data: failed });
+      }
       recovered += 1;
     }
     return recovered;
