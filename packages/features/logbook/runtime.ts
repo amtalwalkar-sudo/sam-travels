@@ -53,8 +53,12 @@ export const LOGBOOK_WORK_EVENT_INTEGRATION = Object.freeze({
           Number.isFinite(gps.longitude) && gps.longitude >= -180 && gps.longitude <= 180 &&
           Number.isFinite(gps.horizontalAccuracyM) && gps.horizontalAccuracyM > 0 &&
           gps.horizontalAccuracyM <= 50 && typeof gps.fixAt === "string" &&
-          Number.isFinite(Date.parse(gps.fixAt)) && typeof gps.provider === "string" &&
-          gps.provider.length > 0 && (event.evidenceStatus === undefined || event.evidenceStatus === "verified")
+          Number.isFinite(Date.parse(gps.fixAt)) &&
+          Math.abs(Date.parse(gps.fixAt) - Date.parse(command.transitionAt)) <= 30_000 &&
+          Math.abs(Date.parse(event.committedAt) - Date.parse(command.transitionAt)) <= 30_000 &&
+          Date.parse(gps.fixAt) <= Date.parse(event.committedAt) &&
+          typeof gps.provider === "string" && gps.provider.length > 0 &&
+          (event.evidenceStatus === undefined || event.evidenceStatus === "verified")
         : event.evidenceStatus === "pending" || event.evidenceStatus === "failed"))) return false;
     if (command.workflowVersion === 2) {
       if (!["shift_start", "shift_end", "shift_rotate", "trip_create", "start_ride", "end_ride", "cancel_ride"].includes(command.eventType)) return false;
