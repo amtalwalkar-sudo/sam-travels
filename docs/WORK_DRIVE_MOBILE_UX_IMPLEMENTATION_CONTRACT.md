@@ -327,8 +327,10 @@ This section defines only how the already-approved feature forms should be prese
 - Driver-entered purchase values are total amount paid and price per kg; calculate kg as amount paid divided by price per kg. Do not ask the driver to enter calculated kg as a separate required field.
 - Full-tank refill is the default. Provide a partial-refill checkbox/choice; partial must not be the default.
 - Every fuel purchase remains an expense according to the Fuel contract. Partial refills remain excluded from the applicable cost/km and mileage calculations under that contract.
-- Capture entry timestamp and event-scoped GPS snapshot at submission according to the Fuel and GPS contracts.
+- Commit the Fuel purchase independently of GPS acquisition and reverse geocoding. Capture entry timestamp and event-scoped GPS evidence in a separate durable sidecar according to the Fuel and GPS contracts; neither location capture nor geocoding may delay or roll back the purchase.
 - Reverse-geocode locality only when connectivity is available; lack of internet must not block entry or submission.
+- In each recorded Fuel purchase row, expose GPS capture status separately from reverse-geocoding status/locality. Distinguish pending, captured/verified, permission denied, timeout/unavailable and geocoding pending/complete/failed; never imply that a purchase failed because location enrichment failed.
+- If a retry action is offered, it must retry only the existing purchase's evidence/enrichment identity, only while the original 30-second evidence window remains valid, and must never resubmit or duplicate the Fuel purchase. After expiry, retain the failed/unavailable reason without backdating a later fix.
 - Preserve a partially completed Fuel form for resumption.
 - Do not make Fuel dependent on shift start, odometer form completion, trip completion, Maintenance or Performance.
 - Do not add fuel calculations or summaries to the Work/Drive screen beyond what the Fuel contract explicitly requires.
