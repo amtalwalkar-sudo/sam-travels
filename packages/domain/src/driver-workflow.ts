@@ -203,8 +203,7 @@ export function transitionTarget(state:DriverWorkflowState,event:DriverEventType
  };
  return allowed[state][event]??null;
 }
-export function validateDriverCompletion(snapshot:DriverStateProjection,intent:DriverIntent,gps:GpsFix|null,nowMs=Date.now()):DriverResult<DriverStateProjection>{
- if(!gps)return{ok:false,error:"gps_required"};
+export function validateDriverTransition(snapshot:DriverStateProjection,intent:DriverIntent):DriverResult<DriverStateProjection>{
  const c=intent.command;if(intent.status!=="pending_location")return{ok:false,error:"intent_missing"};
  if(c.expectedRevision!==snapshot.revision||c.expectedPriorState!==snapshot.state)return{ok:false,error:"stale_revision"};
  const target=transitionTarget(snapshot.state,c.eventType);if(!target)return{ok:false,error:"invalid_transition"};
@@ -215,8 +214,6 @@ export function validateDriverCompletion(snapshot:DriverStateProjection,intent:D
   if(calculateShiftBusinessKm(snapshot.shiftStartOdometerKm,c.odometer.readingKm,c.odometer.businessKm)===undefined)return{ok:false,error:"invalid_command"};
  }
  if(c.eventType==="shift_rotate"){const r=c.rotation;if(!r||snapshot.state!=="shift_active"||snapshot.shiftId!==r.outgoingShiftId||snapshot.shiftStartedAt!==r.outgoingShiftStartedAt||snapshot.shiftStartOdometerKm!==r.outgoingStartOdometerKm||Date.parse(r.boundaryAt)!==Date.parse(nextOperationalBoundaryAt(r.outgoingShiftStartedAt))||Date.parse(c.transitionAt)<Date.parse(r.boundaryAt))return{ok:false,error:"invalid_command"};}
-
- if(!validateLocationEvidence(gps,c.transitionAt,nowMs).accepted)return{ok:false,error:"gps_invalid"};
  const next:DriverStateProjection={...snapshot,schemaVersion:1,revision:snapshot.revision+1,state:target,lastEventId:c.eventId};
  if(c.eventType==="shift_start"){
   next.shiftStartedAt=c.transitionAt;
@@ -229,4 +226,11 @@ export function validateDriverCompletion(snapshot:DriverStateProjection,intent:D
  if(c.eventType==="trip_start"||c.eventType==="start_ride")next.tripStartedAt=c.transitionAt;
  else if(c.eventType==="trip_end"||c.eventType==="ride_cancel"||c.eventType==="end_ride"||c.eventType==="cancel_ride"){next.tripStartedAt=undefined;next.activeTripId=undefined;next.tripContext=undefined;}
  return{ok:true,value:next};
+}
+export function validateDriverCompletion(snapshot:DriverStateProjection,intent:DriverIntent,gps:GpsFix|null,nowMs=Date.now()):DriverResult<DriverStateProjection>{
+ if(!gps)return{ok:false,error:"gps_required"};
+ const transition=validateDriverTransition(snapshot,intent);
+ if(!transition.ok)return transition;
+ if(!validateLocationEvidence(gps,intent.command.transitionAt,nowMs).accepted)return{ok:false,error:"gps_invalid"};
+ return transition;
 }
