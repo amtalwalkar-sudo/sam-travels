@@ -809,3 +809,92 @@ These rows split the WP-11…WP-16 parent anchors. Parent WPR-0011…WPR-0016 ar
 - PR_99_END_TO_END_DATA_CALCULATION_PERSISTENCE_BACKUP_CONTRACT.md §4A contains an older B0 sentence saying Fuel does not capture GPS or location enrichment. That exclusion is superseded by the later explicit Fuel timestamp/GPS clarification in FUEL_ENTRY_AND_BUSINESS_EXPENSE_CALCULATION_CONTRACT.md §2.3 and its 2026-12-02 clarification, PR_111_SINGLE_PR_EXPENSE_FOUNDATION_EXECUTION_ADDENDUM.md §2 Phase 1, NETWORK_ACCESS_CONTRACT.md §GPS and the Offline/Parity addendum §§3,3.1. The current rule is submit-time Fuel-scoped GPS sidecar, independent from immutable purchase facts, with asynchronous enrichment. Do not use the stale PR #99 sentence as current policy.
 - Fuel retry implementation mismatch: Fuel contract §2.3 requires up to five automatic retries per purchase. Browser queue increments captureRetryCount up to five and rejects retries after the original 30-second event evidence window. Android FuelLocationCaptureWorker.kt currently sets MAX_RETRIES = 1 (one WorkManager retry after the initial attempt) and the policy refuses recovery after the original 30-second window. FuelLocationCapturePolicyTest.kt tests the policy/window but no inspected Android instrumentation test executes the Fuel worker's retry lifecycle. This is a concrete cross-runtime implementation/evidence gap; do not mark WPR-0074 complete.
 - The 30-second fix-age limit applies to whether a fix can be accepted as evidence for the original purchase event. A retry counter or a later background attempt cannot make a late fix valid. The owner contract's five-retry policy and event-time evidence window must both be met; do not silently relax either.
+
+
+### 12.15 Matrix-to-atomic crosswalk — child-level reconciliation and disposition — 2026-12-09
+
+The tables below refine Section 12.8. Matrix rows remain independent historical evidence records; the canonical WPR IDs are the shared requirement destinations. A matrix row may map to several atomic requirements, and an atomic requirement may cite several independent matrix/test families. Do not add the matrix row count to the WPR count.
+
+**A-series latest evidence mapping (use the latest dated row/addendum in the source matrix, not its first baseline row)**
+
+| Existing matrix ID | Atomic requirement destinations | Exact source/test evidence families and current qualification |
+|---|---|---|
+| A01 | WPR-0020, WPR-0075, WPR-0076, WPR-0077, WPR-0078, WPR-0080 | scripts/admin-form-browser-acceptance.mjs; tests/business-settings-service.test.ts; tests/vehicle-service.test.ts; tests/driver-records-service.test.ts; tests/driver-workflow-v2.test.ts; AdminEntryPathAuditCapacitorAcceptanceTest/AdminFormsCapacitorAcceptanceTest. Current no-Admin rule supersedes old Admin-person/role script steps. Need fresh install/no-person negative acceptance and current-head Android readback. |
+| A02 | WPR-0021…WPR-0039, WPR-0054, WPR-0083 | tests/driver-workflow-v2.test.ts; driver-workflow-rotation.test.ts; driver-workflow-fare-after-shift-end.test.ts; driver-workflow-gps-evidence.test.ts; driver-workflow-parity.test.ts; driver-workflow-browser-acceptance.mjs; Android DriverWorkflowV2Test/Store/OverlayWorkflowAcceptance/ProcessRestart/GpsEvidence. Do not count these as one indivisible “workflow passed”; each transition/gate/evidence condition is a separate WPR row. |
+| A03 | WPR-0021…WPR-0026, WPR-0051, WPR-0071 | Work odometer/rotation tests; work-shift-rotate-logbook-integration.test.ts; maintenance-daily-accrual-integration.test.ts; Maintenance WorkDailyBusinessKilometreStoreTest and bridge tests. Pending odometer drafts remain WPR-0023 open; allocation/accrual assertions do not prove draft lifecycle. |
+| A04 | WPR-0046, WPR-0047, WPR-0073, WPR-0074, WPR-0050, WPR-0051, WPR-0057 | business-expense-form-submission.test.ts; business-expenses-service.test.ts; business-expenses-calculations.test.ts; fuel-location-evidence.test.ts; timeline-enrichment-queue.test.ts; Android FuelLocationCapturePolicyTest and TimelineEnrichmentStoreTest. Later A04 addendum supersedes the old “Not verified” baseline for automated source/GPS/interval paths; Android retry-count mismatch is newly identified at WPR-0074 and remains open. |
+| A05 | WPR-0048, WPR-0069, WPR-0070, WPR-0078, WPR-0051, WPR-0056 | tests/compliance-service.test.ts; Compliance analysis/review tests; business-start-date-cost-allocation.test.ts; compliance-backup.test.ts and native Compliance backup; rendered compliance overview and Android correction tests. Renewal and vehicle-only source evidence inspected; overlap-review/correction rendered parity and whole-snapshot lineage still need verification. |
+| A06 | WPR-0065…WPR-0069, WPR-0048, WPR-0056, WPR-0057 | tests/finance-loan-service.test.ts; finance-loan-payment-service.test.ts; finance-loan-prepayment-service.test.ts; Business Start Date allocation; finance-backup.test.ts; native Finance payment backup/manifest tests. Payment allocation policy ratified 2026-11-22; keep the owner contract current. |
+| A07 | WPR-0072, WPR-0048, WPR-0050, WPR-0051, WPR-0056 | business-expense-form-submission.test.ts; business-expenses-service.test.ts; business-expenses-calculations.test.ts; Full-Cost service tests; business-expenses-backup.test.ts and native equivalent. Need rendered Android WebView source-field/readback for all three distinct expense forms. |
+| A08 | WPR-0071, WPR-0048, WPR-0051, WPR-0056 | maintenance-service.test.ts; maintenance-daily-accrual-integration.test.ts; Maintenance correction browser/Android acceptance; maintenance-backup.test.ts and native equivalent. Source correction and rate/accrual snapshots are asserted; whole correction-chain restore and current rendered Android path remain distinct proof. |
+| A09 | WPR-0050…WPR-0052, WPR-0051, WPR-0053, WPR-0057 | full-cost-breakeven-service.test.ts; performance-calculation-service.test.ts; performance-calculation-driver-target-service.test.ts; performance-readiness-source-failures.test.ts; performance-room-parity.test.ts; rendered Performance screen acceptance and restored Room/WebView tests. Need direct dual-output/challan-only isolation proof and current rendered labels; do not conflate Performance P&L availability with Driver Target readiness. |
+| A10 | WPR-0004, WPR-0030…WPR-0037, WPR-0044, WPR-0045, WPR-0053, WPR-0054 | DriverWorkflowCrossSurfaceEventParityTest; DriverWorkflowCapacitorBridgeTest; DriverOverlayWorkflowAcceptanceTest; browser/Room parity. Test currently uses programmatic bridge for PWA trip creation before native overlay gesture; it does not prove rendered PWA swipe inside Android WebView. |
+| A11 | WPR-0043, WPR-0049, WPR-0036…WPR-0038, WPR-0060 | TimelineScreen/PeriodNavigation/EventCard/EventDetail; timeline-presentation-components/calendar/read-model tests; timeline-event-display and enrichment queue tests; CI rendered Timeline refresh/period controls. Matrix has a later rendered-journey pass entry; verify exact run/head and keep A15's broader control inventory open. |
+| A12 | WPR-0040…WPR-0042, WPR-0043, WPR-0041, WPR-0046, WPR-0075…WPR-0077 | 19-form definition inventory; form-definition-inventory/conformance; shared-form-runtime recovery/failure; owner-specific business submission tests; Admin/Fuel browser scripts; Android Admin/Work form tests. Shared 19-form schema/lifecycle loop is proven at its asserted boundary; it is not 19 complete feature-level native submit proofs. |
+| A13 | WPR-0053…WPR-0058, WPR-0063 | backup-snapshot.test.ts; backup-restore-failure-recovery.test.ts; backup-crypto.test.ts; canonical-backup-participant-inventory.test.ts; performance-room-parity.test.ts; NativeBackupCoverageTest; NativeBackupRestoreCoordinatorTest; BackupRestoreTransactionFailureTest; cross-platform encrypted restore job. Automated populated restore is fixture-bounded; live Dropbox and unrepresented feature correction chains remain separate. |
+| A14 | WPR-0061, WPR-0055, WPR-0057 | Architecture CI, deterministic install/dependency audit and schema/backup compatibility tests. Historical A14 failure/pass rows are superseded by later exact-head runs; no current pass until the final head's required jobs complete. |
+| A15 | WPR-0040…WPR-0045, WPR-0043, WPR-0060, WPR-0062 | Visible Control Inventory; assert-visible-controls.mjs; form conformance; rendered Work/Admin/Fuel/Performance/Backup journeys. Latest disposition remains partially evidenced/not closed. Need per-instance action/precondition/effect/disabled/pending/error/recovery plus keyboard/assistive/touch evidence. |
+| A16 | WPR-0044, WPR-0045, WPR-0064, WPR-0062, WPR-0083 | Android emulator/instrumentation/overlay and process-restart tests. Physical phone/OEM acceptance explicitly remains manual; emulator is not equivalent. |
+| A17 | WPR-0056…WPR-0058, WPR-0063 | Mock Dropbox UI/transport and crypto/restore tests only. Real OAuth/account upload/download/scheduled backup/restore remains manual/external. |
+| A18 | WPR-0038, WPR-0049, WPR-0063 | Local reverse-geocode proxy/queue tests and CI local geocoder contract. Live deployed provider/network/rate-limit/attribution acceptance remains manual/external. |
+
+**Architecture G-series — all 24 titled gaps mapped**
+
+| Existing gap | Atomic requirement destinations | Current treatment |
+|---|---|---|
+| G-01 Work application ownership/presentation hook | WPR-0030…WPR-0039, WPR-0054, WPR-0061 | Keep presentation hook ownership and domain workflow ownership separately evidenced. |
+| G-02 Primary screen composition hard-coded | WPR-0080, WPR-0061 | Architecture/presentation replaceability; not a new business behaviour. |
+| G-03 Performance screen derivation | WPR-0050…WPR-0052, WPR-0061 | Performance controller boundary does not prove screen has no duplicate derived state. |
+| G-04 Application bootstrap composition/dispatch | WPR-0020, WPR-0075…WPR-0078, WPR-0082, WPR-0061 | Inspect exact startup owner and no-Admin/automatic-pair setup. |
+| G-05 Shell/global overlay replaceability | WPR-0044, WPR-0045, WPR-0080, WPR-0061 | Overlay lifecycle and shell ownership remain separate. |
+| G-06 Feature code placement across shared packages | WPR-0061 | Preserve feature-owned domain/application boundaries. |
+| G-07 Trip Financial runtime composition | WPR-0033…WPR-0035, WPR-0040…WPR-0042, WPR-0061 | Form presentation adapter and financial source/service ownership are distinct. |
+| G-08 Feature presentation context typing | WPR-0043, WPR-0061, WPR-0062 | Presentation typing/accessibility boundary, not domain state. |
+| G-09 Static checker completeness | WPR-0061 | Current Kotlin/TS checks prove specific forbidden edges only; do not generalize. |
+| G-10 Feature registry/backup participant completeness | WPR-0056, WPR-0055, WPR-0061 | Canonical 11-feature owner inventory and live registry parity. |
+| G-11 Production-path recovery matrix | WPR-0023, WPR-0037, WPR-0041, WPR-0045, WPR-0046, WPR-0058, WPR-0083 | Every recovery boundary requires a named owner/test; matrix remains incomplete. |
+| G-12 Diagnostics/privacy end-to-end | WPR-0060, WPR-0062 | Bounded/redacted tests do not yet prove every producer/reader. |
+| G-13 Finance participant manifests | WPR-0056, WPR-0057 | Preserve Finance owner/participant normalization and parity. |
+| G-14 Backup manifest metadata portability | WPR-0056…WPR-0058 | Cross-platform manifest and source revision normalization. |
+| G-15 Feature validator parity | WPR-0055…WPR-0058 | Validator semantics across browser/Room; generated vs duplicated implementation remains architecture issue. |
+| G-16 Full restore acceptance | WPR-0056…WPR-0058 | Complete feature graph, not isolated feature only. |
+| G-17 Cross-platform restore transactions | WPR-0053, WPR-0057, WPR-0058 | Canonical package and rollback/recovery proof. |
+| G-18 Cross-feature refs/correction chains | WPR-0048, WPR-0056…WPR-0058 | Populated correction-chain and relationship graph restore. |
+| G-19 Maintenance provenance round-trip | WPR-0071, WPR-0048, WPR-0056…WPR-0058 | Rate/accrual/correction history. |
+| G-20 Business Expense links/correction heads | WPR-0072…WPR-0074, WPR-0048, WPR-0056…WPR-0058 | Vehicle/trip/Fuel evidence/correction references. |
+| G-21 Compliance history/overlap/review | WPR-0070, WPR-0069, WPR-0048, WPR-0056…WPR-0058 | Renewal/overlap/correction graph. |
+| G-22 Driver assignment-to-Vehicle integrity | WPR-0020, WPR-0030, WPR-0077, WPR-0078, WPR-0055…WPR-0058 | Retain historical compatibility relationship; current single pair auto-establishes, no assignment UI. |
+| G-23 Performance source/recovery/correction provenance | WPR-0050…WPR-0052, WPR-0048, WPR-0056…WPR-0058 | Settings/source/provenance/correction snapshot. |
+| G-24 Work intents/outbox/Log Book recovery | WPR-0025…WPR-0028, WPR-0036…WPR-0037, WPR-0054, WPR-0058 | Durable event, sidecar, outbox and consumer receipt remain distinct linked obligations. |
+
+**Phase 4B Group crosswalk and current disposition (from Phase 4B Gap Register latest dated entries)**
+
+| Group | Atomic destinations | Latest disposition retained |
+|---|---|---|
+| 1 authoritative store | WPR-0053, WPR-0054, WPR-0061 | Re-audit every production write path, including WebView and overlay. |
+| 2 atomic durability | WPR-0054, WPR-0058 | Partial; remaining feature-owned multi-record transactions require inventory and targeted failure injection only where distinct partial-commit windows exist. |
+| 3 idempotency/concurrency | WPR-0025, WPR-0028, WPR-0054, WPR-0058 | Partial; simultaneous duplicate receiver delivery against production consumer remains open. |
+| 4 startup/resume/interruption | WPR-0023, WPR-0041, WPR-0045, WPR-0058, WPR-0083 | Partial; full production-path matrix and physical OS/OEM gates. |
+| 5 event GPS | WPR-0036, WPR-0037, WPR-0074 | Partial; six event triggers, distinct fix, permission/unavailable/timeout/retry and physical limitation. |
+| 6 UTC/04:00 | WPR-0024…WPR-0026, WPR-0039 | Software gap: clock changes, downtime across boundary and one logical rotation. |
+| 7 offline/network | WPR-0047, WPR-0057, WPR-0063 | Software gap: audit every network call and replay order. |
+| 8 PWA/overlay parity | WPR-0004, WPR-0044, WPR-0045, WPR-0053, WPR-0054 | Software gap: all supported commands and pending/final state parity. |
+| 9 registration/compatibility | WPR-0055…WPR-0057, WPR-0061 | Implementation evidence complete at prior checkpoint; final CI exact-head still required. |
+| 10 backup/restore | WPR-0056…WPR-0058 | Owner-specific semantic tests plus shared browser/Room rollback; physical/external gates remain. |
+| 11 diagnostics | WPR-0060 | Partial; every diagnostic entry point needs privacy/non-interference trace. |
+| 12 architecture enforcement | WPR-0061 | Checkpoint passed at prior run; ongoing regression gate, not universal boundary proof. |
+| 13 migration/backup compatibility | WPR-0055…WPR-0058 | Implementation evidence complete at prior checkpoint; final CI exact-head still required. |
+| 14 full required regression | All applicable WPRs | Release gate only; six required gates must pass on frozen final head. |
+| 15 overlay ergonomics | WPR-0044, WPR-0045, WPR-0062, WPR-0064 | Emulator evidence partial; physical device/OEM remains manual. |
+| 16 form conformance | WPR-0040…WPR-0043, WPR-0041, WPR-0042 | Partial; 19-form PWA durable draft proof exists; native per-form action/Room draft parity including Loan Settlement remains open. |
+
+**PR #99 B0/B1/B2 and eight-condition crosswalk**
+- B0/B0a entry-path audit maps every actual UI/action-to-command path to WPR-0020…WPR-0038, WPR-0040…WPR-0048, WPR-0065…WPR-0078. Test fixture loaders are not entry-path evidence.
+- B0b targeted test-gap backlog maps to WPR-0023, WPR-0031…WPR-0035, WPR-0041…WPR-0048, WPR-0055…WPR-0058, WPR-0060, WPR-0062…WPR-0064, WPR-0074, WPR-0077…WPR-0083. Each B0b numbered item is an execution instruction, not a new product requirement.
+- B1 Driver Workflow persistence/lifecycle maps to WPR-0020…WPR-0039, WPR-0054, WPR-0083.
+- B2 browser/Android data and backup coverage maps to WPR-0048, WPR-0051, WPR-0053…WPR-0064, WPR-0069…WPR-0078.
+- Track A restore/recovery foundation maps to WPR-0053…WPR-0061; Track B populated semantic parity maps to WPR-0050…WPR-0058 and source-specific WPR rows supplying the fixture.
+- PR #99's eight whole-contract completion conditions are release/evidence gates, not extra business requirements: (1) complete normative-to-evidence map and real entry paths → all WPRs; (2) independent Dexie/Room authority → WPR-0053…WPR-0055; (3) populated cross-runtime semantic/calc/restore parity → WPR-0050…WPR-0058 and relevant source rows; (4) every critical gap closed or owner-accepted → all open WPRs and existing A/G/Phase4B gaps; (5) negative/boundary/interruption/recovery plus manual gates → WPR-0023, WPR-0036…WPR-0047, WPR-0055…WPR-0064, WPR-0074, WPR-0083; (6) matrix/gap/contract/PR metadata consistency → this register plus owner matrices/PR; (7) exact-final-head required CI → final release gate; (8) PR open/draft/unmerged unless authorized → PR metadata gate.
+- Historical Stage 1–6, B0a/B0b and PR #99 closeout headings are checkpoints and work sequencing labels. They are not separate atomic requirement IDs. Their named test/assertion evidence must be retained with original SHA/run; a later WPR mapping does not make historical test execution current-head evidence.
+
+**Current matrix reconciliation status:** stable A01–A18, G-01…G-24 and Phase 4B Groups 1–16 have been mapped to child-level canonical destinations. PR #99 B0/B0a/B0b/B1/B2 and §1A eight conditions have been mapped at workstream/gate level. Remaining work is row-by-row audit of the long PR #99 evidence ledger and owner-specific feature matrices/audits, including each dated correction, exact source path, test assertion, status and supersession relation. Do not publish final deduplicated totals until that pass is complete.
