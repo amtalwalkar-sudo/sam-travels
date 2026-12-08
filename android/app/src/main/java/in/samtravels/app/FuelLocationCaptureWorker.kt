@@ -143,8 +143,8 @@ class FuelLocationCaptureWorker(context: Context, parameters: WorkerParameters) 
                 kotlin.math.abs(System.currentTimeMillis() - transitionMillis)).coerceAtLeast(1L)
             latch.await(minOf(LOCATION_TIMEOUT_MS, remaining), TimeUnit.MILLISECONDS)
             result.get()
-        } catch (_: SecurityException) {
-            null
+        } catch (failure: SecurityException) {
+            throw failure
         } catch (_: Exception) {
             null
         } finally {
