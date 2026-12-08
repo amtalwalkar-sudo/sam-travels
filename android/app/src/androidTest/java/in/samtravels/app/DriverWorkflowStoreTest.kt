@@ -70,6 +70,32 @@ class DriverWorkflowStoreTest {
             .getJSONObject("value").getInt("revision"))
     }
 
+    @Test fun businessActionCommitsWithPendingGpsEvidenceAndEvidenceReplayNeverDuplicatesAction() {
+        val transitionAt = java.time.Instant.now()
+        val eventId = "gps-independent-event"
+        val command = command(eventId).put("transitionAt", transitionAt.toString())
+        DriverWorkflowStore.queue(db, command)
+
+        val recorded = DriverWorkflowStore.complete(db, eventId, null, transitionAt)
+        assertEquals("shift_active", recorded.getString("state"))
+        assertEquals(1, recorded.getInt("revision"))
+        assertEquals("recorded", DriverWorkflowStore.getIntent(db, eventId)!!.getString("status"))
+        assertEquals("pending", DriverWorkflowStore.getGpsEvidence(db, eventId)!!.getString("status"))
+        assertEquals(1, db.logBookEvents().list().size)
+        assertEquals(1, db.records().list().count { it.id.startsWith("driver-outbox:") })
+
+        DriverWorkflowStore.complete(db, eventId, null, transitionAt)
+        assertEquals(1, db.logBookEvents().list().size)
+        assertEquals(1, db.records().list().count { it.id.startsWith("driver-outbox:") })
+        assertEquals(1, DriverWorkflowStore.snapshot(db).getInt("revision"))
+
+        DriverWorkflowStore.recordGpsEvidence(db, eventId, gps(), java.time.Instant.now())
+        assertEquals("verified", DriverWorkflowStore.getGpsEvidence(db, eventId)!!.getString("status"))
+        assertEquals(1, db.logBookEvents().list().size)
+        assertEquals(1, db.records().list().count { it.id.startsWith("driver-outbox:") })
+        assertFalse(JSONObject(db.logBookEvents().list().single().json).has("gps"))
+    }
+
     @Test fun failedGpsValidationLeavesIntentPendingAndProjectionUnchanged() {
         DriverWorkflowStore.queue(db, command("event-bad-gps"))
         var rejected = false
@@ -238,6 +264,7 @@ class DriverWorkflowStoreTest {
             "state" to "CREATE TRIGGER fail_state BEFORE INSERT ON records WHEN NEW.id='driver-state' BEGIN SELECT RAISE(ABORT, 'injected_state_failure'); END",
             "intent" to "CREATE TRIGGER fail_intent BEFORE INSERT ON records WHEN NEW.id='driver-intent:fault-intent' BEGIN SELECT RAISE(ABORT, 'injected_intent_failure'); END",
             "outbox" to "CREATE TRIGGER fail_outbox BEFORE INSERT ON records WHEN NEW.id='driver-outbox:1' BEGIN SELECT RAISE(ABORT, 'injected_outbox_failure'); END",
+            "evidence" to "CREATE TRIGGER fail_evidence BEFORE INSERT ON records WHEN NEW.id='location-evidence:driver_event:fault-evidence' BEGIN SELECT RAISE(ABORT, 'injected_evidence_failure'); END",
         )
         boundaries.forEach { (boundary, sql) ->
             val local = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java)
@@ -246,6 +273,7 @@ class DriverWorkflowStoreTest {
                 "logbook" -> "fault-logbook"
                 "state" -> "fault-state"
                 "intent" -> "fault-intent"
+                "evidence" -> "fault-evidence"
                 else -> "fault-outbox"
             }
             try {
