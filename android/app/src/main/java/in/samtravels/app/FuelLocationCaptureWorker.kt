@@ -9,6 +9,7 @@ import android.os.Looper
 import androidx.work.BackoffPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
@@ -28,6 +29,9 @@ internal object FuelLocationCaptureScheduler {
         val request = OneTimeWorkRequestBuilder<FuelLocationCaptureWorker>()
             .setInputData(workDataOf("eventId" to eventId))
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.SECONDS)
+            // Evidence has a strict 30-second event window. Ask WorkManager to
+            // start promptly; quota exhaustion falls back safely to normal work.
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(
             "sam-travels-fuel-gps-" + eventId,
