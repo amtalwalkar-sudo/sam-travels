@@ -3,7 +3,6 @@ package `in`.samtravels.app
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
-import android.os.Handler
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
@@ -14,14 +13,11 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.text.InputType
 import java.math.BigDecimal
-import java.util.concurrent.Executor
 
 /** Focused native presentation adapter for the shared cancellation-fee v1 form. */
 class DriverCancellationFeePanel(
     private val context:Context,
-    private val db:LocalDatabase,
-    private val executor:Executor,
-    private val main:Handler,
+    private val financialActions:DriverFinancialFormActions,
     private val onRefresh:(String)->Unit,
 ) {
     private val visual=DriverPresentationContract.fromAssets(context)
@@ -56,7 +52,7 @@ class DriverCancellationFeePanel(
                     val currentTrip=tripId?:return
                     val paise=parsePaise(s?.toString().orEmpty())
                     saveButton?.isEnabled=paise!=null
-                    executor.execute { runCatching { DriverCancellationFeeStore.updateCancellationFeeDraft(db,currentTrip,paise) } }
+                    financialActions.updateCancellationFeeDraft(currentTrip,paise)
                 }
             })
         }
@@ -104,15 +100,9 @@ class DriverCancellationFeePanel(
         val fee=parsePaise(input?.text?.toString().orEmpty())
         if(fee==null) { label?.text="Enter a valid fee; ₹0 is allowed";label?.setTextColor(visual.state("error").text);return }
         saveButton?.isEnabled=false
-        executor.execute {
-            try {
-                NativeStartupRecovery.ensure(db)
-                DriverCancellationFeeStore.updateCancellationFeeDraft(db,currentTrip,fee)
-                DriverCancellationFeeStore.submitCancellationFee(db,currentTrip,fee)
-                main.post { hasLocalEdits=false;onRefresh("Cancellation fee saved") }
-            } catch(error:Exception) {
-                main.post { onRefresh("Cancellation fee not saved · "+(error.message?:"retry")) }
-            }
+        financialActions.submitCancellationFee(currentTrip,fee) { message ->
+            if (message == "Cancellation fee saved") hasLocalEdits=false
+            onRefresh(message)
         }
     }
 
