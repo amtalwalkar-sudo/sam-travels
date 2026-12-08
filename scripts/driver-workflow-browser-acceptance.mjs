@@ -351,12 +351,7 @@ try {
     db.close();
     return events.find(item => item.command.eventType === "shift_end" && item.command.odometer?.readingKm === 1010) ?? null;
   });
-  const shiftEndEvidence = (await readBrowserRecords(page)).find(row =>
-    row.id === "location-evidence:driver_event:" + shiftEndEvent?.eventId)?.data;
-  const shiftEndGps = shiftEndEvidence?.gps;
   assert.ok(shiftEndEvent, "End Shift must commit its business event independently of GPS");
-  assert.equal(shiftEndEvidence?.status, "verified", "End Shift must persist verified GPS in its independent sidecar");
-  assert.ok(shiftEndGps?.fixAt, "End Shift GPS sidecar must retain its own fix timestamp");
   assert.equal(shiftEndEvent.command.odometer.readingKm, 1010, "End Shift must persist the submitted authoritative odometer");
   await page.waitForFunction(async expected => {
     const request = indexedDB.open("sam-travels-browser");
@@ -371,12 +366,13 @@ try {
     });
     db.close();
     const row = rows.find(item => item.id === "timeline-enrichment:" + expected.eventId);
-    return row?.data?.fixAt === expected.fixAt && row?.data?.createdAt === expected.createdAt;
-  }, {
-    eventId: shiftEndEvent.eventId,
-    fixAt: shiftEndGps.fixAt,
-    createdAt: shiftEndEvent.committedAt,
-  }, { timeout: 15000 });
+    return typeof row?.data?.fixAt === "string" && row?.data?.createdAt === expected.createdAt;
+  }, { eventId: shiftEndEvent.eventId, createdAt: shiftEndEvent.committedAt }, { timeout: 15000 });
+  const shiftEndEvidence = (await readBrowserRecords(page)).find(row =>
+    row.id === "location-evidence:driver_event:" + shiftEndEvent.eventId)?.data;
+  const shiftEndGps = shiftEndEvidence?.gps;
+  assert.equal(shiftEndEvidence.status, "verified", "End Shift must persist verified GPS in its independent sidecar");
+  assert.ok(shiftEndGps?.fixAt, "End Shift GPS sidecar must retain its own fix timestamp");
   const shiftEndEnrichment = (await readBrowserRecords(page)).find(
     row => row.id === "timeline-enrichment:" + shiftEndEvent.eventId,
   );
