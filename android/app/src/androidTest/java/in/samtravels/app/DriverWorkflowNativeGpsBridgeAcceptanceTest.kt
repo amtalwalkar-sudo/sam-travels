@@ -23,7 +23,7 @@ class DriverWorkflowNativeGpsBridgeAcceptanceTest {
         @Volatile var removals = 0
 
         override fun bestProvider(): String = "gps"
-        override fun requestLocationUpdates(provider: String, listener: LocationListener, looper: Looper) {
+        override fun requestLocationUpdates(provider: String, listener: LocationListener, looper: Looper?) {
             assertEquals(Looper.getMainLooper(), looper)
             requests += 1
             this.listener = listener
