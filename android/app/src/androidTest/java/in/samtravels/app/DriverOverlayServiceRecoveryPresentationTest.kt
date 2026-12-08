@@ -17,7 +17,7 @@ class DriverOverlayServiceRecoveryPresentationTest : DriverOverlayServicePresent
             DriverTripFinancialStore.createPendingObligation(db, tripId, "overlay-startup-financial-event", now, null)
             DriverTripFinancialStore.ensureDraft(db, tripId)
         }) { _, db ->
-            val transitionAt = java.time.Instant.now().minusSeconds(120).toString()
+            val transitionAt = java.time.Instant.now().minusSeconds(180).toString()
             val commandId = "overlay-startup-pending-trip"
             val command = JSONObject()
                 .put("schemaVersion", 1).put("workflowVersion", 2)
@@ -43,8 +43,9 @@ class DriverOverlayServiceRecoveryPresentationTest : DriverOverlayServicePresent
             })
             assertEquals("The original action is recorded exactly once", "recorded",
                 DriverWorkflowStore.getIntent(db, commandId)!!.getString("status"))
-            assertEquals("The late GPS window affects evidence only", "failed",
-                DriverWorkflowStore.getGpsEvidence(db, commandId)!!.getString("status"))
+            assertTrue("Expired GPS evidence must fail independently after the business action is committed", waitUntil {
+                DriverWorkflowStore.getGpsEvidence(db, commandId)?.optString("status") == "failed"
+            })
             assertEquals("gps_recovery_window_expired",
                 DriverWorkflowStore.getGpsEvidence(db, commandId)!!.getString("reason"))
             assertEquals("The committed event is never duplicated", 1,
