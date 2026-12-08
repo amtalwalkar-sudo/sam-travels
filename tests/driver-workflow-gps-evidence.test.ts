@@ -79,6 +79,24 @@ describe("driver workflow independent GPS evidence", () => {
   expect((await browserDatabase.table("driverOutbox").toArray())).toHaveLength(1);
  });
 
+ it("records the action when a supplied GPS fix is inaccurate and fails only its evidence",async()=>{
+  const repo=new DexieDriverWorkflowRepository();
+  const transitionAt=new Date().toISOString();
+  const command=createDriverCommand(await repo.getSnapshot(),"shift_start","pwa","gps-invalid-does-not-block",transitionAt);
+  const service=new DriverWorkflowService(repo,{capture:async at=>({...gps,horizontalAccuracyM:51,fixAt:at})});
+  const result=await service.dispatchBackground(command);
+  expect(result.status).toBe("recorded");
+  for(let attempt=0;attempt<20&&(await repo.getGpsEvidence(command.eventId))?.status==="pending";attempt++){
+   await new Promise(resolve=>setTimeout(resolve,0));
+  }
+  expect(await repo.getSnapshot()).toMatchObject({state:"shift_active",revision:1,lastEventId:command.eventId});
+  expect(await repo.getIntent(command.eventId)).toMatchObject({status:"recorded"});
+  expect(await repo.getGpsEvidence(command.eventId)).toMatchObject({status:"failed",reason:"accuracy_exceeds_50m"});
+  expect(await repo.listEvents()).toHaveLength(1);
+  expect((await browserDatabase.driverOutbox.toArray())).toHaveLength(1);
+  expect(await repo.listEvents()).toMatchObject([{gps:undefined,evidenceStatus:"pending"}]);
+ });
+
  it("records a driver action before GPS finishes and verifies evidence in the background",async()=>{
   const repo=new DexieDriverWorkflowRepository();
   const transitionAt=new Date().toISOString();
