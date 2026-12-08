@@ -4,15 +4,16 @@ import { TimelineEnrichmentQueue } from "../packages/features/timeline";
 import { browserDatabase } from "../packages/storage-browser/src/database";
 import { DexieRecordRepository } from "../packages/storage-browser/src";
 import type { DriverEvent } from "../packages/domain/src/driver-workflow";
+import type { GpsFix } from "../packages/core/src/types";
 
-function event(eventId: string): DriverEvent {
+function event(eventId: string): DriverEvent & Readonly<{ gps: GpsFix }> {
   return {
     eventId,
     command: { eventType: "trip_create", transitionAt: "2026-11-08T03:00:00.000Z" },
     gps: { latitude: 19.076, longitude: 72.8777, horizontalAccuracyM: 8, fixAt: "2026-11-08T03:00:00.000Z", provider: "gps" },
     committedAt: "2026-11-08T03:00:00.000Z",
     revision: 1,
-  } as unknown as DriverEvent;
+  } as unknown as DriverEvent & Readonly<{ gps: GpsFix }>;
 }
 
 describe("Timeline enrichment source reconciliation", () => {
@@ -58,7 +59,7 @@ describe("Timeline enrichment source reconciliation", () => {
   it("keeps future source-event time separate from persisted envelope lifecycle time", async () => {
     const records = new DexieRecordRepository();
     const now = Date.parse("2026-12-02T16:41:08.000Z");
-    const source = { ...event("event-future-source"), committedAt: "2026-12-03T05:00:00+05:30" } as DriverEvent;
+    const source = { ...event("event-future-source"), committedAt: "2026-12-03T05:00:00+05:30" } as DriverEvent & Readonly<{ gps: GpsFix }>;
     const queue = new TimelineEnrichmentQueue(records, { run: operation => operation() },
       { provider: "geoapify", reverse: vi.fn(async () => "Mumbai") }, () => now);
 
