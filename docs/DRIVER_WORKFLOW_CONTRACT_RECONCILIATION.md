@@ -309,3 +309,10 @@ The Android 120-second sidecar window mismatch is an additional confirmed code/t
 
 
 The follow-on test inspection also found android/app/src/androidTest/java/in/samtravels/app/DriverRecoveryPolicyTest.kt explicitly accepts a pending event at +119 seconds, rejects only at +121 seconds, expects 105,000 ms remaining after 15 seconds, and caps the acquisition deadline at 120,000 ms. This independently confirms the two-minute window is deliberately encoded in the recovery-policy test suite, not only in DriverTransitionPolicyTest. Both test classes conflict with the normative 30-second rule and must be corrected together with both 120,000 ms constants.
+
+
+## 20. Driver-event GPS attempt-count authority conflict — 2026-12-09
+
+The current Driver Location Reliability Implementation specifies three attempts at approximately 10-second intervals, matching MAX_ATTEMPTS=3 in Android. An earlier user-approved project requirement specifies 12 bounded attempts at 10-second intervals. These statements conflict; neither is silently treated as superseding the other. The canonical register tracks AUTH-11 and requires explicit owner confirmation before changing the attempt count.
+
+The strict original 30-second event-to-fix window and <=50m accuracy are independent of attempt count and remain binding. The 120-second Android policy/test acceptance recorded in §17 is a confirmed violation regardless of the selected attempt count. Do not lengthen the evidence window to accommodate more attempts.
