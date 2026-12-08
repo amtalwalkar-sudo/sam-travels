@@ -24,3 +24,15 @@ export function isDriverWorkflowBlockedByForms(input: DriverFormWorkflowGateInpu
     input.pendingDriverIntents > 0 ||
     input.pendingBoundary;
 }
+
+/**
+ * End Shift follows the approved distinction: pending Fare may remain open,
+ * but cancellation fees and stale/unavailable prerequisite reads may not.
+ */
+export function isDriverShiftEndBlockedByForms(input: DriverFormWorkflowGateInput): boolean {
+  return !input.cancellationFeesReady ||
+    input.pendingCancellationFees > 0 ||
+    input.cancellationFeeBusy ||
+    input.pendingDriverIntents > 0 ||
+    input.pendingBoundary;
+}
