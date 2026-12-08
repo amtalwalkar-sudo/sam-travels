@@ -229,7 +229,10 @@ export class FeatureRecordService<Data> {
         { id: record.id, expectedRevision: null, next: record },
         ...mutations,
       ]);
-      if (!committed) throw new Error("feature_record_sidecar_commit_conflict");
+      if (!committed) {
+        if (await this.repository.get(record.id)) throw new Error("feature_record_already_exists:" + record.id);
+        throw new Error("feature_record_sidecar_commit_conflict");
+      }
       return record;
     }
     const committed = await this.repository.compareAndSet(input.id, null, record);
