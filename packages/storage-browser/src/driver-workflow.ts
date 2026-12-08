@@ -238,6 +238,10 @@ export class DexieDriverWorkflowRepository implements DriverWorkflowRepository{
   const rows=await browserDatabase.records.where("id").startsWith("location-evidence:driver_event:").toArray();
   return rows.map(row=>row.data as LocationEvidenceRecordV1).filter(row=>row.status==="pending");
  }
+ async listGpsEvidence():Promise<LocationEvidenceRecordV1[]>{
+  const rows=await browserDatabase.records.where("id").startsWith("location-evidence:driver_event:").toArray();
+  return rows.map(row=>row.data as LocationEvidenceRecordV1);
+ }
  async recordGpsEvidence(eventId:string,gps:GpsFix,now=new Date().toISOString()):Promise<void>{
   await browserDatabase.transaction("rw",browserDatabase.records,events(),async()=>{
    const event=await events().get(eventId);if(!event)throw new Error("driver_event_missing");assertDriverEventContract(event);
