@@ -102,41 +102,36 @@ class DriverOverlayService:Service(){
    try{
     NativeStartupRecovery.ensure(db)
     startupRecoveryReady=true
-    val intent=DriverWorkflowStore.firstPendingLocation(db, "native_overlay")?:run{
-     android.util.Log.i("DriverOverlayService", "startup_recovery_no_pending_intent")
-     main.post{
-      startupPendingRecoverySettled=true; refresh()
-     }
-     return@execute
+    val legacyPending=DriverWorkflowStore.listIntents(db).filter{intent->
+     val command=intent.optJSONObject("command")
+     command?.optString("originSurface")=="native_overlay"&&
+      intent.optString("status") in setOf("pending_location","needs_attention")
     }
-    android.util.Log.i("DriverOverlayService", "startup_recovery_pending_intent_found")
-    val command=intent.optJSONObject("command")?:error("pending_command_missing")
-    val id=command.optString("eventId")
-    if(!DriverRecoveryPolicy.isWithinGpsWindow(command.getString("transitionAt"))){
-     DriverWorkflowStore.markNeedsAttention(db,id,"gps_recovery_window_expired")
-     main.post{
-      startupPendingRecoverySettled=true
-      refresh("Action retained · GPS evidence window expired; review required")
+    for(intent in legacyPending){
+     val command=intent.optJSONObject("command")?:continue
+     val id=command.optString("eventId")
+     runCatching{
+      if(intent.optString("status")=="needs_attention")DriverWorkflowStore.reactivate(db,id)
+      DriverWorkflowStore.complete(db,id,null)
+     }.onFailure{error->
+      android.util.Log.w("DriverOverlayService","legacy_action_recovery_deferred eventId=$id reason=${error.message}")
      }
-     return@execute
     }
-    val resumed=DriverWorkflowStore.reactivate(db,id)
+    val pendingEvidence=DriverWorkflowStore.listPendingGpsEvidence(db)
+    pendingEvidence.forEach{evidence->
+     val id=evidence.optString("subjectId")
+     if(id.isNotBlank())runCatching{DriverLocationCaptureScheduler.schedule(applicationContext,id)}
+      .onFailure{DriverWorkflowStore.markGpsEvidenceFailed(db,id,"evidence_worker_schedule_failed")}
+    }
     main.post{
-
-     if(transitionInFlight||activeLocationEventId!=null){
-      startupPendingRecoverySettled=true
-      refresh()
-      return@post
-     }
-     acquireLocation(id,command,resumed)
      startupPendingRecoverySettled=true
-     refresh()
+     refresh(if(legacyPending.isNotEmpty())"Saved actions recovered · GPS evidence continues in background" else null)
     }
    }catch(error:Exception){
     main.post{
      startupRecoveryReady=false
      startupPendingRecoverySettled=false
-     refresh("Pending action retained · "+(error.message?:"recovery deferred"))
+     refresh("Pending action recovery unavailable · "+(error.message?:"recovery deferred"))
     }
    }
   }
