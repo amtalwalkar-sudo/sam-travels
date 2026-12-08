@@ -297,3 +297,12 @@ The historical statements in §§5 and 10 that the new Fare-after-End-Shift and 
 - All commits after 91ab0225ca1fce81d80361938a1152217a4685b8 through the current PR #126 head 01afb457443540f402c9bdb20ad0e76ce251a66a are documentation-only. The current head has a new CI run pending; do not carry the 91ab Web pass or Android failure forward as if they were new runs on the current docs head.
 
 The test correction status does not close the product decision in DG-04 about starting a later shift while an earlier Fare remains pending.
+
+
+## 19. Documentation-head workflow cancellation and current CI truth — 2026-12-09
+
+This entry supersedes §18's statement that the intermediate documentation-head workflow was pending. Run #48185224714 on intermediate docs-only SHA 4626019cdc7c7e760b9eb462055e143230608cb4 completed with Architecture success, Web/Android/Production geocoder/Cross-platform backup cancelled, and Integrated regression failure. The integrated job failed because its required check results were cancelled; its log shows WEB_RESULT=cancelled, ANDROID_RESULT=cancelled, CROSS_PLATFORM_BACKUP_RESULT=cancelled and GEOCODER_RESULT=cancelled. This is not evidence of a new product-code failure, and it is not a green run.
+
+Current PR #126 head is 54dd32e7975f53e8f5928c8208bb0198957b31cb; commits after code-bearing head 91ab0225ca1fce81d80361938a1152217a4685b8 are documentation-only. The current head has no completed PR workflow run in the fetched commit-run list. The last code-bearing CI result remains run #48177800941: Web and Architecture passed; Android failed at the deterministic 04:00 failure-injection target-date mismatch; integrated regression failed; geocoder and cross-platform restore were skipped. The separate GPS workflow passed, but does not override required CI.
+
+The Android 120-second sidecar window mismatch is an additional confirmed code/test violation recorded in §17 and canonical register §12.30. Both it and the 04:00 test-fixture mismatch remain open. Do not report the current PR head green or use the cancelled run as acceptance evidence.
