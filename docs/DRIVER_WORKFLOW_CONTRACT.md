@@ -39,6 +39,8 @@ Authority: this contract owns the driver workflow's product semantics. It supple
 - Do not interrupt an active trip with an odometer pop-up. If no trip is active at 04:00, present the confirmation then. If a trip is in pickup approach, wait until it is cancelled and its mandatory cancellation-fee entry is saved. If a ride is active, wait until End ride and the Fare form are saved. Then present the odometer confirmation. The Online session remains active throughout.
 - A manually ended shift records its actual transition timestamp and its own event-scoped GPS evidence. Its required shift-end odometer reading must be entered before it can end.
 - A shift-end command must not be committed while an actual ride remains active or while a pickup-approach trip has not been cancelled and its mandatory cancellation-fee entry remains unsaved.
+- A pending completed-trip Fare does not block manual End Shift/Offline. The shift-end event preserves the still-pending Fare obligation for later completion; the driver cannot create another trip until that Fare is submitted.
+- A pending Cancellation Fee blocks both manual End Shift/Offline and creation of another trip. An explicitly submitted fee of ₹0 is a valid closeout.
 
 ### Shift duration presentation
 
