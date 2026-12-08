@@ -3,7 +3,6 @@ package `in`.samtravels.app
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
-import android.os.Handler
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
@@ -12,12 +11,11 @@ import android.widget.*
 import android.text.InputType
 import org.json.JSONObject
 import java.math.BigDecimal
-import java.util.concurrent.Executor
 
 /** Native presentation adapter for the shared work.trip-completed-financials v1 definition. */
 class DriverTripFinancialPanel(
- private val context:Context, private val db:LocalDatabase, private val executor:Executor,
- private val main:Handler, private val onRefresh:(String)->Unit,
+ private val context:Context, private val financialActions:DriverFinancialFormActions,
+ private val onRefresh:(String)->Unit,
 ) {
  private val visual=DriverPresentationContract.fromAssets(context)
  private val rows=linkedMapOf<String,TripForm>()
@@ -137,18 +135,15 @@ class DriverTripFinancialPanel(
   }
   private fun persistDraft(){
    val current=values()
-   executor.execute{runCatching{DriverTripFinancialStore.updateDraft(db,tripId,current)}}
+   financialActions.updateTripDraft(tripId,current)
    refreshSubmitState()
   }
   private fun submit(){
    if(!canSubmit()){onRefresh("Enter Fare and select a payer for each Toll/Parking amount");return}
    val current=values();submit.isEnabled=false
-   executor.execute{
-    try{
-     DriverTripFinancialStore.updateDraft(db,tripId,current)
-     DriverTripFinancialStore.submit(db,tripId,current)
-     main.post{onRefresh("Fare and trip financials submitted")}
-    }catch(error:Exception){main.post{onRefresh("Trip financials not submitted · "+(error.message?:"retry"))}}
+   financialActions.submitTripFinancials(tripId,current) { message ->
+    submit.isEnabled=canSubmit()
+    onRefresh(message)
    }
   }
   private fun dp(value:Int)=(value*context.resources.displayMetrics.density).toInt()
