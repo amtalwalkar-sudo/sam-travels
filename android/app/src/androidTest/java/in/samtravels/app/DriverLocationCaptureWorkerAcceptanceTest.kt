@@ -48,6 +48,73 @@ class DriverLocationCaptureWorkerAcceptanceTest {
         context.deleteDatabase(databaseName)
     }
 
+    @Test fun appStartupRecoveryRequeuesCommittedPendingDriverEvidenceAfterProcessInterruption() {
+        val packageName = context.packageName
+        listOf(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+            Manifest.permission.ACCESS_BACKGROUND_LOCATION,
+        ).forEach { permission ->
+            val result = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("pm grant $packageName $permission")
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(result).bufferedReader().use { it.readText() }
+        }
+
+        DriverOverlayDatabaseFactory.databaseNameOverrideForTests = databaseName
+        val db = DriverOverlayDatabaseFactory.open(context)
+        val eventId = "worker-startup-recovery-event"
+        val transitionAt = Instant.now().toString()
+        try {
+            DriverWorkflowIdentityTestFixtures.seed(db, "worker-startup-recovery")
+            val command = JSONObject()
+                .put("schemaVersion", 1).put("commandId", eventId).put("eventId", eventId)
+                .put("eventType", "shift_start").put("originSurface", "native_overlay")
+                .put("transitionAt", transitionAt).put("expectedPriorState", "idle")
+                .put("expectedRevision", 0).put("idempotencyKey", eventId)
+            DriverWorkflowStore.queue(db, command)
+            assertEquals("shift_active", DriverWorkflowStore.complete(db, eventId, null).getString("state"))
+            assertEquals("pending", DriverWorkflowStore.getGpsEvidence(db, eventId)!!.getString("status"))
+        } finally {
+            db.close()
+        }
+
+        val backend = FakeBackend()
+        DriverLocationSourceFactory.overrideForTests = AndroidDriverLocationSource(backend)
+        DriverLocationCaptureScheduler.scheduleRecovery(context)
+        val deadline = SystemClock.uptimeMillis() + 15_000L
+        while (SystemClock.uptimeMillis() < deadline && backend.requested.size < 2) {
+            SystemClock.sleep(50)
+        }
+        assertEquals("Startup recovery must re-enqueue both location providers", listOf("gps", "network"), backend.requested)
+        val fix = Location("network").apply {
+            latitude = 19.0761
+            longitude = 72.8778
+            accuracy = 12f
+            time = Instant.parse(transitionAt).toEpochMilli()
+            elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+        }
+        backend.listener!!.onLocationChanged(fix)
+
+        val uniqueName = "sam-travels-driver-gps-" + eventId
+        val workManager = WorkManager.getInstance(context)
+        val workerDeadline = SystemClock.uptimeMillis() + 15_000L
+        var workInfos = emptyList<WorkInfo>()
+        while (SystemClock.uptimeMillis() < workerDeadline) {
+            workInfos = workManager.getWorkInfosForUniqueWork(uniqueName).get(2, TimeUnit.SECONDS)
+            if (workInfos.any { it.state.isFinished }) break
+            SystemClock.sleep(100)
+        }
+        assertTrue("Recovered event evidence worker must finish successfully: $workInfos",
+            workInfos.any { it.state == WorkInfo.State.SUCCEEDED })
+        val verifiedDb = DriverOverlayDatabaseFactory.open(context)
+        try {
+            assertEquals("verified", DriverWorkflowStore.getGpsEvidence(verifiedDb, eventId)!!.getString("status"))
+            assertEquals("Startup recovery must never replay the committed shift action", 1, DriverWorkflowStore.listEvents(verifiedDb).size)
+            assertEquals(1, verifiedDb.records().list().count { it.id.startsWith("driver-outbox:") })
+        } finally {
+            verifiedDb.close()
+        }
+    }
+
     @Test fun workManagerCapturesFreshFixCommitsSidecarAndSchedulesTimelineDrain() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val packageName = context.packageName
