@@ -12,7 +12,7 @@ import android.text.InputType
 import org.json.JSONObject
 
 /** Native presentation adapter for the shared work.trip-completed-financials v1 definition. */
-class DriverTripFinancialPanel(
+internal class DriverTripFinancialPanel(
  private val context:Context, private val financialActions:DriverFinancialFormActions,
  private val onRefresh:(String)->Unit,
 ) {
