@@ -140,6 +140,42 @@ export class TimelineEnrichmentQueue {
       .filter(row => row.id.startsWith(TIMELINE_ENRICHMENT_RECORD_PREFIX + "fuel:"))
       .map(row => [row.id, row] as const));
     let recovered = 0;
+    const ensureFuelEvidence = async (
+      eventId: string,
+      transitionAt: string,
+      now: string,
+      timelineData?: TimelineEnrichmentRecord,
+    ) => {
+      const evidenceId = fuelEvidenceId(eventId);
+      const existingEvidence = await this.records.get<LocationEvidenceRecordV1>(evidenceId);
+      if (existingEvidence) {
+        if (existingEvidence.data.status === "pending" && !preservePendingForNativeWorker) {
+          const failed = failLocationEvidence(existingEvidence.data, "capture_interrupted", now);
+          await this.records.put({ ...existingEvidence, revision: existingEvidence.revision + 1,
+            updatedAt: now, data: failed });
+        }
+        return;
+      }
+      let evidence = createPendingLocationEvidence("fuel_entry", eventId, transitionAt, now);
+      const gps: GpsFix | undefined = timelineData?.captureStatus === "captured" &&
+        typeof timelineData.latitude === "number" && typeof timelineData.longitude === "number" &&
+        typeof timelineData.accuracyMeters === "number" && typeof timelineData.fixAt === "string"
+        ? { latitude: timelineData.latitude, longitude: timelineData.longitude,
+            horizontalAccuracyM: timelineData.accuracyMeters, fixAt: timelineData.fixAt,
+            provider: timelineData.gpsProvider ?? "device" }
+        : undefined;
+      if (gps) {
+        const validation = validateLocationEvidence(gps, transitionAt, Date.parse(gps.fixAt));
+        evidence = validation.accepted
+          ? verifyLocationEvidence(evidence, gps, gps.fixAt)
+          : failLocationEvidence(evidence, validation.reason, now);
+      } else if (!preservePendingForNativeWorker) {
+        evidence = failLocationEvidence(evidence,
+          timelineData?.captureReason ?? "capture_interrupted", now);
+      }
+      await this.records.put({ id: evidenceId, schemaVersion: 1, createdAt: now,
+        updatedAt: evidence.updatedAt, source: "integration", revision: 1, data: evidence });
+    };
 
     // A process can die after the purchase commits but before its separate GPS
     // placeholder is written. Reconcile from authoritative purchases so that
@@ -151,13 +187,15 @@ export class TimelineEnrichmentQueue {
       const now = new Date(this.now()).toISOString();
       const transitionAt = (purchase.data as { occurredAt?: string }).occurredAt ?? purchase.createdAt;
       if (existing) {
-        if (!existing.data.transitionAt) {
-          const migrated: TimelineEnrichmentRecord = { ...existing.data, transitionAt,
+        let timelineData = existing.data;
+        if (!timelineData.transitionAt) {
+          timelineData = { ...timelineData, transitionAt,
             capturePolicyVersion: FUEL_LOCATION_CAPTURE_POLICY_V1.version };
-          await this.writeNext(existing, migrated, now);
-          enrichmentRows.set(id, { ...existing, revision: existing.revision + 1, updatedAt: now, data: migrated });
+          await this.writeNext(existing, timelineData, now);
+          enrichmentRows.set(id, { ...existing, revision: existing.revision + 1, updatedAt: now, data: timelineData });
           recovered += 1;
         }
+        await ensureFuelEvidence(eventId, transitionAt, now, timelineData);
         continue;
       }
       const data: TimelineEnrichmentRecord = {
@@ -176,6 +214,7 @@ export class TimelineEnrichmentQueue {
         id, schemaVersion: 1, createdAt: now, updatedAt: now,
         source: "integration", revision: 1, data,
       } as RecordEnvelope<TimelineEnrichmentRecord>);
+      await ensureFuelEvidence(eventId, transitionAt, now, data);
       recovered += 1;
     }
 
