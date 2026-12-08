@@ -2,6 +2,7 @@ import type { NetworkGateway } from "../../../core/src/network";
 import type { RecordRepository } from "../../../core/src/repositories";
 import type { RecordEnvelope } from "../../../core/src/types";
 import type { DriverEvent } from "../../../domain/src/driver-workflow";
+import { validateLocationEvidence } from "../../../domain/src/location-evidence";
 import type { ReverseGeocoderAdapter, TimelineLocationEnrichment, TimelineLocationMap } from "./timeline-reverse-geocoding";
 import type { TimelineEnrichmentRecord } from "./timeline-enrichment-record";
 import { monotonicTimelineEnvelopeUpdatedAt, reconcileTimelineEnrichment } from "./timeline-enrichment-reconciliation";
@@ -94,9 +95,11 @@ export class TimelineEnrichmentQueue {
     const id = recordId(eventId);
     if (await this.records.get<TimelineEnrichmentRecord>(id)) return;
     const now = new Date(this.now()).toISOString();
+    const purchase = await this.records.get<RecordEnvelope<{ occurredAt?: string }>>(eventId.slice("fuel:".length));
+    const transitionAt = purchase?.data.occurredAt ?? now;
     const data: TimelineEnrichmentRecord = {
       eventId, status: "capture_pending", provider: "geoapify",
-      createdAt: now, attempts: 0, captureStatus: "pending",
+      createdAt: now, transitionAt, attempts: 0, captureStatus: "pending",
       capturePolicyVersion: FUEL_LOCATION_CAPTURE_POLICY_V1.version,
     };
     await this.records.put({
@@ -129,6 +132,7 @@ export class TimelineEnrichmentQueue {
         eventId, status: preservePendingForNativeWorker ? "capture_pending" : "capture_unavailable",
         provider: "geoapify", createdAt: purchase.createdAt, attempts: 0,
         captureStatus: preservePendingForNativeWorker ? "pending" : "unavailable",
+        transitionAt: (purchase.data as { occurredAt?: string }).occurredAt ?? purchase.createdAt,
         ...(preservePendingForNativeWorker ? {} : { captureReason: "capture_interrupted_before_placeholder" }),
         capturePolicyVersion: FUEL_LOCATION_CAPTURE_POLICY_V1.version,
       };
@@ -181,8 +185,11 @@ export class TimelineEnrichmentQueue {
       return false;
     }
     const now = new Date(this.now()).toISOString();
+    const transitionAt = current.data.transitionAt;
+    if (!transitionAt || Math.abs(this.now() - Date.parse(transitionAt)) > FUEL_LOCATION_CAPTURE_POLICY_V1.maxFixAgeMs) return false;
     const data: TimelineEnrichmentRecord = {
       eventId,
+      transitionAt,
       status: "capture_pending",
       provider: "geoapify",
       createdAt: current.data.createdAt,
@@ -228,37 +235,39 @@ export class TimelineEnrichmentQueue {
     const current = await this.records.get<TimelineEnrichmentRecord>(id);
     if (current && current.data.captureStatus !== "pending") return;
     const now = new Date(this.now()).toISOString();
+    const transitionAt = current?.data.transitionAt ?? now;
     const captured = input.outcome.status === "captured";
-    if (captured && (!Number.isFinite(input.outcome.latitude) || input.outcome.latitude < -90 ||
-        input.outcome.latitude > 90 || !Number.isFinite(input.outcome.longitude) ||
-        input.outcome.longitude < -180 || input.outcome.longitude > 180 ||
-        !Number.isFinite(input.outcome.accuracyMeters) || input.outcome.accuracyMeters <= 0 ||
-        input.outcome.accuracyMeters > FUEL_LOCATION_CAPTURE_POLICY_V1.maxAccuracyMeters ||
-        !Number.isFinite(Date.parse(input.outcome.fixAt)))) {
-      throw new Error("fuel_location_evidence_invalid");
-    }
+    const validation = captured ? validateLocationEvidence({
+      latitude: input.outcome.latitude, longitude: input.outcome.longitude,
+      horizontalAccuracyM: input.outcome.accuracyMeters, fixAt: input.outcome.fixAt,
+      provider: input.outcome.gpsProvider,
+    }, transitionAt, this.now()) : undefined;
+    const accepted = captured && validation?.accepted === true;
+    const captureReason = captured && !accepted ? validation?.reason ?? "fuel_location_evidence_invalid" : undefined;
     const data: TimelineEnrichmentRecord = {
       eventId: input.eventId,
-      status: captured ? "pending" : "capture_unavailable",
+      transitionAt,
+      status: accepted ? "pending" : "capture_unavailable",
       provider: "geoapify",
       createdAt: current?.data.createdAt ?? now,
       attempts: current?.data.attempts ?? 0,
-      captureStatus: input.outcome.status,
-      captureTiming: input.captureTiming,
+      captureStatus: accepted ? "captured" : captured ? "unavailable" : input.outcome.status,
+      captureTiming: accepted ? "submission_event" : captured ? "late" : input.captureTiming,
       capturePolicyVersion: FUEL_LOCATION_CAPTURE_POLICY_V1.version,
+      ...(captureReason ? { captureReason } : {}),
       ...(current?.data.captureRetryCount !== undefined
         ? { captureRetryCount: current.data.captureRetryCount } : {}),
       ...(current?.data.previousCaptureStatus
         ? { previousCaptureStatus: current.data.previousCaptureStatus } : {}),
       ...(current?.data.previousCaptureReason
         ? { previousCaptureReason: current.data.previousCaptureReason } : {}),
-      ...(captured ? {
+      ...(accepted && input.outcome.status === "captured" ? {
         latitude: input.outcome.latitude,
         longitude: input.outcome.longitude,
         accuracyMeters: input.outcome.accuracyMeters,
         fixAt: input.outcome.fixAt,
         gpsProvider: input.outcome.gpsProvider,
-      } : { captureReason: input.outcome.reason }),
+      } : { ...(input.outcome.status !== "captured" ? { captureReason: input.outcome.reason } : {}) }),
     };
     if (current) {
       await this.writeNext(current, data, now);
