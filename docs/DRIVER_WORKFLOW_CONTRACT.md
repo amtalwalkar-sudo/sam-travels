@@ -125,6 +125,8 @@ The additive v2 implementation and daily-distance projection are specified by [W
 - An explicitly entered Fare of ₹0 is valid (for example, a complimentary ride). Zero must not be treated as missing.
 - Present the Fare entry after the End ride business event has been durably recorded and the ride-duration interval has been closed. GPS evidence status is independent and must not delay the Fare workflow.
 - Keep the ended ride and its pending Fare state durable if the user leaves the form or the app is interrupted.
+- A pending Fare does not prevent manual End Shift. If the driver ends the shift before submitting Fare, the Fare obligation remains available while Work is Offline. Submitting it later closes the financial obligation only; it must not reopen the ended shift, synthesize a new shift, or create a trip. A subsequent shift requires the driver's explicit Start shift action.
+- If the shift is still active when Fare is submitted, Work remains `shift_active` subject to any pending 04:00 boundary or other valid workflow gate; the driver must still manually swipe Going to pickup to create another trip.
 
 ### Toll and parking
 
@@ -192,6 +194,7 @@ The following driver-workflow decisions are resolved and normative:
 4. GPS evidence is independent of business-event commitment. Pending/failed GPS evidence does not undo a recorded transition or independently block a later valid business action; evidence status must remain visible and truthful.
 
 The following product questions remain open and must not be guessed:
+- Whether a pending Fare obligation permits starting a subsequent new shift after the previous shift was ended. The current implementation permits `shift_start` while Fare remains pending, but the approved product rule currently specifies only that Fare blocks the next trip and does not block End Shift. Confirm whether starting a later shift is allowed; do not infer approval from implementation behavior.
 - Whether a controlled odometer correction changes only its target shift or requires deterministic recalculation/review of later shift-distance allocations. The original readings and historical projection lineage must remain preserved either way.
 - Whether unusually large odometer differences should produce configurable warnings/review prompts. The shared forgiving-entry policy requires warnings rather than arbitrary universal hard limits; no numeric threshold is approved here.
 - The final visual interaction details for trip-financial correction (placement, navigation and confirmation layout). The required semantic flow and data-integrity rules are defined above; presentation acceptance is still required.
