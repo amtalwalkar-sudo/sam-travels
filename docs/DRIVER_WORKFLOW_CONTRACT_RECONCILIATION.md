@@ -268,3 +268,21 @@ The overlay contract previously described `SYSTEM_ALERT_WINDOW` permission as th
 **Contract clarification:** `DRIVER_OVERLAY_CONTRACT.md` now explicitly separates `SYSTEM_ALERT_WINDOW` from event-location permission, records the current location-FGS coupling, and states that denial may make the overlay unavailable but must never block the PWA or the underlying business transition. GPS evidence failure remains a separate status.
 
 **Still open:** Whether the product should accept this Android platform coupling or fund a separate service strategy that keeps the overlay available without location permission. Do not remove the location gate or change FGS types without API-level analysis and physical-device testing. Verify Android 13 and API 34+ permission denial/revocation paths separately. Physical-device acceptance remains deferred.
+
+
+## 17. Critical Android GPS evidence-window mismatch — 2026-12-09
+
+A further source/test audit found that the current Android implementation does not satisfy the 30-second gps-event-fix-v1 rule recorded in §1.1 and LOCATION_AND_STATE_TIMING_CONTRACT.md.
+
+- FuelLocationCapturePolicy.kt defines MAX_FIX_AGE_MILLIS = 30_000 but DRIVER_EVENT_WINDOW_MILLIS = 120_000.
+- DriverRecoveryPolicy.kt independently defines GPS_EVIDENCE_WINDOW_MILLIS = 120_000 and describes a two-minute event window.
+- DriverLocationCaptureWorker.kt uses DRIVER_EVENT_WINDOW_MILLIS for pending/failed sidecar recovery, acquisition deadline, WorkManager deferral/retry and remaining-time calculations. It does use three attempts at 10-second intervals, but the deadline it rechecks is 120 seconds, not 30 seconds. The worker's comments saying 30 seconds do not match the executable constant.
+- DriverTransitionPolicy.validateGpsEvidence uses DRIVER_EVENT_WINDOW_MILLIS, so an asynchronous sidecar fix at +119 seconds is accepted.
+- DriverTransitionPolicyTest.gpsPolicyAcceptsReliableFixThroughoutTwoMinuteWindow explicitly tests and accepts a +119-second fix. A separate test accepts exactly +30 seconds, so the test suite currently contains both the 30-second boundary and the wider 120-second acceptance.
+- DriverWorkflowContract.validateCommand uses MAX_FIX_AGE_MILLIS=30_000 for a GPS fix supplied with the initial command. Consequently direct supplied evidence and later background sidecar verification use different acceptance windows.
+
+**Disposition:** confirmed implementation and test mismatch. The normative owner contract is 30 seconds; the executable Android background sidecar policy is 120 seconds. Fuel's 30-second purchase evidence policy does not change the Driver-event constant. This is not accepted as an approved policy change.
+
+**Narrow correction required:** unify all Driver-event initial/sidecar verification, reactivation, worker deadline, WorkManager deferral and retry checks on the approved 30,000 ms window; retain three bounded attempts at approximately 10-second intervals only within that deadline; replace the two-minute test with exact +30,000 accepted and +30,001/+119,000 rejected cases; prove deferred recovery after expiry cannot reacquire/verify or replay the business event. Do not change business transition rules or weaken evidence.
+
+No code or test changes were made in this audit. The exact finding and path/test evidence are recorded in the canonical whole-product register §12.30 (WPR-0102).
