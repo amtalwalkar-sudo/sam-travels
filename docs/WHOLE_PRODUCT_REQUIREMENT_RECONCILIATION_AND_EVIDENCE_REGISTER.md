@@ -343,6 +343,35 @@ Deduplication rules:
 11. Update the Contract Index and Documentation Catalog when the canonical register and authority references are added.
 12. Only after this audit is complete may an implementation batch be proposed, and it must still obey the current phase/PR/scope restrictions and explicit owner authorization.
 
+### 12.2 Owner-directed lean reconciliation checkpoint — 2026-12-09
+
+The owner has directed that the remaining reconciliation stay limited to what is necessary to deliver the approved application. The 122-file inventory in Section 2 is an inventory boundary, **not** a requirement to read every file with equal priority or atomize every paragraph.
+
+Operating method for the remaining audit:
+
+- Start from the 19 retained workflow areas and the existing source-specific acceptance/gap records. Reuse their IDs and evidence; do not create a competing matrix or duplicate requirement IDs.
+- Read the current normative owner contract, approved addendum and machine-readable rule only where it governs an applicable workflow or a dependency needed for that workflow. Follow a reference further only when needed to establish authority, production ownership or acceptance.
+- Exclude historical narrative, rationale, implementation suggestions and superseded/proposed text from current requirement extraction unless a current approved authority explicitly retains the obligation.
+- Create or refine a traceability entry only for a distinct, independently testable approved obligation that is not already represented. Do not split tests into artificial requirements or pursue unrelated cleanup.
+- For each in-scope obligation, inspect the current production owner and the actual assertions in existing tests. Record only genuine unproven behaviour, missing production paths, unresolved authority or explicit external/manual acceptance.
+- Keep this activity read-only for application source, tests, schemas, migrations and PR state. A later implementation batch requires its own explicit authorization and must remain within the approved phase and PR restrictions.
+
+**Current focused slice: WP-01 through WP-04**, including only their necessary identity/setup, shift/odometer, trip-transition, GPS evidence and recovery dependencies. This follows the owner's immediate Android workflow verification priority; it does not authorize moving to parity or architecture closeout ahead of those workflow blockers.
+
+#### Exact-head observations (source inspected; tests not executed in this checkpoint)
+
+| Area | Current source/test observation | Classification |
+|---|---|---|
+| WP-01 operating Driver/Vehicle setup | Android `WorkDriverContextResolver.resolve` validates one selected Driver, exactly one active Driver and Vehicle, exactly one active assignment, matching Driver/Vehicle pair and assignment effective time. `DriverWorkflowV2Test.missingWorkSelectionDoesNotPartiallyCommitShiftStart` checks fail-closed missing selection; `v2CapturesShiftAndTripContextAndLocksSelectedDriverUntilShiftEnd` exercises successful context capture. Ambiguous/invalid assignment negative branches were not established by the inspected test cases. | Implemented; acceptance mapping partial, verification open |
+| WP-02 shift odometer input | `DriverWorkflowPanel.tsx` keeps shift-start, shift-end and boundary odometer drafts in component-local React state and resets them on workflow projection changes. This conflicts with the durable shared working-copy requirement in the Work/Shift Odometer and Form Architecture contracts. The existing reconciliation log already records this gap; no duplicate ID is created. | Partially implemented; confirmed open gap |
+| WP-03/04 trip lifecycle | Android `DriverWorkflowStore` owns the Room command/event/state/outbox/evidence transaction. `DriverWorkflowV2Test` exercises trip creation, Start Ride, End Ride, cancellation and financial continuation using an in-memory Room database. `DriverWorkflowProcessRestartTest` separately exercises durable active-shift/pending-trip recovery across its process/reboot test boundary. These do not alone prove the rendered end-to-end driver screen/action path. | Implemented; end-to-end presentation/recovery evidence remains partial |
+| GPS dependency for WP-02/04 | `DriverWorkflowGpsEvidenceTest.businessActionsCommitAndAllowNextActionWhileGpsEvidenceIsPending` checks that pending evidence does not block the next valid business action. `DriverWorkflowNativeGpsBridgeAcceptanceTest.sixSequentialCapacitorGpsCapturesUseIndependentNativeFixes` checks six distinct native capture requests and listener cleanup. These are source-level test mappings only; no current-head test result is claimed. | Test mapping present; exact-head verification open |
+| Optional native overlay | `DriverWorkflowPlugin.enableOverlay` currently checks location permission before starting the overlay. `DRIVER_OVERLAY_CONTRACT.md` explicitly documents this Android foreground-service coupling and requires the PWA/business workflow to remain usable independently. Physical-device/OEM acceptance remains deferred. | Documented platform limitation; no inferred redesign authorized |
+
+**Evidence boundary:** the PR head inspected was `f6305583bd7601150cf9f09bc6783f3d8303a3a5`. No test command or CI workflow was run for this checkpoint. The observations above are source inspection and test-assertion mapping, not Verified (automated), emulator or physical-device acceptance.
+
+**Next dependency-safe action:** finish the focused WP-01…WP-04 Android workflow audit by checking the remaining relevant negative/recovery assertions and the actual rendered driver action path; then classify only the real residual blockers. Do not expand to other workflow areas until this priority slice is reconciled.
+
 ## 13. Documentation change history
 
 The following documentation-only commits were created on the authorized PR #126 branch for this register and its navigation/authority reconciliation:
