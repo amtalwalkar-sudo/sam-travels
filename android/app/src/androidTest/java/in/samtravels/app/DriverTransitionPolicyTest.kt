@@ -48,12 +48,12 @@ class DriverTransitionPolicyTest {
             .put("latitude", 19.076)
             .put("longitude", 72.8777)
             .put("horizontalAccuracyM", 10.0)
-            .put("fixAt", "2026-11-03T10:00:31Z")
+            .put("fixAt", "2026-11-03T10:02:00.001Z")
             .put("provider", "android-test")
         val error = assertThrows(IllegalArgumentException::class.java) {
             DriverTransitionPolicy.validateGpsEvidence(fix, "2026-11-03T10:00:00Z")
         }
-        assertEquals("fix_outside_30s_window", error.message)
+        assertEquals("fix_outside_event_window", error.message)
     }
 
     @Test fun candidateSamplingRejectsPoorFixesAndAcceptsLaterReliableFix() {
@@ -68,7 +68,7 @@ class DriverTransitionPolicyTest {
             .put("latitude", 19.076)
             .put("longitude", 72.8777)
             .put("horizontalAccuracyM", 12.0)
-            .put("fixAt", transitionAt.minusSeconds(31).toString())
+            .put("fixAt", transitionAt.minusSeconds(121).toString())
             .put("provider", "android-test")
         val reliable = JSONObject()
             .put("latitude", 19.076)
