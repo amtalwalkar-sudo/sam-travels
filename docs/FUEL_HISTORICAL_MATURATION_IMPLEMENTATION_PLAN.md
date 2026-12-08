@@ -72,3 +72,14 @@ Physical phone testing remains deferred to the agreed final stage.
 - Historical correction/reversal/retry, interval maturation, exact odometer overlap, personal-gap exclusion, Maintenance independence, rendered Full-Cost readiness and encrypted browser restore recomputation remain covered by the automated suite.
 - Phase 2 automated acceptance is complete. Physical phone testing remains deferred to the agreed final stage and is not claimed as CI-verified.
 - PR #116 remains draft and unmerged. Phase 3 remains paused pending explicit Phase 2 closeout authorization.
+
+
+## Current repository-state reconciliation — 2026-12-09
+
+This addendum supersedes the historical statements above that PR #116 remains draft/unmerged or that its merge/phase closeout is still pending.
+
+- PR #116 is **closed and merged** at merge commit 3f014e616b816356d6fc975d671e2c4c9e4714ec. Its 16-file change set includes the historical interval-to-daily-kilometre allocation projection, Full-Cost integration, browser/Room parity, backup recomputation and the corresponding tests/fixture.
+- PR #116 head 9f9a7c368d5b42ab9727aa94054c19b2f6598a3c passed all six required CI jobs in run #47583590255: Web, Architecture, Android, Production geocoder verification, Cross-platform encrypted backup restore and Integrated regression.
+- The earlier exact implementation/fixture run #47582143758 on ecfecff777976fe739cba70587102d7b018bd3e7 also passed all six jobs and proves the detailed acceptance described in this plan. The later PR-head run validates the submitted PR head.
+- The Phase 2 automated Fuel historical maturation acceptance is therefore merged and complete. Physical phone/OEM testing remains a separate deferred manual gate; it does not mean Fuel historical maturation itself is still deferred.
+- This does not close distinct Fuel GPS evidence requirements: WPR-0074 still has an Android automatic retry-count mismatch (worker MAX_RETRIES=1 versus the five-retry owner contract), and WPR-0100 records the missing Fuel-screen GPS/geocoding status readback. Those are separate from the historical interval allocation completed by PR #116.
