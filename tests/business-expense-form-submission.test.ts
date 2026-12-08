@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { beginFuelLocationCapture, createBusinessExpenseFormSubmissionHandler, retryFuelLocationCaptureForPurchase } from "../apps/web/src/business-expense-form-submission";
-import { Capacitor } from "@capacitor/core";
 import {
   FUEL_ENTRY_FORM_V1,
   PLATFORM_FEE_FORM_V1, MISC_BUSINESS_EXPENSE_FORM_V1, TRAFFIC_CHALLAN_FORM_V1,
@@ -109,7 +108,6 @@ describe("Fuel Entry submit-time GPS acquisition", () => {
 describe("Fuel GPS evidence retry", () => {
   it("uses the browser location provider for an already-saved purchase", async () => {
     vi.useFakeTimers();
-    vi.spyOn(Capacitor, "isNativePlatform").mockReturnValue(false);
     const transitionAt = new Date().toISOString();
     let success: ((position: GeolocationPosition) => void) | undefined;
     const getCurrentPosition = vi.fn((callback: (position: GeolocationPosition) => void) => {
@@ -121,7 +119,7 @@ describe("Fuel GPS evidence retry", () => {
     const queue = { prepareFuelLocationCaptureRetry, recordFuelLocationCapture } as never;
 
     const retry = retryFuelLocationCaptureForPurchase(
-      "purchase-retry-1", queue, transitionAt, { getCurrentPosition } as unknown as Geolocation,
+      "purchase-retry-1", queue, transitionAt, { getCurrentPosition } as unknown as Geolocation, false,
     );
     expect(getCurrentPosition).toHaveBeenCalledTimes(1);
     success!({
