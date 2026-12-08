@@ -48,7 +48,7 @@ class DriverLocationCaptureWorkerAcceptanceTest {
         context.deleteDatabase(databaseName)
     }
 
-    @Test fun appStartupRecoveryRequeuesCommittedPendingDriverEvidenceAfterProcessInterruption() {
+    @Test fun appStartupRecoveryRequeuesCommittedFailedDriverEvidenceAfterBackgroundDeferral() {
         val packageName = context.packageName
         listOf(
             Manifest.permission.ACCESS_FINE_LOCATION,
@@ -72,7 +72,8 @@ class DriverLocationCaptureWorkerAcceptanceTest {
                 .put("expectedRevision", 0).put("idempotencyKey", eventId)
             DriverWorkflowStore.queue(db, command)
             assertEquals("shift_active", DriverWorkflowStore.complete(db, eventId, null).getString("state"))
-            assertEquals("pending", DriverWorkflowStore.getGpsEvidence(db, eventId)!!.getString("status"))
+            DriverWorkflowStore.markGpsEvidenceFailed(db, eventId, "background_execution_deferred")
+            assertEquals("failed", DriverWorkflowStore.getGpsEvidence(db, eventId)!!.getString("status"))
         } finally {
             db.close()
         }
