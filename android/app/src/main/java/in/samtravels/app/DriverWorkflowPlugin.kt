@@ -181,7 +181,7 @@ class DriverWorkflowPlugin:Plugin(){
  }
  @PluginMethod fun completeIntent(call:PluginCall){
   val eventId=call.getString("eventId");val gps=call.getObject("gps")
-  if(eventId.isNullOrBlank()||gps==null){call.reject("Event id and GPS evidence required");return}
+  if(eventId.isNullOrBlank()){call.reject("Event id required");return}
   execute(call) {try{
    ensureStartupRecovery()
    val committed=DriverWorkflowStore.complete(db,eventId,gps)
@@ -190,6 +190,42 @@ class DriverWorkflowPlugin:Plugin(){
    val out=JSObject();out.put("snapshot",committed);call.resolve(out)
    val eventData=JSObject();eventData.put("snapshot",committed);notifyListeners("driverStateChanged",eventData)
   }catch(e:Exception){LocalDiagnostics.record(context,"workflow","complete_intent","workflow","operation_failed");call.reject("Driver transition was not committed: "+(e.message?:"unknown failure"),"TRANSITION_FAILED",e)}}
+ }
+ @PluginMethod fun getIntent(call:PluginCall){
+  val id=call.getString("eventId");if(id.isNullOrBlank()){call.reject("Event id required");return}
+  execute(call){try{ensureStartupRecovery();val out=JSObject();val intent=DriverWorkflowStore.getIntent(db,id);if(intent!=null)out.put("intent",intent);call.resolve(out)}
+   catch(e:Exception){call.reject("Driver intent read failed",e)}}
+ }
+ @PluginMethod fun getGpsEvidence(call:PluginCall){
+  val id=call.getString("eventId");if(id.isNullOrBlank()){call.reject("Event id required");return}
+  execute(call){try{ensureStartupRecovery();val out=JSObject();val evidence=DriverWorkflowStore.getGpsEvidence(db,id);if(evidence!=null)out.put("evidence",evidence);call.resolve(out)}
+   catch(e:Exception){call.reject("GPS evidence read failed",e)}}
+ }
+ @PluginMethod fun listPendingGpsEvidence(call:PluginCall){
+  execute(call){try{ensureStartupRecovery();val arr=JSONArray();DriverWorkflowStore.listPendingGpsEvidence(db).forEach{arr.put(it)};val out=JSObject();out.put("evidence",arr);call.resolve(out)}
+   catch(e:Exception){call.reject("Pending GPS evidence read failed",e)}}
+ }
+ @PluginMethod fun recordGpsEvidence(call:PluginCall){
+  val id=call.getString("eventId");val gps=call.getObject("gps")
+  if(id.isNullOrBlank()||gps==null){call.reject("Event id and GPS fix required");return}
+  execute(call){try{ensureStartupRecovery();DriverWorkflowStore.recordGpsEvidence(db,id,gps);call.resolve()}
+   catch(e:Exception){call.reject("GPS evidence was not accepted: "+(e.message?:"unknown failure"),"GPS_EVIDENCE_REJECTED",e)}}
+ }
+ @PluginMethod fun markGpsEvidenceFailed(call:PluginCall){
+  val id=call.getString("eventId");val reason=call.getString("reason")?:"location_unavailable"
+  if(id.isNullOrBlank()){call.reject("Event id required");return}
+  execute(call){try{ensureStartupRecovery();DriverWorkflowStore.markGpsEvidenceFailed(db,id,reason);call.resolve()}
+   catch(e:Exception){call.reject("Unable to update GPS evidence status",e)}}
+ }
+ @PluginMethod fun reactivateGpsEvidence(call:PluginCall){
+  val id=call.getString("eventId");if(id.isNullOrBlank()){call.reject("Event id required");return}
+  execute(call){try{ensureStartupRecovery();val evidence=DriverWorkflowStore.reactivateGpsEvidence(db,id);val out=JSObject();out.put("evidence",evidence);call.resolve(out)}
+   catch(e:Exception){call.reject("GPS evidence retry unavailable: "+(e.message?:"unknown failure"),"GPS_EVIDENCE_RECOVERY_FAILED",e)}}
+ }
+ @PluginMethod fun scheduleGpsEvidence(call:PluginCall){
+  val id=call.getString("eventId");if(id.isNullOrBlank()){call.reject("Event id required");return}
+  try{DriverLocationCaptureScheduler.schedule(context,id);call.resolve()}
+  catch(e:Exception){call.reject("Unable to schedule background GPS evidence",e)}
  }
  @PluginMethod fun retryIntent(call:PluginCall){
   val id=call.getString("eventId");if(id.isNullOrBlank()){call.reject("Event id required");return}
