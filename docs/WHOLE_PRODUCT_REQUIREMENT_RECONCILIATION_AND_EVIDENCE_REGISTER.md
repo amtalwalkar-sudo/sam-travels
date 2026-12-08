@@ -1134,3 +1134,29 @@ PR_99_IMPLEMENTATION_EVIDENCE_MATRIX.md §0D (B0a) is explicitly a historical fi
 - 12: Finance payment policy owner ratification and source field contract → WPR-0065…WPR-0068, WPR-0073, WPR-0088…WPR-0092.
 
 **Historical row caveat:** PR #99 B0a/B0b is not the current normative source. Where its text conflicts with later owner addenda or merged implementation, preserve the historical wording and use the current owner contract plus current source/test evidence for present status. In particular: Fuel GPS exclusion, app-level Internet toggle/Timeline opt-in, old Admin person identity, and the older trip correction state have all been superseded or refined. No historic PR #99 row authorizes expanding the current PR #126 implementation scope by itself.
+
+
+### 12.28 Merged calculation workstreams and exact-head CI — current-state authority — 2026-12-09
+
+Live GitHub metadata and exact PR-head workflow jobs were checked. These are current repository facts, not inherited historical status text.
+
+| PR | Actual state | Merge commit | PR head exact CI | Six required jobs |
+|---|---|---|---|---|
+| #116 Fuel historical maturation | Closed / merged | 3f014e616b816356d6fc975d671e2c4c9e4714ec | Head 9f9a7c368d5b42ab9727aa94054c19b2f6598a3c; run #47583590255 | Web, Architecture, Android, Production geocoder, Cross-platform encrypted restore, Integrated regression — all success |
+| #117 Operating + Full-Cost dual outputs | Closed / merged | e0bee203d85483ceeb1149ced7e4c4b68d9e9e29 | Head dcaccf1869be291da523bd6ba2743deda666c2f0; run #47600180096 | All six success |
+| #118 Performance source readiness/composition | Closed / merged | 7cefdfca6c988145bdead2ee8585d3474626fc01 | Head 2f27b19276a44119595bbd7610a3fbeb3769f90c; run #47685812342 | All six success |
+
+The PR #116 changed-file inventory contains the historical Fuel allocation/projection services, Full-Cost integration, canonical Fuel/Work fixture, Android Room parity/restore test, browser allocation/parity/integration tests and rendered Full-Cost readiness test. Tests assert exact odometer overlap, no opening-baseline spend, partial refill inclusion, open/incomplete interval withholding, personal-gap exclusion, multiple intervals, purchase correction/reversal, Work-distance correction, regressing checkpoint rejection, deterministic retry, Fuel-only failure isolation from Maintenance, source revisions and Room backup/restore.
+
+PR #117 changed the dual-output domain composer, Full-Cost service/presentation, Driver Target integration, rendered Performance panels and the relevant domain/service/browser/Android tests. Its accepted rule remains Operating excludes challans; Full-Cost includes paid challans; challan-only source failure withholds Full-Cost but not complete Operating; Driver Target uses actual complete Full-Cost.
+
+PR #118 changed Performance calculation service readiness and tests plus its end-to-end conformance audit. It proves incomplete/unverified source rows are not promoted to verified subtotals, a missing Driver Target does not block independent actual P&L, and historical Fuel correction affects the intended Performance outputs while Maintenance remains unchanged. Its merge does not resolve the current Driver Target calendar-proration mismatch: performance-calculation-v1.ts still applies proratedDriverTargetForRangeV1 to arbitrary selected periods; performance-driver-target-v1.ts uses the same helper for partial monthly positions; tests/performance-calculation-v1.test.ts still explicitly expects later partial-month/one-day selected-range proration. This conflicts with Addendum J and Performance End-to-End Conformance Audit §15. WPR-0088 remains open; WPR-0090 separately requires Passbook daily pacing reconciliation.
+
+**Stale document wording reconciliation**
+- FUEL_HISTORICAL_MATURATION_IMPLEMENTATION_PLAN.md previously stated PR #116 remains draft/unmerged; the appended current-state section now records the merge and exact six-gate run.
+- PHASE_4B_GAP_REGISTER.md and PHASE_4B_EXECUTION_AND_SCOPE_GUARDRAILS.md previously said Fuel historical backfill remains deferred; their appended supersession notes clarify that the separately approved PR #116 slice is merged, while no additional Fuel work is thereby authorized within Phase 4B.
+- CALCULATION_INPUT_DEPENDENCY_INVESTIGATION.md previously said Fuel backfill remains deferred and PR #116 remains draft; its appended current-state clarification supersedes those historical statements.
+- CALCULATION_IMPLEMENTATION_TRACEABILITY.md previously retained draft/unmerged wording for #116/#117 and pending Phase 4; its appended merged-state reconciliation now records #116/#117/#118 closed/merged and the remaining target mismatch.
+- DOCUMENTATION_CATALOG.md already describes Fuel historical maturation as merged. Historical PR #99 and Phase 4B entries remain intact as historical snapshots, not current state.
+
+**PR #126 current relationship:** its base is main SHA 5674c45268c9034af26b94adf8fdb660235a86b2, which includes all three merged PRs. PR #126 remains a separate open, draft, unmerged branch. Its own exact-head CI state is tracked separately in §12.19; no green status is inherited from #116–#118.
