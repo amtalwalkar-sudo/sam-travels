@@ -59,10 +59,12 @@
 - `docs/LOCATION_AND_STATE_TIMING_CONTRACT.md`: three distinct UI states; business commit versus GPS sidecar lifecycle; recovery/failure semantics; current evidence-status authority.
 - `docs/TRIP_FINANCIAL_CONTINUATION_AND_RECOVERY_CONTRACT.md`: precise Fare/Cancellation Fee gates and regression requirements.
 - `docs/DRIVER_LOCATION_RELIABILITY_IMPLEMENTATION.md`: implementation plan aligned with independent evidence commitment.
-- `docs/ANDROID_NATIVE_CONTRACT.md`: native Room transaction now commits the business event plus initial pending evidence sidecar before asynchronous GPS verification.
+- `docs/ANDROID_NATIVE_CONTRACT.md`: native Room transaction now commits the business event plus initial pending evidence sidecar before asynchronous GPS verification; removed its obsolete app-level Internet Access toggle in favour of the Network Access contract.
 - `docs/LOCAL_PERSISTENCE_CONTRACT.md`: Browser/Room transaction boundary distinguishes initial evidence-sidecar persistence from later GPS verification.
 - `docs/TRANSACTION_AND_RECOVERY_CONTRACT.md`: durable intent, business completion and independent evidence-sidecar transactions; recovery and failure-injection semantics updated.
 - `docs/DRIVER_OVERLAY_CONTRACT.md`: overlay visibility follows committed shift business state, not GPS sidecar completion.
+- `docs/WORK_DRIVE_MOBILE_UX_IMPLEMENTATION_CONTRACT.md`: covers Fare outstanding after shift end without reopening the ended shift.
+- `docs/APPLICATION_WIDE_VISIBLE_CONTROL_INVENTORY_AND_FEEDBACK_MAP.md`: added a PR #126 amendment distinguishing current contract requirements from its historical PR #111 evidence baseline.
 - `docs/CONTRACT_INDEX.md`: navigation to this living reconciliation log.
 
 The driver workflow contract remains the owner of driver business semantics. The location contract owns GPS evidence/time semantics. The trip-financial continuation contract owns post-trip hand-off and next-trip rules. The shared historical-correction contract owns cross-feature correction safeguards.
@@ -72,6 +74,7 @@ The driver workflow contract remains the owner of driver business semantics. The
 1. **Odometer correction impact:** whether correcting a historical odometer fact changes only its target shift or requires deterministic recalculation/review of subsequent shift-distance allocations. Preserve original readings and source lineage either way.
 2. **Unusual odometer differences:** whether configurable warnings/review prompts are wanted and what thresholds should apply. Do not invent universal numeric limits; the forgiving-entry policy prefers warnings for unusual but potentially valid values unless a domain hard limit is approved.
 3. **Correction presentation details:** final placement/navigation/confirmation layout for the trip-financial correction action. Semantic safeguards are specified; visual acceptance remains open.
+4. **Starting a later shift with Fare still pending:** the current implementation allows `shift_start` while a previous completed-trip Fare remains outstanding. The product contract only settles next-trip blocking and manual End Shift; owner confirmation is required before treating later shift start as approved.
 
 ## 4. Cross-layer GPS consistency check
 
@@ -86,7 +89,9 @@ The first contract-only edits were not sufficient by themselves. The follow-on r
 
 The event's immutable initial `evidenceStatus` may remain `pending`; the sidecar is authoritative for current `pending/verified/failed` status. This distinction must be preserved by every consumer and presentation surface.
 
-## 5. Required verification still outstanding
+The Android Native contract also contained a stale in-app Internet Access master-toggle requirement. The Network Access contract and the owner's offline-first addendum explicitly reject that toggle. The Android Native contract now follows the shared rule: connectivity is environmental, optional network calls use the shared gateway, and local driver/GPS operations never wait for internet.
+
+## 6. Required verification still outstanding
 
 This reconciliation has not rerun tests or CI. Do not treat the document commits as test evidence.
 
@@ -94,12 +99,12 @@ This reconciliation has not rerun tests or CI. Do not treat the document commits
 - Verify each of the six distinct GPS-required events independently: Shift start, Shift end, Trip creation, Start ride, End ride and Cancel ride.
 - Verify GPS permission denied/revoked, location disabled, coarse-only/poor accuracy, timeout, storage failure, offline capture, process death, reboot, retry inside the 30-second window, and expiry after it. Verify no later fix is mislabeled as event-time proof.
 - Verify a GPS failure does not block otherwise-valid workflow progression, while a business transaction failure does not advance state.
-- Verify Fare-pending End Shift in Browser and Android/Room, including after restart and restore; verify Fare-pending new trip is blocked; verify Cancellation Fee blocks both; verify zero-valued submissions.
+- Verify Fare-pending End Shift in Browser and Android/Room, including after restart and restore; verify Fare-pending new trip is blocked; verify Cancellation Fee blocks both; verify zero-valued submissions. Add the missing sequence: End Ride → Fare pending → End Shift → submit Fare while idle → assert state remains idle, ended shift remains ended and no trip/shift is synthesized.
 - Verify trip-financial correction presentation and role checks on each supported surface; verify correction-chain backup/restore, source immutability, corrected downstream revenue/Performance read models and replay/idempotency.
 - Verify historical odometer correction semantics once the open allocation decision is explicitly approved.
 - Rerun the required CI gates on the exact final PR head after code/documentation changes. PR #126 must remain draft/unmerged until separately authorised. Physical-device testing remains a separate deferred gate and must not be represented as emulator evidence.
 
-## 5. Additional contract inconsistency found during the follow-on audit: 04:00 rotation
+## 7. Additional contract inconsistency found during the follow-on audit: 04:00 rotation
 
 The first source-to-contract pass found that the driver and GPS/time contracts described the 04:00 logical-shift rotation as automatic, while the detailed Work/Shift odometer contract and implementation require explicit driver odometer confirmation.
 
@@ -115,7 +120,7 @@ The first source-to-contract pass found that the driver and GPS/time contracts d
 
 **Normative documents updated:** `DRIVER_WORKFLOW_CONTRACT.md` and `LOCATION_AND_STATE_TIMING_CONTRACT.md`. The detailed odometer/rotation authority remains `WORK_SHIFT_ODOMETER_AND_DAILY_DISTANCE_CONTRACT.md`.
 
-## 6. Next audit sequence — after the reconciliations and follow-on findings
+## 8. Next audit sequence — after the reconciliations and follow-on findings
 
 Do not declare the driver workflow complete after this checkpoint. Continue a source-to-contract audit in this order and append every finding/decision here before implementation:
 
