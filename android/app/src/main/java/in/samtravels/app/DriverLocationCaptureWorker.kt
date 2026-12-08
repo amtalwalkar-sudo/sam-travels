@@ -30,7 +30,7 @@ internal object DriverLocationCaptureScheduler {
         require(eventId.isNotBlank()) { "driver_location_event_identity_invalid" }
         val request = OneTimeWorkRequestBuilder<DriverLocationCaptureWorker>()
             .setInputData(workDataOf("eventId" to eventId))
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 5, TimeUnit.SECONDS)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 3, TimeUnit.SECONDS)
             // Evidence has a strict 30-second event window. Ask WorkManager to
             // start promptly; quota exhaustion falls back safely to normal work.
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
@@ -147,7 +147,7 @@ class DriverLocationCaptureWorker(context: Context, parameters: WorkerParameters
     }
 
     companion object {
-        private const val MAX_RETRIES = 2
+        private const val MAX_RETRIES = 1
         private const val LOCATION_TIMEOUT_MS = 8_000L
     }
 }
