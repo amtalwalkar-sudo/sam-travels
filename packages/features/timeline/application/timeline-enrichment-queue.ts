@@ -62,7 +62,7 @@ export class TimelineEnrichmentQueue {
       const createdAt = Number.isFinite(Date.parse(event.committedAt)) ? event.committedAt : now;
       const current = await this.records.get<TimelineEnrichmentRecord>(id);
       if (current) {
-        if (await reconcileTimelineEnrichment(this.records, current, event, now, createdAt)) enqueued += 1;
+        if (await reconcileTimelineEnrichment(this.records, current, { ...event, gps }, now, createdAt)) enqueued += 1;
         continue;
       }
       const next: RecordEnvelope<TimelineEnrichmentRecord> = {
