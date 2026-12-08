@@ -1,0 +1,100 @@
+# Driver Workflow Contract Reconciliation Log
+
+**Purpose:** Durable working record for the driver-workflow contract reconciliation. This document exists to prevent decisions, discovered gaps, and verification status from being lost between implementation sessions.
+**Branch:** `fix/driver-workflow-independent-gps` (PR #126; draft and unmerged).
+**Audit starting code SHA:** `5b346b0a65d969d99d044a536af8d489af5b3345`.
+**Current status:** The three previously identified contract conflicts have been reconciled in the normative documents listed below. This is a documentation/contract checkpoint, not a declaration that the complete driver workflow is implemented or accepted.
+
+## 1. Reconciled decisions
+
+### 1.1 Business transition versus GPS evidence
+
+**Decision:** A valid driver business action is committed through its authoritative local business transaction independently of GPS acquisition. Its GPS evidence is a separate durable sidecar linked by the same immutable event ID.
+
+- Business event, state projection, relevant business projections and outbox are committed atomically according to the owning transaction contract.
+- The evidence sidecar has its own `pending`, `verified`, or `failed` status. The sidecar is authoritative for current evidence status. The immutable event may retain the status snapshot observed when the event was committed; consumers must not treat that snapshot as the current sidecar status.
+- The UI distinguishes gesture received, business action recorded, and GPS evidence pending/verified/failed. It must never label location verified before the sidecar is durably verified.
+- GPS acquisition/evidence persistence failure does not roll back, duplicate, or block a later otherwise-valid business transition. Business rules still block invalid transitions for active rides, financial obligations, odometer requirements, 04:00 rotation, stale revisions and unresolved business intents.
+- A failed business transaction is different: it must not advance the state; preserve the intent/needs-attention state and offer recovery.
+- `gps-event-fix-v1` remains strict: accuracy <= 50 metres and fix time within 30 seconds of the original transition timestamp. After that original window expires, a later fix cannot be represented as proof of the original event location. Preserve original event/fix timestamps and the failure reason.
+- No continuous GPS tracking is introduced.
+
+**Source evidence inspected:** `DriverWorkflowService.dispatchBackground` commits the business event before starting background evidence completion; `DriverWorkflowStore.complete` explicitly commits an accepted command with GPS evidence pending when no fix is supplied; `location-evidence.ts` validates accuracy and timestamps; the Work coordinator publishes GPS to derived consumers only after the sidecar is durable.
+
+**Existing test coverage identified (not rerun as part of this documentation update):**
+- `tests/driver-workflow-gps-evidence.test.ts`: action commits while GPS is pending; invalid/missing/failed evidence does not erase the event; recovery does not duplicate event/outbox; derived consumers receive evidence only after sidecar commit.
+- `tests/driver-workflow-parity.test.ts`: recovery window expiry and no event replay.
+- Android: `DriverWorkflowGpsEvidenceTest.kt`, `DriverLocationCaptureWorkerAcceptanceTest.kt`, `DriverWorkflowProcessRestartTest.kt`, `DriverWorkflowConflictEvidenceTest.kt`.
+
+### 1.2 Pending Fare versus pending Cancellation Fee
+
+**Decision:**
+- Pending completed-trip Fare blocks creation of another trip. It does **not** by itself block the driver from manually ending the shift/going Offline. The Fare obligation remains durable after shift end and must be submitted before a new trip can be created.
+- Pending Cancellation Fee blocks both creation of another trip and manual End Shift/Offline. An explicitly submitted ₹0 fee is valid and closes the obligation.
+- Financial submission never automatically creates the next trip. Only the driver's explicit Going to pickup action creates `trip_create`.
+
+**Source evidence inspected:** `driver-form-workflow-gate.ts` has separate progression and shift-end guards; Android `DriverWorkflowFinancialGuards.kt` applies cancellation-fee prerequisites to shift end and trip-financial prerequisites to trip creation/rotation; `DriverWorkflowFinancialGuards.kt` does not apply the pending-Fare guard to manual shift end.
+
+**Existing test coverage identified (not rerun as part of this documentation update):**
+- `tests/driver-form-workflow-gate.test.ts`: pending Fare blocks progression but permits End Shift; pending Cancellation Fee blocks End Shift.
+- `tests/driver-workflow-v2.test.ts`: pending Fare prevents a new trip; cancellation-fee obligation prevents shift end; zero fee closes the obligation.
+- `tests/trip-financial-continuation-recovery.test.ts`: continuation recovery does not synthesize a new trip.
+
+### 1.3 Submitted trip-financial corrections
+
+**Decision:** Submitted Fare, Toll, Parking and Cancellation Fee records remain immutable. Corrections are append-only, attributable, reasoned, revision-checked and linked to the exact source record. The current financial view is projected from the original plus its valid correction chain; the original Work event and trip context are not rewritten.
+
+- The existing `TripFinancialCorrectionServiceV1` restricts correctable fields to Fare/Toll/Parking amounts and payer fields, or Cancellation Fee amount.
+- Correction submissions require a reason and authorised actor; driver corrections are self-only, while Admin corrections require an active Admin role under the shared correction contract.
+- Stable correction identity, expected target revision and expected chain revision prevent duplicate/stale competing corrections.
+- Corrected values must pass the owning trip-financial validation as a complete set; downstream revenue projections must consume the corrected current view and retain correction provenance.
+- The correction interaction is a distinct correction action, not reopening or editing the submitted form. Before submission it must show the original/current value, proposed replacement and required reason; after submission it must expose the corrected projection and audit history.
+- The domain/service and focused TypeScript tests exist. This does **not** prove that the correction UI, native overlay parity, role/identity flows, Android persistence, encrypted backup/restore and all downstream consumers have complete acceptance evidence. Those remain open until verified.
+
+**Source evidence inspected:** `packages/application/src/trip-financial-correction-service.ts`, `packages/application/src/historical-correction-service.ts`, `packages/domain/src/historical-correction.ts`, `tests/trip-financial-correction-service.test.ts`, and `docs/FORGIVING_DATA_ENTRY_AND_HISTORICAL_CORRECTION_CONTRACT.md`.
+
+## 2. Normative documents updated in this reconciliation
+
+- `docs/DRIVER_WORKFLOW_CONTRACT.md`: independent GPS sidecar semantics; pending Fare versus Cancellation Fee action gates; correction model and remaining product decisions.
+- `docs/LOCATION_AND_STATE_TIMING_CONTRACT.md`: three distinct UI states; business commit versus GPS sidecar lifecycle; recovery/failure semantics; current evidence-status authority.
+- `docs/TRIP_FINANCIAL_CONTINUATION_AND_RECOVERY_CONTRACT.md`: precise Fare/Cancellation Fee gates and regression requirements.
+- `docs/DRIVER_LOCATION_RELIABILITY_IMPLEMENTATION.md`: implementation plan aligned with independent evidence commitment.
+- `docs/CONTRACT_INDEX.md`: navigation to this living reconciliation log.
+
+The driver workflow contract remains the owner of driver business semantics. The location contract owns GPS evidence/time semantics. The trip-financial continuation contract owns post-trip hand-off and next-trip rules. The shared historical-correction contract owns cross-feature correction safeguards.
+
+## 3. Product decisions still open — do not guess
+
+1. **Odometer correction impact:** whether correcting a historical odometer fact changes only its target shift or requires deterministic recalculation/review of subsequent shift-distance allocations. Preserve original readings and source lineage either way.
+2. **Unusual odometer differences:** whether configurable warnings/review prompts are wanted and what thresholds should apply. Do not invent universal numeric limits; the forgiving-entry policy prefers warnings for unusual but potentially valid values unless a domain hard limit is approved.
+3. **Correction presentation details:** final placement/navigation/confirmation layout for the trip-financial correction action. Semantic safeguards are specified; visual acceptance remains open.
+
+## 4. Required verification still outstanding
+
+This reconciliation has not rerun tests or CI. Do not treat the document commits as test evidence.
+
+- Verify current sidecar status is surfaced consistently in PWA, Capacitor WebView, Android overlay, Timeline and diagnostics; the immutable event's initial `evidenceStatus` must not masquerade as the latest sidecar status.
+- Verify all six event types independently: shift start/end, trip creation, Start ride, End ride and cancellation (sixth event count in the owning contract includes each distinct shift/trip boundary action; preserve the exact enumerated list there).
+- Verify GPS permission denied/revoked, location disabled, coarse-only/poor accuracy, timeout, storage failure, offline capture, process death, reboot, retry inside the 30-second window, and expiry after it. Verify no later fix is mislabeled as event-time proof.
+- Verify a GPS failure does not block otherwise-valid workflow progression, while a business transaction failure does not advance state.
+- Verify Fare-pending End Shift in Browser and Android/Room, including after restart and restore; verify Fare-pending new trip is blocked; verify Cancellation Fee blocks both; verify zero-valued submissions.
+- Verify trip-financial correction presentation and role checks on each supported surface; verify correction-chain backup/restore, source immutability, corrected downstream revenue/Performance read models and replay/idempotency.
+- Verify historical odometer correction semantics once the open allocation decision is explicitly approved.
+- Rerun the required CI gates on the exact final PR head after code/documentation changes. PR #126 must remain draft/unmerged until separately authorised. Physical-device testing remains a separate deferred gate and must not be represented as emulator evidence.
+
+## 5. Next audit sequence — after these three reconciliations
+
+Do not declare the driver workflow complete after this checkpoint. Continue a source-to-contract audit in this order and append every finding/decision here before implementation:
+
+1. App launch, authentication/driver identity, selected Driver/Vehicle, readiness and startup recovery.
+2. Shift start, odometer, active shift, manual End Shift and 04:00 rotation.
+3. Trip creation, pickup approach, Start Ride, End Ride and cancellation.
+4. Fare/Toll/Parking/Cancellation Fee forms, payer validation, zero/empty semantics, drafts and continuation.
+5. GPS evidence, reverse geocoding, Timeline enrichment and offline/background scheduling.
+6. Swipe bar, all visible controls, form lifecycle, overlay minimize/dock/restore and accessibility.
+7. Persistence transactions, idempotency, stale revisions, concurrent PWA/overlay actions, process death and reboot.
+8. Driver/Vehicle snapshot integrity, operational dates, history, reports, downstream calculations and correction provenance.
+9. Backup/restore, migrations, cross-runtime parity, security/privacy and diagnostics.
+10. Per-component and per-layer ownership, dependencies, replaceability, tests, documentation and automated architecture guardrails.
+
+For each audit item record: normative rule, owning source path/API, PWA path, Android path, persistence records/transaction, visible status/error/recovery, automated tests, backup/restore participation, documentation reference, and exact-head CI evidence. Mark an item complete only when all applicable evidence is present.
