@@ -278,7 +278,7 @@ class DriverOverlayService:Service(){
     transitionInFlight=false
     refresh(if(evidenceSchedule.isSuccess)"Action recorded · GPS evidence pending" else "Action recorded · GPS evidence unavailable")
    }
-  }catch(e:Exception){main.post{transitionInFlight=false;refresh("Action not recorded · "+(e.message?:"storage error"))}}}
+  }catch(e:Exception){runCatching{DriverWorkflowStore.markNeedsAttention(db,id,e.message?:"business_transition_rejected")};main.post{transitionInFlight=false;refresh("Action not recorded · "+(e.message?:"storage error"))}}}
  }
 
  private fun acquireLocation(id:String,command:JSONObject,intent:JSONObject){
