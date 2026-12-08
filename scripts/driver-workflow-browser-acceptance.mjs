@@ -329,7 +329,13 @@ try {
     throw new Error("Start trip swipe did not commit after Going to pickup: " +
       JSON.stringify(diagnostic) + "; original=" + (cause instanceof Error ? cause.message : String(cause)));
   }
-  await page.locator('input[type="range"][aria-label="Swipe to End trip"]').press("End");
+  const endTripSwipe = page.locator('input[type="range"][aria-label="Swipe to End trip"]');
+  await endTripSwipe.waitFor({ state: "visible" });
+  await page.waitForFunction(() => {
+    const control = document.querySelector('input[type="range"][aria-label="Swipe to End trip"]');
+    return control instanceof HTMLInputElement && !control.disabled;
+  }, null, { timeout: 15000 });
+  await endTripSwipe.press("End");
   try {
     await page.getByText("Fare and trip financials required", { exact: true }).waitFor({ state: "visible", timeout: 15000 });
   } catch (cause) {
