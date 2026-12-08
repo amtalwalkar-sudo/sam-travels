@@ -234,10 +234,12 @@ export function validateDriverTransition(snapshot:DriverStateProjection,intent:D
  else if(c.eventType==="trip_end"||c.eventType==="ride_cancel"||c.eventType==="end_ride"||c.eventType==="cancel_ride"){next.tripStartedAt=undefined;next.activeTripId=undefined;next.tripContext=undefined;}
  return{ok:true,value:next};
 }
+/** Validate and commit eligibility of the business transition independently of GPS.
+ * When a fix is supplied, validate it as evidence; when absent, the action remains valid.
+ */
 export function validateDriverCompletion(snapshot:DriverStateProjection,intent:DriverIntent,gps:GpsFix|null,nowMs=Date.now()):DriverResult<DriverStateProjection>{
- if(!gps)return{ok:false,error:"gps_required"};
  const transition=validateDriverTransition(snapshot,intent);
  if(!transition.ok)return transition;
- if(!validateLocationEvidence(gps,intent.command.transitionAt,nowMs).accepted)return{ok:false,error:"gps_invalid"};
+ if(gps&&!validateLocationEvidence(gps,intent.command.transitionAt,nowMs).accepted)return{ok:false,error:"gps_invalid"};
  return transition;
 }
