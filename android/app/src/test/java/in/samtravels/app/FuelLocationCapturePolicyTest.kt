@@ -42,6 +42,13 @@ class FuelLocationCapturePolicyTest {
         ))
     }
 
+    @Test fun rejectsCachedFixesWhenAcquisitionOccursAfterTheEventDeadline() {
+        assertFalse(FuelLocationCapturePolicy.accepts(
+            19.076, 72.8777, 8.0, now - 5_000, transitionAt,
+            now + FuelLocationCapturePolicy.MAX_FIX_AGE_MILLIS + 1,
+        ))
+    }
+
     @Test fun refusesRecoveryAfterTheOriginalThirtySecondWindow() {
         assertFalse(FuelLocationCapturePolicy.isWithinEventWindow(
             transitionAt, now + FuelLocationCapturePolicy.MAX_FIX_AGE_MILLIS + 1,
