@@ -137,8 +137,10 @@ export class DriverWorkflowService {
         return { status: "needs_attention", snapshot: await this.snapshot() };
       }
     }
-    await this.publishById(command.eventId);
+    // Start location acquisition immediately after the business event commits.
+    // Downstream event consumers must not consume the event-time GPS recovery window.
     this.startBackgroundCompletion(queued);
+    await this.publishById(command.eventId);
     this.notifyStatus();
     return { status: "recorded", snapshot: await this.snapshot() };
   }
