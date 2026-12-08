@@ -65,7 +65,7 @@ describe("version 2 Work trip lifecycle",()=>{
   expect(await repository.listEvents()).toHaveLength(0);
   expect(await repository.getSnapshot()).toMatchObject({state:"trip_active",activeTripId:"active-trip",revision:4});
  });
- it("commits the deferred 04:00 rotation once after an active trip closes",async()=>{
+ it("rotates after trip and Fare closeout",async()=>{
   await browserDatabase.records.bulkPut(records);
   const repository=new DexieDriverWorkflowRepository();
   const recordsRepository=new DexieRecordRepository();
