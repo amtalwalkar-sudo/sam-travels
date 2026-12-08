@@ -41,6 +41,10 @@ Start with the [Sam Travels System Blueprint](SAM_TRAVELS_SYSTEM_BLUEPRINT.md) f
 
 - [Whole-Application Execution, Scope and Evidence Guardrails Contract](WHOLE_APPLICATION_EXECUTION_SCOPE_AND_EVIDENCE_GUARDRAILS_CONTRACT.md) — owner-directed mandatory read-before-change protocol, exhaustive contract-to-requirement reconciliation, strict scope/change-control rules, root-cause and test-integrity guardrails, three-level acceptance, deferral protection and exact-head completion evidence. It governs execution discipline only and does not replace or override normative product/technical owner contracts or phase-specific acceptance matrices.
 
+## Canonical whole-product traceability and evidence
+
+- [Whole-Product Requirement Reconciliation and Evidence Register](WHOLE_PRODUCT_REQUIREMENT_RECONCILIATION_AND_EVIDENCE_REGISTER.md) — the single whole-product atomic requirement and evidence register. It preserves the owner's 19-point checklist, reconciles normative contracts and existing matrices, tracks source/test/evidence mapping, authority conflicts and explicit deferrals. Its initial baseline is in progress; it does not claim final atomic totals or close requirements by documentation alone.
+
 ## Project entry points
 
 - [Repository README](../README.md) — project overview and documentation entry point.
