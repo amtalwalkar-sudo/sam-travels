@@ -37,6 +37,10 @@ Start with the [Sam Travels System Blueprint](SAM_TRAVELS_SYSTEM_BLUEPRINT.md) f
 - [Phase 4B Shared Foundation Conformance Matrix](PHASE_4B_SHARED_FOUNDATION_CONFORMANCE_MATRIX.md) — acceptance evidence and exit status; remains the acceptance matrix authority.
 - [Phase 4B Persistence Ownership Inventory](PHASE_4B_PERSISTENCE_OWNERSHIP_INVENTORY.json) — checked-in machine-readable record envelope, browser/Room database versions and feature → record-schema owner → migration → backup participant → restore validator cross-reference; enforced by `tests/canonical-backup-participant-inventory.test.ts`.
 
+## Repository-wide execution and scope guardrails
+
+- [Whole-Application Execution, Scope and Evidence Guardrails Contract](WHOLE_APPLICATION_EXECUTION_SCOPE_AND_EVIDENCE_GUARDRAILS_CONTRACT.md) — owner-directed mandatory read-before-change protocol, exhaustive contract-to-requirement reconciliation, strict scope/change-control rules, root-cause and test-integrity guardrails, three-level acceptance, deferral protection and exact-head completion evidence. It governs execution discipline only and does not replace or override normative product/technical owner contracts or phase-specific acceptance matrices.
+
 ## Project entry points
 
 - [Repository README](../README.md) — project overview and documentation entry point.
