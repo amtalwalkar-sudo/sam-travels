@@ -30,6 +30,8 @@ describe("Timeline enrichment source reconciliation", () => {
     const queue = new TimelineEnrichmentQueue(records, { run: operation => operation() },
       { provider: "geoapify", reverse: vi.fn(async () => "Mumbai") });
     const source = event("event-incomplete");
+    const sourceGps = source.gps;
+    if (!sourceGps) throw new Error("legacy_event_fixture_requires_gps");
     await records.put({
       id: "timeline-enrichment:event-incomplete", schemaVersion: 1,
       createdAt: "2026-11-08T03:00:00.000Z", updatedAt: "2026-11-08T03:00:00.000Z",
@@ -45,11 +47,11 @@ describe("Timeline enrichment source reconciliation", () => {
       revision: 2,
       data: {
         eventId: source.eventId,
-        latitude: source.gps.latitude,
-        longitude: source.gps.longitude,
-        fixAt: source.gps.fixAt,
-        accuracyMeters: source.gps.horizontalAccuracyM,
-        gpsProvider: source.gps.provider,
+        latitude: sourceGps.latitude,
+        longitude: sourceGps.longitude,
+        fixAt: sourceGps.fixAt,
+        accuracyMeters: sourceGps.horizontalAccuracyM,
+        gpsProvider: sourceGps.provider,
         createdAt: source.committedAt,
         captureStatus: "captured",
       },
