@@ -15,12 +15,14 @@ A pending continuation record means the financial hand-off was saved. It is not 
 ## Manual next-trip transition
 
 - After Fare submission or Cancellation Fee submission, Work remains `shift_active`.
+- A pending completed-trip Fare blocks creation of another trip, but it does not by itself block the driver's manual End Shift/Offline action. The Fare obligation remains durable and must be submitted before a new trip can be created.
+- A pending Cancellation Fee blocks both creation of another trip and manual End Shift/Offline. The cancelled trip must have its mandatory fee obligation submitted (₹0 is valid) before either action is accepted.
 - The only next-trip creation path is the driver's explicit **Going to pickup** swipe.
 - The swipe dispatches one normal workflow-version-2 `trip_create` with a fresh transition timestamp and fresh event-scoped GPS evidence.
 - The committed event and state projection move Work to `going_to_pickup`.
 - Duplicate gestures, replay, process death, or Browser/Room races must not create duplicate trips.
 - A pending GPS/permission/storage failure leaves Work in `shift_active`; it never creates a synthetic trip.
-- Existing cancellation and Fare obligations must be resolved before the next Work action can be accepted.
+- A completed-trip Fare obligation must be resolved before a new `trip_create`; it does not block manual `shift_end`. A cancellation-fee obligation must be resolved before either `trip_create` or `shift_end`. These are distinct gates and must not be collapsed into a generic “pending financial form blocks all actions” rule.
 
 ## Backward-compatible recovery
 
@@ -36,4 +38,4 @@ Cross-platform canonical comparison normalizes runtime-local envelope source and
 
 ## Regression coverage
 
-Cover both Fare and Cancellation Fee submission, explicit return to `shift_active`, absence of an automatically queued `trip_create`, manual swipe as the only next-trip path, idempotent form replay, legacy already-committed acknowledgement, interrupted/uncommitted legacy attempts, unavailable GPS, and Browser/Room backup/restore parity.
+Cover both Fare and Cancellation Fee submission, explicit return to `shift_active`, absence of an automatically queued `trip_create`, manual swipe as the only next-trip path, idempotent form replay, legacy already-committed acknowledgement, interrupted/uncommitted legacy attempts, unavailable GPS, and Browser/Room backup/restore parity. Explicitly prove that pending Fare blocks `trip_create` but permits manual `shift_end`, while pending Cancellation Fee blocks both; test zero-valued submissions as valid completed obligations.
