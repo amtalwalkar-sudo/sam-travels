@@ -361,70 +361,22 @@ object DriverWorkflowStore {
         db.records().get("driver-intent:" + eventId)?.let { JSONObject(it.json).also(DriverWorkflowContract::validateIntent) }
 
     fun getGpsEvidence(db: LocalDatabase, eventId: String): JSONObject? =
-        db.records().get("location-evidence:driver_event:" + eventId)
-            ?.let { JSONObject(it.json).optJSONObject("data") }
+        LocationEvidenceStore.getDriverEvent(db, eventId)
 
     fun listPendingGpsEvidence(db: LocalDatabase): List<JSONObject> =
-        db.records().list().filter { it.id.startsWith("location-evidence:driver_event:") }
-            .mapNotNull { row -> runCatching { JSONObject(row.json).getJSONObject("data") }.getOrNull() }
-            .filter { it.optString("status") == "pending" }
+        LocationEvidenceStore.listPendingDriverEvents(db)
 
     fun listGpsEvidence(db: LocalDatabase): List<JSONObject> =
-        db.records().list().filter { it.id.startsWith("location-evidence:driver_event:") }
-            .mapNotNull { row -> runCatching { JSONObject(row.json).getJSONObject("data") }.getOrNull() }
+        LocationEvidenceStore.listDriverEvents(db)
 
-    fun recordGpsEvidence(db: LocalDatabase, eventId: String, gps: JSONObject, nowInstant: Instant = Instant.now()) {
-        db.runInTransaction {
-            val row = db.records().get("location-evidence:driver_event:" + eventId)
-                ?: error("location_evidence_missing")
-            val envelope = JSONObject(row.json)
-            val data = envelope.getJSONObject("data")
-            if (data.optString("status") != "pending") return@runInTransaction
-            DriverTransitionPolicy.validateGpsEvidence(gps, data.getString("transitionAt"), nowInstant)
-            val now = nowInstant.toString()
-            data.put("status", "verified").put("gps", gps).put("updatedAt", now)
-            val updatedAt = now
-            envelope.put("revision", envelope.optInt("revision", 0) + 1)
-                .put("updatedAt", updatedAt).put("data", data)
-            db.records().put(StoredRecord(row.id, envelope.toString(), row.schemaVersion, updatedAt))
-        }
-    }
+    fun recordGpsEvidence(db: LocalDatabase, eventId: String, gps: JSONObject, nowInstant: Instant = Instant.now()) =
+        LocationEvidenceStore.recordDriverEvent(db, eventId, gps, nowInstant)
 
-    fun markGpsEvidenceFailed(db: LocalDatabase, eventId: String, reason: String, nowInstant: Instant = Instant.now()) {
-        require(reason.isNotBlank()) { "location_evidence_failure_invalid" }
-        db.runInTransaction {
-            val row = db.records().get("location-evidence:driver_event:" + eventId)
-                ?: error("location_evidence_missing")
-            val envelope = JSONObject(row.json)
-            val data = envelope.getJSONObject("data")
-            if (data.optString("status") != "pending") return@runInTransaction
-            val now = nowInstant.toString()
-            data.put("status", "failed").put("reason", reason).put("updatedAt", now)
-            envelope.put("revision", envelope.optInt("revision", 0) + 1)
-                .put("updatedAt", now).put("data", data)
-            db.records().put(StoredRecord(row.id, envelope.toString(), row.schemaVersion, now))
-        }
-    }
+    fun markGpsEvidenceFailed(db: LocalDatabase, eventId: String, reason: String, nowInstant: Instant = Instant.now()) =
+        LocationEvidenceStore.failDriverEvent(db, eventId, reason, nowInstant)
 
-    fun reactivateGpsEvidence(db: LocalDatabase, eventId: String, nowInstant: Instant = Instant.now()): JSONObject {
-        var result: JSONObject? = null
-        db.runInTransaction {
-            val row = db.records().get("location-evidence:driver_event:" + eventId)
-                ?: error("location_evidence_missing")
-            val envelope = JSONObject(row.json)
-            val data = envelope.getJSONObject("data")
-            require(data.optString("status") == "failed") { "location_evidence_not_recoverable" }
-            val transitionAt = data.getString("transitionAt")
-            require(DriverRecoveryPolicy.isWithinGpsWindow(transitionAt, nowInstant)) { "gps_recovery_window_expired" }
-            val now = nowInstant.toString()
-            data.put("status", "pending").put("updatedAt", now).remove("reason")
-            envelope.put("revision", envelope.optInt("revision", 0) + 1)
-                .put("updatedAt", now).put("data", data)
-            db.records().put(StoredRecord(row.id, envelope.toString(), row.schemaVersion, now))
-            result = data
-        }
-        return result ?: error("location_evidence_recovery_failed")
-    }
+    fun reactivateGpsEvidence(db: LocalDatabase, eventId: String, nowInstant: Instant = Instant.now()): JSONObject =
+        LocationEvidenceStore.reactivateDriverEvent(db, eventId, nowInstant)
 
     fun reactivate(db: LocalDatabase, eventId: String): JSONObject {
         var result: JSONObject? = null
