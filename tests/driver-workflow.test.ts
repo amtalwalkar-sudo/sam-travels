@@ -16,7 +16,7 @@ import {
  dispatchCommittedFeatureEvent,
 } from "../packages/application/src";
 import { executeRegisteredCalculation } from "../packages/core/src/feature-contracts";
-import { assertDriverCommandContract, assertDriverEventContract, resolveDriverContextV1 } from "../packages/domain/src/driver-workflow";
+import { assertDriverCommandContract, assertDriverEventContract, resolveDriverContextV1, validateDriverTransition, validateDriverCompletion } from "../packages/domain/src/driver-workflow";
 
 const gps:GpsFix={latitude:19.076,longitude:72.8777,horizontalAccuracyM:8,fixAt:"2026-11-03T10:00:00.000Z",provider:"browser-geolocation"};
 describe("durable single-driver workflow",()=>{
@@ -28,6 +28,16 @@ describe("durable single-driver workflow",()=>{
   expect(()=>assertDriverEventContract(event)).not.toThrow();
   expect(()=>assertDriverEventContract({...event,createdBy:{personId:"person-001",role:"driver" as const}})).not.toThrow();
   expect(()=>assertDriverEventContract({...event,createdBy:{personId:"person-001",driverId:"driver-001",role:"driver" as const}})).toThrow("invalid_driver_event_author");
+ });
+ it("validates the business transition without requiring a GPS fix",()=>{
+  const snapshot={schemaVersion:1 as const,revision:0,state:"idle" as const};
+  const transitionAt="2026-11-08T10:00:00.000Z";
+  const command=createDriverCommand(snapshot,"shift_start","pwa","gps-independent-plan",transitionAt);
+  const intent={command,status:"pending_location" as const,createdAt:transitionAt,updatedAt:transitionAt};
+  expect(validateDriverTransition(snapshot,intent)).toMatchObject({
+   ok:true,value:{schemaVersion:1,revision:1,state:"shift_active",lastEventId:command.eventId,shiftStartedAt:transitionAt},
+  });
+  expect(validateDriverCompletion(snapshot,intent,null)).toEqual({ok:false,error:"gps_required"});
  });
  it("validates the exact immutable driverContext shape and event placement",()=>{
   const base=createDriverCommand({schemaVersion:1,revision:1,state:"shift_active"},"trip_start","pwa","trip-context","2026-11-08T10:00:00.000Z");
