@@ -1,8 +1,9 @@
 import type { Table } from "dexie";
 import type { DriverStateProjection } from "../../core/src/commands";
-import type { GpsFix } from "../../core/src/types";
+import type { GpsFix, RecordEnvelope } from "../../core/src/types";
 import type { DriverEvent,DriverIntent } from "../../domain/src/driver-workflow";
-import { EMPTY_DRIVER_STATE,assertDriverEventContract,assertDriverIntentContract,assertDriverOutboxContract,assertDriverStateContract,validateDriverCompletion } from "../../domain/src/driver-workflow";
+import { EMPTY_DRIVER_STATE,assertDriverEventContract,assertDriverIntentContract,assertDriverOutboxContract,assertDriverStateContract,validateDriverCompletion,validateDriverTransition } from "../../domain/src/driver-workflow";
+import { createPendingLocationEvidence, verifyLocationEvidence, type LocationEvidenceRecordV1 } from "../../domain/src/location-evidence";
 import type { DriverWorkflowRepository } from "../../application/src/driver-workflow-service";
 import { browserDatabase } from "./database";
 import { operationalDateAt, resolveWorkDriverContext } from "../../domain/src/work-driver-context";
@@ -119,7 +120,7 @@ export class DexieDriverWorkflowRepository implements DriverWorkflowRepository{
  async getIntent(id:string){const intent=await intents().get(id);if(intent)assertDriverIntentContract(intent);return intent}
  async reactivateIntent(id:string){return browserDatabase.transaction("rw",states(),intents(),async()=>{const i=await intents().get(id);if(!i)throw new Error("intent_missing");assertDriverIntentContract(i);if(i.status!=="needs_attention"&&i.status!=="pending_location")throw new Error("intent_not_recoverable");const s=await this.getSnapshot();if(i.command.expectedRevision!==s.revision||i.command.expectedPriorState!==s.state)throw new Error("stale_revision");const next={...i,status:"pending_location" as const,updatedAt:new Date().toISOString(),reason:undefined};assertDriverIntentContract(next);await intents().put(next);return next})}
  async listPending(){const pending=await intents().where("status").anyOf("pending_location","needs_attention").toArray();pending.forEach(assertDriverIntentContract);return pending}
- async completeIntent(id:string,gps:GpsFix,now=new Date().toISOString()){
+ async completeIntent(id:string,gps?:GpsFix,now=new Date().toISOString()){
   const snapshot=await browserDatabase.transaction("rw",browserDatabase.records,states(),intents(),events(),outbox(),async()=>{const intent=await intents().get(id);if(!intent)throw new Error("intent_missing");assertDriverIntentContract(intent);if(intent.status==="recorded"){const recorded=await events().get(id);if(!recorded)throw new Error("recorded_event_missing");assertDriverEventContract(recorded);if(!sameCommand(recorded.command,intent.command))throw new Error("recorded_event_identity_conflict");const durableOutbox=await outbox().get("driver-state:"+recorded.revision);if(!durableOutbox)throw new Error("recorded_outbox_missing");assertDriverOutboxContract(durableOutbox);if(durableOutbox.eventId!==id)throw new Error("recorded_outbox_identity_conflict");return this.getSnapshot()}if(intent.status!=="pending_location")throw new Error("intent_not_pending");const current=await this.getSnapshot();
    if(intent.command.eventType==="shift_end"||intent.command.eventType==="shift_rotate"){
     const outstanding=(await browserDatabase.records.toArray()).some(record=>
@@ -128,7 +129,7 @@ export class DexieDriverWorkflowRepository implements DriverWorkflowRepository{
      (record.data as {kind?:string;status?:string}).status==="pending");
     if(outstanding)throw new Error("trip_cancellation_fee_required");
    }
-   const plan=validateDriverCompletion(current,intent,gps,Date.parse(now));if(!plan.ok)throw new Error(plan.error);const next=plan.value;assertDriverStateContract(next);let command=intent.command;
+   const plan=gps?validateDriverCompletion(current,intent,gps,Date.parse(now)):validateDriverTransition(current,intent);if(!plan.ok)throw new Error(plan.error);const next=plan.value;assertDriverStateContract(next);let command=intent.command;
    if(command.workflowVersion===2&&command.eventType==="shift_start")command={...command,driverContext:resolveWorkDriverContext(await browserDatabase.records.toArray(),command.transitionAt)};
    else if(command.workflowVersion===2&&command.eventType==="trip_create"){
     if(!current.shiftId||!current.shiftContext)throw new Error("work_shift_context_missing");
@@ -205,8 +206,14 @@ export class DexieDriverWorkflowRepository implements DriverWorkflowRepository{
    }
    assertDriverStateContract(next);
    intent.command=command;
-   const event={eventId:id,command,gps,committedAt:now,revision:next.revision};assertDriverEventContract(event);
-   await events().add(event);await states().put({id:"driver-state",value:next});
+   const event={eventId:id,command,...(gps?{gps,evidenceStatus:"verified" as const}:{evidenceStatus:"pending" as const}),committedAt:now,revision:next.revision};assertDriverEventContract(event);
+   await events().add(event);
+   const pendingEvidence=createPendingLocationEvidence("driver_event",id,command.transitionAt,now);
+   const evidence=gps?verifyLocationEvidence(pendingEvidence,gps,now):pendingEvidence;
+   const evidenceId="location-evidence:driver_event:"+id;
+   const evidenceRow:RecordEnvelope<LocationEvidenceRecordV1>={id:evidenceId,schemaVersion:1,createdAt:now,updatedAt:now,source:"integration",revision:1,data:evidence};
+   await browserDatabase.records.put(evidenceRow);
+   await states().put({id:"driver-state",value:next});
    const completedIntent={...intent,status:"recorded" as const,updatedAt:now,reason:undefined};assertDriverIntentContract(completedIntent);await intents().put(completedIntent);const outboxRecord={id:"driver-state:"+next.revision,eventId:id,revision:next.revision,integrationId:"logbook.work-driver-events.v1",contractVersion:1,eventName:"work.driver-event-committed",payloadVersion:1,delivered:false,createdAt:now};assertDriverOutboxContract(outboxRecord);await outbox().put(outboxRecord);
    if(command.eventType==="trip_create"){
     const rows=await browserDatabase.records.where("id").startsWith(TRIP_FINANCIAL_CONTINUATION_PREFIX).toArray();
