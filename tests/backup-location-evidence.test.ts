@@ -24,6 +24,14 @@ describe("GPS evidence backup and restore", () => {
           createdAt: timestamp, updatedAt: timestamp },
       },
       {
+        id: "location-evidence:fuel_entry:fuel:feature:business-expenses:fuel:fuel-event-1", schemaVersion: 1,
+        createdAt: timestamp, updatedAt: timestamp, source: "integration", revision: 1,
+        data: { schemaVersion: 1, subjectType: "fuel_entry",
+          subjectId: "fuel:feature:business-expenses:fuel:fuel-event-1", transitionAt: timestamp,
+          status: "pending", policyVersion: "location-evidence.v1",
+          createdAt: timestamp, updatedAt: timestamp },
+      },
+      {
         id: "timeline-enrichment:fuel:feature:business-expenses:fuel:fuel-event-1", schemaVersion: 1,
         createdAt: timestamp, updatedAt: timestamp, source: "integration", revision: 1,
         data: { eventId: "fuel:feature:business-expenses:fuel:fuel-event-1", status: "capture_pending",
@@ -37,6 +45,8 @@ describe("GPS evidence backup and restore", () => {
       .toMatchObject({ status: "pending", subjectId: "driver-event-1", policyVersion: "location-evidence.v1" });
     expect((await browserDatabase.records.get("timeline-enrichment:fuel:feature:business-expenses:fuel:fuel-event-1"))?.data)
       .toMatchObject({ status: "capture_pending", captureStatus: "pending", transitionAt: timestamp });
+    expect((await browserDatabase.records.get("location-evidence:fuel_entry:fuel:feature:business-expenses:fuel:fuel-event-1"))?.data)
+      .toMatchObject({ subjectType: "fuel_entry", status: "pending", transitionAt: timestamp });
   });
 
 });
