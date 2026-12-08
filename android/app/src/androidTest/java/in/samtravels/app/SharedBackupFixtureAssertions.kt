@@ -51,7 +51,23 @@ internal object SharedBackupFixtureAssertions {
                     updatedAt = epochMillis(updatedAt)
                 }
                 "platform-records" -> {
-                    if (id.startsWith("work:trip-financial-continuation:")) {
+                    if (id.startsWith("location-evidence:")) {
+                        // Browser and Room store the same accepted fix with different
+                        // provider labels and ISO fractional-second formatting.
+                        payload.put("source", "integration")
+                        normalizeInstant(payload, "createdAt")
+                        normalizeInstant(payload, "updatedAt")
+                        payload.optJSONObject("data")?.let { data ->
+                            normalizeInstant(data, "createdAt")
+                            normalizeInstant(data, "updatedAt")
+                            normalizeInstant(data, "transitionAt")
+                            data.optJSONObject("gps")?.let { gps ->
+                                gps.put("provider", "geolocation")
+                                normalizeInstant(gps, "fixAt")
+                            }
+                        }
+                        updatedAt = epochMillis(updatedAt)
+                    } else if (id.startsWith("work:trip-financial-continuation:")) {
                         // Creation/update clocks and envelope source are runtime-local
                         // provenance; retain all continuation business and event links.
                         payload.put("source", "integration")

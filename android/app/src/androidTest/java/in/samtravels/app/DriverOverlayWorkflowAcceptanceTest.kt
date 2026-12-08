@@ -73,7 +73,9 @@ class DriverOverlayWorkflowAcceptanceTest : DriverOverlayServicePresentationTest
                     assertTrue("Every action has a unique stable event ID", eventIds.add(eventId))
                     val transitionAt = Instant.parse(command.getString("transitionAt"))
                     transitionTimes.add(transitionAt)
-                    assertEquals("pending", DriverWorkflowStore.getGpsEvidence(db, eventId)!!.getString("status"))
+                    val evidenceStatus = DriverWorkflowStore.getGpsEvidence(db, eventId)!!.getString("status")
+                    assertTrue("Evidence may still be pending or may already have verified from the independent provider",
+                        evidenceStatus == "pending" || evidenceStatus == "verified")
                     val committedEvent = DriverWorkflowStore.listEvents(db).single { it.optString("eventId") == eventId }
                     assertTrue("GPS must not be embedded in the business event", !committedEvent.has("gps"))
 

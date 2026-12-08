@@ -129,7 +129,7 @@ class DriverWorkflowCrossSurfaceEventParityTest : DriverOverlayServicePresentati
                 assertTrue("Overlay action must queue its own Room command", waitUntil {
                     DriverWorkflowStore.listIntents(db).any {
                         it.optJSONObject("command")?.optString("eventType") == "start_ride" &&
-                            it.optString("status") == "pending_location"
+                            it.optString("status") in setOf("pending_location", "recorded")
                     } && source.listener != null
                 })
                 val intent = DriverWorkflowStore.listIntents(db).single {

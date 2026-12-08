@@ -77,11 +77,17 @@ class DriverLocationCaptureWorker(context: Context, parameters: WorkerParameters
                     // A background-start restriction can interrupt location work while
                     // the app is not visible. Reopen only failed evidence whose original
                     // event-time window is still valid; never replay the business action.
-                    if (evidence.optString("status") == "failed" &&
-                        LocationEvidencePolicy.isWithinEventWindow(
-                            evidence.optString("transitionAt"), System.currentTimeMillis(),
-                        )) {
+                    val withinWindow = LocationEvidencePolicy.isWithinEventWindow(
+                        evidence.optString("transitionAt"), System.currentTimeMillis(),
+                    )
+                    if (evidence.optString("status") == "failed" && withinWindow) {
                         runCatching { DriverWorkflowStore.reactivateGpsEvidence(db, pendingEventId) }
+                    } else if (evidence.optString("status") == "pending" && !withinWindow) {
+                        // Expired evidence is terminal; startup recovery must not leave
+                        // an impossible pending sidecar or enqueue a futile capture.
+                        runCatching {
+                            DriverWorkflowStore.markGpsEvidenceFailed(db, pendingEventId, "gps_recovery_window_expired")
+                        }
                     }
                     val current = DriverWorkflowStore.getGpsEvidence(db, pendingEventId)
                     if (current?.optString("status") == "pending") {
