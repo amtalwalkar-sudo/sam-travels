@@ -58,6 +58,7 @@ class FuelLocationCaptureWorker(context: Context, parameters: WorkerParameters) 
                 .takeIf { it.isNotBlank() }
                 ?: return finishFailureOrRetry("unavailable", "evidence_event_time_missing")
             LocationEvidenceStore.ensurePending(db, "fuel_entry", eventId, transitionAt)
+            LocationEvidenceStore.reactivate(db, "fuel_entry", eventId, transitionAt)
             if (!FuelLocationCapturePolicy.isWithinEventWindow(transitionAt, System.currentTimeMillis())) {
                 persistFailure(row, "unavailable", "gps_recovery_window_expired")
                 notifyChanged()
