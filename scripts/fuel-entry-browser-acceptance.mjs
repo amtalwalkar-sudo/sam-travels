@@ -277,10 +277,24 @@ try {
   const fuelGeoCallsBeforeClosingCheckpoint = await page.evaluate(() => Number(localStorage.getItem("__fuel_geo_calls") || "0"));
   await resumed.getByRole("button", { name: "Submit fuel purchase", exact: true }).click();
   await page.waitForTimeout(1000);
-  const closingCheckpointStatus = (await resumed.getByText("Fuel purchase saved.", { exact: true }).textContent())?.trim() ?? "";
-  const closingFormDiagnostic = await resumed.locator("form").evaluate(form => ({ valid: form.checkValidity(), invalid: [...form.querySelectorAll(":invalid")].map(control => control.validationMessage) }));
+  const closingFormDiagnostic = await resumed.locator("form").evaluate(form => ({
+    valid: form.checkValidity(),
+    invalid: [...form.querySelectorAll(":invalid")].map(control => control.validationMessage),
+    controls: [...form.querySelectorAll("input,button")].map(control => ({
+      name: control.getAttribute("aria-label") || control.closest("label")?.textContent?.trim() || control.textContent?.trim(),
+      disabled: control.disabled,
+      value: "value" in control ? control.value : undefined,
+    })),
+    statusMessages: [...document.querySelectorAll(".fuel-entry-panel [role=status]")].map(node => node.textContent?.trim()).filter(Boolean),
+    draftLabels: [...document.querySelectorAll(".fuel-entry-panel small")].map(node => node.textContent?.trim()).filter(Boolean),
+  }));
+  const closingCheckpointStatus = closingFormDiagnostic.statusMessages.find(message => message === "Fuel purchase saved.") ?? "";
+  const closingPurchases = (await readBrowserRecords(page)).filter(row =>
+    row.id.startsWith("feature:business-expenses:fuel:") && row.data?.vehicleId === vehicleId
+  );
   assert.equal(closingCheckpointStatus, "Fuel purchase saved.",
-    "closing full-tank checkpoint failed: " + closingCheckpointStatus + " " + JSON.stringify(closingFormDiagnostic));
+    "closing full-tank checkpoint failed: " + JSON.stringify({ closingCheckpointStatus, closingFormDiagnostic,
+      purchaseCount: closingPurchases.length, purchaseOdometers: closingPurchases.map(row => row.data.odometerKm) }));
   assert.equal(await page.evaluate(() => Number(localStorage.getItem("__fuel_geo_calls") || "0")), fuelGeoCallsBeforeClosingCheckpoint + 1,
     "closing full-tank purchase must capture its own GPS snapshot");
   // Advance the browser clock before confirming Work km.
