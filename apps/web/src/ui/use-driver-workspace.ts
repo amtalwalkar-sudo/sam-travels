@@ -198,14 +198,21 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
       setGpsEvidenceFailures(failedItems);
       const actionItem = items.find(item => item.command.eventId === eventId);
       const stillPending = actionItem?.status === "pending_location";
+      const retriedEvidence = evidence.find(item => item.subjectType === "driver_event" && item.subjectId === eventId);
       setDriverMessage(
-        result.status === "recorded" || (!stillPending && !actionItem)
-          ? "Recovered action recorded"
-          : (result.reason ?? actionItem?.reason) === "gps_recovery_window_expired"
-            ? "GPS evidence window expired · reissue the action when ready"
-            : actionItem?.status === "needs_attention"
-              ? "Action retained · " + (actionItem.reason ?? "location needs attention")
-              : "Retry queued · GPS is being checked in the background",
+        retriedEvidence?.status === "pending"
+          ? "Action remains recorded · GPS evidence retry running in the background"
+          : retriedEvidence?.status === "verified"
+            ? "Action remains recorded · GPS evidence verified"
+            : retriedEvidence?.status === "failed"
+              ? "Action remains recorded · GPS evidence could not be verified"
+              : result.status === "recorded" || (!stillPending && !actionItem)
+                ? "Recovered action recorded"
+                : (result.reason ?? actionItem?.reason) === "gps_recovery_window_expired"
+                  ? "GPS evidence window expired · reissue the action when ready"
+                  : actionItem?.status === "needs_attention"
+                    ? "Action retained · " + (actionItem.reason ?? "location needs attention")
+                    : "Retry queued · GPS is being checked in the background",
       );
     } catch (cause) {
       void recordBrowserDiagnostic({ subsystem: "recovery", operation: "retry_pending_action", failureCategory: "recovery", recoveryResult: "retry_failed" });
