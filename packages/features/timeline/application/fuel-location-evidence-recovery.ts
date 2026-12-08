@@ -91,9 +91,11 @@ export async function recoverFuelLocationEvidence(
       const id = recordId(eventId);
       const existing = enrichmentRows.get(id);
       const existingEvidence = await records.get<LocationEvidenceRecordV1>(fuelEvidenceId(eventId));
-      // Do not backfill historical Fuel purchases. A durable sidecar or an
-      // existing capture row proves that this purchase had a live evidence task.
-      if (!existing && !existingEvidence) continue;
+      // Live purchases are recorded with source "web" or "android"; imports
+      // are explicitly marked "import". The purchase source is the durable
+      // intent marker for the crash window before the independent GPS sidecars
+      // are created. Never infer a live evidence task for historical imports.
+      if (!existing && !existingEvidence && purchase.source === "import") continue;
       const now = new Date(nowFn()).toISOString();
       const transitionAt = (purchase.data as { occurredAt?: string }).occurredAt ?? purchase.createdAt;
       if (existing) {
