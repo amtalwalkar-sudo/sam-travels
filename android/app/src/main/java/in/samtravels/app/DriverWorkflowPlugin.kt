@@ -210,6 +210,10 @@ class DriverWorkflowPlugin:Plugin(){
   execute(call){try{ensureStartupRecovery();val arr=JSONArray();DriverWorkflowStore.listPendingGpsEvidence(db).forEach{arr.put(it)};val out=JSObject();out.put("evidence",arr);call.resolve(out)}
    catch(e:Exception){call.reject("Pending GPS evidence read failed",e)}}
  }
+ @PluginMethod fun listGpsEvidence(call:PluginCall){
+  execute(call){try{ensureStartupRecovery();val arr=JSONArray();DriverWorkflowStore.listGpsEvidence(db).forEach{arr.put(it)};val out=JSObject();out.put("evidence",arr);call.resolve(out)}
+   catch(e:Exception){call.reject("GPS evidence status read failed",e)}}
+ }
  @PluginMethod fun recordGpsEvidence(call:PluginCall){
   val id=call.getString("eventId");val gps=call.getObject("gps")
   if(id.isNullOrBlank()||gps==null){call.reject("Event id and GPS fix required");return}
