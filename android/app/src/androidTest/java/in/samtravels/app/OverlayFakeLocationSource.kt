@@ -42,4 +42,10 @@ internal class OverlayFakeLocationSource : DriverLocationSource {
         val active = listener ?: error("overlay_location_listener_not_registered")
         active.onLocationChanged(location)
     }
+
+    @Synchronized fun deliverAll(location: Location) {
+        val active = activeListeners.toList()
+        if (active.isEmpty()) error("overlay_location_listener_not_registered")
+        active.forEach { it.onLocationChanged(location) }
+    }
 }
