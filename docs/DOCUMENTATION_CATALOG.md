@@ -97,6 +97,7 @@
 | [Architecture Enforcement](ARCHITECTURE_ENFORCEMENT.md) | Executable source-boundary and architecture CI rules |
 | `scripts/check-markdown-links.mjs` | Local Markdown link validator, run by `npm run check:docs` and required in CI |
 | [Admin Implementation Plan](ADMIN_IMPLEMENTATION_PLAN.md) | Admin delivery plan and completion gates |
+| [Whole-Application Execution, Scope and Evidence Guardrails Contract](WHOLE_APPLICATION_EXECUTION_SCOPE_AND_EVIDENCE_GUARDRAILS_CONTRACT.md) | Mandatory repository-wide read-before-change, scope control, exhaustive traceability, stop protocol and evidence discipline; does not override owner contracts |
 | [Platform Acceptance Contract](PLATFORM_ACCEPTANCE_CONTRACT.md) | Cross-platform acceptance gates |
 | [Android Device Readiness Contract](ANDROID_DEVICE_READINESS_CONTRACT.md) | Android permissions, settings and device readiness |
 | [Android Signed Release Contract](ANDROID_SIGNED_RELEASE_CONTRACT.md) | Signed APK/release requirements |
