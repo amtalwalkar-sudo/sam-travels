@@ -404,7 +404,7 @@ This overlay supersedes the 2026-12-03 G / P-partial status values in the detail
 - **Domain / Room / Android evidence:** atomicity, idempotency, process interruption/reopen, recovery, parity and backup participant behaviour. This is not physical OEM acceptance.
 - **External acceptance:** production geocoder verification was skipped in PR CI; physical phone/OEM, live Dropbox account and live geocoder/provider acceptance remain deferred and unpassed.
 
-**A15 status: PASSED — automated visible-control evidence scope closed.** A16 physical phone/OEM, A17 live Dropbox and A18 live geocoder/provider remain separate deferred acceptance gates and are not marked passed. The final exact-head CI run is recorded in the assurance gap matrix. PR #111 remains open, draft and unmerged; PR #110 remains untouched.
+**A15 status: PASSED — historical PR #111 automated visible-control evidence scope only.** This does not certify current main or PR #126. A16 physical phone/OEM, A17 live Dropbox and A18 live geocoder/provider remain separate deferred acceptance gates and are not marked passed. The recorded exact-head CI is historical. Live GitHub metadata confirms PR #111 is CLOSED/MERGED at 077a06b3079f7483b7f1c59d90483e9ac010eed7, despite its PR body and execution addendum requiring draft/unmerged status until explicit merge authorization; no explicit merge approval was found in the available conversation record. PR #110 is CLOSED, draft and unmerged. Do not infer retroactive approval or treat PR #111 evidence as current PR #126 acceptance.
 
 
 ## PR #126 driver-workflow contract reconciliation amendment — 2026-12-08
@@ -417,3 +417,10 @@ This amendment preserves the historical PR #111/A15 evidence above. The earlier 
 - **Pending Fare after End Shift:** Pending Fare blocks a new trip but permits manual End Shift. If the driver ends the shift before submitting Fare, later Fare submission closes only the financial obligation and must leave Work Offline; it must not reopen the ended shift or display Going to pickup. If a shift remains active, Fare submission leaves it active, subject to the 04:00 and other gates.
 - **Still-open product decision:** The current implementation permits a new `shift_start` while an earlier completed-trip Fare remains pending. The approved rule specifies that Fare blocks the next trip and does not block End Shift, but does not explicitly decide whether it blocks a later shift start. Keep this decision open until the owner confirms it.
 - **Additional acceptance still required:** Rendered evidence for GPS pending/failed sidecar statuses on both surfaces; Fare submission after shift end preserving `idle`; and the approved decision for starting a later shift with a prior Fare outstanding. The historical A15 status above does not cover these cases.
+
+
+## Current live-shell and PR-state reconciliation — 2026-12-09
+
+The historical A15 primary-navigation row above lists Work, Admin, Timeline, Performance and Settings. The live main shell after PR #121 displays Business while retaining Admin as its route key; UI_UX_SHELL_FOUNDATION_CONTRACT.md Stage 4 specifies Admin as the visible destination. This is AUTH-14 in the Whole-Product Register. Keep the historical A15 row intact; it is not proof of the current label or a resolution of the owner-contract conflict.
+
+PR #111's merge is a live repository fact, but conflicts with the explicit draft/unmerged guardrail in its PR body and PR_111_SINGLE_PR_EXPENSE_FOUNDATION_EXECUTION_ADDENDUM.md. Its exact-head run #47098002718 passed Architecture, Web, Android, Cross-platform encrypted backup restore and Integrated regression; Production geocoder verification was skipped. This is historical evidence only, as explicitly required by the 2026-12-08 read-only audit instruction. It does not establish current-main or PR #126 acceptance.
