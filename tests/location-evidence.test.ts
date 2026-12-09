@@ -28,9 +28,9 @@ describe("shared location evidence policy", () => {
     expect(validateLocationEvidence({ ...fix, horizontalAccuracyM: 50.1 }, transitionAt, transitionMs))
       .toMatchObject({ accepted: false, reason: "accuracy_exceeds_50m" });
     expect(validateLocationEvidence({
-      ...fix, fixAt: new Date(transitionMs + 30_001).toISOString(),
-    }, transitionAt, transitionMs + 30_001))
-      .toMatchObject({ accepted: false, reason: "fix_outside_30s_window" });
+      ...fix, fixAt: new Date(transitionMs + 120_001).toISOString(),
+    }, transitionAt, transitionMs + 120_001))
+      .toMatchObject({ accepted: false, reason: "fix_outside_120s_window" });
   });
 
   it("rejects a cached timestamp if acquisition happens after the Driver-event window", () => {
