@@ -72,9 +72,12 @@ export class DexieDriverWorkflowEvidenceStore {
       assertEvidenceIdentity(current, eventId);
       if (current.status !== "pending") return null;
       const nowMs = Date.parse(now), transitionMs = Date.parse(current.transitionAt);
-      if (!Number.isFinite(nowMs) || !Number.isFinite(transitionMs) || Math.abs(nowMs - transitionMs) > 120_000) return null;
+      if (!Number.isFinite(nowMs) || !Number.isFinite(transitionMs) || Math.abs(nowMs - transitionMs) > 120_000) {
+        throw new Error("gps_recovery_window_expired");
+      }
       const attempts = current.attemptCount ?? (current.policyVersion === "location-evidence.v1" ? 3 : 0);
-      if (!Number.isSafeInteger(attempts) || attempts < 0 || attempts >= 12) return null;
+      if (!Number.isSafeInteger(attempts) || attempts < 0) throw new Error("gps_acquisition_attempt_count_invalid");
+      if (attempts >= 12) throw new Error("gps_acquisition_attempt_limit_reached");
       const next = { ...current, attemptCount: attempts + 1, updatedAt: now };
       await browserDatabase.records.put({ ...row, revision: row.revision + 1, updatedAt: now, data: next });
       return attempts + 1;
