@@ -92,7 +92,7 @@ export function beginFuelLocationCapture(geolocation: Geolocation | undefined =
           latitude, longitude, horizontalAccuracyM: accuracyMeters,
           fixAt: capturedAt.toISOString(), provider: "device",
         };
-        const validation = validateLocationEvidence(fix, transitionAt, Date.now());
+        const validation = validateLocationEvidence(fix, transitionAt, Date.now(), "fuel_entry");
         if (!validation.accepted) {
           finish({ status: "unavailable", reason: validation.reason });
           return;
