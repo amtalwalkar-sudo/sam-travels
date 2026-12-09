@@ -344,3 +344,10 @@ Documentation-only audit of PR #126 head `b9b54972390577f2ecb29c6cac316e61075647
 **Disposition:** WP-01 PARTIAL; WP-02 OPEN; WP-03 PARTIAL; WP-04 PARTIAL. No production code or tests were changed. No new product rule or WPR ID was introduced. The remaining implementation gaps stay open for a separately authorized implementation phase.
 
 **Documentation freeze:** The three-file correction batch committed with this entry freezes the WP-01…WP-04 documentation baseline. Its new commit requires its own exact-head six-gate CI result; the earlier green result on `b9b5497…` is historical for that source head only. No production implementation is authorized by this documentation freeze.
+## 17. Fuel automatic-retry versus presentation boundary — 2026-12-09
+
+Fuel Entry §2.3 is explicit: capture retries are automatic and bounded (maximum five per purchase), resume at eligible lifecycle/network opportunities, do not repeatedly prompt after permission denial, and expose no driver-facing retry button or second Fuel submission. Work Drive Mobile UX §8.6 has been clarified so any retry is internal/background-only and preserves the existing purchase-scoped identity and original 30-second evidence window.
+
+WPR-0100 therefore requires the Fuel row to display per-purchase GPS capture status separately from reverse-geocoding status/locality; it does not require a manual retry action. WPR-0138 owns the automatic retry policy and WPR-0139 owns independent geocoding. The `retryFuelLocationCapture` method exposed through the application adapter is not authorization to add a driver-facing retry button.
+
+Direct rendered-source boundary: `FuelEntryPanel.tsx` does not call `getFuelLocationCaptureStatus`, does not render GPS/locality status, and does not call the retry method. The controlled `fuel-submission-state-browser-acceptance.mjs` test proves purchase submission pending/failure/retry and duplicate-dispatch prevention only; it is not GPS evidence or geocoding feedback acceptance. Keep the missing per-purchase status display as the WPR-0100 gap, and keep the Android one-retry versus five-automatic-retry mismatch separate under WPR-0138/WPR-0074.
