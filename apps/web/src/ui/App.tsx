@@ -75,15 +75,15 @@ function AppWorkspace({
 
   return <WorkApplicationRuntimeProvider value={workRuntime}>
     <AppWorkspaceContent {...{
-      runtimeRegistry, platformRepository, fullCostBreakeven, performanceCalculation, operatingConfiguration,
+      runtimeRegistry, platformRepository, fullCostBreakeven, performanceCalculation,
     }} />
   </WorkApplicationRuntimeProvider>;
 }
 
 function AppWorkspaceContent({
   ShellRenderer = ApplicationShell, runtimeRegistry, platformRepository,
-  fullCostBreakeven, performanceCalculation, operatingConfiguration,
-}: Omit<AppProps, "timelineEnrichment">) {
+  fullCostBreakeven, performanceCalculation,
+}: Omit<AppProps, "timelineEnrichment" | "operatingConfiguration">) {
   const [activeScreen, setActiveScreen] = useState<PrimaryScreen>(() => screenFromLocation());
   useEffect(() => {
     const restore = () => setActiveScreen(screenFromLocation());
