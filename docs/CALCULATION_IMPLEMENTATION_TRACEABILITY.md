@@ -398,3 +398,14 @@ The phase/PR state recorded in earlier entries above is historical and must not 
 - WPR-0084…WPR-0087 and WPR-0091…WPR-0093 remain governed by their source owner contracts and the current canonical register. In particular, snapshot consistency is an optimistic revision-drift fence, not database-wide MVCC/serializable isolation.
 
 Historical statements above saying PR #116, #117 or #118 remain draft/unmerged are superseded by the merge records in this section. PR #126 remains a separate open draft PR; no merge authorization is inferred.
+
+
+## Current PR #115 merge-state reconciliation — 2026-12-09
+
+Earlier entries in this ledger and the PR #115 description repeatedly state that PR #115 remains draft and unmerged. Live GitHub metadata now confirms PR #115 is CLOSED/MERGED at 4e9fa78536cf159551353d5329465daf31e58b7b.
+
+- PR #115 exact head: aaaa7d2257323fb23ffbb51e90baa0f82c4677bb.
+- Exact-head PR workflow run #47565920753 passed all six required jobs: Web, Architecture, Android, Production geocoder verification, Cross-platform encrypted backup restore and Integrated regression.
+- PR #115 delivered the calculation source-readiness/source-isolation and Admin diagnostics slice recorded in this ledger. It did not itself implement Fuel historical maturation; that separate work was delivered in PR #116, which is also merged as recorded in the current merged PR reconciliation.
+- The original user restriction and PR description's draft/unmerged statement are retained as historical instructions. The actual merge is a repository fact; no retroactive authorization is inferred. Do not modify or reverse the merged PR from this audit.
+- Historical entries above that say PR #115 is draft/unmerged or that its exact-head six-gate run is pending are superseded only as to current PR state and the recorded run result. Any remaining acceptance requirements and external physical-device gates remain separately open.
