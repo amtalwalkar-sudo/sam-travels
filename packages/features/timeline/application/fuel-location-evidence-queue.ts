@@ -209,7 +209,7 @@ export class FuelLocationEvidenceQueue {
       latitude: input.outcome.latitude, longitude: input.outcome.longitude,
       horizontalAccuracyM: input.outcome.accuracyMeters, fixAt: input.outcome.fixAt,
       provider: input.outcome.gpsProvider,
-    }, transitionAt, this.now()) : undefined;
+    }, transitionAt, this.now(), "fuel_entry") : undefined;
     const accepted = captured && validation?.accepted === true;
     const captureReason = captured && validation && !validation.accepted ? validation.reason : undefined;
     const data: TimelineEnrichmentRecord = {
