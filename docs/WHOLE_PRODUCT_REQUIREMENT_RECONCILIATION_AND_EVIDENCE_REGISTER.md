@@ -2005,3 +2005,58 @@ This table enumerates all 74 linked documents individually, avoiding reliance on
 | `../DEVELOPMENT_PLAN.md` | Delivery plan | No independent product WPR; staged sequencing only |
 
 **Entry count check:** 60 authoritative-owner rows plus 14 supporting/role rows = 74 index links; there are 73 unique linked paths because `ADMIN_FUNCTIONAL_SPECIFICATION.md` appears in both index tables. The one external root-level `DATA_CONTRACT.md` and `DEVELOPMENT_PLAN.md` paths are retained with their exact relative paths. Any later Contract Index addition must be added here before the canonical register can be frozen.
+
+
+### 12.65 Documentation Catalog remainder — 45 Markdown paths not linked by Contract Index — 2026-12-09
+
+The current recursive tree contains 116 Markdown files under `docs/`. The Contract Index links 71 unique paths under `docs/` plus two root-level documents; the following 45 Markdown paths are catalogued evidence, audit, plan, reference or master-register documents not listed as Contract Index owner entries. Each is explicitly classified below so absence from the Contract Index is not mistaken for an omitted normative contract.
+
+| Exact documentation path | Role/classification | Canonical WPR mapping / disposition |
+|---|---|---|
+| `docs/ADMIN_BASELINE_AUDIT.md` | Historical Admin baseline audit | WPR-0065…WPR-0078; WPR-0109…WPR-0124; WPR-0140…WPR-0151 |
+| `docs/ADMIN_STAGE_0_SOURCE_AND_TEST_INVENTORY.md` | Admin source/test inventory | WPR-0065…WPR-0078; WPR-0109…WPR-0124; WPR-0140…WPR-0151 |
+| `docs/APPLICATION_WIDE_FUNCTIONAL_ASSURANCE_PHASE_A_BASELINE_AND_GAP_MATRIX.md` | A-series evidence matrix | A01…A18 mapped in §12.15; A15 historical PR #111 scope only |
+| `docs/APPLICATION_WIDE_VISIBLE_CONTROL_INVENTORY_AND_FEEDBACK_MAP.md` | Visible-control matrix | Control families mapped in §12.59; A15 scope boundary retained |
+| `docs/ARCHITECTURE_HARDENING_IMPLEMENTATION_CONTRACT.md` | Architecture implementation control | WPR-0061; WPR-0078…WPR-0083; execution scope not separate product rules |
+| `docs/AUTHORITATIVE_WORKFLOW_V2_MIGRATION_AND_INTEGRATION.md` | Workflow migration/integration plan | WPR-0020…WPR-0039; WPR-0054…WPR-0055; migration and parity evidence only |
+| `docs/BREAKEVEN_SOURCE_RECONCILIATION_AUDIT.md` | Calculation source audit | WPR-0050…WPR-0052; WPR-0084…WPR-0093 |
+| `docs/BUSINESS_EVENT_RELIABILITY_AUDIT.md` | Business-event reliability audit | A–H workstreams mapped in §12.62; all product leaves remain owner-specific |
+| `docs/BUSINESS_START_DATE_COST_ALLOCATION_IMPLEMENTATION_PLAN.md` | Cost allocation implementation plan | WPR-0069; WPR-0133…WPR-0136; sequencing only |
+| `docs/CALCULATION_AUTHORITY_AND_APPLICATION_WIRING_AUDIT_V1.md` | Calculation authority/wiring audit | WPR-0050…WPR-0052; WPR-0061; WPR-0084…WPR-0093 |
+| `docs/CONTRACT_INDEX.md` | Authority/navigation index | 74 links / 73 unique paths; entry-by-entry map in §12.64.1 |
+| `docs/DOCUMENTATION_CATALOG.md` | Documentation inventory/navigation | 116/116 tracked docs catalogued; catalog coverage is not atomic requirement coverage |
+| `docs/DRIVER_WORKFLOW_CONTRACT_RECONCILIATION.md` | Driver workflow source/test evidence map | WP-01…WP-19 assertion sections §§27…29; source matrix, not product authority |
+| `docs/FORM_CONFORMANCE_AUDIT.md` | Shared form evidence audit | WPR-0040…WPR-0043; WPR-0062; specialized feature form leaves |
+| `docs/FUEL_HISTORICAL_MATURATION_IMPLEMENTATION_PLAN.md` | Historical Fuel implementation plan | WPR-0073; WPR-0127…WPR-0129; merged PR #116 scope, not additional authorization |
+| `docs/INITIAL_ADMIN_PROFILE_IMPORT.md` | One-time initial data import procedure | WPR-0020; WPR-0077; import operation only, not ongoing identity/role policy |
+| `docs/MARKDOWN_DOCUMENTATION_AUDIT.md` | Documentation quality audit | No product WPR; documentation integrity/process control |
+| `docs/OPERATIONAL_TRUTH_ACCEPTANCE_AUDIT.md` | Operational truth evidence audit | WPR-0020…WPR-0039; WPR-0054; WPR-0087; WPR-0102…WPR-0108 |
+| `docs/PERFORMANCE_END_TO_END_IMPLEMENTATION_CONFORMANCE_AUDIT.md` | Performance conformance evidence matrix | WPR-0050…WPR-0052; WPR-0084…WPR-0093; WPR-0127…WPR-0129 |
+| `docs/PERMANENT_APPLICATION_ARCHITECTURE_AUDIT.md` | Historical architecture audit | WPR-0061; G-series map §§12.15/12.63 |
+| `docs/PERMANENT_APPLICATION_ARCHITECTURE_PROGRESS.md` | Architecture progress ledger | WPR-0061; historical progress only |
+| `docs/PERMANENT_APPLICATION_ARCHITECTURE_STAGE_2_AUDIT.md` | Historical architecture stage audit | WPR-0061; relevant persistence/feature owner leaves |
+| `docs/PERMANENT_APPLICATION_ARCHITECTURE_STAGE_4_AUDIT.md` | Historical architecture stage audit | WPR-0061; relevant application/feature owner leaves |
+| `docs/PERMANENT_APPLICATION_ARCHITECTURE_STAGE_5_AUDIT.md` | Historical architecture stage audit | WPR-0061; diagnostics/privacy WPR-0060…WPR-0062 |
+| `docs/PERMANENT_APPLICATION_ARCHITECTURE_STAGE_6_AUDIT.md` | Historical architecture stage audit | WPR-0061; WPR-0053…WPR-0058; WPR-0078…WPR-0083 |
+| `docs/PHASE_2_FOUNDATION.md` | Historical phase plan | WPR-0050…WPR-0052; WPR-0061; stage metadata only |
+| `docs/PHASE_3_WORKFLOW.md` | Historical phase plan | WPR-0020…WPR-0039; WPR-0054; stage metadata only |
+| `docs/PHASE_4B_BATCH_2_EXECUTION_PLAN.md` | Phase 4B batch execution plan | Phase 4B Groups 1–8 mapped in §12.58; execution order only |
+| `docs/PHASE_4B_EXECUTION_AND_SCOPE_GUARDRAILS.md` | Phase 4B execution guardrails | Phase 4B Groups 1–16 mapped in §12.58; scope/change-control only |
+| `docs/PHASE_4B_GAP_REGISTER.md` | Phase 4B numbered gap register | Groups 1–16 reverse-mapped in §12.58; current batch status reconciled there |
+| `docs/PHASE_4B_SHARED_FOUNDATION_CONFORMANCE_MATRIX.md` | Phase 4B 16-group evidence matrix | Groups 1–16 reverse-mapped in §12.58 |
+| `docs/PR_101_SOURCE_TO_CONSUMER_WIRING_AUDIT.md` | Source-to-consumer audit | WPR-0050…WPR-0052; WPR-0070…WPR-0078; WPR-0084…WPR-0093; feature consumers |
+| `docs/PR_97_ARCHITECTURE_CONFORMANCE.md` | Historical PR #97 architecture audit | WPR-0061; WPR-0050…WPR-0052; architecture/calculation wiring only |
+| `docs/PR_99_WHOLE_CONTRACT_EXECUTION_PLAN.md` | PR #99 staged execution plan | B0a/B0b, Stage 1–6 and §1A mapped in §§12.27/12.36/12.60; execution plan only |
+| `docs/RELIABILITY_AUDIT.md` | Historical reliability audit | WPR-0020…WPR-0039; WPR-0041…WPR-0042; WPR-0053…WPR-0064; WPR-0083 |
+| `docs/REPOSITORY_WIDE_ARCHITECTURE_FOUNDATION_GAP_REGISTER.md` | Architecture gap register | G-01…G-24 and G-37/G-39/G-40 mapped in §§12.15/12.63 |
+| `docs/SAM_TRAVELS_SYSTEM_BLUEPRINT.md` | System blueprint / architecture overview | WPR-0061; source-owner navigation only; normative detail remains in owner contracts |
+| `docs/TEMPORARY_BREAKEVEN_SANITY_CHECK.md` | Historical calculation sanity check | WPR-0084…WPR-0093; non-authoritative historical check, superseded by calculation owner contracts |
+| `docs/UI_UX_SHELL_AUDIT.md` | Shell evidence audit | WPR-0043; WPR-0062; WPR-0080 |
+| `docs/WHOLE_APPLICATION_EXECUTION_SCOPE_AND_EVIDENCE_GUARDRAILS_CONTRACT.md` | Execution/evidence governance | All WPRs are in scope; no product semantics created or altered |
+| `docs/WHOLE_PRODUCT_REQUIREMENT_RECONCILIATION_AND_EVIDENCE_REGISTER.md` | Canonical whole-product register | Self-referential master; no new requirement. Status remains IN PROGRESS until every listed closure criterion passes. |
+| `docs/WORK_DRIVE_MOBILE_UX_IMPLEMENTATION_CONTRACT.md` | Owner-approved mobile UX/implementation contract | WPR-0020…WPR-0039; WPR-0043…WPR-0045; WPR-0062; WPR-0104…WPR-0108 |
+| `docs/reference/timeline-mockup/README.md` | Reference artifact documentation | WPR-0049; visual reference only |
+| `docs/reference/timeline-mockup/manifest-v1.md` | Reference mockup manifest | WPR-0049; approved reference constraints only, no new business semantics |
+| `docs/reference/timeline-mockup/manifest-v2-proposal.md` | Unapproved visual proposal | No new WPR; proposal only until owner approval |
+
+**Inventory check:** 45 distinct unindexed Markdown paths are enumerated above; together with 71 indexed `docs/` paths they account for all 116 Markdown files under `docs/`. The two Contract Index root-level links (`DATA_CONTRACT.md` and `DEVELOPMENT_PLAN.md`) are separately included in §12.64.1. This is a file-role inventory, not section-level normative extraction. Any item classified as a proposal, plan, audit or historical record remains subordinate to its current owner contract and does not create scope.
