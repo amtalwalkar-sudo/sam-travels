@@ -89,7 +89,7 @@
 
 | Document | Primary role |
 |---|---|
-| [UI/UX Shell Foundation Contract](UI_UX_SHELL_FOUNDATION_CONTRACT.md) | Replaceable shell, screens and presentation boundaries |
+| [UI/UX Shell Foundation Contract](UI_UX_SHELL_FOUNDATION_CONTRACT.md) | Replaceable shell/screens; Stage 4 authoritative clean-slate decision fixes Drive/Timeline/Performance/Admin bottom destinations and removes mandatory feature-screen design-system constraints |
 | [Form Architecture and Behaviour Contract](FORM_ARCHITECTURE_AND_BEHAVIOUR_CONTRACT.md) | Shared form mechanics; feature contracts own business validation |
 | [Admin Presentation Replacement Contract](ADMIN_PRESENTATION_REPLACEMENT_CONTRACT.md) | Replaceable Admin sections, forms and presentation |
 | [Driver Overlay Contract](DRIVER_OVERLAY_CONTRACT.md) | Native overlay interaction and lifecycle |
@@ -97,7 +97,7 @@
 | [Timeline Mockup Visual Fidelity Contract](TIMELINE_MOCKUP_VISUAL_FIDELITY_CONTRACT.md) | Reference visual fidelity and artifact constraints |
 | [Timeline Presentation Replacement Contract](TIMELINE_PRESENTATION_REPLACEMENT_IMPLEMENTATION_CONTRACT.md) | Timeline presentation replacement boundary |
 | [Timeline Presentation Replacement Plan](TIMELINE_PRESENTATION_REPLACEMENT_IMPLEMENTATION_PLAN.md) | Timeline presentation delivery plan |
-| [UI/UX Redesign Execution Contract](UI_UX_REDESIGN_EXECUTION_CONTRACT.md) | Owner-approved frozen redesign decisions and staged presentation delivery boundaries; current integration status is tracked by the relevant PRs |
+| [UI/UX Redesign Execution Contract](UI_UX_REDESIGN_EXECUTION_CONTRACT.md) | Owner-approved redesign decisions; current authorization remains Batch 1 only. PRs #122–#125 are merged into stacked feature branches, not main; authorization, navigation-label and Shift End Undo conflicts are recorded in the canonical register |
 
 ## 5. Quality and release
 
