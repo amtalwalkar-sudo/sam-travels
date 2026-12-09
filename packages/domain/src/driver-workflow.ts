@@ -16,7 +16,7 @@ export const DRIVER_GPS_REQUIRED_EVENT_TYPES = [
 export function requiresDriverGpsEvidence(eventType: DriverEventType): boolean {
  return (DRIVER_GPS_REQUIRED_EVENT_TYPES as readonly string[]).includes(eventType);
 }
-export const GPS_RECOVERY_WINDOW_MS = 30_000;
+export const GPS_RECOVERY_WINDOW_MS = 120_000;
 export function isWithinGpsRecoveryWindow(transitionAt: string, nowMs = Date.now()): boolean {
  const transitionMs = Date.parse(transitionAt);
  return Number.isFinite(transitionMs) && Math.abs(nowMs - transitionMs) <= GPS_RECOVERY_WINDOW_MS;
