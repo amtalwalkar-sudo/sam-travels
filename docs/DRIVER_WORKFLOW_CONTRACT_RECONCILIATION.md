@@ -746,3 +746,21 @@ These are reverse-crosswalk corrections only. The master register §12.73 contai
 ## 34. WP-07 parent-child closure correction — 2026-12-09
 
 The WP-07 reverse map now resolves the former WPR-0022 parent to WPR-0158…WPR-0160 (shift-end odometer requirements), and the boundary/End Shift/Fare leaves to WPR-0183…WPR-0193. The master WPR-0007 crosswalk also includes WPR-0186 for the due-boundary End Shift block. This corrects navigation only; the odometer draft persistence and Android pending-Fare End Shift acceptance gaps remain open.
+
+
+## 35. WP-03…WP-06 and PR #99 reverse mapping correction — 2026-12-09
+
+The canonical WPR-0030…WPR-0035 parents are now crosswalk-only. Use the atomic children below for requirement-level acceptance; retain the earlier WP and PR #99 evidence descriptions as historical source/test context, not as proof that every child is closed.
+
+| Owner checklist | Current canonical requirement mapping | Evidence boundary / disposition |
+|---|---|---|
+| WP-03 — trip creation / pickup approach | WPR-0198…WPR-0201; trip-create GPS sidecar WPR-0167; gesture parents WPR-0004 and WPR-0011. | Manual command/state and immutable snapshot assertions exist. Negative no-auto-trip and no-pickup-arrival assertions, rendered PWA touch gesture and Android WebView gesture remain open where mapped. |
+| WP-04 — Start Ride / active ride / End Ride | WPR-0202…WPR-0205 and WPR-0210…WPR-0214; GPS sidecars WPR-0168/WPR-0169; gesture parents WPR-0004/WPR-0011. | Domain/native lifecycle assertions cover selected transitions. Exact post-Start-Ride Cancel Ride rejection, interval-duration projection, durable Fare presentation ordering, pending-Fare recovery and rendered PWA swipe in Android WebView remain distinct acceptance checks. Legacy v1 cancellation compatibility must not be conflated with the v2 rule. |
+| WP-05 — cancellation / cancellation fee / continuation | WPR-0206…WPR-0209; WPR-0182, WPR-0188 and WPR-0194…WPR-0197; cancellation GPS sidecar WPR-0170. | Pickup cancellation and return-to-shift assertions exist. Explicit post-Start-Ride rejection, no replacement-trip synthesis and complete rendered cancellation-fee feedback remain open. Fee gate/obligation/zero-validity/form-shape rows remain independently mapped. |
+| WP-06 — completed-trip financial facts / correction / recovery | WPR-0210…WPR-0224; existing WPR-0041, WPR-0042, WPR-0098 and WPR-0103; source-link/correction and backup requirements remain linked. | Fare/Toll/Parking fixture and service tests cover selected rules, submission identity and append-only correction behaviour. Customer-paid pass-through calculation, full Room parity, rendered correction feedback and populated correction-chain encrypted restore remain open. |
+
+**Related WP-07 linkage:** WPR-0187…WPR-0193 remain the manual End Shift and pending-Fare continuation leaves. WPR-0191…WPR-0193 overlap the completed-Fare progression boundary but do not replace WPR-0215…WPR-0219 amount/payer rules. Keep WP-05's WPR-0188 cross-reference and WP-06's financial source/correction mapping intact.
+
+**PR #99 reverse mapping:** the historical PR_99_IMPLEMENTATION_EVIDENCE_MATRIX rows for Trip and trip-financial records, Work/Shift PWA actions, Work trip financials/cancellation fee and Log Book event linkage now point to the WPR children listed above. PR #99 remains a historical evidence baseline; its tests may be reused only for assertions they actually execute. The matrix's older statement that trip/fare correction was not implemented is superseded for current code by the current correction service and its tests, but it remains accurate as a historical audited-baseline statement. Current correction acceptance is still partial: rendered correction presentation, Android/Room parity and populated correction-chain backup/restore are not closed by the historical PR #99 evidence.
+
+These are navigation and evidence-boundary corrections only. They do not upgrade any child to Verified, do not reopen PR #99 and do not alter its merged state. The canonical definitions and structural inventory are in whole-product register §12.74.
