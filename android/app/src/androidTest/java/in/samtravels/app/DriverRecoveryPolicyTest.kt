@@ -9,6 +9,15 @@ import java.time.Instant
 class DriverRecoveryPolicyTest {
     private val transition = Instant.parse("2026-11-04T10:00:00Z")
 
+    @Test fun allowsExactlyTwelveGpsAcquisitionAttempts() {
+        assertTrue(DriverRecoveryPolicy.canStartGpsAttempt(0))
+        for (completed in 1 until DriverRecoveryPolicy.MAX_GPS_ACQUISITION_ATTEMPTS) {
+            assertTrue(DriverRecoveryPolicy.canStartGpsAttempt(completed))
+        }
+        assertFalse(DriverRecoveryPolicy.canStartGpsAttempt(DriverRecoveryPolicy.MAX_GPS_ACQUISITION_ATTEMPTS))
+        assertFalse(DriverRecoveryPolicy.canStartGpsAttempt(DriverRecoveryPolicy.MAX_GPS_ACQUISITION_ATTEMPTS + 1))
+    }
+
     @Test fun acceptsPendingEventInsideOriginalGpsWindow() {
         assertTrue(DriverRecoveryPolicy.isWithinGpsWindow(transition.toString(), transition.plusSeconds(119)))
     }
