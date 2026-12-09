@@ -213,6 +213,8 @@ The following conflicts were already identified during the audit and must remain
 | AUTH-08 | Fuel and expense effective dates | Current Fuel/Business Expense and allocation contracts control immutable source dates, paid/business dates and derived consumption costs | Older PR 1/PR 2 wording is historical where amended by later owner decisions | Reconciliation required |
 | AUTH-09 | Challan failure isolation | Addendum K: paid challans excluded from Operating and included in Full-Cost; challan-only failure does not block complete Operating output | Do not reintroduce shared failure for challan-only source | Reconciliation required |
 | AUTH-10 | Admin specification / index/catalog stale statements | Current owner contracts control; indexes must accurately describe them | Correct navigation/description documents only after the source reconciliation is complete and authorized | Open documentation reconciliation |
+| AUTH-11 | Driver-event GPS acquisition attempt count | The original 30-second event-time window and <=50m accuracy remain mandatory. The count is unresolved pending owner decision. | Earlier owner-approved project direction specifies 12 bounded attempts at 10-second intervals; current `DRIVER_LOCATION_RELIABILITY_IMPLEMENTATION.md` §3 and Android worker specify three. Neither attempt count may be silently selected; do not extend the 30-second evidence window. | Open owner decision; implementation count conflict |
+| AUTH-12 | GPS/business-event commit semantics in legacy data/persistence contracts | Current `DRIVER_WORKFLOW_CONTRACT.md` §8, `LOCATION_AND_STATE_TIMING_CONTRACT.md` and `LOCAL_PERSISTENCE_CONTRACT.md` require the authoritative business event/state/outbox and initial pending evidence sidecar to commit independently of GPS acquisition; GPS verification is a later sidecar update. | `DATA_CONTRACT.md` lines 32 and 82 say not to mark a GPS-required transition recorded until a reliable fix and event are committed; `PERSISTENCE_SCHEMA_CONTRACT.md` § Work command/event constraints can be read as requiring GPS evidence in the committed event. These passages must be narrowly clarified to distinguish initial pending sidecar commit from later verified GPS evidence, without weakening schema validation of any supplied fix. | Open documentation authority reconciliation |
 
 A conflict is not resolved merely by choosing one interpretation in this register. Record both passages, their authority/date, the controlling approved decision and the exact documents requiring later correction. Never silently edit a historical audit to hide the conflict.
 
@@ -1467,3 +1469,51 @@ The former WPR-0069…WPR-0074 and WPR-0076/WPR-0077/WPR-0079 rows are now expli
 **Disposition.** WP-01 is PARTIAL; WP-02 is OPEN; WP-03 and WP-04 are PARTIAL. These are evidence dispositions, not authorization to change production behaviour. Existing WPR IDs are reused; no new requirement IDs are created by this crosswalk. No production source, tests, schema, workflow, PR state or data were changed by this entry.
 
 **Documentation baseline freeze.** The three-file correction batch in this commit is the frozen WP-01…WP-04 documentation baseline. The six-gate pass above applies only to source head `b9b5497…`. GitHub Actions must complete on this new documentation-baseline commit before its exact-head CI can be called green. No production implementation is authorized by this freeze; the recorded gaps remain open.
+
+
+### 12.44 Exact-head CI and whole-product audit restart — 2026-12-09
+
+**Exact repository/PR state re-established before continuing**
+
+- Repository: `amtalwalkar-sudo/sam-travels`.
+- PR #126: `fix/driver-workflow-independent-gps`, OPEN, DRAFT, UNMERGED; base `main`; head SHA `bb5eecec7862e134e4e42aee36712f05abb33b97`.
+- PR #126 head equals the frozen documentation checkpoint SHA. The earlier apparent branch/checkpoint discrepancy was caused by reading stale baseline metadata embedded in the register, not by a different live PR head.
+- No PR state, production source, tests, schema, migrations or workflow files were changed in this audit step.
+
+**Exact-head CI — run #48194297116**
+
+All six required jobs completed successfully on the exact head `bb5eecec7862e134e4e42aee36712f05abb33b97`:
+
+| Required job | Result |
+|---|---|
+| Architecture | success |
+| Web | success |
+| Android | success |
+| Cross-platform encrypted backup/restore | success |
+| Production geocoder verification | success |
+| Integrated regression | success |
+
+Workflow: https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/48194297116
+
+Separate Android driver GPS acceptance run #48194297008 also completed successfully. That workflow result does not supersede the six-gate result and does not close the known GPS policy or attempt-count conflicts.
+
+**Audit source inventory and confirmed reconciliation boundaries**
+
+- The Documentation Catalog contains 121 unique Markdown links across the repository (including root-level and reference/service README documents); the register's scoped docs/contracts inventory records 117 files under `docs/` (116 Markdown plus one JSON) and six machine-readable JSON contracts under `contracts/`. These are document inventory counts, not atomic requirement totals.
+- The catalog, Contract Index, whole-product register and execution guardrails explicitly distinguish normative owner contracts, machine-readable rules, supporting implementation plans, historical evidence, proposals and acceptance matrices. Their references must be followed only where needed to establish current authority, owner, dependency or acceptance.
+- The whole-product register already contains WPR rows through the current inventory and a 19-point WP checklist, but its own Sections 2, 4, 11 and 12 state that full contract-by-contract atomic extraction, complete matrix/gap reverse crosswalk, source/test assertion mapping and final deduplicated totals are not complete. Do not treat existing WPR rows or the WP-01…WP-04 crosswalk as proof of whole-product completion.
+- Existing matrix families remain distinct evidence owners: Phase A A-series, Phase 4B 16-group conformance/gap records, PR #99 B-series, form/control inventories, calculation traceability and historical PR evidence. Their original IDs and baseline claims must be preserved while every current row is mapped to canonical WPR IDs or explicitly classified historical, superseded, proposal, duplicate evidence, deferred or not applicable.
+
+**Additional authority conflicts confirmed by source inspection**
+
+- AUTH-11 is present in the canonical WPR-0009 / WPR-0102 evidence and driver reconciliation: three Android Driver-event acquisition attempts versus the earlier owner-approved 12-attempt direction. The 30-second original event-time window and <=50m accuracy are independent and remain binding. Attempt count requires explicit owner disposition; do not change it by inference.
+- AUTH-12 is confirmed between legacy `DATA_CONTRACT.md` lines 32 and 82 and the current Driver Workflow / Location and State Timing / Local Persistence contracts. The current architecture commits the business event and initial pending GPS sidecar independently of GPS acquisition; verified evidence is persisted later. The stale wording must be clarified narrowly. `PERSISTENCE_SCHEMA_CONTRACT.md` § Work command/event constraints also needs wording checked so a supplied GPS fix is validated when present without making GPS verification a prerequisite for business-event commit.
+- The Android Driver-event asynchronous sidecar/recovery window remains 120,000 ms in current source/tests despite the normative 30,000 ms rule. This is a confirmed implementation/test defect, not an authority conflict and not cured by green CI. Keep it linked to WPR-0102.
+- Fuel has a separate five-retry contract; Android Fuel worker currently declares one retry while browser enforces five. This is distinct from Driver-event GPS acquisition attempts and must remain separately mapped (WPR-0138 / WPR-0074).
+- Fuel purchase GPS/locality status is durably captured/enriched but the Fuel UI does not call its existing status/retry service methods or display location/reverse-geocoding status. This is a confirmed presentation/feedback gap (WPR-0100 and related rows), not proof that purchase submission itself is broken.
+- Driver workflow reconciliation records unresolved product questions about starting a later shift with a pending Fare, downstream odometer correction effects and numeric odometer-warning thresholds. These are genuine owner decisions; implementation must not infer answers from current behaviour.
+- The register's existing live-state ledger records PRs #116 and #117 as merged, contrary to the earlier draft/unmerged restrictions. Preserve that fact and historical restriction; do not infer retroactive authorization or reverse/modify those PRs.
+
+**Current audit disposition**
+
+The exact-head CI prerequisite is satisfied for the frozen checkpoint. The whole-product documentation audit is now active and remains incomplete. Work proceeds through source-by-source normative extraction, atomic deduplication, matrix/gap crosswalk, production-owner-to-assertion mapping and evidence classification. No implementation authorization is created by this checkpoint. Any subsequent documentation commit changes the head and requires a fresh exact-head six-gate CI result before the documentation baseline can be frozen again.
