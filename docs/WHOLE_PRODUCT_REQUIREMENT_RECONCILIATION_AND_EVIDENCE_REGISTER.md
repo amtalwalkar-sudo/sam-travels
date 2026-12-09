@@ -1690,3 +1690,15 @@ The detailed production-owner/source-to-assertion map is recorded in `docs/DRIVE
 - This is assertion-level evidence classification, not acceptance closure. No WPR in this continuation is marked Verified solely from these mappings.
 
 **Next dependency-safe audit batch:** WP-14…WP-16 (offline/interruption/reboot, corrections/history, Timeline/reports/operational-day and downstream calculations), followed by WP-17…WP-19 (cross-runtime/backup/migrations, accessibility/security/diagnostics and architecture independence), then exhaustive matrix-ID ↔ WPR reverse reconciliation and canonical deduplicated leaf count.
+
+
+### 12.56 WP-14…WP-16 assertion-level reverse reconciliation — 2026-12-09
+
+Detailed source-to-assertion mappings are in `docs/DRIVER_WORKFLOW_CONTRACT_RECONCILIATION.md` §28.
+
+- **WP-14 → WPR-0053…WPR-0058/WPR-0060…WPR-0064/WPR-0083/WPR-0102:** Browser schema migration, Room migration, workflow sidecar recovery, process restart, WorkManager recovery, backup rollback and populated restore evidence are mapped to actual assertions. Physical OEM/phone lifecycle, real Dropbox, complete owner-by-owner migration/adapter round-trip and GPS 30-second/attempt-policy issues remain distinct open gates.
+- **WP-15 → WPR-0023/WPR-0048/WPR-0051/WPR-0056…WPR-0058/WPR-0066…WPR-0068/WPR-0073/WPR-0129 and feature correction leaves:** Trip-financial, historical-trip and Fuel correction tests prove their specific append-only/source-lineage/revision/projection cases. Feature-wide rendered, actor, Room and correction-chain backup proof remains incomplete. Historical odometer restatement remains an owner decision.
+- **WP-16 → WPR-0038/WPR-0048/WPR-0051/WPR-0066…WPR-0078/WPR-0084…WPR-0093/WPR-0101/WPR-0103/WPR-0106…WPR-0108:** Timeline projection/restart, Full-Cost source isolation, Performance readiness and target calculation assertions are mapped. Confirmed gaps remain Timeline current GPS sidecar/per-trip readback, WPR-0088 Driver Target proration mismatch, WPR-0089 withheld-reason rendered acceptance, WPR-0090 Passbook pacing, and WPR-0106…0108 timer/clock continuity/presentation.
+- Preserve the approved separate Operating and Full-Cost Breakeven outputs; traffic challans are excluded from Operating Breakeven and included in Full-Cost only when paid. Preserve the fixed monthly Driver Target surplus rule; active-day evidence is classification/averaging input and does not prorate later monthly targets.
+- This is evidence mapping, not acceptance closure. No new atomic WPR IDs are introduced and no open owner decision is resolved by implementation inference.
+- **Next:** WP-17…WP-19 reverse mapping, followed by the exhaustive existing-matrix/gap-ID ↔ canonical leaf-WPR crosswalk and exact deduplicated leaf count. The register remains IN PROGRESS.
