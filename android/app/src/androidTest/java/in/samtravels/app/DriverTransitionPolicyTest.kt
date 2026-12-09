@@ -41,6 +41,17 @@ class DriverTransitionPolicyTest {
         DriverTransitionPolicy.validateGpsEvidence(fix, transitionAt.toString(), transitionAt.plusSeconds(119))
     }
 
+    @Test fun gpsPolicyAcceptsExact120SecondBoundary() {
+        val transitionAt = Instant.parse("2026-11-03T10:00:00Z")
+        val fix = JSONObject()
+            .put("latitude", 19.076)
+            .put("longitude", 72.8777)
+            .put("horizontalAccuracyM", 50.0)
+            .put("fixAt", transitionAt.plusSeconds(120).toString())
+            .put("provider", "android-test")
+        DriverTransitionPolicy.validateGpsEvidence(fix, transitionAt.toString(), transitionAt.plusSeconds(120))
+    }
+
     @Test fun gpsPolicyRejectsInaccurateEvidence() {
         val fix = JSONObject()
             .put("latitude", 19.076)
