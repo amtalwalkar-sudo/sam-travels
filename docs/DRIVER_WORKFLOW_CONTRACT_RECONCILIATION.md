@@ -450,7 +450,7 @@ This section maps the cancellation, completed-trip financial and manual shift-en
 
 ### WP-05 — cancellation, cancellation fee and continuation
 
-**Canonical mapping:** WPR-0032, WPR-0029, WPR-0026 and WPR-0105.
+**Canonical mapping:** WPR-0032; WPR-0182, WPR-0188 and WPR-0194…WPR-0197 (atomic Cancellation Fee gate/obligation leaves); WPR-0105.
 
 | Production owner/source | Existing test and actual assertion | Evidence boundary / uncovered assertion |
 |---|---|---|
@@ -478,7 +478,7 @@ This section maps the cancellation, completed-trip financial and manual shift-en
 
 ### WP-07 — manual Shift End and the distinct pending-Fare rule
 
-**Canonical mapping:** WPR-0022, WPR-0026, WPR-0027, WPR-0028 and WPR-0105.
+**Canonical mapping:** WPR-0022 (odometer parent); WPR-0183…WPR-0193 (atomic boundary, End Shift and Fare-progression leaves); WPR-0105.
 
 | Production owner/source | Existing test and actual assertion | Evidence boundary / uncovered assertion |
 |---|---|---|
@@ -732,3 +732,12 @@ The master register's first two atomicity split batches require the WP crosswalk
 ## 32. WP-08 / Phase 4B time-and-rotation reverse-map correction — 2026-12-09
 
 WPR-0024…WPR-0026 are parent/crosswalk-only after the third atomicity split. WP-08 and its source/test reverse map now point to WPR-0176…WPR-0186. The tests named in the parent section prove selected Browser/domain and Android boundary/rotation paths; they do not close due-marker persistence across reboot, all financial deferral combinations, duplicate replay/daily allocation, boundary-specific new-trip/End-Shift rejection or rendered prompt ordering. Those child rows remain independently open where their evidence is missing.
+
+
+## 33. WP-05…WP-07 Fare and Cancellation Fee atomic-leaf reverse-map correction — 2026-12-09
+
+- WP-05 cancellation-fee acceptance maps to WPR-0194…WPR-0197 (next-trip gate, mandatory obligation, explicit-zero validity and no Toll/Parking fields), plus WPR-0182 (04:00 pickup/cancellation-fee deferral), WPR-0188 (manual End Shift gate) and the existing cancellation event requirement WPR-0032.
+- WP-06 completed-trip financial acceptance remains mapped to WPR-0033…WPR-0035 and the separate form, correction and source-link requirements. WPR-0191…WPR-0193 capture the independent pending-Fare progression/late-submission rules and are cross-linked to WP-07 where relevant; they do not redefine Fare/Toll/Parking validation.
+- WP-07 manual End Shift/Fare distinction maps to WPR-0187…WPR-0190 and WPR-0191…WPR-0193, with WPR-0188 also referenced by WP-05. The Android pending-Fare End Shift success path remains unproven; source-level guard parity is not an acceptance pass.
+
+These are reverse-crosswalk corrections only. The master register §12.73 contains the atomic leaf definitions and their exact evidence boundaries. None is marked Verified solely because the mapping now resolves.
