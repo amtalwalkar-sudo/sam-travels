@@ -9,7 +9,7 @@ export async function verifyCancellationFeeBlocksEndShift(page) {
   const endShift = page.getByRole("button", { name: "End shift", exact: true });
   await endShift.waitFor({ state: "visible" });
   assert.equal(await endShift.isDisabled(), true, "pending Cancellation Fee must disable End Shift");
-  await page.getByLabel("Cancellation fee (₹)").fill("0");
+  await page.getByLabel("Cancellation fee in rupees").fill("0");
   await page.getByRole("button", { name: "Save cancellation fee", exact: true }).click();
   await page.getByText("Cancellation fee required", { exact: true }).waitFor({ state: "detached" });
   await page.waitForFunction(() => {
