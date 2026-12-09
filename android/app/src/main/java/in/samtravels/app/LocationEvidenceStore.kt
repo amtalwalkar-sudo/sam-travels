@@ -200,7 +200,7 @@ internal object LocationEvidenceStore {
             require(data.optString("subjectType") == "driver_event" && data.optString("subjectId") == eventId) {
                 "location_evidence_identity_conflict"
             }
-            require(data.optString("status") == "failed") { "location_evidence_not_recoverable" }
+            require(data.optString("status") == "failed") { "location_evidence_not_recoverable" }\n            require(DriverRecoveryPolicy.canStartGpsAttempt(data.optInt("attemptCount", 0))) { "gps_acquisition_attempt_limit_reached" }
             require(LocationEvidencePolicy.isWithinDriverEventWindow(data.getString("transitionAt"), now.toEpochMilli())) {
                 "gps_recovery_window_expired"
             }
