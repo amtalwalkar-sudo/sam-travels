@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import type { AtomicRecordRepository, RecordRepository } from "../../../../packages/core/src";
 import type { RuntimeRegistry } from "../../../../packages/core/src";
-import type { WorkDriverSelectionService } from "../../../../packages/application/src";
+import { OperatingConfigurationServiceV1 } from "../../../../packages/application/src/operating-configuration-service";
+import { resolveDriverOperatingReadiness } from "../driver-operating-readiness";
 import type { DriverStateProjection, DriverTransitionCommand } from "../../../../packages/features/work-shift";
 import { createDriverCommand, createDriverCommandV2, DriverWorkflowService, isDriverWorkflowBlockedByForms, isDriverShiftEndBlockedByForms, isOperationalBoundaryPending, nextOperationalBoundaryAt } from "../../../../packages/features/work";
 import { useWorkApplicationRuntime } from "./work-application-runtime-context";
@@ -56,8 +57,23 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
           return;
         }
 
-        setHasWorkDriverSelection(!!selected?.driverId);
-        const refreshWorkSelection = () => refreshWorkDriverSelection(selection, setHasWorkDriverSelection, () => live);
+        setHasWorkDriverSelection(false);
+        const refreshWorkSelection = () => {
+          void resolveDriverOperatingReadiness(
+            () => new OperatingConfigurationServiceV1(platformRepository).getForReadOnly(),
+          ).then(result => {
+            if (!live) return;
+            setHasWorkDriverSelection(result.ready);
+            if (!result.ready) {
+              setDriverMessage("Operating setup not ready · " + result.reason);
+            } else {
+              setDriverMessage(current => current.startsWith("Operating setup not ready")
+                ? "Driver state is up to date"
+                : current);
+            }
+          });
+        };
+        refreshWorkSelection();
         window.addEventListener("work-operating-configuration-ready", refreshWorkSelection);
         window.addEventListener("work-operating-configuration-failed", refreshWorkSelection);
         setWorkflow(service);
@@ -331,16 +347,6 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
       submitCompletedTripFinancials: completedTripFinancials.submitCompletedTripFinancials },
     hasWorkDriverSelection, loadTimeline,
   };
-}
-
-function refreshWorkDriverSelection(
-  selection: Pick<WorkDriverSelectionService, "getSelectedDriver">,
-  setConfigured: (configured: boolean) => void,
-  isLive: () => boolean,
-): void {
-  void selection.getSelectedDriver().then(value => {
-    if (isLive()) setConfigured(!!value?.driverId);
-  });
 }
 
 function failedDriverEvidence(
