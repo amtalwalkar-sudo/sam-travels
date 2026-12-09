@@ -136,3 +136,32 @@ Do not produce long planning essays during execution. Do not output code snippet
 - Dedicated branch: `uiux/batch-1-shell`.
 - Stage 1 audit documented in `docs/UI_UX_SHELL_AUDIT.md`.
 - Batch 1 implementation and verification are tracked in the branch/PR and must be updated with exact evidence before the batch is declared complete.
+
+
+## 7. Current authorization, stacked-branch and authority reconciliation — 2026-12-09
+
+### Authorization remains Batch 1 only
+
+The main-branch authorization line at the top of this contract remains controlling: Batch 1 only. No explicit user authorization for Batches 2–5 was found in the available conversation record. A CI pass, branch creation, PR description, branch-local contract edit or merge into a stacked feature branch is not user authorization. Do not start further UI/UX implementation or merge any later batch into main without explicit user authorization.
+
+### Live PR and branch facts
+
+| Batch / PR | Exact PR head and CI | Live merge state | Scope / acceptance boundary |
+|---|---|---|---|
+| Batch 1 / PR #121 | Head 5d66f06c7152b214740164e3157920a2a1078d61; run #47761007918; all six jobs passed | Merged to main at 5674c45268c9034af26b94adf8fdb660235a86b2 | This is the only batch authorized by this contract and the only UI/UX batch included in main / PR #126 base. Physical-device and user-usability acceptance remain separate. |
+| Batch 2 / PR #122 | Head 3c73c142668196066cd6377807f4ca522a6f2542; run #47773556037; all six jobs passed | Closed/merged into uiux/batch-1-shell at 3c02089332ce92bc44a64e241f32eb9d5453d32d; not merged to main | PR body says draft/unmerged and main untouched. It explicitly omits post-commit Undo, conflicting with the main Batch 2 product contract below. |
+| Batch 3 / PR #123 | Head 8d5d58d60dcae48b06bbf878fefb0081fd36a409; run #47785359030; all six jobs passed | Closed/merged into uiux/batch-2-drive at 2bfddff767f18e1db29e2cc74399f4fd52b31fc7; not merged to main | PR body says draft/unmerged and “no merge authorized”. |
+| Batch 4 / PR #124 | Head 9b07c60523000474956462ce307d79f6735e411d; run #47805316568; all six jobs passed | Closed/merged into uiux/batch-3-capacitor-overlay at 35edf934da505e83fed64c72f4de78109dabe96a; not merged to main | PR body describes a draft stacked branch and says final-head CI will be verified; the exact-head run above is independently confirmed here. |
+| Batch 5 / PR #125 | Head 92529bbfa5d03590b1ae7a358247f0129d196ec7; run #47960542844; all six jobs passed | Closed/merged into uiux/batch-4-timeline-performance at 66488dcf2988dfd8cef391f55c6b1eeac55e3a64; not merged to main | PR body says draft/unmerged pending explicit user acceptance and merge authorization. |
+
+The four later branches are a stacked feature chain, not main: comparison against main shows uiux/batch-2-drive ahead 19 / behind 1; uiux/batch-3-capacitor-overlay ahead 36 / behind 1; uiux/batch-4-timeline-performance ahead 94 / behind 1; uiux/batch-5-business-settings ahead 93 / behind 1. PR #126 targets main at 5674c452 and does not include Batches 2–5. All-six CI success on those branch heads is test evidence only; it does not authorize merge or establish physical-device acceptance.
+
+The branch-local copy of this contract on uiux/batch-5-business-settings is not an owner authorization source. Its header says “Batch 2 only” and that Batch 3 and later remain gated, while §8 labels Batch 3 authorized; it has no corresponding Batch 4/5 authorization sections. This is internally inconsistent with the PR #123–#125 implementation/merge state. The PR bodies themselves repeatedly say draft/unmerged, awaiting user acceptance or no merge authorized. Preserve these facts; do not infer retroactive approval and do not merge/retarget the stacked branch chain into main.
+
+### Product-contract conflicts that block later batches
+
+1. **Primary navigation label:** UI_UX_SHELL_FOUNDATION_CONTRACT.md Stage 4 (explicitly marked authoritative) requires bottom destinations Drive, Timeline, Performance, Admin. This contract's §1 says the visible destination is Business while retaining Admin as the route key. Main currently contains the Business label from PR #121. The owner must reconcile the two current product contracts before any shell-label change; do not silently choose.
+2. **Shift End Undo:** this contract's §1 Batch 2 requirements call for a genuine five-second post-commit Undo where the lifecycle supports it. PR #122's body and the branch-local execution-contract copy instead declare a no-post-commit-Undo shift contract. DRIVER_WORKFLOW_CONTRACT.md preserves immutable event/financial history and append-only correction semantics; no inspected owner contract/test proves a reversible Shift End transaction. This is unresolved product/transaction authority, not permission to invent a rollback. Do not implement or remove Undo until the owner resolves it. A toast, destructive deletion or fake rollback is prohibited.
+3. **Visual-system precedence:** the Stage 4 clean-slate decision permits a custom presentation and says no mandatory screen template/design system/component library is imposed. Direction C and Batch 1 shell tokens remain in this execution contract. Treat Stage 4 as the current shell architecture boundary; do not turn prior tokens into a mandatory feature-screen design system.
+
+No production source, test, PR status, branch or merge was changed by this reconciliation. This section records live facts and authorization boundaries only.
