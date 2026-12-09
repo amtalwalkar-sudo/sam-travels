@@ -1650,3 +1650,12 @@ Separate Android driver GPS acceptance run #48197067319 also completed successfu
 - AUTH-15 records the Shift End Undo conflict: redesign Batch 2 requires a genuine five-second Undo where supported; PR #122 and the branch-local execution-contract copy omit post-commit Undo. Current Driver Workflow contracts preserve immutable event/financial history and append-only corrections; no reversible Shift End transaction is proven. Do not implement or remove Undo by inference.
 - The branch-local UI_UX_REDESIGN_EXECUTION_CONTRACT copy on uiux/batch-5-business-settings says Batch 2 only in its header while §8 labels Batch 3 authorized; it has no Batch 4/5 authorization sections. It is not a source of owner authorization.
 - Physical-device/OEM acceptance remains separate from the six CI passes for each branch head. The Batch 2–5 stack is not shipped on main and is not part of PR #126.
+
+
+### 12.52 WP-05…WP-07 assertion-level financial workflow crosswalk — 2026-12-09
+
+- WP-05 → WPR-0032/WPR-0029/WPR-0026/WPR-0105: cancellation-fee service, browser form runtime, native cancellation panel/store, workflow guards, Room transaction, continuation identity, overlay recreation and backup/restore are mapped in Driver Workflow Reconciliation §25. Explicit zero is valid; cancellation fee blocks manual Shift End and rotation.
+- WP-06 → WPR-0033/WPR-0034/WPR-0035/WPR-0041/WPR-0042/WPR-0098/WPR-0103: completed-trip Fare/Toll/Parking service/runtime, payer rules, native panel/store, amount policy, continuation, backup source validation, append-only corrections and downstream read models are mapped to exact browser/Android tests in §25. Explicit zero Fare is valid; payer-without-amount is invalid.
+- WP-07 → WPR-0022/WPR-0026/WPR-0027/WPR-0028/WPR-0105: browser gate and fare-after-shift-end tests prove manual Shift End is allowed with pending completed-trip Fare but blocked by pending cancellation fee; next trip/rotation remains blocked by either outstanding obligation. Android guard source implements the distinction, but no direct Android assertion was found for Shift End succeeding while Fare remains pending. Add that parity regression.
+- Financial forms use TripFinancialFormRuntime/shared-form persistence and Room-backed stores; this is separate from the component-local odometer draft defect in WP-02. Continuation/backup tests do not prove a post-commit Shift End Undo. AUTH-15 remains unresolved.
+- This is evidence mapping, not acceptance closure. Physical phone/OEM/provider gates and all remaining 19-WP/atomic crosswalk work remain open.
