@@ -71,7 +71,7 @@ export class DexieDriverWorkflowEvidenceStore {
       assertEvidenceIdentity(current, eventId);
       if (current.status !== "failed") throw new Error("location_evidence_not_recoverable");
       const nowMs = Date.parse(now), transitionMs = Date.parse(current.transitionAt);
-      if (!Number.isFinite(nowMs) || !Number.isFinite(transitionMs) || Math.abs(nowMs - transitionMs) > 30_000) {
+      if (!Number.isFinite(nowMs) || !Number.isFinite(transitionMs) || Math.abs(nowMs - transitionMs) > 120_000) {
         throw new Error("gps_recovery_window_expired");
       }
       const pending: LocationEvidenceRecordV1 = { ...current, status: "pending", reason: undefined, updatedAt: now };
