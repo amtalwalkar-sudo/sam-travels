@@ -9,6 +9,12 @@ import java.time.Instant
 class DriverRecoveryPolicyTest {
     private val transition = Instant.parse("2026-11-04T10:00:00Z")
 
+    @Test fun legacySidecarsRetainTheirFormerThreeConsumedAttempts() {
+        assertEquals(3, DriverRecoveryPolicy.persistedAttemptCount("location-evidence.v1", null))
+        assertEquals(0, DriverRecoveryPolicy.persistedAttemptCount("gps-event-fix-v2", null))
+        assertEquals(7, DriverRecoveryPolicy.persistedAttemptCount("location-evidence.v1", 7))
+    }
+
     @Test fun allowsExactlyTwelveGpsAcquisitionAttempts() {
         assertTrue(DriverRecoveryPolicy.canStartGpsAttempt(0))
         for (completed in 1 until DriverRecoveryPolicy.MAX_GPS_ACQUISITION_ATTEMPTS) {
