@@ -64,7 +64,16 @@ export async function verifyPendingFareAllowsEndShift(page) {
     db.close();
     return intents.every(item => item.status === "recorded");
   }, null, { timeout: 15000 });
-  assert.equal(await endShift.isDisabled(), false, "pending Fare alone must not disable End Shift");
+  await page.getByText("Fare and trip financials required", { exact: true }).waitFor({ state: "visible" });
+  // The obligation workspace deliberately disables End Shift while its
+  // cancellation-fee read is refreshing. Wait for that fail-closed read to
+  // settle before asserting the Fare-only contract; intent recording alone
+  // does not mean the independent obligation reads are ready.
+  await page.waitForFunction(() => {
+    const button = [...document.querySelectorAll("button")].find(item => item.textContent?.trim() === "End shift");
+    return button instanceof HTMLButtonElement && !button.disabled;
+  }, null, { timeout: 15000 });
+  assert.equal(await endShift.isDisabled(), false, "pending Fare alone must not disable End Shift after obligation reads settle");
   await page.getByLabel("Shift-end odometer (km)").fill("1010");
   await endShift.click();
   await page.getByRole("button", { name: "Start shift", exact: true }).waitFor({ state: "visible" });
