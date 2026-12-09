@@ -97,7 +97,7 @@
 | [Timeline Mockup Visual Fidelity Contract](TIMELINE_MOCKUP_VISUAL_FIDELITY_CONTRACT.md) | Reference visual fidelity and artifact constraints |
 | [Timeline Presentation Replacement Contract](TIMELINE_PRESENTATION_REPLACEMENT_IMPLEMENTATION_CONTRACT.md) | Timeline presentation replacement boundary |
 | [Timeline Presentation Replacement Plan](TIMELINE_PRESENTATION_REPLACEMENT_IMPLEMENTATION_PLAN.md) | Timeline presentation delivery plan |
-| [UI/UX Redesign Execution Contract](UI_UX_REDESIGN_EXECUTION_CONTRACT.md) | Owner-approved redesign decisions; current authorization remains Batch 1 only. PRs #122–#125 are merged into stacked feature branches, not main; authorization, navigation-label and Shift End Undo conflicts are recorded in the canonical register |
+| [UI/UX Redesign Execution Contract](UI_UX_REDESIGN_EXECUTION_CONTRACT.md) | Owner-approved redesign decisions; current authorization remains Batch 1 only. PR #121 is merged to main despite its draft/pending-approval body and no merge approval found; PRs #122–#125 are merged into stacked feature branches, not main. AUTH-13…AUTH-15 record authorization, navigation-label and Shift End Undo conflicts |
 
 ## 5. Quality and release
 
