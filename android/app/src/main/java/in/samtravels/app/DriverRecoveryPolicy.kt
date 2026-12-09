@@ -12,6 +12,10 @@ internal object DriverRecoveryPolicy {
     fun canStartGpsAttempt(attemptCount: Int): Boolean =
         attemptCount in 0 until MAX_GPS_ACQUISITION_ATTEMPTS
 
+    /** Older v1 sidecars ran the former three-attempt worker without a persisted counter. */
+    fun persistedAttemptCount(policyVersion: String, storedAttemptCount: Int?): Int =
+        storedAttemptCount ?: if (policyVersion == "location-evidence.v1") 3 else 0
+
     fun isWithinGpsWindow(transitionAt: String, now: Instant = Instant.now()): Boolean = runCatching {
         abs(Duration.between(Instant.parse(transitionAt), now).toMillis()) <= GPS_EVIDENCE_WINDOW_MILLIS
     }.getOrDefault(false)
