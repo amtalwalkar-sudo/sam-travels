@@ -1702,3 +1702,15 @@ Detailed source-to-assertion mappings are in `docs/DRIVER_WORKFLOW_CONTRACT_RECO
 - Preserve the approved separate Operating and Full-Cost Breakeven outputs; traffic challans are excluded from Operating Breakeven and included in Full-Cost only when paid. Preserve the fixed monthly Driver Target surplus rule; active-day evidence is classification/averaging input and does not prorate later monthly targets.
 - This is evidence mapping, not acceptance closure. No new atomic WPR IDs are introduced and no open owner decision is resolved by implementation inference.
 - **Next:** WP-17…WP-19 reverse mapping, followed by the exhaustive existing-matrix/gap-ID ↔ canonical leaf-WPR crosswalk and exact deduplicated leaf count. The register remains IN PROGRESS.
+
+
+### 12.57 WP-17…WP-19 assertion-level reverse reconciliation — 2026-12-09
+
+Detailed production-owner/source-to-assertion mappings are in `docs/DRIVER_WORKFLOW_CONTRACT_RECONCILIATION.md` §29.
+
+- **WP-17 → WPR-0053…WPR-0058/WPR-0063…WPR-0064/WPR-0078/WPR-0082…WPR-0083:** Browser/Room schema ownership, migration rollback, participant inventory, selected v2 crypto interoperability, shared validator negative cases, seven-domain production restore and checkpoint recovery are mapped to assertions. The seven-domain fixture is not the full all-11-owner graph; live Dropbox and physical-device restore remain separate.
+- **WP-18 → WPR-0043/WPR-0060/WPR-0062…WPR-0064 and feature failure leaves:** diagnostics bounds/redaction/non-interference, shell accessibility/responsive checks, geocoder proxy security and backup crypto validation are mapped. Full TalkBack/IME/text-scale/physical-device acceptance, all log/crash-report redaction, complete threat-model/penetration and live-provider acceptance remain open.
+- **WP-19 → WPR-0061/WPR-0078/WPR-0079/WPR-0081…WPR-0083:** TypeScript import parser/policy, Kotlin Room/Capacitor/dynamic-loading boundary assertions, shell-boundary checks and architecture CI are mapped. Runtime replaceability, complete production composition/registration and exhaustive G-01…G-24/Phase 4B child-row reconciliation remain open.
+- G-01…G-24 and Phase 4B Groups 1–16 remain historical/source matrix IDs; they are not additional WPR requirements and their historical statuses are not current-head proof.
+- The WP-01…WP-19 production-owner crosswalk now has assertion-level sections for all 19 coverage headings, but this does **not** mean all canonical atomic leaves or all matrix rows are reconciled. The exhaustive matrix-ID reverse map and final deduplicated leaf count are still outstanding. No final atomic requirement total is published.
+- **Next mandatory work:** reconcile every child row in the Phase A A-series, visible-control inventory, Phase 4B Groups/Gaps, PR #99 Stage/§1A ledger, G-01…G-24 and feature-specific audits to canonical leaf WPR IDs; map all remaining production owner paths to exact tests/assertions; then deduplicate the canonical atomic leaf inventory and calculate its count.
