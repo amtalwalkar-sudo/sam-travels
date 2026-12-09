@@ -22,6 +22,11 @@ class DriverRecoveryPolicyTest {
         assertTrue(DriverRecoveryPolicy.isWithinGpsWindow(transition.toString(), transition.plusSeconds(119)))
     }
 
+    @Test fun acceptsExact120SecondEvidenceBoundaryAndRejectsOneMillisecondBeyond() {
+        assertTrue(DriverRecoveryPolicy.isWithinGpsWindow(transition.toString(), transition.plusMillis(120_000)))
+        assertFalse(DriverRecoveryPolicy.isWithinGpsWindow(transition.toString(), transition.plusMillis(120_001)))
+    }
+
     @Test fun rejectsPendingEventOutsideOriginalGpsWindow() {
         assertFalse(DriverRecoveryPolicy.isWithinGpsWindow(transition.toString(), transition.plusSeconds(121)))
     }
