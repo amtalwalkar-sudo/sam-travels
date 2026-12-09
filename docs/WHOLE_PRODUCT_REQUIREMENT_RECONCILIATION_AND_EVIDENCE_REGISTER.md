@@ -1897,7 +1897,7 @@ The Repository-Wide Architecture Foundation Gap Register contains later IDs beyo
 
 ### 12.64 Contract Index 74-entry authority/navigation coverage — 2026-12-09
 
-The live Contract Index contains 74 linked owner, supporting, historical or execution documents across its two tables. The table below groups those entries by their assigned responsibility and maps the relevant normative requirement families. A document classified as supporting, proposal or execution guidance does not create additional product requirements; where a document contains a ratified addendum, the addendum's actual owner authority is mapped to the same canonical leaves.
+The live Contract Index contains 74 linked rows across its two tables, representing 73 unique document paths; `ADMIN_FUNCTIONAL_SPECIFICATION.md` appears twice because it is listed once as an authoritative owner and again in the role/boundary table. The table below groups those entries by their assigned responsibility and maps the relevant normative requirement families. A document classified as supporting, proposal or execution guidance does not create additional product requirements; where a document contains a ratified addendum, the addendum's actual owner authority is mapped to the same canonical leaves.
 
 | Contract Index responsibility / linked source family | Canonical WPR destinations | Authority classification / reconciliation |
 |---|---|---|
@@ -1918,7 +1918,7 @@ The live Contract Index contains 74 linked owner, supporting, historical or exec
 | Dropbox Setup; Room Migration Runbook; Phase 6 Background Backup Design; Phase 6 Manual Acceptance; Driver Location Reliability Implementation; Development Plan | WPR-0055…WPR-0058, WPR-0063…WPR-0064, WPR-0036…WPR-0039, WPR-0102, WPR-0137…WPR-0139 where applicable | Operational procedures, implementation plans and manual acceptance instructions. They do not supersede Dropbox, Persistence, Location/Time or Network owner contracts. Development Plan is sequencing metadata, not product authority. |
 
 **Coverage result and remaining limitation**
-- All 74 Contract Index entries are now classified into an owner responsibility family or an explicit supporting/proposal category and linked to relevant canonical WPR families where they carry approved requirements.
+- All 74 Contract Index rows are now classified into an owner responsibility family or an explicit supporting/proposal category and linked to relevant canonical WPR families where they carry approved requirements; the repeated Admin Functional Specification path is intentionally represented once in the entry-by-entry path table.
 - This is an index-level authority crosswalk, not proof that every section of every normative document has been atomized. Section-by-section extraction remains a mandatory final audit against the actual current document text, including appendices/addenda and any conflict/supersession clauses.
 - A document absent from an individual WPR authority cell is not automatically N/A; its relevant normative section must be mapped or explicitly classified as supporting, historical, proposal, superseded, duplicate, or not applicable.
 - No final atomic leaf count is published until this section-level extraction, all matrix child-row reconciliation, parent/duplicate exclusion and production-owner/test assertion mapping are complete.
@@ -2004,4 +2004,4 @@ This table enumerates all 74 linked documents individually, avoiding reliance on
 | `DRIVER_LOCATION_RELIABILITY_IMPLEMENTATION.md` | Implementation workstream | WPR-0036…WPR-0039; WPR-0102; WPR-0137…WPR-0139; policy authority remains Location/Time and Fuel owner contracts |
 | `../DEVELOPMENT_PLAN.md` | Delivery plan | No independent product WPR; staged sequencing only |
 
-**Entry count check:** 60 authoritative-owner rows plus 14 supporting/role rows = 74 unique linked documents. The one external root-level `DATA_CONTRACT.md` and `DEVELOPMENT_PLAN.md` paths are retained with their exact relative paths. Any later Contract Index addition must be added here before the canonical register can be frozen.
+**Entry count check:** 60 authoritative-owner rows plus 14 supporting/role rows = 74 index links; there are 73 unique linked paths because `ADMIN_FUNCTIONAL_SPECIFICATION.md` appears in both index tables. The one external root-level `DATA_CONTRACT.md` and `DEVELOPMENT_PLAN.md` paths are retained with their exact relative paths. Any later Contract Index addition must be added here before the canonical register can be frozen.
