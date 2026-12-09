@@ -325,7 +325,7 @@ Documentation-only audit of PR #126 head `b9b54972390577f2ecb29c6cac316e61075647
 | Owner checklist | Canonical requirement IDs | Actual evidence inspected | Current disposition |
 |---|---|---|---|
 | WP-01 — readiness / Driver-Vehicle setup | WPR-0020 | Domain resolver tests cover valid context, missing Driver and locked selection; Android resolver validates Driver/Vehicle/assignment consistency at commit. Browser bootstrap silently returns when active counts are not exactly one; selected-driver boolean does not prove valid full context. | PARTIAL — missing/duplicate/mismatched negative matrix and rendered actionable feedback remain. Internal compatibility assignment must be auto-established, not exposed as a manual setup prerequisite. |
-| WP-02 — shift / odometer / recovery | WPR-0021, WPR-0022, WPR-0023 | Domain tests prove committed reading chain, rollback rejection, personal/business split and boundary arithmetic. `DriverWorkflowPanel.tsx` stores three odometer drafts in local React state and clears them on projection changes. | OPEN — no assertion proves draft survival across navigation, background, WebView recreation or restart. Do not count generic shared-form recovery as coverage of these three fields. |
+| WP-02 — shift / odometer / recovery | WPR-0152…WPR-0164 (atomic draft-retention leaves); WPR-0024…WPR-0026 (rotation/boundary under atomicity review) | Domain tests prove committed reading chain, rollback rejection, personal/business split and boundary arithmetic. `DriverWorkflowPanel.tsx` stores three odometer drafts in local React state and clears them on projection changes. | OPEN — no assertion proves draft survival across navigation, background, WebView recreation or restart. Do not count generic shared-form recovery as coverage of these three fields. |
 | WP-03 — trip creation / pickup approach | WPR-0030; cross-cutting parents WPR-0004 and WPR-0011 | Domain/browser tests prove manual trip creation and immutable trip snapshot. Browser acceptance uses Playwright `.press("End")` for the inspected range interaction. | PARTIAL — keyboard interaction is not pointer/touch gesture evidence. Actual rendered PWA trip-creation swipe remains unproven. |
 | WP-04 — Start Ride / active ride / End Ride | WPR-0031, WPR-0033, WPR-0036, WPR-0037, WPR-0102; cross-cutting parents WPR-0004 and WPR-0011 | Native overlay acceptance exercises native swipe; cross-surface Android test calls PWA `queueIntent`/`completeIntent` programmatically then performs native overlay swipe. Process-restart/Room tests assert durable business state and pending intent recovery. | PARTIAL — no rendered PWA touch gesture inside Android WebView. Android sidecar 120-second acceptance (+119-second test) violates the normative 30-second rule. Physical phone/OEM remains manual. |
 
@@ -513,7 +513,7 @@ This section maps the cancellation, completed-trip financial and manual shift-en
 
 ### WP-09 — Driver GPS capture, accuracy, event identity and recovery
 
-**Canonical mapping:** WPR-0036, WPR-0037 and WPR-0102; related attempt-count authority conflict AUTH-11.
+**Canonical mapping:** WPR-0036 is parent/crosswalk only; atomic Driver GPS evidence children are WPR-0165…WPR-0175. WPR-0037 retains independent business-event/GPS-sidecar status semantics; WPR-0102 tracks the 30s-versus-120s Android implementation mismatch; AUTH-11 remains the separate attempt-count authority conflict.
 
 | Production owner/source | Existing test and actual assertion | Evidence boundary / uncovered assertion |
 |---|---|---|
@@ -718,3 +718,12 @@ The master register now decomposes former compound WPR-0036 into WPR-0165…WPR-
 
 **Acceptance status:** this supplement makes the children traceable; it does not close them. Browser/domain boundary tests, Android Room lifecycle tests, rendered PWA gesture tests, Android emulator worker tests and physical-phone/OEM behaviour are distinct evidence classes. Passing CI does not substitute for the missing Android 30-second boundary, every individual trigger, all permission/reboot branches or manual device acceptance.
 
+
+
+## 31. WP-02 / WP-09 atomic-leaf reverse mapping correction — 2026-12-09
+
+The master register's first two atomicity split batches require the WP crosswalk to point to leaf destinations rather than only the former compound parents.
+
+- WP-02 odometer working-copy requirements map to WPR-0152…WPR-0164: six shift-start leaves, three shift-end leaves and four draft/recovery leaves. The shift-start/end/rotation draft fields remain unimplemented as durable working copies in the inspected `DriverWorkflowPanel.tsx`; the current tests prove committed odometer facts, not draft recovery. WPR-0024…WPR-0026 remain separately mapped to the 04:00 rotation/deferred-confirmation workflow pending the next atomicity batch.
+- WP-09 Driver event-scoped GPS requirements map to WPR-0165…WPR-0175: six independent event triggers, 50m accuracy, 30s original-event age, immutable timestamp, no cross-event fix reuse and no continuous tracking. WPR-0037 remains the sidecar/business-event independence/status requirement. WPR-0102 remains the confirmed Android 120s-vs-30s mismatch; AUTH-11 remains independent.
+- These are crosswalk corrections only. They do not close any residual acceptance row or establish Android policy parity.
