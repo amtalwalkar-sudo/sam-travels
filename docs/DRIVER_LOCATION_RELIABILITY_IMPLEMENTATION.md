@@ -89,3 +89,10 @@ The worker declares three attempts at approximately 10-second intervals, but its
 The three-attempt statement in §3 matches the current Android implementation, but it conflicts with an earlier user-approved project requirement recorded in the project continuation context: 12 bounded attempts at 10-second intervals. This audit does not silently supersede that user instruction. Track as AUTH-11 in the canonical whole-product register pending explicit owner confirmation of the attempt count.
 
 The 30-second original event-time evidence deadline and <=50m accuracy rule remain mandatory under either attempt count. The current 120-second Android sidecar/recovery window is non-compliant and must be corrected; the attempt count must be resolved separately before changing MAX_ATTEMPTS. Do not extend the evidence deadline to accommodate more attempts, and do not accept a late fix.
+
+
+## Owner authority update — 2026-12-10: 120-second Driver-event policy
+
+The owner has selected **120,000 ms** as the authoritative Driver-event evidence window, superseding the former 30,000 ms Driver-event rule for new evidence under `gps-event-fix-v2`. Keep the ≤50m accuracy rule and immutable original transition timestamp. A fix must retain its actual acquisition timestamp and be no more than 120 seconds from the original event transition. `gps-event-fix-v1` remains historical and must not be retroactively relabelled. Fuel purchase evidence retains its independent 30-second policy.
+
+The 2026-12-09 conformance finding below is preserved as historical audit evidence. Its disposition is superseded: Android's 120-second sidecar/recovery window is aligned with the new authority; Browser/domain and direct-command validation still use 30 seconds and therefore require parity work. WPR-0102 remains open until all Driver-event paths and exact-boundary tests consistently use v2. This authority update does **not** choose between three and twelve acquisition attempts. Keep `MAX_ATTEMPTS` unchanged until AUTH-11 is resolved; retry count and evidence age are separate decisions.
