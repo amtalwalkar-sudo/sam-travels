@@ -182,3 +182,21 @@ Batch 3 covers Groups 9, 10 and 13 only. The ownership inventory, all-11-owner s
 - All six required jobs passed: architecture, web, android, Production geocoder verification, Cross-platform encrypted backup restore, and Integrated regression gate.
 - The Android receipt schema assertion correction in `4b9984a98868d7e07f61317f92a84a511a7c6874` is validated by this run; the simultaneous duplicate receiver-delivery tests and production coordinator replay race also passed in the complete suite.
 - This run validates the pre-evidence documentation head only. Updating these tracking documents creates a new head, so all six gates must run again on that exact final documentation head before Batch 2 or Group 3 is closed.
+
+## Current merged Batch 2/Batch 3 evidence and Group 10 disposition — 2026-12-09
+
+**Live PR and exact-head CI evidence**
+- PR #119 merged at `12605d7a2b3e51debdf9e0b4d46ffc568fbc0cd2`. Exact PR head `7f23642d40ff7cfd1a4d21f264e00e314305a2f5` passed all six required gates in run #47738000078.
+- PR #120 merged at `a06df8970375b0270198c6280f4ff7b0bf24d971`. Exact PR head `a5b2880700e985f0e58b94daa400f11e86136cd7` passed all six required gates in run #47749925462.
+- The earlier Group 3 run #47747077201 passed the simultaneous duplicate receiver-delivery and production coordinator replay-race assertions on head `9b5ab40…`; the later final PR #120 head/run #47749925462 also passed. Group 3 is closed for the named concurrency/replay gap; Batch 2 remains open for its other groups.
+- Groups 9 and 13 are implementation-complete and final-CI-validated on PR #120's exact head. Batch 3 (Groups 9, 10 and 13) is complete at its documented software scope.
+
+**Group 10 — correction to the previous partial/open rationale**
+- The previous §Owner-by-owner restore/rollback reconciliation marked Group 10 partial solely because there is no separate rollback failure-injection test for each of the 11 owners. That is not a requirement of the approved transaction model: `TRANSACTION_AND_RECOVERY_CONTRACT.md` requires all registered participants to be replaced atomically through the shared restore transaction/journal; it does not define 11 independent owner transactions.
+- The evidence map has exact owner-specific semantic/round-trip tests for all 11 canonical owners, plus shared Browser and Room production rollback/recovery tests at the common transaction boundary. This is the correct proof split: owner-specific tests establish serialization, restore and relationship semantics; shared transaction tests establish atomic rollback. No independent transaction is claimed for each adapter.
+- **Group 10 software acceptance is complete at this defined boundary**, validated by PR #120 exact-head run #47749925462. Physical-device/OEM and owner-run real restore remain separate manual gates.
+- Do not conflate Group 10 with the broader WPR-0056/G-16 requirement for a fully populated integrated all-owner cross-runtime graph. The existing semantic fixture is explicitly bounded to seven domains; that broader graph limitation remains open and must not be hidden by Group 10's closure.
+
+**Phase status**
+- Batch 3 is complete. Batch 2 Groups 1, 2, 4–8 and Batch 4 Groups 11, 15 and 16 remain open. Group 14 remains the eventual exact-final-head release gate. Phase 4B is not complete and Phase 5 is not authorized.
+- PR #119 and PR #120 are merged; older draft/unmerged references in historical entries are retained as history, not current state. No retroactive authorization is inferred.
