@@ -130,7 +130,7 @@ Start with the [Sam Travels System Blueprint](SAM_TRAVELS_SYSTEM_BLUEPRINT.md) f
 | [Feature Extension Architecture](FEATURE_EXTENSION_ARCHITECTURE.md) | Developer guide for adding features/calculations; not a replacement contract |
 | [Calculation Implementation Guardrails](CALCULATION_IMPLEMENTATION_GUARDRAILS.md) | Binding calculation scope, traceability, test-integrity and execution guardrails |
 | [Calculation Implementation Traceability](CALCULATION_IMPLEMENTATION_TRACEABILITY.md) | Calculation implementation/test/UI evidence ledger; historical statuses remain baseline-qualified |
-| [UI/UX Redesign Execution Contract](UI_UX_REDESIGN_EXECUTION_CONTRACT.md) | Owner-approved frozen UI/UX decisions; current authorization remains Batch 1 only. PRs #122–#125 are merged only into stacked feature branches, not main, and their authorization/Undo/navigation conflicts are recorded in the Whole-Product Register AUTH-13…AUTH-15 |
+| [UI/UX Redesign Execution Contract](UI_UX_REDESIGN_EXECUTION_CONTRACT.md) | Owner-approved frozen UI/UX decisions; current authorization remains Batch 1 only. PR #121 is live-merged to main despite its draft/pending-approval body and no merge approval found; PRs #122–#125 are merged only into stacked feature branches, not main. AUTH-13…AUTH-15 record these and the Undo/navigation conflicts |
 | [Dropbox Setup](DROPBOX_SETUP.md) | One-time OAuth and integration setup |
 | [Room Migration Runbook](ROOM_MIGRATION_RUNBOOK.md) | Operational procedure; schema policy remains in Persistence Schema |
 | [Phase 6 Background Backup Design](PHASE_6_BACKGROUND_BACKUP_DESIGN.md) | Backup implementation design/status; behaviour remains in Dropbox Backup |
