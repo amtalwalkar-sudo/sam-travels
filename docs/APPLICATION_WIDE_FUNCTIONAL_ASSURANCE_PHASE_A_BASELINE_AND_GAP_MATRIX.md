@@ -506,7 +506,7 @@ This dated addendum is the current PR #126 interpretation of the historical Phas
 
 **Exact-head verification boundary**
 - Source head audited: `b9b54972390577f2ecb29c6cac316e6107564787`; PR #126 remained OPEN · DRAFT · UNMERGED.
-- Sam Travels CI #48191300710 was still in progress on that exact SHA when inspected: Architecture and Web passed, Android was in progress, and Geocoder, Cross-platform encrypted backup/restore and Integrated regression had not reported. Six-gate final-head CI is therefore NOT VERIFIED.
+- Sam Travels CI #48191300710 subsequently completed successfully on that exact SHA: all six required jobs passed (Architecture, Web, Android, Production geocoder verification, Cross-platform encrypted backup/restore and Integrated regression). This pass is for source head `b9b5497…` only; the documentation-baseline commit requires its own exact-head run.
 - Android driver GPS acceptance #48191301353 passed on the same SHA as a separate workflow. It is not a substitute for the six required jobs.
 - This matrix update and the companion register/reconciliation updates are documentation-only. Re-run all configured gates on the final documentation head before recording a green checkpoint.
 

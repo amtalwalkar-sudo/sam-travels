@@ -337,8 +337,10 @@ Documentation-only audit of PR #126 head `b9b54972390577f2ecb29c6cac316e61075647
 
 **CI evidence boundary at the audited source head**
 - PR #126 was OPEN · DRAFT · UNMERGED at source SHA `b9b54972390577f2ecb29c6cac316e6107564787`.
-- Sam Travels CI #48191300710 was in progress on that SHA: Architecture and Web passed; Android was still running; Geocoder, cross-platform backup/restore and integrated regression had not yet reported jobs. No six-gate green claim is made.
+- Sam Travels CI #48191300710 subsequently completed successfully on that SHA: Architecture, Web, Android, Production geocoder verification, Cross-platform encrypted backup/restore and Integrated regression all passed. This six-gate result is for `b9b5497…` only and must not be carried forward to the documentation-baseline commit.
 - Separate Android driver GPS acceptance #48191301353 passed on the same SHA. It does not replace the six configured Sam Travels CI jobs and does not close the 30-second policy violation.
 - The subsequent register update is documentation-only. Re-run the required workflow on the final documentation head; only its exact six-job result can establish final-head CI.
 
-**Disposition:** WP-01 PARTIAL; WP-02 OPEN; WP-03 PARTIAL; WP-04 PARTIAL. No production code or tests were changed. No new product rule or WPR ID was introduced. The remaining implementation gaps stay open for a separately authorized implementation phase after documentation freeze.
+**Disposition:** WP-01 PARTIAL; WP-02 OPEN; WP-03 PARTIAL; WP-04 PARTIAL. No production code or tests were changed. No new product rule or WPR ID was introduced. The remaining implementation gaps stay open for a separately authorized implementation phase.
+
+**Documentation freeze:** The three-file correction batch committed with this entry freezes the WP-01…WP-04 documentation baseline. Its new commit requires its own exact-head six-gate CI result; the earlier green result on `b9b5497…` is historical for that source head only. No production implementation is authorized by this documentation freeze.

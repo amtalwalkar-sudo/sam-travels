@@ -1444,7 +1444,7 @@ The former WPR-0069…WPR-0074 and WPR-0076/WPR-0077/WPR-0079 rows are now expli
 **Exact repository / CI snapshot**
 - Repository: `amtalwalkar-sudo/sam-travels`; PR #126 is OPEN, DRAFT and UNMERGED on `fix/driver-workflow-independent-gps`.
 - Exact PR head inspected: `b9b54972390577f2ecb29c6cac316e6107564787`.
-- Sam Travels CI run [#48191300710](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/48191300710) is IN PROGRESS on that exact SHA. At the snapshot, Architecture and Web completed successfully; Android remained in progress. Geocoder, cross-platform encrypted backup/restore and integrated regression had not yet reported jobs. Therefore the six required gates are NOT YET VERIFIED on this head.
+- Sam Travels CI run [#48191300710](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/48191300710) subsequently completed successfully on that exact SHA. All six required jobs passed: Architecture, Web, Android, Production geocoder verification, Cross-platform encrypted backup/restore and Integrated regression. This is a verified six-gate pass for `b9b5497…` only; it is not a result for the later documentation baseline.
 - Separate Android driver GPS acceptance run [#48191301353](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/48191301353) completed successfully on the same SHA. This is a separate workflow and does not substitute for any of the six Sam Travels CI gates.
 - Do not carry forward the earlier green run on `ceab7d0…` or any prior head. Recheck all six configured jobs after this documentation-only commit and record the resulting exact SHA.
 
@@ -1464,4 +1464,6 @@ The former WPR-0069…WPR-0074 and WPR-0076/WPR-0077/WPR-0079 rows are now expli
 - Android process restart, Room reopen and restore tests prove the specific durable intent/state assertions they contain. They do not prove local React odometer-draft recovery.
 - The separate GPS acceptance workflow passing does not waive the Android 120-second versus normative 30-second mismatch or the manual physical-device gate.
 
-**Disposition.** WP-01 is PARTIAL; WP-02 is OPEN; WP-03 and WP-04 are PARTIAL. These are evidence dispositions, not authorization to change production behaviour. Implementation remains blocked until the documentation baseline is frozen and separately authorized. Existing WPR IDs are reused; no new requirement IDs are created by this crosswalk. No production source, tests, schema, workflow, PR state or data were changed by this entry.
+**Disposition.** WP-01 is PARTIAL; WP-02 is OPEN; WP-03 and WP-04 are PARTIAL. These are evidence dispositions, not authorization to change production behaviour. Existing WPR IDs are reused; no new requirement IDs are created by this crosswalk. No production source, tests, schema, workflow, PR state or data were changed by this entry.
+
+**Documentation baseline freeze.** The three-file correction batch in this commit is the frozen WP-01…WP-04 documentation baseline. The six-gate pass above applies only to source head `b9b5497…`. GitHub Actions must complete on this new documentation-baseline commit before its exact-head CI can be called green. No production implementation is authorized by this freeze; the recorded gaps remain open.
