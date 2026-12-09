@@ -388,9 +388,6 @@ try {
     "End Shift GPS sidecar must reach Timeline enrichment without changing its event timestamp",
   );
 
-  console.log("Rendered Timeline acceptance passed: day/week navigation, seven-day selection, persisted Work event readback, event details, GPS evidence and refresh verified.");
-  console.log("Rendered End Shift acceptance passed: trip financial completion, shift-end odometer, event-scoped GPS and persisted return to idle verified.");
-  console.log("Rendered Work acceptance passed: Fare/cancellation, manual swipes, immutable events, GPS sidecars and retries verified.");
 } finally {
   await browser?.close();
   try { process.kill(-server.pid, "SIGTERM"); } catch { server.kill("SIGTERM"); }
