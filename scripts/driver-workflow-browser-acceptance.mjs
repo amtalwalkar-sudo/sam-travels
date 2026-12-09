@@ -4,6 +4,7 @@ import { chromium } from "playwright";
 import { assertVisibleControlsAccessible, exerciseVisibleDisclosureControls } from "./assert-visible-controls.mjs";
 import { exerciseWorkTripEntryPaths } from "./admin-entry-path-audit.mjs";
 import { exerciseDeferredBoundaryAfterFare } from "./driver-workflow-boundary-acceptance.mjs";
+import { verifyCancellationFeeBlocksEndShift, verifyPendingFareAllowsEndShift } from "./driver-workflow-wp07-acceptance.mjs";
 import { installWorkflowBrowserHooks } from "./driver-workflow-browser-hooks.mjs";
 import { saveSingleAdminIdentity, createSingleOperatorProfile } from "./single-operator-browser-setup.mjs";
 import { exerciseAutomaticWorkDriverSetupFailure } from "./admin-identity-failure-acceptance.mjs";
@@ -283,8 +284,8 @@ try {
   await page.getByRole("button", { name: "Drive", exact: true }).click();
   await exerciseDeferredBoundaryAfterFare(page);
 
-  // A pending Cancellation Fee is a separate End Shift blocker. Resolve it
-  // explicitly before continuing to the completed-ride Fare acceptance below.
+  await verifyCancellationFeeBlocksEndShift(page);
+
   await page.locator('input[type="range"][aria-label="Swipe to Going to pickup"]').press("End");
   await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
   await page.getByRole("button", { name: "Cancel trip", exact: true }).click();
@@ -356,75 +357,7 @@ try {
     throw new Error("Completed-ride financial obligation was not rendered after end_ride: " +
       JSON.stringify(diagnostic) + "; original=" + (cause instanceof Error ? cause.message : String(cause)));
   }
-  const endShiftWhileFarePending = page.getByRole("button", { name: "End shift", exact: true });
-  await endShiftWhileFarePending.waitFor({ state: "visible" });
-  assert.equal(await endShiftWhileFarePending.isDisabled(), false,
-    "a pending completed-ride Fare alone must not disable rendered End Shift");
-  await page.getByLabel("Shift-end odometer (km)").fill("1010");
-  await endShiftWhileFarePending.click();
-  await page.getByRole("button", { name: "Start shift", exact: true }).waitFor({ state: "visible" });
-  await page.getByText("Fare and trip financials required", { exact: true }).waitFor({ state: "visible" });
-  const stateBeforeLateFare = await page.evaluate(async () => {
-    const request = indexedDB.open("sam-travels-browser");
-    const db = await new Promise((resolve, reject) => {
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    const state = await new Promise((resolve, reject) => {
-      const read = db.transaction("driverState", "readonly").objectStore("driverState").get("driver-state");
-      read.onsuccess = () => resolve(read.result?.value ?? null);
-      read.onerror = () => reject(read.error);
-    });
-    const events = await new Promise((resolve, reject) => {
-      const read = db.transaction("driverEvents", "readonly").objectStore("driverEvents").getAll();
-      read.onsuccess = () => resolve(read.result);
-      read.onerror = () => reject(read.error);
-    });
-    db.close();
-    return { state, eventIds: events.map(item => item.eventId) };
-  });
-  assert.equal(stateBeforeLateFare.state.state, "idle", "End Shift must leave Work Offline while Fare remains pending");
-  const shiftEndEvent = await page.evaluate(async () => {
-    const request = indexedDB.open("sam-travels-browser");
-    const db = await new Promise((resolve, reject) => { request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
-    const events = await new Promise((resolve, reject) => {
-      const read = db.transaction("driverEvents", "readonly").objectStore("driverEvents").getAll();
-      read.onsuccess = () => resolve(read.result); read.onerror = () => reject(read.error);
-    });
-    db.close();
-    return events.find(item => item.command.eventType === "shift_end" && item.command.odometer?.readingKm === 1010) ?? null;
-  });
-  assert.ok(shiftEndEvent, "End Shift must commit its business event independently of GPS");
-  assert.equal(shiftEndEvent.command.odometer.readingKm, 1010, "End Shift must persist the submitted authoritative odometer");
-
-  // Submitting the late Fare must resolve only its financial obligation. It
-  // must not reopen the ended shift or append another Work event.
-  await page.getByLabel("Fare in rupees").fill("0");
-  await page.getByRole("button", { name: "Submit trip financials", exact: true }).click();
-  await page.getByRole("button", { name: "Start shift", exact: true }).waitFor({ state: "visible" });
-  const stateAfterLateFare = await page.evaluate(async () => {
-    const request = indexedDB.open("sam-travels-browser");
-    const db = await new Promise((resolve, reject) => {
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    const state = await new Promise((resolve, reject) => {
-      const read = db.transaction("driverState", "readonly").objectStore("driverState").get("driver-state");
-      read.onsuccess = () => resolve(read.result?.value ?? null);
-      read.onerror = () => reject(read.error);
-    });
-    const events = await new Promise((resolve, reject) => {
-      const read = db.transaction("driverEvents", "readonly").objectStore("driverEvents").getAll();
-      read.onsuccess = () => resolve(read.result);
-      read.onerror = () => reject(read.error);
-    });
-    db.close();
-    return { state, eventIds: events.map(item => item.eventId) };
-  });
-  assert.deepEqual(stateAfterLateFare.state, stateBeforeLateFare.state,
-    "late Fare submission must leave the ended Work projection unchanged");
-  assert.deepEqual(stateAfterLateFare.eventIds, stateBeforeLateFare.eventIds,
-    "late Fare submission must not synthesize a shift or trip event");
+  const shiftEndEvent = await verifyPendingFareAllowsEndShift(page);
   await page.waitForFunction(async expected => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => {
