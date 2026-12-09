@@ -221,7 +221,7 @@ Fuel Entry is adjacent to the shift/trip state machine but is explicitly part of
 
 **Required implementation and acceptance:**
 - Expose a typed Fuel location readback for each purchase, including capture status/reason, evidence status, reverse-geocoding status and locality when available.
-- Wire the existing capture-status and retry service methods into the Fuel UI; add a bounded retry action only while the original evidence window remains valid.
+- Wire the existing per-purchase capture-status readback into the Fuel UI. Do not add a driver-facing retry action: automatic retries are owned by the durable queue/worker under Fuel Entry §2.3, and no second Fuel submission is permitted.
 - Show pending/unavailable/permission-denied/timeout and geocoding pending/complete/failed states truthfully; never display a later fix as original event-time evidence.
 - Test online/offline submission, permission denial, timeout, valid GPS, stale/invalid GPS, reverse-geocode success/not-found/provider failure, restart recovery, retry before/after the 30-second window, and verify the Fuel purchase is committed once and never duplicated by retry.
 
