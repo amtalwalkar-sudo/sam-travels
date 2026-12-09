@@ -21,18 +21,17 @@ export function isDriverWorkflowBlockedByForms(input: DriverFormWorkflowGateInpu
     input.pendingCompletedTripFinancials > 0 ||
     input.cancellationFeeBusy ||
     input.completedTripFinancialBusy ||
-    input.pendingDriverIntents > 0 ||
     input.pendingBoundary;
 }
 
 /**
  * End Shift follows the approved distinction: pending Fare may remain open,
- * but cancellation fees and stale/unavailable prerequisite reads may not.
+ * but cancellation fees and stale/unavailable prerequisite reads may not. GPS
+ * sidecar recovery is independent of the already-committed business event.
  */
 export function isDriverShiftEndBlockedByForms(input: DriverFormWorkflowGateInput): boolean {
   return !input.cancellationFeesReady ||
     input.pendingCancellationFees > 0 ||
     input.cancellationFeeBusy ||
-    input.pendingDriverIntents > 0 ||
     input.pendingBoundary;
 }
