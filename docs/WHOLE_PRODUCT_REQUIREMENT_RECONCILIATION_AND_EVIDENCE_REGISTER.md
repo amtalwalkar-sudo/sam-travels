@@ -2060,3 +2060,18 @@ The current recursive tree contains 116 Markdown files under `docs/`. The Contra
 | `docs/reference/timeline-mockup/manifest-v2-proposal.md` | Unapproved visual proposal | No new WPR; proposal only until owner approval |
 
 **Inventory check:** 45 distinct unindexed Markdown paths are enumerated above; together with 71 indexed `docs/` paths they account for all 116 Markdown files under `docs/`. The two Contract Index root-level links (`DATA_CONTRACT.md` and `DEVELOPMENT_PLAN.md`) are separately included in §12.64.1. This is a file-role inventory, not section-level normative extraction. Any item classified as a proposal, plan, audit or historical record remains subordinate to its current owner contract and does not create scope.
+
+
+### 12.66 Canonical WPR hierarchy and identifier integrity scan — 2026-12-09
+
+A mechanical consistency scan of the current register was run after the WP and matrix crosswalk updates. This is an identifier/hierarchy check, not the final atomicity or acceptance audit.
+
+- Canonical WPR requirement-row IDs present: **151 unique row IDs**, including the explicit WPR-0000 schema/example row.
+- Explicit parent/crosswalk-only rows: **33** — WPR-0001…WPR-0019, WPR-0039, WPR-0065…WPR-0074, WPR-0076, WPR-0077 and WPR-0079.
+- Candidate leaf rows after excluding the example and those 33 parent rows: **117 candidate rows**. This is a provisional structural candidate count only, **not** the canonical atomic requirement total. Compound rows may still require splitting; a candidate leaf may still lack complete normative-section authority, production mapping or evidence.
+- WPR-0099 is intentionally unused at this checkpoint. No ID is allocated to fill a numeric gap.
+- All 33 explicit parent rows' listed child IDs resolve to existing WPR rows; the scan found **zero dangling child references**.
+- The supplementary assertion table repeats WPR-0035 as a source/test evidence row; it is not a second canonical requirement row. Do not count evidence-table appearances as additional requirements.
+- The parent-child references are now structurally resolvable, but a human audit must still verify that each child preserves all independent acceptance conditions, exclusions, thresholds, authorities and failure states from its parent contract. No child is marked Verified by this structural scan.
+
+**Next mandatory atomicity work:** inspect every one of the 117 candidate rows against its exact authority section and the atomicity rules in §4.1; split any compound conditions; verify every matrix row points to the correct leaf rather than a parent-only heading; then reconcile production owners to assertion-level tests and exact-head evidence. Only after those checks may the canonical leaf count be published.
