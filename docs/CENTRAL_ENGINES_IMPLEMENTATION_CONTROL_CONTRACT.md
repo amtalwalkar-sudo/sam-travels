@@ -197,3 +197,12 @@ PR #108 may be presented as implementation-complete only when:
 - PR #108 remains draft/unmerged until the owner explicitly authorizes merge.
 
 **Green CI is necessary but does not authorize merge.** The objective is a reliable and complete implementation of the agreed architecture, not maximum centralization, maximum abstraction or a larger application.
+
+
+## 12. Historical guardrail versus live PR state — 2026-12-09
+
+This contract's PR #108-only and draft/unmerged requirements in §§3, 9 and 11 are preserved as the original owner-approved execution guardrails. They are no longer a description of live repository state: PR #108 is CLOSED/MERGED at 34b953816156840b5568ec7bb0b771b8b8c97300.
+
+The final recorded PR head 8b4e9d54c405dbcc04fff3b9e8da5aae525c4d9e had run #46353449115 with Web, Architecture, Android, Cross-platform encrypted backup restore and Integrated regression successful; Production geocoder verification was skipped. Do not represent that as six of six gates passed.
+
+The merge conflicts with the original draft/unmerged guardrail. The repository fact is recorded without inferring retroactive owner authorization. This historical contract does not authorize new implementation, a follow-up PR or any further merge.
