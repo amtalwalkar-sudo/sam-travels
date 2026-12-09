@@ -26,6 +26,7 @@ internal object LocationEvidenceStore {
             .put("subjectId", eventId).put("transitionAt", transitionAt)
             .put("status", if (gps != null) "verified" else if (failureReason != null) "failed" else "pending")
             .put("policyVersion", LocationEvidencePolicy.VERSION)
+            .put("attemptCount", 0)
             .put("createdAt", now).put("updatedAt", now)
         if (gps != null) data.put("gps", gps)
         if (failureReason != null) data.put("reason", failureReason)
@@ -64,6 +65,7 @@ internal object LocationEvidenceStore {
                 .put("transitionAt", transitionAt)
                 .put("status", "pending")
                 .put("policyVersion", LocationEvidencePolicy.VERSION)
+                .put("attemptCount", if (subjectType == "driver_event") 0 else 0)
                 .put("createdAt", timestamp)
                 .put("updatedAt", timestamp)
             val envelope = JSONObject()
@@ -138,6 +140,33 @@ internal object LocationEvidenceStore {
         envelope.put("revision", envelope.optInt("revision", 0) + 1)
             .put("updatedAt", timestamp).put("data", data)
         db.records().put(StoredRecord(id, envelope.toString(), row.schemaVersion, timestamp))
+    }
+
+    /** Atomically reserves one of the twelve event-scoped acquisition attempts. */
+    fun claimDriverEventAttempt(db: LocalDatabase, eventId: String, now: Instant = Instant.now()): Int? {
+        var claimed: Int? = null
+        db.runInTransaction {
+            val id = recordId("driver_event", eventId)
+            val row = db.records().get(id) ?: return@runInTransaction
+            val envelope = JSONObject(row.json)
+            val data = envelope.getJSONObject("data")
+            require(data.optString("subjectType") == "driver_event" &&
+                data.optString("subjectId") == eventId) { "location_evidence_identity_conflict" }
+            if (data.optString("status") != "pending" ||
+                !LocationEvidencePolicy.isWithinDriverEventWindow(data.getString("transitionAt"), now.toEpochMilli())) {
+                return@runInTransaction
+            }
+            val attempts = data.optInt("attemptCount", 0)
+            if (attempts >= DriverRecoveryPolicy.MAX_GPS_ACQUISITION_ATTEMPTS) return@runInTransaction
+            val nextAttempt = attempts + 1
+            val timestamp = now.toString()
+            data.put("attemptCount", nextAttempt).put("lastAttemptAt", timestamp).put("updatedAt", timestamp)
+            envelope.put("revision", envelope.optInt("revision", 0) + 1)
+                .put("updatedAt", timestamp).put("data", data)
+            db.records().put(StoredRecord(id, envelope.toString(), row.schemaVersion, timestamp))
+            claimed = nextAttempt
+        }
+        return claimed
     }
 
     fun getDriverEvent(db: LocalDatabase, eventId: String): JSONObject? =
