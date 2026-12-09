@@ -156,7 +156,7 @@ internal object LocationEvidenceStore {
                 !LocationEvidencePolicy.isWithinDriverEventWindow(data.getString("transitionAt"), now.toEpochMilli())) {
                 return@runInTransaction
             }
-            val attempts = data.optInt("attemptCount", 0)
+            val attempts = DriverRecoveryPolicy.persistedAttemptCount(data.optString("policyVersion"), if (data.has("attemptCount")) data.optInt("attemptCount") else null)
             if (attempts >= DriverRecoveryPolicy.MAX_GPS_ACQUISITION_ATTEMPTS) return@runInTransaction
             val nextAttempt = attempts + 1
             val timestamp = now.toString()
@@ -201,7 +201,7 @@ internal object LocationEvidenceStore {
                 "location_evidence_identity_conflict"
             }
             require(data.optString("status") == "failed") { "location_evidence_not_recoverable" }
-            require(DriverRecoveryPolicy.canStartGpsAttempt(data.optInt("attemptCount", 0))) { "gps_acquisition_attempt_limit_reached" }
+            require(DriverRecoveryPolicy.canStartGpsAttempt(DriverRecoveryPolicy.persistedAttemptCount(data.optString("policyVersion"), if (data.has("attemptCount")) data.optInt("attemptCount") else null))) { "gps_acquisition_attempt_limit_reached" }
             require(LocationEvidencePolicy.isWithinDriverEventWindow(data.getString("transitionAt"), now.toEpochMilli())) {
                 "gps_recovery_window_expired"
             }
