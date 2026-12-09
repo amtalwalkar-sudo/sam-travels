@@ -46,6 +46,24 @@ async function readWorkSnapshot(page) {
 export async function verifyPendingFareAllowsEndShift(page) {
   const endShift = page.getByRole("button", { name: "End shift", exact: true });
   await endShift.waitFor({ state: "visible" });
+  // End Ride commits before its independent GPS sidecar finishes. Do not
+  // classify that legitimate short-lived recovery state as a Fare blocker:
+  // wait until the command intents are fully recorded, then assert the Fare-only
+  // End Shift contract against the settled rendered state.
+  await page.waitForFunction(async () => {
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const intents = await new Promise((resolve, reject) => {
+      const read = db.transaction("driverIntents", "readonly").objectStore("driverIntents").getAll();
+      read.onsuccess = () => resolve(read.result);
+      read.onerror = () => reject(read.error);
+    });
+    db.close();
+    return intents.every(item => item.status === "recorded");
+  }, null, { timeout: 15000 });
   assert.equal(await endShift.isDisabled(), false, "pending Fare alone must not disable End Shift");
   await page.getByLabel("Shift-end odometer (km)").fill("1010");
   await endShift.click();
