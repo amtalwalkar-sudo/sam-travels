@@ -237,6 +237,7 @@ export class DexieDriverWorkflowRepository implements DriverWorkflowRepository{
  recordGpsEvidence(eventId:string,gps:GpsFix,now=new Date().toISOString()):Promise<void>{return this.evidence.record(eventId,gps,now)}
  markGpsEvidenceFailed(eventId:string,reason:string,now=new Date().toISOString()):Promise<void>{return this.evidence.fail(eventId,reason,now)}
  reactivateGpsEvidence(eventId:string,now=new Date().toISOString()):Promise<LocationEvidenceRecordV1>{return this.evidence.reactivate(eventId,now)}
+ claimGpsEvidenceAttempt(eventId:string,now=new Date().toISOString()):Promise<number|null>{return this.evidence.claimAttempt(eventId,now)}
  async markNeedsAttention(id:string,reason:string){await browserDatabase.transaction("rw",states(),intents(),async()=>{const i=await intents().get(id);if(i){assertDriverIntentContract(i);if(i.status!=="recorded"){const next={...i,status:"needs_attention" as const,reason,updatedAt:new Date().toISOString()};assertDriverIntentContract(next);await intents().put(next)}}})}
  async listEvents(){const result=await events().orderBy("committedAt").toArray();result.forEach(assertDriverEventContract);return result}
  async listUndeliveredEvents(){
