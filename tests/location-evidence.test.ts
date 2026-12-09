@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createPendingLocationEvidence,
+  DRIVER_EVENT_LOCATION_EVIDENCE_POLICY_V2,
   validateLocationEvidence,
   verifyLocationEvidence,
 } from "../packages/domain/src/location-evidence";
@@ -17,7 +18,7 @@ const fix: GpsFix = {
 };
 
 describe("shared location evidence policy", () => {
-  it("accepts fixes at the 50 metre and 30 second limits", () => {
+  it("accepts Driver-event fixes at the 50 metre and 120 second limits", () => {
     expect(validateLocationEvidence({
       ...fix, fixAt: new Date(transitionMs + 30_000).toISOString(),
     }, transitionAt, transitionMs + 30_000)).toEqual({ accepted: true });
@@ -49,7 +50,7 @@ describe("shared location evidence policy", () => {
 
   it("keeps evidence pending until a valid event-bound fix is verified", () => {
     const pending = createPendingLocationEvidence("driver_event", "event-1", transitionAt, transitionAt);
-    expect(pending).toMatchObject({ status: "pending", subjectId: "event-1", transitionAt });
+    expect(pending).toMatchObject({ status: "pending", subjectId: "event-1", transitionAt, policyVersion: DRIVER_EVENT_LOCATION_EVIDENCE_POLICY_V2.version });
     expect("gps" in pending).toBe(false);
     expect(verifyLocationEvidence(pending, fix, transitionAt)).toMatchObject({ status: "verified", gps: fix });
   });
