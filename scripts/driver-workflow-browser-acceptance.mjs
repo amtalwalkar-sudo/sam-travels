@@ -283,6 +283,25 @@ try {
   await page.getByRole("button", { name: "Drive", exact: true }).click();
   await exerciseDeferredBoundaryAfterFare(page);
 
+  // A pending Cancellation Fee is a separate End Shift blocker. Resolve it
+  // explicitly before continuing to the completed-ride Fare acceptance below.
+  await page.locator('input[type="range"][aria-label="Swipe to Going to pickup"]').press("End");
+  await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
+  await page.getByRole("button", { name: "Cancel trip", exact: true }).click();
+  await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
+  await page.getByText("Cancellation fee required", { exact: true }).waitFor({ state: "visible" });
+  const endShiftWhileFeePending = page.getByRole("button", { name: "End shift", exact: true });
+  await endShiftWhileFeePending.waitFor({ state: "visible" });
+  assert.equal(await endShiftWhileFeePending.isDisabled(), true,
+    "a pending Cancellation Fee must keep the rendered End Shift action disabled");
+  await page.getByLabel("Cancellation fee (₹)").fill("0");
+  await page.getByRole("button", { name: "Save cancellation fee", exact: true }).click();
+  await page.getByText("Cancellation fee required", { exact: true }).waitFor({ state: "detached" });
+  await page.waitForFunction(() => {
+    const button = [...document.querySelectorAll("button")].find(item => item.textContent?.trim() === "End shift");
+    return button instanceof HTMLButtonElement && !button.disabled;
+  }, null, { timeout: 15000 });
+
   await page.locator('input[type="range"][aria-label="Swipe to Going to pickup"]').press("End");
   await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
   const startTripSwipe = page.locator('input[type="range"][aria-label="Swipe to Start trip"]');
@@ -335,12 +354,34 @@ try {
     throw new Error("Completed-ride financial obligation was not rendered after end_ride: " +
       JSON.stringify(diagnostic) + "; original=" + (cause instanceof Error ? cause.message : String(cause)));
   }
-  await page.getByLabel("Fare in rupees").fill("0");
-  await page.getByRole("button", { name: "Submit trip financials", exact: true }).click();
-  await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
+  const endShiftWhileFarePending = page.getByRole("button", { name: "End shift", exact: true });
+  await endShiftWhileFarePending.waitFor({ state: "visible" });
+  assert.equal(await endShiftWhileFarePending.isDisabled(), false,
+    "a pending completed-ride Fare alone must not disable rendered End Shift");
   await page.getByLabel("Shift-end odometer (km)").fill("1010");
-  await page.getByRole("button", { name: "End shift", exact: true }).click();
+  await endShiftWhileFarePending.click();
   await page.getByRole("button", { name: "Start shift", exact: true }).waitFor({ state: "visible" });
+  await page.getByText("Fare and trip financials required", { exact: true }).waitFor({ state: "visible" });
+  const stateBeforeLateFare = await page.evaluate(async () => {
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const state = await new Promise((resolve, reject) => {
+      const read = db.transaction("driverState", "readonly").objectStore("driverState").get("driver-state");
+      read.onsuccess = () => resolve(read.result?.value ?? null);
+      read.onerror = () => reject(read.error);
+    });
+    const events = await new Promise((resolve, reject) => {
+      const read = db.transaction("driverEvents", "readonly").objectStore("driverEvents").getAll();
+      read.onsuccess = () => resolve(read.result);
+      read.onerror = () => reject(read.error);
+    });
+    db.close();
+    return { state, eventIds: events.map(item => item.eventId) };
+  });
+  assert.equal(stateBeforeLateFare.state.state, "idle", "End Shift must leave Work Offline while Fare remains pending");
   const shiftEndEvent = await page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => { request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
@@ -353,6 +394,35 @@ try {
   });
   assert.ok(shiftEndEvent, "End Shift must commit its business event independently of GPS");
   assert.equal(shiftEndEvent.command.odometer.readingKm, 1010, "End Shift must persist the submitted authoritative odometer");
+
+  // Submitting the late Fare must resolve only its financial obligation. It
+  // must not reopen the ended shift or append another Work event.
+  await page.getByLabel("Fare in rupees").fill("0");
+  await page.getByRole("button", { name: "Submit trip financials", exact: true }).click();
+  await page.getByRole("button", { name: "Start shift", exact: true }).waitFor({ state: "visible" });
+  const stateAfterLateFare = await page.evaluate(async () => {
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const state = await new Promise((resolve, reject) => {
+      const read = db.transaction("driverState", "readonly").objectStore("driverState").get("driver-state");
+      read.onsuccess = () => resolve(read.result?.value ?? null);
+      read.onerror = () => reject(read.error);
+    });
+    const events = await new Promise((resolve, reject) => {
+      const read = db.transaction("driverEvents", "readonly").objectStore("driverEvents").getAll();
+      read.onsuccess = () => resolve(read.result);
+      read.onerror = () => reject(read.error);
+    });
+    db.close();
+    return { state, eventIds: events.map(item => item.eventId) };
+  });
+  assert.deepEqual(stateAfterLateFare.state, stateBeforeLateFare.state,
+    "late Fare submission must leave the ended Work projection unchanged");
+  assert.deepEqual(stateAfterLateFare.eventIds, stateBeforeLateFare.eventIds,
+    "late Fare submission must not synthesize a shift or trip event");
   await page.waitForFunction(async expected => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => {
