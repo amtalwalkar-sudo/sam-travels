@@ -1,6 +1,7 @@
 import type { AtomicRecordRepository } from "../../../packages/core/src";
 import type { RuntimeRegistry } from "../../../packages/core/src";
 import type { FeatureRecordSource } from "../../../packages/application/src";
+import type { OperatingConfigurationServiceV1 } from "../../../packages/application/src/operating-configuration-service";
 import type { MaintenanceService } from "../../../packages/application/src";
 import { WorkDriverSelectionService } from "../../../packages/application/src/work-driver-selection-service";
 import {
@@ -21,6 +22,7 @@ export type WorkApplicationRuntimeDependenciesV1 = Readonly<{
   maintenance: Pick<MaintenanceService, "accrueDailyBusinessKilometres">;
   source: FeatureRecordSource;
   timelineEnrichment: Pick<TimelineEnrichmentQueue, "enqueue">;
+  operatingConfiguration: Pick<OperatingConfigurationServiceV1, "getForReadOnly">;
   createWorkflowResources?: WorkWorkflowFactoryV1;
 }>;
 
@@ -59,6 +61,10 @@ export class WorkApplicationRuntimeV1 {
 
   usesRegistry(registry: RuntimeRegistry): boolean {
     return this.dependencies.runtime === registry;
+  }
+
+  getOperatingConfigurationForReadiness() {
+    return this.dependencies.operatingConfiguration.getForReadOnly();
   }
 
   async initialize(): Promise<InitializedWorkApplicationV1> {
