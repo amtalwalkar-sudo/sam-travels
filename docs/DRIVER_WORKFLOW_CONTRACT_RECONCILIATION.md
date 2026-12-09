@@ -316,3 +316,29 @@ The follow-on test inspection also found android/app/src/androidTest/java/in/sam
 The current Driver Location Reliability Implementation specifies three attempts at approximately 10-second intervals, matching MAX_ATTEMPTS=3 in Android. An earlier user-approved project requirement specifies 12 bounded attempts at 10-second intervals. These statements conflict; neither is silently treated as superseding the other. The canonical register tracks AUTH-11 and requires explicit owner confirmation before changing the attempt count.
 
 The strict original 30-second event-to-fix window and <=50m accuracy are independent of attempt count and remain binding. The 120-second Android policy/test acceptance recorded in §17 is a confirmed violation regardless of the selected attempt count. Do not lengthen the evidence window to accommodate more attempts.
+
+
+## 21. WP-01…WP-04 reverse crosswalk and assertion-level evidence correction — 2026-12-09
+
+Documentation-only audit of PR #126 head `b9b54972390577f2ecb29c6cac316e6107564787`. The canonical WPR mapping and exact-head CI snapshot are recorded in whole-product register §12.43. This section preserves the existing driver-workflow gap log and makes the checklist-to-atomic mapping explicit.
+
+| Owner checklist | Canonical requirement IDs | Actual evidence inspected | Current disposition |
+|---|---|---|---|
+| WP-01 — readiness / Driver-Vehicle setup | WPR-0020 | Domain resolver tests cover valid context, missing Driver and locked selection; Android resolver validates Driver/Vehicle/assignment consistency at commit. Browser bootstrap silently returns when active counts are not exactly one; selected-driver boolean does not prove valid full context. | PARTIAL — missing/duplicate/mismatched negative matrix and rendered actionable feedback remain. Internal compatibility assignment must be auto-established, not exposed as a manual setup prerequisite. |
+| WP-02 — shift / odometer / recovery | WPR-0021, WPR-0022, WPR-0023 | Domain tests prove committed reading chain, rollback rejection, personal/business split and boundary arithmetic. `DriverWorkflowPanel.tsx` stores three odometer drafts in local React state and clears them on projection changes. | OPEN — no assertion proves draft survival across navigation, background, WebView recreation or restart. Do not count generic shared-form recovery as coverage of these three fields. |
+| WP-03 — trip creation / pickup approach | WPR-0030; cross-cutting parents WPR-0004 and WPR-0011 | Domain/browser tests prove manual trip creation and immutable trip snapshot. Browser acceptance uses Playwright `.press("End")` for the inspected range interaction. | PARTIAL — keyboard interaction is not pointer/touch gesture evidence. Actual rendered PWA trip-creation swipe remains unproven. |
+| WP-04 — Start Ride / active ride / End Ride | WPR-0031, WPR-0033, WPR-0036, WPR-0037, WPR-0102; cross-cutting parents WPR-0004 and WPR-0011 | Native overlay acceptance exercises native swipe; cross-surface Android test calls PWA `queueIntent`/`completeIntent` programmatically then performs native overlay swipe. Process-restart/Room tests assert durable business state and pending intent recovery. | PARTIAL — no rendered PWA touch gesture inside Android WebView. Android sidecar 120-second acceptance (+119-second test) violates the normative 30-second rule. Physical phone/OEM remains manual. |
+
+**Correction to prior gesture evidence descriptions**
+- Browser `.press("End")` is keyboard interaction, not a touch/pointer swipe. The existence of pointer handlers in `SwipeActionBar` is not proof they were executed.
+- `DriverWorkflowCrossSurfaceEventParityTest` proves a programmatic PWA command path, actual native-overlay swipe, reciprocal refresh and stale-write rejection. It does not prove a rendered PWA swipe inside Android WebView.
+- `DriverOverlayWorkflowAcceptanceTest` remains valid native-overlay gesture evidence only. Do not generalize it to PWA controls.
+- Android process restart, Room reopen and restore assertions do not establish recovery of the three component-local odometer drafts.
+
+**CI evidence boundary at the audited source head**
+- PR #126 was OPEN · DRAFT · UNMERGED at source SHA `b9b54972390577f2ecb29c6cac316e6107564787`.
+- Sam Travels CI #48191300710 was in progress on that SHA: Architecture and Web passed; Android was still running; Geocoder, cross-platform backup/restore and integrated regression had not yet reported jobs. No six-gate green claim is made.
+- Separate Android driver GPS acceptance #48191301353 passed on the same SHA. It does not replace the six configured Sam Travels CI jobs and does not close the 30-second policy violation.
+- The subsequent register update is documentation-only. Re-run the required workflow on the final documentation head; only its exact six-job result can establish final-head CI.
+
+**Disposition:** WP-01 PARTIAL; WP-02 OPEN; WP-03 PARTIAL; WP-04 PARTIAL. No production code or tests were changed. No new product rule or WPR ID was introduced. The remaining implementation gaps stay open for a separately authorized implementation phase after documentation freeze.
