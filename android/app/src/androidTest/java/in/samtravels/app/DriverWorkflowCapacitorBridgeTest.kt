@@ -33,6 +33,12 @@ class DriverWorkflowCapacitorBridgeTest {
             .enableMultiInstanceInvalidation()
             .allowMainThreadQueries()
             .build()
+        database.clearAllTables()
+        val fixtureSuffix = UUID.randomUUID().toString().replace("-", "").take(8)
+        DriverWorkflowIdentityTestFixtures.seedOperatingPair(
+            database, "bridge-driver-$fixtureSuffix", "bridge-person-$fixtureSuffix",
+            "MH01AB$fixtureSuffix".uppercase(), "bridge-assignment-$fixtureSuffix",
+        )
         val tripId = "bridge-financial-" + UUID.randomUUID()
         val obligationId = "work:trip-financial-obligation:$tripId"
         val draftId = "__sam_travels_form_working_copy__:work.trip-completed-financials:$tripId"
