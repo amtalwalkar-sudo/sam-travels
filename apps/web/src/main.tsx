@@ -80,7 +80,12 @@ async function bootstrap(): Promise<void> {
     const [allDrivers, allVehicles] = await Promise.all([driverRecords.list(), vehicles.list()]);
     const soleDrivers = allDrivers.filter(row => row.data.lifecycleState === "active");
     const soleVehicles = allVehicles.filter(row => row.data.lifecycleState === "active");
-    if (soleDrivers.length !== 1 || soleVehicles.length !== 1) return;
+    if (soleDrivers.length !== 1) {
+      throw new Error(soleDrivers.length === 0 ? "operating_driver_missing" : "operating_driver_ambiguous");
+    }
+    if (soleVehicles.length !== 1) {
+      throw new Error(soleVehicles.length === 0 ? "operating_vehicle_missing" : "operating_vehicle_ambiguous");
+    }
     const driver = soleDrivers[0];
     const vehicle = soleVehicles[0];
     const assignments = getApplicationDriverAssignmentService();
@@ -97,6 +102,9 @@ async function bootstrap(): Promise<void> {
     if (selected?.driverId !== driver.data.driverId) {
       await workDriverSelection.selectDriver(driver.data.driverId, getApplicationRecordSource());
     }
+    // Readiness is not established until the complete Driver–Vehicle–assignment
+    // configuration resolves through the same authoritative contract used by commands.
+    await operatingConfiguration.getForReadOnly();
   };
   await ensureSingleOperatorSetup().catch(error => console.error("Automatic operating setup recovery failed", error));
   window.addEventListener("work-operating-configuration-updated", event => {
