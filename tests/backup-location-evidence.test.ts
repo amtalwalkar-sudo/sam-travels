@@ -45,8 +45,10 @@ describe("GPS evidence backup and restore", () => {
       .toMatchObject({ status: "pending", subjectId: "driver-event-1", policyVersion: "gps-event-fix-v2", attemptCount: 7 });
     expect((await browserDatabase.records.get("timeline-enrichment:fuel:feature:business-expenses:fuel:fuel-event-1"))?.data)
       .toMatchObject({ status: "capture_pending", captureStatus: "pending", transitionAt: timestamp });
-    expect((await browserDatabase.records.get("location-evidence:fuel_entry:fuel:feature:business-expenses:fuel:fuel-event-1"))?.data)
-      .toMatchObject({ subjectType: "fuel_entry", status: "pending", transitionAt: timestamp });
+    const restoredFuelEvidence = (await browserDatabase.records.get("location-evidence:fuel_entry:fuel:feature:business-expenses:fuel:fuel-event-1"))?.data;
+    expect(restoredFuelEvidence)
+      .toMatchObject({ subjectType: "fuel_entry", status: "pending", transitionAt: timestamp, policyVersion: "location-evidence.v1" });
+    expect(restoredFuelEvidence).not.toHaveProperty("attemptCount");
   });
 
 });
