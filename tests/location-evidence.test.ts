@@ -20,8 +20,8 @@ const fix: GpsFix = {
 describe("shared location evidence policy", () => {
   it("accepts Driver-event fixes at the 50 metre and 120 second limits", () => {
     expect(validateLocationEvidence({
-      ...fix, fixAt: new Date(transitionMs + 30_000).toISOString(),
-    }, transitionAt, transitionMs + 30_000)).toEqual({ accepted: true });
+      ...fix, fixAt: new Date(transitionMs + 120_000).toISOString(),
+    }, transitionAt, transitionMs + 120_000)).toEqual({ accepted: true });
   });
 
   it("rejects inaccurate fixes and fixes outside the original event window", () => {
@@ -33,8 +33,15 @@ describe("shared location evidence policy", () => {
       .toMatchObject({ accepted: false, reason: "fix_outside_30s_window" });
   });
 
-  it("rejects a cached timestamp if acquisition happens after the event window", () => {
-    expect(validateLocationEvidence(fix, transitionAt, transitionMs + 30_001))
+  it("rejects a cached timestamp if acquisition happens after the Driver-event window", () => {
+    expect(validateLocationEvidence(fix, transitionAt, transitionMs + 120_001))
+      .toMatchObject({ accepted: false, reason: "fix_outside_120s_window" });
+  });
+
+  it("retains the separate 30-second Fuel purchase evidence rule", () => {
+    expect(validateLocationEvidence({ ...fix, fixAt: new Date(transitionMs + 30_000).toISOString() }, transitionAt, transitionMs + 30_000, "fuel_entry"))
+      .toEqual({ accepted: true });
+    expect(validateLocationEvidence({ ...fix, fixAt: new Date(transitionMs + 30_001).toISOString() }, transitionAt, transitionMs + 30_001, "fuel_entry"))
       .toMatchObject({ accepted: false, reason: "fix_outside_30s_window" });
   });
 
