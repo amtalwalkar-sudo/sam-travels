@@ -34,7 +34,8 @@ class DriverWorkflowPlugin:Plugin(){
   if(destroyed||executor.isShutdown)return
   try{executor.execute(task)}catch(_:RejectedExecutionException){}
  }
- private val db by lazy{DriverOverlayDatabaseFactory.open(context)}
+ private val dbLazy = lazy{DriverOverlayDatabaseFactory.open(context)}
+ private val db by dbLazy
  @Volatile private var recordObserver:androidx.room.InvalidationTracker.Observer?=null
  override fun load(){
   super.load()
@@ -71,10 +72,19 @@ class DriverWorkflowPlugin:Plugin(){
  }
  override fun handleOnDestroy(){
   destroyed=true
-  recordObserver?.let{runCatching{db.invalidationTracker.removeObserver(it)}}
-  recordObserver=null
+  // Serialize observer removal and database close behind any queued startup or
+  // command work. Closing Room from the lifecycle thread can race its
+  // MultiInstanceInvalidationClient while the executor is still registering it.
+  runCatching {
+   executor.execute {
+    if(dbLazy.isInitialized()){
+     recordObserver?.let{runCatching{db.invalidationTracker.removeObserver(it)}}
+     recordObserver=null
+     runCatching{db.close()}
+    }
+   }
+  }
   executor.shutdown()
-  runCatching{db.close()}
   super.handleOnDestroy()
  }
  private fun hasLocationPermission()=context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED||context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED
