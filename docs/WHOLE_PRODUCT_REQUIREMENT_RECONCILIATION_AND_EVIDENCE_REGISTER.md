@@ -2094,11 +2094,11 @@ A mechanical consistency scan of the current register was run after the WP and m
 - Explicit parent/crosswalk-only rows: **37** — WPR-0001…WPR-0019, WPR-0021…WPR-0023, WPR-0036, WPR-0039, WPR-0065…WPR-0074, WPR-0076, WPR-0077 and WPR-0079.
 - Candidate leaf rows after excluding the example and those 37 parent rows: **137 candidate rows**. This is a provisional structural candidate count only, **not** the canonical atomic requirement total. Compound rows may still require splitting; a candidate leaf may still lack complete normative-section authority, production mapping or evidence.
 - WPR-0099 is intentionally unused at this checkpoint. No ID is allocated to fill a numeric gap.
-- All 36 explicit parent rows' listed child IDs resolve to existing WPR rows; the scan found **zero dangling child references**.
+- All 37 explicit parent rows' listed child IDs resolve to existing WPR rows; the scan found **zero dangling child references**.
 - The supplementary assertion table repeats WPR-0035 as a source/test evidence row; it is not a second canonical requirement row. Do not count evidence-table appearances as additional requirements.
 - The parent-child references are now structurally resolvable, but a human audit must still verify that each child preserves all independent acceptance conditions, exclusions, thresholds, authorities and failure states from its parent contract. No child is marked Verified by this structural scan.
 
-**Next mandatory atomicity work:** inspect every one of the 127 candidate rows against its exact authority section and the atomicity rules in §4.1; split any compound conditions; verify every matrix row points to the correct leaf rather than a parent-only heading; then reconcile production owners to assertion-level tests and exact-head evidence. Only after those checks may the canonical leaf count be published.
+**Next mandatory atomicity work:** inspect every one of the 137 candidate rows against its exact authority section and the atomicity rules in §4.1; split any compound conditions; verify every matrix row points to the correct leaf rather than a parent-only heading; then reconcile production owners to assertion-level tests and exact-head evidence. Only after those checks may the canonical leaf count be published.
 
 
 ### 12.67 Six versioned machine-readable contracts — case-level reverse crosswalk — 2026-12-09
@@ -2127,7 +2127,7 @@ The three former candidate rows are now explicitly parent/crosswalk headings. Th
 
 **Current evidence result:** shared Work-distance fixtures directly test 17 arithmetic/allocation/aggregate cases and domain tests chain confirmed readings. They do not prove the rendered first-shift blank/label, prefill and corrective feedback. The odometer fields remain component-local React state; no odometer-specific durable working-copy test exists for navigation, WebView recreation or process/device recovery. This is a confirmed implementation gap, not an authorization to implement it during this documentation pass.
 
-**Atomicity limitation:** this is the first split batch, not a declaration that all 127 candidate rows are atomic. Continue the same authority-section and independently-pass/fail audit across the remaining candidates, including GPS event identity/thresholds, recovery states, backup participants, financial correction actors, Performance/Driver Target outputs and all cross-runtime presentation conditions.
+**Atomicity limitation:** this is the first split batch, not a declaration that all 137 candidate rows are atomic. Continue the same authority-section and independently-pass/fail audit across the remaining candidates, including GPS event identity/thresholds, recovery states, backup participants, financial correction actors, Performance/Driver Target outputs and all cross-runtime presentation conditions.
 
 
 ### 12.69 Second atomicity split batch — Driver event-scoped GPS evidence WPR-0036 — 2026-12-09
@@ -2148,3 +2148,11 @@ WPR-0036 is now a parent/crosswalk heading. Its independently pass/fail-able tri
 **Crosswalk integrity:** the WP-09 table in DRIVER_WORKFLOW_CONTRACT_RECONCILIATION.md §26 remains the production-owner/test evidence supplement; this section adds atomic leaf granularity without promoting the evidence state. Six event trigger children have partial source/test mapping, not six independent Verified claims. The 50m and 30s Browser tests do not establish Android boundary parity, permission/reboot coverage, physical-device behaviour or rendered status feedback.
 
 **Inventory delta:** 11 new WPR rows were added; WPR-0036 moved from candidate leaf to explicit parent. The mechanical hierarchy count is now 175 unique row IDs, 37 explicit parent rows and 137 candidate leaves. Candidate leaves remain provisional: each must still be checked against its exact authority section, independently pass/fail conditions, owner paths and genuine assertions. No new child is marked Verified by the structural update.
+
+
+### 12.70 Exact-head CI checkpoint after documentation-only GPS atomization — 2026-12-09
+
+- The immediately preceding documentation head `e1e11d89ef07fa3592fcd168476e80d196803822` had Sam Travels CI run #8070 completed successfully (all six required jobs: web, architecture, Android, production geocoder, cross-platform encrypted backup restore and integrated regression) and Android driver GPS acceptance run #277 completed successfully.
+- The documentation-only commits for §§12.69–12.70 and Driver Workflow Reconciliation §§30 changed the PR head to `9e460b7fa799859c56500e4b9c337701dfcac1fe`. No workflow run or commit status is currently associated with this new head in the retrieved GitHub Actions/status records. Therefore the green result on `e1e11d89…` is explicitly **not** represented as exact-head CI for `9e460b7…`.
+- The documentation baseline is **not frozen**. Re-run all six required jobs and the separate Android driver GPS acceptance workflow on `9e460b7…`; inspect every job result and bind the result to that exact SHA before freezing. A documentation-only change still requires exact-head verification.
+- PR #126 remains open, draft and unmerged. The main branch was not modified by this documentation continuation. Live GitHub metadata independently reports PR #116 and PR #117 merged on 2026-12-07; the historical restriction is retained, no retroactive authorization is inferred, and neither PR is modified here.
