@@ -62,6 +62,25 @@ export class DexieDriverWorkflowEvidenceStore {
     });
   }
 
+  /** Atomically reserve one durable Driver-event acquisition before calling the location provider. */
+  async claimAttempt(eventId: string, now = new Date().toISOString()): Promise<number | null> {
+    return browserDatabase.transaction("rw", browserDatabase.records, async () => {
+      const id = evidenceId(eventId);
+      const row = await browserDatabase.records.get(id);
+      if (!row) return null;
+      const current = row.data as LocationEvidenceRecordV1;
+      assertEvidenceIdentity(current, eventId);
+      if (current.status !== "pending") return null;
+      const nowMs = Date.parse(now), transitionMs = Date.parse(current.transitionAt);
+      if (!Number.isFinite(nowMs) || !Number.isFinite(transitionMs) || Math.abs(nowMs - transitionMs) > 120_000) return null;
+      const attempts = current.attemptCount ?? (current.policyVersion === "location-evidence.v1" ? 3 : 0);
+      if (!Number.isSafeInteger(attempts) || attempts < 0 || attempts >= 12) return null;
+      const next = { ...current, attemptCount: attempts + 1, updatedAt: now };
+      await browserDatabase.records.put({ ...row, revision: row.revision + 1, updatedAt: now, data: next });
+      return attempts + 1;
+    });
+  }
+
   async reactivate(eventId: string, now: string): Promise<LocationEvidenceRecordV1> {
     return browserDatabase.transaction("rw", browserDatabase.records, async () => {
       const id = evidenceId(eventId);
@@ -70,6 +89,8 @@ export class DexieDriverWorkflowEvidenceStore {
       const current = row.data as LocationEvidenceRecordV1;
       assertEvidenceIdentity(current, eventId);
       if (current.status !== "failed") throw new Error("location_evidence_not_recoverable");
+      const attempts = current.attemptCount ?? (current.policyVersion === "location-evidence.v1" ? 3 : 0);
+      if (attempts >= 12) throw new Error("gps_acquisition_attempt_limit_reached");
       const nowMs = Date.parse(now), transitionMs = Date.parse(current.transitionAt);
       if (!Number.isFinite(nowMs) || !Number.isFinite(transitionMs) || Math.abs(nowMs - transitionMs) > 120_000) {
         throw new Error("gps_recovery_window_expired");
