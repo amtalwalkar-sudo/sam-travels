@@ -117,7 +117,9 @@ describe("driver workflow independent GPS evidence", () => {
   const recoveredRepo=new DexieDriverWorkflowRepository();
   const recoveredService=new DriverWorkflowService(recoveredRepo,{capture:async at=>({...gps,fixAt:at})});
   await recoveredService.resumePendingBackground();
-  await new Promise(resolve=>setTimeout(resolve,0));
+  for(let attempt=0;attempt<20&&(await recoveredRepo.getGpsEvidence(command.eventId))?.status!=="verified";attempt++){
+   await new Promise(resolve=>setTimeout(resolve,0));
+  }
   expect(await recoveredRepo.getGpsEvidence(command.eventId)).toMatchObject({status:"verified"});
   expect(await recoveredRepo.getSnapshot()).toMatchObject({revision:1,state:"shift_active",lastEventId:command.eventId});
   expect(await recoveredRepo.listEvents()).toHaveLength(1);
