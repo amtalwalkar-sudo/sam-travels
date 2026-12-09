@@ -186,6 +186,11 @@ export class DriverWorkflowService {
         const evidence = await this.repository.getGpsEvidence(eventId);
         if (!evidence || evidence.status !== "pending") return;
         if (this.repository.scheduleGpsEvidence && await this.repository.scheduleGpsEvidence(eventId)) return;
+        if (this.repository.claimGpsEvidenceAttempt &&
+            await this.repository.claimGpsEvidenceAttempt(eventId) === null) {
+          await this.repository.markGpsEvidenceFailed(eventId, "gps_acquisition_attempt_limit_reached");
+          return;
+        }
         const gps = await this.location.capture(intent.command.transitionAt);
         await this.repository.recordGpsEvidence(eventId, gps);
         // Evidence is committed independently of the business event. Notify
