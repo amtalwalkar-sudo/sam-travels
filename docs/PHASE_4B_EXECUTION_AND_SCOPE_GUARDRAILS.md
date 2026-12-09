@@ -129,3 +129,16 @@ Batch 3 (Migration, backup and restore; Groups 9, 10 and 13) implementation evid
 The historical statement in §1 that “Fuel historical backfill remains deferred” described the Phase 4B scope boundary before the separately authorized Fuel historical maturation slice. That slice is now implemented and merged in PR #116 (merge commit 3f014e616b816356d6fc975d671e2c4c9e4714ec); all six required CI jobs passed on PR head 9f9a7c368d5b42ab9727aa94054c19b2f6598a3c in run #47583590255. It must not be described as unimplemented or currently deferred.
 
 This does not add Fuel historical maturation to Phase 4B or authorize further Fuel work within Phase 4B. The merged projection is part of the existing baseline. Any new Fuel change must still map to a currently open owner requirement and be explicitly authorized. The separate Fuel GPS retry-count mismatch and missing Fuel location-status presentation remain open in the canonical whole-product register (WPR-0074 and WPR-0100). Physical phone/OEM acceptance remains a separate manual gate.
+
+## Current merged PR and Batch 3 closeout reconciliation — 2026-12-09
+
+The PR-state restrictions and status statements above describe the execution plan when it was authored; they are historical, not current repository metadata. Live GitHub state now confirms:
+- PR #116 merged at `3f014e616b816356d6fc975d671e2c4c9e4714ec`; Fuel historical maturation is implemented and is no longer deferred.
+- PR #117 merged at `e0bee203d85483ceeb1149ced7e4c4b68d9e9e29`; the separate Operating/Full-Cost outputs are merged.
+- PR #118 merged at `7cefdfca6c988145bdead2ee8585d3474626fc01`; Performance P&L/source-readiness composition is merged.
+- PR #119 merged at `12605d7a2b3e51debdf9e0b4d46ffc568fbc0cd2`; exact head `7f23642d40ff7cfd1a4d21f264e00e314305a2f5` passed all six gates in run #47738000078.
+- PR #120 merged at `a06df8970375b0270198c6280f4ff7b0bf24d971`; exact head `a5b2880700e985f0e58b94daa400f11e86136cd7` passed all six gates in run #47749925462.
+
+Batch 3 (Groups 9, 10 and 13) is complete at its defined software acceptance scope. Group 10's common Browser/Room rollback transaction tests and per-owner semantic/round-trip evidence are sufficient for the shared transaction model; a separate rollback transaction per owner is not required. The broader integrated all-owner graph remains separately tracked under WPR-0056/G-16.
+
+Phase 4B itself remains open. Batch 2 Groups 1, 2, 4–8 and Batch 4 Groups 11, 15 and 16 remain to be reconciled/closed; Group 14 remains the final exact-head release gate. This does not authorize Phase 5, further implementation, retargeting or merging. PR #126 is a separate open draft PR. Historical user restrictions and the actual merged repository facts are both retained; no retroactive authorization is inferred.
