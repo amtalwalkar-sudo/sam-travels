@@ -4,7 +4,7 @@ export async function verifyCancellationFeeBlocksEndShift(page) {
   await page.locator('input[type="range"][aria-label="Swipe to Going to pickup"]').press("End");
   await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
   await page.getByRole("button", { name: "Cancel trip", exact: true }).click();
-  await page.getByHeading?.("Shift Active")?.waitFor?.({ state: "visible" });
+  await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
   await page.getByText("Cancellation fee required", { exact: true }).waitFor({ state: "visible" });
   const endShift = page.getByRole("button", { name: "End shift", exact: true });
   await endShift.waitFor({ state: "visible" });
