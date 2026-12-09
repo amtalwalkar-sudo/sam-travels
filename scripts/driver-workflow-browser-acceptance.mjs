@@ -299,7 +299,9 @@ try {
   await page.getByText("Cancellation fee required", { exact: true }).waitFor({ state: "detached" });
   await page.waitForFunction(() => {
     const button = [...document.querySelectorAll("button")].find(item => item.textContent?.trim() === "End shift");
-    return button instanceof HTMLButtonElement && !button.disabled;
+    const swipe = document.querySelector('input[type="range"][aria-label="Swipe to Going to pickup"]');
+    return button instanceof HTMLButtonElement && !button.disabled &&
+      swipe instanceof HTMLInputElement && !swipe.disabled;
   }, null, { timeout: 15000 });
 
   await page.locator('input[type="range"][aria-label="Swipe to Going to pickup"]').press("End");
