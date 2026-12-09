@@ -1631,3 +1631,22 @@ Separate Android driver GPS acceptance run #48197067319 also completed successfu
 - PR #115's original PR body and Calculation Implementation Traceability entries required draft/unmerged status. The merge conflicts with that historical restriction; preserve the instruction and actual merge as separate facts, without inferring retroactive authorization.
 - PR #115 delivered the source-isolation/Admin diagnostics slice; Fuel historical maturation was a separate PR #116 slice and is independently recorded as merged. Do not conflate their scopes.
 - Current calculation/central-engine acceptance is governed by the latest WPR rows and external gates. Historical PR merge/CI evidence does not close current WPR-0088…WPR-0093 or physical-device/provider acceptance.
+
+
+### 12.51 UI/UX Batch 2–5 branch-state and product-authority reconciliation — 2026-12-09
+
+**Live branch and PR facts**
+- PR #121 (Batch 1) is merged to main at 5674c45268c9034af26b94adf8fdb660235a86b2. Exact PR head 5d66f06c7152b214740164e3157920a2a1078d61 passed all six jobs in run #47761007918.
+- PR #122 (Batch 2) is merged only into uiux/batch-1-shell at 3c02089332ce92bc44a64e241f32eb9d5453d32d. Exact head 3c73c142668196066cd6377807f4ca522a6f2542 passed all six jobs in run #47773556037.
+- PR #123 (Batch 3) is merged only into uiux/batch-2-drive at 2bfddff767f18e1db29e2cc74399f4fd52b31fc7. Exact head 8d5d58d60dcae48b06bbf878fefb0081fd36a409 passed all six jobs in run #47785359030.
+- PR #124 (Batch 4) is merged only into uiux/batch-3-capacitor-overlay at 35edf934da505e83fed64c72f4de78109dabe96a. Exact head 9b07c60523000474956462ce307d79f6735e411d passed all six jobs in run #47805316568.
+- PR #125 (Batch 5) is merged only into uiux/batch-4-timeline-performance at 66488dcf2988dfd8cef391f55c6b1eeac55e3a64. Exact head 92529bbfa5d03590b1ae7a358247f0129d196ec7 passed all six jobs in run #47960542844.
+- The four later branches remain a stacked feature chain and are not main: compared with main they are ahead/behind 19/1, 36/1, 94/1 and 93/1 respectively. PR #126 targets main at 5674c452 and does not include PRs #122–#125.
+- PR #122–#125 bodies state draft/unmerged, awaiting user acceptance, no merge authorized or exact-head CI pending. Live PR metadata shows branch merges. No explicit user authorization for Batches 2–5 was found in the available conversation record. Preserve the original authorization restrictions; do not infer retroactive approval. No branch, PR state or code was changed by this audit.
+
+**Product-authority conflicts**
+- AUTH-13 records the mismatch between Batch 1-only user authorization/no-merge guardrails and the actual PR #122–#125 stacked-branch merges. All-six CI success is evidence, not authorization or physical-device acceptance.
+- AUTH-14 records the visible navigation label conflict: Stage 4 Shell Foundation says Admin; the redesign execution contract and PR #121 say Business with Admin route key. Owner precedence must be resolved before shell changes.
+- AUTH-15 records the Shift End Undo conflict: redesign Batch 2 requires a genuine five-second Undo where supported; PR #122 and the branch-local execution-contract copy omit post-commit Undo. Current Driver Workflow contracts preserve immutable event/financial history and append-only corrections; no reversible Shift End transaction is proven. Do not implement or remove Undo by inference.
+- The branch-local UI_UX_REDESIGN_EXECUTION_CONTRACT copy on uiux/batch-5-business-settings says Batch 2 only in its header while §8 labels Batch 3 authorized; it has no Batch 4/5 authorization sections. It is not a source of owner authorization.
+- Physical-device/OEM acceptance remains separate from the six CI passes for each branch head. The Batch 2–5 stack is not shipped on main and is not part of PR #126.
