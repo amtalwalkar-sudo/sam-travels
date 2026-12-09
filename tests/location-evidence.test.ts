@@ -55,6 +55,14 @@ describe("shared location evidence policy", () => {
       .toMatchObject({ accepted: false, reason: "invalid_provider" });
   });
 
+  it("initializes the durable Driver acquisition budget without adding it to Fuel evidence", () => {
+    const driver = createPendingLocationEvidence("driver_event", "event-budget-1", transitionAt, transitionAt);
+    const fuel = createPendingLocationEvidence("fuel_entry", "fuel-budget-1", transitionAt, transitionAt);
+    expect(driver).toMatchObject({ policyVersion: "gps-event-fix-v2", attemptCount: 0 });
+    expect(fuel).toMatchObject({ policyVersion: "location-evidence.v1" });
+    expect(fuel).not.toHaveProperty("attemptCount");
+  });
+
   it("keeps evidence pending until a valid event-bound fix is verified", () => {
     const pending = createPendingLocationEvidence("driver_event", "event-1", transitionAt, transitionAt);
     expect(pending).toMatchObject({ status: "pending", subjectId: "event-1", transitionAt, policyVersion: DRIVER_EVENT_LOCATION_EVIDENCE_POLICY_V2.version });
