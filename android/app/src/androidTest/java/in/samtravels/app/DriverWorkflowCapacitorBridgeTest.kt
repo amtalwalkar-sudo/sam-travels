@@ -132,7 +132,6 @@ class DriverWorkflowCapacitorBridgeTest {
         }
     }
 
-
     @Test
     fun roomOutboxReplayRunsSharedWorkCoordinatorMaintenanceAndLogBookIntegrationAfterWebViewRestart() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
