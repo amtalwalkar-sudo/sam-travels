@@ -37,7 +37,7 @@ class DriverWorkflowCapacitorBridgeTest {
         val fixtureSuffix = UUID.randomUUID().toString().replace("-", "").take(8)
         DriverWorkflowIdentityTestFixtures.seedOperatingPair(
             database, "bridge-driver-$fixtureSuffix", "bridge-person-$fixtureSuffix",
-            "MH01AB$fixtureSuffix".uppercase(), "bridge-assignment-$fixtureSuffix",
+            "MH01AB1234", "bridge-assignment-$fixtureSuffix",
         )
         val tripId = "bridge-financial-" + UUID.randomUUID()
         val obligationId = "work:trip-financial-obligation:$tripId"
