@@ -1021,3 +1021,13 @@ Owner-confirmed target: mainstream Android phones released in **2022 or later**,
 ## Current status addendum — 2026-11-30
 
 PR #99 was merged on 2026-11-28 at `ef1f3671d5aafbb4ad064092da18700df61536cd`. The evidence matrix remains a historical evidence record for that workstream; its earlier open/draft wording is not current PR state. Later merged changes include PR #100, PR #106 and PR #107. Current main baseline is `ce251a053caf4e7dc1489612bdb7a7d52e2b0140`; post-merge CI run [#5533](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/46310297796) succeeded. This does not turn deferred physical-device/OEM, live Dropbox, owner visual or large-snapshot physical benchmark checks into passes. Use the [Central Engines and End-to-End Data Flow Contract](CENTRAL_ENGINES_AND_END_TO_END_DATA_FLOW_CONTRACT.md) for current integration ownership and acceptance obligations.
+
+## Current Fuel-scope supersession — 2026-12-09
+
+The B0a Fuel row in §0 (B0a source baseline 2026-11-17) states that Fuel has no geolocation access or location enrichment. That statement was accurate for the PR #99 audited baseline and must remain as historical evidence; it is not the current Fuel requirement.
+
+Fuel Entry v1.3 and the 2026-12-02 owner clarification subsequently require a separate purchase-scoped GPS evidence sidecar captured on explicit Submit, with its actual fix timestamp distinct from the immutable purchase timestamp. Purchase commit remains non-blocking for GPS, network and reverse geocoding; later locality enrichment is independent. PR #111 implemented and merged that slice at `077a06b3079f7483b7f1c59d90483e9ac010eed7`.
+
+Current residuals are not the existence of Fuel GPS: Android automatic retry count parity (WPR-0074/WPR-0138) and per-purchase Fuel GPS/reverse-geocoding status presentation (WPR-0100) remain open. No driver-facing retry button or second Fuel submission is permitted by Fuel Entry §2.3. Use the current owner contract and whole-product register for present-day Fuel scope; do not apply the 2026-11-17 B0a no-GPS baseline as current policy.
+
+This supersession does not reopen PR #99 or claim that PR #99's historical entry-path audit proved the later Fuel GPS slice. The Fuel GPS implementation and its exact acceptance evidence belong to PR #111 and the current WPR rows.
