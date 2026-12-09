@@ -73,7 +73,6 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
             }
           });
         };
-        refreshWorkSelection();
         window.addEventListener("work-operating-configuration-ready", refreshWorkSelection);
         window.addEventListener("work-operating-configuration-failed", refreshWorkSelection);
         setWorkflow(service);
@@ -111,6 +110,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
             ? pendingItems.length + " action(s) awaiting location/recovery"
             : "Driver state is up to date",
         );
+        refreshWorkSelection();
 
         const refreshWorkflowStatus = () => {
           void Promise.all([service.pending(), service.evidence()]).then(([items, evidence]) => {
