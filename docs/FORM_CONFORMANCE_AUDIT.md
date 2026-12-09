@@ -112,3 +112,12 @@ The 2026-11-18 scope note above is historical and is superseded where it says Fu
 The canonical form inventory now contains 19 definitions. Generic inventory/conformance tests iterate every declared field for metadata, requiredness, type/value and max-length rules and exercise shared working-copy recovery/Save/Submit mechanics. This remains generic runtime evidence, not proof of each feature's domain validation, each owner service's commit semantics, all 19 rendered route/handler bindings, or all Android Room/overlay paths. See whole-product register §12.20 for the exact 19 form IDs and their owner-specific remaining evidence.
 
 The Single-Car/Single-Driver Ownership contract also supersedes any older Admin-person/role setup assumptions in this audit's historical scripts. Admin is a business settings destination, not a separate Admin identity. Do not add a synthetic Admin person or role to make a form appear conformant.
+
+
+## PR #111 live-state and historical-evidence correction — 2026-12-09
+
+Live GitHub metadata confirms PR #111 is CLOSED/MERGED at 077a06b3079f7483b7f1c59d90483e9ac010eed7. Its PR body and PR_111_SINGLE_PR_EXPENSE_FOUNDATION_EXECUTION_ADDENDUM.md §§2/5 required it to remain draft and unmerged until explicit owner merge authorization. No separate merge approval was found in the available conversation record. Preserve this as a merge-authorization discrepancy; do not infer retroactive approval or change the merged PR.
+
+The recorded A15 exact-head run #47098002718 passed Architecture, Web, Android, Cross-platform encrypted backup restore and Integrated regression; Production geocoder verification was skipped. All PR #111 CI/form/A15 results are historical evidence for that PR's tested head only. The user's 2026-12-08 instruction explicitly requires PR #111 status to be treated as historical evidence, not current acceptance proof. It does not certify current main, PR #126 or the post-PR111 shell.
+
+PR #110 is CLOSED, draft and unmerged. This correction changes documentation only.
