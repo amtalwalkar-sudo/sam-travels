@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { AtomicRecordRepository, RecordRepository } from "../../../../packages/core/src";
 import type { RuntimeRegistry } from "../../../../packages/core/src";
+import type { OperatingConfigurationServiceV1 } from "../../../../packages/application/src";
 import { resolveDriverOperatingReadiness } from "../driver-operating-readiness";
 import type { DriverStateProjection, DriverTransitionCommand } from "../../../../packages/features/work-shift";
 import { createDriverCommand, createDriverCommandV2, DriverWorkflowService, isDriverWorkflowBlockedByForms, isDriverShiftEndBlockedByForms, isOperationalBoundaryPending, nextOperationalBoundaryAt } from "../../../../packages/features/work";
@@ -58,9 +59,9 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
 
         setHasWorkDriverSelection(false);
         const refreshWorkSelection = () => {
-          void resolveDriverOperatingReadiness(
-            () => workRuntime.getOperatingConfigurationForReadiness(),
-          ).then(result => {
+          const resolveConfiguration = (): ReturnType<OperatingConfigurationServiceV1["getForReadOnly"]> =>
+            workRuntime.getOperatingConfigurationForReadiness();
+          void resolveDriverOperatingReadiness(resolveConfiguration).then(result => {
             if (!live) return;
             setHasWorkDriverSelection(result.ready);
             if (!result.ready) {
