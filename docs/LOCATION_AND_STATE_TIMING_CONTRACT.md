@@ -137,3 +137,14 @@ Clock integrity:
 - Detect backward/forward jumps, impossible ordering, timezone changes, and discrepancies between event ordering and stored instants.
 - Never silently reorder or rewrite immutable event timestamps. Preserve event sequence/revision separately from wall-clock values.
 - If exact elapsed time cannot be trusted after an offline clock change during power-off, flag uncertainty and require review/correction through an auditable event.
+
+
+## Owner authority update — 2026-12-10: Driver GPS evidence window
+
+The owner has explicitly selected **120 seconds** as the authoritative maximum age of a Driver-event GPS fix relative to the immutable original transition timestamp. This supersedes the former 30-second Driver-event limit for new evidence under **`gps-event-fix-v2`**. The 50-metre horizontal-accuracy limit, event identity binding, original transition timestamp, no cross-event fix reuse, no continuous tracking, and independent business-event/GPS-sidecar commit remain unchanged. The actual fix timestamp must still be stored; the 120-second limit is an evidence-eligibility window, not permission to rewrite the event time or fabricate a contemporaneous fix.
+
+`gps-event-fix-v1` (30 seconds) remains the historical policy identifier for already-recorded evidence and must not be relabelled. Fuel purchase GPS remains governed by its separate 30-second purchase-evidence rule; this Driver-event decision does not widen Fuel capture.
+
+The previously documented 30s-versus-120s discrepancy is retained as an audit finding, but its interpretation is updated: **120 seconds is now the approved Driver-event authority; remaining 30-second Browser/domain and direct-command paths are implementation-parity gaps to be reconciled to v2**, not grounds to revert the Android sidecar to 30 seconds. Do not close WPR-0102 until the v2 policy is consistently implemented and asserted across Browser/domain, Android direct-command, sidecar, recovery and rendered evidence-status paths.
+
+This decision does not resolve AUTH-11. Keep the current three-attempt Android implementation and the earlier twelve-attempt direction visible as conflicting evidence; do not change `MAX_ATTEMPTS` or infer a retry-count decision from the 120-second window. The attempt-count authority must be resolved separately.
