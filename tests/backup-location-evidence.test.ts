@@ -20,7 +20,7 @@ describe("GPS evidence backup and restore", () => {
         id: "location-evidence:driver_event:driver-event-1", schemaVersion: 1,
         createdAt: timestamp, updatedAt: timestamp, source: "integration", revision: 1,
         data: { schemaVersion: 1, subjectType: "driver_event", subjectId: "driver-event-1",
-          transitionAt: timestamp, status: "pending", policyVersion: "location-evidence.v1",
+          transitionAt: timestamp, status: "pending", policyVersion: "gps-event-fix-v2", attemptCount: 7,
           createdAt: timestamp, updatedAt: timestamp },
       },
       {
@@ -42,7 +42,7 @@ describe("GPS evidence backup and restore", () => {
     await browserDatabase.records.clear();
     await restoreBrowserSnapshot({ data: snapshot.data, manifest: snapshot.manifest, confirmed: true });
     expect((await browserDatabase.records.get("location-evidence:driver_event:driver-event-1"))?.data)
-      .toMatchObject({ status: "pending", subjectId: "driver-event-1", policyVersion: "location-evidence.v1" });
+      .toMatchObject({ status: "pending", subjectId: "driver-event-1", policyVersion: "gps-event-fix-v2", attemptCount: 7 });
     expect((await browserDatabase.records.get("timeline-enrichment:fuel:feature:business-expenses:fuel:fuel-event-1"))?.data)
       .toMatchObject({ status: "capture_pending", captureStatus: "pending", transitionAt: timestamp });
     expect((await browserDatabase.records.get("location-evidence:fuel_entry:fuel:feature:business-expenses:fuel:fuel-event-1"))?.data)
