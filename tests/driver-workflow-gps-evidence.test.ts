@@ -13,6 +13,32 @@ const gps: GpsFix = {
 describe("driver workflow independent GPS evidence", () => {
   beforeEach(async () => { await browserDatabase.delete(); await browserDatabase.open(); });
 
+ it("persists and enforces twelve Browser Driver GPS acquisition attempts across reopen",async()=>{
+  const store=new DexieDriverWorkflowEvidenceStore();
+  const eventId="browser-attempt-budget";
+  const transitionAt=new Date().toISOString();
+  await browserDatabase.records.put({
+   id:"location-evidence:driver_event:"+eventId,schemaVersion:1,createdAt:transitionAt,updatedAt:transitionAt,
+   source:"integration",revision:1,
+   data:{schemaVersion:1,subjectType:"driver_event",subjectId:eventId,transitionAt,status:"pending",
+    policyVersion:"gps-event-fix-v2",attemptCount:0,createdAt:transitionAt,updatedAt:transitionAt},
+  });
+  for(let attempt=1;attempt<=12;attempt++){
+   expect(await store.claimAttempt(eventId,transitionAt)).toBe(attempt);
+  }
+  expect(await store.claimAttempt(eventId,transitionAt)).toBeNull();
+  const persisted=await browserDatabase.records.get("location-evidence:driver_event:"+eventId);
+  expect(persisted?.data).toMatchObject({attemptCount:12,status:"pending"});
+  await browserDatabase.close();
+  await browserDatabase.open();
+  expect(await store.claimAttempt(eventId,transitionAt)).toBeNull();
+  const reopened=await browserDatabase.records.get("location-evidence:driver_event:"+eventId);
+  expect(reopened?.data).toMatchObject({attemptCount:12});
+  await browserDatabase.records.put({...reopened!,data:{...reopened!.data,status:"failed"}});
+  await expect(store.reactivate(eventId,new Date(Date.parse(transitionAt)+1_000).toISOString()))
+   .rejects.toThrow("gps_acquisition_attempt_limit_reached");
+ });
+
  it("allows Driver evidence recovery through 120 seconds and rejects the next millisecond",async()=>{
   const store=new DexieDriverWorkflowEvidenceStore();
   const transitionAt=new Date().toISOString();
