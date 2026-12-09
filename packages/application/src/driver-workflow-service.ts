@@ -21,6 +21,7 @@ export interface DriverWorkflowRepository {
   recordGpsEvidence(eventId: string, gps: GpsFix, now?: string): Promise<void>;
   markGpsEvidenceFailed(eventId: string, reason: string, now?: string): Promise<void>;
   reactivateGpsEvidence(eventId: string, now?: string): Promise<LocationEvidenceRecordV1>;
+  claimGpsEvidenceAttempt?(eventId: string, now?: string): Promise<number | null>;
   scheduleGpsEvidence?(eventId: string): Promise<boolean>;
   markNeedsAttention(eventId: string, reason: string): Promise<void>;
   listEvents(): Promise<DriverEvent[]>;
