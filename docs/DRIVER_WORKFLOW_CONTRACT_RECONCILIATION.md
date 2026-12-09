@@ -604,7 +604,7 @@ This continuation maps visible controls/forms, native overlay, and Fuel Entry to
 
 ### WP-14 — offline operation, interruption, reboot and device limitations
 
-**Canonical mapping:** WPR-0053…WPR-0058, WPR-0060…WPR-0064, WPR-0083, WPR-0102 and the applicable event/form recovery leaves. The WPR ranges remain canonical; this section does not create new IDs.
+**Canonical mapping:** WPR-0053…WPR-0058, WPR-0060…WPR-0064, WPR-0083, WPR-0102, WPR-0137…WPR-0139 and WPR-0165…WPR-0175, plus the applicable event/form recovery leaves. The latter GPS rows distinguish each Driver event trigger and evidence qualification from Fuel-specific retry/locality requirements. The WPR ranges remain canonical; this section does not create new IDs.
 
 | Production owner/source | Existing test and actual assertion | Evidence boundary / uncovered assertion |
 |---|---|---|
@@ -617,7 +617,7 @@ This continuation maps visible controls/forms, native overlay, and Fuel Entry to
 
 ### WP-15 — odometer and financial corrections, history and auditability
 
-**Canonical mapping:** WPR-0023, WPR-0048, WPR-0051, WPR-0056…WPR-0058, WPR-0066…WPR-0068, WPR-0073, WPR-0129 and the feature-specific correction/ledger leaves.
+**Canonical mapping:** WPR-0048, WPR-0051, WPR-0070…WPR-0073, WPR-0077…WPR-0079, WPR-0109…WPR-0121, WPR-0129, WPR-0133…WPR-0136, WPR-0144…WPR-0151, WPR-0152…WPR-0164 and WPR-0220…WPR-0224, plus the applicable feature-specific correction/ledger leaves. Parent headings WPR-0023 and WPR-0066…WPR-0068 are navigational only; the listed child rows carry the independent obligations.
 
 | Production owner/source | Existing test and actual assertion | Evidence boundary / uncovered assertion |
 |---|---|---|
@@ -631,7 +631,7 @@ This continuation maps visible controls/forms, native overlay, and Fuel Entry to
 
 ### WP-16 — Timeline, reports, operational-day assignment and downstream calculations
 
-**Canonical mapping:** WPR-0038, WPR-0048, WPR-0051, WPR-0066…WPR-0078, WPR-0084…WPR-0093, WPR-0101, WPR-0103 and WPR-0106…WPR-0108.
+**Canonical mapping:** WPR-0038, WPR-0048, WPR-0051, WPR-0071…WPR-0078, WPR-0084…WPR-0093, WPR-0100…WPR-0103, WPR-0106…WPR-0129, WPR-0133…WPR-0139, WPR-0144…WPR-0151 and WPR-0152…WPR-0164. These ranges retain source-specific Finance/Admin/Fuel/odometer inputs and downstream calculation requirements without counting decomposed parent headings WPR-0066…WPR-0068 as leaves.
 
 | Production owner/source | Existing test and actual assertion | Evidence boundary / uncovered assertion |
 |---|---|---|
