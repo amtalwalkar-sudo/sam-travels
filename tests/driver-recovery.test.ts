@@ -6,11 +6,11 @@ describe("driver GPS recovery window", () => {
   const transition = Date.parse("2026-11-04T10:00:00.000Z");
 
   it("allows reconciliation while the original event-time evidence window is open", () => {
-    expect(isWithinGpsRecoveryWindow(new Date(transition).toISOString(), transition + 29_999)).toBe(true);
+    expect(isWithinGpsRecoveryWindow(new Date(transition).toISOString(), transition + 119_999)).toBe(true);
   });
 
   it("rejects delayed recovery rather than attaching a later fix to an old gesture", () => {
-    expect(isWithinGpsRecoveryWindow(new Date(transition).toISOString(), transition + 30_001)).toBe(false);
+    expect(isWithinGpsRecoveryWindow(new Date(transition).toISOString(), transition + 120_001)).toBe(false);
   });
 
   it("rejects malformed transition timestamps", () => {
@@ -33,7 +33,7 @@ describe("driver GPS recovery window", () => {
       listPending: async () => pending.filter(item => item.status !== "recorded"),
       listPendingGpsEvidence: async () => evidenceStatus === "pending" ? [{
         subjectType: "driver_event", subjectId: command.eventId, status: "pending",
-        transitionAt, policyVersion: "location-evidence.v1",
+        transitionAt, policyVersion: "gps-event-fix-v2",
       }] : [],
       getIntent: async () => pending[0],
       completeIntent,
@@ -42,7 +42,7 @@ describe("driver GPS recovery window", () => {
       getSnapshot: async () => EMPTY_DRIVER_STATE,
     } as unknown as DriverWorkflowRepository;
     const service = new DriverWorkflowService(repository, { capture: async () => { throw new Error("not_used"); } });
-    const now = Date.parse(transitionAt) + 31_000;
+    const now = Date.parse(transitionAt) + 121_000;
 
     await service.reconcilePending(now);
     await service.reconcilePending(now + 1_000);
