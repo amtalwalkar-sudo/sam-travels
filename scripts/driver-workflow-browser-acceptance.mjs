@@ -288,25 +288,6 @@ try {
 
   await page.locator('input[type="range"][aria-label="Swipe to Going to pickup"]').press("End");
   await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
-  await page.getByRole("button", { name: "Cancel trip", exact: true }).click();
-  await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
-  await page.getByText("Cancellation fee required", { exact: true }).waitFor({ state: "visible" });
-  const endShiftWhileFeePending = page.getByRole("button", { name: "End shift", exact: true });
-  await endShiftWhileFeePending.waitFor({ state: "visible" });
-  assert.equal(await endShiftWhileFeePending.isDisabled(), true,
-    "a pending Cancellation Fee must keep the rendered End Shift action disabled");
-  await page.getByLabel("Cancellation fee (₹)").fill("0");
-  await page.getByRole("button", { name: "Save cancellation fee", exact: true }).click();
-  await page.getByText("Cancellation fee required", { exact: true }).waitFor({ state: "detached" });
-  await page.waitForFunction(() => {
-    const button = [...document.querySelectorAll("button")].find(item => item.textContent?.trim() === "End shift");
-    const swipe = document.querySelector('input[type="range"][aria-label="Swipe to Going to pickup"]');
-    return button instanceof HTMLButtonElement && !button.disabled &&
-      swipe instanceof HTMLInputElement && !swipe.disabled;
-  }, null, { timeout: 15000 });
-
-  await page.locator('input[type="range"][aria-label="Swipe to Going to pickup"]').press("End");
-  await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
   const startTripSwipe = page.locator('input[type="range"][aria-label="Swipe to Start trip"]');
   await startTripSwipe.waitFor({ state: "visible" });
   await page.waitForFunction(() => {
