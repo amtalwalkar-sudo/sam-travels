@@ -14,6 +14,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -46,6 +47,47 @@ class DriverLocationCaptureWorkerAcceptanceTest {
         DriverLocationSourceFactory.overrideForTests = null
         DriverOverlayDatabaseFactory.databaseNameOverrideForTests = null
         context.deleteDatabase(databaseName)
+    }
+
+    @Test fun twelveDriverGpsAttemptsRemainConsumedAcrossDatabaseReopen() {
+        DriverOverlayDatabaseFactory.databaseNameOverrideForTests = databaseName
+        val eventId = "worker-driver-attempt-budget"
+        val transitionAt = Instant.now().toString()
+        val db = DriverOverlayDatabaseFactory.open(context)
+        try {
+            DriverWorkflowIdentityTestFixtures.seed(db, "worker-driver-attempt-budget")
+            val command = JSONObject()
+                .put("schemaVersion", 1).put("commandId", eventId).put("eventId", eventId)
+                .put("eventType", "shift_start").put("originSurface", "native_overlay")
+                .put("transitionAt", transitionAt).put("expectedPriorState", "idle")
+                .put("expectedRevision", 0).put("idempotencyKey", eventId)
+            DriverWorkflowStore.queue(db, command)
+            DriverWorkflowStore.complete(db, eventId, null)
+
+            repeat(DriverRecoveryPolicy.MAX_GPS_ACQUISITION_ATTEMPTS) { completed ->
+                assertEquals(completed + 1, LocationEvidenceStore.claimDriverEventAttempt(db, eventId))
+            }
+            assertNull("A thirteenth acquisition must never be reserved",
+                LocationEvidenceStore.claimDriverEventAttempt(db, eventId))
+            assertEquals(DriverRecoveryPolicy.MAX_GPS_ACQUISITION_ATTEMPTS,
+                DriverWorkflowStore.getGpsEvidence(db, eventId)!!.optInt("attemptCount"))
+            assertEquals(1, DriverWorkflowStore.listEvents(db).size)
+            assertEquals(1, db.records().list().count { it.id.startsWith("driver-outbox:") })
+        } finally {
+            db.close()
+        }
+
+        val reopened = DriverOverlayDatabaseFactory.open(context)
+        try {
+            assertEquals(DriverRecoveryPolicy.MAX_GPS_ACQUISITION_ATTEMPTS,
+                DriverWorkflowStore.getGpsEvidence(reopened, eventId)!!.optInt("attemptCount"))
+            assertNull("Process recovery must not reset the exhausted attempt budget",
+                LocationEvidenceStore.claimDriverEventAttempt(reopened, eventId))
+            assertEquals(1, DriverWorkflowStore.listEvents(reopened).size)
+            assertEquals(1, reopened.records().list().count { it.id.startsWith("driver-outbox:") })
+        } finally {
+            reopened.close()
+        }
     }
 
     @Test fun appStartupRecoveryRequeuesCommittedFailedDriverEvidenceAfterBackgroundDeferral() {
