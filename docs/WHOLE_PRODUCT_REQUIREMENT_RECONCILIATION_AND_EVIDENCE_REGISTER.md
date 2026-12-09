@@ -1922,3 +1922,86 @@ The live Contract Index contains 74 linked owner, supporting, historical or exec
 - This is an index-level authority crosswalk, not proof that every section of every normative document has been atomized. Section-by-section extraction remains a mandatory final audit against the actual current document text, including appendices/addenda and any conflict/supersession clauses.
 - A document absent from an individual WPR authority cell is not automatically N/A; its relevant normative section must be mapped or explicitly classified as supporting, historical, proposal, superseded, duplicate, or not applicable.
 - No final atomic leaf count is published until this section-level extraction, all matrix child-row reconciliation, parent/duplicate exclusion and production-owner/test assertion mapping are complete.
+
+
+#### 12.64.1 Entry-by-entry Contract Index source crosswalk
+
+This table enumerates all 74 linked documents individually, avoiding reliance on family grouping alone. It does not turn supporting plans, audits or proposals into product authority.
+
+| Exact Contract Index path | Classification | Canonical WPR destination / disposition |
+|---|---|---|
+| `PERMANENT_APPLICATION_ARCHITECTURE.md` | Normative architecture scope | WPR-0061; WPR-0053…WPR-0064; WPR-0078…WPR-0083 |
+| `ARCHITECTURE_FOUNDATION_CONTRACT.md` | Normative architecture/composition | WPR-0061; WPR-0078…WPR-0083 |
+| `SHARED_FOUNDATION_ENFORCEMENT_CONTRACT.md` | Normative shared foundation | WPR-0040…WPR-0043; WPR-0053…WPR-0064; WPR-0061; WPR-0078…WPR-0083 |
+| `AUTHORITY_AND_RESPONSIBILITY_ALLOTMENT_MAP.md` | Normative capability ownership | WPR-0061; WPR-0065…WPR-0078; WPR-0084…WPR-0093 |
+| `FEATURE_MODULE_CONTRACT.md` | Normative feature boundary | WPR-0061; WPR-0078…WPR-0083 |
+| `FEATURE_EXTENSION_LIFECYCLE_CONTRACT.md` | Normative feature lifecycle | WPR-0055…WPR-0058; WPR-0061; WPR-0079…WPR-0083 |
+| `../DATA_CONTRACT.md` | Normative data meaning | WPR-0020…WPR-0039; WPR-0040…WPR-0048; WPR-0050…WPR-0093; feature-specific money/date/value leaves |
+| `FORGIVING_DATA_ENTRY_AND_HISTORICAL_CORRECTION_CONTRACT.md` | Normative correction/history | WPR-0048; WPR-0066…WPR-0078; WPR-0117…WPR-0129 |
+| `LOCAL_PERSISTENCE_CONTRACT.md` | Normative persistence ownership | WPR-0053…WPR-0058; WPR-0083 |
+| `PERSISTENCE_SCHEMA_CONTRACT.md` | Normative schema/versioning | WPR-0055…WPR-0058 |
+| `TRANSACTION_AND_RECOVERY_CONTRACT.md` | Normative transaction/recovery | WPR-0041…WPR-0042; WPR-0054; WPR-0058; WPR-0083; WPR-0102 |
+| `FORM_ARCHITECTURE_AND_BEHAVIOUR_CONTRACT.md` | Normative form mechanics | WPR-0040…WPR-0043; WPR-0062 |
+| `ADMIN_PRESENTATION_REPLACEMENT_CONTRACT.md` | Normative Admin presentation | WPR-0040…WPR-0043; WPR-0065…WPR-0078; WPR-0109…WPR-0124; WPR-0140…WPR-0151 |
+| `DRIVER_WORKFLOW_CONTRACT.md` | Normative Work/Trip rules | WPR-0020…WPR-0039; WPR-0048; WPR-0054; WPR-0098; WPR-0102; WPR-0105 |
+| `OPERATIONAL_TRUTH_CONTRACT.md` | Normative operational facts | WPR-0024…WPR-0026; WPR-0036…WPR-0039; WPR-0054; WPR-0087; WPR-0106…WPR-0108 |
+| `TRIP_FINANCIAL_CONTINUATION_AND_RECOVERY_CONTRACT.md` | Normative trip-financial lifecycle | WPR-0029…WPR-0035; WPR-0041…WPR-0042; WPR-0098; WPR-0103; WPR-0105 |
+| `SINGLE_CAR_SINGLE_DRIVER_OWNERSHIP_CONTRACT.md` | Normative operating identity | WPR-0020; WPR-0075…WPR-0078 |
+| `PERFORMANCE_PASSBOOK_AND_ACTIVE_DRIVING_DAY_ADDENDUM_V1.md` | Normative Passbook/active-day | WPR-0087…WPR-0090 |
+| `WORK_DRIVER_TRIP_SNAPSHOT_INTEGRATION_CONTRACT.md` | Normative cross-feature snapshots | WPR-0030…WPR-0035; WPR-0054; WPR-0075…WPR-0078; WPR-0098; WPR-0103 |
+| `DRIVER_OVERLAY_CONTRACT.md` | Normative overlay | WPR-0044…WPR-0045; WPR-0062; WPR-0064; WPR-0104 |
+| `ANDROID_NATIVE_CONTRACT.md` | Normative Android platform | WPR-0044…WPR-0045; WPR-0053…WPR-0058; WPR-0062…WPR-0064; WPR-0083; WPR-0102; WPR-0104 |
+| `PWA_LIFECYCLE_CONTRACT.md` | Normative PWA lifecycle | WPR-0053…WPR-0054; WPR-0064; WPR-0083 |
+| `APPLICATION_LIFECYCLE_CONTRACT.md` | Normative startup/resume/shutdown | WPR-0020; WPR-0053…WPR-0058; WPR-0060; WPR-0064; WPR-0083 |
+| `RUNTIME_CAPABILITY_AND_BRIDGE_CONTRACT.md` | Normative runtime/bridge | WPR-0044…WPR-0045; WPR-0053…WPR-0054; WPR-0061…WPR-0064; WPR-0082…WPR-0083 |
+| `LOCATION_AND_STATE_TIMING_CONTRACT.md` | Normative GPS/time | WPR-0036…WPR-0039; WPR-0102; WPR-0106…WPR-0108; WPR-0137…WPR-0139 |
+| `NETWORK_ACCESS_CONTRACT.md` | Normative network/offline | WPR-0038; WPR-0063; WPR-0074; WPR-0100…WPR-0101; WPR-0138…WPR-0139 |
+| `SECURITY_AND_COMPATIBILITY_CONTRACT.md` | Normative security/privacy | WPR-0055…WPR-0058; WPR-0060…WPR-0064; WPR-0061 |
+| `WEBVIEW_SECURITY_AND_RELEASE_COMPATIBILITY_CONTRACT.md` | Normative WebView security/release | WPR-0053…WPR-0055; WPR-0062…WPR-0064 |
+| `DROPBOX_BACKUP_CONTRACT.md` | Normative backup/restore | WPR-0056…WPR-0058; WPR-0063…WPR-0064 |
+| `PR_99_END_TO_END_DATA_CALCULATION_PERSISTENCE_BACKUP_CONTRACT.md` | Normative end-to-end acceptance | All applicable source/calculation/persistence WPR leaves; detailed §12.60 |
+| `PR_99_IMPLEMENTATION_EVIDENCE_MATRIX.md` | Historical evidence/workstream matrix | All applicable WPR leaves; detailed §§12.27, 12.36, 12.60 |
+| `FINANCE_LOAN_CALCULATION_CONTRACT.md` | Normative Finance calculation | WPR-0065; WPR-0140…WPR-0143 |
+| `BUSINESS_START_DATE_COST_ALLOCATION_CONTRACT.md` | Normative cost allocation | WPR-0069; WPR-0133…WPR-0136; WPR-0091…WPR-0092 |
+| `FUEL_ENTRY_AND_BUSINESS_EXPENSE_CALCULATION_CONTRACT.md` | Normative Fuel/expense source | WPR-0072…WPR-0074; WPR-0100; WPR-0114…WPR-0117; WPR-0125…WPR-0129; WPR-0137…WPR-0139 |
+| `WORK_SHIFT_ODOMETER_AND_DAILY_DISTANCE_CONTRACT.md` | Normative Work distance | WPR-0021…WPR-0026; WPR-0071; WPR-0087; WPR-0106…WPR-0108 |
+| `FINANCE_LOAN_PAYMENT_WORKFLOW_CONTRACT.md` | Normative Finance payment | WPR-0066; WPR-0144…WPR-0147 |
+| `FINANCE_LOAN_PREPAYMENT_CONTRACT.md` | Normative Finance prepayment | WPR-0067; WPR-0148…WPR-0149 |
+| `FINANCE_LOAN_SETTLEMENT_AND_CLOSURE_CONTRACT.md` | Normative Finance settlement | WPR-0068; WPR-0150…WPR-0151 |
+| `FINANCE_PERFORMANCE_CALCULATION_APPROVAL.md` | Normative calculation approval | WPR-0050…WPR-0052; WPR-0088…WPR-0092 |
+| `CENTRAL_ENGINES_AND_END_TO_END_DATA_FLOW_CONTRACT.md` | Normative engine/data flow | WPR-0050…WPR-0052; WPR-0054; WPR-0070…WPR-0078; WPR-0084…WPR-0093 |
+| `CALCULATION_INPUT_DEPENDENCY_INVESTIGATION.md` | Normative calculation dependency | WPR-0050…WPR-0052; WPR-0084…WPR-0093; WPR-0091 |
+| `CENTRAL_ENGINES_IMPLEMENTATION_CONTROL_CONTRACT.md` | Normative execution guardrail | WPR-0050…WPR-0052; WPR-0061; relevant calculation leaves |
+| `CENTRAL_ENGINES_IMPLEMENTATION_AUDIT_PR108.md` | Historical implementation audit | WPR-0050…WPR-0052; WPR-0061; relevant calculation leaves |
+| `CENTRAL_FINANCIAL_CALCULATION_AGGREGATION_CONTRACT.md` | Normative financial aggregation | WPR-0050…WPR-0052; WPR-0084…WPR-0093 |
+| `BREAKEVEN_AND_DRIVER_TARGET_CALCULATION_CONTRACT.md` | Normative Breakeven/Target | WPR-0084…WPR-0093; WPR-0127…WPR-0129 |
+| `ADMIN_FUNCTIONAL_SPECIFICATION.md` | Normative Admin product rules | WPR-0065…WPR-0078; WPR-0109…WPR-0124; WPR-0140…WPR-0151 |
+| `ADMIN_CAPABILITY_CONTRACTS.md` | Normative Admin capability | WPR-0061; WPR-0075…WPR-0078; WPR-0040…WPR-0043 |
+| `UI_UX_SHELL_FOUNDATION_CONTRACT.md` | Normative shell/presentation | WPR-0043; WPR-0062; WPR-0080 |
+| `TIMELINE_DESIGN_PROPOSAL.md` | Approved product design / proposal status | WPR-0038; WPR-0049; WPR-0101; WPR-0103; WPR-0106…WPR-0108; proposal elements are not authority unless ratified |
+| `TIMELINE_MOCKUP_VISUAL_FIDELITY_CONTRACT.md` | Normative visual fidelity | WPR-0049; WPR-0101; WPR-0103 |
+| `TIMELINE_PRESENTATION_REPLACEMENT_IMPLEMENTATION_CONTRACT.md` | Normative Timeline presentation | WPR-0038; WPR-0049; WPR-0101; WPR-0103; WPR-0106…WPR-0108 |
+| `TIMELINE_PRESENTATION_REPLACEMENT_IMPLEMENTATION_PLAN.md` | Execution plan | WPR-0038; WPR-0049; WPR-0101; WPR-0103; plan is not new product authority |
+| `APPLICATION_WIDE_FUNCTIONAL_ASSURANCE_AND_END_TO_END_TESTING_CONTRACT.md` | Normative assurance method | WPR-0043; WPR-0053…WPR-0064; all applicable feature leaves |
+| `APPLICATION_WIDE_OFFLINE_CONNECTIVITY_AND_CROSS_RUNTIME_PARITY_ADDENDUM.md` | Normative offline/parity addendum | WPR-0036…WPR-0038; WPR-0053…WPR-0058; WPR-0063…WPR-0064; WPR-0083; WPR-0100…WPR-0102; WPR-0137…WPR-0139 |
+| `PR_111_SINGLE_PR_EXPENSE_FOUNDATION_EXECUTION_ADDENDUM.md` | Owner-approved execution addendum | WPR-0072…WPR-0074; WPR-0114…WPR-0117; WPR-0100; WPR-0137…WPR-0139 |
+| `ARCHITECTURE_ENFORCEMENT.md` | Architecture enforcement evidence contract | WPR-0061 |
+| `PLATFORM_ACCEPTANCE_CONTRACT.md` | Normative platform acceptance | WPR-0053…WPR-0064 |
+| `ANDROID_DEVICE_READINESS_CONTRACT.md` | Normative device readiness | WPR-0020; WPR-0064; WPR-0083; WPR-0104 |
+| `ANDROID_SIGNED_RELEASE_CONTRACT.md` | Normative release/distribution | WPR-0062…WPR-0064; release administration gate |
+| `STAGE_5_DIAGNOSTICS_AND_CHANGE_IMPACT.md` | Normative diagnostics/impact | WPR-0060…WPR-0062 |
+| `INTELLIGENT_BUSINESS_ADVISOR_VISION.md` | Future vision/proposal | No approved WPR for future advisor/predictive capability; WPR-0093 records predictive breakeven as deferred |
+| `ADMIN_IMPLEMENTATION_PLAN.md` | Implementation plan | WPR-0065…WPR-0078; sequencing only, not product authority |
+| `CONSOLIDATED_PRODUCT_FOUNDATION_IMPLEMENTATION_CONTROL.md` | Execution control | WPR-0050…WPR-0052; WPR-0061; scope/evidence governance only |
+| `FEATURE_EXTENSION_ARCHITECTURE.md` | Developer guidance | WPR-0061; WPR-0078…WPR-0083; not a replacement owner contract |
+| `CALCULATION_IMPLEMENTATION_GUARDRAILS.md` | Binding calculation execution guardrail | WPR-0050…WPR-0052; WPR-0061; WPR-0084…WPR-0093 |
+| `CALCULATION_IMPLEMENTATION_TRACEABILITY.md` | Calculation evidence ledger | WPR-0084…WPR-0093; WPR-0127…WPR-0129; historical rows mapped in §12.61 |
+| `UI_UX_REDESIGN_EXECUTION_CONTRACT.md` | Owner-approved UI/UX execution decisions | WPR-0043; WPR-0062; WPR-0044…WPR-0045; WPR-0080; AUTH-13…AUTH-15 remain decision/control records |
+| `DROPBOX_SETUP.md` | Operational setup guide | WPR-0063; no independent product semantics |
+| `ROOM_MIGRATION_RUNBOOK.md` | Operational migration procedure | WPR-0055; schema authority remains Persistence Schema |
+| `PHASE_6_BACKGROUND_BACKUP_DESIGN.md` | Implementation design/status | WPR-0056…WPR-0058; WPR-0063; behaviour authority remains Dropbox Backup |
+| `PHASE_6_MANUAL_ACCEPTANCE.md` | Owner-run manual acceptance | WPR-0063…WPR-0064; not CI evidence |
+| `DRIVER_LOCATION_RELIABILITY_IMPLEMENTATION.md` | Implementation workstream | WPR-0036…WPR-0039; WPR-0102; WPR-0137…WPR-0139; policy authority remains Location/Time and Fuel owner contracts |
+| `../DEVELOPMENT_PLAN.md` | Delivery plan | No independent product WPR; staged sequencing only |
+
+**Entry count check:** 60 authoritative-owner rows plus 14 supporting/role rows = 74 unique linked documents. The one external root-level `DATA_CONTRACT.md` and `DEVELOPMENT_PLAN.md` paths are retained with their exact relative paths. Any later Contract Index addition must be added here before the canonical register can be frozen.
