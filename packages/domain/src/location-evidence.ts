@@ -12,6 +12,8 @@ export type LocationEvidenceRecordV1 = Readonly<{
   policyVersion: "location-evidence.v1" | "gps-event-fix-v2";
   createdAt: string;
   updatedAt: string;
+  /** Durable Driver-event provider acquisition budget; absent only in legacy snapshots. */
+  attemptCount?: number;
   reason?: string;
   gps?: GpsFix;
 }>;
@@ -90,6 +92,7 @@ export function createPendingLocationEvidence(
       : LOCATION_EVIDENCE_POLICY_V1.version,
     createdAt: now,
     updatedAt: now,
+    ...(subjectType === "driver_event" ? { attemptCount: 0 } : {}),
   };
 }
 
