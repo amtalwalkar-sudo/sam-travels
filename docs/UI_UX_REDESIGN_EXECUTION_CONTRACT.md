@@ -142,7 +142,7 @@ Do not produce long planning essays during execution. Do not output code snippet
 
 ### Authorization remains Batch 1 only
 
-The main-branch authorization line at the top of this contract remains controlling: Batch 1 only. No explicit user authorization for Batches 2–5 was found in the available conversation record. A CI pass, branch creation, PR description, branch-local contract edit or merge into a stacked feature branch is not user authorization. Do not start further UI/UX implementation or merge any later batch into main without explicit user authorization.
+The main-branch authorization line at the top of this contract remains controlling: Batch 1 only. No explicit user authorization for Batches 2–5 was found in the available conversation record. Batch 1 implementation authorization did not itself authorize merging PR #121: §4.11 separately requires no merge without permission, PR #121's own body says draft/unmerged pending product-owner approval, and no explicit merge approval was found. Live metadata nevertheless shows PR #121 merged to main. A CI pass, branch creation, PR description, branch-local contract edit or merge into a stacked feature branch is not user authorization. Do not start further UI/UX implementation or merge any later batch into main without explicit user authorization. Do not infer retroactive approval for PR #121.
 
 ### Live PR and branch facts
 
