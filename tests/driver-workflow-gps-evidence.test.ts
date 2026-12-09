@@ -34,7 +34,8 @@ describe("driver workflow independent GPS evidence", () => {
   expect(await store.claimAttempt(eventId,transitionAt)).toBeNull();
   const reopened=await browserDatabase.records.get("location-evidence:driver_event:"+eventId);
   expect(reopened?.data).toMatchObject({attemptCount:12});
-  await browserDatabase.records.put({...reopened!,data:{...reopened!.data,status:"failed"}});
+  const reopenedData=reopened!.data as Record<string,unknown>;
+  await browserDatabase.records.put({...reopened!,data:{...reopenedData,status:"failed"}});
   await expect(store.reactivate(eventId,new Date(Date.parse(transitionAt)+1_000).toISOString()))
    .rejects.toThrow("gps_acquisition_attempt_limit_reached");
  });
