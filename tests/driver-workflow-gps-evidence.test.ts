@@ -2,6 +2,7 @@ import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { browserDatabase } from "../packages/storage-browser/src/database";
 import { DexieDriverWorkflowRepository } from "../packages/storage-browser/src/driver-workflow";
+import { DexieDriverWorkflowEvidenceStore } from "../packages/storage-browser/src/driver-workflow-evidence";
 import { createDriverCommand, DriverWorkflowService } from "../packages/features/work";
 import type { GpsFix } from "../packages/core/src/types";
 
@@ -11,6 +12,26 @@ const gps: GpsFix = {
 };
 describe("driver workflow independent GPS evidence", () => {
   beforeEach(async () => { await browserDatabase.delete(); await browserDatabase.open(); });
+
+ it("allows Driver evidence recovery through 120 seconds and rejects the next millisecond",async()=>{
+  const store=new DexieDriverWorkflowEvidenceStore();
+  const transitionAt=new Date().toISOString();
+  const transitionMs=Date.parse(transitionAt);
+  const makeFailed=async(eventId:string)=>{
+   await browserDatabase.records.put({
+    id:"location-evidence:driver_event:"+eventId,schemaVersion:1,createdAt:transitionAt,updatedAt:transitionAt,
+    source:"integration",revision:1,
+    data:{schemaVersion:1,subjectType:"driver_event",subjectId:eventId,transitionAt,status:"failed",
+      policyVersion:"gps-event-fix-v2",attemptCount:0,createdAt:transitionAt,updatedAt:transitionAt,reason:"permission_denied"},
+   });
+  };
+  await makeFailed("recovery-at-120s");
+  const recovered=await store.reactivate("recovery-at-120s",new Date(transitionMs+120_000).toISOString());
+  expect(recovered).toMatchObject({status:"pending",attemptCount:0});
+  await makeFailed("recovery-after-120s");
+  await expect(store.reactivate("recovery-after-120s",new Date(transitionMs+120_001).toISOString()))
+   .rejects.toThrow("gps_recovery_window_expired");
+ });
 
  it("records the driver action immediately while GPS evidence remains pending",async()=>{
   const repo=new DexieDriverWorkflowRepository();
