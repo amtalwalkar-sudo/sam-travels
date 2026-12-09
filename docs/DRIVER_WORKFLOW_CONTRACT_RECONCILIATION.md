@@ -478,7 +478,7 @@ This section maps the cancellation, completed-trip financial and manual shift-en
 
 ### WP-07 — manual Shift End and the distinct pending-Fare rule
 
-**Canonical mapping:** WPR-0022 (odometer parent); WPR-0183…WPR-0193 (atomic boundary, End Shift and Fare-progression leaves); WPR-0105.
+**Canonical mapping:** WPR-0158…WPR-0160 (shift-end odometer leaves); WPR-0183…WPR-0193 (atomic boundary, End Shift and Fare-progression leaves); WPR-0105.
 
 | Production owner/source | Existing test and actual assertion | Evidence boundary / uncovered assertion |
 |---|---|---|
@@ -741,3 +741,8 @@ WPR-0024…WPR-0026 are parent/crosswalk-only after the third atomicity split. W
 - WP-07 manual End Shift/Fare distinction maps to WPR-0187…WPR-0190 and WPR-0191…WPR-0193, with WPR-0188 also referenced by WP-05. The Android pending-Fare End Shift success path remains unproven; source-level guard parity is not an acceptance pass.
 
 These are reverse-crosswalk corrections only. The master register §12.73 contains the atomic leaf definitions and their exact evidence boundaries. None is marked Verified solely because the mapping now resolves.
+
+
+## 34. WP-07 parent-child closure correction — 2026-12-09
+
+The WP-07 reverse map now resolves the former WPR-0022 parent to WPR-0158…WPR-0160 (shift-end odometer requirements), and the boundary/End Shift/Fare leaves to WPR-0183…WPR-0193. The master WPR-0007 crosswalk also includes WPR-0186 for the due-boundary End Shift block. This corrects navigation only; the odometer draft persistence and Android pending-Fare End Shift acceptance gaps remain open.
