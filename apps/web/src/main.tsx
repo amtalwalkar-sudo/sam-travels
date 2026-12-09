@@ -209,7 +209,7 @@ async function bootstrap(): Promise<void> {
     <React.StrictMode>
       <ApplicationErrorBoundary>
         <AdminServicesProvider services={adminServices} maintenanceCorrections={adminAdapters.maintenance} complianceCorrections={adminAdapters.compliance} historicalTripBackfills={historicalTripBackfills}>
-          <App runtimeRegistry={runtimeRegistry} platformRepository={repository} fullCostBreakeven={fullCostBreakeven} performanceCalculation={performanceCalculation} timelineEnrichment={businessExpenseEnrichmentQueue} />
+          <App runtimeRegistry={runtimeRegistry} platformRepository={repository} fullCostBreakeven={fullCostBreakeven} performanceCalculation={performanceCalculation} timelineEnrichment={businessExpenseEnrichmentQueue} operatingConfiguration={operatingConfiguration} />
         </AdminServicesProvider>
       </ApplicationErrorBoundary>
     </React.StrictMode>,
