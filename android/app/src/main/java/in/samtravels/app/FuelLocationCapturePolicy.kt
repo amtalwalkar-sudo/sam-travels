@@ -6,7 +6,7 @@ import kotlin.math.abs
 
 /** Shared native policy for event-bound location evidence; never accepts late fixes. */
 internal object LocationEvidencePolicy {
-    const val VERSION = "location-evidence.v1"
+    const val VERSION = "location-evidence.v1"\n    const val DRIVER_EVENT_VERSION = "gps-event-fix-v2"
     const val MAX_ACCURACY_METERS = 50.0
     const val MAX_FIX_AGE_MILLIS = 30_000L
     const val DRIVER_EVENT_WINDOW_MILLIS = 120_000L
