@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { DriverWorkflowPanel, type DriverWorkflowWorkspace } from "../packages/features/work/presentation/DriverWorkflowPanel";
+import { DriverWorkflowPanel, type DriverWorkflowWorkspace } from "../packages/features/work";
 
 function renderWorkPanel(overrides: Partial<DriverWorkflowWorkspace> = {}) {
   const workspace = {
