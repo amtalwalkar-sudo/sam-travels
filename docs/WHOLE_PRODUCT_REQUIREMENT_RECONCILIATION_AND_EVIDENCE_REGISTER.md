@@ -1517,3 +1517,43 @@ Separate Android driver GPS acceptance run #48194297008 also completed successfu
 **Current audit disposition**
 
 The exact-head CI prerequisite is satisfied for the frozen checkpoint. The whole-product documentation audit is now active and remains incomplete. Work proceeds through source-by-source normative extraction, atomic deduplication, matrix/gap crosswalk, production-owner-to-assertion mapping and evidence classification. No implementation authorization is created by this checkpoint. Any subsequent documentation commit changes the head and requires a fresh exact-head six-gate CI result before the documentation baseline can be frozen again.
+
+### 12.45 Exact-head six-gate verification and continued matrix/authority reconciliation — 2026-12-09
+
+**Exact repository and PR checkpoint**
+- PR #126 remains OPEN · DRAFT · UNMERGED on `fix/driver-workflow-independent-gps`, base `main`.
+- Compared branch `fix/driver-workflow-independent-gps` with this checkpoint SHA; GitHub reports identical, zero commits ahead/behind: `279dcdcba729d290d60ad1e516639b2439b84629`.
+- No application source, tests, schema, migrations, workflow configuration, PR state or product behaviour changed in this checkpoint.
+- The previous register checkpoint in §12.44 referred to `bb5eece…`; that is historical and is not the current head. The current head is `279dcdc…`.
+
+**Exact-head CI — Sam Travels CI run #48197067324**
+All six required jobs completed successfully on `279dcdcba729d290d60ad1e516639b2439b84629`:
+
+| Required job | Result |
+|---|---|
+| Web | success |
+| Architecture | success |
+| Android | success |
+| Production geocoder verification | success |
+| Cross-platform encrypted backup/restore | success |
+| Integrated regression | success |
+
+Separate Android driver GPS acceptance run #48197067319 also completed successfully on this SHA. It is a separate workflow, not a substitute for any of the six required jobs. These green results establish CI health only; they do not close the recorded WP-01…WP-04 gaps, Android 120-second GPS-window defect, attempt-count authority conflict, Fuel retry/UI feedback gaps or manual physical-device/provider gates.
+
+**Existing matrix families inspected in this continuation**
+- Phase A baseline/gap matrix: historical PR #111 baseline; its current PR #126 addendum reproduces the WP-01…WP-04 limitations and correctly distinguishes keyboard `.press("End")`, native-overlay swipe, programmatic PWA command injection and rendered PWA touch evidence.
+- Phase 4B consolidated gap register: 16 shared-foundation groups, with independent group-level production/evidence owners and open Batch 2/4 gaps. These 16 groups are not the 19 owner workflow headings and neither count is an atomic requirement total.
+- Phase 4B shared-foundation conformance matrix: separate acceptance authority for the 16 groups; its historical batch/PR statuses require exact-head reconciliation before current closure.
+- PR #99 implementation evidence matrix: historical source/test baseline and whole-contract acceptance record. Its historical open/draft language is superseded by its own later merge addendum; physical-device, live Dropbox and owner-acceptance deferrals remain distinct.
+- Offline Connectivity and Cross-Runtime Parity Addendum: current owner-approved normative addendum; its event-driven connectivity, bounded retry, no-polling, offline persistence and browser–Room parity obligations must be mapped to current owner contracts and existing WPRs.
+- Contract Index and Documentation Catalog: the Index is the authority map; the Catalog is a navigation/role inventory, not an authority source. Historical evidence and execution plans must not be counted as new current product obligations.
+
+**AUTH-12 disposition correction**
+- §12.41 already resolved the product/transaction semantics by explicit owner-contract precedence: Driver Workflow + Location/State Timing + Local Persistence + Transaction/Recovery control; business event/state/outbox and initial pending GPS sidecar commit independently of GPS acquisition, and verified GPS evidence is a later sidecar update.
+- §12.44 correctly identified the stale legacy wording in `DATA_CONTRACT.md` and the potentially ambiguous sentence in `PERSISTENCE_SCHEMA_CONTRACT.md`, but its phrase “authority conflicts confirmed” can be misread as the product decision itself remaining unresolved.
+- Correct classification: **the runtime/business authority decision is resolved; the narrow documentation correction remains open**. No new WPR is created. Do not gate business commit on GPS or change runtime behaviour to match the stale shared-contract sentences. Update the two supporting contracts only in an authorized documentation-maintenance pass, preserving the requirement to validate any supplied verified fix.
+
+**Remaining audit boundary**
+- This is a CI/evidence checkpoint and partial matrix reconciliation, not the completed whole-product audit. Atomic extraction across all applicable current owner contracts, full two-way reconciliation of every existing matrix/gap row, complete production-owner-to-assertion mapping, and reproducible deduplicated totals remain open.
+- The Form Conformance Audit, Visible Control Inventory, full Phase 4B conformance rows and remaining Phase A A-series rows still require row-level inspection and reverse mapping. No final atomic count is published.
+- No implementation authorization is created. Continue documentation/evidence audit only; any later documentation commit requires a fresh exact-head six-gate CI run before freezing the next documentation baseline.
