@@ -1764,3 +1764,69 @@ The control-family rows in `APPLICATION_WIDE_VISIBLE_CONTROL_INVENTORY_AND_FEEDB
 | Device Readiness and OS settings handoff | WPR-0020, WPR-0062, WPR-0064, WPR-0083, WPR-0104 | Permission state and safe Settings handoff/recheck; overlay permission remains distinct from location permission; physical OEM fallback remains manual. |
 
 **Control inventory disposition:** its original action/precondition/effect rows and A15 status history remain intact. A15 is passed only for its named historical PR #111 automated scope; it does not close current PR #126 control instances, WPR-0043, WPR-0062 or the listed feature gaps. The exact instance-level reverse map is now linked to the 19 WP crosswalk, but not every control's full state matrix is closed.
+
+
+### 12.60 PR #99 B0b child-backlog, Driver persistence/backup rows and §1A eight-condition reverse crosswalk — 2026-12-09
+
+PR #99's B0b backlog and its original Driver Workflow / Browser–Android evidence tables are historical workstream rows. Their current meaning is reconciled against the later owner contracts, merged PRs, current production sources and WPR leaf rows below. A historical backlog item is not treated as an outstanding task merely because its old wording remains in the source matrix; nor is it marked complete unless a later exact assertion proves the same boundary.
+
+**B0b targeted backlog (0–12)**
+
+| PR #99 B0b row | Canonical WPR destinations | Current disposition / supersession |
+|---|---|---|
+| 0. Save/Submit/Edit/Delete contract decision | WPR-0040…WPR-0043, WPR-0048, WPR-0055 | Form and correction owners now distinguish authoritative create/update/delete from automatic working-copy retention. Delete remains feature-policy controlled. Generic form schema does not authorize universal Edit/Delete. |
+| 0b. Feature-owned action semantics and correction audit | WPR-0048, WPR-0066…WPR-0078, WPR-0103, WPR-0117, WPR-0129 and trip/Compliance/Maintenance/Fuel correction leaves | Each feature's correction policy is mapped to its owning contract. Missing-trip insertion remains outside implementation until ratified; historical odometer restatement remains an owner decision; trip financial corrections are append-only. |
+| 0a. Shared form submit recovery | WPR-0041, WPR-0042, WPR-0054 plus feature-specific submission leaves | Dexie/Room representative post-commit retry, stable operation identity, receipt replay and no duplicate effect are now mapped in the later PR #99 Stage 3/§12.36 evidence. Continue to require feature-specific handler and native form evidence; do not add duplicate generic tests. |
+| 1. Fuel form and purchase lifecycle | WPR-0100, WPR-0125…WPR-0129, WPR-0137…WPR-0139 | PWA/Room purchase, correction, historical interval and independent GPS work are now present. The old B0b "Fuel no GPS" statement is superseded by Fuel v1.3 / PR #111; current gaps are Fuel GPS/locality presentation and Android automatic retry parity. |
+| 2. Work PWA action-to-command acceptance | WPR-0020…WPR-0039, WPR-0054 | WP-01…WP-10 assertion-level crosswalks and PR #126 rendered Work journeys map current assertions. Remaining gaps include odometer draft durability, PWA pointer/touch evidence and the 30-second Driver sidecar policy mismatch. |
+| 3. PWA↔overlay Work state/revision visibility | WPR-0004, WPR-0044, WPR-0045, WPR-0053, WPR-0054, WPR-0082 | Shared Room ownership, native overlay and programmatic Capacitor refresh are mapped. Rendered PWA swipe inside Android WebView and full surface-level stale interleaving remain distinct. |
+| 4. Admin entry/readback parity | WPR-0040…WPR-0043, WPR-0065…WPR-0078, WPR-0114…WPR-0124, WPR-0088…WPR-0092 | The 19-form map (§12.35), A-series crosswalk (§12.15), owner feature leaves and current rendered/Room evidence are linked. Do not treat service tests as rendered Android submit/readback; preserve remaining feature-specific gaps, including Challan, correction, Finance and Performance action boundaries where not directly asserted. |
+| 5. Form conformance | WPR-0040…WPR-0043, WPR-0062 | All 19 versioned forms have shared definition/field/draft/PWA persistent lifecycle assertions. Specialized identity/correction/review flows and native overlay/Room keyboard/IME/focus/touch/accessibility require their own owner/evidence classification. |
+| 6. Dexie and Room migrations | WPR-0055, WPR-0056 | Browser supported-schema upgrade/future-version/rollback and Room migration rollback/retry are mapped. Full per-feature migration/adapter historical fixture reconciliation remains distinct from central schema tests. |
+| 7. Backup package, limits, restore and validator parity | WPR-0056…WPR-0058, WPR-0063…WPR-0064 and feature backup leaves | Canonical participant inventory, shared production rollback, seven-domain fixture, cross-runtime crypto/validator tests and exact restore jobs are mapped. Live Dropbox, physical-device restore and the full all-owner populated graph remain separate. |
+| 8. Network policy and offline operation | WPR-0053, WPR-0054, WPR-0063, WPR-0064, WPR-0083 | Shared NetworkGateway and local-first Work evidence are mapped. Every app-initiated network path, provider outage/deferral and real external service remain independently classified. |
+| 9. Six-transition GPS fresh-fix matrix | WPR-0036, WPR-0037, WPR-0102, WPR-0137, WPR-0138 | Six event identities and separate Fuel GPS evidence are mapped. Driver sidecar 120s versus 30s mismatch and AUTH-11 attempt-count conflict remain open; Fuel automatic retry parity remains open. |
+| 10. Deletion and actor provenance | WPR-0048, WPR-0055, WPR-0060, WPR-0066…WPR-0068, WPR-0070…WPR-0078 | Generic delete/namespace boundaries, source immutability, actor provenance and feature correction paths are mapped. Full production actor-provider and all owner deletion/correction call sites remain subject to the source/test reverse map; do not infer a current Admin person/role from legacy service compatibility. |
+| 11. Backup limits, concurrency and resilience | WPR-0054…WPR-0058, WPR-0064 | Shared encrypted package byte/count limits, snapshot consistency, transaction rollback and native recovery are mapped. Physical reboot and real-device peak-memory/time measurements remain manual/owner-run gates where required. |
+| 12. Policy gates and Finance/Fuel owner rules | WPR-0065…WPR-0068, WPR-0125…WPR-0129, WPR-0137…WPR-0139 | Finance payment allocation policy ratification and current Fuel field/location rules are reflected in their normative owner contracts. Historical B0b wording is not a substitute for current owner authority. |
+
+**PR #99 Driver Workflow persistence/lifecycle table**
+
+| Historical guarantee row | Canonical WPR destinations | Reconciliation result |
+|---|---|---|
+| Atomic completion | WPR-0054 and transaction-specific workflow/financial leaves | Browser/Room event/state/intent/outbox failure injection proves atomic commit at its tested boundary. |
+| Duplicate command/completion idempotency | WPR-0054, WPR-0083 | Same identity/payload replay and changed-payload rejection are directly tested; no duplicate event/revision/outbox. |
+| Stale competing writes | WPR-0054 | Repository/coordinator stale-revision race is tested; rendered cross-surface stale UI convergence remains separate. |
+| Pending intent after process termination | WPR-0054, WPR-0083 | Browser reopen and Android process-restart recovery are tested; physical OS reboot is not inferred. |
+| Service recreation | WPR-0045, WPR-0083 | Service/process recovery evidence exists at named levels; no universal every-service lifecycle claim. |
+| Outbox durability and replay | WPR-0025…WPR-0028, WPR-0054, WPR-0058 | Durable outbox, receiver receipts, replay and consumer idempotency are mapped; actual owner/consumer effect remains test-specific. |
+| Cross-surface event visibility | WPR-0004, WPR-0044, WPR-0045, WPR-0053, WPR-0054 | Native Room and Capacitor bridge tests cover different boundaries; rendered PWA touch and exact event/state/revision parity remain open. |
+| Stale state read/overwrite across PWA and overlay | WPR-0004, WPR-0054 | Store rejects stale writes; full surface-level interleaving and UI convergence remain open. |
+| Device reboot | WPR-0064, WPR-0083 | Boot-start policy and process recovery are not an actual persisted workflow through physical OS reboot; keep the manual gate. |
+
+**PR #99 Browser/Android backup-coverage table**
+
+| Historical area row | Canonical WPR destinations | Reconciliation result |
+|---|---|---|
+| Browser snapshot consistency | WPR-0056, WPR-0057 | One-transaction snapshot, participant inventory, revision/count/checksum and checkpoint assertions are mapped. |
+| Browser restore/recovery | WPR-0058 | Browser rollback/reopen/recovery assertions are mapped; all-owner populated fixture remains bounded. |
+| Android Room participant coverage | WPR-0056 | Eleven owner participants and owner-specific semantic/round-trip tests are mapped; no per-adapter transaction is invented. |
+| Android production restore | WPR-0058 | Production coordinator, reopen/startup recovery and injected rollback are mapped. |
+| Work/Log Book backup | WPR-0025…WPR-0028, WPR-0054, WPR-0058 | Driver state, pending intent, outbox, Log Book and replay assertions are linked; full populated all-owner graph remains separate. |
+| Domain calculations | WPR-0050…WPR-0052, WPR-0065…WPR-0078, WPR-0084…WPR-0093 | Source-specific calculations are mapped to their own WPR leaves; isolated service tests are not whole-graph parity. |
+| Cross-runtime semantic fixture | WPR-0056…WPR-0058 | Current shared fixture is seven-domain, not all 11 owners; all-owner integrated graph remains open under G-16/WPR-0056. |
+
+**PR #99 §1A eight-condition release audit**
+
+| §1A condition | Canonical WPR destinations | Gate type and current disposition |
+|---|---|---|
+| 1. Every supported entry path audited at real UI/action-to-command boundary | All applicable feature WPR leaves; WP-01…WP-19 | Whole-product evidence condition, not one WPR. The 19-WP reverse map now exists; exact per-entry-point feature owner/test and remaining gaps continue to be reconciled. |
+| 2. Independent Dexie/Room authority, validation, calculations, corrections, revisions and recovery | WPR-0053…WPR-0058, WPR-0061 and all applicable feature leaves | Multiple product requirements. Seven-domain fixture/owner-specific evidence is scoped; all-owner integrated graph and feature-specific paths remain open. |
+| 3. Populated production cross-runtime semantic and calculation/provenance parity | WPR-0056…WPR-0058 and applicable source/calculation leaves | Evidence condition; do not equate seven-domain restore or individual participant tests with the full all-owner graph. |
+| 4. Every critical gap closed or explicitly owner-accepted | All applicable open leaf WPRs | Governance/acceptance condition. No open product gap is closed by a green CI or an unapproved deferral. |
+| 5. Applicable negative, boundary, interruption and recovery proof | WPR-0041, WPR-0042, WPR-0054…WPR-0058, WPR-0060…WPR-0064 and feature-specific leaves | Evidence condition. Reuse actual assertion boundaries; physical device and external providers remain separate. |
+| 6. Evidence matrix, gap register, contract closeout, plan and PR description agree | No independent product WPR; crosswalk all source matrix IDs to WPR and reconcile status | Documentation/change-control gate. Current canonical register is being extended; no freeze until all child rows and owner paths reconcile. |
+| 7. Required CI green on exact final PR head | No independent product WPR; exact-head CI gate applies to all relevant WPR evidence | Release gate only. A prior SHA's green status is not inherited by a later head. |
+| 8. PR open, draft and unmerged until separately authorized | No product WPR; PR metadata/change-control gate | Protected workflow restriction. PR #126 remains draft/unmerged; PRs #116 and #117 remain untouched and draft/unmerged. |
+
+**Historical boundary:** PR #99's original B0a/B0b wording and Stage 1–6 snapshots remain historical evidence. The later merged PR #116–#118 work, Fuel v1.3 owner clarification, current WPR findings and exact source/test evidence supersede only the named stale claims; they do not erase the historical record or authorize unrelated scope.
