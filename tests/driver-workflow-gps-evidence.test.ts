@@ -138,7 +138,9 @@ describe("driver workflow independent GPS evidence", () => {
   const result=await service.dispatch(command);
   expect(result.status).toBe("recorded");
   expect(result.snapshot.revision).toBe(1);
-  await new Promise(resolve=>setTimeout(resolve,0));
+  for(let attempt=0;attempt<20&&(await repo.getGpsEvidence(command.eventId))?.status==="pending";attempt++){
+   await new Promise(resolve=>setTimeout(resolve,0));
+  }
   expect(await repo.getIntent(command.eventId)).toMatchObject({status:"recorded"});
   expect(await repo.getGpsEvidence(command.eventId)).toMatchObject({status:"failed",reason:"permission_denied"});
   expect(await repo.listEvents()).toHaveLength(1);
