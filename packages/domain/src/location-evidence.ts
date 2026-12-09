@@ -9,7 +9,7 @@ export type LocationEvidenceRecordV1 = Readonly<{
   subjectId: string;
   transitionAt: string;
   status: LocationEvidenceStatus;
-  policyVersion: "location-evidence.v1";
+  policyVersion: "location-evidence.v1" | "gps-event-fix-v2";
   createdAt: string;
   updatedAt: string;
   reason?: string;
@@ -18,7 +18,7 @@ export type LocationEvidenceRecordV1 = Readonly<{
 
 export type LocationEvidenceValidation =
   | Readonly<{ accepted: true }>
-  | Readonly<{ accepted: false; reason: "invalid_coordinates" | "invalid_accuracy" | "accuracy_exceeds_50m" | "invalid_provider" | "invalid_fix_timestamp" | "fix_from_future" | "fix_outside_30s_window" }>;
+  | Readonly<{ accepted: false; reason: "invalid_coordinates" | "invalid_accuracy" | "accuracy_exceeds_50m" | "invalid_provider" | "invalid_fix_timestamp" | "fix_from_future" | "fix_outside_30s_window" | "fix_outside_120s_window" }>;
 
 export const LOCATION_EVIDENCE_POLICY_V1 = Object.freeze({
   version: "location-evidence.v1" as const,
@@ -26,10 +26,18 @@ export const LOCATION_EVIDENCE_POLICY_V1 = Object.freeze({
   maxTimestampDeltaMs: 30_000,
 });
 
+/** New Driver-event evidence policy; Fuel purchase evidence remains on v1/30 seconds. */
+export const DRIVER_EVENT_LOCATION_EVIDENCE_POLICY_V2 = Object.freeze({
+  version: "gps-event-fix-v2" as const,
+  maxAccuracyMeters: 50,
+  maxTimestampDeltaMs: 120_000,
+});
+
 export function validateLocationEvidence(
   fix: GpsFix,
   transitionAt: string,
   nowMs = Date.now(),
+  subjectType: LocationEvidenceSubjectType = "driver_event",
 ): LocationEvidenceValidation {
   if (!Number.isFinite(fix.latitude) || fix.latitude < -90 || fix.latitude > 90 ||
       !Number.isFinite(fix.longitude) || fix.longitude < -180 || fix.longitude > 180) {
@@ -38,7 +46,10 @@ export function validateLocationEvidence(
   if (!Number.isFinite(fix.horizontalAccuracyM) || fix.horizontalAccuracyM <= 0) {
     return { accepted: false, reason: "invalid_accuracy" };
   }
-  if (fix.horizontalAccuracyM > LOCATION_EVIDENCE_POLICY_V1.maxAccuracyMeters) {
+  const policy = subjectType === "driver_event"
+    ? DRIVER_EVENT_LOCATION_EVIDENCE_POLICY_V2
+    : LOCATION_EVIDENCE_POLICY_V1;
+  if (fix.horizontalAccuracyM > policy.maxAccuracyMeters) {
     return { accepted: false, reason: "accuracy_exceeds_50m" };
   }
   if (typeof fix.provider !== "string" || !fix.provider.trim()) {
@@ -50,9 +61,11 @@ export function validateLocationEvidence(
     return { accepted: false, reason: "invalid_fix_timestamp" };
   }
   if (fixMs > nowMs) return { accepted: false, reason: "fix_from_future" };
-  if (Math.abs(nowMs - transitionMs) > LOCATION_EVIDENCE_POLICY_V1.maxTimestampDeltaMs ||
-      Math.abs(fixMs - transitionMs) > LOCATION_EVIDENCE_POLICY_V1.maxTimestampDeltaMs) {
-    return { accepted: false, reason: "fix_outside_30s_window" };
+  if (Math.abs(nowMs - transitionMs) > policy.maxTimestampDeltaMs ||
+      Math.abs(fixMs - transitionMs) > policy.maxTimestampDeltaMs) {
+    return { accepted: false, reason: subjectType === "driver_event"
+      ? "fix_outside_120s_window"
+      : "fix_outside_30s_window" };
   }
   return { accepted: true };
 }
@@ -72,7 +85,9 @@ export function createPendingLocationEvidence(
     subjectId,
     transitionAt,
     status: "pending",
-    policyVersion: LOCATION_EVIDENCE_POLICY_V1.version,
+    policyVersion: subjectType === "driver_event"
+      ? DRIVER_EVENT_LOCATION_EVIDENCE_POLICY_V2.version
+      : LOCATION_EVIDENCE_POLICY_V1.version,
     createdAt: now,
     updatedAt: now,
   };
@@ -84,7 +99,7 @@ export function verifyLocationEvidence(
   now = new Date().toISOString(),
 ): LocationEvidenceRecordV1 {
   if (pending.status !== "pending") throw new Error("location_evidence_not_pending");
-  const validation = validateLocationEvidence(gps, pending.transitionAt, Date.parse(now));
+  const validation = validateLocationEvidence(gps, pending.transitionAt, Date.parse(now), pending.subjectType);
   if (!validation.accepted) throw new Error(validation.reason);
   return { ...pending, status: "verified", gps, updatedAt: now };
 }
