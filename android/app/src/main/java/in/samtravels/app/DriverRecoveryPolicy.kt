@@ -9,6 +9,9 @@ internal object DriverRecoveryPolicy {
     const val GPS_EVIDENCE_WINDOW_MILLIS = 120_000L
     const val MAX_GPS_ACQUISITION_ATTEMPTS = 12
 
+    fun canStartGpsAttempt(attemptCount: Int): Boolean =
+        attemptCount in 0 until MAX_GPS_ACQUISITION_ATTEMPTS
+
     fun isWithinGpsWindow(transitionAt: String, now: Instant = Instant.now()): Boolean = runCatching {
         abs(Duration.between(Instant.parse(transitionAt), now).toMillis()) <= GPS_EVIDENCE_WINDOW_MILLIS
     }.getOrDefault(false)
