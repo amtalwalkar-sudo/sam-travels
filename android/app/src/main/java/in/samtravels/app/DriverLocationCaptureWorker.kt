@@ -36,7 +36,7 @@ internal object DriverLocationCaptureScheduler {
             .setInputData(workDataOf("eventId" to eventId))
             .setBackoffCriteria(BackoffPolicy.LINEAR, 10, TimeUnit.SECONDS)
             // Retry background-execution deferrals at bounded intervals only inside
-            // the original 30-second event-time evidence window.
+            // the original 120-second event-time evidence window.
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(
@@ -124,11 +124,14 @@ class DriverLocationCaptureWorker(context: Context, parameters: WorkerParameters
             val source = DriverLocationSourceFactory.create(applicationContext)
             val transitionMillis = Instant.parse(transitionAt).toEpochMilli()
             var acceptedFix: JSONObject? = null
-            var attempt = 0
-            while (attempt < MAX_ATTEMPTS) {
+            var attempt = evidence.optInt("attemptCount", 0)
+            while (attempt < DriverRecoveryPolicy.MAX_GPS_ACQUISITION_ATTEMPTS) {
                 val elapsed = System.currentTimeMillis() - transitionMillis
                 val remaining = LocationEvidencePolicy.DRIVER_EVENT_WINDOW_MILLIS - elapsed
                 if (remaining <= 0L) break
+                val claimedAttempt = LocationEvidenceStore.claimDriverEventAttempt(db, eventId)
+                    ?: break
+                attempt = claimedAttempt
                 val attemptStartedAt = System.currentTimeMillis()
                 val provider = source.bestProvider()
                 if (provider != null) {
@@ -160,12 +163,11 @@ class DriverLocationCaptureWorker(context: Context, parameters: WorkerParameters
                     acceptedFix = result.get()
                     if (acceptedFix != null) break
                 }
-                attempt += 1
                 val attemptElapsed = System.currentTimeMillis() - attemptStartedAt
                 val untilNextAttempt = (ATTEMPT_INTERVAL_MS - attemptElapsed).coerceAtLeast(0L)
                 val timeLeft = LocationEvidencePolicy.DRIVER_EVENT_WINDOW_MILLIS -
                     (System.currentTimeMillis() - transitionMillis)
-                if (attempt < MAX_ATTEMPTS && timeLeft > 0L && untilNextAttempt > 0L) {
+                if (attempt < DriverRecoveryPolicy.MAX_GPS_ACQUISITION_ATTEMPTS && timeLeft > 0L && untilNextAttempt > 0L) {
                     Thread.sleep(minOf(untilNextAttempt, timeLeft))
                 }
             }
@@ -249,7 +251,6 @@ class DriverLocationCaptureWorker(context: Context, parameters: WorkerParameters
     }
 
     companion object {
-        private const val MAX_ATTEMPTS = 3
         private const val ATTEMPT_INTERVAL_MS = 10_000L
         private const val LOCATION_TIMEOUT_MS = 8_000L
         private const val NOTIFICATION_ID = 7310
