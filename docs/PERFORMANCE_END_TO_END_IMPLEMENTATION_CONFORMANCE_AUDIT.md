@@ -297,3 +297,19 @@ This addendum records the Phase 4 implementation and automated acceptance eviden
 
 **Phase 4 implementation and automated acceptance: complete on the recorded head.** This does not constitute final release sign-off, physical-device acceptance, or production-dataset reconciliation.
 
+
+## Current merged implementation and Driver Target conformance reconciliation — 2026-12-09
+
+The Phase 4 implementation and six-gate result in §15 are historical evidence for the recorded PR #118 head. The old draft/unmerged statements in §15.3 are no longer current: PR #116, #117 and #118 are merged.
+
+| Workstream | Current merged state and exact-head evidence |
+|---|---|
+| Fuel historical maturation / interval-to-daily-kilometre projection | PR #116 merged at `3f014e616b816356d6fc975d671e2c4c9e4714ec`; exact head passed all six gates in run #47583590255 |
+| Separate Operating and Full-Cost Breakeven outputs | PR #117 merged at `e0bee203d85483ceeb1149ced7e4c4b68d9e9e29`; exact head passed all six gates in run #47600180096 |
+| Performance P&L/source-readiness and Phase 4 composition | PR #118 merged at `7cefdfca6c988145bdead2ee8585d3474626fc01`; exact head `2f27b19276a44119595bbd7610a3fbeb3769f90c` passed all six gates in run #47685812342 |
+
+**Important scope qualification:** the six-gate pass proves the code/tests present on the recorded PR #118 head; it does not override later owner-contract reconciliation. The canonical register now records WPR-0088 as a confirmed implementation/test mismatch: `calculatePerformanceV1` and `applyPerformanceFullCostDriverTargetV1` prorate every partial selected calendar month, while Breakeven Addendum J permits proration only for the initial Business Start Date month and requires the full target for every later month even when the selected report range intersects only part of it. Existing tests still assert the conflicting later-month proration. This requires an authorized implementation correction; do not mark fixed monthly Driver Target conformance complete.
+
+WPR-0090 separately retains a Passbook daily-pacing reconciliation against Addendum J, and WPR-0089 retains rendered status/reason combinations for withheld Driver Target. These are tracked in the Whole-Product Register and Calculation Implementation Traceability. This addendum records the discrepancy; it changes no formula, code or test.
+
+PR #126 remains a separate open draft documentation/evidence audit. Physical phone/OEM, deployed production-data reconciliation and owner visual approval remain separate acceptance gates. No Phase 5 or implementation authorization is inferred by this addendum.
