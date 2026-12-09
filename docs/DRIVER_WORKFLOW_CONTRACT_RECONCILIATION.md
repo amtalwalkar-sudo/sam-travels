@@ -500,7 +500,7 @@ This section maps the cancellation, completed-trip financial and manual shift-en
 
 ### WP-08 — exact 04:00 operational-date rotation and deferred confirmation
 
-**Canonical mapping:** WPR-0024, WPR-0025, WPR-0026, WPR-0106 and WPR-0107.
+**Canonical mapping:** WPR-0176…WPR-0186 (atomic 04:00 due/rotation leaves); WPR-0106 and WPR-0107.
 
 | Production owner/source | Existing test and actual assertion | Evidence boundary / uncovered assertion |
 |---|---|---|
@@ -724,6 +724,11 @@ The master register now decomposes former compound WPR-0036 into WPR-0165…WPR-
 
 The master register's first two atomicity split batches require the WP crosswalk to point to leaf destinations rather than only the former compound parents.
 
-- WP-02 odometer working-copy requirements map to WPR-0152…WPR-0164: six shift-start leaves, three shift-end leaves and four draft/recovery leaves. The shift-start/end/rotation draft fields remain unimplemented as durable working copies in the inspected `DriverWorkflowPanel.tsx`; the current tests prove committed odometer facts, not draft recovery. WPR-0024…WPR-0026 remain separately mapped to the 04:00 rotation/deferred-confirmation workflow pending the next atomicity batch.
+- WP-02 odometer working-copy requirements map to WPR-0152…WPR-0164: six shift-start leaves, three shift-end leaves and four draft/recovery leaves. The shift-start/end/rotation draft fields remain unimplemented as durable working copies in the inspected `DriverWorkflowPanel.tsx`; the current tests prove committed odometer facts, not draft recovery. WPR-0176…WPR-0186 now map the 04:00 rotation/deferred-confirmation workflow as atomic leaves.
 - WP-09 Driver event-scoped GPS requirements map to WPR-0165…WPR-0175: six independent event triggers, 50m accuracy, 30s original-event age, immutable timestamp, no cross-event fix reuse and no continuous tracking. WPR-0037 remains the sidecar/business-event independence/status requirement. WPR-0102 remains the confirmed Android 120s-vs-30s mismatch; AUTH-11 remains independent.
 - These are crosswalk corrections only. They do not close any residual acceptance row or establish Android policy parity.
+
+
+## 32. WP-08 / Phase 4B time-and-rotation reverse-map correction — 2026-12-09
+
+WPR-0024…WPR-0026 are parent/crosswalk-only after the third atomicity split. WP-08 and its source/test reverse map now point to WPR-0176…WPR-0186. The tests named in the parent section prove selected Browser/domain and Android boundary/rotation paths; they do not close due-marker persistence across reboot, all financial deferral combinations, duplicate replay/daily allocation, boundary-specific new-trip/End-Shift rejection or rendered prompt ordering. Those child rows remain independently open where their evidence is missing.
