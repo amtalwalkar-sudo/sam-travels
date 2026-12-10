@@ -120,8 +120,8 @@ export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
             <button className="primary-action" disabled={!driver || !hasWorkDriverSelection || !odometerDraftsReady || driverBusy || pendingBlocksWorkflow ||
               (odometerDrafts.shiftStart === "" && driver?.lastConfirmedOdometerKm === undefined) ||
               !Number.isSafeInteger(Number(odometerDrafts.shiftStart || driver?.lastConfirmedOdometerKm)) ||
-              Number(shiftStartOdometer || driver?.lastConfirmedOdometerKm) < (driver?.lastConfirmedOdometerKm ?? 0)}
-              onClick={() => dispatch("shift_start", Number(shiftStartOdometer || driver?.lastConfirmedOdometerKm))}>Start shift</button>
+              Number(odometerDrafts.shiftStart || driver?.lastConfirmedOdometerKm) < (driver?.lastConfirmedOdometerKm ?? 0)}
+              onClick={() => dispatch("shift_start", Number(odometerDrafts.shiftStart || driver?.lastConfirmedOdometerKm))}>Start shift</button>
           </>}
           {driver?.state === "shift_active" && <>
             {pendingBoundary && <div className="pending-list" role="alert">
@@ -142,9 +142,9 @@ export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
               </label>
               <small className="driver-note">Business kilometres: {Math.max(0, Number(odometerDrafts.shiftEnd || driver.shiftStartOdometerKm) - driver.shiftStartOdometerKm)} km</small>
               <button className="secondary-action" disabled={driverBusy || !odometerDraftsReady || pendingBlocksShiftEnd ||
-                !Number.isSafeInteger(Number(shiftEndOdometer || driver.shiftStartOdometerKm)) ||
-                Number(shiftEndOdometer || driver.shiftStartOdometerKm) < driver.shiftStartOdometerKm}
-                onClick={() => dispatch("shift_end", Number(shiftEndOdometer || driver.shiftStartOdometerKm))}>End shift</button>
+                !Number.isSafeInteger(Number(odometerDrafts.shiftEnd || driver.shiftStartOdometerKm)) ||
+                Number(odometerDrafts.shiftEnd || driver.shiftStartOdometerKm) < driver.shiftStartOdometerKm}
+                onClick={() => dispatch("shift_end", Number(odometerDrafts.shiftEnd || driver.shiftStartOdometerKm))}>End shift</button>
             </> : !pendingBoundary && <button className="secondary-action" disabled={driverBusy || pendingBlocksShiftEnd}
               onClick={() => dispatch("shift_end")}>End legacy shift</button>}
             {!driver?.shiftContext && <small className="driver-note">This shift uses legacy v1 history. End it and start a new shift to create v2 trips with a fixed Driver and Vehicle snapshot.</small>}
