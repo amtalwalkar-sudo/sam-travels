@@ -18,7 +18,7 @@ internal object LocationEvidencePolicy {
     fun windowForPolicyVersion(policyVersion: String): Long = when (policyVersion) {
         VERSION -> MAX_FIX_AGE_MILLIS
         DRIVER_EVENT_VERSION -> DRIVER_EVENT_WINDOW_MILLIS
-        else -> 0L
+        else -> throw IllegalArgumentException("gps_policy_version_unsupported")
     }
 
     fun isWithinDriverEventWindow(
