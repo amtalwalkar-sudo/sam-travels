@@ -34,6 +34,9 @@ export function AdminPerformanceSettingsSection() {
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [businessDate, setBusinessDate] = useState("");
+  const [legacyDates, setLegacyDates] = useState<Record<string, string>>({});
+  const [legacyReasons, setLegacyReasons] = useState<Record<string, string>>({});
+  const [assigningDate, setAssigningDate] = useState<string | undefined>();
   const [preBusinessCopy, setPreBusinessCopy] = useState<Awaited<ReturnType<typeof services.formRuntime.open>>>();
   const preBusinessInstanceId = useRef<string | undefined>(undefined);
   const [loading, setLoading] = useState(true);
@@ -182,6 +185,26 @@ export function AdminPerformanceSettingsSection() {
     }
   }
 
+  async function assignLegacyDate(sourceId: string, sourceRevision: number) {
+    const afterBusinessDate = legacyDates[sourceId] ?? "";
+    const reason = (legacyReasons[sourceId] ?? "").trim();
+    if (!afterBusinessDate || !reason) return;
+    setAssigningDate(sourceId);
+    setMessage("");
+    try {
+      await services.performanceSettings.assignPreBusinessCostDate({
+        sourceId, sourceRevision, afterBusinessDate, reason,
+        commandId: crypto.randomUUID(), source: "web",
+      });
+      await refresh();
+      setMessage("Manual cost effective date assigned with an append-only audit record.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Manual cost date assignment could not be saved.");
+    } finally {
+      setAssigningDate(undefined);
+    }
+  }
+
   return <div className="admin-capability-panel">
     <p className="admin-hint">The Driver Target is a fixed monthly rupee surplus. Only the Business-Start-Date month is prorated; every later month carries the full target. Passbook progress accrues gradually across calendar days.</p>
     {loading ? <p className="admin-hint">Loading Performance settings…</p> : <>
@@ -276,6 +299,22 @@ export function AdminPerformanceSettingsSection() {
           <strong>₹{rupees(entry.amountPaise)}</strong>
           <span>{entry.note}</span>
           <small>{entry.businessDate ? "Effective date " + entry.businessDate : "Review required · no effective date"} · Revision {entry.revision}</small>
+          {entry.reviewRequired && <small>{entry.reviewRequired}</small>}
+          {!entry.businessDate && <div className="admin-capability-form">
+            <label>Actual date incurred
+              <input type="date" value={legacyDates[entry.sourceId] ?? ""}
+                onChange={event => setLegacyDates(current => ({ ...current, [entry.sourceId]: event.target.value }))} />
+            </label>
+            <label>Review reason
+              <input type="text" maxLength={240} value={legacyReasons[entry.sourceId] ?? ""}
+                onChange={event => setLegacyReasons(current => ({ ...current, [entry.sourceId]: event.target.value }))} />
+            </label>
+            <button className="admin-secondary" type="button"
+              disabled={assigningDate === entry.sourceId || !legacyDates[entry.sourceId] || !legacyReasons[entry.sourceId]?.trim()}
+              onClick={() => { void assignLegacyDate(entry.sourceId, entry.revision); }}>
+              {assigningDate === entry.sourceId ? "Saving review…" : "Assign reviewed effective date"}
+            </button>
+          </div>}
         </li>)}
       </ul>}
     </>}
