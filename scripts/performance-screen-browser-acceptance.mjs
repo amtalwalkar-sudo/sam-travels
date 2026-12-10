@@ -66,9 +66,46 @@ try {
   const shiftStartOdometer = page.getByLabel("Shift-start odometer (km)");
   await shiftStartOdometer.waitFor({ state: "visible" });
   await shiftStartOdometer.fill("1000");
-  await page.waitForFunction(() => [...document.querySelectorAll("button")].some(button =>
-    button.textContent?.trim() === "Start shift" && !button.disabled
-  ), { timeout: 30000 });
+  try {
+    await page.waitForFunction(() => [...document.querySelectorAll("button")].some(button =>
+      button.textContent?.trim() === "Start shift" && !button.disabled
+    ), { timeout: 30000 });
+  } catch (error) {
+    const readiness = await page.evaluate(async () => {
+      const card = document.querySelector(".work-driver-card");
+      const button = [...document.querySelectorAll("button")].find(item => item.textContent?.trim() === "Start shift");
+      const request = indexedDB.open("sam-travels-browser");
+      const db = await new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const rows = await new Promise((resolve, reject) => {
+        const transaction = db.transaction("records", "readonly");
+        const read = transaction.objectStore("records").getAll();
+        read.onsuccess = () => resolve(read.result);
+        read.onerror = () => reject(read.error);
+      });
+      db.close();
+      return {
+        driverCard: card?.innerText ?? null,
+        startShiftDisabled: button?.disabled ?? null,
+        odometerInputs: [...(card?.querySelectorAll('input[type="number"]') ?? [])].map(input => ({
+          label: input.getAttribute("aria-label") ?? input.parentElement?.textContent?.trim(),
+          value: input.value,
+          disabled: input.disabled,
+        })),
+        operatingRecords: rows.filter(row =>
+          row.id === "work:selected-driver" ||
+          row.id.startsWith("feature:driver-records:driver:") ||
+          row.id.startsWith("feature:vehicle:") ||
+          row.id.startsWith("feature:driver-records:assignment:") ||
+          row.id.startsWith("driver-odometer-draft:")
+        ).map(row => ({ id: row.id, deletedAt: row.deletedAt ?? null, data: row.data })),
+      };
+    });
+    console.log("Performance acceptance Work startup readiness diagnostic:", JSON.stringify(readiness));
+    throw error;
+  }
   await page.getByRole("button", { name: "Start shift", exact: true }).click();
   await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ timeout: 30000 });
 
