@@ -37,6 +37,12 @@ class DriverRecoveryPolicyTest {
         assertFalse(DriverRecoveryPolicy.isWithinGpsWindow(transition.toString(), transition.plusSeconds(121)))
     }
 
+    @Test fun legacyV1SidecarsKeepTheirOriginalThirtySecondWindow() {
+        assertTrue(LocationEvidencePolicy.isWithinDriverEventWindow(transition.toString(), transition.plusMillis(30_000).toEpochMilli(), LocationEvidencePolicy.VERSION))
+        assertFalse(LocationEvidencePolicy.isWithinDriverEventWindow(transition.toString(), transition.plusMillis(30_001).toEpochMilli(), LocationEvidencePolicy.VERSION))
+        assertTrue(LocationEvidencePolicy.isWithinDriverEventWindow(transition.toString(), transition.plusMillis(120_000).toEpochMilli(), LocationEvidencePolicy.DRIVER_EVENT_VERSION))
+    }
+
     @Test fun rejectsMalformedTransitionTimestamp() {
         assertFalse(DriverRecoveryPolicy.isWithinGpsWindow("not-a-timestamp", transition))
     }
