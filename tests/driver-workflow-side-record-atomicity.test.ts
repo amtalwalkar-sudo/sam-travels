@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { browserDatabase } from "../packages/storage-browser/src/database";
 import { DexieDriverWorkflowRepository } from "../packages/storage-browser/src/driver-workflow";
 import { DexieRecordRepository } from "../packages/storage-browser/src";
-import { WorkDriverSelectionService } from "../packages/application/src/work-driver-selection-service";
+import { WorkDriverSelectionService } from "../packages/features/work";
 import { createDriverCommandV2 } from "../packages/features/work";
 import type { GpsFix } from "../packages/core/src/types";
 

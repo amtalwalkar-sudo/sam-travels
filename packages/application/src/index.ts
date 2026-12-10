@@ -1,7 +1,6 @@
 export * from "./record-service";
 export * from "./historical-correction-service";
 export * from "./person-identity-service";
-export * from "./driver-workflow-service";
 export * from "./form-submission-port";
 export * from "./admin-form-definitions";
 export * from "./driver-form-definitions";
@@ -48,7 +47,6 @@ export type { AdminPresentationServices } from "./admin-presentation-services";
 
 export * from "./compliance-analysis-service";
 export * from "./compliance-analysis-runtime";
-export * from "./maintenance-daily-accrual-integration";
 
 export * from "./business-start-date-cost-allocation-service";
 
@@ -67,8 +65,5 @@ export * from "./performance-calculation-snapshot-boundary";
 
 export * from "./trip-financial-form-runtime";
 
-export * from "./work-driver-selection-service";
 export * from "./historical-trip-backfill-service";
 export * from "./historical-trip-backfill-correction-service";
-export * from "./operating-configuration-service";
-export * from "./work-event-consumer-receipt";
