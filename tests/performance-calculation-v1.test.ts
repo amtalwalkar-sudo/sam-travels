@@ -66,6 +66,17 @@ describe("Performance Calculation Contract v1.0", () => {
     expect(result.daily.every(row => row.date < result.toExclusive)).toBe(true);
   });
 
+  it("includes only explicitly dated costs strictly before Business Start Date", () => {
+    const result = allocatePreBusinessRecoveryV1("2026-03-15", [
+      { sourceId: "eligible-before", revision: 1, amountPaise: 1_000, note: "before", origin: "manual", businessDate: "2026-03-14" },
+      { sourceId: "excluded-on-start", revision: 1, amountPaise: 2_000, note: "on start", origin: "manual", businessDate: "2026-03-15" },
+      { sourceId: "excluded-after", revision: 1, amountPaise: 3_000, note: "after", origin: "manual", businessDate: "2026-03-16" },
+      { sourceId: "excluded-undated", revision: 1, amountPaise: 4_000, note: "undated", origin: "manual" },
+    ]);
+    expect(result.totalPaise).toBe(1_000);
+    expect(new Set(result.daily.map(row => row.sourceId))).toEqual(new Set(["eligible-before"]));
+  });
+
   it("keeps the 18-month recovery window correct across leap day and a month-end start", () => {
     const result = allocatePreBusinessRecoveryV1("2024-01-31", [
       { sourceId: "leap-year-recovery", revision: 1, amountPaise: 1_800, note: "historical setup", origin: "manual", businessDate: "2026-03-01" },
@@ -255,6 +266,21 @@ describe("Performance Calculation Contract v1.0", () => {
   });
 
 
+
+  it("paces the startup-prorated first month and full later months across calendar days", () => {
+    const passbook = buildPerformancePassbookV1({
+      businessStartDate: "2026-03-15", periodTo: "2026-04-05",
+      monthlyDriverTargetPaise: 31_000, daily: [],
+    });
+    expect(passbook.daily.find(row => row.date === "2026-03-15")?.expectedCumulativeTargetPaise).toBe(1_000);
+    expect(passbook.daily.find(row => row.date === "2026-03-31")?.expectedCumulativeTargetPaise).toBe(17_000);
+    expect(passbook.daily.find(row => row.date === "2026-04-01")?.expectedCumulativeTargetPaise).toBe(18_033);
+    expect(passbook.daily.at(-1)?.expectedCumulativeTargetPaise).toBe(22_167);
+    expect(buildPerformancePassbookV1({
+      businessStartDate: "2026-03-15", periodTo: "2026-04-30",
+      monthlyDriverTargetPaise: 31_000, daily: [],
+    }).expectedCumulativeTargetPaise).toBe(48_000);
+  });
 
   it("carries the verified source identities into each daily Passbook row", () => {
     const result = calculatePerformanceV1({
