@@ -6,6 +6,8 @@
 **Scope:** PR 1 expense-source foundation and Fuel Entry; PR 2 full-cost breakeven. Driver Target remains a later, separately sequenced phase after reliable breakeven.
 **Authorities:** `FORM_ARCHITECTURE_AND_BEHAVIOUR_CONTRACT.md`, `LOCATION_AND_STATE_TIMING_CONTRACT.md`, `NETWORK_ACCESS_CONTRACT.md`, `BUSINESS_START_DATE_COST_ALLOCATION_CONTRACT.md`, and the existing architecture, persistence, backup, recovery, and feature-extension contracts.
 
+**Operational-day accounting amendment:** `FUEL_OPERATIONAL_DAY_ACCOUNTING_AMENDMENT.md` defines the owner-approved distinction between Fuel purchase calendar dates, full-tank measurement intervals, and Work operational-day allocation; it also records first-use bootstrap and prospective-rate effectiveness rules. Read it together with this contract for historical Full-Cost Fuel projection.
+
 ## 1. Product boundary
 
 The calculation and source-record foundation is the primary deliverable. It must be platform-neutral, versioned, deterministic, replay-safe, auditable, and independent of any Performance-screen presentation.
