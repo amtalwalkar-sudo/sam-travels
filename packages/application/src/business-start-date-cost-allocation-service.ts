@@ -213,7 +213,7 @@ export class BusinessStartDateCostAllocationService {
       });
     } else {
       sources = sources.filter(source => source.disposition !== "pre_business_pool_summary")
-        .map(source => source.disposition === "allocated" && source.sourcePeriod !== undefined && source.sourcePeriod.to < businessStartDate
+        .map(source => source.disposition === "allocated" && source.sourcePeriod !== undefined && source.sourcePeriod.from < businessStartDate
           ? Object.freeze({ ...source, disposition: "pre_business_historical" as const, daily: Object.freeze([]) })
           : source);
       sources.push(...manualReviewSources);
