@@ -193,9 +193,9 @@ internal object DriverWorkflowContract {
             val committedAt = parseInstant(event.optString("committedAt"), "invalid_driver_event_gps")
             require(evidenceStatus.isBlank() || evidenceStatus == "verified") { "invalid_driver_event_evidence" }
             require(kotlin.math.abs(Duration.between(transitionAt, fixAt).toMillis()) <=
-                LocationEvidencePolicy.MAX_FIX_AGE_MILLIS &&
+                LocationEvidencePolicy.DRIVER_EVENT_WINDOW_MILLIS &&
                 kotlin.math.abs(Duration.between(transitionAt, committedAt).toMillis()) <=
-                LocationEvidencePolicy.MAX_FIX_AGE_MILLIS &&
+                LocationEvidencePolicy.DRIVER_EVENT_WINDOW_MILLIS &&
                 !fixAt.isAfter(committedAt)) {
                 "invalid_driver_event_gps"
             }
