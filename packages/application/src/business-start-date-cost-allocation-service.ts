@@ -184,7 +184,7 @@ export class BusinessStartDateCostAllocationService {
       ...(emiRead.status === "fulfilled" ? emiRead.value.result.sources : []),
       ...(complianceRead.status === "fulfilled" ? complianceRead.value.result.sources : []),
     ].filter(source => source.disposition !== "pre_business_pool_summary")
-      .map(source => source.disposition === "allocated" && source.sourcePeriod?.from < businessStartDate
+      .map(source => source.disposition === "allocated" && source.sourcePeriod?.to < businessStartDate
         ? Object.freeze({ ...source, disposition: "pre_business_historical" as const, daily: Object.freeze([]) })
         : source);
     const manualSources = manualRead.status === "fulfilled" ? manualRead.value : [];
