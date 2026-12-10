@@ -20,7 +20,7 @@ function canonicalDailyRows(
   source: CostAllocationSourceResultV1,
   from: string,
   to: string,
-  kind: "emi" | "compliance",
+  kind: "emi" | "compliance" | "pre-business-manual-recovery",
   correctionRefs: readonly Readonly<{ sourceId: string; revision: number }>[] = [],
 ): readonly PerformanceDailyCostInputV1[] {
   return Object.freeze(source.daily.flatMap(row => {
