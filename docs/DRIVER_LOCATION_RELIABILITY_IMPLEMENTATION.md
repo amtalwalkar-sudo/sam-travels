@@ -113,3 +113,12 @@ The browser/domain policy now applies `gps-event-fix-v2` (120 seconds) to new Dr
 ## Policy-version preservation across recovery — 2026-12-10
 
 New Driver-event sidecars use `gps-event-fix-v2`: ≤50 m accuracy, a 120,000 ms event-time window and twelve bounded acquisition attempts. Existing Driver-event sidecars tagged `location-evidence.v1` retain their original 30,000 ms window and conservatively consumed legacy attempt count. Recovery, worker scheduling, acquisition, reactivation and fix verification must read the sidecar's immutable `policyVersion`; they must not infer a newer policy from the event subject type. Fuel purchase sidecars remain on `location-evidence.v1` and the separate 30,000 ms rule. The Browser and Android implementations now apply this versioned rule; exact-head CI and rendered/device acceptance remain the evidence gate.
+
+
+## WP-07 exact-head automated verification and device deferral — 2026-12-10
+
+The current implementation head `1bfa92278f6c1472c470d9ac2053e0e127b05efb` passed Sam Travels CI run [#8185](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/48443802447), including Architecture, Web, Android, cross-platform encrypted backup restore, production geocoder verification and integrated regression. Separate Android Driver GPS acceptance run [#392](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/48443802430) also passed.
+
+The final policy contract is: new Driver-event sidecars use `gps-event-fix-v2`, 120,000 ms, ≤50m accuracy and 12 bounded acquisition attempts; persisted historical Driver v1 sidecars retain their 30,000 ms window and legacy attempt history; Fuel purchase evidence remains separately 30,000 ms. The immutable sidecar policy version governs capture/recovery/verification. Do not relabel historical evidence or extend Fuel policy.
+
+Physical Android phone/OEM acceptance is intentionally scheduled after WP-08 and all related PRs have been merged. CI/emulator results do not satisfy that later gate. Record physical-device evidence against the checklist in `DRIVER_WORKFLOW_CONTRACT_RECONCILIATION.md` §38. Following phone acceptance, perform Driver-screen UI polish; other screens follow later under their own contracts.
