@@ -234,7 +234,7 @@ class DriverWorkflowCapacitorBridgeTest {
                       const gps = __GPS__;
                       window.__coordinatorCommit = 'pending';
                       plugin.queueIntent({ command })
-                        .then(() => plugin.completeIntent({ eventId: '__EVENT_ID__', gps }))
+                        .then(() => { window.__coordinatorCommit = 'queued'; return plugin.completeIntent({ eventId: '__EVENT_ID__', gps }); })
                         .then(() => { window.__coordinatorCommit = 'committed'; })
                         .catch(error => { window.__coordinatorCommit = 'error:' + String(error); });
                     })()
