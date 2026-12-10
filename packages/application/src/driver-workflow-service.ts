@@ -6,7 +6,7 @@ import {
   type DriverEvent,
   type DriverIntent,
 } from "../../domain/src/driver-workflow";
-import type { LocationEvidenceRecordV1 } from "../../domain/src/location-evidence";
+import { locationEvidenceWindowMs, type LocationEvidenceRecordV1 } from "../../domain/src/location-evidence";
 
 export interface DriverWorkflowRepository {
   getSnapshot(): Promise<DriverStateProjection>;
@@ -86,7 +86,7 @@ export class DriverWorkflowService {
       // Native overlay evidence is recovered by the Android worker; the PWA
       // must not race it for the same event-scoped evidence task.
       if (intent.command.originSurface === "native_overlay") continue;
-      if (isWithinGpsRecoveryWindow(evidence.transitionAt, nowMs)) {
+      if (isWithinEvidencePolicyWindow(evidence, nowMs)) {
         this.startBackgroundCompletion(intent);
       } else {
         await this.repository.markGpsEvidenceFailed(evidence.subjectId, "gps_recovery_window_expired");
@@ -160,13 +160,13 @@ export class DriverWorkflowService {
       await this.repository.completeIntent(eventId);
       const evidence = await this.repository.getGpsEvidence(eventId);
       if (evidence?.status === "pending") {
-        if (isWithinGpsRecoveryWindow(evidence.transitionAt)) this.startBackgroundCompletion(intent);
+        if (isWithinEvidencePolicyWindow(evidence)) this.startBackgroundCompletion(intent);
         else await this.repository.markGpsEvidenceFailed(eventId, "gps_recovery_window_expired");
       }
     } else {
       const evidence = await this.repository.getGpsEvidence(eventId);
       if (evidence?.status === "failed") {
-        if (!isWithinGpsRecoveryWindow(evidence.transitionAt)) {
+        if (!isWithinEvidencePolicyWindow(evidence)) {
           return { status: "recorded", snapshot: await this.snapshot(), reason: "gps_recovery_window_expired" };
         }
         await this.repository.reactivateGpsEvidence(eventId);
@@ -370,4 +370,9 @@ export function createDriverCommandV2(
  if(!["shift_start","shift_end","shift_rotate","trip_create","start_ride","end_ride","cancel_ride"].includes(eventType))throw new Error("invalid_lifecycle_v2_event");
  return {schemaVersion:1,workflowVersion:2,commandId:id,eventId:id,eventType,originSurface,transitionAt:now,
   expectedPriorState:snapshot.state,expectedRevision:snapshot.revision,idempotencyKey:id,...(odometer?{odometer}:{}),...(rotation?{rotation}:{})};
+}
+
+function isWithinEvidencePolicyWindow(evidence: LocationEvidenceRecordV1, nowMs = Date.now()): boolean {
+  const transitionMs = Date.parse(evidence.transitionAt);
+  return Number.isFinite(transitionMs) && Math.abs(nowMs - transitionMs) <= locationEvidenceWindowMs(evidence.policyVersion);
 }
