@@ -196,11 +196,10 @@ export class PerformanceCalculationServiceV1 {
     const preBusinessRecovery: PreBusinessRecoverySourceV1[] = [];
     const manualRecoveryCosts: PerformanceDailyCostInputV1[] = manualRecovery.map(row => ({
       date: row.date, kind: "pre-business-manual-recovery", amountPaise: row.amountPaise,
-      verified: true, sourceRefs: [
-        { sourceId: row.sourceId, revision: row.revision,
-          ...(row.scheduleVersion !== undefined ? { scheduleVersion: row.scheduleVersion } : {}) },
-        ...(row.sourceRefs ?? []),
-      ],
+      verified: true, sourceRefs: row.sourceRefs?.length ? row.sourceRefs : [{
+        sourceId: row.sourceId, revision: row.revision,
+        ...(row.scheduleVersion !== undefined ? { scheduleVersion: row.scheduleVersion } : {}),
+      }],
     }));
 
     // Bind the result to the complete set of source revisions actually read,
@@ -212,7 +211,7 @@ export class PerformanceCalculationServiceV1 {
       ...operatingCosts.flatMap(row => row.sourceRefs),
       ...emiCosts.flatMap(row => row.sourceRefs),
       ...complianceCosts.flatMap(row => row.sourceRefs),
-      ...manualRecovery.flatMap(row => [{ sourceId: row.sourceId, revision: row.revision }, ...(row.sourceRefs ?? [])]),
+      ...manualRecovery.flatMap(row => row.sourceRefs ?? [{ sourceId: row.sourceId, revision: row.revision }]),
     ];
     for (const ref of sourceRefs) {
       if (!ref.sourceId.trim() || !Number.isSafeInteger(ref.revision) || ref.revision < 1 ||
@@ -305,7 +304,7 @@ export class PerformanceCalculationServiceV1 {
         : complianceCosts.some(row => !row.verified)
           ? incompleteVerifiedSource("compliance", refsFor(complianceCosts.filter(row => row.verified)), period)
           : resultForCheckedSource("compliance", complianceRead, complianceCosts.reduce((sum, row) => sum + row.amountPaise, 0), refsFor(complianceCosts), ["compliance", "source-completeness:fixed-costs"]),
-      manualPreBusinessCosts: resultForCheckedSource("manual-pre-business-costs", manualRecoveryRead, manualRecovery.reduce((sum, row) => sum + row.amountPaise, 0), manualRecovery.flatMap(row => [{ sourceId: row.sourceId, revision: row.revision }, ...(row.sourceRefs ?? [])]), ["manual-pre-business-costs"]),
+      manualPreBusinessCosts: resultForCheckedSource("manual-pre-business-costs", manualRecoveryRead, manualRecovery.reduce((sum, row) => sum + row.amountPaise, 0), manualRecovery.flatMap(row => row.sourceRefs ?? [{ sourceId: row.sourceId, revision: row.revision }]), ["manual-pre-business-costs"]),
       sourceCompleteness: completenessRead.status === "rejected"
         ? { componentId: "source-completeness", status: "unavailable" as const,
             reason: completenessRead.reason instanceof Error ? completenessRead.reason.message : String(completenessRead.reason),
