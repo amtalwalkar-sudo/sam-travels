@@ -24,7 +24,7 @@ export function buildPerformanceRecoveryFromCanonicalDailyV1(
   toExclusive: string,
   rows: readonly PerformancePreBusinessRecoveryDailyV1[],
 ): PerformanceRecoveryV1 {
-  const validDate = (value: string) => /^\\d{4}-\\d{2}-\\d{2}$/.test(value) &&
+  const validDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) &&
     Number.isFinite(Date.parse(value + "T00:00:00.000Z")) &&
     new Date(value + "T00:00:00.000Z").toISOString().slice(0, 10) === value;
   if (!validDate(from) || !validDate(toExclusive) || toExclusive <= from) {
