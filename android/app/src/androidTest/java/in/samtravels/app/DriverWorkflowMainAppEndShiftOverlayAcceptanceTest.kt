@@ -86,8 +86,16 @@ class DriverWorkflowMainAppEndShiftOverlayAcceptanceTest : DriverOverlayServiceP
                             !preferences.getBoolean("overlay_activation_pending", false) },
                     )
                     assertTrue(
-                        "The native overlay service/panel must disappear after Room becomes idle",
+                        "The native overlay service must stop after Room becomes idle",
                         waitUntil(15_000) { !isOverlayServiceRunning(app) },
+                    )
+                    assertTrue(
+                        "The actual overlay panel must be detached, not merely hidden behind the app",
+                        waitUntil(10_000) {
+                            findNode(instrumentation.uiAutomation) {
+                                it.text?.toString()?.startsWith("Sam Travels · ") == true
+                            } == null
+                        },
                     )
 
                     // Recreate the actual app Activity. Its onResume path is the
