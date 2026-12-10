@@ -48,19 +48,19 @@ class DriverWorkflowMainAppEndShiftOverlayAcceptanceTest : DriverOverlayServiceP
                         waitUntil(10_000) { isOverlayServiceRunning(app) },
                     )
 
+                    assertTrue(
+                        "The main-app End Shift control must finish loading and become enabled",
+                        awaitMainAppJavascript(activity,
+                            "(() => { const input = [...document.querySelectorAll('.driver-card input')].find(node => node.closest('label')?.textContent?.includes('Shift-end odometer')); const button = [...document.querySelectorAll('.driver-card button')].find(node => node.textContent?.trim() === 'End shift'); return input instanceof HTMLInputElement && button instanceof HTMLButtonElement && !button.disabled; })()"),
+                    )
                     val dispatchEndShift = """
                         (() => {
-                          const input = [...document.querySelectorAll('.driver-card input')]
-                            .find(node => node.closest('label')?.textContent?.includes('Shift-end odometer'));
                           const button = [...document.querySelectorAll('.driver-card button')]
                             .find(node => node.textContent?.trim() === 'End shift');
-                          if (!(input instanceof HTMLInputElement) || !(button instanceof HTMLButtonElement) || button.disabled) {
+                          if (!(button instanceof HTMLButtonElement) || button.disabled) {
                             window.__mainAppEndShift = 'control_not_ready';
                             return;
                           }
-                          const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
-                          setter.call(input, '1000');
-                          input.dispatchEvent(new Event('input', { bubbles: true }));
                           window.__mainAppEndShift = 'dispatched';
                           button.click();
                         })()
