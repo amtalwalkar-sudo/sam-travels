@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BusinessStartDateCostAllocationService } from "../packages/application/src/business-start-date-cost-allocation-service";
 import type { PreBusinessRecoverySourceV1 } from "../packages/domain/src/performance-calculation-v1";
-
 const loanId = "feature:finance:loan:123e4567-e89b-42d3-a456-426614174000";
 const loan = {
   id: loanId, schemaVersion: 1, createdAt: "2026-01-01T00:00:00.000Z",
@@ -77,7 +76,6 @@ function createService(options: { settlement?: boolean; overlap?: boolean; recor
     manualPreBusinessCosts as never,
   );
 }
-
 describe("BusinessStartDateCostAllocationService", () => {
   it("reads EMI allocation without touching Compliance records or correction chains", async () => {
     let complianceReads = 0;
@@ -89,7 +87,6 @@ describe("BusinessStartDateCostAllocationService", () => {
       .toBe(true);
     expect(report.result.sources.some(source => source.sourceKind === "emi")).toBe(true);
   });
-
   it("does not persist a component-only report as canonical combined allocation provenance", async () => {
     const records = new Map<string, any>();
     const repository = {
@@ -106,7 +103,6 @@ describe("BusinessStartDateCostAllocationService", () => {
     expect(report.provenanceHistory).toBeUndefined();
     expect(records.size).toBe(0);
   });
-
   it("reads Compliance allocation without touching loans, prepayments, or EMI payments", async () => {
     let loanReads = 0;
     const report = await createService({
@@ -150,12 +146,10 @@ describe("BusinessStartDateCostAllocationService", () => {
       () => "2026-11-13T00:00:00.000Z",
       repository as never,
     );
-
     await expect(service.getReport()).resolves.toMatchObject({ businessStartDate: "2026-02-15" });
     expect(records.get(draftId)?.revision).toBe(2);
     expect(records.get(complianceRecord.id)?.revision).toBe(complianceRecord.revision);
   });
-
   it("rejects a mixed-revision direct allocation read before persisting provenance", async () => {
     const records = new Map<string, any>([[complianceRecord.id, complianceRecord]]);
     const repository = {
@@ -186,14 +180,12 @@ describe("BusinessStartDateCostAllocationService", () => {
       () => "2026-11-13T00:00:00.000Z",
       repository as never,
     );
-
     await expect(service.getReport()).rejects.toThrow(
       "business_start_date_cost_allocation_source_snapshot_changed_during_calculation",
     );
     expect([...records.keys()]).toEqual([complianceRecord.id]);
     expect(records.get(complianceRecord.id)?.revision).toBe(complianceRecord.revision + 1);
   });
-
 
   it("composes EMI, Compliance and dated manual costs exactly once in one shared 18-month pool", async () => {
     const manualId = "feature:performance:pre-business-cost:55555555-5555-4555-8555-555555555555";
@@ -220,7 +212,6 @@ describe("BusinessStartDateCostAllocationService", () => {
     expect(summaries[0].daily.reduce((sum, row) => sum + row.amountPaise, 0)).toBe(15_000);
     expect(report.result.sources.filter(source => source.sourceId === manualId)).toHaveLength(1);
   });
-
   it("isolates manual source failure while retaining successful EMI and Compliance allocation members", async () => {
     const report = await createService({}, undefined, {
       async listEntries() { throw new Error("manual_source_unavailable"); },
@@ -229,7 +220,6 @@ describe("BusinessStartDateCostAllocationService", () => {
     expect(report.result.sources.some(source => source.sourceKind === "emi")).toBe(true);
     expect(report.result.sources.some(source => source.sourceKind === "compliance")).toBe(true);
   });
-
   it("preserves Compliance and manual members when the independent EMI source fails", async () => {
     const report = await createService({
       onLoanRead: () => { throw new Error("emi_source_unavailable"); },
@@ -243,7 +233,6 @@ describe("BusinessStartDateCostAllocationService", () => {
     expect(report.result.sources.some(source => source.sourceKind === "compliance")).toBe(true);
     expect(report.result.sources.some(source => source.sourceKind === "manual")).toBe(true);
   });
-
   it("preserves EMI and manual members when the independent Compliance source fails", async () => {
     const report = await createService({
       onComplianceRead: () => { throw new Error("compliance_source_unavailable"); },
@@ -257,7 +246,6 @@ describe("BusinessStartDateCostAllocationService", () => {
     expect(report.result.sources.some(source => source.sourceKind === "emi")).toBe(true);
     expect(report.result.sources.some(source => source.sourceKind === "manual")).toBe(true);
   });
-
   it("withholds undated manual costs for review and excludes post-start entries from the pre-business pool", async () => {
     const report = await createService({}, undefined, {
       async listEntries() { return [
@@ -272,7 +260,6 @@ describe("BusinessStartDateCostAllocationService", () => {
     expect(report.result.sources.some(source => source.sourceId === "manual-on-start" || source.sourceId === "manual-after-start")).toBe(false);
     expect(report.result.withheldAmountPaise).toBe(600);
   });
-
   it("rebuilds current Compliance and effective prepayment EMI schedule allocations from owner services", async () => {
     const report = await createService().getReport();
     expect(report.businessStartDate).toBe("2026-02-15");
@@ -282,7 +269,6 @@ describe("BusinessStartDateCostAllocationService", () => {
     expect(report.result.daily.every(item => item.date >= report.businessStartDate)).toBe(true);
     expect(report.result.monthly.reduce((sum,item)=>sum+item.amountPaise,0)).toBe(10_000);
   });
-
   it("carries Compliance correction-chain references into the allocation provenance", async () => {
     const records = new Map<string, any>();
     const repository = {
@@ -301,7 +287,6 @@ describe("BusinessStartDateCostAllocationService", () => {
     });
     expect([...records.values()][0].data.canonicalInputs).toContain("historical-correction:compliance-premium");
   });
-
   it("uses the corrected Compliance premium in the pre-business pool without mutating the source record", async () => {
     const corrected = {
       ...complianceRecord,
@@ -317,7 +302,6 @@ describe("BusinessStartDateCostAllocationService", () => {
     });
     expect(complianceRecord.data.totalCostPaise).toBe(1_000);
   });
-
   it("keeps a pre-start Compliance source in the pool and allocates a post-start renewal normally", async () => {
     const renewal = {
       ...complianceRecord,
@@ -352,7 +336,6 @@ describe("BusinessStartDateCostAllocationService", () => {
     expect(complianceRecord.data.totalCostPaise).toBe(1_000);
     expect(complianceRecord.data.validTo).toBe("2026-02-28");
   });
-
   it("stops EMI allocation at the settlement date and retains only historical paid-through cost", async () => {
     const report = await createService({ settlement: true }).getReport();
     const emiSources = report.result.sources.filter(item => item.sourceKind === "emi" &&
@@ -365,7 +348,6 @@ describe("BusinessStartDateCostAllocationService", () => {
     expect(report.result.allocatedAmountPaise).toBe(6_900);
     expect(report.result.historicalAmountPaise).toBe(0);
   });
-
   it("preserves the outgoing schedule's open period exactly once after prepayment", async () => {
     const report = await createService().getReport();
     const pool = report.result.sources.find(item => item.sourceKind === "pre-business-pool");
@@ -379,7 +361,6 @@ describe("BusinessStartDateCostAllocationService", () => {
     expect(current.map(item => item.sourceAmountPaise)).toEqual([3_100]);
     expect(report.result.allocatedAmountPaise).toBe(10_000);
   });
-
   it("retains deterministic provenance once per unique input state across repeat reads", async () => {
     const records = new Map<string, any>();
     const repository = {
@@ -399,7 +380,6 @@ describe("BusinessStartDateCostAllocationService", () => {
     expect(records.size).toBe(1);
     expect([...records.values()][0].data.canonicalInputs).toContain("2026-02-15");
   });
-
   it("withholds complete pre-start Compliance sources while their overlap remains unresolved", async () => {
     const report = await createService({ overlap: true }).getReport();
     const compliance = report.result.sources.filter(item => item.sourceKind === "compliance");
@@ -407,7 +387,6 @@ describe("BusinessStartDateCostAllocationService", () => {
     expect(report.result.withheldAmountPaise).toBe(2_000);
     expect(report.result.sources.find(item => item.sourceKind === "pre-business-pool")?.sourceAmountPaise).toBe(5_900);
   });
-
   it("fails closed if Business Start Date has not been configured", async () => {
     const service = createService();
     const missingSettings = new BusinessStartDateCostAllocationService(
