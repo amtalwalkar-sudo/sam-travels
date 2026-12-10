@@ -232,6 +232,17 @@ implements PerformanceDriverTargetReadModel, PerformanceManualPreBusinessCostRea
       throw new Error("performance_pre_business_cost_date_assignment_source_stale");
     }
     const all = await this.records.list();
+    const commandReplay = all.find(row => row.data.kind === "pre_business_cost_date_assignment" &&
+      row.data.commandId === input.commandId.toLowerCase());
+    if (commandReplay) {
+      if (commandReplay.data.kind !== "pre_business_cost_date_assignment" ||
+          commandReplay.data.sourceId !== input.sourceId || commandReplay.data.sourceRevision !== source.revision ||
+          commandReplay.data.afterBusinessDate !== input.afterBusinessDate ||
+          commandReplay.data.reason !== input.reason.trim()) {
+        throw new Error("performance_pre_business_cost_date_assignment_idempotency_conflict");
+      }
+      return commandReplay as RecordEnvelope<PerformancePreBusinessCostDateAssignmentRecordV1>;
+    }
     const chain = all.filter(row => row.data.kind === "pre_business_cost_date_assignment" &&
       row.data.sourceId === input.sourceId).sort((a,b) =>
         (a.data.kind === "pre_business_cost_date_assignment" ? a.data.chainRevision : 0) -
@@ -260,7 +271,19 @@ implements PerformanceDriverTargetReadModel, PerformanceManualPreBusinessCostRea
       const replay = await this.records.replayOperation(input.operation, id, data);
       if (replay) return replay as RecordEnvelope<PerformancePreBusinessCostDateAssignmentRecordV1>;
     }
-    return this.records.create({ id, data, source: input.source, operation: input.operation, now: input.now }) as Promise<RecordEnvelope<PerformancePreBusinessCostDateAssignmentRecordV1>>;
+    try {
+      return await this.records.create({ id, data, source: input.source, operation: input.operation, now: input.now })
+        as RecordEnvelope<PerformancePreBusinessCostDateAssignmentRecordV1>;
+    } catch (error) {
+      const committed = await this.records.get(id);
+      if (committed?.data.kind === "pre_business_cost_date_assignment" &&
+          committed.data.commandId === input.commandId.toLowerCase() &&
+          committed.data.afterBusinessDate === input.afterBusinessDate &&
+          committed.data.reason === input.reason.trim()) {
+        return committed as RecordEnvelope<PerformancePreBusinessCostDateAssignmentRecordV1>;
+      }
+      throw error;
+    }
   }
 
   async listEntries(): Promise<readonly PreBusinessRecoverySourceV1[]> {
