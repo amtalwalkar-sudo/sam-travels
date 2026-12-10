@@ -14,6 +14,7 @@ export type DailyCostAllocationV1 = Readonly<{
   sourceKind: "compliance" | "emi" | "manual" | "pre-business-pool";
   sourceVersion: number;
   scheduleVersion?: number;
+  sourceRefs?: readonly Readonly<{ sourceId: string; revision: number }>[];
 }>;
 export type AllocationDispositionV1 = "allocated" | "pre_business_historical" | "pre_business_pool_summary" | "overlap_review_required" | "source_review_required";
 export type CostAllocationSourceResultV1 = Readonly<{
@@ -258,6 +259,7 @@ export function allocatePreBusinessCostPoolV1(
         date: aggregateRow.date, amountPaise, sourceId: member.sourceId,
         sourceKind: member.sourceKind, sourceVersion: member.sourceVersion,
         ...(member.scheduleVersion !== undefined ? { scheduleVersion: member.scheduleVersion } : {}),
+        ...(member.sourceRefs?.length ? { sourceRefs: Object.freeze(member.sourceRefs.map(ref => Object.freeze({ ...ref }))) } : {}),
       }));
     });
     remainingTotal -= aggregateRow.amountPaise;
