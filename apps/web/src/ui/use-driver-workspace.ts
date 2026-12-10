@@ -16,6 +16,7 @@ import { HISTORICAL_TRIP_BACKFILL_PREFIX } from "../../../../packages/applicatio
 import { recordBrowserDiagnostic } from "../diagnostics";
 import type { LocationEvidenceRecordV1 } from "../../../../packages/domain/src/location-evidence";
 import { useDriverTimeline } from "./use-driver-timeline";
+import { useDriverOdometerDrafts } from "./use-driver-odometer-drafts";
 
 
 export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository: RecordRepository & AtomicRecordRepository) {
@@ -43,6 +44,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
   }, []);
 
   const timeline = useDriverTimeline(repo, workflow);
+  const odometerWorkspace = useDriverOdometerDrafts(platformRepository, driver);
 
   useEffect(() => { setReady(true); }, []);
 
@@ -199,6 +201,9 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
     try {
       const result = await workflow.retryBackground(eventId);
       setDriver(result.snapshot);
+      if (eventType === "shift_start" || eventType === "shift_end" || eventType === "shift_rotate") {
+        await odometerWorkspace.clearOdometerDraftAfter(eventType, result.snapshot.shiftId);
+      }
       const items = await workflow.pending();
       setPending(items);
       const evidence = await workflow.evidence();
@@ -232,8 +237,8 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
     }
   }
 
-  async function dispatch(eventType: DriverTransitionCommand["eventType"], odometerKm?: number) {
-    if (!workflow || !driver || driverBusy) return;
+  async function dispatch(eventType: DriverTransitionCommand["eventType"], odometerKm?: number): Promise<boolean> {
+    if (!workflow || !driver || driverBusy) return false;
     setDriverBusy(true);
     setDriverMessage("Action received · saving pending intent");
     try {
@@ -273,9 +278,11 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
             ? "Action retained · " + (actionItem.reason ?? "location needs attention")
             : "Action saved · GPS verification continuing in the background",
       );
+      return true;
     } catch (cause) {
       void recordBrowserDiagnostic({ subsystem: "workflow", operation: "dispatch_transition", failureCategory: "workflow", recoveryResult: "operation_failed" });
       setDriverMessage(cause instanceof Error ? cause.message : "Unable to queue action");
+      return false;
     } finally {
       setDriverBusy(false);
     }
@@ -339,6 +346,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
     repo, error, ready, driver, tripHistory, pending, gpsEvidencePending, gpsEvidenceFailed, gpsEvidenceFailures, pendingBlocksWorkflow, pendingBlocksShiftEnd, pendingBoundary, boundaryAt, driverBusy, driverMessage,
     ...cancellationFees,
     ...completedTripFinancials,
+    ...odometerWorkspace,
     shiftOn, tripOn, localClock, elapsed,
     actions: { retry, dispatch,
       updateCancellationFeeDraft: cancellationFees.updateCancellationFeeDraft,
