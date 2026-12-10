@@ -21,7 +21,8 @@ export function applyFullCostFuelProjectionV1(input: {
 }): void {
   try {
   const historical = projectFuelHistoricalDailyAllocationsV1({
-    purchases: input.fuelPurchases.map(item => ({ id: item.id, revision: item.revision, data: item.data })),
+    purchases: input.fuelPurchases.filter(item => item.data.vehicleId === input.vehicleId)
+      .map(item => ({ id: item.id, revision: item.revision, data: item.data })),
     intervals: input.fuelIntervals,
     dailyDistances: [...input.distanceByDate].map(([date, distance]) => ({
       date, complete: distance.complete, businessKm: distance.businessKm, entries: distance.entries,
