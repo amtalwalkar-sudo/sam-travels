@@ -337,7 +337,7 @@ describe("PerformanceCalculationServiceV1", () => {
     const admin = new PerformanceAdminSettingsServiceV1(repository);
     const command = {
       commandId: "55555555-5555-4555-8555-555555555555",
-      amountPaise: 18_000, note: "Launch preparation", source: "web" as const,
+      amountPaise: 18_000, note: "Launch preparation", businessDate: "2026-03-01", source: "web" as const,
     };
     const [created, retried] = await Promise.all([
       admin.createPreBusinessCost(command), admin.createPreBusinessCost(command),
@@ -378,7 +378,7 @@ describe("PerformanceCalculationServiceV1", () => {
     await admin.setMonthlyDriverTargetPaise(50_000, "web");
     const base = sources();
     const readModels: PerformanceCalculationReadModelsV1 = {
-      ...base, driverTarget: admin, manualPreBusinessCosts: admin,
+      ...base, driverTarget: admin, manualPreBusinessCosts: { listDailyManualRecovery: async () => [] },
     };
     const result = await new PerformanceCalculationServiceV1(readModels)
       .calculate("2026-03-16", "2026-03-16");
