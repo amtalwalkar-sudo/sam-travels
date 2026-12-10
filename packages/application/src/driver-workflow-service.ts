@@ -294,7 +294,7 @@ export class DriverWorkflowService {
     } else {
       const evidence = await this.repository.getGpsEvidence(eventId);
       if (evidence?.status === "failed") {
-        if (!isWithinGpsRecoveryWindow(evidence.transitionAt)) {
+        if (!isWithinEvidencePolicyWindow(evidence)) {
           return { status: "recorded", snapshot: await this.snapshot(), reason: "gps_recovery_window_expired" };
         }
         await this.repository.reactivateGpsEvidence(eventId);
