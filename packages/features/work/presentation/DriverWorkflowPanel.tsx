@@ -3,6 +3,8 @@ import { SwipeActionBar } from "./SwipeActionBar";
 import { driverPresentationCssVars } from "./driver-presentation";
 import type { DriverStateProjection, DriverTransitionCommand } from "../../../core/src/commands";
 
+type DriverOdometerDraft = Readonly<{ shiftStart: string; shiftEnd: string; boundary: string }>;
+
 type CompletedTripFinancialDraft = {
   fare: string;
   toll: string;
@@ -25,6 +27,8 @@ export type DriverWorkflowWorkspace = Readonly<{
   driverMessage: string;
   shiftOn: boolean;
   hasWorkDriverSelection: boolean;
+  odometerDrafts: DriverOdometerDraft;
+  odometerDraftsReady: boolean;
   pendingCancellationFees: ReadonlyArray<{ id: string; data: { tripId: string } }>;
   cancellationFeeDrafts: Readonly<Record<string, string>>;
   cancellationFeeBusy: boolean;
@@ -38,7 +42,8 @@ export type DriverWorkflowWorkspace = Readonly<{
   }>>;
   actions: Readonly<{
     retry: (eventId: string) => Promise<void>;
-    dispatch: (eventType: DriverTransitionCommand["eventType"], odometerKm?: number) => Promise<void>;
+    dispatch: (eventType: DriverTransitionCommand["eventType"], odometerKm?: number) => Promise<boolean>;
+    updateOdometerDraft: (field: "shiftStart" | "shiftEnd" | "boundary", value: string) => Promise<void>;
     updateCancellationFeeDraft: (tripId: string, value: string) => Promise<void>;
     submitCancellationFee: (tripId: string) => Promise<void>;
     updateCompletedTripFinancialDraft: (tripId: string, field: "fare" | "toll" | "tollPayer" | "parking" | "parkingPayer", raw: string) => Promise<void>;
