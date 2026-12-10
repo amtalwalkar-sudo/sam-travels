@@ -46,7 +46,10 @@ export function composeBreakevenOutputSummariesV1(input: {
   const outputSummary = (includeChallans: boolean): BreakevenOutputSummaryV1 => {
     const requiredIds = ["fuel", "maintenance", "platform-fees", "miscellaneous-expenses", "compliance", "emi", "pre-business-recovery",
       ...(includeChallans ? ["paid-challans"] : [])];
-    const required = requiredIds.map(id => componentResults[id]);
+    const required = requiredIds.map(id => componentResults[id] ?? {
+      componentId: id, status: "unavailable" as const,
+      reason: "No source-read readiness evidence exists for " + id + ".",
+    });
     const prerequisites = Object.values(sharedPrerequisites);
     const unavailable = [...required, ...prerequisites].filter(item => item.status === "unavailable");
     const missing = [...required, ...prerequisites].filter(item => item.status !== "available");
@@ -60,7 +63,7 @@ export function composeBreakevenOutputSummariesV1(input: {
       ...(componentResults["miscellaneous-expenses"].status === "available" ? ["miscellaneous" as const] : []),
       ...(componentResults.compliance.status === "available" ? ["compliance" as const] : []),
       ...(componentResults.emi.status === "available" ? ["emi" as const] : []),
-      ...(componentResults["pre-business-recovery"].status === "available" ? ["pre-business-manual-recovery" as const] : []),
+      ...(componentResults["pre-business-recovery"]?.status === "available" ? ["pre-business-manual-recovery" as const] : []),
       ...(includeChallans && componentResults["paid-challans"].status === "available" ? ["traffic-challan" as const] : []),
     ]);
     const rowSubtotal = (row: BreakevenDailyResultV1) => [...includedKinds]
