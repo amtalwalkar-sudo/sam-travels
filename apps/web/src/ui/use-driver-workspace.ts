@@ -32,7 +32,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
   const [pending, setPending] = useState<{ command: DriverTransitionCommand; status: string; reason?: string }[]>([]);
   const [gpsEvidencePending, setGpsEvidencePending] = useState(0);
   const [gpsEvidenceFailed, setGpsEvidenceFailed] = useState(0);
-  const [gpsEvidenceFailures, setGpsEvidenceFailures] = useState<Array<{ eventId: string; reason?: string; transitionAt: string }>>([]);
+  const [gpsEvidenceFailures, setGpsEvidenceFailures] = useState<Array<{ eventId: string; reason?: string; transitionAt: string; policyVersion: "location-evidence.v1" | "gps-event-fix-v2" }>>([]);
   const [driverBusy, setDriverBusy] = useState(false);
   const [driverMessage, setDriverMessage] = useState("Restoring driver state…");
   const [hasWorkDriverSelection, setHasWorkDriverSelection] = useState(false);
@@ -370,10 +370,10 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
 function failedDriverEvidence(
   evidence: readonly LocationEvidenceRecordV1[],
   pending: readonly { command: DriverTransitionCommand }[],
-): Array<{ eventId: string; reason?: string; transitionAt: string }> {
+): Array<{ eventId: string; reason?: string; transitionAt: string; policyVersion: "location-evidence.v1" | "gps-event-fix-v2" }> {
   const pendingIds = new Set(pending.map(item => item.command.eventId));
   return evidence.filter(item => item.subjectType === "driver_event" && item.status === "failed" &&
     !pendingIds.has(item.subjectId)).map(item => ({
-      eventId: item.subjectId, reason: item.reason, transitionAt: item.transitionAt,
+      eventId: item.subjectId, reason: item.reason, transitionAt: item.transitionAt, policyVersion: item.policyVersion,
     }));
 }
