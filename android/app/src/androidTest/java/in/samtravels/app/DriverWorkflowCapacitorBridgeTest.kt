@@ -197,7 +197,7 @@ class DriverWorkflowCapacitorBridgeTest {
             )
             fun command(eventId: String, eventType: String, priorState: String, revision: Int,
                 odometer: JSONObject? = null, rotation: JSONObject? = null): JSONObject {
-                val transitionAt = if (eventType == "shift_rotate") boundary.plusSeconds(1).toString()
+                val transitionAt = if (eventType == "shift_rotate") boundary.plusSeconds(1).toInstant().toString()
                     else java.time.Instant.now().toString()
                 return JSONObject()
                     .put("schemaVersion", 1)
@@ -245,10 +245,15 @@ class DriverWorkflowCapacitorBridgeTest {
                 instrumentation.runOnMainSync {
                     activity!!.getBridge().getWebView().evaluateJavascript(expression, null)
                 }
+                val committed = awaitJavascript(
+                    activity!!, "window.__coordinatorCommit === 'committed'", 20_000,
+                )
+                val finalCommitStatus = javascriptValue(
+                    activity!!, "window.__coordinatorCommit || 'missing'",
+                )
                 assertTrue(
-                    "$eventType should commit through the production Capacitor Room adapter; " +
-                        javascriptValue(activity!!, "window.__coordinatorCommit || 'pending'"),
-                    awaitJavascript(activity!!, "window.__coordinatorCommit === 'committed'", 20_000),
+                    "$eventType should commit through the production Capacitor Room adapter; status=$finalCommitStatus",
+                    committed,
                 )
             }
 
