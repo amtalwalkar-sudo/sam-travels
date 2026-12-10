@@ -74,6 +74,54 @@ export function projectFuelHistoricalDailyAllocationsV1(input: {
   };
   const completed = input.intervals.filter(item => item.status === "available" &&
     item.endCheckpointId && item.distanceKm && item.spendPaise);
+
+  // One-time bootstrap: use the first completed interval's measured average
+  // only for confirmed business kilometres completed before the first Fuel record.
+  // A shift crossing the first-purchase instant is intentionally not split because
+  // this source model has no authoritative intra-shift odometer timestamp.
+  const firstPurchase = [...input.purchases].sort((a, b) =>
+    a.data.occurredAt.localeCompare(b.data.occurredAt) || a.id.localeCompare(b.id))[0];
+  const bootstrapInterval = completed.map(interval => ({
+    interval, opening: purchaseById.get(interval.startCheckpointId),
+  })).filter(item => item.opening && firstPurchase &&
+    Date.parse(item.opening.data.occurredAt) >= Date.parse(firstPurchase.data.occurredAt))
+    .sort((a, b) => a.opening!.data.occurredAt.localeCompare(b.opening!.data.occurredAt))[0]?.interval;
+
+  if (firstPurchase && bootstrapInterval?.distanceKm && bootstrapInterval.spendPaise) {
+    for (const daily of input.dailyDistances) {
+      if (!daily.complete) continue;
+      for (const shift of daily.entries) {
+        if (typeof shift.shiftStartedAt !== "string" || typeof shift.shiftEndedAt !== "string" ||
+            !Number.isFinite(Date.parse(shift.shiftStartedAt)) ||
+            !Number.isFinite(Date.parse(shift.shiftEndedAt)) ||
+            Date.parse(shift.shiftStartedAt) >= Date.parse(shift.shiftEndedAt) ||
+            Date.parse(shift.shiftEndedAt) >= Date.parse(firstPurchase.data.occurredAt) ||
+            shift.allocationStatus !== "allocated" ||
+            typeof shift.shiftId !== "string" || !shift.shiftId ||
+            typeof shift.shiftStartEventId !== "string" || typeof shift.shiftEndEventId !== "string" ||
+            !Number.isSafeInteger(shift.startOdometerKm) || !Number.isSafeInteger(shift.endOdometerKm) ||
+            !Number.isSafeInteger(shift.businessKm) || shift.businessKm < 0 ||
+            shift.endOdometerKm! - shift.startOdometerKm! !== shift.businessKm ||
+            shift.endOdometerKm! > firstPurchase.data.odometerKm) continue;
+        if (shift.businessKm === 0) continue;
+        const row = ensure(daily.date);
+        row.businessKm = safeAdd(row.businessKm, shift.businessKm);
+        row.coveredKm = safeAdd(row.coveredKm, shift.businessKm);
+        row.fuelCostPaise = safeAdd(row.fuelCostPaise,
+          amountForKm(shift.businessKm, bootstrapInterval.spendPaise, bootstrapInterval.distanceKm));
+        row.shiftIds.add(shift.shiftId);
+        row.eventIds.add(shift.shiftStartEventId);
+        row.eventIds.add(shift.shiftEndEventId);
+        row.purchaseRevisions.set(firstPurchase.id, firstPurchase.revision);
+        bootstrapInterval.sourcePurchaseIds.forEach((id, index) => {
+          const purchase = purchaseById.get(id);
+          if (purchase) row.purchaseRevisions.set(id,
+            bootstrapInterval.sourceRevisions[index] ?? purchase.revision);
+        });
+      }
+    }
+  }
+
   for (const interval of completed) {
     const opening = purchaseById.get(interval.startCheckpointId);
     const closing = purchaseById.get(interval.endCheckpointId!);
