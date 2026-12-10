@@ -346,6 +346,7 @@ export class FullCostBreakevenService {
           kind: row.sourceKind === "compliance" ? "compliance" : row.sourceKind === "manual" ? "pre-business-manual-recovery" : "emi",
           sourceId: row.sourceId, sourceRevision: row.sourceVersion,
           ...(row.scheduleVersion !== undefined ? { scheduleVersion: row.scheduleVersion } : {}),
+          ...(row.sourceRefs?.length ? { sourceRefs: row.sourceRefs } : {}),
         });
       }
     }
