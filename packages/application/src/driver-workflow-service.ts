@@ -372,6 +372,10 @@ export function createDriverCommandV2(
 }
 
 function isWithinEvidencePolicyWindow(evidence: LocationEvidenceRecordV1, nowMs = Date.now()): boolean {
-  const transitionMs = Date.parse(evidence.transitionAt);
-  return Number.isFinite(transitionMs) && Math.abs(nowMs - transitionMs) <= locationEvidenceWindowMs(evidence.policyVersion);
+  try {
+    const transitionMs = Date.parse(evidence.transitionAt);
+    return Number.isFinite(transitionMs) && Math.abs(nowMs - transitionMs) <= locationEvidenceWindowMs(evidence.policyVersion);
+  } catch {
+    return false;
+  }
 }
