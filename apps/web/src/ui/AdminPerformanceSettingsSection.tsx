@@ -33,6 +33,7 @@ export function AdminPerformanceSettingsSection() {
   const [entries, setEntries] = useState<Awaited<ReturnType<typeof services.performanceSettings.listEntries>>>([]);
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
+  const [businessDate, setBusinessDate] = useState("");
   const [preBusinessCopy, setPreBusinessCopy] = useState<Awaited<ReturnType<typeof services.formRuntime.open>>>();
   const preBusinessInstanceId = useRef<string | undefined>(undefined);
   const [loading, setLoading] = useState(true);
@@ -74,6 +75,7 @@ export function AdminPerformanceSettingsSection() {
         setPreBusinessCopy(pendingCost);
         setAmount(String(pendingCost.values.amountRupees ?? ""));
         setNote(String(pendingCost.values.note ?? ""));
+        setBusinessDate(String(pendingCost.values.businessDate ?? ""));
       }
       setEntries(currentEntries);
       setMessage("");
@@ -138,13 +140,16 @@ export function AdminPerformanceSettingsSection() {
     setMessage("");
     try {
       const value = Number(amount);
-      if (!Number.isFinite(value) || value <= 0 || !Number.isSafeInteger(Math.round(value * 100)) || !note.trim()) {
+      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(businessDate) || !Number.isFinite(Date.parse(businessDate + "T00:00:00.000Z")) ||
+          new Date(businessDate + "T00:00:00.000Z").toISOString().slice(0, 10) !== businessDate ||
+          !Number.isFinite(value) || value <= 0 || !Number.isSafeInteger(Math.round(value * 100)) || !note.trim()) {
         throw new Error("performance_pre_business_cost_invalid");
       }
       const instanceId = preBusinessInstanceId.current ?? crypto.randomUUID();
       preBusinessInstanceId.current = instanceId;
       let copy = await services.formRuntime.open(PRE_BUSINESS_COST_FORM_V1, instanceId);
       if (copy.status !== "pending") {
+        copy = await services.formRuntime.update(PRE_BUSINESS_COST_FORM_V1, copy, "businessDate", businessDate);
         copy = await services.formRuntime.update(PRE_BUSINESS_COST_FORM_V1, copy, "amountRupees", value);
         copy = await services.formRuntime.update(PRE_BUSINESS_COST_FORM_V1, copy, "note", note.trim());
       }
@@ -154,6 +159,7 @@ export function AdminPerformanceSettingsSection() {
       setPreBusinessCopy(undefined);
       setAmount("");
       setNote("");
+      setBusinessDate("");
       await refresh();
       setMessage("Pre-business cost entry saved.");
     } catch (error) {
@@ -164,6 +170,7 @@ export function AdminPerformanceSettingsSection() {
           if (pending.status === "pending") {
             setAmount(String(pending.values.amountRupees ?? ""));
             setNote(String(pending.values.note ?? ""));
+            setBusinessDate(String(pending.values.businessDate ?? ""));
           }
         } catch {
           // Preserve the original failure; the pending intent remains in the shared form repository.
@@ -176,7 +183,7 @@ export function AdminPerformanceSettingsSection() {
   }
 
   return <div className="admin-capability-panel">
-    <p className="admin-hint">The Driver Target is a fixed rupee surplus amount per calendar month, not a percentage. Performance prorates it by the included calendar days for partial-month date ranges.</p>
+    <p className="admin-hint">The Driver Target is a fixed monthly rupee surplus. Only the Business-Start-Date month is prorated; every later month carries the full target. Passbook progress accrues gradually across calendar days.</p>
     {loading ? <p className="admin-hint">Loading Performance settings…</p> : <>
       <form className="admin-capability-form" onSubmit={saveTarget}>
         <label>Monthly Driver Target (₹)
@@ -242,8 +249,12 @@ export function AdminPerformanceSettingsSection() {
       </>}
       <div className="admin-form-divider" />
       <h3>Pre-business costs</h3>
-      <p className="admin-hint">Add each cost incurred before the actual business start date separately, with a note. Each eligible entry is recovered over the 18-month period beginning on that date.</p>
+      <p className="admin-hint">Add each cost incurred before the actual business start date separately, with a note. Each eligible entry dated strictly before Business Start Date is recovered in the shared 18-month pool. Undated entries require review and are excluded until assigned their actual effective date.</p>
       <form className="admin-capability-form" onSubmit={addPreBusinessCost}>
+        <label>Date incurred
+          <input required type="date" disabled={savingEntry || preBusinessCopy?.status === "pending"} value={businessDate}
+            onChange={event => setBusinessDate(event.target.value)} />
+        </label>
         <label>Amount (₹)
           <input required type="number" min="0.01" step="0.01" disabled={savingEntry || preBusinessCopy?.status === "pending"} value={amount}
             onChange={event => setAmount(event.target.value)} />
@@ -253,7 +264,7 @@ export function AdminPerformanceSettingsSection() {
             onChange={event => setNote(event.target.value)} />
         </label>
         <div className="loan-form-actions">
-          <button className="admin-primary" type="submit" disabled={savingEntry || !amount || !note.trim()}>
+          <button className="admin-primary" type="submit" disabled={savingEntry || !businessDate || !amount || !note.trim()}>
             {savingEntry ? "Saving…" : "Add pre-business cost"}
           </button>
         </div>
@@ -264,7 +275,7 @@ export function AdminPerformanceSettingsSection() {
         {entries.map(entry => <li key={entry.sourceId}>
           <strong>₹{rupees(entry.amountPaise)}</strong>
           <span>{entry.note}</span>
-          <small>Revision {entry.revision}</small>
+          <small>{entry.businessDate ? "Effective date " + entry.businessDate : "Review required · no effective date"} · Revision {entry.revision}</small>
         </li>)}
       </ul>}
     </>}
