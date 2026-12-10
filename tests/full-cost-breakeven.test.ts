@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { calculateFullCostBreakevenV1, type BreakevenInputV1 } from "../packages/domain/src/full-cost-breakeven";
 
 function fixture(overrides: Partial<BreakevenInputV1> = {}): BreakevenInputV1 {
-  return {
+  const input: BreakevenInputV1 = {
     from: "2026-11-01", to: "2026-11-02",
     dailyActivity: [
       { date: "2026-11-01", businessKm: 100, fuelCostPaisePerKm: { numerator: "150", denominator: "1" },
@@ -21,6 +21,11 @@ function fixture(overrides: Partial<BreakevenInputV1> = {}): BreakevenInputV1 {
     ],
     ...overrides,
   };
+  return { ...input, completeness: [
+    ...input.completeness,
+    ...(input.completeness.some(item => item.source === "manual-pre-business-costs")
+      ? [] : [{ source: "manual-pre-business-costs", status: "complete" as const }]),
+  ] };
 }
 
 describe("Full-cost breakeven calculation v1", () => {
