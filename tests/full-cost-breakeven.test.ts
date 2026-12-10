@@ -53,6 +53,7 @@ describe("Full-cost breakeven calculation v1", () => {
         { source: "maintenance-accruals", status: "complete" },
         { source: "manual-pre-business-costs", status: "complete" },
         { source: "business-expenses", status: "complete" },
+        { source: "trip-financials", status: "complete" },
       ],
     }));
     expect(result.operatingBreakeven.status).toBe("complete");
