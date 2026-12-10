@@ -280,7 +280,7 @@ export function calculatePerformanceV1(input: PerformanceCalculationInputV1): Pe
     refs.push(...row.sourceRefs);
     addPassbookSourceRefs(row.date, row.sourceRefs);
   }
-  for (const row of recovery.daily) {
+  if (!input.preBusinessRecoveryDaily) for (const row of recovery.daily) {
     const bucket = costsByDate.get(row.date) ?? Object.fromEntries(COST_KINDS.map(kind => [kind, 0])) as Record<PerformanceCostKindV1, number>;
     const recoveryKind = row.origin === "manual" ? "pre-business-manual-recovery" : row.origin;
     bucket[recoveryKind] = add(bucket[recoveryKind], row.amountPaise);
