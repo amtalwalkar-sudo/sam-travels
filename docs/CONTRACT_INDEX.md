@@ -21,6 +21,18 @@ The repository is organised into six logical areas. Existing contract paths rema
 
 Start with the [Sam Travels System Blueprint](SAM_TRAVELS_SYSTEM_BLUEPRINT.md) for the end-to-end system map, then use the [Documentation Catalog](DOCUMENTATION_CATALOG.md) for the complete six-area inventory and each document's role. This index remains the authority map for normative owners; the catalog does not create or override authority.
 
+## Repository-wide architecture inheritance
+
+Architecture decoupling is a permanent requirement of the existing application architecture, not a separate project or parallel rulebook. Every new capability and every change to an existing capability inherits the same boundaries:
+
+- [Permanent Application Architecture](PERMANENT_APPLICATION_ARCHITECTURE.md) owns the approved architecture destination and scope limits.
+- [Architecture Foundation](ARCHITECTURE_FOUNDATION_CONTRACT.md) owns shared technical boundaries and composition guarantees.
+- [Feature Module](FEATURE_MODULE_CONTRACT.md) owns feature boundaries, public APIs and change isolation; [Shared Foundation Enforcement](SHARED_FOUNDATION_ENFORCEMENT_CONTRACT.md) is the mandatory inheritance checklist for every current and future workflow.
+- [Architecture Enforcement](ARCHITECTURE_ENFORCEMENT.md) defines automated checks, their limits and the evidence needed for completion.
+- The [Development Plan](../DEVELOPMENT_PLAN.md) carries these requirements into every delivery phase and implementation slice.
+
+For a new feature, bug fix, enhancement, calculation, screen, platform adapter, persistence change or refactor, read the relevant owner contracts, assess the affected boundaries, preserve existing guarantees, and add focused tests for any changed boundary. Update the owning contract and its evidence when requirements or implementation status change; do not copy the same rule into multiple documents. No separate re-decoupling pass should be needed for compliant future work.
+
 ## Conflict and precedence rules
 
 1. Approved product specifications own user-facing product decisions within their scope.
@@ -77,7 +89,7 @@ Start with the [Sam Travels System Blueprint](SAM_TRAVELS_SYSTEM_BLUEPRINT.md) f
 | PR #99 end-to-end proof | [PR #99 End-to-End Data, Calculation, Persistence and Backup/Restore](PR_99_END_TO_END_DATA_CALCULATION_PERSISTENCE_BACKUP_CONTRACT.md) | Cross-runtime collection-to-calculation-to-backup/restore lifecycle, semantic fixture, parity and evidence gates; domain policies defer to their owner contracts |
 | PR #99 implementation evidence | [PR #99 Implementation Evidence Matrix](PR_99_IMPLEMENTATION_EVIDENCE_MATRIX.md) | Initial mapping of existing implementation/tests, proven guarantees and specific uncovered integration assertions |
 | Finance loan calculation | [Loan Calculation](FINANCE_LOAN_CALCULATION_CONTRACT.md) | EMI and amortization mathematics |
-| Business Start Date cost allocation | [Business Start Date Cost Allocation](BUSINESS_START_DATE_COST_ALLOCATION_CONTRACT.md) | One downstream aggregate 18-month recovery pool for eligible pre-start EMI, Compliance and explicitly dated manual costs; source records and source-owned allocation history remain unchanged |
+| Business Start Date cost allocation | [Business Start Date Cost Allocation](BUSINESS_START_DATE_COST_ALLOCATION_CONTRACT.md) | Downstream aggregate pre-business cost pool, 18 equal monthly recovery instalments and daily Full Cost Breakeven distribution; source records and source-owned allocation history remain unchanged |
 | Fuel Entry and business expense sources | [Fuel Entry and Business Expense Calculation](FUEL_ENTRY_AND_BUSINESS_EXPENSE_CALCULATION_CONTRACT.md) | Fuel purchase checkpoints/intervals, paid platform fees and challans, miscellaneous expense source dates, and no-double-counting boundaries |
 | Work/Shift odometer and daily business kilometres | [Work/Shift Odometer and Daily Business-Kilometre](WORK_SHIFT_ODOMETER_AND_DAILY_DISTANCE_CONTRACT.md) | Confirmed shift odometer facts, 04:00 rotation, fully allocated daily business distance, and explicit legacy/pending states |
 | Finance loan payment policy | [Loan Payment Workflow](FINANCE_LOAN_PAYMENT_WORKFLOW_CONTRACT.md) | Proposal only until formally ratified; implementation does not approve this draft |
@@ -130,7 +142,7 @@ These records are evidence snapshots, not live policy. Their recorded base SHA, 
 - [Business-Event Reliability Audit](BUSINESS_EVENT_RELIABILITY_AUDIT.md) — current baseline and in-progress audit of PWA/Capacitor capture reliability, evidence provenance, corroboration, and intelligence eligibility; historical reliability audits remain historical.
 - [Breakeven Source Reconciliation Audit](BREAKEVEN_SOURCE_RECONCILIATION_AUDIT.md) — source-owner reconciliation and correction/effective-date provenance evidence for Compliance, EMI/prepayment/closure, trip and expense attribution, fuel intervals, and daily business kilometres; see the current PR #97 evidence section for implementation status and the remaining production-data boundary.
 - [Calculation Authority and Application Wiring Audit v1](CALCULATION_AUTHORITY_AND_APPLICATION_WIRING_AUDIT_V1.md) — PR #96 baseline audit of calculation ownership, source-to-consumer wiring, fixed-cost allocation authority, snapshot consistency, policy conflicts, UI/UX shell and screen independence, and consolidated correction priorities.
-- [Repository-Wide Architecture Foundation Gap Register](REPOSITORY_WIDE_ARCHITECTURE_FOUNDATION_GAP_REGISTER.md) — current-main reconciliation and cross-layer gap register at commit `a99ea6f48b05d3df1e35a72266acdaa127c010d7`; in-progress evidence, not a completion certificate.
+- [Repository-Wide Architecture Foundation Gap Register](REPOSITORY_WIDE_ARCHITECTURE_FOUNDATION_GAP_REGISTER.md) — historical broad audit baseline `a99ea6f48b05d3df1e35a72266acdaa127c010d7`, with a focused current-main architecture-decoupling audit at `5674c45268c9034af26b94adf8fdb660235a86b2` (2026-12-08). Each addendum is scoped to its named baseline; earlier G-items are not automatically current gaps or completion claims.
 
 - [Admin Baseline Audit](ADMIN_BASELINE_AUDIT.md) — pre-implementation Admin starting point.
 - [Admin Stage 0 Source and Test Inventory](ADMIN_STAGE_0_SOURCE_AND_TEST_INVENTORY.md) — exact-main source inventory, workflow-to-owner parity matrix, test/backup coverage and confirmed replacement gates.
