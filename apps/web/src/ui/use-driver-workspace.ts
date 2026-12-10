@@ -44,7 +44,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
   }, []);
 
   const timeline = useDriverTimeline(repo, workflow);
-  const odometerWorkspace = useDriverOdometerDrafts(platformRepository, driver);
+  const odometerWorkspace = useDriverOdometerDrafts(platformRepository, driver, setDriverMessage);
 
   useEffect(() => { setReady(true); }, []);
 
@@ -202,7 +202,9 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
       const result = await workflow.retryBackground(eventId);
       setDriver(result.snapshot);
       if (eventType === "shift_start" || eventType === "shift_end" || eventType === "shift_rotate") {
-        await odometerWorkspace.clearOdometerDraftAfter(eventType, result.snapshot.shiftId);
+        await odometerWorkspace.clearOdometerDraftAfter(eventType, result.snapshot.shiftId).catch(cause => {
+          setDriverMessage(cause instanceof Error ? "Shift saved; odometer draft cleanup will retry · " + cause.message : "Shift saved; odometer draft cleanup will retry");
+        });
       }
       const items = await workflow.pending();
       setPending(items);
