@@ -6,6 +6,8 @@
 **Scope:** PR 1 expense-source foundation and Fuel Entry; PR 2 full-cost breakeven. Driver Target remains a later, separately sequenced phase after reliable breakeven.
 **Authorities:** `FORM_ARCHITECTURE_AND_BEHAVIOUR_CONTRACT.md`, `LOCATION_AND_STATE_TIMING_CONTRACT.md`, `NETWORK_ACCESS_CONTRACT.md`, `BUSINESS_START_DATE_COST_ALLOCATION_CONTRACT.md`, and the existing architecture, persistence, backup, recovery, and feature-extension contracts.
 
+**Operational-day accounting amendment:** `FUEL_OPERATIONAL_DAY_ACCOUNTING_AMENDMENT.md` defines the owner-approved distinction between Fuel purchase calendar dates, full-tank measurement intervals, and Work operational-day allocation; it also records first-use bootstrap and prospective-rate effectiveness rules. Read it together with this contract for historical Full-Cost Fuel projection.
+
 ## 1. Product boundary
 
 The calculation and source-record foundation is the primary deliverable. It must be platform-neutral, versioned, deterministic, replay-safe, auditable, and independent of any Performance-screen presentation.
@@ -137,6 +139,11 @@ Platform Fees, Traffic Challans, and Miscellaneous Business Expenses each have a
 - Introduce a platform-neutral, versioned expense source model and application/domain calculation services. UI components must not own calculations.
 - Each source adapter declares source kind, source ID, revision, business date/period, vehicle/driver attribution, amount in paise, currency, status, and correction/reversal semantics.
 - Distinguish actual purchase/transaction facts from derived allocations and analytical outputs.
+- **Fuel Entry owns source capture only:** persist the vehicle, submitted UTC instant, Asia/Kolkata calendar business date, odometer reading, partial/full checkpoint flag, entered rate and amount, and the derived quantity needed to interpret the purchase. It must not calculate fuel cost/km or allocate fuel spend to daily kilometres during submission.
+- **Fuel interval interpretation is Fuel-owned:** build and rebuild valid full-to-full measurement intervals from immutable purchase/checkpoint facts and auditable corrections. An incomplete or invalid interval remains explicitly unavailable; it must not be extrapolated.
+- **Daily allocation is centrally owned:** the Full-Cost calculation service consumes completed Fuel interval outputs together with finalized, confirmed Work daily-distance/odometer records. It allocates interval cost only across eligible odometer kilometres, preserves exact Fuel and Work provenance, and rebuilds affected operational dates after source corrections. Fuel Entry must not write daily allocation outputs.
+- **The integration is source-based, not lifecycle-based:** Fuel calculations may consume a previously confirmed Work odometer record when one exists; they must not require an active shift, a live Driver Work UI, a trip, or a Work transition to submit or retain a Fuel purchase. Fuel Entry and Driver Work remain independently usable and independently recoverable.
+- **Keep the date authorities distinct:** Fuel purchase businessDate is the Asia/Kolkata calendar date of purchase; Work allocation uses the 04:00 Asia/Kolkata operational date. The purchase date does not itself determine the date on which interval consumption is allocated.
 - Daily allocation is canonical where a cost spans days. Monthly/weekly/yearly outputs are derived rollups of daily values, not independently calculated totals.
 - Use integer paise for INR, deterministic residual distribution, stable source identities, calculation versioning, append-only provenance, and idempotent replay.
 - Corrections and reversals must rebuild affected outputs from authoritative source facts while preserving historical provenance.

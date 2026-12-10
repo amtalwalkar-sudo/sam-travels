@@ -20,9 +20,11 @@ export function applyFullCostFuelProjectionV1(input: {
   completeness: BreakevenCompletenessV1[];
 }): void {
   try {
+  const vehiclePurchases = input.fuelPurchases.filter(item => item.data.vehicleId === input.vehicleId);
+  const vehiclePurchaseIds = new Set(vehiclePurchases.map(item => item.id));
   const historical = projectFuelHistoricalDailyAllocationsV1({
-    purchases: input.fuelPurchases.map(item => ({ id: item.id, revision: item.revision, data: item.data })),
-    intervals: input.fuelIntervals,
+    purchases: vehiclePurchases.map(item => ({ id: item.id, revision: item.revision, data: item.data })),
+    intervals: input.fuelIntervals.filter(item => vehiclePurchaseIds.has(item.startCheckpointId)),
     dailyDistances: [...input.distanceByDate].map(([date, distance]) => ({
       date, complete: distance.complete, businessKm: distance.businessKm, entries: distance.entries,
     })),
