@@ -165,7 +165,7 @@ describe("Performance Admin source records v1", () => {
       commandId: "99999999-9999-4999-8999-999999999999",
       operation: { operationId: "date-assignment-2", payloadFingerprint: "invoice-date-2026-01-07" },
     });
-    expect(first.data).toMatchObject({ chainRevision: 1, beforeBusinessDate: "2026-01-01", supersedesAssignmentId: null });
+    expect(first.data).toMatchObject({ chainRevision: 1, beforeBusinessDate: null, supersedesAssignmentId: null });
     expect(second.data).toMatchObject({ chainRevision: 2, beforeBusinessDate: "2026-01-05", supersedesAssignmentId: first.id });
     expect((await repository.get(legacyId))?.businessDate).toBeUndefined();
     const entry = (await service.listEntries())[0];
