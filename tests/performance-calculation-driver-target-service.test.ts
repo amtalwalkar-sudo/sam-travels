@@ -92,12 +92,12 @@ describe("Performance service Driver Target orchestration", () => {
     expect(calculateFullCost).toHaveBeenNthCalledWith(1, "2026-03-16", "2026-03-16");
     expect(calculateFullCost).toHaveBeenNthCalledWith(2, "2026-03-15", "2026-03-16");
     expect(result.period.targetAchievementReadiness.status).toBe("available");
-    expect(result.period.targetAchievementReadiness.value).toBe(6_000);
+    expect(result.period.targetAchievementReadiness.value).toBe(-10_000);
     expect(result.lifetime.targetAchievementReadiness.status).toBe("available");
-    expect(result.lifetime.targetAchievementReadiness.value).toBe(5_000);
+    expect(result.lifetime.targetAchievementReadiness.value).toBe(-10_000);
     expect(result.period.monthlyTargetPositions?.[0]).toMatchObject({
       month: "2026-03", revenuePaise: 10_500, fullCostPaise: 3_500,
-      targetPaise: 1_000, positionPaise: 6_000,
+      targetPaise: 17_000, positionPaise: -10_000,
     });
     expect(result.passbook.actualEligibleSurplusPaise).toBe(7_000);
   });
@@ -228,7 +228,7 @@ describe("Performance service Driver Target orchestration", () => {
 
     const before = await service.calculate(dates[0], dates[1]);
     expect(before.period.profitReadiness).toMatchObject({ status: "available", value: 7_200 });
-    expect(before.period.targetAchievementReadiness).toMatchObject({ status: "available", value: 5_200 });
+    expect(before.period.targetAchievementReadiness).toMatchObject({ status: "available", value: -8_800 });
     expect(before.daily.map(row => row.profitReadiness)).toEqual([
       expect.objectContaining({ status: "available", value: 4_100 }),
       expect.objectContaining({ status: "available", value: 3_100 }),
@@ -242,8 +242,8 @@ describe("Performance service Driver Target orchestration", () => {
 
     expect(after.period.profitReadiness).toMatchObject({ status: "available", value: 6_800 });
     expect(after.lifetime.profitReadiness).toMatchObject({ status: "available", value: 6_800 });
-    expect(after.period.targetAchievementReadiness).toMatchObject({ status: "available", value: 4_800 });
-    expect(after.lifetime.targetAchievementReadiness).toMatchObject({ status: "available", value: 4_800 });
+    expect(after.period.targetAchievementReadiness).toMatchObject({ status: "available", value: -9_200 });
+    expect(after.lifetime.targetAchievementReadiness).toMatchObject({ status: "available", value: -9_200 });
     expect(after.daily.map(row => row.profitReadiness)).toEqual([
       expect.objectContaining({ status: "available", value: 3_700 }),
       expect.objectContaining({ status: "available", value: 3_100 }),
