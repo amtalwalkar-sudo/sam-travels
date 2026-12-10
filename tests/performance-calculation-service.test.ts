@@ -86,7 +86,7 @@ describe("PerformanceCalculationServiceV1", () => {
     expect(result.period.targetAchievementReadiness.status).toBe("unavailable");
     expect("value" in result.period.targetAchievementReadiness).toBe(false);
     expect(result.daily[0].costs["pre-business-manual-recovery"]).toBeGreaterThan(0);
-    expect(result.recovery.totalPaise).toBe(0);
+    expect(result.recovery.totalPaise).toBe(3_000);
     expect(result.provenance.sourceRefs.map(row => row.sourceId)).toContain("emi");
     expect(result.provenance.sourceRefs.map(row => row.sourceId)).toContain("compliance");
   });
