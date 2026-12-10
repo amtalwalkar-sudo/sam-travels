@@ -79,6 +79,8 @@ export class DexieDriverWorkflowRepository implements DriverWorkflowRepository{
     }
     return {error};
    }
+   const transitionPlan=validateDriverTransition(s,intent);
+   if(!transitionPlan.ok)throw new Error(transitionPlan.error);
    if(intent.command.workflowVersion===2&&intent.command.eventType==="shift_rotate"&&s.state==="trip_active")
     throw new Error("shift_rotation_during_active_trip");
    if(intent.command.workflowVersion===2&&intent.command.eventType==="shift_start"&&intent.command.odometer){
