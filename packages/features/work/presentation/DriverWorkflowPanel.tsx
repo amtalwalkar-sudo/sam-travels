@@ -19,7 +19,7 @@ export type DriverWorkflowWorkspace = Readonly<{
   pending: ReadonlyArray<{ command: DriverTransitionCommand; status: string; reason?: string }>;
   gpsEvidencePending: number;
   gpsEvidenceFailed: number;
-  gpsEvidenceFailures: ReadonlyArray<{ eventId: string; reason?: string; transitionAt: string }>;
+  gpsEvidenceFailures: ReadonlyArray<{ eventId: string; reason?: string; transitionAt: string; policyVersion: "location-evidence.v1" | "gps-event-fix-v2" }>;
   pendingBlocksWorkflow: boolean;
   pendingBlocksShiftEnd: boolean;
   pendingBoundary: boolean;
