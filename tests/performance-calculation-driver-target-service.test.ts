@@ -42,6 +42,7 @@ function breakeven(from: string, to: string): BreakevenPeriodResultV1 {
       compliance: available("compliance", 500), emi: available("emi", 2_000),
       "confirmed-business-distance": available("confirmed-business-distance", 0),
       "active-driving-days": available("active-driving-days", 0),
+      "pre-business-recovery": available("pre-business-recovery", 0),
     },
     sharedPrerequisites: {
       businessStartDate: { componentId: "business-start-date", status: "available", value: "2026-03-15", provenance: [] },
