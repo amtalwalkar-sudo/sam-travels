@@ -1,4 +1,5 @@
 import type { PerformanceDailyCostInputV1, PerformanceCompletenessV1 } from "../../domain/src/performance-calculation-v1";
+import type { PerformancePreBusinessRecoveryDailyV1 } from "../../domain/src/performance-recovery-v1";
 import type { BusinessStartDateCostAllocationService } from "./business-start-date-cost-allocation-service";
 import type { CostAllocationSourceResultV1 } from "../../domain/src/business-start-date-cost-allocation";
 import type { PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceCompletenessReadModel, PerformanceManualPreBusinessCostReadModel } from "./performance-calculation-service";
@@ -168,12 +169,17 @@ implements PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceC
     }));
   }
 
-  async listDailyManualRecovery(from: string, to: string): Promise<readonly PerformanceDailyCostInputV1[]> {
+  async listDailyManualRecovery(from: string): Promise<readonly PerformancePreBusinessRecoveryDailyV1[]> {
     const report = await this.report("emi");
     return Object.freeze(report.result.sources.filter(source =>
       source.sourceKind === "manual" && source.disposition === "allocated").flatMap(source =>
-      canonicalDailyRows(source, from, to, "pre-business-manual-recovery" as PerformanceDailyCostInputV1["kind"],
-        source.sourceRefs ?? [])));
+      source.daily.filter(row => row.date >= from).map(row => Object.freeze({
+        date: row.date, amountPaise: row.amountPaise, sourceId: source.sourceId,
+        revision: source.sourceVersion, origin: "manual" as const,
+        note: source.sourcePeriod?.label ?? source.sourceId,
+        ...(row.scheduleVersion !== undefined ? { scheduleVersion: row.scheduleVersion } : {}),
+        sourceRefs: row.sourceRefs ?? source.sourceRefs ?? Object.freeze([{ sourceId: source.sourceId, revision: source.sourceVersion }]),
+      }))));
   }
 
   async getCompleteness(_from: string, _to: string): Promise<readonly PerformanceCompletenessV1[]> {
