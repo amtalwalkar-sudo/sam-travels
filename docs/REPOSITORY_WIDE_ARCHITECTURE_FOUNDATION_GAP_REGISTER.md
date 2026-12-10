@@ -1088,3 +1088,69 @@ The owner-confirmed benchmark target for the existing PR #99 large-snapshot gap 
 This gap register's audited baseline is `a99ea6f48b05d3df1e35a72266acdaa127c010d7` (2026-11-17). It is historical evidence, not a current-main list of open defects. Subsequent merged work materially changes the disposition of several areas: PR #99 completed its merged backup/restore implementation work; PR #100 established the financial aggregation contract; PR #106 corrected canonical EMI/Compliance pass-through into Performance; PR #107 delivered operational distance, trip financial facts and offline conflict/recovery work. Current main is `ce251a053caf4e7dc1489612bdb7a7d52e2b0140`, with successful post-merge CI run [#5533](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/46310297796).
 
 Do not mechanically mark every historical G-item closed: re-evaluate each against current source and tests. For the current engine inventory, source-to-consumer flows, snapshot/recovery rules and acceptance matrix, use [Central Engines and End-to-End Data Flow Contract](CENTRAL_ENGINES_AND_END_TO_END_DATA_FLOW_CONTRACT.md). Shell/screen UI/UX replacement and broad architecture simplification remain intentionally separate follow-on work; architecture simplification is deferred until the central-engine/data-flow foundation is complete.
+
+## 2026-12-08 — Current-main architecture decoupling audit
+
+**Audited baseline:** `main` at `5674c45268c9034af26b94adf8fdb660235a86b2` (2026-12-08).  
+**Exact-main CI:** [run #47963578422](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/47963578422) completed successfully on this SHA. All six workflow jobs passed: Architecture, Web, Android, Production geocoder verification, Cross-platform encrypted backup restore, and Integrated regression gate.  
+**Audit scope:** feature boundaries, application composition, presentation replacement, architecture enforcement and future-change protection. This is a focused architecture audit, not a new audit of every product or business-rule acceptance item.
+
+### Method and evidence discipline
+
+The audit read the current architecture owner contracts and inspected the exact-main source, tests, scripts, feature manifests, and CI workflow. Earlier G-items in this register retain their original baseline; they are not automatically treated as open or closed by this addendum. No application source, tests, schema, migration, workflow, or runtime behavior was changed during this audit.
+
+### Existing foundations verified — reuse, do not rebuild
+
+- **TypeScript/JavaScript dependency checks:** `scripts/architecture-import-parser.mjs` uses the TypeScript compiler parser for import/export, dynamic-import and CommonJS references. `scripts/architecture-import-policy.mjs` resolves configured aliases and applies layer/public-entry rules. `tests/architecture-import-parser.test.ts` and `tests/architecture-import-policy.test.ts` include positive and negative fixtures.
+- **Feature discovery:** `scripts/discover-features.mjs` validates explicit manifests and emits a sorted static catalogue. `tests/feature-discovery.test.ts` proves deterministic output, invalid entry rejection, missing export rejection and stale-catalogue detection.
+- **Registry and extension contracts:** `tests/feature-activation.test.ts`, `tests/feature-contracts.test.ts`, `tests/feature-extension.test.ts`, and `tests/feature-presentation.test.ts` cover dependency activation, versioned integration/calculation contracts, invalid contribution isolation and typed presentation contexts.
+- **Feature screen replacement and failure isolation:** `tests/feature-screen-host.test.tsx` and `tests/production-screen-replacement.test.ts` exercise registered production renderers, replacement renderers, typed context validation and isolated retryable failures.
+- **Android-specific boundaries:** `android/app/src/test/java/in/samtravels/app/KotlinArchitectureBoundaryTest.kt` uses Kotlin PSI for selected Room DAO access, platform-neutral import, Room declaration, Capacitor plugin and related boundary checks. These checks are useful and must be retained.
+- **Cross-platform CI:** all six jobs passed on the exact audited main SHA. This is automated evidence only; it does not close the explicitly deferred physical-device acceptance.
+
+### Current confirmed gaps and disposition
+
+#### D-01 — Application service construction still occurs inside React presentation [P1]
+
+**Evidence:**
+- `apps/web/src/ui/App.tsx` constructs `TripFinancialCorrectionServiceV1`, calls `createTripFinancialFormRuntimeV1`, obtains `getPlatformRecordSource()`, and constructs `WorkApplicationRuntimeV1`.
+- `apps/web/src/ui/use-driver-workspace.ts` constructs a `NetworkGateway` and a `TimelineEnrichmentQueue`. The outer bootstrap in `apps/web/src/main.tsx` already creates the shared business-expense/timeline enrichment queue and passes it into `App` and `WorkApplicationRuntimeV1`; the hook creates a second queue instance over the same repository.
+- `packages/application/src/trip-financial-form-runtime.ts` explicitly documents that React workspaces bind to this application runtime and do not construct its working-copy repositories, form runtime or financial services.
+- `docs/FEATURE_MODULE_CONTRACT.md` identifies `apps/web/src/main.tsx` as the sole outer application composition root.
+- `scripts/check-architecture.mjs` checks several UI boundaries and the replaceable shell shape, but it does not currently reject these service constructions. Existing trip-financial and Work tests prove business behavior, not this composition ownership rule.
+
+**Smallest sufficient slice:** construct the required application runtimes and shared enrichment dependency once in `main.tsx`, inject them into `App`/workspace hooks, and add a narrow negative architecture fixture for prohibited UI service construction plus positive injection coverage. Preserve the existing Work, trip-financial, timeline and persistence behavior.
+
+**Exact implementation/test targets:** `apps/web/src/main.tsx`; `apps/web/src/ui/App.tsx`; `apps/web/src/ui/use-driver-workspace.ts`; `scripts/check-architecture.mjs`; focused architecture-boundary and trip-financial-runtime tests. Re-run existing `tests/driver-workflow.test.ts`, `tests/driver-workflow-v2.test.ts`, `tests/driver-workflow-parity.test.ts`, `tests/trip-financial-service.test.ts`, `tests/trip-financial-correction-service.test.ts`, `tests/trip-financial-continuation-recovery.test.ts`, and the full six-job CI workflow.
+
+**Exclusions:** do not redesign business rules, rewrite the 310-line workspace hook, move the Work domain/service implementation, change screen layouts, or alter persistence/backup semantics in this slice.
+
+#### D-02 — Work capability implementation remains partly in shared packages [P2 — defer]
+
+**Evidence:** `packages/features/work/index.ts` re-exports `DriverWorkflowService` and command/domain functions from `packages/application/src/driver-workflow-service.ts` and `packages/domain/src/driver-workflow.ts`. `packages/features/work/application/work-application-coordinator.ts` also imports those shared implementations. `packages/features/work-shift/index.ts` is a deprecated compatibility entry point.
+
+This is a real ownership/migration boundary, but the feature contract explicitly requires the current driver workflow to move incrementally without rewriting stable behavior. It is not included in D-01 and is not a reason to relocate the Work implementation before real-world use. Before any future move, inventory every consumer and preserve the existing Work, Android/browser parity, transaction, GPS, recovery and trip-financial regression suites.
+
+#### D-03 — Architecture enforcement documentation omits three current CI jobs [P1 — documentation correction]
+
+**Evidence:** `.github/workflows/ci.yml` defines six jobs: `architecture`, `web`, `android`, `geocoder-production`, `cross-platform-backup`, and `integrated-regression`. The integrated job requires the five preceding jobs to succeed on pull requests. `docs/ARCHITECTURE_ENFORCEMENT.md` previously described only Architecture, Web and Android in its CI acceptance section.
+
+**Repository administration boundary:** GitHub metadata at this audit showed `main.protected=false` and zero repository rulesets. The workflow's integrated gate is real CI evidence, but GitHub branch protection is not configured to prevent an otherwise permitted merge that bypasses checks. This audit does not change repository settings; owner/admin approval is required for that separate action.
+
+#### D-04 — Production shell replacement proof is narrower than the full contract claim [P2 — test-only]
+
+**Evidence:** `apps/web/src/ui/App.tsx` accepts an injectable `ShellRenderer`; `tests/presentation-shell-contracts.test.ts` verifies the framework-neutral shell contract; `tests/production-screen-replacement.test.ts` replaces production screen renderers under a replacement wrapper. The current test does not mount the real `App` with its `ShellRenderer` prop replaced.
+
+The existing screen replacement proof is valuable and must be retained. Add one production-App shell-injection test only when the composition boundary in D-01 is made injectable; no shell redesign or navigation rewrite is justified.
+
+### Findings deliberately not promoted to implementation gaps
+
+- `apps/web/src/main.tsx` is the approved outer composition root. Its service wiring is expected; do not split it or introduce another composition framework merely to reduce file size.
+- `apps/web/src/ui/PrimaryScreenComposition.tsx` retains a central screen-to-mount-point/context switch, but each renderer is registered and mounted through `FeatureScreenHost` with versioned context contracts. Existing production replacement tests cover the renderers. Keep this routing/context adapter unless a specific violation is demonstrated.
+- The Kotlin/Java checks are targeted rather than a general dependency graph. Current evidence shows the Android platform adapter boundary and platform-neutral Kotlin checks; do not build a generic Kotlin architecture framework without actual separate Kotlin feature/layer boundaries.
+- The existing feature discovery, registry, public feature entry-point, calculation/integration, backup/recovery and screen-host foundations are not to be rebuilt. Re-audit a particular guarantee only when a current source/test finding shows a concrete gap.
+- Physical-phone/OEM acceptance remains explicitly deferred until after the relevant PRs are merged and the release artifact is available. CI/emulator results must not be described as physical-device proof.
+
+### Approved next audit disposition
+
+D-01 is the only proposed first implementation slice. D-02 and D-04 remain deferred follow-ups; D-03 is a documentation correction plus a separate owner/admin decision. No application-code implementation is authorized by this audit record itself.
