@@ -288,7 +288,7 @@ export class DriverWorkflowService {
       await this.repository.completeIntent(eventId);
       const evidence = await this.repository.getGpsEvidence(eventId);
       if (evidence?.status === "pending") {
-        if (isWithinGpsRecoveryWindow(evidence.transitionAt)) this.startBackgroundCompletion(intent);
+        if (isWithinEvidencePolicyWindow(evidence)) this.startBackgroundCompletion(intent);
         else await this.repository.markGpsEvidenceFailed(eventId, "gps_recovery_window_expired");
       }
     } else {
