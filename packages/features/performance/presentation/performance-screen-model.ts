@@ -14,7 +14,7 @@ export const CATEGORY_LABELS: Readonly<Record<PerformanceCostKindV1, string>> = 
 export type PerformanceInsightDefinition = Readonly<{ label: string; formula: string }>;
 export const INSIGHT_DEFINITIONS: Readonly<Record<string, PerformanceInsightDefinition>> = {
   "period-revenue": { label: "Period revenue", formula: "Verified gross completed fares + verified cancellation fees, summed over the selected operational dates. Unverified revenue is excluded." },
-  "period-cost": { label: "Eligible period costs", formula: "Sum of verified operating costs, separately allocated EMI and Compliance, and manual pre-business recovery. Costs are not duplicated across source modules." },
+  "period-cost": { label: "Eligible period costs", formula: "Sum of verified operating costs and member rows from the canonical shared EMI, Compliance and manual pre-business recovery pool. Costs are not duplicated across source modules." },
   "period-net": { label: "Period net position", formula: "Selected-period revenue − selected-period full eligible costs." },
   "monthly-target": { label: "Driver Target for selected period", formula: "The fixed monthly rupee surplus configured in Admin above Full-Cost Breakeven, prorated by calendar days only. Month-to-date achievement = verified revenue minus Full-Cost Breakeven, divided by the prorated target. Active working days do not prorate the target." },
   "business-distance": { label: "Business distance", formula: "Sum of confirmed allocated daily business kilometres in the selected period. Unallocated distance is not included." },
@@ -35,7 +35,7 @@ export const INSIGHT_DEFINITIONS: Readonly<Record<string, PerformanceInsightDefi
   "monthly-cost": { label: "Monthly eligible costs", formula: "Eligible costs aggregated for the dates included in the selected period for this calendar month." },
   "monthly-net": { label: "Monthly net position", formula: "Monthly aggregate revenue − monthly aggregate eligible costs." },
   "monthly-target-position": { label: "Monthly target position", formula: "Verified revenue for the included dates − Full-Cost Breakeven for those dates − the configured monthly Driver Target prorated by included calendar days. Active working days do not change the target." },
-  "recovery-allocation": { label: "Pre-business recovery allocation", formula: "Manual pre-business cost entries are allocated over the documented 18-month recovery schedule. EMI and Compliance carry-forward is included once in canonical daily allocations from the Business Start Date allocation service." },
+  "recovery-allocation": { label: "Pre-business recovery allocation", formula: "Manual pre-business costs are shown as their member rows in the same canonical 18-month EMI + Compliance + manual recovery pool owned by the Business Start Date allocation service." },
   "recovery-source-revision": { label: "Recovery source revision", formula: "The immutable revision identifier for the manual pre-business cost record used in this recovery allocation." },
 };
 
