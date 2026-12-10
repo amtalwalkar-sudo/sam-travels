@@ -95,7 +95,7 @@ export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
         </small>}
         {visibleGpsEvidenceFailures.map(item => {
           const retryAllowed = Number.isFinite(Date.parse(item.transitionAt)) &&
-            Math.abs(Date.now() - Date.parse(item.transitionAt)) <= (item.policyVersion === "location-evidence.v1" ? 30_000 : GPS_RECOVERY_WINDOW_MS);
+            Math.abs(Date.now() - Date.parse(item.transitionAt)) <= (item.policyVersion === "gps-event-fix-v2" ? GPS_RECOVERY_WINDOW_MS : 30_000);
           return <div className="pending-row" key={item.eventId}>
             <span>GPS evidence · {item.reason ?? "location unavailable"}</span>
             {retryAllowed
