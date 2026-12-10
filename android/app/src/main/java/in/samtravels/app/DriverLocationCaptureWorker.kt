@@ -77,8 +77,9 @@ class DriverLocationCaptureWorker(context: Context, parameters: WorkerParameters
                     // A background-start restriction can interrupt location work while
                     // the app is not visible. Reopen only failed evidence whose original
                     // event-time window is still valid; never replay the business action.
+                    val policyVersion = evidence.optString("policyVersion", LocationEvidencePolicy.DRIVER_EVENT_VERSION)
                     val withinWindow = LocationEvidencePolicy.isWithinDriverEventWindow(
-                        evidence.optString("transitionAt"), System.currentTimeMillis(),
+                        evidence.optString("transitionAt"), System.currentTimeMillis(), policyVersion,
                     )
                     if (evidence.optString("status") == "failed" && withinWindow) {
                         runCatching { DriverWorkflowStore.reactivateGpsEvidence(db, pendingEventId) }
@@ -105,8 +106,10 @@ class DriverLocationCaptureWorker(context: Context, parameters: WorkerParameters
             if (evidence.optString("status") != "pending") return Result.success()
             val transitionAt = evidence.optString("transitionAt").takeIf { it.isNotBlank() }
                 ?: return fail(eventId, "evidence_event_time_missing")
+            val policyVersion = evidence.optString("policyVersion", LocationEvidencePolicy.DRIVER_EVENT_VERSION)
+            val evidenceWindowMillis = LocationEvidencePolicy.windowForPolicyVersion(policyVersion)
             val now = System.currentTimeMillis()
-            if (!LocationEvidencePolicy.isWithinDriverEventWindow(transitionAt, now)) {
+            if (!LocationEvidencePolicy.isWithinDriverEventWindow(transitionAt, now, policyVersion)) {
                 return fail(eventId, "gps_recovery_window_expired")
             }
 
@@ -127,7 +130,7 @@ class DriverLocationCaptureWorker(context: Context, parameters: WorkerParameters
             var attempt = evidence.optInt("attemptCount", 0)
             while (attempt < DriverRecoveryPolicy.MAX_GPS_ACQUISITION_ATTEMPTS) {
                 val elapsed = System.currentTimeMillis() - transitionMillis
-                val remaining = LocationEvidencePolicy.DRIVER_EVENT_WINDOW_MILLIS - elapsed
+                val remaining = evidenceWindowMillis - elapsed
                 if (remaining <= 0L) break
                 val claimedAttempt = LocationEvidenceStore.claimDriverEventAttempt(db, eventId)
                     ?: break
@@ -146,7 +149,7 @@ class DriverLocationCaptureWorker(context: Context, parameters: WorkerParameters
                             .put("horizontalAccuracyM", location.accuracy.toDouble())
                             .put("fixAt", Instant.ofEpochMilli(location.time).toString())
                             .put("provider", location.provider ?: "android")
-                        if (DriverTransitionPolicy.isAcceptableGpsEvidence(fix, transitionAt)) {
+                        if (DriverTransitionPolicy.isAcceptableGpsEvidence(fix, transitionAt, policyVersion = policyVersion)) {
                             if (finished.compareAndSet(false, true)) {
                                 result.set(fix)
                                 latch.countDown()
@@ -165,7 +168,7 @@ class DriverLocationCaptureWorker(context: Context, parameters: WorkerParameters
                 }
                 val attemptElapsed = System.currentTimeMillis() - attemptStartedAt
                 val untilNextAttempt = (ATTEMPT_INTERVAL_MS - attemptElapsed).coerceAtLeast(0L)
-                val timeLeft = LocationEvidencePolicy.DRIVER_EVENT_WINDOW_MILLIS -
+                val timeLeft = evidenceWindowMillis -
                     (System.currentTimeMillis() - transitionMillis)
                 if (attempt < DriverRecoveryPolicy.MAX_GPS_ACQUISITION_ATTEMPTS && timeLeft > 0L && untilNextAttempt > 0L) {
                     Thread.sleep(minOf(untilNextAttempt, timeLeft))
@@ -173,7 +176,7 @@ class DriverLocationCaptureWorker(context: Context, parameters: WorkerParameters
             }
 
             if (acceptedFix == null) {
-                val remaining = LocationEvidencePolicy.DRIVER_EVENT_WINDOW_MILLIS -
+                val remaining = evidenceWindowMillis -
                     (System.currentTimeMillis() - transitionMillis)
                 if (remaining > 0L) Thread.sleep(remaining)
             }
@@ -223,7 +226,9 @@ class DriverLocationCaptureWorker(context: Context, parameters: WorkerParameters
     private fun retryOrFail(eventId: String, reason: String): Result {
         val evidence = DriverWorkflowStore.getGpsEvidence(db, eventId) ?: return Result.failure()
         val transitionAt = evidence.optString("transitionAt")
-        val withinWindow = LocationEvidencePolicy.isWithinDriverEventWindow(transitionAt, System.currentTimeMillis())
+        val withinWindow = LocationEvidencePolicy.isWithinDriverEventWindow(
+            transitionAt, System.currentTimeMillis(), evidence.optString("policyVersion", LocationEvidencePolicy.DRIVER_EVENT_VERSION),
+        )
         if (withinWindow) return Result.retry()
         return fail(eventId, reason)
     }
