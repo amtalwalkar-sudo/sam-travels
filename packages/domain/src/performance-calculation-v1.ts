@@ -6,18 +6,14 @@ export const PRE_BUSINESS_RECOVERY_MONTHS_V1 = 18 as const;
 export type PerformanceCostKindV1 = "fuel" | "maintenance" | "emi" | "compliance" | "platform-fee" | "traffic-challan" | "toll-parking" | "miscellaneous" | "pre-business-manual-recovery";
 export type PerformanceSourceRefV1 = Readonly<{ sourceId: string; revision: number; scheduleVersion?: number; attribution?: "work_event" | "admin_declared" }>;
 export type PerformanceDailyRevenueInputV1 = Readonly<{
-  date: string;
-  grossFarePaise: number;
-  cancellationFeePaise: number;
+  date: string; grossFarePaise: number; cancellationFeePaise: number;
   verified: boolean;
   /** Admin-declared backfills are included while retaining their distinct provenance. */
   attribution?: "work_event" | "admin_declared";
   sourceRefs: readonly PerformanceSourceRefV1[];
 }>;
 export type PerformanceDailyCostInputV1 = Readonly<{
-  date: string;
-  kind: PerformanceCostKindV1;
-  amountPaise: number;
+  date: string; kind: PerformanceCostKindV1; amountPaise: number;
   verified: boolean;
   sourceRefs: readonly PerformanceSourceRefV1[];
 }>;
