@@ -201,7 +201,7 @@ export class BusinessStartDateCostAllocationService {
         daily: Object.freeze([]),
       }));
     const eligibleManualSources = manualSources.filter(source => !source.reviewRequired &&
-      isValidManualDate(source.businessDate) && source.businessDate < businessStartDate);
+      isValidManualDate(source.businessDate) && source.businessDate! < businessStartDate);
     const useExistingPool = eligibleManualSources.length === 0 && baseline !== undefined &&
       (allRead.status === "fulfilled" || !!emiFailure || !!complianceFailure);
     let result: BusinessStartDateAllocationResultV1;
