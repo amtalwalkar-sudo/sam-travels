@@ -201,7 +201,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
     try {
       const result = await workflow.retryBackground(eventId);
       setDriver(result.snapshot);
-      if (eventType === "shift_start" || eventType === "shift_end" || eventType === "shift_rotate") {
+      if (result.status === "recorded" && (eventType === "shift_start" || eventType === "shift_end" || eventType === "shift_rotate")) {
         await odometerWorkspace.clearOdometerDraftAfter(eventType, result.snapshot.shiftId).catch(cause => {
           setDriverMessage(cause instanceof Error ? "Shift saved; odometer draft cleanup will retry · " + cause.message : "Shift saved; odometer draft cleanup will retry");
         });
@@ -287,7 +287,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
             ? "Action retained · " + (actionItem.reason ?? "location needs attention")
             : "Action saved · GPS verification continuing in the background",
       );
-      return true;
+      return result.status === "recorded";
     } catch (cause) {
       void recordBrowserDiagnostic({ subsystem: "workflow", operation: "dispatch_transition", failureCategory: "workflow", recoveryResult: "operation_failed" });
       setDriverMessage(cause instanceof Error ? cause.message : "Unable to queue action");
