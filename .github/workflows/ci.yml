@@ -140,6 +140,8 @@ jobs:
         run: |
           npm install --no-save playwright
           npx playwright install --with-deps chromium
+      - name: Verify real App shell replacement and primary screen composition
+        run: node scripts/d04-real-app-shell-browser-acceptance.mjs
       - name: Verify PWA service-worker cache boundaries and rollback retention
         run: node scripts/pwa-service-worker-contract.mjs
       - name: Submit and verify Maintenance correction through the rendered PWA

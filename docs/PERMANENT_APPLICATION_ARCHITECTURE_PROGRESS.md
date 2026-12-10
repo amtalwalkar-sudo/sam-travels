@@ -202,3 +202,17 @@ Stage 4 is complete and merged to main. PR #24 merged as `9493b4d8ec039de7b9f469
 - The merged Web workflow passed all 541 tests across 98 files, strict TypeScript compilation, production build, and rendered-PWA acceptance checks.
 - Stage 6 is complete. The typed presentation context contract, isolated Drive screen and primary screen composition, host context validation, retryable screen failure handling and safe local diagnostics, runtime mounting/replacement/failure tests, accessibility/responsive tests, and architecture enforcement are merged and verified.
 - Physical-device acceptance remains deliberately separate and has not been claimed. No visual redesign or changes to business/domain/persistence/backup/restore/recovery/Android ownership were included.
+
+
+## 2026-12-10 — D-04 focused shell-replacement verification follow-up
+
+This is a bounded follow-up verification record; it does not reopen or broaden the completed Stage 6 scope and does not claim completion of the overall uncoupling objective.
+
+- D-04 remains test-only in intent: verify the existing `App` shell-renderer replacement seam using the real browser bootstrap and real `PrimaryScreenComposition`, with only the shell renderer replaced by an observation shell.
+- The first browser run exposed that `AppWorkspace` dropped the already-supported `ShellRenderer` prop before it reached `AppWorkspaceContent`. The minimal correction forwards the prop across that existing boundary; no new abstraction or unrelated feature, calculation, persistence, backup/restore or Android work was added.
+- Focused Chromium acceptance passed on commit `6577dc6efdc8d85d07a12ef97bc8340d0c2fb9c7`, covering the four existing navigation destinations, active-screen initialization, navigation interaction/content change, hash restoration/fallback, real primary-screen content, BackupPanel settings injection and absence of uncaught browser errors.
+- Exact-head CI run [#48578895286](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/48578895286) passed all six required jobs: Architecture, Web, Android, Cross-platform encrypted backup restore, Production geocoder verification and Integrated regression.
+- PR [#132](https://github.com/amtalwalkar-sudo/sam-travels/pull/132) remains open, draft and unmerged. No merge or ready-state change is authorized.
+- G-02 (production screen registration/composition ownership) and G-05 (global overlay host/overlay replacement) remain deferred/open. This D-04 evidence closes neither gap and does not establish full architectural uncoupling or physical-device acceptance.
+
+**Documentation-head verification note:** this progress update and the corresponding gap-register addendum create a new documentation commit. The six-gate result above applies to implementation SHA `6577dc6...`; the documentation-updated head must receive its own complete six-gate run before that new head is described as CI-verified.
