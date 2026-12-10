@@ -3,7 +3,7 @@ import { NetworkGateway } from "../../../../packages/core/src";
 import type { AtomicRecordRepository, RecordRepository } from "../../../../packages/core/src";
 import type { RuntimeRegistry } from "../../../../packages/core/src";
 import type { WorkDriverSelectionService } from "../../../../packages/application/src";
-import type { DriverStateProjection, DriverTransitionCommand } from "../../../../packages/features/work-shift";
+import type { DriverStateProjection, DriverTransitionCommand } from "../../../../packages/features/work";
 import { createDriverCommand, createDriverCommandV2, DriverWorkflowService, isOperationalBoundaryPending, nextOperationalBoundaryAt } from "../../../../packages/features/work";
 import { useWorkApplicationRuntime } from "./work-application-runtime-context";
 import { useCancellationFeeWorkspace } from "./use-cancellation-fee-workspace";

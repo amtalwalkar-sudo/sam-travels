@@ -1,7 +1,7 @@
 import type { AtomicRecordBatchRepository } from "../../../packages/core/src/repositories";
 import type { RecordEnvelope } from "../../../packages/core/src/types";
 import { HistoricalCorrectionService, type HistoricalCorrectionActorProvider } from "../../../packages/application/src/historical-correction-service";
-import type { OperatingConfigurationServiceV1 } from "../../../packages/application/src/operating-configuration-service";
+import type { OperatingConfigurationServiceV1 } from "../../../packages/application/src/operating-configuration-port";
 
 export type ComplianceHistoricalCorrectionAdapter = Pick<HistoricalCorrectionService, "listForTarget" | "submit">;
 import { assertComplianceRecordIdentity, assertComplianceRecordV1 } from "../../../packages/features/compliance";

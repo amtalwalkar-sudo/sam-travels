@@ -117,9 +117,9 @@ export class ComplianceService {
       if ("vehicleRevision" in operating && this.operatingConfiguration.assertVehicleCurrentForReadOnly) {
         await this.operatingConfiguration.assertVehicleCurrentForReadOnly(operating as OperatingVehicleV1);
       } else if (this.operatingConfiguration.assertCurrentForReadOnly && "driverId" in operating) {
-        await this.operatingConfiguration.assertCurrentForReadOnly(operating as OperatingConfigurationV1);
+        await this.operatingConfiguration.assertCurrentForReadOnly(operating as ComplianceOperatingConfigurationV1);
       } else if ("driverId" in operating) {
-        await this.operatingConfiguration.assertCurrent(operating as OperatingConfigurationV1);
+        await this.operatingConfiguration.assertCurrent(operating as ComplianceOperatingConfigurationV1);
       }
     } else if (!trustedImport) {
       if (!operating) throw new Error("operating_configuration_unavailable");

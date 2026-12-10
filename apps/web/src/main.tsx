@@ -13,7 +13,7 @@ import {
   
   
   PerformanceAdminSettingsServiceV1, createPerformanceCalculationServiceV1, BusinessStartDateCostAllocationService, FullCostBreakevenService,
-  TripFinancialService, TripFinancialCorrectionServiceV1, HistoricalTripBackfillServiceV1, HistoricalTripBackfillCorrectionServiceV1, OperatingConfigurationServiceV1
+  TripFinancialService, TripFinancialCorrectionServiceV1, HistoricalTripBackfillServiceV1, HistoricalTripBackfillCorrectionServiceV1
 } from "../../../packages/application/src";
 import { assertBusinessSettingsRecordV1 } from "../../../packages/features/business-settings";
 import { assertBusinessExpenseRecordV1, assertFuelPurchaseV1, assertBusinessExpenseEntryV1, calculateDailyBusinessExpenses, calculateFuelIntervals, calculateFuelCostRateHistory } from "../../../packages/features/business-expenses";
@@ -35,7 +35,7 @@ import { createBusinessExpenseEnrichmentQueue, startAutomaticBusinessExpenseLoca
 import { isNativeTimelineEnrichmentPlatform } from "./timeline-enrichment-native";
 import { createBusinessExpenseHistoricalCorrections } from "./business-expense-corrections";
 import { createAdminPresentationAdapters } from "./admin-presentation-adapters";
-import { WorkDriverSelectionService } from "../../../packages/application/src/work-driver-selection-service";
+import { OperatingConfigurationServiceV1, WorkDriverSelectionService } from "../../../packages/features/work";
 import { createAdminFormRuntimeV1 } from "./admin-form-runtime";
 import { App } from "./ui/App";
 import { ApplicationErrorBoundary } from "./ui/ApplicationErrorBoundary";

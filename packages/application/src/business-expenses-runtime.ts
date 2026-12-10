@@ -5,7 +5,7 @@ import {
   type BusinessExpensesDomain,
   type BusinessExpenseHistoricalCorrectionPortV1,
 } from "./business-expenses-service";
-import type { OperatingConfigurationServiceV1 } from "./operating-configuration-service";
+import type { OperatingConfigurationServiceV1 } from "./operating-configuration-port";
 
 export function createApplicationBusinessExpensesService(
   repository: AtomicRecordRepository,
