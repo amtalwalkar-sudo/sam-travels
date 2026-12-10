@@ -1,18 +1,14 @@
-import { useEffect, useMemo, useState, type ComponentType } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 import type { FullCostBreakevenService, PerformanceCalculationServiceV1 } from "../../../../packages/application/src";
 import type { AtomicRecordBatchRepository, RuntimeRegistry, RecordRepository } from "../../../../packages/core/src";
 import { BackupPanel } from "./BackupPanel";
-import { getPlatformRecordSource } from "../native-store";
-import { createTripFinancialFormRuntimeV1 } from "../../../../packages/application/src/trip-financial-form-runtime";
-import { TripFinancialCorrectionServiceV1 } from "../../../../packages/application/src/trip-financial-correction-service";
-import { cancellationFeeObligationId } from "../../../../packages/application/src/trip-financial-service";
+import type { TripFinancialFormRuntimeV1 } from "../../../../packages/application/src/trip-financial-form-runtime";
 import { TripFinancialFormRuntimeProvider } from "./trip-financial-form-context";
 import { DeviceReadinessPrompt } from "./DeviceReadinessPrompt";
 import { useDriverWorkspace } from "./use-driver-workspace";
-import { WorkApplicationRuntimeV1 } from "../work-application-runtime";
+import type { WorkApplicationRuntimeV1 } from "../work-application-runtime";
 import type { TimelineEnrichmentQueue } from "../../../../packages/features/timeline";
 import { WorkApplicationRuntimeProvider } from "./work-application-runtime-context";
-import { useAdminMaintenanceServices } from "./admin-services-context";
 import { FuelEntryPanel } from "./FuelEntryPanel";
 import { ApplicationShell, primaryShellDefinition, type ApplicationShellProps, type PrimaryScreen } from "./ApplicationShell";
 import { PrimaryScreenComposition } from "./PrimaryScreenComposition";
@@ -33,54 +29,24 @@ export type AppProps = Readonly<{
   platformRepository: RecordRepository & AtomicRecordBatchRepository;
   fullCostBreakeven: Pick<FullCostBreakevenService, "calculate">;
   performanceCalculation: Pick<PerformanceCalculationServiceV1, "calculate">;
-  timelineEnrichment: Pick<TimelineEnrichmentQueue, "enqueue">;
+  timelineEnrichment: Pick<TimelineEnrichmentQueue, "enqueue" | "locations">;
+  tripFinancialForms: TripFinancialFormRuntimeV1;
+  workRuntime: WorkApplicationRuntimeV1;
 }>;
 
-/** Application composition owns shared services, dependency injection, and replaceable shell selection. */
-export function App(props: AppProps) {
-  const tripFinancialForms = useMemo(() => {
-    const businessActor = { currentActor: async () => ({ role: "business" as const, actorId: "business" }) };
-    const corrections = new TripFinancialCorrectionServiceV1(
-      props.platformRepository, businessActor, getPlatformRecordSource(),
-    );
-    const currentDriverAuthor = async (tripId: string) => {
-      const obligation = await props.platformRepository.get(cancellationFeeObligationId(tripId));
-      const driverId = (obligation?.data as { tripContext?: { driverId?: string } } | undefined)?.tripContext?.driverId;
-      if (typeof driverId !== "string" || !driverId.trim()) throw new Error("trip_financial_driver_context_missing");
-      return { driverId, role: "driver" as const };
-    };
-    return createTripFinancialFormRuntimeV1(
-      props.platformRepository, getPlatformRecordSource(), currentDriverAuthor, corrections,
-    );
-  }, [props.platformRepository]);
+/** Application presentation receives all application runtimes from the outer composition root. */
+export function App({ tripFinancialForms, workRuntime, ...props }: AppProps) {
   return <TripFinancialFormRuntimeProvider value={tripFinancialForms}>
-    <AppWorkspace {...props} />
+    <WorkApplicationRuntimeProvider value={workRuntime}>
+      <AppWorkspaceContent {...props} />
+    </WorkApplicationRuntimeProvider>
   </TripFinancialFormRuntimeProvider>;
-}
-
-function AppWorkspace({
-  runtimeRegistry, platformRepository, fullCostBreakeven, performanceCalculation, timelineEnrichment,
-}: AppProps) {
-  const { maintenance, recordSource } = useAdminMaintenanceServices();
-  const workRuntime = useMemo(() => new WorkApplicationRuntimeV1({
-    runtime: runtimeRegistry,
-    records: platformRepository,
-    maintenance,
-    source: recordSource,
-    timelineEnrichment,
-  }), [runtimeRegistry, platformRepository, maintenance, recordSource, timelineEnrichment]);
-
-  return <WorkApplicationRuntimeProvider value={workRuntime}>
-    <AppWorkspaceContent {...{
-      runtimeRegistry, platformRepository, fullCostBreakeven, performanceCalculation,
-    }} />
-  </WorkApplicationRuntimeProvider>;
 }
 
 function AppWorkspaceContent({
   ShellRenderer = ApplicationShell, runtimeRegistry, platformRepository,
-  fullCostBreakeven, performanceCalculation,
-}: Omit<AppProps, "timelineEnrichment">) {
+  fullCostBreakeven, performanceCalculation, timelineEnrichment,
+}: AppProps) {
   const [activeScreen, setActiveScreen] = useState<PrimaryScreen>(() => screenFromLocation());
   useEffect(() => {
     const restore = () => setActiveScreen(screenFromLocation());
@@ -93,7 +59,7 @@ function AppWorkspaceContent({
     if (window.location.hash !== nextHash) window.history.pushState({ screen }, "", nextHash);
     setActiveScreen(screen);
   };
-  const workspace = useDriverWorkspace(runtimeRegistry, platformRepository);
+  const workspace = useDriverWorkspace(runtimeRegistry, platformRepository, timelineEnrichment);
 
   return (
     <>

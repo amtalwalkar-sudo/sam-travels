@@ -313,6 +313,24 @@ if (!workScreenRuntime.includes('mountPoint: "WorkScreen"') ||
   failures.push("Work must own a registered, replaceable Drive screen; application composition supplies its typed context and extension slot");
 }
 
+const appComposition = await readFile(path.join(root, "apps/web/src/ui/App.tsx"), "utf8");
+const workspaceComposition = await readFile(path.join(root, "apps/web/src/ui/use-driver-workspace.ts"), "utf8");
+if (appComposition.includes("new TripFinancialCorrectionServiceV1") ||
+    appComposition.includes("createTripFinancialFormRuntimeV1") ||
+    appComposition.includes("new WorkApplicationRuntimeV1")) {
+  failures.push("apps/web/src/ui/App.tsx: application runtimes must be constructed by the outer composition root and injected into presentation");
+}
+if (workspaceComposition.includes("new TimelineEnrichmentQueue") ||
+    workspaceComposition.includes("new NetworkGateway") ||
+    !workspaceComposition.includes('timelineEnrichment: Pick<TimelineEnrichmentQueue, "enqueue" | "locations">')) {
+  failures.push("apps/web/src/ui/use-driver-workspace.ts: timeline enrichment must be injected from the single outer composition-root queue");
+}
+if (!applicationEntry.includes("createTripFinancialFormRuntimeV1(") ||
+    !applicationEntry.includes("new WorkApplicationRuntimeV1(") ||
+    !applicationEntry.includes("timelineEnrichment: businessExpenseEnrichmentQueue")) {
+  failures.push("apps/web/src/main.tsx: trip-financial, Work, and shared timeline runtimes must be composed once at the outer application root");
+}
+
 const featureScreenHost = await readFile(path.join(root, "apps/web/src/ui/FeatureScreenHost.tsx"), "utf8");
 const featurePresentationContract = await readFile(path.join(root, "packages/core/src/feature-presentation.ts"), "utf8");
 const workspaceHook = await readFile(path.join(root, "apps/web/src/ui/use-driver-workspace.ts"), "utf8");

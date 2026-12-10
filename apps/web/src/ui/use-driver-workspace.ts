@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { NetworkGateway } from "../../../../packages/core/src";
+import { useCallback, useEffect, useState } from "react";
 import type { AtomicRecordRepository, RecordRepository } from "../../../../packages/core/src";
 import type { RuntimeRegistry } from "../../../../packages/core/src";
 import type { WorkDriverSelectionService } from "../../../../packages/application/src";
@@ -8,7 +7,8 @@ import { createDriverCommand, createDriverCommandV2, DriverWorkflowService, isOp
 import { useWorkApplicationRuntime } from "./work-application-runtime-context";
 import { useCancellationFeeWorkspace } from "./use-cancellation-fee-workspace";
 import { useCompletedTripFinancialsWorkspace } from "./use-completed-trip-financials-workspace";
-import { TimelineProjectionService, TimelineEnrichmentQueue, GeoapifyProxyReverseGeocoder } from "../../../../packages/features/timeline";
+import { TimelineProjectionService } from "../../../../packages/features/timeline";
+import type { TimelineEnrichmentQueue } from "../../../../packages/features/timeline";
 
 import { useTripFinancialFormRuntime } from "./trip-financial-form-context";
 import { buildTripHistoryWithBackfills, type TripHistoryRecord } from "../../../../packages/features/logbook";
@@ -18,7 +18,11 @@ import { recordBrowserDiagnostic } from "../diagnostics";
 import { isNativeTimelineEnrichmentPlatform, scheduleNativeTimelineEnrichment } from "../timeline-enrichment-native";
 
 
-export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository: RecordRepository & AtomicRecordRepository) {
+export function useDriverWorkspace(
+  runtime: RuntimeRegistry,
+  platformRepository: RecordRepository & AtomicRecordRepository,
+  timelineEnrichment: Pick<TimelineEnrichmentQueue, "enqueue" | "locations">,
+) {
   const workRuntime = useWorkApplicationRuntime();
   if (!workRuntime.usesRegistry(runtime)) throw new Error("work_application_runtime_registry_mismatch");
   const tripFinancialForms = useTripFinancialFormRuntime();
@@ -38,12 +42,6 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);
-
-  const gateway = useMemo(() => new NetworkGateway(), []);
-  const enrichmentQueue = useMemo(
-    () => new TimelineEnrichmentQueue(repo, gateway, new GeoapifyProxyReverseGeocoder()),
-    [repo, gateway],
-  );
 
   useEffect(() => { setReady(true); }, []);
 
@@ -68,7 +66,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
             service.events(), platformRepository.list<HistoricalTripBackfillV1>(),
           ]);
           if (!live) return;
-          const enqueued = await enrichmentQueue.enqueue(events);
+          const enqueued = await timelineEnrichment.enqueue(events);
           if (enqueued > 0) {
             window.dispatchEvent(new Event("timeline-enrichment-queue-updated"));
             window.dispatchEvent(new Event("timeline-enrichment-updated"));
@@ -274,14 +272,13 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
       .flatMap(day => day.eventIds));
     const visibleEvents = readModel.events.filter(event => visibleEventIds.has(event.eventId));
     const locations = (async () => {
-      if (!enrichmentQueue) return {};
-      const enqueued = await enrichmentQueue.enqueue(visibleEvents);
+      const enqueued = await timelineEnrichment.enqueue(visibleEvents);
       if (isNativeTimelineEnrichmentPlatform() && enqueued > 0) await scheduleNativeTimelineEnrichment(true).catch(() => undefined);
       else if (enqueued > 0) window.dispatchEvent(new Event("timeline-enrichment-queue-updated"));
-      return enrichmentQueue.locations(visibleEvents.map(event => event.eventId));
+      return timelineEnrichment.locations(visibleEvents.map(event => event.eventId));
     })();
     return { model: readModel, locations };
-  }, [workflow, enrichmentQueue]);
+  }, [workflow, timelineEnrichment]);
 
 
   return {

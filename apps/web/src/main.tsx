@@ -36,6 +36,9 @@ import { isNativeTimelineEnrichmentPlatform } from "./timeline-enrichment-native
 import { createBusinessExpenseHistoricalCorrections } from "./business-expense-corrections";
 import { createAdminPresentationAdapters } from "./admin-presentation-adapters";
 import { WorkDriverSelectionService } from "../../../packages/application/src/work-driver-selection-service";
+import { createTripFinancialFormRuntimeV1 } from "../../../packages/application/src/trip-financial-form-runtime";
+import { cancellationFeeObligationId } from "../../../packages/application/src/trip-financial-service";
+import { WorkApplicationRuntimeV1 } from "./work-application-runtime";
 import { createAdminFormRuntimeV1 } from "./admin-form-runtime";
 import { App } from "./ui/App";
 import { ApplicationErrorBoundary } from "./ui/ApplicationErrorBoundary";
@@ -152,6 +155,15 @@ async function bootstrap(): Promise<void> {
   const tripFinancialCorrections = new TripFinancialCorrectionServiceV1(
     repository, businessCorrectionActor, getApplicationRecordSource(),
   );
+  const currentDriverAuthor = async (tripId: string) => {
+    const obligation = await repository.get(cancellationFeeObligationId(tripId));
+    const driverId = (obligation?.data as { tripContext?: { driverId?: string } } | undefined)?.tripContext?.driverId;
+    if (typeof driverId !== "string" || !driverId.trim()) throw new Error("trip_financial_driver_context_missing");
+    return { driverId, role: "driver" as const };
+  };
+  const tripFinancialForms = createTripFinancialFormRuntimeV1(
+    repository, getApplicationRecordSource(), currentDriverAuthor, tripFinancialCorrections,
+  );
   const tripFinancials = new TripFinancialService(
     repository, getApplicationRecordSource(), undefined, undefined, tripFinancialCorrections,
   );
@@ -173,6 +185,13 @@ async function bootstrap(): Promise<void> {
     historicalTripBackfills,
     historicalTripBackfillCorrections,
     recordRepository: repository,
+  });
+  const workRuntime = new WorkApplicationRuntimeV1({
+    runtime: runtimeRegistry,
+    records: repository,
+    maintenance: getApplicationMaintenanceService(),
+    source: getApplicationRecordSource(),
+    timelineEnrichment: businessExpenseEnrichmentQueue,
   });
   const adminServices = Object.freeze({
     formRuntime,
@@ -201,7 +220,7 @@ async function bootstrap(): Promise<void> {
     <React.StrictMode>
       <ApplicationErrorBoundary>
         <AdminServicesProvider services={adminServices} maintenanceCorrections={adminAdapters.maintenance} complianceCorrections={adminAdapters.compliance} historicalTripBackfills={historicalTripBackfills}>
-          <App runtimeRegistry={runtimeRegistry} platformRepository={repository} fullCostBreakeven={fullCostBreakeven} performanceCalculation={performanceCalculation} timelineEnrichment={businessExpenseEnrichmentQueue} />
+          <App runtimeRegistry={runtimeRegistry} platformRepository={repository} fullCostBreakeven={fullCostBreakeven} performanceCalculation={performanceCalculation} timelineEnrichment={businessExpenseEnrichmentQueue} tripFinancialForms={tripFinancialForms} workRuntime={workRuntime} />
         </AdminServicesProvider>
       </ApplicationErrorBoundary>
     </React.StrictMode>,
