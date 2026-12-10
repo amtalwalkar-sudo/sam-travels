@@ -145,12 +145,15 @@ describe("Performance Admin source records v1", () => {
   it("assigns and corrects legacy effective dates through an append-only, idempotent correction chain", async () => {
     const repository = new MemoryRepository();
     const service = new PerformanceAdminSettingsServiceV1(repository);
-    const created = await service.createPreBusinessCost({
-      commandId: "77777777-7777-4777-8777-777777777777",
-      amountPaise: 12_000, note: "Legacy launch expense", businessDate: "2026-01-01", source: "web",
+    const legacyId = "feature:performance:pre-business-cost:77777777-7777-4777-8777-777777777777";
+    await repository.put({
+      id: legacyId, schemaVersion: 1, createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z", source: "web", revision: 1,
+      data: { schemaVersion: 1, kind: "pre_business_cost", amountPaise: 12_000,
+        note: "Legacy launch expense", commandId: "77777777-7777-4777-8777-777777777777" },
     });
     const firstInput = {
-      sourceId: created.id, sourceRevision: created.revision, afterBusinessDate: "2026-01-05",
+      sourceId: legacyId, sourceRevision: 1, afterBusinessDate: "2026-01-05",
       reason: "Reviewed original invoice", commandId: "88888888-8888-4888-8888-888888888888",
       source: "web" as const,
       operation: { operationId: "date-assignment-1", payloadFingerprint: "invoice-date-2026-01-05" },
@@ -164,7 +167,7 @@ describe("Performance Admin source records v1", () => {
     });
     expect(first.data).toMatchObject({ chainRevision: 1, beforeBusinessDate: "2026-01-01", supersedesAssignmentId: null });
     expect(second.data).toMatchObject({ chainRevision: 2, beforeBusinessDate: "2026-01-05", supersedesAssignmentId: first.id });
-    expect((await repository.get(created.id))?.businessDate).toBe("2026-01-01");
+    expect((await repository.get(legacyId))?.businessDate).toBeUndefined();
     const entry = (await service.listEntries())[0];
     expect(entry.businessDate).toBe("2026-01-07");
     expect(entry.sourceRefs).toEqual(expect.arrayContaining([
