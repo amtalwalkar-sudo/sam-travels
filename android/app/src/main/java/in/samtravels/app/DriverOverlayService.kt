@@ -198,6 +198,8 @@ class DriverOverlayService:Service(){
   val cancellationFeePending=feeTripId!=null
   val financialPending=cancellationFeePending||completedFinancialForms.isNotEmpty()
   val state=s.optString("state")
+  val boundaryPending=WorkDailyBusinessKilometreStore.isBoundaryPending(s,java.time.Instant.now())
+  val statusMessage=if(boundaryPending)"04:00 boundary reached · confirm odometer in Work screen" else message
   intervalStartedAt=if(state=="idle")null else runCatching{
    DriverWorkflowStore.listEvents(db).firstOrNull{it.optString("eventId")==s.optString("lastEventId")}
     ?.optJSONObject("command")?.optString("transitionAt")?.takeIf{it.isNotBlank()}
@@ -205,16 +207,16 @@ class DriverOverlayService:Service(){
   main.post{
    if(state=="idle"){main.post{presentation.removePanel();stopSelf()};return@post}
 
-   val canSwipe=startupPendingRecoverySettled&&!pending&&!financialPending&&
+   val canSwipe=startupPendingRecoverySettled&&!pending&&!financialPending&&!boundaryPending&&
     !transitionInFlight&&
     swipePresentation.action(state)!=null&&(state!="shift_active"||s.has("shiftContext"))
    if (!canSwipe) android.util.Log.i("DriverOverlayService",
-    "swipe_readiness pending=$pending financialPending=$financialPending shiftContext=${s.has("shiftContext")} actionPresent=${swipePresentation.action(state) != null} recoveryReady=$startupRecoveryReady")
+    "swipe_readiness pending=$pending financialPending=$financialPending boundaryPending=$boundaryPending shiftContext=${s.has("shiftContext")} actionPresent=${swipePresentation.action(state) != null} recoveryReady=$startupRecoveryReady")
    presentation.updateTimer(elapsedInterval())
    presentation.render(
     state,s.optInt("revision"),pending,expiredPending,evidencePending,evidenceFailed,financialPending,canSwipe,
     feeTripId,feePaise,cancellationFeePending&&feePaise!=null&&!pending,
-    completedFinancialForms,message,
+    completedFinancialForms,statusMessage,
    )
   }
  }catch(_:Exception){
