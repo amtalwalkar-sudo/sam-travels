@@ -4,6 +4,7 @@ import type { BreakevenCompletenessV1 } from "../../domain/src/full-cost-breakev
 export function buildFullCostSourceCompletenessV1(input: {
   emiFailure?: string;
   complianceFailure?: string;
+  manualFailure?: string;
   expenseReadFailure?: string;
   correctionFailuresByExpenseKind: ReadonlyMap<string, readonly string[]>;
   tripReadFailure?: string;
@@ -24,6 +25,8 @@ export function buildFullCostSourceCompletenessV1(input: {
       ...(input.emiFailure ? { detail: "EMI allocation source read failed: " + input.emiFailure } : {}) },
     { source: "compliance-allocation", status: input.complianceFailure ? "unavailable" : "complete",
       ...(input.complianceFailure ? { detail: "Compliance allocation source read failed: " + input.complianceFailure } : {}) },
+    { source: "manual-pre-business-costs", status: input.manualFailure ? "unavailable" : "complete",
+      ...(input.manualFailure ? { detail: "Manual pre-business cost source read failed: " + input.manualFailure } : {}) },
     { source: "business-expenses", status: input.expenseReadFailure ? "unavailable" : "complete",
       ...(input.expenseReadFailure ? { detail: "Business expense source read failed: " + input.expenseReadFailure } : {}) },
     correctionState("platform-fee-corrections", "platform_fee"),
