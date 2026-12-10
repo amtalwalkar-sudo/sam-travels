@@ -2,7 +2,7 @@ import type { AtomicRecordRepository } from "../../../packages/core/src";
 import type { RuntimeRegistry } from "../../../packages/core/src";
 import type { FeatureRecordSource } from "../../../packages/application/src";
 import type { MaintenanceService } from "../../../packages/application/src";
-import { WorkDriverSelectionService } from "../../../packages/features/work";
+import { WorkDriverSelectionService } from "../../../packages/features/work/application";
 import {
   WorkApplicationCoordinatorV1,
   type DriverWorkflowService,
