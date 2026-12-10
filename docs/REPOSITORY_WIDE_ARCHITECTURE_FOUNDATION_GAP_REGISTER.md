@@ -69,9 +69,11 @@ The earlier audit remains valid historical evidence for its own baseline; this r
 **Required closure:** Define a stable application overlay host/slot contract and test shell replacement with readiness, diagnostics/feedback and other global overlays. Preserve lifecycle ownership and Android readiness semantics; do not move device policy into feature UI.
 
 ### G-06 — Feature-owned application/domain code is still spread across shared packages
-**Severity:** Medium.  
-**Evidence:** Application services and domain calculations remain concentrated in `packages/application/src` and `packages/domain/src`, with broad root barrel exports. This is a discoverability/ownership placement issue, not evidence that the existing calculations are wrong.  
-**Required closure:** Inventory service ownership and public API usage. Relocate only cohesive capability-owned code into existing feature sublayers in behaviour-preserving slices, retaining narrow public entry points and genuine shared coordinators. Do not perform a mass move or break platform parity.
+**Status:** Resolved for the Work capability by D-02; other feature ownership remains governed by its own audit slices.  
+**Severity:** Medium (historical finding).  
+**Evidence:** D-02 relocates Work-owned domain contracts/rules and application services into `packages/features/work/domain/` and `packages/features/work/application/`. The canonical `packages/features/work/index.ts` exports the Work capability surface; browser storage and web runtime consumers now use that public entry point. Generic native bridge envelopes remain in Core, while Work command/state contracts are owned by Work. Shared Admin-facing selection/configuration ports remain in Application; Vehicle identity/record ownership is not pulled into Work. The deprecated Work-shift entry point remains as a compatibility re-export. Architecture import-policy enforcement and regression tests reject direct cross-feature implementation imports.
+**Verification:** PR [#131 — D-02 Work feature ownership migration](https://github.com/amtalwalkar-sudo/sam-travels/pull/131), final implementation head `27ab3eedf46a7dbc7443b2b7b17b459eee540729`; GitHub Actions run [#48514535980](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/48514535980) passed all six required jobs: Web, Architecture, Android, Production geocoder verification, Cross-platform encrypted backup restore, and Integrated regression. The automated result does not claim physical-device/OEM acceptance.
+**Remaining scope:** This closes the Work ownership portion only. Do not interpret it as completion of unrelated feature migrations or as a claim that every Architecture Foundation requirement is complete.
 
 ### G-07 — Trip Financial runtime is composed centrally; separate presentation hooks remain
 **Severity:** Low.  
