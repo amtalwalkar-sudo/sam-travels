@@ -93,7 +93,8 @@ export function isPublicFeatureEntry(resolved) {
   const normalized = withoutExtension.endsWith("/") ? withoutExtension.slice(0, -1) : withoutExtension;
   const parts = normalized.split("/");
   return parts[0] === "packages" && parts[1] === "features" &&
-    (parts.length === 3 || (parts.length === 4 && parts[3] === "index"));
+    (parts.length === 3 || (parts.length === 4 && parts[3] === "index") ||
+      (parts.length === 5 && parts[3] === "domain" && parts[4] === "index"));
 }
 
 const browserPersistenceModules = new Set(["dexie", "idb", "idb-keyval", "localforage"]);
