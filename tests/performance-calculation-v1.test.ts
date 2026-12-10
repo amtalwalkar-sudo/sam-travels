@@ -187,7 +187,7 @@ describe("Performance Calculation Contract v1.0", () => {
     expect(result.lifetime.targetPaise).toBe(16_452 + 30_000 + 30_000);
   });
 
-  it("prorates the configured monthly target for a one-day selected period", () => {
+  it("keeps the full monthly obligation for a one-day selected period", () => {
     const result = calculatePerformanceV1(fixture({ periodFrom: "2026-04-05", periodTo: "2026-04-05" }));
     expect(result.period.monthlyDriverTargetPaise).toBe(50_000);
     expect(result.period.targetPaise).toBe(50_000);
