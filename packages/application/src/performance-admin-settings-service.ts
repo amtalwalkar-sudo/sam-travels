@@ -6,7 +6,6 @@ import { FeatureRecordService, type FeatureRecordOperationIdentityV1, type Featu
 import type {
   PerformanceBusinessSettingsReadModel,
   PerformanceDriverTargetReadModel,
-  PerformanceManualPreBusinessCostReadModel,
 } from "./performance-calculation-service";
 
 export const PERFORMANCE_ADMIN_SETTINGS_RECORD_ID = "feature:performance:settings";
@@ -86,7 +85,7 @@ function validatePerformanceAdminRecord(value: unknown): asserts value is Perfor
 
 /** Admin-owned, revisioned target and append-only pre-business cost source records. */
 export class PerformanceAdminSettingsServiceV1
-implements PerformanceDriverTargetReadModel, PerformanceManualPreBusinessCostReadModel {
+implements PerformanceDriverTargetReadModel {
   private readonly records: FeatureRecordService<PerformanceAdminRecordV1>;
   private snapshot?: Promise<Array<RecordEnvelope<PerformanceAdminRecordV1>>>;
 
@@ -149,7 +148,7 @@ implements PerformanceDriverTargetReadModel, PerformanceManualPreBusinessCostRea
     const manual = records.filter(record => record.data.kind === "pre_business_cost" ||
         record.data.kind === "pre_business_cost_date_assignment")
       .map(record => record.id + "@" + record.revision + ":" +
-        (record.data.kind === "pre_business_cost" ? (record.businessDate ?? "undated") : record.data.afterBusinessDate))
+        (record.data.kind === "pre_business_cost" ? (record.businessDate ?? "undated") : record.data.kind === "pre_business_cost_date_assignment" ? record.data.afterBusinessDate : "invalid"))
       .sort();
     return "performance-driver-target:" + settings.id + "@" + settings.revision + "|manual:" + manual.join(",");
   }
