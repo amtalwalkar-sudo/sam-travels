@@ -22,8 +22,9 @@ function sources(): PerformanceCalculationReadModelsV1 {
         sourceRefs: [{ sourceId: "compliance", revision: 1 }] },
     ]) },
     manualPreBusinessCosts: { listDailyManualRecovery: vi.fn(async () => [
-      { date: "2026-03-16", kind: "pre-business-manual-recovery" as const, amountPaise: 3_000,
-        verified: true, sourceRefs: [{ sourceId: "manual-pre", revision: 1 }] },
+      { date: "2026-03-16", amountPaise: 3_000, sourceId: "manual-pre", revision: 1,
+        origin: "manual" as const, note: "Initial setup",
+        sourceRefs: [{ sourceId: "manual-pre", revision: 1 }] },
     ]) },
     completeness: { getCompleteness: vi.fn(async () => [{ source: "all", status: "complete" as const }]) },
   };
