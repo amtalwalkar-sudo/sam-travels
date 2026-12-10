@@ -6,30 +6,32 @@ export function indiaDateOffsetDays(offset) {
   const base = Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day));
   return new Date(base + offset * 86_400_000).toISOString().slice(0, 10);
 }
-export function proratedTargetPaise(monthlyTargetPaise, from, to) {
+export function proratedTargetPaise(monthlyTargetPaise, businessStartDate, to) {
+  if (to < businessStartDate) return 0;
   let total = 0;
-  let cursor = from;
+  let cursor = businessStartDate;
   while (cursor <= to) {
     const [year, month] = cursor.split("-").map(Number);
     const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
     const monthEnd = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
-    const end = monthEnd < to ? monthEnd : to;
-    const days = Math.round((Date.parse(end + "T00:00:00Z") - Date.parse(cursor + "T00:00:00Z")) / 86_400_000) + 1;
-    total += Math.floor((monthlyTargetPaise * days * 2 + daysInMonth) / (2 * daysInMonth));
-    cursor = new Date(Date.parse(end + "T00:00:00Z") + 86_400_000).toISOString().slice(0, 10);
+    const obligation = cursor === businessStartDate
+      ? Math.floor((monthlyTargetPaise * (daysInMonth - Number(cursor.slice(8)) + 1) * 2 + daysInMonth) / (2 * daysInMonth))
+      : monthlyTargetPaise;
+    if (monthEnd >= businessStartDate && cursor <= to) total += obligation;
+    cursor = new Date(Date.parse(monthEnd + "T00:00:00Z") + 86_400_000).toISOString().slice(0, 10);
   }
   return total;
 }
 export function moneyFromPaise(paise) {
   return "₹" + (paise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
-export function monthTargetPaise(month, from, to, monthlyTargetPaise) {
+export function monthTargetPaise(month, businessStartDate, to, monthlyTargetPaise) {
+  if (month < businessStartDate.slice(0, 7) || month > to.slice(0, 7)) return 0;
+  if (month !== businessStartDate.slice(0, 7)) return monthlyTargetPaise;
   const [year, monthNumber] = month.split("-").map(Number);
-  const monthStart = month + "-01";
-  const monthEnd = new Date(Date.UTC(year, monthNumber, 0)).toISOString().slice(0, 10);
-  const start = from > monthStart ? from : monthStart;
-  const end = to < monthEnd ? to : monthEnd;
-  return start > end ? 0 : proratedTargetPaise(monthlyTargetPaise, start, end);
+  const daysInMonth = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+  return Math.floor((monthlyTargetPaise * (daysInMonth - Number(businessStartDate.slice(8)) + 1) * 2 + daysInMonth) /
+    (2 * daysInMonth));
 }
 export function previousMonthDate(day) {
   const today = indiaDateOffsetDays(0);
