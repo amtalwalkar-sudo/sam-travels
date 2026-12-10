@@ -48,10 +48,12 @@ class DriverWorkflowMainAppEndShiftOverlayAcceptanceTest : DriverOverlayServiceP
                         waitUntil(10_000) { isOverlayServiceRunning(app) },
                     )
 
+                    val endShiftReady = awaitMainAppJavascript(activity,
+                        "(() => { const input = [...document.querySelectorAll('.driver-card input')].find(node => node.closest('label')?.textContent?.includes('Shift-end odometer')); const button = [...document.querySelectorAll('.driver-card button')].find(node => node.textContent?.trim() === 'End shift'); return input instanceof HTMLInputElement && button instanceof HTMLButtonElement && !button.disabled; })()")
                     assertTrue(
-                        "The main-app End Shift control must finish loading and become enabled",
-                        awaitMainAppJavascript(activity,
-                            "(() => { const input = [...document.querySelectorAll('.driver-card input')].find(node => node.closest('label')?.textContent?.includes('Shift-end odometer')); const button = [...document.querySelectorAll('.driver-card button')].find(node => node.textContent?.trim() === 'End shift'); return input instanceof HTMLInputElement && button instanceof HTMLButtonElement && !button.disabled; })()"),
+                        "The main-app End Shift control must finish loading and become enabled; " +
+                            "ui=" + mainAppJavascriptValue(activity, "JSON.stringify({message:document.querySelector('.driver-card .driver-message')?.textContent,inputs:[...document.querySelectorAll('.driver-card input')].map(n=>({label:n.closest('label')?.textContent,disabled:n.disabled,value:n.value})),buttons:[...document.querySelectorAll('.driver-card button')].map(n=>({text:n.textContent,disabled:n.disabled}))})"),
+                        endShiftReady,
                     )
                     val dispatchEndShift = """
                         (() => {
@@ -71,9 +73,16 @@ class DriverWorkflowMainAppEndShiftOverlayAcceptanceTest : DriverOverlayServiceP
                         awaitMainAppJavascript(activity, "window.__mainAppEndShift === 'dispatched'"),
                     )
                     // End Shift commits its business state immediately; GPS evidence is a separate sidecar.
+                    val becameIdle = waitUntil(20_000) { DriverWorkflowStore.snapshot(db).optString("state") == "idle" }
+                    val intentSummary = DriverWorkflowStore.listIntents(db).joinToString { intent ->
+                        val command = intent.optJSONObject("command")
+                        "${command?.optString("eventType")}:${intent.optString("status")}:${intent.optString("reason")}"
+                    }
                     assertTrue(
-                        "The committed Room projection must become idle after main-app End Shift",
-                        waitUntil(20_000) { DriverWorkflowStore.snapshot(db).optString("state") == "idle" },
+                        "The committed Room projection must become idle after main-app End Shift; " +
+                            "snapshot=${DriverWorkflowStore.snapshot(db)} intents=$intentSummary " +
+                            "ui=${mainAppJavascriptValue(activity, "document.querySelector('.driver-card .driver-message')?.textContent || 'no-message'")}",
+                        becameIdle,
                     )
                     assertEquals("The final Room event must be shift_end", "shift_end",
                         DriverWorkflowStore.listEvents(db).last().optJSONObject("command")?.optString("eventType"))
@@ -138,6 +147,18 @@ class DriverWorkflowMainAppEndShiftOverlayAcceptanceTest : DriverOverlayServiceP
         instrumentationRunOnMain {
             activity.getBridge().getWebView().evaluateJavascript(expression, null)
         }
+    }
+
+    private fun mainAppJavascriptValue(activity: MainActivity, expression: String): String? {
+        val result = java.util.concurrent.atomic.AtomicReference<String?>()
+        val latch = java.util.concurrent.CountDownLatch(1)
+        instrumentationRunOnMain {
+            activity.getBridge().getWebView().evaluateJavascript(expression) {
+                result.set(it)
+                latch.countDown()
+            }
+        }
+        return if (latch.await(2, java.util.concurrent.TimeUnit.SECONDS)) result.get() else null
     }
 
     private fun awaitMainAppJavascript(activity: MainActivity, expression: String): Boolean {
