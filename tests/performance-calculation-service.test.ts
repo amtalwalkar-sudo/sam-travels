@@ -107,7 +107,7 @@ describe("PerformanceCalculationServiceV1", () => {
     expect("value" in result.period.profitReadiness).toBe(false);
   });
 
-  it("keeps canonical pre-start EMI and Compliance daily allocations out of Performance recovery", async () => {
+  it("keeps EMI and Compliance out of the manual recovery display while consuming canonical daily rows", async () => {
     const readModels = sources();
     readModels.emi.listDailyEmiAllocations = vi.fn(async () => [
       { date: "2026-03-15", kind: "emi" as const, amountPaise: 100, verified: true,
@@ -128,9 +128,9 @@ describe("PerformanceCalculationServiceV1", () => {
         sourceRefs: [{ sourceId: "compliance-current", revision: 1 }] },
     ]);
     const result = await new PerformanceCalculationServiceV1(readModels).calculate("2026-03-15", "2026-04-14");
-    // All fixed-cost categories, including manual recovery, arrive as canonical daily rows.
-    expect(result.recovery.totalPaise).toBe(0);
-    expect(result.recovery.daily).toEqual([]);
+    // Manual member rows remain visible; EMI and Compliance stay in their own cost categories.
+    expect(result.recovery.totalPaise).toBe(3_000);
+    expect(result.recovery.daily.every(row => row.origin === "manual")).toBe(true);
     expect(result.daily.find(row => row.date === "2026-03-15")?.costs.emi).toBe(100);
     expect(result.daily.find(row => row.date === "2026-03-15")?.costs.compliance).toBe(200);
     expect(result.daily.find(row => row.date === "2026-03-16")?.costs.emi).toBe(2_100);
