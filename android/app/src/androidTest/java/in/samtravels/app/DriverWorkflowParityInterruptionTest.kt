@@ -128,7 +128,7 @@ class DriverWorkflowParityInterruptionTest {
             .put("expectedPriorState", state).put("expectedRevision", revision).put("idempotencyKey", id).apply {
                 when (event) {
                     "shift_start" -> put("odometer", JSONObject().put("schemaVersion", 1).put("readingKm", 1000))
-                    "shift_end" -> put("odometer", JSONObject().put("schemaVersion", 1).put("readingKm", 1100).put("businessKm", 100))
+                    "shift_end" -> put("odometer", JSONObject().put("schemaVersion", 1).put("readingKm", 1200).put("businessKm", 100))
                     "shift_rotate" -> {
                         put("odometer", JSONObject().put("schemaVersion", 1).put("readingKm", 1100).put("businessKm", 100))
                         put("rotation", JSONObject().put("schemaVersion", 1).put("outgoingShiftId", "boundary-shift-start")
