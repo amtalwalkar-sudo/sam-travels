@@ -2,11 +2,29 @@ package `in`.samtravels.app
 
 import org.json.JSONObject
 import java.time.Instant
+import java.time.ZoneId
+import java.time.LocalTime
 
 /** Appends an immutable shift contribution to the vehicle's daily Work distance projection. */
 internal object WorkDailyBusinessKilometreStore {
+    fun isBoundaryPending(current: JSONObject, at: Instant = Instant.now()): Boolean {
+        if (current.optString("state") != "shift_active") return false
+        val startedAtValue = current.optString("shiftStartedAt").takeIf { it.isNotBlank() } ?: return false
+        val startedAt = Instant.parse(startedAtValue)
+        val zone = ZoneId.of("Asia/Kolkata")
+        val localDate = startedAt.atZone(zone).toLocalDate()
+        var boundary = localDate.atTime(LocalTime.of(4, 0)).atZone(zone).toInstant()
+        if (!boundary.isAfter(startedAt)) boundary = localDate.plusDays(1).atTime(LocalTime.of(4, 0)).atZone(zone).toInstant()
+        return !at.isBefore(boundary)
+    }
+
     fun validateTransition(current: JSONObject, command: JSONObject) {
         val eventType = command.optString("eventType")
+        if (eventType == "trip_create" || eventType == "shift_end") {
+            require(!isBoundaryPending(current, Instant.parse(command.getString("transitionAt")))) {
+                "operational_boundary_confirmation_required"
+            }
+        }
         val odometer = command.optJSONObject("odometer")
         if (command.optInt("workflowVersion", 1) == 2 && eventType == "shift_start") {
             val reading = odometer?.getLong("readingKm") ?: error("shift_odometer_required")
