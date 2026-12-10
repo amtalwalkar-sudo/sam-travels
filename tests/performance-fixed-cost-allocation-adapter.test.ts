@@ -141,7 +141,7 @@ describe("Performance fixed-cost allocation adapter v1", () => {
       getEmiReport: async () => report,
     });
     await adapter.prepareSnapshot("2026-03-01", "2026-03-31");
-    const rows = await adapter.listDailyManualRecovery("2026-03-01", "2026-03-31");
+    const rows = await adapter.listDailyManualRecovery("2026-03-01");
     expect(rows).toEqual([expect.objectContaining({
       date: "2026-03-01", amountPaise: 6, sourceId: manualId, revision: 1,
       origin: "manual", note: "setup",
