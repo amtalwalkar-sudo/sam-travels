@@ -145,10 +145,12 @@ class DriverWorkflowCapacitorBridgeTest {
         val shiftStartOdometerKm = 45_000L
         val localNow = java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
         var boundary = localNow.withHour(4).withMinute(0).withSecond(0).withNano(0)
-        if (boundary.isAfter(localNow)) boundary = boundary.minusDays(1)
+        if (!boundary.isAfter(localNow)) boundary = boundary.plusDays(1)
         val boundaryAt = boundary.toInstant().toString()
-        val startedAt = boundary.minusHours(1).toInstant().toString()
-        val sourceCreatedAt = boundary.minusHours(2).toInstant().toString()
+        // Start after today's cutover so the integration flow can create and
+        // finish a trip before tomorrow's operational boundary becomes due.
+        val startedAt = boundary.minusHours(23).toInstant().toString()
+        val sourceCreatedAt = boundary.minusHours(24).toInstant().toString()
         val rotationEventId = "coordinator-shift-rotate"
         var activity: MainActivity? = null
         try {
@@ -195,7 +197,8 @@ class DriverWorkflowCapacitorBridgeTest {
             )
             fun command(eventId: String, eventType: String, priorState: String, revision: Int,
                 odometer: JSONObject? = null, rotation: JSONObject? = null): JSONObject {
-                val transitionAt = java.time.Instant.now().toString()
+                val transitionAt = if (eventType == "shift_rotate") boundary.plusSeconds(1).toString()
+                    else java.time.Instant.now().toString()
                 return JSONObject()
                     .put("schemaVersion", 1)
                     .put("workflowVersion", 2)
