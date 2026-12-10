@@ -2,6 +2,7 @@ import { getDriverSwipeAction } from "./driver-swipe-action";
 import { SwipeActionBar } from "./SwipeActionBar";
 import { driverPresentationCssVars } from "./driver-presentation";
 import type { DriverStateProjection, DriverTransitionCommand } from "../../../core/src/commands";
+import { GPS_RECOVERY_WINDOW_MS } from "../../../domain/src/driver-workflow";
 
 type DriverOdometerDraft = Readonly<{ shiftStart: string; shiftEnd: string; boundary: string }>;
 
@@ -94,12 +95,12 @@ export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
         </small>}
         {visibleGpsEvidenceFailures.map(item => {
           const retryAllowed = Number.isFinite(Date.parse(item.transitionAt)) &&
-            Math.abs(Date.now() - Date.parse(item.transitionAt)) <= 30_000;
+            Math.abs(Date.now() - Date.parse(item.transitionAt)) <= (item.policyVersion === "location-evidence.v1" ? 30_000 : GPS_RECOVERY_WINDOW_MS);
           return <div className="pending-row" key={item.eventId}>
             <span>GPS evidence · {item.reason ?? "location unavailable"}</span>
             {retryAllowed
               ? <button disabled={driverBusy} onClick={() => retry(item.eventId)}>Retry GPS</button>
-              : <small className="pending-expired">The 30-second evidence window expired. The action remains recorded.</small>}
+              : <small className="pending-expired">The GPS evidence window expired. The action remains recorded.</small>}
           </div>;
         })}
         <div className="driver-odometer-summary">
