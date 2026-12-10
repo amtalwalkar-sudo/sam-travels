@@ -198,7 +198,7 @@ export function AdminPerformanceSettingsSection() {
     try {
       await services.performanceSettings.assignPreBusinessCostDate({
         ...payload, commandId, source: "web",
-        operation: { operationId: "performance-date-assignment:" + commandId, payloadFingerprint: JSON.stringify(payload) },
+        operation: { operationId: commandId, payloadFingerprint: JSON.stringify(payload) },
       });
       setLegacyCommands(current => { const next = { ...current }; delete next[sourceId]; return next; });
       await refresh();
