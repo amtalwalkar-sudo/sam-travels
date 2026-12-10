@@ -148,7 +148,7 @@ export class BusinessStartDateCostAllocationService {
   }
 
   async getReport(): Promise<BusinessStartDateCostAllocationReportV1> {
-    return this.getReportForSources("all");
+    return this.getCombinedReport();
   }
 
   /** Reads only Compliance-owned inputs; a loan/prepayment/payment read cannot block Compliance. */
