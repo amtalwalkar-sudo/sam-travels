@@ -17,14 +17,20 @@ This document defines what the automated architecture gate proves, what it canno
 
 Relative imports and TypeScript path aliases declared in `tsconfig.json` are resolved before applying package-boundary checks. This prevents a simple alias from bypassing a boundary rule.
 
+TypeScript/JavaScript import declarations are parsed with the TypeScript compiler AST. Android/Kotlin coverage is complementary and targeted: `KotlinArchitectureBoundaryTest.kt` uses Kotlin PSI for selected platform-neutral imports, Room DAO access, Room declarations, Capacitor plugin placement and related adapter rules. These checks do not establish a general Kotlin/Java module dependency graph. Keep the current targeted rules; add broader language-specific graph enforcement only if the repository introduces distinct Kotlin/Java feature or architectural layers that need it.
+
 ## CI acceptance
 
-The `architecture`, `web`, and `android` jobs are the automated merge evidence:
-- `architecture`: static source boundaries and dependency-cycle checks.
-- `web`: domain, repository, recovery, compatibility, regression tests, and production build.
-- `android`: native build, unit tests, and emulator instrumentation.
+The current pull-request workflow defines six jobs. The `integrated-regression` job runs even when an earlier job fails and requires the five preceding jobs to succeed:
 
-A green workflow proves only the checks that ran on that commit. Repository rulesets/branch protection must separately require all three job checks; the workflow file cannot enforce GitHub repository settings by itself.
+- `architecture`: `npm run check:architecture` and `npm run check:stage5`.
+- `web`: Markdown-link validation, focused architecture/foundation gates, the full web regression suite, production build, and rendered PWA acceptance.
+- `android`: Capacitor sync, Android debug/release builds, unit tests, and emulator instrumentation/recovery acceptance.
+- `geocoder-production` (display name: Production geocoder verification): live endpoint verification on pull requests and applicable main pushes.
+- `cross-platform-backup` (display name: Cross-platform encrypted backup restore): restores an Android-produced populated encrypted package through the production Browser/Dexie path.
+- `integrated-regression`: requires successful results from Architecture, Web, Android, Production geocoder verification, and Cross-platform encrypted backup restore.
+
+A green workflow proves only the checks that ran on that exact commit. The integrated job is a workflow-level aggregate; it does not configure GitHub branch protection or repository rulesets. At the 2026-12-08 audit baseline, GitHub reported `main.protected=false` and zero repository rulesets. Do not claim that GitHub itself blocks merges without these checks until an owner/admin configures the required status checks. No repository settings were changed by this audit.
 
 ## Explicit limits of static enforcement
 
