@@ -646,6 +646,8 @@ The Browser test recomputes the Performance domain output from the restored sour
 
 **Performance aggregation clarification:** the Performance runtime now takes the pre-start Compliance and EMI source amounts from the fixed-cost allocation adapter, combines them with Admin's manual pre-business entries, and calls the shared 18-month recovery allocator once. It does not consume the fixed-cost adapter's separate pool daily rows for Performance; it consumes post-start Compliance/EMI daily allocations normally and attributes the shared recovery's source-level daily shares back to `compliance`, `emi`, and `manual` cost buckets. Source revisions and EMI schedule versions remain in provenance. This closes the calculation-layer one-pool requirement for those three source families; browser/Room parity and populated backup/restore remain open.
 
+**Historical implementation-status clarification — 2026-12-11:** the preceding Performance aggregation description records an earlier source snapshot and must not be read as the current-main production wiring. Current main `5674c45268c9034af26b94adf8fdb660235a86b2` reads EMI, Compliance and manual entries through separate Performance ports; `PerformanceCalculationServiceV1` passes canonical EMI/Compliance daily rows and uses a separate manual-only recovery input. Current production Full-Cost also reads the EMI and Compliance component reports separately. The current composition/summary handling gaps are reconciled in Section 10, C-01 and C-03. The earlier domain allocator and fixture evidence remain valid for their stated baseline, but do not prove current production composition.
+
 
 
 ### 9.43 — PR #99 Stage 4 exact-head evidence closeout
