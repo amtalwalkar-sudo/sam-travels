@@ -247,7 +247,6 @@ describe("FullCostBreakevenService source integration", () => {
     expect(result.averageBusinessKmPerActiveDrivingDay).toBe(0);
     expect(result.distanceSummary.complete).toBe(false);
   });
-
   it("allocates Driver-paid toll/parking from an Admin-declared missing trip exactly once", async () => {
     const vehicleId = "feature:vehicle:MH01AB1234";
     const backfillId = "historical-trip-backfill:paper-trip-costs";
@@ -277,7 +276,6 @@ describe("FullCostBreakevenService source integration", () => {
     expect(result.daily[0].costs.miscellaneous).toBe(700);
     expect(result.provenance.sourceIds).toContain(backfillId);
   });
-
   it("recalculates corrected backfill toll/parking payer shares and withholds a duplicate expense link", async () => {
     const vehicleId = "feature:vehicle:MH01AB1234";
     const backfillId = "historical-trip-backfill:corrected-paper-trip";
@@ -333,7 +331,6 @@ describe("FullCostBreakevenService source integration", () => {
       detail: expect.stringContaining("invalid trip-financial duplicate link"),
     }));
   });
-
   it("rejects a stale operating pair before returning the independent Performance distance projection", async () => {
     const vehicleId = "feature:vehicle:MH01AB1234";
     const operating = {
@@ -366,9 +363,7 @@ describe("FullCostBreakevenService source integration", () => {
     await expect(service.calculate("2026-11-01", "2026-11-01"))
       .rejects.toThrow("operating_configuration_stale");
   });
-
 });
-
 
 describe("FullCostBreakevenService source snapshot consistency", () => {
   it("rejects a mixed-revision direct Full-Cost read when a source changes during projection", async () => {
@@ -402,12 +397,9 @@ describe("FullCostBreakevenService source snapshot consistency", () => {
       { submittedTripFinancialRecords: async () => [] } as never,
       records as never,
     );
-
     await expect(service.getSourceProjection("2026-11-01", "2026-11-01"))
       .rejects.toThrow("full_cost_breakeven_source_snapshot_changed_during_calculation");
     expect(repositoryReads).toBe(3);
   });
-
-
 
 });
