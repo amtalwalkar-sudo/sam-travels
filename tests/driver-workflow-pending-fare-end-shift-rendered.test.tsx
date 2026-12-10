@@ -63,6 +63,21 @@ describe("WP-07 rendered manual End Shift acceptance", () => {
     expect(markup).toContain("wp07-trip");
   });
 
+
+  it("renders the durable shift-end odometer draft instead of resetting it on projection refresh", () => {
+    const markup = renderWorkPanel({
+      odometerDrafts: { shiftStart: "", shiftEnd: "45125", boundary: "" },
+    });
+    expect(markup).toContain('value="45125"');
+    expect(markup).toContain("Business kilometres: 125 km");
+  });
+
+  it("keeps shift actions blocked until the durable odometer working copy is restored", () => {
+    const markup = renderWorkPanel({ odometerDraftsReady: false });
+    const endShiftButton = markup.match(/<button class="secondary-action"[^>]*>End shift<\/button>/);
+    expect(endShiftButton?.[0]).toContain("disabled");
+  });
+
   it("keeps End shift blocked while a Cancellation Fee remains pending", () => {
     const markup = renderWorkPanel({
       pendingCancellationFees: [
