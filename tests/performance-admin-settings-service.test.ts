@@ -152,6 +152,13 @@ describe("Performance Admin source records v1", () => {
       data: { schemaVersion: 1, kind: "pre_business_cost", amountPaise: 12_000,
         note: "Legacy launch expense", commandId: "77777777-7777-4777-8777-777777777777" },
     });
+    const invalidId = "feature:performance:pre-business-cost:66666666-6666-4666-8666-666666666666";
+    await repository.put({
+      id: invalidId, schemaVersion: 1, createdAt: "2026-01-02T00:00:00.000Z",
+      updatedAt: "2026-01-02T00:00:00.000Z", businessDate: "2026-02-30", source: "web", revision: 1,
+      data: { schemaVersion: 1, kind: "pre_business_cost", amountPaise: 7_000,
+        note: "Invalid legacy date", commandId: "66666666-6666-4666-8666-666666666666" },
+    });
     const firstInput = {
       sourceId: legacyId, sourceRevision: 1, afterBusinessDate: "2026-01-05",
       reason: "Reviewed original invoice", commandId: "88888888-8888-4888-8888-888888888888",
@@ -168,8 +175,17 @@ describe("Performance Admin source records v1", () => {
     expect(first.data).toMatchObject({ chainRevision: 1, beforeBusinessDate: null, supersedesAssignmentId: null });
     expect(second.data).toMatchObject({ chainRevision: 2, beforeBusinessDate: "2026-01-05", supersedesAssignmentId: first.id });
     expect((await repository.get(legacyId))?.businessDate).toBeUndefined();
-    const entry = (await service.listEntries())[0];
+    const invalidCorrection = await service.assignPreBusinessCostDate({
+      sourceId: invalidId, sourceRevision: 1, afterBusinessDate: "2026-01-08",
+      reason: "Verified original invoice date", commandId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      source: "web" as const,
+      operation: { operationId: "date-assignment-invalid-legacy", payloadFingerprint: "invalid-before-date-corrected" },
+    });
+    expect(invalidCorrection.data.beforeBusinessDate).toBe("2026-02-30");
+    const entries = await service.listEntries();
+    const entry = entries.find(item => item.sourceId === legacyId)!;
     expect(entry.businessDate).toBe("2026-01-07");
+    expect(entries.find(item => item.sourceId === invalidId)?.businessDate).toBe("2026-01-08");
     expect(entry.sourceRefs).toEqual(expect.arrayContaining([
       { sourceId: legacyId, revision: 1 },
       { sourceId: first.id, revision: 1 },
