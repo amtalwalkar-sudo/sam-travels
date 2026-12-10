@@ -307,10 +307,14 @@ implements PerformanceDriverTargetReadModel, PerformanceManualPreBusinessCostRea
         previousId = correction.id;
         refs.push({ sourceId: correction.id, revision: correction.revision });
       }
+      const validEffectiveDate = valid && !!effectiveDate &&
+        /^\\d{4}-\\d{2}-\\d{2}$/.test(effectiveDate) &&
+        Number.isFinite(Date.parse(effectiveDate + "T00:00:00.000Z")) &&
+        new Date(effectiveDate + "T00:00:00.000Z").toISOString().slice(0, 10) === effectiveDate;
       return [Object.freeze({
         sourceId: record.id, revision: record.revision,
         amountPaise: record.data.amountPaise, note: record.data.note, origin: "manual" as const,
-        ...(valid && effectiveDate ? { businessDate: effectiveDate } : {}),
+        ...(validEffectiveDate ? { businessDate: effectiveDate } : {}),
         ...(!valid ? { reviewRequired: "Manual cost date correction history is inconsistent and requires review." } : {}),
         ...(refs.length > 1 ? { sourceRefs: Object.freeze(refs) } : {}),
       })];
