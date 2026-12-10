@@ -44,7 +44,8 @@ function sources(): PerformanceCalculationReadModelsV1 {
       ]),
     },
     manualPreBusinessCosts: { listDailyManualRecovery: vi.fn(async () => [
-      { date: "2026-03-16", kind: "pre-business-manual-recovery" as const, amountPaise: 3_000, verified: true,
+      { date: "2026-03-16", amountPaise: 3_000, sourceId: "manual-pre", revision: 1,
+        origin: "manual" as const, note: "Initial setup",
         sourceRefs: [{ sourceId: "manual-pre", revision: 1 }] },
     ]) },
     completeness: { getCompleteness: vi.fn(async () => [{ source: "all", status: "complete" as const }]) },
@@ -144,8 +145,8 @@ describe("PerformanceCalculationServiceV1", () => {
   it("rejects EMI or Compliance totals supplied through the manual recovery port", async () => {
     const readModels = sources();
     readModels.manualPreBusinessCosts.listDailyManualRecovery = vi.fn(async () => [
-      { date: "2026-03-16", kind: "emi" as const, amountPaise: 1_000, verified: true,
-        sourceRefs: [{ sourceId: "incorrect-emi-recovery", revision: 1 }] },
+      { date: "2026-03-16", amountPaise: 1_000, sourceId: "incorrect-emi-recovery", revision: 1,
+        origin: "emi" as never, note: "Must use canonical allocation rows" } as never,
     ]);
     await expect(new PerformanceCalculationServiceV1(readModels).calculate("2026-03-16", "2026-03-16"))
       .rejects.toThrow("performance_manual_pre_business_recovery_source_kind_invalid");
@@ -352,8 +353,8 @@ describe("PerformanceCalculationServiceV1", () => {
     const quotient = Math.floor(manual.amountPaise / days), remainder = manual.amountPaise % days;
     const canonicalRows = Array.from({ length: days }, (_, index) => ({
       date: new Date(from + index * 86_400_000).toISOString().slice(0, 10),
-      kind: "pre-business-manual-recovery" as const,
-      amountPaise: quotient + (index < remainder ? 1 : 0), verified: true,
+      amountPaise: quotient + (index < remainder ? 1 : 0),
+      sourceId: manual.sourceId, revision: manual.revision, origin: "manual" as const, note: manual.note,
       sourceRefs: [{ sourceId: manual.sourceId, revision: manual.revision }],
     }));
     const readModels: PerformanceCalculationReadModelsV1 = {
