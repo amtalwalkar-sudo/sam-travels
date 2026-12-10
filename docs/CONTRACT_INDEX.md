@@ -29,7 +29,7 @@ Architecture decoupling is a permanent requirement of the existing application a
 - [Architecture Foundation](ARCHITECTURE_FOUNDATION_CONTRACT.md) owns shared technical boundaries and composition guarantees.
 - [Feature Module](FEATURE_MODULE_CONTRACT.md) owns feature boundaries, public APIs and change isolation; [Shared Foundation Enforcement](SHARED_FOUNDATION_ENFORCEMENT_CONTRACT.md) is the mandatory inheritance checklist for every current and future workflow.
 - [Architecture Enforcement](ARCHITECTURE_ENFORCEMENT.md) defines automated checks, their limits and the evidence needed for completion.
-- The [Development Plan](../DEVELOPMENT_PLAN.md) carries these requirements into every delivery phase and implementation slice.
+- The staged delivery plan carries these requirements into each delivery phase; it remains a planning artifact and does not override normative owner contracts or acceptance evidence.
 
 For a new feature, bug fix, enhancement, calculation, screen, platform adapter, persistence change or refactor, read the relevant owner contracts, assess the affected boundaries, preserve existing guarantees, and add focused tests for any changed boundary. Update the owning contract and its evidence when requirements or implementation status change; do not copy the same rule into multiple documents. No separate re-decoupling pass should be needed for compliant future work.
 
@@ -55,7 +55,6 @@ For a new feature, bug fix, enhancement, calculation, screen, platform adapter, 
 - [Sam Travels System Blueprint](SAM_TRAVELS_SYSTEM_BLUEPRINT.md) — end-to-end product, calculation, application, persistence and presentation map.
 - [Documentation Catalog](DOCUMENTATION_CATALOG.md) — complete six-area Markdown inventory and document roles.
 - [Architecture overview](../ARCHITECTURE.md) — high-level system map; detailed rules remain in the owner contracts below.
-- [Development Plan](../DEVELOPMENT_PLAN.md) — staged delivery history and plan.
 
 ## Normative contracts and their scope
 
@@ -131,7 +130,6 @@ For a new feature, bug fix, enhancement, calculation, screen, platform adapter, 
 | [Phase 6 Background Backup Design](PHASE_6_BACKGROUND_BACKUP_DESIGN.md) | Backup implementation design/status; behaviour remains in Dropbox Backup |
 | [Phase 6 Manual Acceptance](PHASE_6_MANUAL_ACCEPTANCE.md) | Owner-run Dropbox/device acceptance; not CI evidence |
 | [Driver Location Reliability Implementation](DRIVER_LOCATION_RELIABILITY_IMPLEMENTATION.md) | Implementation workstream; GPS policy remains in Location and State Timing |
-| [Development Plan](../DEVELOPMENT_PLAN.md) | Staged delivery plan; current PR and exact-SHA evidence govern current status |
 
 ## Audits, progress and historical records
 
