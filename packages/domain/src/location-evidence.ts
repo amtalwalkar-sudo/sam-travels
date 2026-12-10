@@ -35,11 +35,17 @@ export const DRIVER_EVENT_LOCATION_EVIDENCE_POLICY_V2 = Object.freeze({
   maxTimestampDeltaMs: 120_000,
 });
 
-export function validateLocationEvidence(
+export function locationEvidenceWindowMs(policyVersion: LocationEvidenceRecordV1["policyVersion"]): number {
+  return policyVersion === "location-evidence.v1"
+    ? LOCATION_EVIDENCE_POLICY_V1.maxTimestampDeltaMs
+    : DRIVER_EVENT_LOCATION_EVIDENCE_POLICY_V2.maxTimestampDeltaMs;
+}
+
+function validateLocationEvidenceWithWindow(
   fix: GpsFix,
   transitionAt: string,
-  nowMs = Date.now(),
-  subjectType: LocationEvidenceSubjectType = "driver_event",
+  nowMs: number,
+  windowMs: number,
 ): LocationEvidenceValidation {
   if (!Number.isFinite(fix.latitude) || fix.latitude < -90 || fix.latitude > 90 ||
       !Number.isFinite(fix.longitude) || fix.longitude < -180 || fix.longitude > 180) {
@@ -48,12 +54,7 @@ export function validateLocationEvidence(
   if (!Number.isFinite(fix.horizontalAccuracyM) || fix.horizontalAccuracyM <= 0) {
     return { accepted: false, reason: "invalid_accuracy" };
   }
-  const policy = subjectType === "driver_event"
-    ? DRIVER_EVENT_LOCATION_EVIDENCE_POLICY_V2
-    : LOCATION_EVIDENCE_POLICY_V1;
-  if (fix.horizontalAccuracyM > policy.maxAccuracyMeters) {
-    return { accepted: false, reason: "accuracy_exceeds_50m" };
-  }
+  if (fix.horizontalAccuracyM > 50) return { accepted: false, reason: "accuracy_exceeds_50m" };
   if (typeof fix.provider !== "string" || !fix.provider.trim()) {
     return { accepted: false, reason: "invalid_provider" };
   }
@@ -63,13 +64,35 @@ export function validateLocationEvidence(
     return { accepted: false, reason: "invalid_fix_timestamp" };
   }
   if (fixMs > nowMs) return { accepted: false, reason: "fix_from_future" };
-  if (Math.abs(nowMs - transitionMs) > policy.maxTimestampDeltaMs ||
-      Math.abs(fixMs - transitionMs) > policy.maxTimestampDeltaMs) {
-    return { accepted: false, reason: subjectType === "driver_event"
-      ? "fix_outside_120s_window"
-      : "fix_outside_30s_window" };
+  if (Math.abs(nowMs - transitionMs) > windowMs || Math.abs(fixMs - transitionMs) > windowMs) {
+    return { accepted: false, reason: windowMs === 30_000 ? "fix_outside_30s_window" : "fix_outside_120s_window" };
   }
   return { accepted: true };
+}
+
+/** Validates a new transition against the current subject policy. */
+export function validateLocationEvidence(
+  fix: GpsFix,
+  transitionAt: string,
+  nowMs = Date.now(),
+  subjectType: LocationEvidenceSubjectType = "driver_event",
+): LocationEvidenceValidation {
+  return validateLocationEvidenceWithWindow(
+    fix, transitionAt, nowMs,
+    subjectType === "driver_event"
+      ? DRIVER_EVENT_LOCATION_EVIDENCE_POLICY_V2.maxTimestampDeltaMs
+      : LOCATION_EVIDENCE_POLICY_V1.maxTimestampDeltaMs,
+  );
+}
+
+/** Revalidates a persisted sidecar under its immutable, originally assigned policy version. */
+export function validateLocationEvidenceForPolicy(
+  fix: GpsFix,
+  transitionAt: string,
+  policyVersion: LocationEvidenceRecordV1["policyVersion"],
+  nowMs = Date.now(),
+): LocationEvidenceValidation {
+  return validateLocationEvidenceWithWindow(fix, transitionAt, nowMs, locationEvidenceWindowMs(policyVersion));
 }
 
 export function createPendingLocationEvidence(
@@ -102,7 +125,7 @@ export function verifyLocationEvidence(
   now = new Date().toISOString(),
 ): LocationEvidenceRecordV1 {
   if (pending.status !== "pending") throw new Error("location_evidence_not_pending");
-  const validation = validateLocationEvidence(gps, pending.transitionAt, Date.parse(now), pending.subjectType);
+  const validation = validateLocationEvidenceForPolicy(gps, pending.transitionAt, pending.policyVersion, Date.parse(now));
   if (!validation.accepted) throw new Error(validation.reason);
   return { ...pending, status: "verified", gps, updatedAt: now };
 }
