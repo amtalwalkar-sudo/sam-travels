@@ -1200,7 +1200,7 @@ The following are not converted into defects, completed items, or newly authoriz
 
 **Current disposition:** C-01, C-02 and C-03 are confirmed current implementation conformance gaps; the owner-policy decisions for all three are settled. The earlier §9.41 historical finding is superseded by §9.42 for the original domain-allocation issue, while the current production-path defect is recorded separately. Existing architecture, Phase 4B, UI/UX, backup/restore, recovery and external acceptance requirements remain open/partial/deferred as stated; this register is still an in-progress audit, not a completion certificate or implementation authorization.
 
-#### 10.6 — Current-main architecture decoupling audit (2026-12-08)
+### 10.6 — Current-main architecture decoupling audit (2026-12-08)
 
 **Audited baseline:** `main` at `5674c45268c9034af26b94adf8fdb660235a86b2` (2026-12-08).  
 **Exact-main CI:** [run #47963578422](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/47963578422) completed successfully on this SHA. All six workflow jobs passed: Architecture, Web, Android, Production geocoder verification, Cross-platform encrypted backup restore, and Integrated regression gate.  
