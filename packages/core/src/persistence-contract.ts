@@ -29,7 +29,7 @@ export function isBusinessDate(value: unknown): value is string {
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
-/** Fail closed at every authoritative record persistence ingress and backup restore ingress. */
+/** Validate envelope shape; legacy invalid effective dates are preserved for review, while new writes validate them before persistence. */
 export function assertRecordEnvelope(value: unknown): asserts value is RecordEnvelope<unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error("record_invalid_envelope");
