@@ -36,9 +36,9 @@ export const DRIVER_EVENT_LOCATION_EVIDENCE_POLICY_V2 = Object.freeze({
 });
 
 export function locationEvidenceWindowMs(policyVersion: LocationEvidenceRecordV1["policyVersion"]): number {
-  return policyVersion === "location-evidence.v1"
-    ? LOCATION_EVIDENCE_POLICY_V1.maxTimestampDeltaMs
-    : DRIVER_EVENT_LOCATION_EVIDENCE_POLICY_V2.maxTimestampDeltaMs;
+  if (policyVersion === "location-evidence.v1") return LOCATION_EVIDENCE_POLICY_V1.maxTimestampDeltaMs;
+  if (policyVersion === "gps-event-fix-v2") return DRIVER_EVENT_LOCATION_EVIDENCE_POLICY_V2.maxTimestampDeltaMs;
+  return 0;
 }
 
 function validateLocationEvidenceWithWindow(
