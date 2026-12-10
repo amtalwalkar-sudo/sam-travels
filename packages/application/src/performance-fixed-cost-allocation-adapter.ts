@@ -217,7 +217,7 @@ implements PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceC
       (source.sourceKind === "compliance" || source.sourceKind === "emi") &&
       source.disposition === "pre_business_historical");
     const outcomes: PerformanceCompletenessV1[] = [...unavailable];
-    if (blocked.length || missingPeriod.length || incompleteDaily.length || historicalWithoutEligibleDays.length || manualReview.length) {
+    if (blocked.length || missingPeriod.length || incompleteDaily.length || historicalWithoutEligibleDays.length) {
       outcomes.push(Object.freeze({
         source: "finance-and-compliance-allocation",
         status: "review-required" as const,
@@ -226,10 +226,11 @@ implements PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceC
           ...missingPeriod.map(source => source.sourceId + " lacks its original validity window"),
           ...incompleteDaily.map(source => source.sourceId + " has incomplete daily allocation rows"),
           ...historicalWithoutEligibleDays.map(source => source.sourceId + " ended before the Business Start Date and has no eligible allocation days"),
-          ...manualReview.map(source => source.reviewReason ?? source.sourceId + " requires effective-date review"),
         ].sort().join("; "),
       }));
     }
+    if (manualReview.length) outcomes.push(Object.freeze({ source: "manual-pre-business-costs", status: "review-required" as const,
+      detail: manualReview.map(source => source.reviewReason ?? source.sourceId + " requires effective-date review").join("; ") }));
     if (compliance && !unavailable.some(item => item.source === "compliance") &&
         !outcomes.some(item => item.source === "finance-and-compliance-allocation")) {
       outcomes.push(Object.freeze({ source: "compliance", status: "complete" as const }));
