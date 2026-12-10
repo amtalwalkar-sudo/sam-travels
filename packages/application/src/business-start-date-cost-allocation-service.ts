@@ -215,6 +215,7 @@ export class BusinessStartDateCostAllocationService {
     const pooledSources = allocatePreBusinessCostPoolV1(businessStartDate, sources);
     const result = buildBusinessStartDateAllocationResultV1(businessStartDate, pooledSources);
     const sourceCorrectionRefs = [
+      ...(emiRead.status === "fulfilled" ? emiRead.value.sourceCorrectionRefs ?? [] : []),
       ...(complianceRead.status === "fulfilled" ? complianceRead.value.sourceCorrectionRefs ?? [] : []),
       ...manualSources.filter(source => source.sourceRefs?.length).map(source => ({
         sourceId: source.sourceId,
