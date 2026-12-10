@@ -92,9 +92,9 @@ Known constraints to preserve unless explicitly changed by the user include:
 
 - D-04 remains test-only under its approved scope.
 - G-05 and G-02 remain deferred under the current D-04 agreement.
-- PR #116 and PR #117 remain draft and unmerged until the user authorizes otherwise.
-- Other existing draft PRs remain unmerged unless specifically authorized.
-- Fuel historical backfill remains deferred.
+- PR #115, PR #116 and PR #117 were merged on 2026-12-07. Their earlier draft/unmerged constraints are superseded by the actual GitHub merge records; their exact-head acceptance evidence remains in the calculation traceability ledger.
+- Other existing draft PRs remain unmerged unless specifically authorized. At this reconciliation, PRs #129, #130, #133 and #134 remain open/draft/unmerged.
+- Fuel historical maturation and automatic backfill were completed by merged PR #116; the exact final head passed all six required CI gates. Physical phone/OEM acceptance remains separately deferred.
 - Operating Breakeven and Full-Cost Breakeven remain separate; traffic challans are excluded from Operating Breakeven.
 - Driver Target uses the real Full-Cost Breakeven and the agreed fixed monthly surplus rule; active-day evidence/classification follows the agreed operational-date rules.
 - Do not change business, persistence, backup/restore, browser/Android parity, or data-integrity requirements as an incidental consequence of architecture work.
