@@ -142,6 +142,38 @@ describe("Performance Admin source records v1", () => {
     expect(await service.listEntries()).toHaveLength(1);
   });
 
+  it("assigns and corrects legacy effective dates through an append-only, idempotent correction chain", async () => {
+    const repository = new MemoryRepository();
+    const service = new PerformanceAdminSettingsServiceV1(repository);
+    const created = await service.createPreBusinessCost({
+      commandId: "77777777-7777-4777-8777-777777777777",
+      amountPaise: 12_000, note: "Legacy launch expense", businessDate: "2026-01-01", source: "web",
+    });
+    const firstInput = {
+      sourceId: created.id, sourceRevision: created.revision, afterBusinessDate: "2026-01-05",
+      reason: "Reviewed original invoice", commandId: "88888888-8888-4888-8888-888888888888",
+      source: "web" as const,
+      operation: { operationId: "date-assignment-1", payloadFingerprint: "invoice-date-2026-01-05" },
+    };
+    const first = await service.assignPreBusinessCostDate(firstInput);
+    expect(await service.assignPreBusinessCostDate(firstInput)).toEqual(first);
+    const second = await service.assignPreBusinessCostDate({
+      ...firstInput, afterBusinessDate: "2026-01-07", reason: "Corrected after receipt review",
+      commandId: "99999999-9999-4999-8999-999999999999",
+      operation: { operationId: "date-assignment-2", payloadFingerprint: "invoice-date-2026-01-07" },
+    });
+    expect(first.data).toMatchObject({ chainRevision: 1, beforeBusinessDate: "2026-01-01", supersedesAssignmentId: null });
+    expect(second.data).toMatchObject({ chainRevision: 2, beforeBusinessDate: "2026-01-05", supersedesAssignmentId: first.id });
+    expect((await repository.get(created.id))?.businessDate).toBe("2026-01-01");
+    const entry = (await service.listEntries())[0];
+    expect(entry.businessDate).toBe("2026-01-07");
+    expect(entry.sourceRefs).toEqual(expect.arrayContaining([
+      { sourceId: created.id, revision: 1 },
+      { sourceId: first.id, revision: 1 },
+      { sourceId: second.id, revision: 1 },
+    ]));
+  });
+
   it("rejects invalid target and pre-business entries without persisting them", async () => {
     const repository = new MemoryRepository();
     const service = new PerformanceAdminSettingsServiceV1(repository);
