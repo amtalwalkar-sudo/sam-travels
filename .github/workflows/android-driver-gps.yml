@@ -58,6 +58,7 @@ jobs:
           script: |
             gradle -p android :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=in.samtravels.app.DriverLocationCaptureWorkerAcceptanceTest
             gradle -p android :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=in.samtravels.app.DriverWorkflowGpsEvidenceTest
+            gradle -p android :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=in.samtravels.app.DriverWorkflowMainAppEndShiftOverlayAcceptanceTest
       - name: Publish GPS acceptance APK
         uses: actions/upload-artifact@v4
         with:
