@@ -210,7 +210,8 @@ class RoomStorePlugin : Plugin() {
         try {
             RecordEnvelopeContract.validate(record)
         } catch (error: Exception) {
-            call.reject("Invalid record envelope", error)
+            val detail = if (BuildConfig.DEBUG) ": " + (error.message ?: error.javaClass.simpleName) else ""
+            call.reject("Invalid record envelope" + detail, error)
             return
         }
         val id = record.optString("id")
@@ -244,7 +245,8 @@ class RoomStorePlugin : Plugin() {
         try {
             RecordEnvelopeContract.validate(record)
         } catch (error: Exception) {
-            call.reject("Invalid record envelope", error)
+            val detail = if (BuildConfig.DEBUG) ": " + (error.message ?: error.javaClass.simpleName) else ""
+            call.reject("Invalid record envelope" + detail, error)
             return
         }
         enqueue(call) {
