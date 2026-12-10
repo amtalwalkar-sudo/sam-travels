@@ -300,7 +300,7 @@ export class PerformanceCalculationServiceV1 {
         : complianceCosts.some(row => !row.verified)
           ? incompleteVerifiedSource("compliance", refsFor(complianceCosts.filter(row => row.verified)), period)
           : resultForCheckedSource("compliance", complianceRead, complianceCosts.reduce((sum, row) => sum + row.amountPaise, 0), refsFor(complianceCosts), ["compliance", "source-completeness:fixed-costs"]),
-      manualPreBusinessCosts: resultFor("manual-pre-business-costs", manualRecoveryRead, manualRecovery.reduce((sum, row) => sum + row.amountPaise, 0), refsFor(manualRecovery)),
+      manualPreBusinessCosts: resultForCheckedSource("manual-pre-business-costs", manualRecoveryRead, manualRecovery.reduce((sum, row) => sum + row.amountPaise, 0), refsFor(manualRecovery), ["manual-pre-business-costs"]),
       sourceCompleteness: completenessRead.status === "rejected"
         ? { componentId: "source-completeness", status: "unavailable" as const,
             reason: completenessRead.reason instanceof Error ? completenessRead.reason.message : String(completenessRead.reason),
