@@ -72,7 +72,7 @@ function validatePerformanceAdminRecord(value: unknown): asserts value is Perfor
     if (keys.join("|") !== "afterBusinessDate|beforeBusinessDate|chainRevision|commandId|kind|reason|schemaVersion|sourceId|sourceRevision|supersedesAssignmentId" ||
         typeof record.sourceId !== "string" || !record.sourceId.startsWith(PRE_BUSINESS_COST_PREFIX) ||
         !Number.isSafeInteger(record.sourceRevision) || (record.sourceRevision as number) < 1 ||
-        !(record.beforeBusinessDate === null || date(record.beforeBusinessDate)) ||
+        !(record.beforeBusinessDate === null || (typeof record.beforeBusinessDate === "string" && record.beforeBusinessDate.length <= 32)) ||
         !date(record.afterBusinessDate) || typeof record.reason !== "string" || !record.reason.trim() ||
         typeof record.commandId !== "string" || !UUID.test(record.commandId) ||
         !Number.isSafeInteger(record.chainRevision) || (record.chainRevision as number) < 1 ||
