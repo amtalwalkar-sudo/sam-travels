@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { AtomicRecordRepository } from "../../../../packages/core/src/repositories";
 import type { DriverStateProjection } from "../../../../packages/core/src/commands";
 import {
@@ -11,6 +11,7 @@ type OdometerField = "shiftStart" | "shiftEnd" | "boundary";
 export function useDriverOdometerDrafts(
   records: AtomicRecordRepository,
   driver: DriverStateProjection | null,
+  setDriverMessage: Dispatch<SetStateAction<string>>,
 ) {
   const repository = useRef<DriverOdometerDraftRepositoryV1 | null>(null);
   if (!repository.current) repository.current = new DriverOdometerDraftRepositoryV1(records);
@@ -30,8 +31,11 @@ export function useDriverOdometerDrafts(
   useEffect(() => {
     let live = true;
     setReady(false);
-    void refresh().then(() => { if (!live) return; }).catch(() => {
-      if (live) setReady(false);
+    void refresh().catch(cause => {
+      if (live) {
+        setReady(false);
+        setDriverMessage(cause instanceof Error ? "Odometer draft restore failed · " + cause.message : "Odometer draft restore failed");
+      }
     });
     const resume = () => {
       if (document.visibilityState !== "hidden") void refresh().catch(() => setReady(false));
@@ -43,7 +47,7 @@ export function useDriverOdometerDrafts(
       window.removeEventListener("focus", resume);
       document.removeEventListener("visibilitychange", resume);
     };
-  }, [refresh]);
+  }, [refresh, setDriverMessage]);
 
   const update = useCallback((field: OdometerField, value: string) => {
     setDraft(current => ({ ...current, [field]: value }));
@@ -55,11 +59,11 @@ export function useDriverOdometerDrafts(
       setReady(false);
       const stored = await repository.current!.read().catch(() => EMPTY_DRIVER_ODOMETER_DRAFT);
       setDraft(stored);
-      throw error;
+      setDriverMessage(error instanceof Error ? "Odometer draft not saved · " + error.message : "Odometer draft not saved");
     });
     writes.current = operation;
     return operation.then(() => undefined);
-  }, []);
+  }, [setDriverMessage]);
 
   const clearAfter = useCallback(async (
     eventType: "shift_start" | "shift_end" | "shift_rotate",
