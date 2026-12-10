@@ -274,9 +274,15 @@ describe("shared driver workflow parity and interruption contract", () => {
     const ended = await commit("shift_end", "boundary-shift-end", "2026-11-08T22:30:04.000Z");
     expect(ended.state).toBe("idle");
     expect(ended.revision).toBe(6);
-    const dailyDistance=(await browserDatabase.records.toArray()).find(row=>row.id.startsWith("work:daily-business-km:"));
-    expect(dailyDistance?.data).toMatchObject({kind:"daily_business_kilometres",totalBusinessKm:parity.boundaryDistance.totalBusinessKm,unallocatedBusinessKm:parity.boundaryDistance.unallocatedBusinessKm});
-    expect((dailyDistance?.data as {entries:Array<{allocationStatus:string}>}).entries[0].allocationStatus).toBe(parity.boundaryDistance.allocationStatus);
+    const dailyRows=(await browserDatabase.records.toArray()).filter(row=>row.id.startsWith("work:daily-business-km:"));
+    const outgoingDay=dailyRows.find(row=>row.id.endsWith(":2026-11-08"));
+    const incomingDay=dailyRows.find(row=>row.id.endsWith(":2026-11-09"));
+    expect(outgoingDay?.data).toMatchObject({kind:"daily_business_kilometres",totalBusinessKm:100,unallocatedBusinessKm:0});
+    expect((outgoingDay?.data as {entries:Array<{shiftId:string;shiftEndedAt:string;allocationStatus:string}>}).entries[0])
+      .toMatchObject({shiftId:"boundary-shift-start",shiftEndedAt:atBoundary,allocationStatus:"allocated"});
+    expect(incomingDay?.data).toMatchObject({kind:"daily_business_kilometres",totalBusinessKm:100,unallocatedBusinessKm:0});
+    expect((incomingDay?.data as {entries:Array<{shiftId:string;allocationStatus:string}>}).entries[0])
+      .toMatchObject({shiftId:"boundary-shift-rotate",allocationStatus:"allocated"});
   });
 });
 
