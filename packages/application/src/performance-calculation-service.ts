@@ -1,6 +1,7 @@
 import { performanceSourceResultV1 } from "../../domain/src/performance-source-readiness-v1";
 import { applyPerformanceFullCostDriverTargetV1 } from "../../domain/src/performance-driver-target-v1";
 import type { BreakevenPeriodResultV1 } from "../../domain/src/full-cost-breakeven";
+import type { PerformancePreBusinessRecoveryDailyV1 } from "../../domain/src/performance-recovery-v1";
 import {
   calculatePerformanceV1,
   type PerformanceCalculationInputV1,
