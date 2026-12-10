@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { chromium } from "playwright";
 import { assertVisibleControlsAccessible } from "./assert-visible-controls.mjs";
 import { saveSingleAdminIdentity, createSingleOperatorProfile } from "./single-operator-browser-setup.mjs";
-import { assertBrowserFuelPerformanceAndBackupJourney, assertBrowserWorkDistanceThroughUi } from "./stage3-browser-golden-journey.mjs";
+import { assertBrowserFuelPerformanceAndBackupJourney } from "./stage3-browser-golden-journey.mjs";
 import {
   assertFuelLocationEvidenceForPurchases, assertFuelGpsFailureRetry, correctFuelPurchaseThroughUi,
   installFuelGeolocationStub, readBrowserRecords, waitForServer,
@@ -283,11 +283,68 @@ try {
     "closing full-tank checkpoint failed: " + closingCheckpointStatus + " " + JSON.stringify(closingFormDiagnostic));
   assert.equal(await page.evaluate(() => Number(localStorage.getItem("__fuel_geo_calls") || "0")), fuelGeoCallsBeforeClosingCheckpoint + 1,
     "closing full-tank purchase must capture its own GPS snapshot");
-  // Advance the browser clock before confirming Work km.
+  // Supply a previously confirmed Work odometer allocation as source evidence.
+  // Fuel acceptance must not start/end a shift or depend on Driver Work UI.
   await page.clock.fastForward(100800000);
-  const workDistance = await assertBrowserWorkDistanceThroughUi(page);
-  assert.equal(workDistance.businessKilometres, 42,
-    "Performance must consume a confirmed Work odometer allocation from the rendered UI");
+  const odometerEvidence = await page.evaluate(async expectedVehicleId => {
+    const now = new Date();
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", hourCycle: "h23",
+    }).formatToParts(now);
+    const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+    const calendarDate = values.year + "-" + values.month + "-" + values.day;
+    const operationalDate = Number(values.hour) >= 4 ? calendarDate :
+      new Date(Date.parse(calendarDate + "T00:00:00.000Z") - 86400000).toISOString().slice(0, 10);
+    const endAt = now.toISOString();
+    const startAt = new Date(now.getTime() - 3 * 60 * 60 * 1000).toISOString();
+    const id = "work:daily-business-km:" + encodeURIComponent(expectedVehicleId) + ":" + operationalDate;
+    const record = {
+      id, revision: 1, schemaVersion: 1, updatedAt: endAt,
+      data: {
+        schemaVersion: 1, kind: "daily_business_kilometres", vehicleId: expectedVehicleId,
+        operationalDate, totalBusinessKm: 42, unallocatedBusinessKm: 0,
+        entries: [{
+          shiftId: "confirmed-work-odometer-fixture", allocationStatus: "allocated",
+          businessKm: 42, personalKm: 0,
+          shiftStartEventId: "confirmed-work-start-fixture",
+          shiftEndEventId: "confirmed-work-end-fixture",
+          shiftStartedAt: startAt, shiftEndedAt: endAt,
+          startOdometerKm: 12387, endOdometerKm: 12429,
+        }],
+      },
+    };
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction("records", "readwrite");
+      tx.objectStore("records").put(record);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new Error("confirmed_odometer_fixture_write_aborted"));
+    });
+    db.close();
+    const stateRequest = indexedDB.open("sam-travels-browser");
+    const stateDb = await new Promise((resolve, reject) => {
+      stateRequest.onsuccess = () => resolve(stateRequest.result);
+      stateRequest.onerror = () => reject(stateRequest.error);
+    });
+    const state = await new Promise((resolve, reject) => {
+      const read = stateDb.transaction("driverState", "readonly").objectStore("driverState").get("driver-state");
+      read.onsuccess = () => resolve(read.result?.value?.state ?? "idle");
+      read.onerror = () => reject(read.error);
+    });
+    stateDb.close();
+    return { id, operationalDate, businessKm: 42, startOdometerKm: 12387,
+      endOdometerKm: 12429, driverState: state };
+  }, vehicleId);
+  assert.equal(odometerEvidence.driverState, "idle",
+    "Fuel calculation integration must consume confirmed odometer evidence without an active Driver Work shift");
+  console.log("Fuel acceptance seeded a prior confirmed Work odometer allocation without invoking Driver Work UI:",
+    JSON.stringify(odometerEvidence));
   // The initial snapshot above is intentionally captured after the first
   // purchase only. Re-read the authoritative Dexie records after the second
   // and closing full-tank submissions before selecting the partial refill.
