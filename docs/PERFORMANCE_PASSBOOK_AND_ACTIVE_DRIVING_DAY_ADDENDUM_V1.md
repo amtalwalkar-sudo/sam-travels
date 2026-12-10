@@ -8,7 +8,9 @@
 
 The Driver Target Passbook is cumulative from the actual Business Start Date through the selected reporting date.
 
-- Expected cumulative progress is the configured monthly surplus target prorated by the actual calendar days elapsed in each month, using the existing target rounding convention.
+- Expected cumulative progress follows the approved gradual calendar-day guide: in the first Business-Start-Date month, spread the one-time startup-prorated target evenly across the calendar days from and including the Business Start Date through month-end; in every later month, spread the full configured monthly target evenly across all calendar days in that month. Days off do not pause or reduce the guide.
+- The daily guide is cumulative from the beginning of the target month (or from the Business Start Date in the startup month), not from the start of the selected report range. A partial viewing range does not reset or re-prorate the monthly target. The selected-period monthly obligation remains governed by Addendum J: every later calendar month intersected by the range carries its full monthly target, even when only part of that month is displayed.
+- Daily expected progress is a pacing indicator, not an independent daily pass/fail target. Use deterministic paise rounding so the calendar-day increments reconcile exactly to the applicable monthly target.
 - Actual eligible surplus is cumulative verified gross completed-ride fares and cancellation fees less the same verified, allocated full-cost expenses used by Performance.
 - Paid platform pass/commission, paid challans, EMI, Compliance, fuel, Maintenance accrual and other eligible full-cost categories are treated exactly once according to their existing source contracts.
 - Cumulative position is actual eligible surplus minus expected cumulative target. Positive means ahead; negative means behind.
