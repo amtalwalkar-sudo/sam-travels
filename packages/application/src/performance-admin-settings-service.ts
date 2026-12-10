@@ -66,7 +66,7 @@ function validatePerformanceAdminRecord(value: unknown): asserts value is Perfor
   }
   if (record.kind === "pre_business_cost_date_assignment") {
     const date = (value: unknown): boolean => typeof value === "string" &&
-      /^\\d{4}-\\d{2}-\\d{2}$/.test(value) &&
+      /^\d{4}-\d{2}-\d{2}$/.test(value) &&
       Number.isFinite(Date.parse(value + "T00:00:00.000Z")) &&
       new Date(value + "T00:00:00.000Z").toISOString().slice(0, 10) === value;
     if (keys.join("|") !== "afterBusinessDate|beforeBusinessDate|chainRevision|commandId|kind|reason|schemaVersion|sourceId|sourceRevision|supersedesAssignmentId" ||
@@ -174,7 +174,7 @@ implements PerformanceDriverTargetReadModel, PerformanceManualPreBusinessCostRea
   }): Promise<RecordEnvelope<PerformancePreBusinessCostRecordV1>> {
     if (!UUID.test(input.commandId) || !Number.isSafeInteger(input.amountPaise) ||
         input.amountPaise <= 0 || typeof input.note !== "string" || !input.note.trim() ||
-        typeof input.businessDate !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(input.businessDate) ||
+        typeof input.businessDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(input.businessDate) ||
         !Number.isFinite(Date.parse(input.businessDate + "T00:00:00.000Z")) ||
         new Date(input.businessDate + "T00:00:00.000Z").toISOString().slice(0, 10) !== input.businessDate) {
       throw new Error("performance_pre_business_cost_invalid");
@@ -221,7 +221,7 @@ implements PerformanceDriverTargetReadModel, PerformanceManualPreBusinessCostRea
     sourceId: string; sourceRevision: number; afterBusinessDate: string; reason: string;
     commandId: string; source: FeatureRecordSource; operation?: FeatureRecordOperationIdentityV1; now?: string;
   }): Promise<RecordEnvelope<PerformancePreBusinessCostDateAssignmentRecordV1>> {
-    const validDate = (value: string) => /^\\d{4}-\\d{2}-\\d{2}$/.test(value) &&
+    const validDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) &&
       Number.isFinite(Date.parse(value + "T00:00:00.000Z")) &&
       new Date(value + "T00:00:00.000Z").toISOString().slice(0, 10) === value;
     if (!input.sourceId.startsWith(PRE_BUSINESS_COST_PREFIX) || !Number.isSafeInteger(input.sourceRevision) ||
@@ -308,7 +308,7 @@ implements PerformanceDriverTargetReadModel, PerformanceManualPreBusinessCostRea
         refs.push({ sourceId: correction.id, revision: correction.revision });
       }
       const validEffectiveDate = valid && !!effectiveDate &&
-        /^\\d{4}-\\d{2}-\\d{2}$/.test(effectiveDate) &&
+        /^\d{4}-\d{2}-\d{2}$/.test(effectiveDate) &&
         Number.isFinite(Date.parse(effectiveDate + "T00:00:00.000Z")) &&
         new Date(effectiveDate + "T00:00:00.000Z").toISOString().slice(0, 10) === effectiveDate;
       return [Object.freeze({
