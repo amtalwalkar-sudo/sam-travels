@@ -183,10 +183,8 @@ describe("BusinessStartDateCostAllocationService", () => {
     await expect(service.getReport()).rejects.toThrow(
       "business_start_date_cost_allocation_source_snapshot_changed_during_calculation",
     );
-    expect([...records.keys()]).toEqual([complianceRecord.id]);
-    expect(records.get(complianceRecord.id)?.revision).toBe(complianceRecord.revision + 1);
+    expect([...records.keys()]).toEqual([complianceRecord.id]); expect(records.get(complianceRecord.id)?.revision).toBe(complianceRecord.revision + 1);
   });
-
   it("composes EMI, Compliance and dated manual costs exactly once in one shared 18-month pool", async () => {
     const manualId = "feature:performance:pre-business-cost:55555555-5555-4555-8555-555555555555";
     const report = await createService({}, undefined, {
