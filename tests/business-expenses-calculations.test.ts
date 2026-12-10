@@ -136,7 +136,7 @@ describe("Full-to-full fuel intervals", () => {
       fuel("closing-midnight", "2026-11-14T18:30:00.000Z", 110, false, 10_000),
     ]);
     expect(history[0]).toMatchObject({
-      completionBusinessDate: "2026-11-15", effectiveFrom: "2026-11-16",
+      completionBusinessDate: "2026-11-15", completionOperationalDate: "2026-11-14", effectiveFrom: "2026-11-15",
       cumulativeDistanceKm: 10, sourcePurchaseIds: ["closing-midnight"],
     });
   });
