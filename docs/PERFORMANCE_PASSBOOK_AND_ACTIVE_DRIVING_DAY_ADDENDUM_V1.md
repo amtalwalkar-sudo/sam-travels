@@ -1,8 +1,9 @@
 # Performance Passbook and Active Driving Day — Product Owner Addendum v1
 
-**Approved:** 2026-11-17  
-**Applies to:** Performance / Breakeven and Driver Target Calculation Contract v1.9  
-**Authority:** Explicit product-owner confirmations in the implementation discussion. This addendum supplements the frozen contract; it does not rewrite it.
+**Original approval:** 2026-11-17  
+**Current pacing clarification:** 2026-12-11, under Breakeven and Driver Target Calculation Contract v2.2 Addendum L  
+**Applies to:** Breakeven and Driver Target Calculation Contract v2.2, including Addenda J and L  
+**Authority:** This addendum preserves the active-driving-day rules and records the Passbook projection contract. Addendum L is the latest authority for gradual calendar-day target pacing and supersedes any earlier conflicting pacing interpretation here.
 
 ## 1. Driver Target Passbook
 
