@@ -83,7 +83,7 @@ describe("Fuel prospective rate operational-day effectiveness", () => {
     const completeness = [{ source: "fuel-rate-history", status: "complete" as const }];
     applyFullCostFuelProjectionV1({
       vehicleId,
-      fuelPurchases,
+      fuelPurchases: allPurchases,
       fuelRates: rates,
       fuelIntervals: intervals,
       distanceByDate: new Map([[date, {
