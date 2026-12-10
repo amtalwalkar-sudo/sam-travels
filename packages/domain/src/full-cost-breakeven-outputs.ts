@@ -44,7 +44,7 @@ export function composeBreakevenOutputSummariesV1(input: {
 }): Readonly<{ operatingBreakeven: BreakevenOutputSummaryV1; fullCostBreakeven: BreakevenOutputSummaryV1 }> {
   const { daily, componentResults, sharedPrerequisites } = input;
   const outputSummary = (includeChallans: boolean): BreakevenOutputSummaryV1 => {
-    const requiredIds = ["fuel", "maintenance", "platform-fees", "miscellaneous-expenses", "compliance", "emi",
+    const requiredIds = ["fuel", "maintenance", "platform-fees", "miscellaneous-expenses", "compliance", "emi", "pre-business-recovery",
       ...(includeChallans ? ["paid-challans"] : [])];
     const required = requiredIds.map(id => componentResults[id]);
     const prerequisites = Object.values(sharedPrerequisites);
@@ -60,6 +60,7 @@ export function composeBreakevenOutputSummariesV1(input: {
       ...(componentResults["miscellaneous-expenses"].status === "available" ? ["miscellaneous" as const] : []),
       ...(componentResults.compliance.status === "available" ? ["compliance" as const] : []),
       ...(componentResults.emi.status === "available" ? ["emi" as const] : []),
+      ...(componentResults["pre-business-recovery"].status === "available" ? ["pre-business-manual-recovery" as const] : []),
       ...(includeChallans && componentResults["paid-challans"].status === "available" ? ["traffic-challan" as const] : []),
     ]);
     const rowSubtotal = (row: BreakevenDailyResultV1) => [...includedKinds]
