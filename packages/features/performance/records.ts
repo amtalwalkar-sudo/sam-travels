@@ -56,7 +56,7 @@ export function assertPerformanceRecordV1(value: unknown): asserts value is Perf
         record.schemaVersion !== 1 || typeof record.sourceId !== "string" ||
         !record.sourceId.startsWith("feature:performance:pre-business-cost:") ||
         !Number.isSafeInteger(record.sourceRevision) || (record.sourceRevision as number) < 1 ||
-        !(record.beforeBusinessDate === null || validDate(record.beforeBusinessDate)) ||
+        !(record.beforeBusinessDate === null || (typeof record.beforeBusinessDate === "string" && record.beforeBusinessDate.length <= 32)) ||
         !validDate(record.afterBusinessDate) || typeof record.reason !== "string" || !record.reason.trim() ||
         typeof record.commandId !== "string" || !UUID.test(record.commandId) ||
         !Number.isSafeInteger(record.chainRevision) || (record.chainRevision as number) < 1 ||
