@@ -1154,3 +1154,37 @@ The existing screen replacement proof is valuable and must be retained. Add one 
 ### Approved next audit disposition
 
 D-01 is the only proposed first implementation slice. D-02 and D-04 remain deferred follow-ups; D-03 is a documentation correction plus a separate owner/admin decision. No application-code implementation is authorized by this audit record itself.
+
+
+## 2026-12-10 — D-01 application-composition implementation verified
+
+**Implementation PR:** [#130 — D-01: compose application runtimes at bootstrap](https://github.com/amtalwalkar-sudo/sam-travels/pull/130) — **OPEN · DRAFT · UNMERGED**.  
+**Exact implementation head:** `4c8e0a64b6e2759397125201975425f95ffa3bb8`.  
+**Exact CI run:** [#48499742682](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/48499742682) completed successfully on that exact head. All six jobs passed: `web`, `architecture`, `android`, `cross-platform-backup`, `geocoder-production`, and `integrated-regression`.
+
+### Implemented changes
+
+Only these four implementation files changed in PR #130:
+
+- `apps/web/src/main.tsx` — composes the Trip Financial form runtime once at the outer bootstrap, reuses the existing correction-service instance, constructs the Work application runtime there, and supplies the existing shared timeline-enrichment queue.
+- `apps/web/src/ui/App.tsx` — receives the composed Trip Financial and Work runtimes as dependencies and provides them to their existing consumers; it no longer constructs those application services.
+- `apps/web/src/ui/use-driver-workspace.ts` — receives the shared timeline-enrichment capability; it no longer constructs a second `TimelineEnrichmentQueue` or a local `NetworkGateway`.
+- `scripts/check-architecture.mjs` — rejects the prohibited service/queue construction at those presentation boundaries and verifies the required bootstrap composition/injection shape.
+
+### Verification and enforced boundaries
+
+- The Web job passed the complete web regression suite, production build, and rendered-PWA acceptance steps.
+- The Architecture job passed the architecture boundary checker and Stage 5 privacy/trace/platform/impact checks.
+- Android build, unit tests, instrumentation/reliability gate, cross-platform encrypted backup restore, production geocoder verification, and the integrated regression gate all passed.
+- The exact-head workflow contained all six required jobs and each concluded `success`. This is automated CI evidence; it is not physical-device acceptance.
+- The PR changed exactly the four files listed above. No business-rule redesign, Work domain/service relocation, screen-layout change, persistence/backup/recovery semantic change, or unrelated refactor was included.
+- The verified ownership boundary is now: outer bootstrap composes these application runtimes and shared enrichment dependency; React presentation consumes injected capabilities; the architecture gate prevents reintroducing the specific prohibited constructors in the covered presentation files.
+
+**Disposition:** D-01 is **IMPLEMENTED AND AUTOMATED-VERIFIED** on the exact SHA above. It is not merged, and this record does not authorize merge. Keep PR #130 draft/unmerged until the owner explicitly authorizes otherwise. The six-gate result must be rechecked if the PR head changes.
+
+### Remaining gap review and next candidate
+
+- **D-02 — Work capability ownership migration [P2]:** still a genuine ownership-placement issue, but it requires a complete consumer/dependency inventory and behaviour-preserving migration across Work, Android/browser parity, transactions, GPS, recovery and trip-financial regression. It is broader and riskier than necessary for the next safe slice; retain as deferred, not silently included.
+- **D-04 — production App shell-injection proof [P2, test-only]:** the existing App accepts an injectable `ShellRenderer`, while current tests cover the framework-neutral shell contract and production screen replacement under a replacement wrapper, not a mount of the actual App with its shell renderer replaced. D-01 has now made the application runtime dependencies explicit inputs to App, so the narrow missing proof can be added without a shell redesign.
+
+**Recommended next slice: D-04.** Add a focused test that mounts the real App with an alternate `ShellRenderer` and proves the injected shell receives/renders the expected screen and settings slots, while preserving existing lifecycle, provider, navigation and error behaviour. First reconcile the current App props and test harness; keep the test-only scope. No shell redesign, navigation rewrite, overlay-host project, or D-02 code relocation is included. D-02 remains deferred pending its own inventory and approval.
