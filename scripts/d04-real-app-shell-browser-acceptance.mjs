@@ -25,12 +25,17 @@ try {
   async function openHash(hash, expected) {
     await page.goto(baseUrl + hash, { waitUntil: "domcontentloaded" });
     const shell = page.locator('[data-d04-ready="true"]');
-    await page.waitForFunction(() =>
-      !!document.querySelector('[data-d04-ready="true"]') ||
-      !!document.querySelector(".application-startup-failure[role='alert']") ||
-      !!document.querySelector("main[role='alert']"),
-      { timeout: 30000 },
-    );
+    try {
+      await page.waitForFunction(() =>
+        !!document.querySelector('[data-d04-ready="true"]') ||
+        !!document.querySelector(".application-startup-failure[role='alert']") ||
+        !!document.querySelector("main[role='alert']"),
+        { timeout: 30000 },
+      );
+    } catch (error) {
+      const body = (await page.locator("body").innerText().catch(() => "")).trim();
+      assert.fail(`Timed out mounting D-04 shell for ${hash} (expected ${expected}). URL: ${page.url()}. Visible page: ${body}\nUncaught errors: ${errors.join("\n")}\nConsole/network errors: ${consoleErrors.join("\n")}\nCause: ${error instanceof Error ? error.message : String(error)}`);
+    }
     if (!(await shell.count())) {
       const body = (await page.locator("body").innerText()).trim();
       assert.fail("Real App did not mount the D-04 replacement shell. Visible page: " + body +
