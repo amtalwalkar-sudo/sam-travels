@@ -55,7 +55,7 @@ class DriverWorkflowPlugin:Plugin(){
          val lastEvent=DriverWorkflowStore.listEvents(db).firstOrNull{
           it.optString("eventId")==lastEventId
          }
-         val eventType=lastEvent?.optString("eventType").orEmpty()
+         val eventType=lastEvent?.optJSONObject("command")?.optString("eventType").orEmpty()
          if(eventType=="shift_end"&&snapshot.optString("state")=="idle"){
           reconcileOverlayForCommittedState(eventType,snapshot)
          }else if(eventType=="shift_start"&&snapshot.optString("state")=="shift_active"&&
