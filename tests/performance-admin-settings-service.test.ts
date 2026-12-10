@@ -68,7 +68,7 @@ describe("Performance Admin source records v1", () => {
     const service = new PerformanceAdminSettingsServiceV1(repository);
     const input = {
       commandId: "55555555-5555-4555-8555-555555555555",
-      amountPaise: 15_000, note: "Pre-launch expense", source: "web" as const,
+      amountPaise: 15_000, note: "Pre-launch expense", businessDate: "2026-01-01", source: "web" as const,
       operation: { operationId: "pre-business-operation", payloadFingerprint: "pre-business-payload" },
       now: "2026-11-19T08:00:00.000Z",
     };
@@ -82,11 +82,11 @@ describe("Performance Admin source records v1", () => {
     const service = new PerformanceAdminSettingsServiceV1(repository);
     const first = {
       commandId: "11111111-1111-4111-8111-111111111111",
-      amountPaise: 12_345, note: "Initial vehicle setup", source: "web" as const,
+      amountPaise: 12_345, note: "Initial vehicle setup", businessDate: "2026-01-01", source: "web" as const,
     };
     const second = {
       commandId: "22222222-2222-4222-8222-222222222222",
-      amountPaise: 67_890, note: "Pre-launch permits", source: "android" as const,
+      amountPaise: 67_890, note: "Pre-launch permits", businessDate: "2026-01-01", source: "android" as const,
     };
     const createdFirst = await service.createPreBusinessCost(first);
     const retriedFirst = await service.createPreBusinessCost(first);
@@ -94,9 +94,9 @@ describe("Performance Admin source records v1", () => {
     expect(retriedFirst.id).toBe(createdFirst.id);
     expect(await service.listEntries()).toEqual([
       { sourceId: createdFirst.id, revision: 1, amountPaise: 12_345,
-        note: "Initial vehicle setup", origin: "manual" },
+        note: "Initial vehicle setup", origin: "manual", businessDate: "2026-01-01" },
       { sourceId: "feature:performance:pre-business-cost:22222222-2222-4222-8222-222222222222",
-        revision: 1, amountPaise: 67_890, note: "Pre-launch permits", origin: "manual" },
+        revision: 1, amountPaise: 67_890, note: "Pre-launch permits", origin: "manual", businessDate: "2026-01-01" },
     ]);
     await expect(service.createPreBusinessCost({ ...first, amountPaise: 12_346 }))
       .rejects.toThrow("performance_pre_business_cost_idempotency_conflict");
@@ -107,7 +107,7 @@ describe("Performance Admin source records v1", () => {
     const service = new PerformanceAdminSettingsServiceV1(repository);
     const input = {
       commandId: "33333333-3333-4333-8333-333333333333",
-      amountPaise: 44_000, note: "Registration before launch", source: "web" as const,
+      amountPaise: 44_000, note: "Registration before launch", businessDate: "2026-01-01", source: "web" as const,
     };
     const [first, retry] = await Promise.all([
       service.createPreBusinessCost(input),
@@ -132,7 +132,7 @@ describe("Performance Admin source records v1", () => {
     const service = new PerformanceAdminSettingsServiceV1(repository);
     const input = {
       commandId: "66666666-6666-4666-8666-666666666666",
-      amountPaise: 23_450, note: "Recovery after storage retry", source: "android" as const,
+      amountPaise: 23_450, note: "Recovery after storage retry", businessDate: "2026-01-01", source: "android" as const,
     };
     await expect(service.createPreBusinessCost(input)).rejects.toThrow("temporary_storage_failure");
     const recovered = await service.createPreBusinessCost(input);
@@ -149,11 +149,11 @@ describe("Performance Admin source records v1", () => {
       .rejects.toThrow("performance_driver_target_invalid");
     await expect(service.createPreBusinessCost({
       commandId: "33333333-3333-4333-8333-333333333333",
-      amountPaise: 0, note: "Invalid amount", source: "web",
+      amountPaise: 0, note: "Invalid amount", businessDate: "2026-01-01", source: "web",
     })).rejects.toThrow("performance_pre_business_cost_invalid");
     await expect(service.createPreBusinessCost({
       commandId: "44444444-4444-4444-8444-444444444444",
-      amountPaise: 100, note: "   ", source: "web",
+      amountPaise: 100, note: "   ", businessDate: "2026-01-01", source: "web",
     })).rejects.toThrow("performance_pre_business_cost_invalid");
     expect(await repository.list()).toHaveLength(0);
   });
