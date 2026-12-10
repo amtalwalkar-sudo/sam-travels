@@ -50,6 +50,7 @@ describe("Full-cost breakeven calculation v1", () => {
       completeness: [
         { source: "finance", status: "complete" }, { source: "fuel", status: "complete" },
         { source: "active-driving-day-distance", status: "complete" },
+        { source: "active-driving-day-classification", status: "complete" },
         { source: "maintenance-accruals", status: "complete" },
         { source: "manual-pre-business-costs", status: "complete" },
         { source: "business-expenses", status: "complete" },
