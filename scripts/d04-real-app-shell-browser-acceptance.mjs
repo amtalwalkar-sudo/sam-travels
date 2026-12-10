@@ -15,12 +15,29 @@ try {
   browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
   const errors = [];
-  page.on("pageerror", error => errors.push(error.message));
+  const consoleErrors = [];
+  page.on("pageerror", error => errors.push(error.stack ?? error.message));
+  page.on("console", message => {
+    if (message.type() === "error") consoleErrors.push(message.text());
+  });
+  page.on("requestfailed", request => consoleErrors.push(`Request failed: ${request.url()} — ${request.failure()?.errorText ?? "unknown"}`));
 
   async function openHash(hash, expected) {
     await page.goto(baseUrl + hash, { waitUntil: "domcontentloaded" });
     const shell = page.locator('[data-d04-ready="true"]');
-    await shell.waitFor({ timeout: 30000 });
+    await page.waitForFunction(() =>
+      !!document.querySelector('[data-d04-ready="true"]') ||
+      !!document.querySelector(".application-startup-failure[role='alert']") ||
+      !!document.querySelector("main[role='alert']"),
+      { timeout: 30000 },
+    );
+    if (!(await shell.count())) {
+      const body = (await page.locator("body").innerText()).trim();
+      assert.fail("Real App did not mount the D-04 replacement shell. Visible page: " + body +
+        "\nUncaught errors: " + errors.join("\n") +
+        "\nConsole/network errors: " + consoleErrors.join("\n"));
+    }
+    await shell.waitFor({ state: "visible", timeout: 5000 });
     await page.waitForFunction(() => {
       const content = document.querySelector("[data-d04-primary-content]");
       return !!content && content.textContent.trim().length > 0;
