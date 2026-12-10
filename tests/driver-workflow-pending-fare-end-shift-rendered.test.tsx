@@ -23,6 +23,8 @@ function renderWorkPanel(overrides: Partial<DriverWorkflowWorkspace> = {}) {
     driverMessage: "Online",
     shiftOn: true,
     hasWorkDriverSelection: true,
+    odometerDrafts: { shiftStart: "", shiftEnd: "", boundary: "" },
+    odometerDraftsReady: true,
     pendingCancellationFees: [],
     cancellationFeeDrafts: {},
     cancellationFeeBusy: false,
@@ -32,7 +34,8 @@ function renderWorkPanel(overrides: Partial<DriverWorkflowWorkspace> = {}) {
     completedTripFinancialSummaries: {},
     actions: {
       retry: vi.fn(async () => {}),
-      dispatch: vi.fn(async () => {}),
+      dispatch: vi.fn(async () => true),
+      updateOdometerDraft: vi.fn(async () => {}),
       updateCancellationFeeDraft: vi.fn(async () => {}),
       submitCancellationFee: vi.fn(async () => {}),
       updateCompletedTripFinancialDraft: vi.fn(async () => {}),
