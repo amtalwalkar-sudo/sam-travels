@@ -88,8 +88,9 @@ describe("Fuel historical allocation acceptance", () => {
       },
     ];
     const result = projectFuelHistoricalDailyAllocationsV1({ purchases, intervals, dailyDistances });
-    // The first interval covers 140–150 (10 km); the second covers 150–200 (50 km).
-    // No interval can claim the same kilometres twice.
-    expect(result.get("2026-12-04")).toMatchObject({ businessKm: 60, fuelCostPaise: 6_000, complete: true });
+    // The first interval owns 140–150 on 2 Dec; the second owns only 150–200 on 4 Dec.
+    // The later interval cannot charge the earlier 10 km again.
+    expect(result.get("2026-12-02")).toMatchObject({ businessKm: 10, fuelCostPaise: 1_000, complete: true });
+    expect(result.get("2026-12-04")).toMatchObject({ businessKm: 50, fuelCostPaise: 5_000, complete: true });
   });
 });
