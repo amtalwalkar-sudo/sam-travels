@@ -38,6 +38,7 @@ import { createAdminPresentationAdapters } from "./admin-presentation-adapters";
 import { WorkDriverSelectionService } from "../../../packages/application/src/work-driver-selection-service";
 import { createAdminFormRuntimeV1 } from "./admin-form-runtime";
 import { App } from "./ui/App";
+import { D04BrowserTestShell } from "./ui/D04BrowserTestShell";
 import { ApplicationErrorBoundary } from "./ui/ApplicationErrorBoundary";
 import { AdminServicesProvider } from "./ui/admin-services-context";
 import "./ui/styles.css";
@@ -201,7 +202,7 @@ async function bootstrap(): Promise<void> {
     <React.StrictMode>
       <ApplicationErrorBoundary>
         <AdminServicesProvider services={adminServices} maintenanceCorrections={adminAdapters.maintenance} complianceCorrections={adminAdapters.compliance} historicalTripBackfills={historicalTripBackfills}>
-          <App runtimeRegistry={runtimeRegistry} platformRepository={repository} fullCostBreakeven={fullCostBreakeven} performanceCalculation={performanceCalculation} timelineEnrichment={businessExpenseEnrichmentQueue} />
+          <App ShellRenderer={new URLSearchParams(window.location.search).has("d04-shell-test") ? D04BrowserTestShell : undefined} runtimeRegistry={runtimeRegistry} platformRepository={repository} fullCostBreakeven={fullCostBreakeven} performanceCalculation={performanceCalculation} timelineEnrichment={businessExpenseEnrichmentQueue} />
         </AdminServicesProvider>
       </ApplicationErrorBoundary>
     </React.StrictMode>,
