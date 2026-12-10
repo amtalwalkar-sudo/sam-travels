@@ -191,7 +191,7 @@ export class BusinessStartDateCostAllocationService {
     const manualSources = manualRead.status === "fulfilled" ? manualRead.value : [];
     for (const source of manualSources) {
       const validDate = typeof source.businessDate === "string" &&
-        /^\\d{4}-\\d{2}-\\d{2}$/.test(source.businessDate) &&
+        /^\d{4}-\d{2}-\d{2}$/.test(source.businessDate) &&
         Number.isFinite(Date.parse(source.businessDate + "T00:00:00.000Z")) &&
         new Date(source.businessDate + "T00:00:00.000Z").toISOString().slice(0, 10) === source.businessDate;
       if (source.reviewRequired || !validDate) {
