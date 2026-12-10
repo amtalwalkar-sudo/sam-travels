@@ -144,7 +144,7 @@ export function AdminPerformanceSettingsSection() {
     setMessage("");
     try {
       const value = Number(amount);
-      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(businessDate) || !Number.isFinite(Date.parse(businessDate + "T00:00:00.000Z")) ||
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(businessDate) || !Number.isFinite(Date.parse(businessDate + "T00:00:00.000Z")) ||
           new Date(businessDate + "T00:00:00.000Z").toISOString().slice(0, 10) !== businessDate ||
           !Number.isFinite(value) || value <= 0 || !Number.isSafeInteger(Math.round(value * 100)) || !note.trim()) {
         throw new Error("performance_pre_business_cost_invalid");
