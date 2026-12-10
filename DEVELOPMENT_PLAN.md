@@ -157,6 +157,8 @@ Do not mark Phase 6 fully accepted until those external/device checks are comple
 
 ## Cross-phase engineering gates
 
+- **Permanent architecture inheritance:** every new capability and every change to an existing feature, workflow, calculation, screen/form, platform adapter, persistence path or recovery path must conform to the [Architecture Foundation](docs/ARCHITECTURE_FOUNDATION_CONTRACT.md), [Feature Module Contract](docs/FEATURE_MODULE_CONTRACT.md) and [Shared Foundation Enforcement Contract](docs/SHARED_FOUNDATION_ENFORCEMENT_CONTRACT.md). This is an ongoing acceptance requirement, not a separate decoupling project or a one-time cleanup.
+- **Architecture-aware delivery:** before coding, read the relevant owner contracts and latest applicable evidence, identify affected dependency/ownership/API/composition boundaries, and agree the smallest scope. During verification, run the relevant positive/negative architecture and behavioural tests plus all required CI gates on the exact final head. Update the existing owner documents and evidence records; do not duplicate rules or expand scope without approval.
 - **Forms:** follow [Form Architecture and Behaviour Contract](docs/FORM_ARCHITECTURE_AND_BEHAVIOUR_CONTRACT.md); every current/future form uses the shared architecture and declares its own business-specific lifecycle, action, validation, date/time, editing, deletion, and presentation policies.
 - **Persistence ownership:** Room is the sole Android business database; IndexedDB is authoritative only in browser-only PWA. No dual writes.
 - **Transaction/recovery:** follow [Transaction and Recovery Contract](docs/TRANSACTION_AND_RECOVERY_CONTRACT.md); gesture feedback is not durable acceptance and transport is at-least-once/idempotent.
