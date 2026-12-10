@@ -300,7 +300,7 @@ try {
     const startAt = new Date(now.getTime() - 3 * 60 * 60 * 1000).toISOString();
     const id = "work:daily-business-km:" + encodeURIComponent(expectedVehicleId) + ":" + operationalDate;
     const record = {
-      id, revision: 1, schemaVersion: 1, updatedAt: endAt,
+      id, revision: 1, schemaVersion: 1, createdAt: startAt, updatedAt: endAt, source: "integration",
       data: {
         schemaVersion: 1, kind: "daily_business_kilometres", vehicleId: expectedVehicleId,
         operationalDate, totalBusinessKm: 42, unallocatedBusinessKm: 0,
