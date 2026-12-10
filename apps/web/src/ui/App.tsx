@@ -46,7 +46,7 @@ export function App({ tripFinancialForms, workRuntime, ...props }: AppProps) {
 function AppWorkspaceContent({
   ShellRenderer = ApplicationShell, runtimeRegistry, platformRepository,
   fullCostBreakeven, performanceCalculation, timelineEnrichment,
-}: AppProps) {
+}: Omit<AppProps, "tripFinancialForms" | "workRuntime">) {
   const [activeScreen, setActiveScreen] = useState<PrimaryScreen>(() => screenFromLocation());
   useEffect(() => {
     const restore = () => setActiveScreen(screenFromLocation());
