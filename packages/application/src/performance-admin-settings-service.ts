@@ -12,6 +12,7 @@ import type {
 export const PERFORMANCE_ADMIN_SETTINGS_RECORD_ID = "feature:performance:settings";
 const PERFORMANCE_RECORD_PREFIX = "feature:performance:";
 const PRE_BUSINESS_COST_PREFIX = PERFORMANCE_RECORD_PREFIX + "pre-business-cost:";
+const PRE_BUSINESS_DATE_ASSIGNMENT_PREFIX = PERFORMANCE_RECORD_PREFIX + "pre-business-cost-date-assignment:";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export type PerformanceAdminSettingsRecordV1 = Readonly<{
@@ -26,7 +27,19 @@ export type PerformancePreBusinessCostRecordV1 = Readonly<{
   note: string;
   commandId: string;
 }>;
-type PerformanceAdminRecordV1 = PerformanceAdminSettingsRecordV1 | PerformancePreBusinessCostRecordV1;
+export type PerformancePreBusinessCostDateAssignmentRecordV1 = Readonly<{
+  schemaVersion: 1;
+  kind: "pre_business_cost_date_assignment";
+  sourceId: string;
+  sourceRevision: number;
+  beforeBusinessDate: string | null;
+  afterBusinessDate: string;
+  reason: string;
+  commandId: string;
+  chainRevision: number;
+  supersedesAssignmentId: string | null;
+}>;
+type PerformanceAdminRecordV1 = PerformanceAdminSettingsRecordV1 | PerformancePreBusinessCostRecordV1 | PerformancePreBusinessCostDateAssignmentRecordV1;
 
 function validatePerformanceAdminRecord(value: unknown): asserts value is PerformanceAdminRecordV1 {
   if (!value || typeof value !== "object" || (value as { schemaVersion?: unknown }).schemaVersion !== 1) {
@@ -48,6 +61,23 @@ function validatePerformanceAdminRecord(value: unknown): asserts value is Perfor
         typeof record.note !== "string" || !record.note.trim() ||
         typeof record.commandId !== "string" || !UUID.test(record.commandId)) {
       throw new Error("performance_pre_business_cost_invalid");
+    }
+    return;
+  }
+  if (record.kind === "pre_business_cost_date_assignment") {
+    const date = (value: unknown): boolean => typeof value === "string" &&
+      /^\\d{4}-\\d{2}-\\d{2}$/.test(value) &&
+      Number.isFinite(Date.parse(value + "T00:00:00.000Z")) &&
+      new Date(value + "T00:00:00.000Z").toISOString().slice(0, 10) === value;
+    if (keys.join("|") !== "afterBusinessDate|beforeBusinessDate|chainRevision|commandId|kind|reason|schemaVersion|sourceId|sourceRevision|supersedesAssignmentId" ||
+        typeof record.sourceId !== "string" || !record.sourceId.startsWith(PRE_BUSINESS_COST_PREFIX) ||
+        !Number.isSafeInteger(record.sourceRevision) || (record.sourceRevision as number) < 1 ||
+        !(record.beforeBusinessDate === null || date(record.beforeBusinessDate)) ||
+        !date(record.afterBusinessDate) || typeof record.reason !== "string" || !record.reason.trim() ||
+        typeof record.commandId !== "string" || !UUID.test(record.commandId) ||
+        !Number.isSafeInteger(record.chainRevision) || (record.chainRevision as number) < 1 ||
+        !(record.supersedesAssignmentId === null || typeof record.supersedesAssignmentId === "string")) {
+      throw new Error("performance_pre_business_cost_date_assignment_invalid");
     }
     return;
   }
@@ -185,14 +215,81 @@ implements PerformanceDriverTargetReadModel, PerformanceManualPreBusinessCostRea
     }
   }
 
+  async assignPreBusinessCostDate(input: {
+    sourceId: string; sourceRevision: number; afterBusinessDate: string; reason: string;
+    commandId: string; source: FeatureRecordSource; operation?: FeatureRecordOperationIdentityV1; now?: string;
+  }): Promise<RecordEnvelope<PerformancePreBusinessCostDateAssignmentRecordV1>> {
+    const validDate = (value: string) => /^\\d{4}-\\d{2}-\\d{2}$/.test(value) &&
+      Number.isFinite(Date.parse(value + "T00:00:00.000Z")) &&
+      new Date(value + "T00:00:00.000Z").toISOString().slice(0, 10) === value;
+    if (!input.sourceId.startsWith(PRE_BUSINESS_COST_PREFIX) || !Number.isSafeInteger(input.sourceRevision) ||
+        input.sourceRevision < 1 || !validDate(input.afterBusinessDate) || !input.reason.trim() ||
+        !UUID.test(input.commandId)) throw new Error("performance_pre_business_cost_date_assignment_invalid");
+    const source = await this.records.get(input.sourceId);
+    if (!source || source.revision !== input.sourceRevision || source.data.kind !== "pre_business_cost") {
+      throw new Error("performance_pre_business_cost_date_assignment_source_stale");
+    }
+    const all = await this.records.list();
+    const chain = all.filter(row => row.data.kind === "pre_business_cost_date_assignment" &&
+      row.data.sourceId === input.sourceId).sort((a,b) =>
+        (a.data.kind === "pre_business_cost_date_assignment" ? a.data.chainRevision : 0) -
+        (b.data.kind === "pre_business_cost_date_assignment" ? b.data.chainRevision : 0));
+    let currentDate: string | null = source.businessDate ?? null;
+    let previousId: string | null = null;
+    for (let index = 0; index < chain.length; index++) {
+      const row = chain[index];
+      if (row.data.kind !== "pre_business_cost_date_assignment" ||
+          row.data.chainRevision !== index + 1 || row.data.sourceRevision !== source.revision ||
+          row.data.beforeBusinessDate !== currentDate || row.data.supersedesAssignmentId !== previousId) {
+        throw new Error("performance_pre_business_cost_date_assignment_chain_conflict");
+      }
+      currentDate = row.data.afterBusinessDate;
+      previousId = row.id;
+    }
+    const chainRevision = chain.length + 1;
+    const id = PRE_BUSINESS_DATE_ASSIGNMENT_PREFIX + encodeURIComponent(input.sourceId) + ":" + chainRevision;
+    const data: PerformancePreBusinessCostDateAssignmentRecordV1 = {
+      schemaVersion: 1, kind: "pre_business_cost_date_assignment", sourceId: input.sourceId,
+      sourceRevision: source.revision, beforeBusinessDate: currentDate,
+      afterBusinessDate: input.afterBusinessDate, reason: input.reason.trim(),
+      commandId: input.commandId.toLowerCase(), chainRevision, supersedesAssignmentId: previousId,
+    };
+    if (input.operation) {
+      const replay = await this.records.replayOperation(input.operation, id, data);
+      if (replay) return replay as RecordEnvelope<PerformancePreBusinessCostDateAssignmentRecordV1>;
+    }
+    return this.records.create({ id, data, source: input.source, operation: input.operation, now: input.now })
+      as Promise<RecordEnvelope<PerformancePreBusinessCostDateAssignmentRecordV1>>;
+  }
+
   async listEntries(): Promise<readonly PreBusinessRecoverySourceV1[]> {
     const records = this.snapshot ? await this.snapshot : await this.records.list();
     return Object.freeze(records.flatMap(record => {
       if (record.data.kind !== "pre_business_cost") return [];
+      const chain = records.filter(row => row.data.kind === "pre_business_cost_date_assignment" &&
+        row.data.sourceId === record.id).sort((a,b) =>
+          (a.data.kind === "pre_business_cost_date_assignment" ? a.data.chainRevision : 0) -
+          (b.data.kind === "pre_business_cost_date_assignment" ? b.data.chainRevision : 0));
+      let effectiveDate: string | undefined = record.businessDate;
+      let previousId: string | null = null;
+      let valid = true;
+      const refs: { sourceId: string; revision: number }[] = [{ sourceId: record.id, revision: record.revision }];
+      for (let index = 0; index < chain.length; index++) {
+        const correction = chain[index];
+        if (correction.data.kind !== "pre_business_cost_date_assignment" ||
+            correction.data.chainRevision !== index + 1 || correction.data.sourceRevision !== record.revision ||
+            correction.data.beforeBusinessDate !== (effectiveDate ?? null) ||
+            correction.data.supersedesAssignmentId !== previousId) { valid = false; break; }
+        effectiveDate = correction.data.afterBusinessDate;
+        previousId = correction.id;
+        refs.push({ sourceId: correction.id, revision: correction.revision });
+      }
       return [Object.freeze({
         sourceId: record.id, revision: record.revision,
         amountPaise: record.data.amountPaise, note: record.data.note, origin: "manual" as const,
-        ...(record.businessDate ? { businessDate: record.businessDate } : {}),
+        ...(valid && effectiveDate ? { businessDate: effectiveDate } : {}),
+        ...(!valid ? { reviewRequired: "Manual cost date correction history is inconsistent and requires review." } : {}),
+        ...(refs.length > 1 ? { sourceRefs: Object.freeze(refs) } : {}),
       })];
     }));
   }
