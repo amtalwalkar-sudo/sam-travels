@@ -79,7 +79,7 @@ describe("Performance Calculation Contract v1.0", () => {
 
   it("keeps the 18-month recovery window correct across leap day and a month-end start", () => {
     const result = allocatePreBusinessRecoveryV1("2024-01-31", [
-      { sourceId: "leap-year-recovery", revision: 1, amountPaise: 1_800, note: "historical setup", origin: "manual", businessDate: "2026-03-01" },
+      { sourceId: "leap-year-recovery", revision: 1, amountPaise: 1_800, note: "historical setup", origin: "manual", businessDate: "2024-01-30" },
     ]);
     expect(result.from).toBe("2024-01-31");
     expect(result.toExclusive).toBe("2025-07-31");
@@ -107,7 +107,7 @@ describe("Performance Calculation Contract v1.0", () => {
 
   it("assigns indivisible recovery paise to the earliest monthly instalments", () => {
     const result = allocatePreBusinessRecoveryV1("2026-01-31", [
-      { sourceId: "remainder", revision: 1, amountPaise: 19, note: "remainder", origin: "manual", businessDate: "2026-03-01" },
+      { sourceId: "remainder", revision: 1, amountPaise: 19, note: "remainder", origin: "manual", businessDate: "2026-01-30" },
     ]);
     const monthlyTotals = Array.from({ length: 18 }, (_, index) => {
       const from = new Date(Date.UTC(2026, 0, 31));
@@ -270,7 +270,11 @@ describe("Performance Calculation Contract v1.0", () => {
   it("paces the startup-prorated first month and full later months across calendar days", () => {
     const passbook = buildPerformancePassbookV1({
       businessStartDate: "2026-03-15", periodTo: "2026-04-05",
-      monthlyDriverTargetPaise: 31_000, daily: [],
+      monthlyDriverTargetPaise: 31_000,
+      daily: Array.from({ length: 22 }, (_, index) => ({
+        date: new Date(Date.parse("2026-03-15T00:00:00.000Z") + index * 86_400_000).toISOString().slice(0, 10),
+        profitPaise: 0, revenuePaise: 0, costPaise: 0,
+      })),
     });
     expect(passbook.daily.find(row => row.date === "2026-03-15")?.expectedCumulativeTargetPaise).toBe(1_000);
     expect(passbook.daily.find(row => row.date === "2026-03-31")?.expectedCumulativeTargetPaise).toBe(17_000);
@@ -278,7 +282,11 @@ describe("Performance Calculation Contract v1.0", () => {
     expect(passbook.daily.at(-1)?.expectedCumulativeTargetPaise).toBe(22_167);
     expect(buildPerformancePassbookV1({
       businessStartDate: "2026-03-15", periodTo: "2026-04-30",
-      monthlyDriverTargetPaise: 31_000, daily: [],
+      monthlyDriverTargetPaise: 31_000,
+      daily: Array.from({ length: 47 }, (_, index) => ({
+        date: new Date(Date.parse("2026-03-15T00:00:00.000Z") + index * 86_400_000).toISOString().slice(0, 10),
+        profitPaise: 0, revenuePaise: 0, costPaise: 0,
+      })),
     }).expectedCumulativeTargetPaise).toBe(48_000);
   });
 
