@@ -39,6 +39,31 @@ describe("Full-cost breakeven calculation v1", () => {
     expect(result.yearly).toEqual([{ year: "2026", totalCostPaise: 17_600 }]);
   });
 
+  it("includes manual pre-business recovery in both outputs and excludes paid challans only from Operating", () => {
+    const result = calculateFullCostBreakevenV1(fixture({
+      datedCosts: [
+        { date: "2026-11-01", amountPaise: 250, kind: "pre-business-manual-recovery",
+          sourceId: "manual-pre-business-1", sourceRevision: 1 },
+        { date: "2026-11-01", amountPaise: 90, kind: "traffic-challan",
+          sourceId: "paid-challan-1", sourceRevision: 1 },
+      ],
+      completeness: [
+        { source: "finance", status: "complete" }, { source: "fuel", status: "complete" },
+        { source: "active-driving-day-distance", status: "complete" },
+        { source: "maintenance-accruals", status: "complete" },
+        { source: "manual-pre-business-costs", status: "complete" },
+        { source: "business-expenses", status: "complete" },
+      ],
+    }));
+    expect(result.operatingBreakeven.status).toBe("complete");
+    expect(result.fullCostBreakeven.status).toBe("complete");
+    expect(result.operatingBreakeven.totalCostPaise).toBe(17_750);
+    expect(result.fullCostBreakeven.totalCostPaise).toBe(17_840);
+    expect(result.operatingBreakeven.totalCostPaise).toBe(
+      result.fullCostBreakeven.totalCostPaise! - 90,
+    );
+  });
+
   it("counts only explicitly qualified active driving days and includes zero-km active days in the average", () => {
     const result = calculateFullCostBreakevenV1(fixture({
       dailyActivity: [
