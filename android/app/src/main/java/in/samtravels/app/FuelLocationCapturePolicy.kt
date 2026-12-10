@@ -15,8 +15,11 @@ internal object LocationEvidencePolicy {
     fun isWithinEventWindow(transitionAt: String, nowMillis: Long): Boolean =
         isWithinWindow(transitionAt, nowMillis, MAX_FIX_AGE_MILLIS)
 
-    fun windowForPolicyVersion(policyVersion: String): Long =
-        if (policyVersion == VERSION) MAX_FIX_AGE_MILLIS else DRIVER_EVENT_WINDOW_MILLIS
+    fun windowForPolicyVersion(policyVersion: String): Long = when (policyVersion) {
+        VERSION -> MAX_FIX_AGE_MILLIS
+        DRIVER_EVENT_VERSION -> DRIVER_EVENT_WINDOW_MILLIS
+        else -> 0L
+    }
 
     fun isWithinDriverEventWindow(
         transitionAt: String,
