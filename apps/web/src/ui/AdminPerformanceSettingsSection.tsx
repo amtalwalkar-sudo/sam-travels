@@ -36,6 +36,7 @@ export function AdminPerformanceSettingsSection() {
   const [businessDate, setBusinessDate] = useState("");
   const [legacyDates, setLegacyDates] = useState<Record<string, string>>({});
   const [legacyReasons, setLegacyReasons] = useState<Record<string, string>>({});
+  const [legacyCommands, setLegacyCommands] = useState<Record<string, string>>({});
   const [assigningDate, setAssigningDate] = useState<string | undefined>();
   const [preBusinessCopy, setPreBusinessCopy] = useState<Awaited<ReturnType<typeof services.formRuntime.open>>>();
   const preBusinessInstanceId = useRef<string | undefined>(undefined);
@@ -191,11 +192,15 @@ export function AdminPerformanceSettingsSection() {
     if (!afterBusinessDate || !reason) return;
     setAssigningDate(sourceId);
     setMessage("");
+    const commandId = legacyCommands[sourceId] ?? crypto.randomUUID();
+    setLegacyCommands(current => ({ ...current, [sourceId]: commandId }));
+    const payload = { sourceId, sourceRevision, afterBusinessDate, reason };
     try {
       await services.performanceSettings.assignPreBusinessCostDate({
-        sourceId, sourceRevision, afterBusinessDate, reason,
-        commandId: crypto.randomUUID(), source: "web",
+        ...payload, commandId, source: "web",
+        operation: { operationId: "performance-date-assignment:" + commandId, payloadFingerprint: JSON.stringify(payload) },
       });
+      setLegacyCommands(current => { const next = { ...current }; delete next[sourceId]; return next; });
       await refresh();
       setMessage("Manual cost effective date assigned with an append-only audit record.");
     } catch (error) {
