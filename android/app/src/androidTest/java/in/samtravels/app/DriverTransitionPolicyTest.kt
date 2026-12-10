@@ -52,6 +52,28 @@ class DriverTransitionPolicyTest {
         DriverTransitionPolicy.validateGpsEvidence(fix, transitionAt.toString(), transitionAt.plusSeconds(120))
     }
 
+
+    @Test fun legacyV1EvidenceKeepsThirtySecondBoundaryWhileNewV2UsesTwoMinutes() {
+        val transitionAt = Instant.parse("2026-11-03T10:00:00Z")
+        val lateV1 = JSONObject()
+            .put("latitude", 19.076)
+            .put("longitude", 72.8777)
+            .put("horizontalAccuracyM", 12.0)
+            .put("fixAt", transitionAt.plusMillis(30_001).toString())
+            .put("provider", "android-test")
+        val error = assertThrows(IllegalArgumentException::class.java) {
+            DriverTransitionPolicy.validateGpsEvidence(
+                lateV1, transitionAt.toString(), transitionAt.plusMillis(30_001), LocationEvidencePolicy.VERSION,
+            )
+        }
+        assertEquals("fix_outside_event_window", error.message)
+
+        val v2 = JSONObject(lateV1.toString()).put("fixAt", transitionAt.plusSeconds(119).toString())
+        DriverTransitionPolicy.validateGpsEvidence(
+            v2, transitionAt.toString(), transitionAt.plusSeconds(119), LocationEvidencePolicy.DRIVER_EVENT_VERSION,
+        )
+    }
+
     @Test fun gpsPolicyRejectsInaccurateEvidence() {
         val fix = JSONObject()
             .put("latitude", 19.076)
