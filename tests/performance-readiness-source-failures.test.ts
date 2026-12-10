@@ -21,8 +21,9 @@ function sources(): PerformanceCalculationReadModelsV1 {
       { date: "2026-03-16", kind: "compliance" as const, amountPaise: 500, verified: true,
         sourceRefs: [{ sourceId: "compliance", revision: 1 }] },
     ]) },
-    manualPreBusinessCosts: { listEntries: vi.fn(async () => [
-      { sourceId: "manual-pre", revision: 1, amountPaise: 3_000, note: "Initial setup", origin: "manual" as const },
+    manualPreBusinessCosts: { listDailyManualRecovery: vi.fn(async () => [
+      { date: "2026-03-16", kind: "pre-business-manual-recovery" as const, amountPaise: 3_000,
+        verified: true, sourceRefs: [{ sourceId: "manual-pre", revision: 1 }] },
     ]) },
     completeness: { getCompleteness: vi.fn(async () => [{ source: "all", status: "complete" as const }]) },
   };
@@ -46,7 +47,7 @@ describe("Performance readiness source failures", () => {
   });
   it("withholds manual pre-business recovery without erasing independent revenue and costs", async () => {
     const readModels = sources();
-    readModels.manualPreBusinessCosts.listEntries = vi.fn(async () => {
+    readModels.manualPreBusinessCosts.listDailyManualRecovery = vi.fn(async () => {
       throw new Error("manual_recovery_store_unavailable");
     });
     const result = await new PerformanceCalculationServiceV1(readModels)
