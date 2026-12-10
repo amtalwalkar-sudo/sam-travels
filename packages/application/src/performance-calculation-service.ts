@@ -48,7 +48,7 @@ export interface PerformanceComplianceReadModel extends PerformanceSnapshotReadM
   listDailyComplianceAllocations(from: string, to: string): Promise<readonly PerformanceDailyCostInputV1[]>;
 }
 export interface PerformanceManualPreBusinessCostReadModel extends PerformanceSnapshotReadModel {
-  listDailyManualRecovery(from: string, to: string): Promise<readonly PerformanceDailyCostInputV1[]>;
+  listDailyManualRecovery(from: string): Promise<readonly PerformancePreBusinessRecoveryDailyV1[]>;
 }
 export interface PerformanceCompletenessReadModel extends PerformanceSnapshotReadModel {
   getCompleteness(from: string, to: string): Promise<readonly PerformanceCompletenessV1[]>;
@@ -121,7 +121,7 @@ export class PerformanceCalculationServiceV1 {
       this.sources.operatingCosts.listDailyCosts(businessStartDate, periodTo),
       this.sources.emi.listDailyEmiAllocations(businessStartDate, periodTo),
       this.sources.compliance.listDailyComplianceAllocations(businessStartDate, periodTo),
-      this.sources.manualPreBusinessCosts.listDailyManualRecovery(businessStartDate, periodTo),
+      this.sources.manualPreBusinessCosts.listDailyManualRecovery(businessStartDate),
       this.sources.completeness.getCompleteness(businessStartDate, periodTo),
     ]);
     // Both Full-Cost periods are calculated from the operating-cost adapter's
@@ -193,10 +193,15 @@ export class PerformanceCalculationServiceV1 {
     if (operatingCosts.some(row => !allowedOperatingKinds.has(row.kind))) {
       throw new Error("performance_operating_cost_contains_time_cost");
     }
-    if (manualRecovery.some(row => row.kind !== "pre-business-manual-recovery")) {
-      throw new Error("performance_manual_pre_business_recovery_source_kind_invalid");
-    }
     const preBusinessRecovery: PreBusinessRecoverySourceV1[] = [];
+    const manualRecoveryCosts: PerformanceDailyCostInputV1[] = manualRecovery.map(row => ({
+      date: row.date, kind: "pre-business-manual-recovery", amountPaise: row.amountPaise,
+      verified: true, sourceRefs: [
+        { sourceId: row.sourceId, revision: row.revision,
+          ...(row.scheduleVersion !== undefined ? { scheduleVersion: row.scheduleVersion } : {}) },
+        ...(row.sourceRefs ?? []),
+      ],
+    }));
 
     // Bind the result to the complete set of source revisions actually read,
     // not merely the shared Business Start Date settings revision. Reject a
@@ -207,7 +212,7 @@ export class PerformanceCalculationServiceV1 {
       ...operatingCosts.flatMap(row => row.sourceRefs),
       ...emiCosts.flatMap(row => row.sourceRefs),
       ...complianceCosts.flatMap(row => row.sourceRefs),
-      ...manualRecovery.flatMap(row => row.sourceRefs),
+      ...manualRecovery.flatMap(row => [{ sourceId: row.sourceId, revision: row.revision }, ...(row.sourceRefs ?? [])]),
     ];
     for (const ref of sourceRefs) {
       if (!ref.sourceId.trim() || !Number.isSafeInteger(ref.revision) || ref.revision < 1 ||
@@ -300,7 +305,7 @@ export class PerformanceCalculationServiceV1 {
         : complianceCosts.some(row => !row.verified)
           ? incompleteVerifiedSource("compliance", refsFor(complianceCosts.filter(row => row.verified)), period)
           : resultForCheckedSource("compliance", complianceRead, complianceCosts.reduce((sum, row) => sum + row.amountPaise, 0), refsFor(complianceCosts), ["compliance", "source-completeness:fixed-costs"]),
-      manualPreBusinessCosts: resultForCheckedSource("manual-pre-business-costs", manualRecoveryRead, manualRecovery.reduce((sum, row) => sum + row.amountPaise, 0), refsFor(manualRecovery), ["manual-pre-business-costs"]),
+      manualPreBusinessCosts: resultForCheckedSource("manual-pre-business-costs", manualRecoveryRead, manualRecovery.reduce((sum, row) => sum + row.amountPaise, 0), manualRecovery.flatMap(row => [{ sourceId: row.sourceId, revision: row.revision }, ...(row.sourceRefs ?? [])]), ["manual-pre-business-costs"]),
       sourceCompleteness: completenessRead.status === "rejected"
         ? { componentId: "source-completeness", status: "unavailable" as const,
             reason: completenessRead.reason instanceof Error ? completenessRead.reason.message : String(completenessRead.reason),
@@ -317,7 +322,7 @@ export class PerformanceCalculationServiceV1 {
     const input: PerformanceCalculationInputV1 = {
       businessStartDate, periodFrom, periodTo, monthlyDriverTargetPaise,
       revenue,
-      costs: [...operatingCosts, ...emiCosts, ...complianceCosts, ...manualRecovery],
+      costs: [...operatingCosts, ...emiCosts, ...complianceCosts, ...manualRecoveryCosts],
       preBusinessRecovery, completeness, sourceSnapshotId, sourceReadiness,
     };
       const result = calculatePerformanceV1(input);
