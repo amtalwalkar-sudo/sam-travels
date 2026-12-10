@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { readFile } from "node:fs/promises";
 import "fake-indexeddb/auto";
 import { DexieRecordRepository } from "../packages/storage-browser/src/index";
 import { browserDatabase } from "../packages/storage-browser/src/database";
@@ -61,6 +62,18 @@ const domain = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Fuel form authoritative local commit boundary", () => {
+  it("contains Fuel failures outside the independent Driver Work lifecycle", async () => {
+    const fuelPanel = await readFile("apps/web/src/ui/FuelEntryPanel.tsx", "utf8");
+    const workRuntime = await readFile("apps/web/src/work-application-runtime.ts", "utf8");
+    const driveScreen = await readFile("packages/features/work/presentation/DriveScreen.tsx", "utf8");
+    expect(fuelPanel).not.toMatch(/useDriverWorkspace|DriverWorkflowService|dispatchBackground/);
+    expect(fuelPanel).toContain("void start().catch(error => setMessage");
+    expect(fuelPanel).toContain("void refreshFuelReadModels().catch");
+    expect(workRuntime).not.toMatch(/FuelEntryPanel|BusinessExpensesService|fuel-entry/i);
+    expect(driveScreen).toContain("workflow={<DriverWorkflowPanel workspace={workspace} />}");
+    expect(driveScreen).toContain("extensions={extensions}");
+  });
+
   it("retries a failed local purchase commit once and starts GPS only after durable success", async () => {
     const repository = new FailOnceRepository();
     const vehicles = { async getById(id: string) { return id === vehicleId ? vehicle : undefined; } };
