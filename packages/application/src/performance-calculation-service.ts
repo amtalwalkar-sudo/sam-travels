@@ -323,7 +323,7 @@ export class PerformanceCalculationServiceV1 {
       businessStartDate, periodFrom, periodTo, monthlyDriverTargetPaise,
       revenue,
       costs: [...operatingCosts, ...emiCosts, ...complianceCosts, ...manualRecoveryCosts],
-      preBusinessRecovery, completeness, sourceSnapshotId, sourceReadiness,
+      preBusinessRecovery, preBusinessRecoveryDaily: manualRecovery, completeness, sourceSnapshotId, sourceReadiness,
     };
       const result = calculatePerformanceV1(input);
       const periodFullCost = fullCostRead?.[0];
