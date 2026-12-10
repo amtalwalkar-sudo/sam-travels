@@ -163,7 +163,6 @@ export class BusinessStartDateCostAllocationService {
 
   /** One canonical pool composed from independently read EMI, Compliance and manual source owners. */
   async getCombinedReport(): Promise<BusinessStartDateCostAllocationReportV1> {
-    const manualIdentityBefore = await this.manualPreBusinessCosts?.getSourceSnapshotIdentity?.();
     const [emiRead, complianceRead, manualRead] = await Promise.allSettled([
       this.getEmiReport(), this.getComplianceReport(),
       this.manualPreBusinessCosts ? this.manualPreBusinessCosts.listEntries() : Promise.resolve([] as readonly PreBusinessRecoverySourceV1[]),
@@ -214,10 +213,6 @@ export class BusinessStartDateCostAllocationService {
     }
     const pooledSources = allocatePreBusinessCostPoolV1(businessStartDate, sources);
     const result = buildBusinessStartDateAllocationResultV1(businessStartDate, pooledSources);
-    const manualIdentityAfter = await this.manualPreBusinessCosts?.getSourceSnapshotIdentity?.();
-    if (manualIdentityBefore !== manualIdentityAfter) {
-      throw new Error("business_start_date_manual_cost_snapshot_changed_during_calculation");
-    }
     const sourceCorrectionRefs = [
       ...(complianceRead.status === "fulfilled" ? complianceRead.value.sourceCorrectionRefs ?? [] : []),
       ...manualSources.filter(source => source.sourceRefs?.length).map(source => ({
