@@ -37,7 +37,7 @@ export function buildPerformanceRecoveryFromCanonicalDailyV1(
   for (const row of daily) {
     if (!validDate(row.date) || row.date < from || row.date >= toExclusive ||
         !Number.isSafeInteger(row.amountPaise) || row.amountPaise < 0 ||
-        !row.sourceId.trim() || !Number.isSafeInteger(row.revision) || row.revision < 1 ||
+        !row.sourceId.trim() || !Number.isSafeInteger(row.revision) || row.revision < 1 || row.origin !== "manual" ||
         typeof row.note !== "string" || !row.note.trim()) {
       throw new Error("performance_recovery_daily_source_invalid");
     }
