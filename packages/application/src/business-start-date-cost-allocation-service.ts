@@ -194,7 +194,7 @@ export class BusinessStartDateCostAllocationService {
     const businessSettingsSourceId = baseline?.businessSettingsSourceId ?? settings!.id;
     const businessSettingsRevision = baseline?.businessSettingsRevision ?? settings!.revision;
     sources = sources.filter(source => source.disposition !== "pre_business_pool_summary")
-      .map(source => source.disposition === "allocated" && source.sourcePeriod?.to < businessStartDate
+      .map(source => source.disposition === "allocated" && source.sourcePeriod !== undefined && source.sourcePeriod.to < businessStartDate
         ? Object.freeze({ ...source, disposition: "pre_business_historical" as const, daily: Object.freeze([]) })
         : source);
     const manualSources = manualRead.status === "fulfilled" ? manualRead.value : [];
