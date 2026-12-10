@@ -64,3 +64,17 @@ Tests must prove:
 - non-working days receive no artificial daily cost and do not delay rate effectiveness;
 - corrections rebuild affected dates and preserve provenance;
 - Fuel source failures remain isolated from Driver Work and Maintenance.
+
+## 7. Acceptance evidence map
+
+The automated acceptance suite is organized as follows:
+
+- Operational-date boundaries, midnight grouping, and non-working-day rate effectiveness: `tests/fuel-operational-day-rate-history.test.ts`.
+- Multi-day proportional allocation, no-work-day omission, and no duplicate odometer coverage across consecutive intervals: `tests/fuel-historical-allocation-acceptance.test.ts`.
+- First-use bootstrap, source provenance, and withholding when the first interval is incomplete: `tests/fuel-first-use-bootstrap-allocation.test.ts`.
+- Corrected Fuel purchase revision rebuilding affected Full-Cost dates without changing Maintenance: `tests/full-cost-breakeven-fuel-service-integration.test.ts`.
+- Browser–Room shared historical projection fixture: `tests/full-cost-breakeven-fuel-room-parity.test.ts` and `android/app/src/androidTest/assets/fuel-historical-projection-v1.json`.
+- Offline persistence/reopen and correction-preserving encrypted backup/restore: `tests/business-expenses-offline.test.ts` and `tests/business-expenses-backup.test.ts`.
+- Shared semantic backup calculation parity after restore: `tests/semantic-backup-lifecycle-fixture-calculations.test.ts` and `tests/semantic-backup-lifecycle-fixture.test.ts`.
+
+These files define the intended evidence coverage; a test passing locally or in an earlier run does not replace verification on the final PR head. The slice remains open until the current final-head CI and required cross-platform jobs complete successfully.
