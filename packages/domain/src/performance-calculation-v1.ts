@@ -21,7 +21,7 @@ export type PerformanceDailyRevenueInputV1 = Readonly<{
 }>;
 export type PerformanceDailyCostInputV1 = Readonly<{
   date: string;
-  kind: Exclude<PerformanceCostKindV1, "pre-business-manual-recovery">;
+  kind: PerformanceCostKindV1;
   amountPaise: number;
   verified: boolean;
   sourceRefs: readonly PerformanceSourceRefV1[];
