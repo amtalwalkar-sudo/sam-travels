@@ -67,15 +67,26 @@ describe("Fuel historical allocation acceptance", () => {
       purchase("second-close", "2026-12-04T07:00:00.000Z", 200, 5_000),
     ];
     const intervals = calculateFuelIntervals(purchases.map(item => item.data));
-    const dailyDistances = [{
-      date: "2026-12-04", complete: true, businessKm: 60,
-      entries: [{
-        shiftId: "crosses-second-opening", allocationStatus: "allocated", businessKm: 60,
-        shiftStartEventId: "cross-start", shiftEndEventId: "cross-end",
-        shiftStartedAt: "2026-12-04T06:00:00.000Z", shiftEndedAt: "2026-12-04T12:00:00.000Z",
-        startOdometerKm: 140, endOdometerKm: 200,
-      }],
-    }];
+    const dailyDistances = [
+      {
+        date: "2026-12-02", complete: true, businessKm: 10,
+        entries: [{
+          shiftId: "before-second-opening", allocationStatus: "allocated", businessKm: 10,
+          shiftStartEventId: "before-start", shiftEndEventId: "before-end",
+          shiftStartedAt: "2026-12-02T08:00:00.000Z", shiftEndedAt: "2026-12-02T12:00:00.000Z",
+          startOdometerKm: 140, endOdometerKm: 150,
+        }],
+      },
+      {
+        date: "2026-12-04", complete: true, businessKm: 50,
+        entries: [{
+          shiftId: "after-second-opening", allocationStatus: "allocated", businessKm: 50,
+          shiftStartEventId: "after-start", shiftEndEventId: "after-end",
+          shiftStartedAt: "2026-12-04T06:00:00.000Z", shiftEndedAt: "2026-12-04T12:00:00.000Z",
+          startOdometerKm: 150, endOdometerKm: 200,
+        }],
+      },
+    ];
     const result = projectFuelHistoricalDailyAllocationsV1({ purchases, intervals, dailyDistances });
     // The first interval covers 140–150 (10 km); the second covers 150–200 (50 km).
     // No interval can claim the same kilometres twice.
