@@ -278,7 +278,7 @@ if ((applicationEntry.match(/createPlatformRepository\s*\(/g) ?? []).length !== 
 }
 
 if (!applicationRegistry.includes("initializeRuntimeRegistry(definitions)") || !applicationRegistry.includes("let applicationRuntimeRegistry") || !applicationRegistry.includes("Application runtime registry has not been initialized")) failures.push("packages/application/src/runtime-registry.ts: application layer must own validated registry construction and singleton lifecycle");
-if (!workspaceConsumer.includes('from "../../../../packages/application/src"') || !workspaceConsumer.includes("useDriverWorkspace(runtime: RuntimeRegistry")) failures.push("apps/web/src/ui/use-driver-workspace.ts: runtime consumers must receive the application-layer registry singleton");
+if (!workspaceConsumer.includes('from "../../../../packages/application/src"') || !workspaceConsumer.includes("runtime: RuntimeRegistry")) failures.push("apps/web/src/ui/use-driver-workspace.ts: runtime consumers must receive the application-layer registry singleton");
 const appPresentation = await readFile(path.join(root, "apps/web/src/ui/App.tsx"), "utf8");
 const screenComposition = await readFile(path.join(root, "apps/web/src/ui/PrimaryScreenComposition.tsx"), "utf8");
 const driveScreen = await readFile(path.join(root, "packages/features/work/presentation/DriveScreen.tsx"), "utf8");
@@ -313,6 +313,12 @@ if (!workScreenRuntime.includes('mountPoint: "WorkScreen"') ||
   failures.push("Work must own a registered, replaceable Drive screen; application composition supplies its typed context and extension slot");
 }
 
+const appComposition = await readFile(path.join(root, "apps/web/src/ui/App.tsx"), "utf8");
+const workspaceComposition = await readFile(path.join(root, "apps/web/src/ui/use-driver-workspace.ts"), "utf8");
+if (["new TripFinancialCorrectionServiceV1", "createTripFinancialFormRuntimeV1", "new WorkApplicationRuntimeV1"].some(value => appComposition.includes(value))) failures.push("apps/web/src/ui/App.tsx: application runtimes must be injected from the outer composition root");
+if (["new TimelineEnrichmentQueue", "new NetworkGateway"].some(value => workspaceComposition.includes(value)) || !workspaceComposition.includes('timelineEnrichment: Pick<TimelineEnrichmentQueue, "enqueue" | "locations">')) failures.push("apps/web/src/ui/use-driver-workspace.ts: inject the shared timeline-enrichment queue");
+if (["createTripFinancialFormRuntimeV1(", "new WorkApplicationRuntimeV1(", "timelineEnrichment: businessExpenseEnrichmentQueue"].some(value => !applicationEntry.includes(value))) failures.push("apps/web/src/main.tsx: compose trip-financial, Work, and shared timeline runtimes at the outer root");
+
 const featureScreenHost = await readFile(path.join(root, "apps/web/src/ui/FeatureScreenHost.tsx"), "utf8");
 const featurePresentationContract = await readFile(path.join(root, "packages/core/src/feature-presentation.ts"), "utf8");
 const workspaceHook = await readFile(path.join(root, "apps/web/src/ui/use-driver-workspace.ts"), "utf8");
@@ -334,7 +340,7 @@ if (!presentationMountTest.includes("renderToStaticMarkup") ||
     !presentationA11yTest.includes("safe-area-inset-bottom")) {
   failures.push("Presentation architecture requires runtime screen-mount/replacement and accessibility/responsive regression tests");
 }
-if (!workspaceHook.includes("useDriverWorkspace(runtime: RuntimeRegistry, platformRepository: RecordRepository & AtomicRecordRepository)") ||
+if (!workspaceHook.includes("runtime: RuntimeRegistry") || !workspaceHook.includes("platformRepository: RecordRepository & AtomicRecordRepository") ||
     workspaceHook.includes("createPlatformRepository") || workspaceHook.includes("getApplicationRuntimeRegistry")) {
   failures.push("apps/web/src/ui/use-driver-workspace.ts: workspace must reuse injected runtime and platform repository; no second global lookup or repository construction");
 }
