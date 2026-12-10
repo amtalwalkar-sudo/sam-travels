@@ -2335,3 +2335,20 @@ The browser/domain policy now applies `gps-event-fix-v2` (120 seconds) to new Dr
 **Acceptance state:** the startup-readiness-only head previously passed all six required CI jobs and the separate Android GPS workflow. The larger odometer/GPS changes recorded here have not yet passed exact-head CI at this checkpoint. Do not inherit the earlier green status. Run all six required CI jobs plus Android GPS acceptance on the final head before treating the automated slice as closed.
 
 **Still required to close WP-07:** (1) exact-head six-gate CI and Android GPS acceptance green after the odometer/GPS changes; (2) inspect the final rendered/browser/Room and backup-restore results; (3) physical Android phone acceptance on the target device/OEM, including startup, shift-start/end, 04:00 boundary, restart recovery, pending Fare vs Cancellation Fee, GPS sidecar status and overlay behavior. Emulator/CI evidence is not physical-device evidence. Keep WP-08 paused and PR #127 draft/unmerged; PR #126 remains untouched.
+
+
+### 12.79 WP-07 exact-head automated verification and revised acceptance sequence — 2026-12-10
+
+This entry supersedes the stale pending-CI checkpoint in §12.78 for the exact implementation head below. It does not convert automated evidence into physical-device acceptance or close unrelated Driver workflow requirements.
+
+- **Verified implementation head:** `1bfa92278f6c1472c470d9ac2053e0e127b05efb` on `acceptance/wp07-manual-end-fare` / PR #127.
+- **Six required CI gates:** Sam Travels CI run [#8185](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/48443802447) completed successfully on that exact SHA: Architecture, Web, Android, Cross-platform encrypted backup restore, Production geocoder verification and Integrated regression.
+- **Separate Android Driver GPS acceptance:** run [#392](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/48443802430) completed successfully on the same SHA.
+- **Automated acceptance inspected:** startup readiness and Start Shift gating; durable shift-start/shift-end/04:00 odometer working copies; rendered Fare-versus-Cancellation-Fee End Shift behavior; Android Room End Shift with pending Fare, persistent database reopen and late explicit ₹0 Fare submission; versioned Driver GPS policy/recovery; backup/restore and integrated regression.
+- **GPS authority:** new Driver-event evidence uses `gps-event-fix-v2`, 120,000 ms, ≤50m and 12 bounded acquisition attempts. Historical Driver v1 sidecars retain 30,000 ms and their legacy attempt history. Fuel purchase GPS remains separate at 30,000 ms. The sidecar's immutable policy version governs recovery and verification.
+
+**Revised owner sequencing:** physical Android phone/OEM acceptance is deferred until WP-08 and all related PRs have been completed and merged. It remains mandatory and is not waived. After that merge boundary, run and record startup, shift start/end, force-stop/restart draft recovery, 04:00 boundary, Fare/Cancellation Fee distinction, GPS permission/capture/recovery/status and overlay lifecycle on the target physical device. Record model/OEM, Android version, app build, test conditions, results and defects; emulator evidence is not a substitute.
+
+After physical-device acceptance, conduct a separate Driver-screen UI polish pass against the approved Driver Workflow/Overlay/mobile UX documentation. Only after that pass should work move to other screens, following each screen's owning documentation and acceptance matrix. No other-screen implementation or UI polish is included in this WP-07 documentation update.
+
+**Status:** WP-07 automated acceptance is green on the cited implementation head. This documentation-only reconciliation does not change production code, tests, schemas, migrations or workflows. Any resulting new documentation commit has a different SHA; report the cited run as evidence for the exact implementation SHA above, not as a CI result for a later docs-only SHA. Keep PR #127 draft/unmerged and WP-08 governed by the roadmap; this entry does not authorize a merge or declare physical/release acceptance complete.
