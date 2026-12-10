@@ -131,7 +131,7 @@ export function buildPerformancePassbookV1(input: {
     dayNumber(row.date);
     if (!Number.isSafeInteger(row.profitPaise)) throw new Error("performance_passbook_surplus_invalid");
     actualCumulativeSurplusPaise = add(actualCumulativeSurplusPaise, row.profitPaise);
-    const expectedCumulativeTargetPaise = proratedDriverTargetForRangeV1(
+    const expectedCumulativeTargetPaise = expectedCumulativeDriverTargetV1(
       input.monthlyDriverTargetPaise, input.businessStartDate, row.date,
     );
     const positionPaise = actualCumulativeSurplusPaise - expectedCumulativeTargetPaise;
