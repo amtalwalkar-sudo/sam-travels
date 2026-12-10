@@ -73,37 +73,17 @@ try {
   } catch (error) {
     const readiness = await page.evaluate(async () => {
       const card = document.querySelector(".work-driver-card");
-      const button = [...document.querySelectorAll("button")].find(item => item.textContent?.trim() === "Start shift");
       const request = indexedDB.open("sam-travels-browser");
-      const db = await new Promise((resolve, reject) => {
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
+      const db = await new Promise((resolve, reject) => { request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
       const rows = await new Promise((resolve, reject) => {
-        const transaction = db.transaction("records", "readonly");
-        const read = transaction.objectStore("records").getAll();
-        read.onsuccess = () => resolve(read.result);
-        read.onerror = () => reject(read.error);
+        const tx = db.transaction("records", "readonly"), read = tx.objectStore("records").getAll();
+        read.onsuccess = () => resolve(read.result); read.onerror = () => reject(read.error);
       });
       db.close();
-      return {
-        driverCard: card?.innerText ?? null,
-        startShiftDisabled: button?.disabled ?? null,
-        odometerInputs: [...(card?.querySelectorAll('input[type="number"]') ?? [])].map(input => ({
-          label: input.getAttribute("aria-label") ?? input.parentElement?.textContent?.trim(),
-          value: input.value,
-          disabled: input.disabled,
-        })),
-        operatingRecords: rows.filter(row =>
-          row.id === "work:selected-driver" ||
-          row.id.startsWith("feature:driver-records:driver:") ||
-          row.id.startsWith("feature:vehicle:") ||
-          row.id.startsWith("feature:driver-records:assignment:") ||
-          row.id.startsWith("driver-odometer-draft:")
-        ).map(row => ({ id: row.id, deletedAt: row.deletedAt ?? null, data: row.data })),
-      };
+      const button = [...document.querySelectorAll("button")].find(item => item.textContent?.trim() === "Start shift");
+      return { card: card?.innerText, disabled: button?.disabled, inputs: [...(card?.querySelectorAll('input[type="number"]') ?? [])].map(x => ({ value: x.value, disabled: x.disabled })), records: rows.filter(x => /^(work:selected-driver|feature:driver-records:driver:|feature:vehicle:|feature:driver-records:assignment:|__sam_travels_form_working_copy__:driver-odometer)/.test(x.id)).map(x => ({ id: x.id, data: x.data })) };
     });
-    console.log("Performance acceptance Work startup readiness diagnostic:", JSON.stringify(readiness));
+    console.log("Performance Work readiness diagnostic:", JSON.stringify(readiness));
     throw error;
   }
   await page.getByRole("button", { name: "Start shift", exact: true }).click();
