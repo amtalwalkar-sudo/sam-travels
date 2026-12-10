@@ -35,6 +35,15 @@ class DriverWorkflowMainAppEndShiftOverlayAcceptanceTest : DriverOverlayServiceP
                     state.put("lastConfirmedOdometerKm", 1_000)
                     envelope.put("value", state)
                     db.records().put(StoredRecord(row.id, envelope.toString(), row.schemaVersion, row.updatedAt))
+                    // withAttachedOverlay seeds an active shift directly. Mirror the
+                    // lock that production shift_start writes atomically so shift_end
+                    // exercises a valid production state rather than a partial fixture.
+                    val selectedRow = requireNotNull(db.records().get("work:selected-driver"))
+                    val selectedEnvelope = org.json.JSONObject(selectedRow.json)
+                    selectedEnvelope.getJSONObject("data").put("lockedShiftId", "overlay-shift-$tripId")
+                    db.records().put(StoredRecord(
+                        selectedRow.id, selectedEnvelope.toString(), selectedRow.schemaVersion, selectedRow.updatedAt,
+                    ))
                 },
                 databaseName = databaseName,
                 expectedFormLabel = null,
