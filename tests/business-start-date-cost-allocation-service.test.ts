@@ -199,8 +199,8 @@ describe("BusinessStartDateCostAllocationService", () => {
       source.sourceKind === "emi" || source.sourceKind === "compliance" || source.sourceKind === "manual");
     const summaries = report.result.sources.filter(source =>
       source.sourceKind === "pre-business-pool" && source.disposition === "pre_business_pool_summary");
-    expect(members.some(source => source.sourceKind === "emi" && source.sourcePeriod?.from < report.businessStartDate)).toBe(true);
-    expect(members.some(source => source.sourceKind === "compliance" && source.sourcePeriod?.from < report.businessStartDate)).toBe(true);
+    expect(members.some(source => source.sourceKind === "emi" && source.sourcePeriod !== undefined && source.sourcePeriod.from < report.businessStartDate)).toBe(true);
+    expect(members.some(source => source.sourceKind === "compliance" && source.sourcePeriod !== undefined && source.sourcePeriod.from < report.businessStartDate)).toBe(true);
     expect(members).toContainEqual(expect.objectContaining({
       sourceId: manualId, sourceKind: "manual", disposition: "allocated",
       sourceRefs: expect.arrayContaining([expect.objectContaining({ sourceId: manualId, revision: 1 })]),
