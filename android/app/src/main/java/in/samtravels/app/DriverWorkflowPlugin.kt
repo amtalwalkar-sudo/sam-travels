@@ -47,7 +47,23 @@ class DriverWorkflowPlugin:Plugin(){
       override fun onInvalidated(tables:Set<String>){
        executeBackground {
         runCatching{
-         val data=JSObject();data.put("snapshot",state())
+         val snapshot=state()
+         // Main workspace and overlay use separate Room clients. Reconcile
+         // overlay lifecycle from the committed event regardless of which
+         // client performed the write.
+         val lastEventId=snapshot.optString("lastEventId")
+         val lastEvent=DriverWorkflowStore.listEvents(db).firstOrNull{
+          it.optString("eventId")==lastEventId
+         }
+         val eventType=lastEvent?.optString("eventType").orEmpty()
+         if(eventType=="shift_end"&&snapshot.optString("state")=="idle"){
+          reconcileOverlayForCommittedState(eventType,snapshot)
+         }else if(eventType=="shift_start"&&snapshot.optString("state")=="shift_active"&&
+          context.getSharedPreferences("sam_travels_driver_overlay",Context.MODE_PRIVATE)
+           .getBoolean("overlay_activation_pending",false)){
+          reconcileOverlayForCommittedState(eventType,snapshot)
+         }
+         val data=JSObject();data.put("snapshot",snapshot)
          notifyListeners("driverStateChanged",data)
         }
        }
