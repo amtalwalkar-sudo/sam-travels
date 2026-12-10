@@ -260,8 +260,8 @@ implements PerformanceDriverTargetReadModel, PerformanceManualPreBusinessCostRea
       const replay = await this.records.replayOperation(input.operation, id, data);
       if (replay) return replay as RecordEnvelope<PerformancePreBusinessCostDateAssignmentRecordV1>;
     }
-    return this.records.create({ id, data, source: input.source, operation: input.operation, now: input.now })
-      as Promise<RecordEnvelope<PerformancePreBusinessCostDateAssignmentRecordV1>>;
+    return this.records.create({ id, data, source: input.source, operation: input.operation, now: input.now }) as
+      Promise<RecordEnvelope<PerformancePreBusinessCostDateAssignmentRecordV1>>;
   }
 
   async listEntries(): Promise<readonly PreBusinessRecoverySourceV1[]> {
