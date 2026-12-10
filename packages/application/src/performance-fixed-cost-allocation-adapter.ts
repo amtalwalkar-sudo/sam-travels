@@ -1,7 +1,7 @@
 import type { PerformanceDailyCostInputV1, PerformanceCompletenessV1 } from "../../domain/src/performance-calculation-v1";
 import type { BusinessStartDateCostAllocationService } from "./business-start-date-cost-allocation-service";
 import type { CostAllocationSourceResultV1 } from "../../domain/src/business-start-date-cost-allocation";
-import type { PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceCompletenessReadModel } from "./performance-calculation-service";
+import type { PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceCompletenessReadModel, PerformanceManualPreBusinessCostReadModel } from "./performance-calculation-service";
 
 const DAY_MS = 86_400_000;
 function dayNumber(date: string): number {
@@ -51,7 +51,7 @@ function canonicalDailyRows(
  * daily rows; no second recovery schedule is created here.
  */
 export class PerformanceFixedCostAllocationAdapterV1
-implements PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceCompletenessReadModel {
+implements PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceCompletenessReadModel, PerformanceManualPreBusinessCostReadModel {
   private complianceSnapshot?: ReturnType<BusinessStartDateCostAllocationService["getComplianceReport"]>;
   private emiSnapshot?: ReturnType<BusinessStartDateCostAllocationService["getEmiReport"]>;
   private combinedSnapshot?: ReturnType<BusinessStartDateCostAllocationService["getCombinedReport"]>;
