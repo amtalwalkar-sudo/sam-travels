@@ -59,7 +59,8 @@ export type DriverWorkflowPanelProps = Readonly<{
 export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
   const {
     driver, pending, gpsEvidencePending, gpsEvidenceFailed, gpsEvidenceFailures = [], pendingBlocksWorkflow, pendingBlocksShiftEnd, pendingBoundary, boundaryAt, driverBusy,
-    driverMessage, shiftOn, hasWorkDriverSelection, odometerDrafts, odometerDraftsReady,
+    driverMessage, shiftOn, hasWorkDriverSelection,
+    odometerDrafts = { shiftStart: "", shiftEnd: "", boundary: "" }, odometerDraftsReady = false,
     pendingCancellationFees, cancellationFeeDrafts, cancellationFeeBusy,
     pendingCompletedTripFinancials, completedTripFinancialDrafts, completedTripFinancialBusy, completedTripFinancialSummaries,
   } = workspace;
