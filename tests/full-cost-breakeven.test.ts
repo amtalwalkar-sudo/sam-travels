@@ -41,6 +41,9 @@ describe("Full-cost breakeven calculation v1", () => {
 
   it("includes manual pre-business recovery in both outputs and excludes paid challans only from Operating", () => {
     const result = calculateFullCostBreakevenV1(fixture({
+      businessStartDate: "2026-03-15",
+      businessStartDateSourceRef: { sourceId: "business-settings", revision: 1 },
+      vehicleIdentity: { vehicleId: "vehicle-1", vehicleRevision: 1 },
       datedCosts: [
         { date: "2026-11-01", amountPaise: 250, kind: "pre-business-manual-recovery",
           sourceId: "manual-pre-business-1", sourceRevision: 1 },
