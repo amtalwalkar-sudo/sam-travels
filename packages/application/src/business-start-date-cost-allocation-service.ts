@@ -167,7 +167,7 @@ export class BusinessStartDateCostAllocationService {
     let complianceFailure: string | undefined;
     if (allRead.status === "fulfilled") {
       baseline = allRead.value;
-      sources = allRead.value.result.sources;
+      sources = [...allRead.value.result.sources];
       sourceCorrectionRefs = [...(allRead.value.sourceCorrectionRefs ?? [])];
     } else {
       const [emiRead, complianceRead] = await Promise.allSettled([this.getEmiReport(), this.getComplianceReport()]);
