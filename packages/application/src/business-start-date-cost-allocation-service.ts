@@ -193,40 +193,48 @@ export class BusinessStartDateCostAllocationService {
     const businessStartDate = baseline?.businessStartDate ?? settings!.data.businessStartDate;
     const businessSettingsSourceId = baseline?.businessSettingsSourceId ?? settings!.id;
     const businessSettingsRevision = baseline?.businessSettingsRevision ?? settings!.revision;
-    sources = sources.filter(source => source.disposition !== "pre_business_pool_summary")
-      .map(source => source.disposition === "allocated" && source.sourcePeriod !== undefined && source.sourcePeriod.to < businessStartDate
-        ? Object.freeze({ ...source, disposition: "pre_business_historical" as const, daily: Object.freeze([]) })
-        : source);
     const manualSources = manualRead.status === "fulfilled" ? manualRead.value : [];
-    for (const source of manualSources) {
-      const validDate = typeof source.businessDate === "string" &&
-        /^\\d{4}-\\d{2}-\\d{2}$/.test(source.businessDate) &&
-        Number.isFinite(Date.parse(source.businessDate + "T00:00:00.000Z")) &&
-        new Date(source.businessDate + "T00:00:00.000Z").toISOString().slice(0, 10) === source.businessDate;
-      if (source.reviewRequired || !validDate) {
-        sources.push(Object.freeze({
-          sourceId: source.sourceId, sourceKind: "manual" as const, sourceVersion: source.revision,
-          sourceAmountPaise: source.amountPaise, disposition: "source_review_required" as const,
-          reviewReason: source.reviewRequired ?? "Manual pre-business cost requires an explicitly reviewed effective date.",
-          ...(source.sourceRefs?.length ? { sourceRefs: source.sourceRefs.map(ref => ({ sourceId: ref.sourceId, revision: ref.revision })) } : {}),
-          daily: Object.freeze([]),
-        }));
-      } else if (source.businessDate! < businessStartDate) {
-        sources.push(Object.freeze({
-          sourceId: source.sourceId, sourceKind: "manual" as const, sourceVersion: source.revision,
-          sourceAmountPaise: source.amountPaise, disposition: "pre_business_historical" as const,
-          sourcePeriod: Object.freeze({ from: source.businessDate!, to: source.businessDate!, label: source.note }),
-          ...(source.sourceRefs?.length ? { sourceRefs: source.sourceRefs.map(ref => ({ sourceId: ref.sourceId, revision: ref.revision })) } : {}),
-          daily: Object.freeze([]),
-        }));
-      }
+    const isValidManualDate = (value: string | undefined): value is string => !!value &&
+      /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value + "T00:00:00.000Z")) &&
+      new Date(value + "T00:00:00.000Z").toISOString().slice(0, 10) === value;
+    const manualReviewSources = manualSources.filter(source => source.reviewRequired || !isValidManualDate(source.businessDate))
+      .map(source => Object.freeze({
+        sourceId: source.sourceId, sourceKind: "manual" as const, sourceVersion: source.revision,
+        sourceAmountPaise: source.amountPaise, disposition: "source_review_required" as const,
+        reviewReason: source.reviewRequired ?? "Manual pre-business cost requires an explicitly reviewed effective date.",
+        ...(source.sourceRefs?.length ? { sourceRefs: source.sourceRefs.map(ref => ({ sourceId: ref.sourceId, revision: ref.revision })) } : {}),
+        daily: Object.freeze([]),
+      }));
+    const eligibleManualSources = manualSources.filter(source => !source.reviewRequired &&
+      isValidManualDate(source.businessDate) && source.businessDate < businessStartDate);
+    const useExistingPool = eligibleManualSources.length === 0 && baseline !== undefined &&
+      (allRead.status === "fulfilled" || !!emiFailure || !!complianceFailure);
+    let result: BusinessStartDateAllocationResultV1;
+    if (useExistingPool) {
+      const base = baseline!.result;
+      result = Object.freeze({
+        ...base, sources: Object.freeze([...base.sources, ...manualReviewSources]),
+        withheldAmountPaise: base.withheldAmountPaise + manualReviewSources.reduce((sum, source) => sum + source.sourceAmountPaise, 0),
+      });
+    } else {
+      sources = sources.filter(source => source.disposition !== "pre_business_pool_summary")
+        .map(source => source.disposition === "allocated" && source.sourcePeriod !== undefined && source.sourcePeriod.to < businessStartDate
+          ? Object.freeze({ ...source, disposition: "pre_business_historical" as const, daily: Object.freeze([]) })
+          : source);
+      sources.push(...manualReviewSources);
+      for (const source of eligibleManualSources) sources.push(Object.freeze({
+        sourceId: source.sourceId, sourceKind: "manual" as const, sourceVersion: source.revision,
+        sourceAmountPaise: source.amountPaise, disposition: "pre_business_historical" as const,
+        sourcePeriod: Object.freeze({ from: source.businessDate!, to: source.businessDate!, label: source.note }),
+        ...(source.sourceRefs?.length ? { sourceRefs: source.sourceRefs.map(ref => ({ sourceId: ref.sourceId, revision: ref.revision })) } : {}),
+        daily: Object.freeze([]),
+      }));
+      result = buildBusinessStartDateAllocationResultV1(businessStartDate, allocatePreBusinessCostPoolV1(businessStartDate, sources));
     }
     sourceCorrectionRefs.push(...manualSources.filter(source => source.sourceRefs?.length).map(source => ({
       sourceId: source.sourceId,
       refs: source.sourceRefs!.map(ref => ({ sourceId: ref.sourceId, revision: ref.revision })),
     })));
-    const pooledSources = allocatePreBusinessCostPoolV1(businessStartDate, sources);
-    const result = buildBusinessStartDateAllocationResultV1(businessStartDate, pooledSources);
     const generatedAt = this.now();
     await this.snapshotBoundary?.assertUnchanged(
       repositorySnapshotBefore, "business_start_date_cost_allocation_source_snapshot_changed_during_calculation",
