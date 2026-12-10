@@ -29,6 +29,26 @@ describe("version 2 Work trip lifecycle",()=>{
   expect(operationalDateAt("2026-11-08T22:30:00.000Z")).toBe("2026-11-09");
  });
  beforeEach(async()=>{await browserDatabase.delete();await browserDatabase.open();});
+ it("blocks trip creation and manual shift end once the 04:00 boundary is due",async()=>{
+  const startedAt="2026-11-08T20:00:00.000Z";
+  const boundaryAt=nextOperationalBoundaryAt(startedAt);
+  const snapshot={schemaVersion:1 as const,revision:1,state:"shift_active" as const,shiftId:"due-boundary-shift",
+   shiftStartedAt:startedAt,shiftStartOdometerKm:45000,lastConfirmedOdometerKm:45000};
+  await browserDatabase.driverState.put({id:"driver-state",value:snapshot});
+  const repository=new DexieDriverWorkflowRepository();
+  const dueAt=boundaryAt;
+  const trip=createDriverCommandV2(snapshot,"trip_create","pwa","due-boundary-trip",dueAt);
+  await expect(repository.queueIntent({command:trip,status:"pending_location",createdAt:dueAt,updatedAt:dueAt}))
+   .rejects.toThrow("operational_boundary_confirmation_required");
+  const end=createDriverCommandV2(snapshot,"shift_end","pwa","due-boundary-end",dueAt,
+   {schemaVersion:1,readingKm:45100,businessKm:100});
+  await expect(repository.queueIntent({command:end,status:"pending_location",createdAt:dueAt,updatedAt:dueAt}))
+   .rejects.toThrow("operational_boundary_confirmation_required");
+  expect(await repository.getIntent("due-boundary-trip")).toBeUndefined();
+  expect(await repository.getIntent("due-boundary-end")).toBeUndefined();
+  expect(await repository.listEvents()).toHaveLength(0);
+  expect(await repository.getSnapshot()).toMatchObject({state:"shift_active",revision:1,shiftId:"due-boundary-shift"});
+ });
  it("rejects a rotation timestamp that is not the next exact 04:00 boundary",async()=>{
   const startedAt="2026-11-08T20:00:00.000Z";
   const boundaryAt=nextOperationalBoundaryAt(startedAt);

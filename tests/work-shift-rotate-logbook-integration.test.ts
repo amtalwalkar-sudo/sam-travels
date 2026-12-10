@@ -190,8 +190,8 @@ describe("production Work shift-rotation integration", () => {
         );
       };
 
-      await commit("trip_create", "dexie-trip-create", at(60));
-      await commit("start_ride", "dexie-ride-start", at(90));
+      await commit("trip_create", "dexie-trip-create", at(-120));
+      await commit("start_ride", "dexie-ride-start", at(-90));
       const active = await baseRepository.getSnapshot();
       const blockedRotation = createDriverCommandV2(
         active, "shift_rotate", "pwa", "dexie-rotation-blocked", at(120),

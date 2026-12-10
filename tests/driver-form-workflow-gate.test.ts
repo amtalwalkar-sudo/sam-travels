@@ -24,7 +24,6 @@ describe("driver form-to-state workflow gate", () => {
     ["a completed-ride Fare form is pending", { pendingCompletedTripFinancials: 1 }],
     ["a cancellation fee is being submitted", { cancellationFeeBusy: true }],
     ["trip financials are being submitted", { completedTripFinancialBusy: true }],
-    ["a driver transition is awaiting recovery", { pendingDriverIntents: 1 }],
     ["the 04:00 boundary requires odometer confirmation", { pendingBoundary: true }],
   ] as const)("blocks driver progression when %s", (_reason, patch) => {
     expect(isDriverWorkflowBlockedByForms({ ...ready, ...patch })).toBe(true);
@@ -39,6 +38,10 @@ describe("driver form-to-state workflow gate", () => {
 describe("approved End Shift financial distinction", () => {
   it("allows manual End Shift with a pending completed-ride Fare", () => {
     expect(isDriverShiftEndBlockedByForms({ ...ready, pendingCompletedTripFinancials: 1 })).toBe(false);
+  });
+
+  it("allows End Shift while a committed driver event awaits GPS recovery", () => {
+    expect(isDriverShiftEndBlockedByForms({ ...ready, pendingDriverIntents: 1 })).toBe(false);
   });
 
   it("blocks End Shift with a pending cancellation fee", () => {

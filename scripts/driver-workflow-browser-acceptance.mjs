@@ -4,6 +4,7 @@ import { chromium } from "playwright";
 import { assertVisibleControlsAccessible, exerciseVisibleDisclosureControls } from "./assert-visible-controls.mjs";
 import { exerciseWorkTripEntryPaths } from "./admin-entry-path-audit.mjs";
 import { exerciseDeferredBoundaryAfterFare } from "./driver-workflow-boundary-acceptance.mjs";
+import { verifyCancellationFeeBlocksEndShift, verifyPendingFareAllowsEndShift } from "./driver-workflow-wp07-acceptance.mjs";
 import { installWorkflowBrowserHooks } from "./driver-workflow-browser-hooks.mjs";
 import { saveSingleAdminIdentity, createSingleOperatorProfile } from "./single-operator-browser-setup.mjs";
 import { exerciseAutomaticWorkDriverSetupFailure } from "./admin-identity-failure-acceptance.mjs";
@@ -283,6 +284,8 @@ try {
   await page.getByRole("button", { name: "Drive", exact: true }).click();
   await exerciseDeferredBoundaryAfterFare(page);
 
+  await verifyCancellationFeeBlocksEndShift(page);
+
   await page.locator('input[type="range"][aria-label="Swipe to Going to pickup"]').press("End");
   await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
   const startTripSwipe = page.locator('input[type="range"][aria-label="Swipe to Start trip"]');
@@ -335,24 +338,7 @@ try {
     throw new Error("Completed-ride financial obligation was not rendered after end_ride: " +
       JSON.stringify(diagnostic) + "; original=" + (cause instanceof Error ? cause.message : String(cause)));
   }
-  await page.getByLabel("Fare in rupees").fill("0");
-  await page.getByRole("button", { name: "Submit trip financials", exact: true }).click();
-  await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ state: "visible" });
-  await page.getByLabel("Shift-end odometer (km)").fill("1010");
-  await page.getByRole("button", { name: "End shift", exact: true }).click();
-  await page.getByRole("button", { name: "Start shift", exact: true }).waitFor({ state: "visible" });
-  const shiftEndEvent = await page.evaluate(async () => {
-    const request = indexedDB.open("sam-travels-browser");
-    const db = await new Promise((resolve, reject) => { request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
-    const events = await new Promise((resolve, reject) => {
-      const read = db.transaction("driverEvents", "readonly").objectStore("driverEvents").getAll();
-      read.onsuccess = () => resolve(read.result); read.onerror = () => reject(read.error);
-    });
-    db.close();
-    return events.find(item => item.command.eventType === "shift_end" && item.command.odometer?.readingKm === 1010) ?? null;
-  });
-  assert.ok(shiftEndEvent, "End Shift must commit its business event independently of GPS");
-  assert.equal(shiftEndEvent.command.odometer.readingKm, 1010, "End Shift must persist the submitted authoritative odometer");
+  const shiftEndEvent = await verifyPendingFareAllowsEndShift(page);
   await page.waitForFunction(async expected => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => {
@@ -383,9 +369,6 @@ try {
     "End Shift GPS sidecar must reach Timeline enrichment without changing its event timestamp",
   );
 
-  console.log("Rendered Timeline acceptance passed: day/week navigation, seven-day selection, persisted Work event readback, event details, GPS evidence and refresh verified.");
-  console.log("Rendered End Shift acceptance passed: trip financial completion, shift-end odometer, event-scoped GPS and persisted return to idle verified.");
-  console.log("Rendered Work acceptance passed: Fare/cancellation, manual swipes, immutable events, GPS sidecars and retries verified.");
 } finally {
   await browser?.close();
   try { process.kill(-server.pid, "SIGTERM"); } catch { server.kill("SIGTERM"); }

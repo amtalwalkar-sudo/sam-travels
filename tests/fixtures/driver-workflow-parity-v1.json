@@ -18,6 +18,12 @@
     "unallocatedBusinessKm": 100,
     "allocationStatus": "awaiting_operational_boundary"
   },
+  "confirmedRotationDistance": {
+    "operationalDate": "2026-11-08",
+    "totalBusinessKm": 100,
+    "unallocatedBusinessKm": 0,
+    "allocationStatus": "allocated"
+  },
   "personalDistance": {
     "firstShiftStartOdometerKm": 12000,
     "previousShiftEndOdometerKm": 12100,

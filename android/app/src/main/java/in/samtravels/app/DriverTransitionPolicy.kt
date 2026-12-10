@@ -32,7 +32,10 @@ object DriverTransitionPolicy {
         else -> null
     }
 
-    fun validateGpsEvidence(gps: JSONObject, transitionAtValue: String, now: Instant = Instant.now()) {
+    fun validateGpsEvidence(
+        gps: JSONObject, transitionAtValue: String, now: Instant = Instant.now(),
+        policyVersion: String = LocationEvidencePolicy.DRIVER_EVENT_VERSION,
+    ) {
         val latitude = gps.optDouble("latitude", Double.NaN)
         val longitude = gps.optDouble("longitude", Double.NaN)
         val accuracy = gps.optDouble("horizontalAccuracyM", Double.NaN)
@@ -42,15 +45,18 @@ object DriverTransitionPolicy {
         }
         val reason = LocationEvidencePolicy.failureReason(
             latitude, longitude, accuracy, fixAt, transitionAtValue, now.toEpochMilli(),
-            LocationEvidencePolicy.DRIVER_EVENT_WINDOW_MILLIS,
+            LocationEvidencePolicy.windowForPolicyVersion(policyVersion),
         )
         require(reason == null) { reason ?: "invalid_gps_evidence" }
     }
 
     /** Candidate fixes are sampled repeatedly; only evidence satisfying the event policy may finish acquisition. */
-    fun isAcceptableGpsEvidence(gps: JSONObject, transitionAtValue: String, now: Instant = Instant.now()): Boolean =
+    fun isAcceptableGpsEvidence(
+        gps: JSONObject, transitionAtValue: String, now: Instant = Instant.now(),
+        policyVersion: String = LocationEvidencePolicy.DRIVER_EVENT_VERSION,
+    ): Boolean =
         runCatching {
-            validateGpsEvidence(gps, transitionAtValue, now)
+            validateGpsEvidence(gps, transitionAtValue, now, policyVersion)
             true
         }.getOrDefault(false)
 

@@ -38,6 +38,7 @@ import { createAdminPresentationAdapters } from "./admin-presentation-adapters";
 import { WorkDriverSelectionService } from "../../../packages/application/src/work-driver-selection-service";
 import { createAdminFormRuntimeV1 } from "./admin-form-runtime";
 import { App } from "./ui/App";
+import { resolveDriverOperatingReadiness, resolveSingleOperatorPair } from "./driver-operating-readiness";
 import { ApplicationErrorBoundary } from "./ui/ApplicationErrorBoundary";
 import { AdminServicesProvider } from "./ui/admin-services-context";
 import "./ui/styles.css";
@@ -76,13 +77,11 @@ async function bootstrap(): Promise<void> {
   initializeApplicationDriverAssignmentService(repository, driverRecords, vehicles);
   // Single-car/single-driver operation needs no person identity, Admin role, or driver-person link.
   // Retain only the legacy vehicle assignment snapshot and Work's automatic sole-driver context.
-  const ensureSingleOperatorSetup = async (): Promise<void> => {
+  const ensureSingleOperatorSetup = async () => {
     const [allDrivers, allVehicles] = await Promise.all([driverRecords.list(), vehicles.list()]);
-    const soleDrivers = allDrivers.filter(row => row.data.lifecycleState === "active");
-    const soleVehicles = allVehicles.filter(row => row.data.lifecycleState === "active");
-    if (soleDrivers.length !== 1 || soleVehicles.length !== 1) return;
-    const driver = soleDrivers[0];
-    const vehicle = soleVehicles[0];
+    const pair = resolveSingleOperatorPair(allDrivers, allVehicles);
+    if (!pair.ready) return pair;
+    const { driver, vehicle } = pair;
     const assignments = getApplicationDriverAssignmentService();
     const history = await assignments.getHistory(driver.data.driverId);
     const currentAssignment = history?.data.assignments.find(item => !item.unassignedAt);
@@ -97,13 +96,39 @@ async function bootstrap(): Promise<void> {
     if (selected?.driverId !== driver.data.driverId) {
       await workDriverSelection.selectDriver(driver.data.driverId, getApplicationRecordSource());
     }
+    // Readiness is not established until the complete Driver–Vehicle–assignment
+    // configuration resolves through the same authoritative contract used by commands.
+    return resolveDriverOperatingReadiness(() => operatingConfiguration.getForReadOnly());
   };
-  await ensureSingleOperatorSetup().catch(error => console.error("Automatic operating setup recovery failed", error));
+  const initialOperatingReadiness = await ensureSingleOperatorSetup().catch(error => {
+    console.error("Automatic operating setup recovery failed", error);
+    return {
+      ready: false as const,
+      reason: error instanceof Error && error.message.trim()
+        ? error.message
+        : "operating_configuration_unavailable",
+    };
+  });
+  // Publish the first startup result as well as later setup edits. The Work UI
+  // independently re-reads the authoritative contract when it mounts, so this
+  // event is informative and never substitutes for command-side validation.
+  window.dispatchEvent(new Event(initialOperatingReadiness.ready
+    ? "work-operating-configuration-ready"
+    : "work-operating-configuration-failed"));
+  if (!initialOperatingReadiness.ready) {
+    console.warn("Operating setup is not ready", initialOperatingReadiness.reason);
+  }
   window.addEventListener("work-operating-configuration-updated", event => {
     const complete = (event as CustomEvent<{ complete?: (error?: unknown) => void }>).detail?.complete;
     void ensureSingleOperatorSetup().then(
-      () => {
-        window.dispatchEvent(new Event("work-operating-configuration-ready"));
+      result => {
+        window.dispatchEvent(new Event(result.ready
+          ? "work-operating-configuration-ready"
+          : "work-operating-configuration-failed"));
+        if (!result.ready) console.warn("Operating setup is not ready", result.reason);
+        // Saving a Driver or Vehicle is successful even while its counterpart is
+        // still missing. Readiness remains fail-closed, but the setup form can close
+        // and refresh so the owner can complete the pair.
         complete?.();
       },
       error => {
@@ -201,7 +226,7 @@ async function bootstrap(): Promise<void> {
     <React.StrictMode>
       <ApplicationErrorBoundary>
         <AdminServicesProvider services={adminServices} maintenanceCorrections={adminAdapters.maintenance} complianceCorrections={adminAdapters.compliance} historicalTripBackfills={historicalTripBackfills}>
-          <App runtimeRegistry={runtimeRegistry} platformRepository={repository} fullCostBreakeven={fullCostBreakeven} performanceCalculation={performanceCalculation} timelineEnrichment={businessExpenseEnrichmentQueue} />
+          <App runtimeRegistry={runtimeRegistry} platformRepository={repository} fullCostBreakeven={fullCostBreakeven} performanceCalculation={performanceCalculation} timelineEnrichment={businessExpenseEnrichmentQueue} operatingConfiguration={operatingConfiguration} />
         </AdminServicesProvider>
       </ApplicationErrorBoundary>
     </React.StrictMode>,

@@ -99,7 +99,7 @@ internal object LocationEvidenceStore {
                 return@runInTransaction
             }
             val recoveryWindow = if (subjectType == "driver_event") {
-                LocationEvidencePolicy.DRIVER_EVENT_WINDOW_MILLIS
+                LocationEvidencePolicy.windowForPolicyVersion(data.optString("policyVersion", LocationEvidencePolicy.DRIVER_EVENT_VERSION))
             } else {
                 LocationEvidencePolicy.MAX_FIX_AGE_MILLIS
             }
@@ -134,7 +134,7 @@ internal object LocationEvidenceStore {
             "location_evidence_identity_conflict"
         }
         if (data.optString("status") != "pending") return
-        DriverTransitionPolicy.validateGpsEvidence(gps, data.getString("transitionAt"), now)
+        DriverTransitionPolicy.validateGpsEvidence(gps, data.getString("transitionAt"), now, data.optString("policyVersion", LocationEvidencePolicy.DRIVER_EVENT_VERSION))
         val timestamp = now.toString()
         data.put("status", "verified").put("gps", gps).put("updatedAt", timestamp)
         envelope.put("revision", envelope.optInt("revision", 0) + 1)
@@ -153,7 +153,7 @@ internal object LocationEvidenceStore {
             require(data.optString("subjectType") == "driver_event" &&
                 data.optString("subjectId") == eventId) { "location_evidence_identity_conflict" }
             if (data.optString("status") != "pending" ||
-                !LocationEvidencePolicy.isWithinDriverEventWindow(data.getString("transitionAt"), now.toEpochMilli())) {
+                !LocationEvidencePolicy.isWithinDriverEventWindow(data.getString("transitionAt"), now.toEpochMilli(), data.optString("policyVersion", LocationEvidencePolicy.DRIVER_EVENT_VERSION))) {
                 return@runInTransaction
             }
             val attempts = DriverRecoveryPolicy.persistedAttemptCount(data.optString("policyVersion"), if (data.has("attemptCount")) data.optInt("attemptCount") else null)
@@ -202,7 +202,7 @@ internal object LocationEvidenceStore {
             }
             require(data.optString("status") == "failed") { "location_evidence_not_recoverable" }
             require(DriverRecoveryPolicy.canStartGpsAttempt(DriverRecoveryPolicy.persistedAttemptCount(data.optString("policyVersion"), if (data.has("attemptCount")) data.optInt("attemptCount") else null))) { "gps_acquisition_attempt_limit_reached" }
-            require(LocationEvidencePolicy.isWithinDriverEventWindow(data.getString("transitionAt"), now.toEpochMilli())) {
+            require(LocationEvidencePolicy.isWithinDriverEventWindow(data.getString("transitionAt"), now.toEpochMilli(), data.optString("policyVersion", LocationEvidencePolicy.DRIVER_EVENT_VERSION))) {
                 "gps_recovery_window_expired"
             }
             val timestamp = now.toString()

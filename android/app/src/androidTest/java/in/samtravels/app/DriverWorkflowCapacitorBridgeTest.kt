@@ -33,6 +33,12 @@ class DriverWorkflowCapacitorBridgeTest {
             .enableMultiInstanceInvalidation()
             .allowMainThreadQueries()
             .build()
+        database.clearAllTables()
+        val fixtureSuffix = UUID.randomUUID().toString().replace("-", "").take(8)
+        DriverWorkflowIdentityTestFixtures.seedOperatingPair(
+            database, "bridge-driver-$fixtureSuffix", "bridge-person-$fixtureSuffix",
+            "MH01AB1234", "bridge-assignment-$fixtureSuffix",
+        )
         val tripId = "bridge-financial-" + UUID.randomUUID()
         val obligationId = "work:trip-financial-obligation:$tripId"
         val draftId = "__sam_travels_form_working_copy__:work.trip-completed-financials:$tripId"
@@ -65,7 +71,6 @@ class DriverWorkflowCapacitorBridgeTest {
                     "actual driver message='$actualDriverMessage'",
                 restoreCompleted,
             )
-
             val pluginHandle = activity.getBridge().getPlugin("DriverWorkflow")
             assertNotNull("MainActivity must register DriverWorkflowPlugin", pluginHandle)
             val plugin = pluginHandle!!.getInstance() as DriverWorkflowPlugin
@@ -77,7 +82,6 @@ class DriverWorkflowCapacitorBridgeTest {
                 SystemClock.sleep(50)
             }
             assertNotNull("Capacitor plugin must attach its Room records observer", observerField.get(plugin))
-
             val now = java.time.Instant.now().toString()
             DriverTripFinancialStore.createPendingObligation(
                 database, tripId, "bridge-end-$tripId", now, null,
@@ -86,7 +90,6 @@ class DriverWorkflowCapacitorBridgeTest {
             DriverTripFinancialStore.updateDraft(
                 database, tripId, JSONObject().put("farePaise", 12_345L),
             )
-
             assertTrue(
                 "Room invalidation must cross the native Capacitor listener and render the saved Fare",
                 awaitJavascript(
@@ -95,7 +98,6 @@ class DriverWorkflowCapacitorBridgeTest {
                     20_000,
                 ),
             )
-
             // Now edit the rendered React input. Its record-backed working-copy
             // write must reach the independent overlay Room client through RoomStorePlugin.
             invalidationLatch.set(CountDownLatch(1))
@@ -125,8 +127,6 @@ class DriverWorkflowCapacitorBridgeTest {
             database.close()
         }
     }
-
-
     @Test
     fun roomOutboxReplayRunsSharedWorkCoordinatorMaintenanceAndLogBookIntegrationAfterWebViewRestart() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -145,13 +145,14 @@ class DriverWorkflowCapacitorBridgeTest {
         val shiftStartOdometerKm = 45_000L
         val localNow = java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
         var boundary = localNow.withHour(4).withMinute(0).withSecond(0).withNano(0)
-        if (boundary.isAfter(localNow)) boundary = boundary.minusDays(1)
+        if (!boundary.isAfter(localNow)) boundary = boundary.plusDays(1)
         val boundaryAt = boundary.toInstant().toString()
-        val startedAt = boundary.minusHours(1).toInstant().toString()
-        val sourceCreatedAt = boundary.minusHours(2).toInstant().toString()
+        // Start after today's cutover so the integration flow can create and
+        // finish a trip before tomorrow's operational boundary becomes due.
+        val startedAt = boundary.minusHours(23).toInstant().toString()
+        val sourceCreatedAt = boundary.minusHours(24).toInstant().toString()
         val rotationEventId = "coordinator-shift-rotate"
         var activity: MainActivity? = null
-
         try {
             DriverWorkflowIdentityTestFixtures.seedOperatingPair(
                 database, "coordinator-driver", "coordinator-person", "MH01AB1234",
@@ -182,7 +183,6 @@ class DriverWorkflowCapacitorBridgeTest {
             database.records().put(StoredRecord(
                 "driver-state", JSONObject().put("value", state).toString(), 1, startedAt,
             ))
-
             val launchedActivity = instrumentation.startActivitySync(
                 Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             ) as MainActivity
@@ -195,10 +195,10 @@ class DriverWorkflowCapacitorBridgeTest {
                 "The Room replay integration must run on the Android Capacitor platform",
                 awaitJavascript(launchedActivity, "window.Capacitor?.isNativePlatform?.() === true", 5_000),
             )
-
             fun command(eventId: String, eventType: String, priorState: String, revision: Int,
                 odometer: JSONObject? = null, rotation: JSONObject? = null): JSONObject {
-                val transitionAt = java.time.Instant.now().toString()
+                val transitionAt = if (eventType == "shift_rotate") boundary.plusSeconds(1).toInstant().toString()
+                    else java.time.Instant.now().toString()
                 return JSONObject()
                     .put("schemaVersion", 1)
                     .put("workflowVersion", 2)
@@ -234,7 +234,7 @@ class DriverWorkflowCapacitorBridgeTest {
                       const gps = __GPS__;
                       window.__coordinatorCommit = 'pending';
                       plugin.queueIntent({ command })
-                        .then(() => plugin.completeIntent({ eventId: '__EVENT_ID__', gps }))
+                        .then(() => { window.__coordinatorCommit = 'queued'; return plugin.completeIntent({ eventId: '__EVENT_ID__', gps }); })
                         .then(() => { window.__coordinatorCommit = 'committed'; })
                         .catch(error => { window.__coordinatorCommit = 'error:' + String(error); });
                     })()
@@ -245,11 +245,9 @@ class DriverWorkflowCapacitorBridgeTest {
                 instrumentation.runOnMainSync {
                     activity!!.getBridge().getWebView().evaluateJavascript(expression, null)
                 }
-                assertTrue(
-                    "$eventType should commit through the production Capacitor Room adapter; " +
-                        javascriptValue(activity!!, "window.__coordinatorCommit || 'pending'"),
-                    awaitJavascript(activity!!, "window.__coordinatorCommit === 'committed'", 20_000),
-                )
+                val committed = awaitJavascript(activity!!, "window.__coordinatorCommit === 'committed'", 20_000)
+                assertTrue("$eventType should commit through the production Capacitor Room adapter; status=" +
+                    javascriptValue(activity!!, "window.__coordinatorCommit || 'missing'"), committed)
             }
 
             commit("coordinator-trip-create", "trip_create", "shift_active", 0)

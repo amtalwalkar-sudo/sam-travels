@@ -150,6 +150,14 @@ export async function assertBrowserWorkDistanceThroughUi(page) {
   await page.getByRole("button", { name: "Drive", exact: true }).click();
   await page.evaluate(() => { window.__fuel_allow_work_gps = true; });
   await page.getByLabel("Shift-start odometer (km)").fill("12387");
+  // The Work panel keeps progression disabled until both durable financial
+  // obligation reads have completed. Wait for that authoritative readiness
+  // instead of racing the asynchronous workspace hydration in this browser journey.
+  await page.waitForFunction(() => {
+    const button = [...document.querySelectorAll("button")]
+      .find(element => element.textContent?.trim() === "Start shift");
+    return button instanceof HTMLButtonElement && !button.disabled;
+  }, undefined, { timeout: 30000 });
   await page.getByRole("button", { name: "Start shift", exact: true }).click();
   await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ timeout: 30000 });
   await page.getByLabel("Shift-end odometer (km)").fill("12429");

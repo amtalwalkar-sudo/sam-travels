@@ -5,6 +5,7 @@ import { DexieDriverWorkflowRepository } from "../packages/storage-browser/src/d
 import { DexieDriverWorkflowEvidenceStore } from "../packages/storage-browser/src/driver-workflow-evidence";
 import { createDriverCommand, DriverWorkflowService } from "../packages/features/work";
 import type { GpsFix } from "../packages/core/src/types";
+import { verifyLocationEvidence, type LocationEvidenceRecordV1 } from "../packages/domain/src/location-evidence";
 
 const gps: GpsFix = {
   latitude: 19.076, longitude: 72.8777, horizontalAccuracyM: 8,
@@ -58,6 +59,34 @@ describe("driver workflow independent GPS evidence", () => {
   await makeFailed("recovery-after-120s");
   await expect(store.reactivate("recovery-after-120s",new Date(transitionMs+120_001).toISOString()))
    .rejects.toThrow("gps_recovery_window_expired");
+ });
+
+
+ it("preserves the legacy 30-second window for v1 sidecars while v2 uses 120 seconds", async () => {
+  const store = new DexieDriverWorkflowEvidenceStore();
+  const transitionAt = new Date().toISOString();
+  const transitionMs = Date.parse(transitionAt);
+  const makeFailed = async (eventId: string, policyVersion: LocationEvidenceRecordV1["policyVersion"]) => {
+   await browserDatabase.records.put({
+    id:"location-evidence:driver_event:"+eventId,schemaVersion:1,createdAt:transitionAt,updatedAt:transitionAt,
+    source:"integration",revision:1,
+    data:{schemaVersion:1,subjectType:"driver_event",subjectId:eventId,transitionAt,status:"failed",
+      policyVersion,attemptCount:policyVersion==="location-evidence.v1"?3:0,createdAt:transitionAt,updatedAt:transitionAt,reason:"permission_denied"},
+   });
+  };
+  await makeFailed("legacy-v1-at-boundary", "location-evidence.v1");
+  await expect(store.reactivate("legacy-v1-at-boundary",new Date(transitionMs+30_000).toISOString())).resolves.toMatchObject({status:"pending"});
+  await makeFailed("legacy-v1-after-boundary", "location-evidence.v1");
+  await expect(store.reactivate("legacy-v1-after-boundary",new Date(transitionMs+30_001).toISOString()))
+   .rejects.toThrow("gps_recovery_window_expired");
+
+  const legacy: LocationEvidenceRecordV1 = {
+   schemaVersion:1,subjectType:"driver_event",subjectId:"legacy-verify",transitionAt,status:"pending",
+   policyVersion:"location-evidence.v1",attemptCount:3,createdAt:transitionAt,updatedAt:transitionAt,
+  };
+  const lateFix = {...gps,fixAt:new Date(transitionMs+30_001).toISOString()};
+  expect(() => verifyLocationEvidence(legacy,lateFix,new Date(transitionMs+30_001).toISOString()))
+   .toThrow("fix_outside_30s_window");
  });
 
  it("records the driver action immediately while GPS evidence remains pending",async()=>{
@@ -138,7 +167,9 @@ describe("driver workflow independent GPS evidence", () => {
   const result=await service.dispatch(command);
   expect(result.status).toBe("recorded");
   expect(result.snapshot.revision).toBe(1);
-  await new Promise(resolve=>setTimeout(resolve,0));
+  for(let attempt=0;attempt<20&&(await repo.getGpsEvidence(command.eventId))?.status==="pending";attempt++){
+   await new Promise(resolve=>setTimeout(resolve,0));
+  }
   expect(await repo.getIntent(command.eventId)).toMatchObject({status:"recorded"});
   expect(await repo.getGpsEvidence(command.eventId)).toMatchObject({status:"failed",reason:"permission_denied"});
   expect(await repo.listEvents()).toHaveLength(1);

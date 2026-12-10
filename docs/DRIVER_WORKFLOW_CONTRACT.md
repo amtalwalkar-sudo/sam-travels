@@ -40,7 +40,9 @@ Authority: this contract owns the driver workflow's product semantics. It supple
 - Do not interrupt an active trip with an odometer pop-up. If no trip is active at 04:00, present the confirmation. If a trip is in pickup approach, wait until it is cancelled and its mandatory Cancellation Fee is saved. If a ride is active, wait until End ride and the Fare form are saved. Then present the odometer confirmation. Until the boundary is confirmed, block new trip creation and manual End Shift; keep the Online session active throughout.
 - A manually ended shift records its actual transition timestamp and its own event-scoped GPS evidence. Its required shift-end odometer reading must be entered before it can end.
 - A shift-end command must not be committed while an actual ride remains active or while a pickup-approach trip has not been cancelled and its mandatory cancellation-fee entry remains unsaved.
-- A pending completed-trip Fare does not block manual End Shift/Offline. The shift-end event preserves the still-pending Fare obligation for later completion; the driver cannot create another trip until that Fare is submitted.
+- A pending completed-trip Fare does not block manual End Shift/Offline. The shift-end event preserves the still-pending Fare obligation for later completion.
+- A driver must not start a subsequent shift while any required Fare from a previous shift remains outstanding. This is a shift-start prerequisite as well as a next-trip prerequisite. Submitting the final outstanding Fare only makes the driver eligible; it never starts a shift automatically.
+- The same outstanding-Fare prerequisite applies to 04:00 rotation: rotation must remain deferred until all required Fare obligations from the outgoing shift are successfully submitted. A boundary rotation must never bypass the manual shift-start financial prerequisite.
 - A pending Cancellation Fee blocks both manual End Shift/Offline and creation of another trip. An explicitly submitted fee of ₹0 is a valid closeout.
 
 ### Shift duration presentation
@@ -178,7 +180,9 @@ Driver business semantics remain owned by this contract: the PWA controls shift 
 ## 8. Timing, GPS, and durability integration
 
 - Every driver transition creates a distinct event-scoped GPS evidence sidecar for shift start, shift end, trip creation/Going to pickup, Start ride, End ride, and Cancel ride. A trip-creation fix must never be reused as Start ride evidence.
-- The evidence policy `gps-event-fix-v1` requires horizontal accuracy no worse than 50 metres and a fix no more than 30 seconds from the original transition timestamp. The policy validates the actual fix timestamp and the original transition window; it is not a promise that every environment can obtain a compliant fix.
+- New Driver-event evidence uses the immutable policy identifier `gps-event-fix-v2`: horizontal accuracy no worse than 50 metres and an actual fix timestamp no more than 120 seconds from the original immutable transition timestamp. The policy validates the fix's actual timestamp; it is not a promise that every environment can obtain a compliant fix.
+- Historical Driver sidecars tagged `gps-event-fix-v1` retain their original 30-second window and are never relabelled. Fuel purchase evidence remains a separate 30-second policy. Recovery, retry scheduling, reactivation, verification and UI eligibility must use the sidecar's stored policy version rather than infer a policy from the event type.
+- New Driver-event capture is bounded to 12 provider acquisition attempts within the same original 120-second window. The attempt count is durable across worker/process recovery; a thirteenth provider request is not permitted. Execution deferrals before a provider request do not consume an attempt.
 - Business event/state/projection/outbox commitment and GPS sidecar acquisition/verification are separate durable operations. GPS acquisition failure must not erase, roll back, or duplicate a committed business action. UI and diagnostics must report business-event status and evidence status separately.
 - A retry may verify evidence only while the original event-time window remains valid. After expiry, preserve the failure/needs-attention status and original timestamps; do not use a later fix as proof of the original event location.
 - Keep non-blocking gestures, durable intents, atomic business transitions, idempotency, ordered business commands, independent evidence recovery and outbox rules.
@@ -195,12 +199,11 @@ The following driver-workflow decisions are resolved and normative:
 4. GPS evidence is independent of business-event commitment. Pending/failed GPS evidence does not undo a recorded transition or independently block a later valid business action; evidence status must remain visible and truthful.
 
 The following product questions remain open and must not be guessed:
-- Whether a pending Fare obligation permits starting a subsequent new shift after the previous shift was ended. The current implementation permits `shift_start` while Fare remains pending, but the approved product rule currently specifies only that Fare blocks the next trip and does not block End Shift. Confirm whether starting a later shift is allowed; do not infer approval from implementation behavior.
-- Whether a controlled odometer correction changes only its target shift or requires deterministic recalculation/review of later shift-distance allocations. The original readings and historical projection lineage must remain preserved either way.
-- Whether unusually large odometer differences should produce configurable warnings/review prompts. The shared forgiving-entry policy requires warnings rather than arbitrary universal hard limits; no numeric threshold is approved here.
+- Historical odometer corrections are append-only and belong in the Timeline section/screen. Preserve each original reading and source event; append the corrected reading, actor, timestamp, reason and recalculation lineage. Recalculate all affected derived shift distances and daily totals deterministically without rewriting historical source events.
+- A configurable odometer-difference warning is required at 400 km above the previous confirmed reading. The warning is advisory only: it must not prevent a legitimate reading from being saved. The 400 km threshold is configuration, not a hard limit; persist the warning and its acknowledgement with the relevant validation/audit record.
 - The final visual interaction details for trip-financial correction (placement, navigation and confirmation layout). The required semantic flow and data-integrity rules are defined above; presentation acceptance is still required.
 
-No implementation may invent the unresolved odometer-allocation or numeric-warning policy. Record any later decision here and in the owning odometer contract before implementing it.
+Historical odometer correction and the 400 km advisory warning are approved product rules. Their Timeline presentation and end-to-end acceptance must be completed within Driver Workflow; no unrelated screen redesign is implied.
 
 ## 10. Contract ownership and acceptance
 
@@ -227,3 +230,14 @@ New PWA and Android commands use workflowVersion: 2 and the distinct sequence:
 The work:selected-driver reference is Work-owned. Driver profile, assignment history and Vehicle remain Admin/Vehicle-owned. Selection is locked for the full active shift. Browser IndexedDB and Android Room validate and commit the same snapshots atomically with the event, state, intent and outbox.
 
 Existing v1 trip_start, trip_end and ride_cancel events and pending intents remain readable with their original semantics. They are never reinterpreted as v2 events; missing historical snapshots are never invented. The detailed field contract, transaction boundary and parity tests are defined in WORK_DRIVER_TRIP_SNAPSHOT_INTEGRATION_CONTRACT.md.
+
+
+## 11. Driver workflow acceptance sequence and release boundary
+
+The Driver workflow is being closed in controlled stages. The current automated implementation head `1bfa92278f6c1472c470d9ac2053e0e127b05efb` passed all six required CI jobs and the separate Android Driver GPS acceptance workflow on 2026-12-10. These are automated Browser/Android-emulator, Room, backup/restore and integration results; they are not physical-device acceptance.
+
+Physical Android phone/OEM acceptance is intentionally deferred until WP-08 and all related pull requests are completed and merged. Do not use the present automated green result to start phone acceptance early, and do not treat the deferral as a product requirement being waived. After the merge boundary, run the documented Driver workflow checklist on the target physical device and record device/OEM, app build, OS version, test conditions, outcomes and defects.
+
+After physical-device acceptance, perform a dedicated Driver-screen UI polish pass against the approved Driver workflow, overlay and mobile UX contracts. UI polish must not change business rules, persistence ownership, GPS policy or acceptance semantics without an explicit contract update and regression coverage. Only after the Driver-screen pass should work move to other screens, using their owning documentation and acceptance matrices as the implementation authority.
+
+Until those later stages are complete, WP-07 remains open for release/physical acceptance even though its current automated gates are green. Keep WP-08 sequencing and PR merge authorization governed by the project roadmap; this contract does not itself authorize a merge.

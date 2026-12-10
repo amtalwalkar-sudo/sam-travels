@@ -126,7 +126,11 @@ class RoomStorePlugin : Plugin() {
     }
 
     private val database = lazy {
-        Room.databaseBuilder(context, LocalDatabase::class.java, "sam-travels.db")
+        // Keep the main WebView Room repository and native driver workflow on
+        // the same isolated database during instrumentation. Production leaves
+        // the override unset and continues to use sam-travels.db.
+        val databaseName = DriverOverlayDatabaseFactory.databaseNameOverrideForTests ?: "sam-travels.db"
+        Room.databaseBuilder(context, LocalDatabase::class.java, databaseName)
             .addMigrations(LocalDatabase.MIGRATION_1_2, LocalDatabase.MIGRATION_2_3)
             .enableMultiInstanceInvalidation()
             .build()
@@ -206,7 +210,8 @@ class RoomStorePlugin : Plugin() {
         try {
             RecordEnvelopeContract.validate(record)
         } catch (error: Exception) {
-            call.reject("Invalid record envelope", error)
+            val detail = if (BuildConfig.DEBUG) ": " + (error.message ?: error.javaClass.simpleName) else ""
+            call.reject("Invalid record envelope" + detail, error)
             return
         }
         val id = record.optString("id")
@@ -240,7 +245,8 @@ class RoomStorePlugin : Plugin() {
         try {
             RecordEnvelopeContract.validate(record)
         } catch (error: Exception) {
-            call.reject("Invalid record envelope", error)
+            val detail = if (BuildConfig.DEBUG) ": " + (error.message ?: error.javaClass.simpleName) else ""
+            call.reject("Invalid record envelope" + detail, error)
             return
         }
         enqueue(call) {

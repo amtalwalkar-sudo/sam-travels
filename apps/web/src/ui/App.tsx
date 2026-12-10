@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ComponentType } from "react";
 import type { FullCostBreakevenService, PerformanceCalculationServiceV1 } from "../../../../packages/application/src";
 import type { AtomicRecordBatchRepository, RuntimeRegistry, RecordRepository } from "../../../../packages/core/src";
+import type { OperatingConfigurationServiceV1 } from "../../../../packages/application/src/operating-configuration-service";
 import { BackupPanel } from "./BackupPanel";
 import { getPlatformRecordSource } from "../native-store";
 import { createTripFinancialFormRuntimeV1 } from "../../../../packages/application/src/trip-financial-form-runtime";
@@ -34,6 +35,7 @@ export type AppProps = Readonly<{
   fullCostBreakeven: Pick<FullCostBreakevenService, "calculate">;
   performanceCalculation: Pick<PerformanceCalculationServiceV1, "calculate">;
   timelineEnrichment: Pick<TimelineEnrichmentQueue, "enqueue">;
+  operatingConfiguration: Pick<OperatingConfigurationServiceV1, "getForReadOnly">;
 }>;
 
 /** Application composition owns shared services, dependency injection, and replaceable shell selection. */
@@ -59,7 +61,7 @@ export function App(props: AppProps) {
 }
 
 function AppWorkspace({
-  runtimeRegistry, platformRepository, fullCostBreakeven, performanceCalculation, timelineEnrichment,
+  runtimeRegistry, platformRepository, fullCostBreakeven, performanceCalculation, timelineEnrichment, operatingConfiguration,
 }: AppProps) {
   const { maintenance, recordSource } = useAdminMaintenanceServices();
   const workRuntime = useMemo(() => new WorkApplicationRuntimeV1({
@@ -68,7 +70,8 @@ function AppWorkspace({
     maintenance,
     source: recordSource,
     timelineEnrichment,
-  }), [runtimeRegistry, platformRepository, maintenance, recordSource, timelineEnrichment]);
+    operatingConfiguration,
+  }), [runtimeRegistry, platformRepository, maintenance, recordSource, timelineEnrichment, operatingConfiguration]);
 
   return <WorkApplicationRuntimeProvider value={workRuntime}>
     <AppWorkspaceContent {...{
@@ -80,7 +83,7 @@ function AppWorkspace({
 function AppWorkspaceContent({
   ShellRenderer = ApplicationShell, runtimeRegistry, platformRepository,
   fullCostBreakeven, performanceCalculation,
-}: Omit<AppProps, "timelineEnrichment">) {
+}: Omit<AppProps, "timelineEnrichment" | "operatingConfiguration">) {
   const [activeScreen, setActiveScreen] = useState<PrimaryScreen>(() => screenFromLocation());
   useEffect(() => {
     const restore = () => setActiveScreen(screenFromLocation());

@@ -66,9 +66,26 @@ try {
   const shiftStartOdometer = page.getByLabel("Shift-start odometer (km)");
   await shiftStartOdometer.waitFor({ state: "visible" });
   await shiftStartOdometer.fill("1000");
-  await page.waitForFunction(() => [...document.querySelectorAll("button")].some(button =>
-    button.textContent?.trim() === "Start shift" && !button.disabled
-  ), { timeout: 30000 });
+  try {
+    await page.waitForFunction(() => [...document.querySelectorAll("button")].some(button =>
+      button.textContent?.trim() === "Start shift" && !button.disabled
+    ), { timeout: 30000 });
+  } catch (error) {
+    const readiness = await page.evaluate(async () => {
+      const card = document.querySelector(".work-driver-card");
+      const request = indexedDB.open("sam-travels-browser");
+      const db = await new Promise((resolve, reject) => { request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
+      const rows = await new Promise((resolve, reject) => {
+        const tx = db.transaction("records", "readonly"), read = tx.objectStore("records").getAll();
+        read.onsuccess = () => resolve(read.result); read.onerror = () => reject(read.error);
+      });
+      db.close();
+      const button = [...document.querySelectorAll("button")].find(item => item.textContent?.trim() === "Start shift");
+      return { card: card?.innerText, disabled: button?.disabled, inputs: [...(card?.querySelectorAll('input[type="number"]') ?? [])].map(x => ({ value: x.value, disabled: x.disabled })), records: rows.filter(x => /^(work:selected-driver|feature:driver-records:driver:|feature:vehicle:|feature:driver-records:assignment:|__sam_travels_form_working_copy__:driver-odometer)/.test(x.id)).map(x => ({ id: x.id, data: x.data })) };
+    });
+    console.log("Performance Work readiness diagnostic:", JSON.stringify(readiness));
+    throw error;
+  }
   await page.getByRole("button", { name: "Start shift", exact: true }).click();
   await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ timeout: 30000 });
 

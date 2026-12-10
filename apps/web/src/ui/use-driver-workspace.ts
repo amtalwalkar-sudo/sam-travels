@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import type { AtomicRecordRepository, RecordRepository } from "../../../../packages/core/src";
 import type { RuntimeRegistry } from "../../../../packages/core/src";
-import type { WorkDriverSelectionService } from "../../../../packages/application/src";
+import type { OperatingConfigurationServiceV1 } from "../../../../packages/application/src";
+import { resolveDriverOperatingReadiness } from "../driver-operating-readiness";
 import type { DriverStateProjection, DriverTransitionCommand } from "../../../../packages/features/work-shift";
 import { createDriverCommand, createDriverCommandV2, DriverWorkflowService, isDriverWorkflowBlockedByForms, isDriverShiftEndBlockedByForms, isOperationalBoundaryPending, nextOperationalBoundaryAt } from "../../../../packages/features/work";
 import { useWorkApplicationRuntime } from "./work-application-runtime-context";
@@ -15,6 +16,7 @@ import { HISTORICAL_TRIP_BACKFILL_PREFIX } from "../../../../packages/applicatio
 import { recordBrowserDiagnostic } from "../diagnostics";
 import type { LocationEvidenceRecordV1 } from "../../../../packages/domain/src/location-evidence";
 import { useDriverTimeline } from "./use-driver-timeline";
+import { useDriverOdometerDrafts } from "./use-driver-odometer-drafts";
 
 
 export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository: RecordRepository & AtomicRecordRepository) {
@@ -30,7 +32,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
   const [pending, setPending] = useState<{ command: DriverTransitionCommand; status: string; reason?: string }[]>([]);
   const [gpsEvidencePending, setGpsEvidencePending] = useState(0);
   const [gpsEvidenceFailed, setGpsEvidenceFailed] = useState(0);
-  const [gpsEvidenceFailures, setGpsEvidenceFailures] = useState<Array<{ eventId: string; reason?: string; transitionAt: string }>>([]);
+  const [gpsEvidenceFailures, setGpsEvidenceFailures] = useState<Array<{ eventId: string; reason?: string; transitionAt: string; policyVersion: "location-evidence.v1" | "gps-event-fix-v2" }>>([]);
   const [driverBusy, setDriverBusy] = useState(false);
   const [driverMessage, setDriverMessage] = useState("Restoring driver state…");
   const [hasWorkDriverSelection, setHasWorkDriverSelection] = useState(false);
@@ -42,6 +44,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
   }, []);
 
   const timeline = useDriverTimeline(repo, workflow);
+  const odometerWorkspace = useDriverOdometerDrafts(platformRepository, driver, setDriverMessage);
 
   useEffect(() => { setReady(true); }, []);
 
@@ -50,14 +53,28 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
     let unsubscribe: (() => void) | undefined;
 
     workRuntime.initialize()
-      .then(async ({ repository, service, selection, selectedDriver: selected, restored }) => {
+      .then(async ({ repository, service, restored }) => {
         if (!live) {
           workRuntime.dispose(repository);
           return;
         }
 
-        setHasWorkDriverSelection(!!selected?.driverId);
-        const refreshWorkSelection = () => refreshWorkDriverSelection(selection, setHasWorkDriverSelection, () => live);
+        setHasWorkDriverSelection(false);
+        const refreshWorkSelection = () => {
+          const resolveConfiguration = (): ReturnType<OperatingConfigurationServiceV1["getForReadOnly"]> =>
+            workRuntime.getOperatingConfigurationForReadiness();
+          void resolveDriverOperatingReadiness(resolveConfiguration).then(result => {
+            if (!live) return;
+            setHasWorkDriverSelection(result.ready);
+            if (!result.ready) {
+              setDriverMessage("Operating setup not ready · " + result.reason);
+            } else {
+              setDriverMessage(current => current.startsWith("Operating setup not ready")
+                ? "Driver state is up to date"
+                : current);
+            }
+          });
+        };
         window.addEventListener("work-operating-configuration-ready", refreshWorkSelection);
         window.addEventListener("work-operating-configuration-failed", refreshWorkSelection);
         setWorkflow(service);
@@ -95,6 +112,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
             ? pendingItems.length + " action(s) awaiting location/recovery"
             : "Driver state is up to date",
         );
+        refreshWorkSelection();
 
         const refreshWorkflowStatus = () => {
           void Promise.all([service.pending(), service.evidence()]).then(([items, evidence]) => {
@@ -216,8 +234,8 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
     }
   }
 
-  async function dispatch(eventType: DriverTransitionCommand["eventType"], odometerKm?: number) {
-    if (!workflow || !driver || driverBusy) return;
+  async function dispatch(eventType: DriverTransitionCommand["eventType"], odometerKm?: number): Promise<boolean> {
+    if (!workflow || !driver || driverBusy) return false;
     setDriverBusy(true);
     setDriverMessage("Action received · saving pending intent");
     try {
@@ -241,6 +259,13 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
         : createDriverCommandV2(driver, eventType, "pwa", crypto.randomUUID(), undefined, odometer, rotation);
       const result = await workflow.dispatchBackground(command);
       setDriver(result.snapshot);
+      if (eventType === "shift_start" || eventType === "shift_end" || eventType === "shift_rotate") {
+        await odometerWorkspace.clearOdometerDraftAfter(eventType, result.snapshot.shiftId).catch(cause => {
+          setDriverMessage(cause instanceof Error
+            ? "Shift saved; odometer draft cleanup will retry · " + cause.message
+            : "Shift saved; odometer draft cleanup will retry");
+        });
+      }
       const items = await workflow.pending();
       setPending(items);
       const evidence = await workflow.evidence();
@@ -257,9 +282,11 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
             ? "Action retained · " + (actionItem.reason ?? "location needs attention")
             : "Action saved · GPS verification continuing in the background",
       );
+      return result.status === "recorded";
     } catch (cause) {
       void recordBrowserDiagnostic({ subsystem: "workflow", operation: "dispatch_transition", failureCategory: "workflow", recoveryResult: "operation_failed" });
       setDriverMessage(cause instanceof Error ? cause.message : "Unable to queue action");
+      return false;
     } finally {
       setDriverBusy(false);
     }
@@ -323,8 +350,10 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
     repo, error, ready, driver, tripHistory, pending, gpsEvidencePending, gpsEvidenceFailed, gpsEvidenceFailures, pendingBlocksWorkflow, pendingBlocksShiftEnd, pendingBoundary, boundaryAt, driverBusy, driverMessage,
     ...cancellationFees,
     ...completedTripFinancials,
+    ...odometerWorkspace,
     shiftOn, tripOn, localClock, elapsed,
     actions: { retry, dispatch,
+      updateOdometerDraft: odometerWorkspace.updateOdometerDraft,
       updateCancellationFeeDraft: cancellationFees.updateCancellationFeeDraft,
       submitCancellationFee: cancellationFees.submitCancellationFee,
       updateCompletedTripFinancialDraft: completedTripFinancials.updateCompletedTripFinancialDraft,
@@ -333,23 +362,13 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
   };
 }
 
-function refreshWorkDriverSelection(
-  selection: Pick<WorkDriverSelectionService, "getSelectedDriver">,
-  setConfigured: (configured: boolean) => void,
-  isLive: () => boolean,
-): void {
-  void selection.getSelectedDriver().then(value => {
-    if (isLive()) setConfigured(!!value?.driverId);
-  });
-}
-
 function failedDriverEvidence(
   evidence: readonly LocationEvidenceRecordV1[],
   pending: readonly { command: DriverTransitionCommand }[],
-): Array<{ eventId: string; reason?: string; transitionAt: string }> {
+): Array<{ eventId: string; reason?: string; transitionAt: string; policyVersion: "location-evidence.v1" | "gps-event-fix-v2" }> {
   const pendingIds = new Set(pending.map(item => item.command.eventId));
   return evidence.filter(item => item.subjectType === "driver_event" && item.status === "failed" &&
     !pendingIds.has(item.subjectId)).map(item => ({
-      eventId: item.subjectId, reason: item.reason, transitionAt: item.transitionAt,
+      eventId: item.subjectId, reason: item.reason, transitionAt: item.transitionAt, policyVersion: item.policyVersion,
     }));
 }

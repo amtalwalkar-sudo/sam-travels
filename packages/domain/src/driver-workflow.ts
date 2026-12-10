@@ -7,7 +7,7 @@ import { calculateShiftBusinessKm, isValidShiftStartOdometer } from "./work-dist
 export type DriverIntentStatus = "pending_location" | "needs_attention" | "recorded" | "rejected";
 export type DriverIntent = { command: DriverTransitionCommand; status: DriverIntentStatus; createdAt: string; updatedAt: string; reason?: string };
 export type DriverEvent = { eventId: string; command: DriverTransitionCommand; gps?: GpsFix; evidenceStatus?: LocationEvidenceStatus; committedAt: string; revision: number; createdBy?: { driverId: string; role: "driver" } | { personId: string; role: "driver" } };
-export type DriverTransitionError = "invalid_command" | "stale_revision" | "invalid_transition" | "duplicate_command" | "gps_required" | "gps_invalid" | "intent_missing";
+export type DriverTransitionError = "invalid_command" | "stale_revision" | "invalid_transition" | "duplicate_command" | "gps_required" | "gps_invalid" | "intent_missing" | "operational_boundary_confirmation_required";
 export type DriverResult<T> = { ok: true; value: T } | { ok: false; error: DriverTransitionError };
 export const DRIVER_GPS_REQUIRED_EVENT_TYPES = [
  "shift_start","shift_end","trip_start","trip_end","ride_cancel",
@@ -233,6 +233,7 @@ export function validateDriverTransition(snapshot:DriverStateProjection,intent:D
  const c=intent.command;if(intent.status!=="pending_location")return{ok:false,error:"intent_missing"};
  if(c.expectedRevision!==snapshot.revision||c.expectedPriorState!==snapshot.state)return{ok:false,error:"stale_revision"};
  const target=transitionTarget(snapshot.state,c.eventType);if(!target)return{ok:false,error:"invalid_transition"};
+ if(snapshot.state==="shift_active"&&(c.eventType==="trip_create"||c.eventType==="shift_end")&&snapshot.shiftStartedAt&&Date.parse(c.transitionAt)>=Date.parse(nextOperationalBoundaryAt(snapshot.shiftStartedAt)))return{ok:false,error:"operational_boundary_confirmation_required"};
  if(c.workflowVersion===2&&c.eventType==="shift_start"&&c.odometer){
   if(!isValidShiftStartOdometer(snapshot.lastConfirmedOdometerKm,c.odometer.readingKm,c.odometer.previousConfirmedKm,c.odometer.personalKm))return{ok:false,error:"invalid_command"};
  }

@@ -15,8 +15,17 @@ internal object LocationEvidencePolicy {
     fun isWithinEventWindow(transitionAt: String, nowMillis: Long): Boolean =
         isWithinWindow(transitionAt, nowMillis, MAX_FIX_AGE_MILLIS)
 
-    fun isWithinDriverEventWindow(transitionAt: String, nowMillis: Long): Boolean =
-        isWithinWindow(transitionAt, nowMillis, DRIVER_EVENT_WINDOW_MILLIS)
+    fun windowForPolicyVersion(policyVersion: String): Long = when (policyVersion) {
+        VERSION -> MAX_FIX_AGE_MILLIS
+        DRIVER_EVENT_VERSION -> DRIVER_EVENT_WINDOW_MILLIS
+        else -> throw IllegalArgumentException("gps_policy_version_unsupported")
+    }
+
+    fun isWithinDriverEventWindow(
+        transitionAt: String,
+        nowMillis: Long,
+        policyVersion: String = DRIVER_EVENT_VERSION,
+    ): Boolean = isWithinWindow(transitionAt, nowMillis, windowForPolicyVersion(policyVersion))
 
     private fun isWithinWindow(transitionAt: String, nowMillis: Long, windowMillis: Long): Boolean {
         val transitionMillis = runCatching { Instant.parse(transitionAt).toEpochMilli() }.getOrNull() ?: return false

@@ -39,7 +39,13 @@ class DriverWorkflowParityInterruptionTest {
             .put("expectedPriorState", state).put("expectedRevision", revision).put("idempotencyKey", id).apply {
                 when (event) {
                     "shift_start" -> put("odometer", JSONObject().put("schemaVersion", 1).put("readingKm", 1000))
-                    "shift_end" -> put("odometer", JSONObject().put("schemaVersion", 1).put("readingKm", 1100).put("businessKm", 100))
+                    "shift_end" -> put("odometer", JSONObject().put("schemaVersion", 1).put("readingKm", 1200).put("businessKm", 200))
+                    "shift_rotate" -> {
+                        put("odometer", JSONObject().put("schemaVersion", 1).put("readingKm", 1100).put("businessKm", 100))
+                        put("rotation", JSONObject().put("schemaVersion", 1).put("outgoingShiftId", "boundary-shift-start")
+                            .put("outgoingShiftStartedAt", "2026-11-08T22:29:59.000Z")
+                            .put("outgoingStartOdometerKm", 1000).put("boundaryAt", "2026-11-08T22:30:00.000Z"))
+                    }
                 }
             }
         fun complete(id: String, event: String, state: String, revision: Int): JSONObject {
@@ -122,14 +128,20 @@ class DriverWorkflowParityInterruptionTest {
             .put("expectedPriorState", state).put("expectedRevision", revision).put("idempotencyKey", id).apply {
                 when (event) {
                     "shift_start" -> put("odometer", JSONObject().put("schemaVersion", 1).put("readingKm", 1000))
-                    "shift_end" -> put("odometer", JSONObject().put("schemaVersion", 1).put("readingKm", 1100).put("businessKm", 100))
+                    "shift_end" -> put("odometer", JSONObject().put("schemaVersion", 1).put("readingKm", 1200).put("businessKm", 100))
+                    "shift_rotate" -> {
+                        put("odometer", JSONObject().put("schemaVersion", 1).put("readingKm", 1100).put("businessKm", 100))
+                        put("rotation", JSONObject().put("schemaVersion", 1).put("outgoingShiftId", "boundary-shift-start")
+                            .put("outgoingShiftStartedAt", "2026-11-08T22:29:59.000Z")
+                            .put("outgoingStartOdometerKm", 1000).put("boundaryAt", "2026-11-08T22:30:00.000Z"))
+                    }
                 }
             }
         fun completeAt(id: String, event: String, state: String, revision: Int, at: String): JSONObject {
             DriverWorkflowStore.queue(durable, command(id, event, state, revision, at), java.time.Instant.parse(at))
-            return DriverWorkflowStore.complete(durable, id, JSONObject().put("latitude", 19.076)
-                .put("longitude", 72.8777).put("horizontalAccuracyM", 8.0).put("fixAt", at).put("provider", "android-test"),
-                java.time.Instant.parse(at))
+            val gps = if (event == "shift_rotate") null else JSONObject().put("latitude", 19.076)
+                .put("longitude", 72.8777).put("horizontalAccuracyM", 8.0).put("fixAt", at).put("provider", "android-test")
+            return DriverWorkflowStore.complete(durable, id, gps, java.time.Instant.parse(at))
         }
         try {
             putRecord("work:selected-driver", JSONObject().put("schemaVersion", 1).put("driverId", "boundary-driver"))
@@ -150,17 +162,20 @@ class DriverWorkflowParityInterruptionTest {
             completeAt("boundary-shift-start", "shift_start", "idle", 0, "2026-11-08T22:29:59.000Z")
             durable.close()
             durable = builder.build()
-            val trip = completeAt("boundary-trip-create", "trip_create", "shift_active", 1, "2026-11-08T22:30:00.000Z")
+            val rotated = completeAt("boundary-shift-rotate", "shift_rotate", "shift_active", 1, "2026-11-08T22:30:00.000Z")
+            assertEquals("shift_active", rotated.getString("state"))
+            assertEquals("boundary-shift-rotate", rotated.getString("shiftId"))
+            val trip = completeAt("boundary-trip-create", "trip_create", "shift_active", 2, "2026-11-08T22:30:01.000Z")
             assertEquals("2026-11-09", trip.getJSONObject("tripContext").getString("operationalDate"))
             assertEquals("going_to_pickup", trip.getString("state"))
-            completeAt("boundary-ride-start", "start_ride", "going_to_pickup", 2, "2026-11-08T22:30:01.000Z")
-            completeAt("boundary-ride-end", "end_ride", "trip_active", 3, "2026-11-08T22:30:02.000Z")
-            val ended = completeAt("boundary-shift-end", "shift_end", "shift_active", 4, "2026-11-08T22:30:03.000Z")
+            completeAt("boundary-ride-start", "start_ride", "going_to_pickup", 3, "2026-11-08T22:30:02.000Z")
+            completeAt("boundary-ride-end", "end_ride", "trip_active", 4, "2026-11-08T22:30:03.000Z")
+            val ended = completeAt("boundary-shift-end", "shift_end", "shift_active", 5, "2026-11-08T22:30:04.000Z")
             assertEquals("idle", ended.getString("state"))
-            assertEquals(5, ended.getInt("revision"))
+            assertEquals(6, ended.getInt("revision"))
 
             val sharedFixture = JSONObject(assets.open("driver-workflow-parity-v1.json").bufferedReader().use { it.readText() })
-                .getJSONObject("boundaryDistance")
+                .getJSONObject("confirmedRotationDistance")
             val vehicleId = "feature:vehicle:MH01EF9012"
             val dailyId = "work:daily-business-km:" + java.net.URLEncoder.encode(vehicleId, "UTF-8") +
                 ":" + sharedFixture.getString("operationalDate")

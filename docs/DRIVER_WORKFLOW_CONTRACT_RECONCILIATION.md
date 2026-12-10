@@ -29,7 +29,9 @@
 ### 1.2 Pending Fare versus pending Cancellation Fee
 
 **Decision:**
-- Pending completed-trip Fare blocks creation of another trip. It does **not** by itself block the driver from manually ending the shift/going Offline. The Fare obligation remains durable after shift end and must be submitted before a new trip can be created.
+- Pending completed-trip Fare blocks creation of another trip and blocks starting a subsequent shift after the previous shift has ended. It does **not** by itself block the driver from manually ending the current shift/going Offline. The Fare obligation remains durable after shift end and must be submitted before any next shift can start.
+- The same outstanding-Fare guard applies to 04:00 rotation. Rotation is deferred until all required Fare obligations from the outgoing shift are successfully submitted.
+- Submitting the final Fare makes the driver eligible to start; it does not automatically start a shift.
 - Pending Cancellation Fee blocks both creation of another trip and manual End Shift/Offline. An explicitly submitted ₹0 fee is valid and closes the obligation.
 - Financial submission never automatically creates the next trip. Only the driver's explicit Going to pickup action creates `trip_create`.
 
@@ -69,12 +71,12 @@
 
 The driver workflow contract remains the owner of driver business semantics. The location contract owns GPS evidence/time semantics. The trip-financial continuation contract owns post-trip hand-off and next-trip rules. The shared historical-correction contract owns cross-feature correction safeguards.
 
-## 3. Product decisions still open — do not guess
+## 3. Newly confirmed Driver Workflow product decisions
 
-1. **Odometer correction impact:** whether correcting a historical odometer fact changes only its target shift or requires deterministic recalculation/review of subsequent shift-distance allocations. Preserve original readings and source lineage either way.
-2. **Unusual odometer differences:** whether configurable warnings/review prompts are wanted and what thresholds should apply. Do not invent universal numeric limits; the forgiving-entry policy prefers warnings for unusual but potentially valid values unless a domain hard limit is approved.
-3. **Correction presentation details:** final placement/navigation/confirmation layout for the trip-financial correction action. Semantic safeguards are specified; visual acceptance remains open.
-4. **Starting a later shift with Fare still pending:** the current implementation allows `shift_start` while a previous completed-trip Fare remains outstanding. The product contract only settles next-trip blocking and manual End Shift; owner confirmation is required before treating later shift start as approved.
+1. **Next shift and 04:00 rotation:** outstanding required Fare obligations from the previous shift block starting the next shift, including system-derived 04:00 rotation. End Shift may still complete with a pending completed-trip Fare. Submitting the final Fare only restores eligibility; it never auto-starts a shift.
+2. **Historical odometer correction:** correction belongs in Timeline. Preserve original readings and immutable source events; append correction actor, timestamp, reason and lineage. Recalculate all affected derived shift distances and daily totals deterministically.
+3. **400 km advisory:** show a configurable warning when a reading is 400 km above the previous confirmed reading. This is not a hard limit and must not prevent a legitimate reading from being recorded. Persist warning and acknowledgement.
+4. **Shift End confirmation interaction:** recommended interaction is a pre-commit confirmation dialog showing the shift-end odometer, business kilometres, Offline consequence and pending-Fare consequence, with Cancel and Confirm. Do not add a post-commit five-second Undo. This interaction remains a proposed UX decision pending explicit owner ratification; do not silently treat it as approved.
 
 ## 4. Cross-layer GPS consistency check
 
@@ -813,3 +815,26 @@ The Android worker now reserves each acquisition attempt against the durable Dri
 The browser/domain policy now applies `gps-event-fix-v2` (120 seconds) to new Driver-event evidence while preserving `location-evidence.v1` (30 seconds) for Fuel purchase evidence. Historical Driver evidence remains under its originally persisted policy version; do not relabel existing snapshots. Exact-boundary, post-deadline, attempt-limit and durable-recovery regressions are required. WPR-0102 and AUTH-11 remain open until all platform paths, rendered evidence states and exact-head acceptance evidence are verified; this implementation slice does not close the broader WP-09 acceptance matrix.
 
 **Cross-runtime retry/recovery parity follow-up:** new Browser/Dexie Driver-event sidecars now initialize and retain `attemptCount: 0` as part of the shared evidence record, and Browser evidence reactivation accepts the approved 120-second original-transition window (not the former 30-second window). Fuel sidecars do not receive a Driver attempt counter and remain on their independent 30-second evidence policy. Legacy Driver v1 sidecars without a stored counter remain conservatively treated as having consumed the former three attempts when resumed by Android.
+
+
+## 38. WP-07 automated evidence reconciliation and deferred physical acceptance — 2026-12-10
+
+This update supersedes only the WP-07 implementation/evidence status in §37 and the earlier WP-07 pending-Fare/odometer/GPS checkpoints. It records the latest verified automated head and the owner's revised acceptance sequence. It does not close unrelated WP-08…WP-10 rows or promote the entire driver workflow to release-complete.
+
+| WP-07 area | Current implementation/evidence | Disposition |
+|---|---|---|
+| Startup readiness | Startup publishes ready/failed operating-configuration state; Start Shift remains gated until the authoritative Driver, active Vehicle and assignment checks complete. Missing, ambiguous, inactive and valid cases are covered by regression tests. | Automated implementation present; physical-device confirmation deferred. |
+| Durable odometer working copy | Shift-start, shift-end and 04:00 boundary drafts use the atomic transient-record working-copy namespace; restoration gates shift actions; failed/rejected transitions retain drafts; only recorded transitions clear the relevant draft. Repository reconstruction, shift scoping, cleanup and rendered restoration/readiness are tested. | Automated implementation present; physical force-stop/restart confirmation deferred. Do not treat drafts as confirmed odometer business records. |
+| Pending Fare / Cancellation Fee | Rendered Browser acceptance distinguishes pending completed-ride Fare (manual End Shift remains allowed) from pending Cancellation Fee (End Shift remains blocked). The Android Room acceptance commits End Shift with Fare pending, closes/reopens the same database, submits explicit ₹0 Fare and verifies Work remains idle at the same revision without another Work event. | Automated Browser and Room acceptance passed. The two obligations remain distinct. |
+| Driver GPS policy and recovery | New Driver-event sidecars use `gps-event-fix-v2` (120 seconds, ≤50m, 12 bounded provider attempts); historical v1 Driver sidecars retain their 30-second policy and legacy attempt history. Fuel remains separately 30 seconds. Browser/domain, storage, Android worker/recovery and UI policy selection use the immutable stored policy version. | Automated policy/recovery acceptance passed on the verified head. Physical permission, background scheduling and OEM behavior remain deferred. |
+| Required CI and Android GPS | Commit `1bfa92278f6c1472c470d9ac2053e0e127b05efb`: Sam Travels CI run [#8185](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/48443802447) passed Architecture, Web, Android, Cross-platform encrypted backup restore, Production geocoder verification and Integrated regression. Separate Android Driver GPS run [#392](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/48443802430) passed. | All seven automated gates passed on this exact implementation head. This is not a physical-phone pass. |
+
+### Revised physical-device and UI sequence
+
+1. Keep physical Android phone/OEM acceptance deferred until WP-08 and all related PRs have been completed and merged. This is a sequencing decision, not a waiver of device acceptance.
+2. After that merge boundary, install the merged build on the target physical phone and run the Driver checklist: startup readiness; shift start/end; odometer draft persistence after force-stop/restart; 04:00 boundary and active-trip deferral; pending Fare versus Cancellation Fee; GPS permission, capture, expiry/recovery and visible sidecar status; overlay minimize/restore, background and process recovery.
+3. Record exact device model/OEM, Android version, app build/commit, conditions, expected/actual result, evidence and defects. Do not substitute emulator evidence for this record.
+4. After phone acceptance, conduct a separate Driver-screen UI polish pass against the Driver Workflow, Driver Overlay and mobile UX contracts. Keep visual polish separate from business-rule changes.
+5. Only after the Driver screen is polished should implementation proceed to other screens, each following its own owning documentation and acceptance matrix.
+
+**Current status:** WP-07 automated implementation acceptance is green on the cited head. Documentation reconciliation is being completed now. Physical-device acceptance and subsequent Driver UI polish are deliberately later stages. WP-08 and related PR merge sequencing remain governed by the roadmap; this entry does not authorize a merge or claim WP-07 release closure.

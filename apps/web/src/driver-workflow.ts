@@ -11,7 +11,8 @@ import type {
 import { DexieDriverWorkflowRepository } from "../../../packages/storage-browser/src/driver-workflow";
 import { TimelineProjectionService, type TimelineEvidenceSource } from "../../../packages/features/timeline";
 import { recoverPendingBackupTransactions } from "./backup-runtime";
-import { validateGpsFix } from "../../../packages/core/src/gps";
+import { validateLocationEvidence } from "../../../packages/domain/src/location-evidence";
+import { GPS_RECOVERY_WINDOW_MS } from "../../../packages/domain/src/driver-workflow";
 import type { LocationEvidenceRecordV1 } from "../../../packages/domain/src/location-evidence";
 
 type NativeApi = {
@@ -147,8 +148,8 @@ export class BrowserEventLocationProvider implements EventLocationProvider {
         return;
       }
       const transitionMs = Date.parse(transitionAt);
-      const deadlineMs = transitionMs + 30_000;
-      const remainingMs = Math.min(30_000, deadlineMs - Date.now());
+      const deadlineMs = transitionMs + GPS_RECOVERY_WINDOW_MS;
+      const remainingMs = Math.min(GPS_RECOVERY_WINDOW_MS, deadlineMs - Date.now());
       if (!Number.isFinite(transitionMs) || remainingMs <= 0) {
         reject(new Error("gps_recovery_window_expired"));
         return;
@@ -180,7 +181,7 @@ export class BrowserEventLocationProvider implements EventLocationProvider {
           };
           // Keep sampling after an inaccurate/invalid candidate. Only a fix
           // accepted against the original gesture time can complete the event.
-          if (validateGpsFix(fix, transitionAt, Date.now()).accepted) finish(undefined, fix);
+          if (validateLocationEvidence(fix, transitionAt, Date.now(), "driver_event").accepted) finish(undefined, fix);
         },
         (error) => {
           if (error.code === 1) finish(new Error("permission_denied"));

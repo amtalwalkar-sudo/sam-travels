@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
 import { getDriverSwipeAction } from "./driver-swipe-action";
 import { SwipeActionBar } from "./SwipeActionBar";
 import { driverPresentationCssVars } from "./driver-presentation";
 import type { DriverStateProjection, DriverTransitionCommand } from "../../../core/src/commands";
+import { GPS_RECOVERY_WINDOW_MS } from "../../../domain/src/driver-workflow";
+
+type DriverOdometerDraft = Readonly<{ shiftStart: string; shiftEnd: string; boundary: string }>;
 
 type CompletedTripFinancialDraft = {
   fare: string;
@@ -17,7 +19,7 @@ export type DriverWorkflowWorkspace = Readonly<{
   pending: ReadonlyArray<{ command: DriverTransitionCommand; status: string; reason?: string }>;
   gpsEvidencePending: number;
   gpsEvidenceFailed: number;
-  gpsEvidenceFailures: ReadonlyArray<{ eventId: string; reason?: string; transitionAt: string }>;
+  gpsEvidenceFailures: ReadonlyArray<{ eventId: string; reason?: string; transitionAt: string; policyVersion: "location-evidence.v1" | "gps-event-fix-v2" }>;
   pendingBlocksWorkflow: boolean;
   pendingBlocksShiftEnd: boolean;
   pendingBoundary: boolean;
@@ -26,6 +28,8 @@ export type DriverWorkflowWorkspace = Readonly<{
   driverMessage: string;
   shiftOn: boolean;
   hasWorkDriverSelection: boolean;
+  odometerDrafts: DriverOdometerDraft;
+  odometerDraftsReady: boolean;
   pendingCancellationFees: ReadonlyArray<{ id: string; data: { tripId: string } }>;
   cancellationFeeDrafts: Readonly<Record<string, string>>;
   cancellationFeeBusy: boolean;
@@ -39,7 +43,8 @@ export type DriverWorkflowWorkspace = Readonly<{
   }>>;
   actions: Readonly<{
     retry: (eventId: string) => Promise<void>;
-    dispatch: (eventType: DriverTransitionCommand["eventType"], odometerKm?: number) => Promise<void>;
+    dispatch: (eventType: DriverTransitionCommand["eventType"], odometerKm?: number) => Promise<boolean>;
+    updateOdometerDraft: (field: "shiftStart" | "shiftEnd" | "boundary", value: string) => Promise<void>;
     updateCancellationFeeDraft: (tripId: string, value: string) => Promise<void>;
     submitCancellationFee: (tripId: string) => Promise<void>;
     updateCompletedTripFinancialDraft: (tripId: string, field: "fare" | "toll" | "tollPayer" | "parking" | "parkingPayer", raw: string) => Promise<void>;
@@ -52,21 +57,14 @@ export type DriverWorkflowPanelProps = Readonly<{
 }>;
 
 export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
-  const [shiftStartOdometer, setShiftStartOdometer] = useState("");
-  const [shiftEndOdometer, setShiftEndOdometer] = useState("");
-  const [boundaryOdometer, setBoundaryOdometer] = useState("");
-  useEffect(() => {
-    setShiftStartOdometer("");
-    setShiftEndOdometer("");
-    setBoundaryOdometer("");
-  }, [workspace.driver?.state, workspace.driver?.lastConfirmedOdometerKm, workspace.driver?.shiftStartOdometerKm]);
   const {
     driver, pending, gpsEvidencePending, gpsEvidenceFailed, gpsEvidenceFailures = [], pendingBlocksWorkflow, pendingBlocksShiftEnd, pendingBoundary, boundaryAt, driverBusy,
     driverMessage, shiftOn, hasWorkDriverSelection,
+    odometerDrafts = { shiftStart: "", shiftEnd: "", boundary: "" }, odometerDraftsReady = false,
     pendingCancellationFees, cancellationFeeDrafts, cancellationFeeBusy,
     pendingCompletedTripFinancials, completedTripFinancialDrafts, completedTripFinancialBusy, completedTripFinancialSummaries,
   } = workspace;
-  const { retry, dispatch, updateCancellationFeeDraft, submitCancellationFee,
+  const { retry, dispatch, updateOdometerDraft, updateCancellationFeeDraft, submitCancellationFee,
     updateCompletedTripFinancialDraft, submitCompletedTripFinancials } = workspace.actions;
   const swipeAction = getDriverSwipeAction(driver?.state);
   // A failed evidence sidecar and its retained workflow intent can describe
@@ -98,12 +96,12 @@ export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
         </small>}
         {visibleGpsEvidenceFailures.map(item => {
           const retryAllowed = Number.isFinite(Date.parse(item.transitionAt)) &&
-            Math.abs(Date.now() - Date.parse(item.transitionAt)) <= 30_000;
+            Math.abs(Date.now() - Date.parse(item.transitionAt)) <= (item.policyVersion === "gps-event-fix-v2" ? GPS_RECOVERY_WINDOW_MS : 30_000);
           return <div className="pending-row" key={item.eventId}>
             <span>GPS evidence · {item.reason ?? "location unavailable"}</span>
             {retryAllowed
               ? <button disabled={driverBusy} onClick={() => retry(item.eventId)}>Retry GPS</button>
-              : <small className="pending-expired">The 30-second evidence window expired. The action remains recorded.</small>}
+              : <small className="pending-expired">The GPS evidence window expired. The action remains recorded.</small>}
           </div>;
         })}
         <div className="driver-odometer-summary">
@@ -115,40 +113,40 @@ export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
           {!shiftOn && <>
             <label className="driver-selection">Shift-start odometer (km)
               <input type="number" min={driver?.lastConfirmedOdometerKm ?? 0} step="1" inputMode="numeric"
-                value={shiftStartOdometer || (driver?.lastConfirmedOdometerKm === undefined ? "" : String(driver.lastConfirmedOdometerKm))}
-                onChange={event => setShiftStartOdometer(event.target.value)} disabled={driverBusy} />
+                value={odometerDrafts.shiftStart || (driver?.lastConfirmedOdometerKm === undefined ? "" : String(driver.lastConfirmedOdometerKm))}
+                onChange={event => void updateOdometerDraft("shiftStart", event.target.value)} disabled={driverBusy || !odometerDraftsReady} />
             </label>
-            {driver?.lastConfirmedOdometerKm !== undefined && shiftStartOdometer !== "" &&
-              <small className="driver-note">Personal kilometres: {Math.max(0, Number(shiftStartOdometer) - driver.lastConfirmedOdometerKm)} km</small>}
+            {driver?.lastConfirmedOdometerKm !== undefined && odometerDrafts.shiftStart !== "" &&
+              <small className="driver-note">Personal kilometres: {Math.max(0, Number(odometerDrafts.shiftStart) - driver.lastConfirmedOdometerKm)} km</small>}
             {driver?.lastConfirmedOdometerKm === undefined && <small className="driver-note">First shift: personal kilometres are not available.</small>}
-            <button className="primary-action" disabled={!driver || !hasWorkDriverSelection || driverBusy || pendingBlocksWorkflow ||
-              (shiftStartOdometer === "" && driver?.lastConfirmedOdometerKm === undefined) ||
-              !Number.isSafeInteger(Number(shiftStartOdometer || driver?.lastConfirmedOdometerKm)) ||
-              Number(shiftStartOdometer || driver?.lastConfirmedOdometerKm) < (driver?.lastConfirmedOdometerKm ?? 0)}
-              onClick={() => dispatch("shift_start", Number(shiftStartOdometer || driver?.lastConfirmedOdometerKm))}>Start shift</button>
+            <button className="primary-action" disabled={!driver || !hasWorkDriverSelection || !odometerDraftsReady || driverBusy || pendingBlocksWorkflow ||
+              (odometerDrafts.shiftStart === "" && driver?.lastConfirmedOdometerKm === undefined) ||
+              !Number.isSafeInteger(Number(odometerDrafts.shiftStart || driver?.lastConfirmedOdometerKm)) ||
+              Number(odometerDrafts.shiftStart || driver?.lastConfirmedOdometerKm) < (driver?.lastConfirmedOdometerKm ?? 0)}
+              onClick={() => dispatch("shift_start", Number(odometerDrafts.shiftStart || driver?.lastConfirmedOdometerKm))}>Start shift</button>
           </>}
           {driver?.state === "shift_active" && <>
             {pendingBoundary && <div className="pending-list" role="alert">
               <strong>04:00 operational-day boundary reached</strong>
               <p>Confirm the vehicle odometer to close the outgoing shift and continue with the same Driver and Vehicle.</p>
               <label className="driver-selection">Boundary odometer (km)
-                <input type="number" min={driver.shiftStartOdometerKm ?? 0} step="1" inputMode="numeric" value={boundaryOdometer || String(driver.lastConfirmedOdometerKm ?? driver.shiftStartOdometerKm ?? "")} onChange={event=>setBoundaryOdometer(event.target.value)} disabled={driverBusy}/>
+                <input type="number" min={driver.shiftStartOdometerKm ?? 0} step="1" inputMode="numeric" value={odometerDrafts.boundary || String(driver.lastConfirmedOdometerKm ?? driver.shiftStartOdometerKm ?? "")} onChange={event=>void updateOdometerDraft("boundary", event.target.value)} disabled={driverBusy || !odometerDraftsReady}/>
               </label>
-              <button className="primary-action" disabled={driverBusy || !Number.isSafeInteger(Number(boundaryOdometer || driver.lastConfirmedOdometerKm || driver.shiftStartOdometerKm)) || Number(boundaryOdometer || driver.lastConfirmedOdometerKm || driver.shiftStartOdometerKm) < (driver.shiftStartOdometerKm ?? 0)} onClick={()=>dispatch("shift_rotate",Number(boundaryOdometer || driver.lastConfirmedOdometerKm || driver.shiftStartOdometerKm))}>Confirm odometer and rotate shift</button>
+              <button className="primary-action" disabled={driverBusy || !odometerDraftsReady || !Number.isSafeInteger(Number(odometerDrafts.boundary || driver.lastConfirmedOdometerKm || driver.shiftStartOdometerKm)) || Number(odometerDrafts.boundary || driver.lastConfirmedOdometerKm || driver.shiftStartOdometerKm) < (driver.shiftStartOdometerKm ?? 0)} onClick={()=>dispatch("shift_rotate",Number(odometerDrafts.boundary || driver.lastConfirmedOdometerKm || driver.shiftStartOdometerKm))}>Confirm odometer and rotate shift</button>
               <small className="driver-note">Boundary: {boundaryAt ? new Date(boundaryAt).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"}) : "Pending"}</small>
             </div>}
             {!pendingBoundary && swipeAction && <SwipeActionBar label={swipeAction.label} disabled={!driver?.shiftContext || driverBusy || pendingBlocksWorkflow} onConfirm={() => dispatch(swipeAction.eventType)} />}
             {!pendingBoundary && driver?.shiftStartOdometerKm !== undefined ? <>
               <label className="driver-selection">Shift-end odometer (km)
                 <input type="number" min={driver.shiftStartOdometerKm} step="1" inputMode="numeric"
-            value={shiftEndOdometer || String(driver.shiftStartOdometerKm)}
-            onChange={event => setShiftEndOdometer(event.target.value)} disabled={driverBusy} />
+            value={odometerDrafts.shiftEnd || String(driver.shiftStartOdometerKm)}
+            onChange={event => void updateOdometerDraft("shiftEnd", event.target.value)} disabled={driverBusy || !odometerDraftsReady} />
               </label>
-              <small className="driver-note">Business kilometres: {Math.max(0, Number(shiftEndOdometer || driver.shiftStartOdometerKm) - driver.shiftStartOdometerKm)} km</small>
-              <button className="secondary-action" disabled={driverBusy || pendingBlocksShiftEnd ||
-                !Number.isSafeInteger(Number(shiftEndOdometer || driver.shiftStartOdometerKm)) ||
-                Number(shiftEndOdometer || driver.shiftStartOdometerKm) < driver.shiftStartOdometerKm}
-                onClick={() => dispatch("shift_end", Number(shiftEndOdometer || driver.shiftStartOdometerKm))}>End shift</button>
+              <small className="driver-note">Business kilometres: {Math.max(0, Number(odometerDrafts.shiftEnd || driver.shiftStartOdometerKm) - driver.shiftStartOdometerKm)} km</small>
+              <button className="secondary-action" disabled={driverBusy || !odometerDraftsReady || pendingBlocksShiftEnd ||
+                !Number.isSafeInteger(Number(odometerDrafts.shiftEnd || driver.shiftStartOdometerKm)) ||
+                Number(odometerDrafts.shiftEnd || driver.shiftStartOdometerKm) < driver.shiftStartOdometerKm}
+                onClick={() => dispatch("shift_end", Number(odometerDrafts.shiftEnd || driver.shiftStartOdometerKm))}>End shift</button>
             </> : !pendingBoundary && <button className="secondary-action" disabled={driverBusy || pendingBlocksShiftEnd}
               onClick={() => dispatch("shift_end")}>End legacy shift</button>}
             {!driver?.shiftContext && <small className="driver-note">This shift uses legacy v1 history. End it and start a new shift to create v2 trips with a fixed Driver and Vehicle snapshot.</small>}

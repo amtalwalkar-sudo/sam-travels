@@ -46,3 +46,6 @@ export type { WorkApplicationCoordinatorDependenciesV1 } from "./application/wor
 
 export { isDriverWorkflowBlockedByForms, isDriverShiftEndBlockedByForms } from "./application/driver-form-workflow-gate";
 export type { DriverFormWorkflowGateInput } from "./application/driver-form-workflow-gate";
+
+export { DriverWorkflowPanel } from "./presentation/DriverWorkflowPanel";
+export type { DriverWorkflowPanelProps, DriverWorkflowWorkspace } from "./presentation/DriverWorkflowPanel";

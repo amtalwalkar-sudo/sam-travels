@@ -1,7 +1,7 @@
 import type { GpsFix } from "../../core/src/types";
 import type { DriverEvent } from "../../domain/src/driver-workflow";
 import { assertDriverEventContract } from "../../domain/src/driver-workflow";
-import { verifyLocationEvidence, type LocationEvidenceRecordV1 } from "../../domain/src/location-evidence";
+import { locationEvidenceWindowMs, verifyLocationEvidence, type LocationEvidenceRecordV1 } from "../../domain/src/location-evidence";
 import { browserDatabase } from "./database";
 
 const evidenceId = (eventId: string) => "location-evidence:driver_event:" + eventId;
@@ -72,7 +72,7 @@ export class DexieDriverWorkflowEvidenceStore {
       assertEvidenceIdentity(current, eventId);
       if (current.status !== "pending") return null;
       const nowMs = Date.parse(now), transitionMs = Date.parse(current.transitionAt);
-      if (!Number.isFinite(nowMs) || !Number.isFinite(transitionMs) || Math.abs(nowMs - transitionMs) > 120_000) {
+      if (!Number.isFinite(nowMs) || !Number.isFinite(transitionMs) || Math.abs(nowMs - transitionMs) > locationEvidenceWindowMs(current.policyVersion)) {
         throw new Error("gps_recovery_window_expired");
       }
       const attempts = current.attemptCount ?? (current.policyVersion === "location-evidence.v1" ? 3 : 0);
@@ -95,7 +95,7 @@ export class DexieDriverWorkflowEvidenceStore {
       const attempts = current.attemptCount ?? (current.policyVersion === "location-evidence.v1" ? 3 : 0);
       if (attempts >= 12) throw new Error("gps_acquisition_attempt_limit_reached");
       const nowMs = Date.parse(now), transitionMs = Date.parse(current.transitionAt);
-      if (!Number.isFinite(nowMs) || !Number.isFinite(transitionMs) || Math.abs(nowMs - transitionMs) > 120_000) {
+      if (!Number.isFinite(nowMs) || !Number.isFinite(transitionMs) || Math.abs(nowMs - transitionMs) > locationEvidenceWindowMs(current.policyVersion)) {
         throw new Error("gps_recovery_window_expired");
       }
       const pending: LocationEvidenceRecordV1 = { ...current, status: "pending", reason: undefined, updatedAt: now };

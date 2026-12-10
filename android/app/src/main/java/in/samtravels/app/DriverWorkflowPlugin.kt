@@ -34,7 +34,8 @@ class DriverWorkflowPlugin:Plugin(){
   if(destroyed||executor.isShutdown)return
   try{executor.execute(task)}catch(_:RejectedExecutionException){}
  }
- private val db by lazy{DriverOverlayDatabaseFactory.open(context)}
+ private val dbLazy = lazy{DriverOverlayDatabaseFactory.open(context)}
+ private val db by dbLazy
  @Volatile private var recordObserver:androidx.room.InvalidationTracker.Observer?=null
  override fun load(){
   super.load()
@@ -46,7 +47,23 @@ class DriverWorkflowPlugin:Plugin(){
       override fun onInvalidated(tables:Set<String>){
        executeBackground {
         runCatching{
-         val data=JSObject();data.put("snapshot",state())
+         val snapshot=state()
+         // Main workspace and overlay use separate Room clients. Reconcile
+         // overlay lifecycle from the committed event regardless of which
+         // client performed the write.
+         val lastEventId=snapshot.optString("lastEventId")
+         val lastEvent=DriverWorkflowStore.listEvents(db).firstOrNull{
+          it.optString("eventId")==lastEventId
+         }
+         val eventType=lastEvent?.optJSONObject("command")?.optString("eventType").orEmpty()
+         if(eventType=="shift_end"&&snapshot.optString("state")=="idle"){
+          reconcileOverlayForCommittedState(eventType,snapshot)
+         }else if(eventType=="shift_start"&&snapshot.optString("state")=="shift_active"&&
+          context.getSharedPreferences("sam_travels_driver_overlay",Context.MODE_PRIVATE)
+           .getBoolean("overlay_activation_pending",false)){
+          reconcileOverlayForCommittedState(eventType,snapshot)
+         }
+         val data=JSObject();data.put("snapshot",snapshot)
          notifyListeners("driverStateChanged",data)
         }
        }
@@ -71,10 +88,19 @@ class DriverWorkflowPlugin:Plugin(){
  }
  override fun handleOnDestroy(){
   destroyed=true
-  recordObserver?.let{runCatching{db.invalidationTracker.removeObserver(it)}}
-  recordObserver=null
+  // Serialize observer removal and database close behind any queued startup or
+  // command work. Closing Room from the lifecycle thread can race its
+  // MultiInstanceInvalidationClient while the executor is still registering it.
+  runCatching {
+   executor.execute {
+    if(dbLazy.isInitialized()){
+     recordObserver?.let{runCatching{db.invalidationTracker.removeObserver(it)}}
+     recordObserver=null
+     runCatching{db.close()}
+    }
+   }
+  }
   executor.shutdown()
-  runCatching{db.close()}
   super.handleOnDestroy()
  }
  private fun hasLocationPermission()=context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED||context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED
