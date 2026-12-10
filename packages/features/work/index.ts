@@ -1,10 +1,5 @@
 /** Canonical public Work capability contract. */
-export * from "./domain/commands";
-export * from "./domain/driver-workflow";
-export * from "./domain/work-driver-context";
-export * from "./domain/work-distance-rules";
-export * from "./domain/operational-truth";
-export * from "./domain/work-distance-backup-validation";
+export * from "./domain/index";
 export * from "./application/driver-workflow-service";
 export * from "./application/work-driver-selection-service";
 export * from "./application/operating-configuration-service";
@@ -12,7 +7,6 @@ export * from "./application/maintenance-daily-accrual-integration";
 export * from "./application/work-event-consumer-receipt";
 export { getDriverSwipeAction, driverSwipePresentationContract } from "./presentation/driver-swipe-action";
 export type { DriverSwipeAction } from "./presentation/driver-swipe-action";
-export type { GpsFix } from "../../../core/src/types";
 export { WORK_FEATURE_EXTENSION } from "./runtime";
 export type { DriveScreenContextV1, DriveScreenWorkspaceV1 } from "./presentation/drive-screen-model";
 export { WorkScreenShell } from "./presentation/WorkScreenShell";

@@ -1,6 +1,6 @@
 import type { AtomicRecordRepository } from "../../core/src/repositories";
 import type { RecordEnvelope } from "../../core/src/types";
-import type { OperatingConfigurationServiceV1 } from "./operating-configuration-service";
+import type { OperatingConfigurationServiceV1 } from "./operating-configuration-port";
 import { FeatureRecordService, type FeatureRecordOperationIdentityV1, type FeatureRecordSource } from "./feature-record-service";
 
 export type FinanceLoanDetailsV1 = Readonly<{

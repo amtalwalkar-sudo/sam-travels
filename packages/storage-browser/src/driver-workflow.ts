@@ -1,6 +1,7 @@
 import type { Table } from "dexie";
 import { browserDatabase } from "./database";
-import type { DriverStateProjection, GpsFix, DriverEvent, DriverIntent, DriverWorkflowRepository } from "../../features/work/domain/index";
+import type { DriverStateProjection, GpsFix, DriverEvent, DriverIntent } from "../../features/work/domain/index";
+import type { DriverWorkflowRepository } from "../../features/work/ports/index";
 import { EMPTY_DRIVER_STATE, assertDriverEventContract, assertDriverIntentContract, assertDriverOutboxContract, assertDriverStateContract, validateDriverCompletion, operationalDateAt, resolveWorkDriverContext, resolveDriverContextV1, calculateShiftBusinessKm, classifyDailyDistanceAllocation, isValidShiftStartOdometer, reconcileDailyDistanceEntries, canonicalOperationalPayloadV1, classifyOperationalCommandV1 } from "../../features/work/domain/index";
 import { assertTripFinancialContinuationV1, TRIP_FINANCIAL_CONTINUATION_PREFIX, type TripFinancialContinuationV1 } from "../../domain/src/trip-financial-continuation";
 type SnapshotRow={id:"driver-state";value:DriverStateProjection};

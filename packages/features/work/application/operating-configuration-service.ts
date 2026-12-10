@@ -1,8 +1,9 @@
 import type { AtomicRecordRepository } from "../../../core/src/repositories";
+import type { OperatingConfigurationServiceV1 as OperatingConfigurationPortV1 } from "../../../application/src/operating-configuration-port";
 import { resolveOperatingConfiguration, resolveOperatingVehicle, type OperatingConfigurationV1, type OperatingVehicleV1, WORK_SELECTED_DRIVER_RECORD_ID } from "../domain/work-driver-context";
 
 /** Resolves and revalidates the configured single Driver–Vehicle pair for dependent commands. */
-export class OperatingConfigurationServiceV1 {
+export class OperatingConfigurationServiceV1 implements OperatingConfigurationPortV1 {
   constructor(private readonly records: AtomicRecordRepository) {}
 
   async get(): Promise<OperatingConfigurationV1> {

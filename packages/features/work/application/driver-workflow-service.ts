@@ -1,4 +1,6 @@
 import type { DriverStateProjection, DriverTransitionCommand } from "../domain/commands";
+import type { DriverWorkflowRepository } from "../ports/driver-workflow-repository";
+export type { DriverWorkflowRepository } from "../ports/driver-workflow-repository";
 import type { GpsFix } from "../../../core/src/types";
 import {
   isWithinGpsRecoveryWindow,
@@ -8,19 +10,6 @@ import {
   type DriverIntent,
 } from "../domain/driver-workflow";
 
-export interface DriverWorkflowRepository {
-  getSnapshot(): Promise<DriverStateProjection>;
-  queueIntent(intent: DriverIntent, continuationId?: string): Promise<DriverIntent>;
-  getIntent(eventId: string): Promise<DriverIntent | undefined>;
-  reactivateIntent(eventId: string): Promise<DriverIntent>;
-  listPending(): Promise<DriverIntent[]>;
-  completeIntent(eventId: string, gps: GpsFix, now?: string): Promise<DriverStateProjection>;
-  markNeedsAttention(eventId: string, reason: string): Promise<void>;
-  listEvents(): Promise<DriverEvent[]>;
-  listUndeliveredEvents(): Promise<DriverEvent[]>;
-  markEventDelivered(eventId: string): Promise<void>;
-  subscribe(listener: (snapshot: DriverStateProjection) => void): () => void;
-}
 
 export interface EventLocationProvider {
   capture(transitionAt: string): Promise<GpsFix>;

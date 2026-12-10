@@ -137,7 +137,7 @@ for (const absolute of sourceFiles) {
 
     // Browser persistence may consume the explicit Work domain contract entry point.
     const workDomainStorageContract =
-      from === "storage" && normalizedTarget === "packages/features/work/domain/index";
+      from === "storage" && ["packages/features/work/domain/index", "packages/features/work/ports/index"].includes(normalizedTarget);
     if (isForbiddenLayerDependency(from, target) && !workDomainStorageContract) {
       failures.push(`${relative}: ${from} layer must not import ${target ?? "a forbidden adapter"} via "${specifier}"`);
     }

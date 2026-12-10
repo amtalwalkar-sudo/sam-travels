@@ -1,3 +1,4 @@
+export * from "./operating-configuration-port";
 export * from "./record-service";
 export * from "./historical-correction-service";
 export * from "./person-identity-service";

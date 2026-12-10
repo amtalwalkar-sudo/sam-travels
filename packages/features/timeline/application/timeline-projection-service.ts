@@ -6,7 +6,7 @@ import {
   type TimelineProjection,
   type TimelineSourceSnapshot,
 } from "../../../domain/src/timeline";
-import type { DriverEvent } from "../../../domain/src/driver-workflow";
+import type { OperationalEventV1 as DriverEvent } from "../../../core/src/operational-event";
 
 export type TimelineReadModel = Readonly<{
   events: DriverEvent[];

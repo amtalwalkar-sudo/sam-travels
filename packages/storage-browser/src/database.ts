@@ -1,7 +1,6 @@
 import Dexie,{type Table}from"dexie";
 import type{RecordEnvelope}from"../../core/src/types";
-import type{DriverStateProjection}from"../../core/src/commands";
-import type{DriverEvent,DriverIntent}from"../../domain/src/driver-workflow";
+import type{DriverStateProjection,DriverEvent,DriverIntent}from"../../features/work/domain/index";
 type SnapshotRow={id:"driver-state";value:DriverStateProjection};
 type OutboxRow={id:string;eventId:string;revision:number;delivered:boolean;createdAt:string};
 type BackupCheckpointRow={id:string;createdAt:string;status:"checkpoint"|"restored_unverified"|"verified"|"rollback_complete";snapshot:Record<string,unknown[]>};

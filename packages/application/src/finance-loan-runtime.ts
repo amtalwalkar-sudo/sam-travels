@@ -6,7 +6,7 @@ import type {
   FinanceLoanVehicleDirectory,
 } from "./finance-loan-service";
 import { FinanceLoanService } from "./finance-loan-service";
-import type { OperatingConfigurationServiceV1 } from "./operating-configuration-service";
+import type { OperatingConfigurationServiceV1 } from "./operating-configuration-port";
 
 export function createApplicationFinanceLoanService(
   repository: AtomicRecordRepository,

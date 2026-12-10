@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { DriverEvent } from "../packages/domain/src/driver-workflow";
+import type { DriverEvent } from "../packages/features/work";
 import type { TimelineShiftProjection } from "../packages/domain/src/timeline";
 import { timelineShiftDisplayStatus } from "../packages/features/timeline";
 

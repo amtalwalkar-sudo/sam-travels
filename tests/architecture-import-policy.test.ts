@@ -10,6 +10,7 @@ describe("public feature import boundary", () => {
   it("allows an explicit feature-domain contract entry point for storage adapters", () => {
     expect(isPublicFeatureEntry("packages/features/work/domain/index.ts")).toBe(true);
     expect(isPublicFeatureEntry("packages/features/work/domain/driver-workflow.ts")).toBe(false);
+    expect(isPublicFeatureEntry("packages/features/work/ports/index.ts")).toBe(true);
   });
 
   it("rejects private implementation files even when imported by the application", () => {

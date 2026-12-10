@@ -1,12 +1,13 @@
 import { DRIVER_EVENT_TYPES, type DriverStateProjection, type DriverTransitionCommand, type DriverEventType, type DriverWorkflowState } from "./commands";
 import type { GpsFix } from "../../../core/src/types";
+import type { OperationalEventV1 } from "../../../core/src/operational-event";
 import { validateGpsFix } from "../../../core/src/gps";
 import type { RecordEnvelope } from "../../../core/src/types";
 import { resolveOperatingConfiguration } from "./work-driver-context";
 import { calculateShiftBusinessKm, isValidShiftStartOdometer } from "./work-distance-rules";
 export type DriverIntentStatus = "pending_location" | "needs_attention" | "recorded" | "rejected";
 export type DriverIntent = { command: DriverTransitionCommand; status: DriverIntentStatus; createdAt: string; updatedAt: string; reason?: string };
-export type DriverEvent = { eventId: string; command: DriverTransitionCommand; gps: GpsFix; committedAt: string; revision: number; createdBy?: { driverId: string; role: "driver" } | { personId: string; role: "driver" } };
+export type DriverEvent = OperationalEventV1 & { command: DriverTransitionCommand; createdBy?: { driverId: string; role: "driver" } | { personId: string; role: "driver" } };
 export type DriverTransitionError = "invalid_command" | "stale_revision" | "invalid_transition" | "duplicate_command" | "gps_required" | "gps_invalid" | "intent_missing";
 export type DriverResult<T> = { ok: true; value: T } | { ok: false; error: DriverTransitionError };
 export const GPS_RECOVERY_WINDOW_MS = 30_000;
