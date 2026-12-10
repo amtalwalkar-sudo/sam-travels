@@ -19,7 +19,7 @@ export type DailyCostAllocationV1 = Readonly<{
 export type AllocationDispositionV1 = "allocated" | "pre_business_historical" | "pre_business_pool_summary" | "overlap_review_required" | "source_review_required";
 export type CostAllocationSourceResultV1 = Readonly<{
   sourceId: string;
-  sourceKind: "compliance" | "emi" | "pre-business-pool";
+  sourceKind: "compliance" | "emi" | "manual" | "pre-business-pool";
   sourceVersion: number;
   scheduleVersion?: number;
   sourceAmountPaise: number;
