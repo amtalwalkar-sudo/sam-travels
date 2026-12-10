@@ -1,6 +1,4 @@
-import type { CalculationComponentResultV1 } from "./calculation-readiness-v1";
-import { defaultPerformanceSourceReadinessV1, type PerformanceSourceReadinessV1 } from "./performance-source-readiness-v1";
-import { performanceProfitReadinessV1, performanceProfitReadinessSetV1 } from "./performance-calculation-readiness";
+import type { CalculationComponentResultV1 } from "./calculation-readiness-v1"; import { defaultPerformanceSourceReadinessV1, type PerformanceSourceReadinessV1 } from "./performance-source-readiness-v1"; import { performanceProfitReadinessV1, performanceProfitReadinessSetV1 } from "./performance-calculation-readiness";
 import {
   buildPerformancePassbookV1,
   driverTargetForPeriodV1,
@@ -10,10 +8,7 @@ import {
 /** Performance Calculation Contract v1.0: pure calculation over verified, immutable application-owned source projections. */
 export const PERFORMANCE_CALCULATION_ID_V1 = "performance.calculation.v1" as const; export const PERFORMANCE_CALCULATION_VERSION_V1 = 1 as const; export const PERFORMANCE_BUSINESS_DAY_BOUNDARY = "04:00" as const;
 export const PRE_BUSINESS_RECOVERY_MONTHS_V1 = 18 as const;
-export type PerformanceCostKindV1 =
-  | "fuel" | "maintenance" | "emi" | "compliance" | "platform-fee"
-  | "traffic-challan" | "toll-parking" | "miscellaneous"
-  | "pre-business-manual-recovery";
+export type PerformanceCostKindV1 = "fuel" | "maintenance" | "emi" | "compliance" | "platform-fee" | "traffic-challan" | "toll-parking" | "miscellaneous" | "pre-business-manual-recovery";
 export type PerformanceSourceRefV1 = Readonly<{ sourceId: string; revision: number; scheduleVersion?: number; attribution?: "work_event" | "admin_declared" }>;
 export type PerformanceDailyRevenueInputV1 = Readonly<{
   date: string;
@@ -40,8 +35,7 @@ export type PreBusinessRecoverySourceV1 = Readonly<{
   scheduleVersion?: number;
   /** Append-only correction records that explain the projected source amount. */
   sourceRefs?: readonly PerformanceSourceRefV1[];
-  businessDate?: string;
-  reviewRequired?: string;
+  businessDate?: string; reviewRequired?: string;
 }>;
 export type PerformanceCompletenessV1 = Readonly<{
   source: string;
