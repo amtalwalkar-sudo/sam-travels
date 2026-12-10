@@ -66,8 +66,15 @@ describe("Fuel prospective rate operational-day effectiveness", () => {
       { id: "opening", revision: 1, data: fuel("opening", "2026-12-09T04:00:00.000Z", 100, 10_000) },
       { id: "closing", revision: 1, data: fuel("closing", "2026-12-10T21:00:00.000Z", 110, 20_000) },
     ];
-    const intervals = calculateFuelIntervals(fuelPurchases.map(item => item.data));
-    const rates = calculateFuelCostRateHistory(fuelPurchases.map(item => item.data), intervals);
+    const otherVehicleId = "feature:vehicle:MH02CD5678";
+    const otherVehiclePurchases = [
+      { id: "other-opening", revision: 1, data: { ...fuel("other-opening", "2026-12-09T04:00:00.000Z", 500, 10_000), vehicleId: otherVehicleId } },
+      { id: "other-closing", revision: 1, data: { ...fuel("other-closing", "2026-12-10T21:00:00.000Z", 510, 30_000), vehicleId: otherVehicleId } },
+    ];
+    // The service reads all vehicle intervals; this projection must isolate the selected vehicle.
+    const allPurchases = [...fuelPurchases, ...otherVehiclePurchases];
+    const intervals = calculateFuelIntervals(allPurchases.map(item => item.data));
+    const rates = calculateFuelCostRateHistory(fuelPurchases.map(item => item.data));
     const date = "2026-12-12"; // 11 Dec is a non-working day; rate is already effective.
     const bucket = { businessKm: 10, fuelCostPaise: 0, maintenanceCostPaise: 0,
       activeDrivingDay: true, refs: [] as { sourceId: string; revision: number }[],
