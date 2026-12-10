@@ -85,7 +85,7 @@ describe("driver workflow independent GPS evidence", () => {
    policyVersion:"location-evidence.v1",attemptCount:3,createdAt:transitionAt,updatedAt:transitionAt,
   };
   const lateFix = {...gps,fixAt:new Date(transitionMs+30_001).toISOString()};
-  expect(() => verifyLocationEvidence(legacy,lateFix,new Date(transitionMs+30_001).getTime()))
+  expect(() => verifyLocationEvidence(legacy,lateFix,new Date(transitionMs+30_001).toISOString()))
    .toThrow("fix_outside_30s_window");
  });
 
