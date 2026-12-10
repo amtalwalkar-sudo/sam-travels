@@ -63,8 +63,8 @@ describe("Fuel historical allocation acceptance", () => {
   it("does not charge kilometres before a later interval opening checkpoint a second time", () => {
     const purchases = [
       purchase("first-full", "2026-12-01T07:00:00.000Z", 100, 99_999),
-      purchase("first-close", "2026-12-02T07:00:00.000Z", 150, 5_000),
-      purchase("second-close", "2026-12-04T07:00:00.000Z", 200, 5_000),
+      purchase("first-close", "2026-12-02T17:00:00.000Z", 150, 5_000),
+      purchase("second-close", "2026-12-04T17:00:00.000Z", 200, 5_000),
     ];
     const intervals = calculateFuelIntervals(purchases.map(item => item.data));
     const dailyDistances = [
