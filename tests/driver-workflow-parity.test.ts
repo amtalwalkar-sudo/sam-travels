@@ -208,7 +208,7 @@ describe("shared driver workflow parity and interruption contract", () => {
     expect(fixture.currentShiftBusinessKm + fixture.secondShiftBusinessKm).toBe(fixture.expectedTotalBusinessKm);
   });
 
-  it("keeps the 04:00 India operational-day boundary correct across a persisted shift restart", async () => {
+  it("requires 04:00 rotation before new trip creation or manual shift end after restart", async () => {
     const beforeBoundary = "2026-11-08T22:29:59.000Z";
     const atBoundary = "2026-11-08T22:30:00.000Z";
     const timestamp = "2026-11-08T00:00:00.000Z";
@@ -223,29 +223,57 @@ describe("shared driver workflow parity and interruption contract", () => {
     ]);
     let repository = new DexieDriverWorkflowRepository();
     await new WorkDriverSelectionService(new DexieRecordRepository(), repository).selectDriver("boundary-driver");
-    const commit = async (type: "shift_start" | "trip_create" | "start_ride" | "end_ride" | "shift_end", id: string, at: string) => {
+    const commit = async (
+      type: "shift_start" | "shift_rotate" | "trip_create" | "start_ride" | "end_ride" | "shift_end",
+      id: string, at: string,
+      rotation?: { schemaVersion: 1; outgoingShiftId: string; outgoingShiftStartedAt: string; outgoingStartOdometerKm: number; boundaryAt: string },
+    ) => {
       const snapshot = await repository.getSnapshot();
       const odometer = type === "shift_start"
         ? { schemaVersion: 1 as const, readingKm: 1000 }
-        : type === "shift_end"
-          ? { schemaVersion: 1 as const, readingKm: (snapshot.shiftStartOdometerKm ?? 1000) + 100, businessKm: 100 }
-          : undefined;
-      const command = createDriverCommandV2(snapshot, type, "pwa", id, at, odometer);
+        : type === "shift_rotate"
+          ? { schemaVersion: 1 as const, readingKm: 1100, businessKm: 100 }
+          : type === "shift_end"
+            ? { schemaVersion: 1 as const, readingKm: (snapshot.shiftStartOdometerKm ?? 1100) + 100, businessKm: 100 }
+            : undefined;
+      const command = createDriverCommandV2(snapshot, type, "pwa", id, at, odometer, rotation);
       await repository.queueIntent({ command, status: "pending_location", createdAt: at, updatedAt: at });
-      return repository.completeIntent(id, gpsAt(at), at);
+      return repository.completeIntent(id, type === "shift_rotate" ? undefined : gpsAt(at), at);
     };
     await commit("shift_start", "boundary-shift-start", beforeBoundary);
     await browserDatabase.close();
     await browserDatabase.open();
     repository = new DexieDriverWorkflowRepository();
-    const trip = await commit("trip_create", "boundary-trip-create", atBoundary);
+
+    const dueSnapshot = await repository.getSnapshot();
+    const rotation = {
+      schemaVersion: 1 as const,
+      outgoingShiftId: dueSnapshot.shiftId!,
+      outgoingShiftStartedAt: dueSnapshot.shiftStartedAt!,
+      outgoingStartOdometerKm: dueSnapshot.shiftStartOdometerKm!,
+      boundaryAt: atBoundary,
+    };
+    const prematureTrip = createDriverCommandV2(dueSnapshot, "trip_create", "pwa", "boundary-premature-trip", atBoundary);
+    await expect(repository.queueIntent({
+      command: prematureTrip, status: "pending_location", createdAt: atBoundary, updatedAt: atBoundary,
+    })).rejects.toThrow("operational_boundary_confirmation_required");
+    const prematureEnd = createDriverCommandV2(dueSnapshot, "shift_end", "pwa", "boundary-premature-end", atBoundary,
+      { schemaVersion: 1, readingKm: 1100, businessKm: 100 });
+    await expect(repository.queueIntent({
+      command: prematureEnd, status: "pending_location", createdAt: atBoundary, updatedAt: atBoundary,
+    })).rejects.toThrow("operational_boundary_confirmation_required");
+    expect(await repository.listEvents()).toHaveLength(1);
+    expect(await repository.getSnapshot()).toMatchObject({ state: "shift_active", revision: 1 });
+
+    await commit("shift_rotate", "boundary-shift-rotate", atBoundary, rotation);
+    const trip = await commit("trip_create", "boundary-trip-create", "2026-11-08T22:30:01.000Z");
     expect(trip.tripContext?.operationalDate).toBe("2026-11-09");
     expect(trip.state).toBe("going_to_pickup");
-    await commit("start_ride", "boundary-ride-start", "2026-11-08T22:30:01.000Z");
-    await commit("end_ride", "boundary-ride-end", "2026-11-08T22:30:02.000Z");
-    const ended = await commit("shift_end", "boundary-shift-end", "2026-11-08T22:30:03.000Z");
+    await commit("start_ride", "boundary-ride-start", "2026-11-08T22:30:02.000Z");
+    await commit("end_ride", "boundary-ride-end", "2026-11-08T22:30:03.000Z");
+    const ended = await commit("shift_end", "boundary-shift-end", "2026-11-08T22:30:04.000Z");
     expect(ended.state).toBe("idle");
-    expect(ended.revision).toBe(5);
+    expect(ended.revision).toBe(6);
     const dailyDistance=(await browserDatabase.records.toArray()).find(row=>row.id.startsWith("work:daily-business-km:"));
     expect(dailyDistance?.data).toMatchObject({kind:"daily_business_kilometres",totalBusinessKm:parity.boundaryDistance.totalBusinessKm,unallocatedBusinessKm:parity.boundaryDistance.unallocatedBusinessKm});
     expect((dailyDistance?.data as {entries:Array<{allocationStatus:string}>}).entries[0].allocationStatus).toBe(parity.boundaryDistance.allocationStatus);
