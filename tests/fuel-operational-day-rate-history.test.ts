@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   calculateFuelCostRateHistory,
+  calculateFuelIntervals,
   fuelBusinessDateFromInstant,
   type FuelPurchaseV1,
 } from "../packages/features/business-expenses";
+import { applyFullCostFuelProjectionV1 } from "../packages/application/src/full-cost-breakeven-fuel-projection";
 
 const vehicleId = "feature:vehicle:MH01AB1234";
 function fuel(id: string, occurredAt: string, odometerKm: number, amountPaise: number): FuelPurchaseV1 {
