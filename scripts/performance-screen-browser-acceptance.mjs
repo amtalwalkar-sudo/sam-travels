@@ -148,6 +148,7 @@ try {
   await page.getByLabel("Monthly Driver Target (₹)").fill(targetRupees);
   await page.getByRole("button", { name: "Save monthly target", exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Monthly Driver Target saved." }).waitFor();
+  await page.getByLabel("Date incurred").fill(previousMonthDate(1));
   await page.getByLabel("Amount (₹)").fill(preBusinessAmount);
   await page.getByLabel("What was this cost for?").fill(note);
   await page.getByRole("button", { name: "Add pre-business cost", exact: true }).click();
