@@ -29,7 +29,9 @@
 ### 1.2 Pending Fare versus pending Cancellation Fee
 
 **Decision:**
-- Pending completed-trip Fare blocks creation of another trip. It does **not** by itself block the driver from manually ending the shift/going Offline. The Fare obligation remains durable after shift end and must be submitted before a new trip can be created.
+- Pending completed-trip Fare blocks creation of another trip and blocks starting a subsequent shift after the previous shift has ended. It does **not** by itself block the driver from manually ending the current shift/going Offline. The Fare obligation remains durable after shift end and must be submitted before any next shift can start.
+- The same outstanding-Fare guard applies to 04:00 rotation. Rotation is deferred until all required Fare obligations from the outgoing shift are successfully submitted.
+- Submitting the final Fare makes the driver eligible to start; it does not automatically start a shift.
 - Pending Cancellation Fee blocks both creation of another trip and manual End Shift/Offline. An explicitly submitted ₹0 fee is valid and closes the obligation.
 - Financial submission never automatically creates the next trip. Only the driver's explicit Going to pickup action creates `trip_create`.
 
@@ -69,12 +71,12 @@
 
 The driver workflow contract remains the owner of driver business semantics. The location contract owns GPS evidence/time semantics. The trip-financial continuation contract owns post-trip hand-off and next-trip rules. The shared historical-correction contract owns cross-feature correction safeguards.
 
-## 3. Product decisions still open — do not guess
+## 3. Newly confirmed Driver Workflow product decisions
 
-1. **Odometer correction impact:** whether correcting a historical odometer fact changes only its target shift or requires deterministic recalculation/review of subsequent shift-distance allocations. Preserve original readings and source lineage either way.
-2. **Unusual odometer differences:** whether configurable warnings/review prompts are wanted and what thresholds should apply. Do not invent universal numeric limits; the forgiving-entry policy prefers warnings for unusual but potentially valid values unless a domain hard limit is approved.
-3. **Correction presentation details:** final placement/navigation/confirmation layout for the trip-financial correction action. Semantic safeguards are specified; visual acceptance remains open.
-4. **Starting a later shift with Fare still pending:** the current implementation allows `shift_start` while a previous completed-trip Fare remains outstanding. The product contract only settles next-trip blocking and manual End Shift; owner confirmation is required before treating later shift start as approved.
+1. **Next shift and 04:00 rotation:** outstanding required Fare obligations from the previous shift block starting the next shift, including system-derived 04:00 rotation. End Shift may still complete with a pending completed-trip Fare. Submitting the final Fare only restores eligibility; it never auto-starts a shift.
+2. **Historical odometer correction:** correction belongs in Timeline. Preserve original readings and immutable source events; append correction actor, timestamp, reason and lineage. Recalculate all affected derived shift distances and daily totals deterministically.
+3. **400 km advisory:** show a configurable warning when a reading is 400 km above the previous confirmed reading. This is not a hard limit and must not prevent a legitimate reading from being recorded. Persist warning and acknowledgement.
+4. **Shift End confirmation interaction:** recommended interaction is a pre-commit confirmation dialog showing the shift-end odometer, business kilometres, Offline consequence and pending-Fare consequence, with Cancel and Confirm. Do not add a post-commit five-second Undo. This interaction remains a proposed UX decision pending explicit owner ratification; do not silently treat it as approved.
 
 ## 4. Cross-layer GPS consistency check
 
