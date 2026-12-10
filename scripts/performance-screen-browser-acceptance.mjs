@@ -275,7 +275,7 @@ try {
   const configuredTargetPaise = Number(targetRupees) * 100;
   const selectedTarget = proratedTargetPaise(configuredTargetPaise, businessStartDate, today);
   if (!(await targetCard.innerText()).includes(moneyFromPaise(selectedTarget))) {
-    throw new Error("selected_period_target_does_not_match_calendar_day_proration");
+    throw new Error("selected_period_target_does_not_match_startup_only_proration");
   }
   await page.getByRole("button", { name: "Explain Lifetime target position", exact: true }).waitFor();
   await page.locator(".performance-lifetime-grid").getByText(/Lifetime ledger|Lifetime subtotal|Verified lifetime cost subtotal/).waitFor();
@@ -332,7 +332,7 @@ try {
   const monthKeys = [...new Set([businessStartDate.slice(0, 7), today.slice(0, 7)])];
   for (const month of monthKeys) {
     const expected = moneyFromPaise(monthTargetPaise(month, businessStartDate, today, configuredTargetPaise));
-    if (!monthlyText.includes(expected)) throw new Error("monthly_rollup_target_does_not_match_calendar_day_proration");
+    if (!monthlyText.includes(expected)) throw new Error("monthly_rollup_target_does_not_match_startup_only_proration");
   }
 
   await page.getByRole("tab", { name: "Driver Passbook", exact: true }).click();
