@@ -155,7 +155,7 @@ export function useDriverWorkspace(
       live = false;
       unsubscribe?.();
     };
-  }, [workRuntime, platformRepository]);
+  }, [workRuntime, platformRepository, timelineEnrichment]);
 
   async function retry(eventId: string) {
     if (!workflow || driverBusy) return;
