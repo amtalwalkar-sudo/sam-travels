@@ -24,7 +24,8 @@ const rows = [
   { installmentNumber: 3, dueDate: "2026-03-01", installmentAmountPaise: 3_100 },
 ];
 function createService(options: { settlement?: boolean; overlap?: boolean; records?: typeof complianceRecord[];
-  onComplianceRead?: () => void; onLoanRead?: () => void } = {}, provenanceRepository?: unknown) {
+  onComplianceRead?: () => void; onLoanRead?: () => void } = {}, provenanceRepository?: unknown,
+  manualPreBusinessCosts?: { listEntries(): Promise<readonly any[]> }) {
   const overview = {
     records: options.records ?? (options.overlap ? [complianceRecord, {
       ...complianceRecord, id: "feature:compliance:123e4567-e89b-42d3-a456-426614174002",
@@ -71,6 +72,8 @@ function createService(options: { settlement?: boolean; overlap?: boolean; recor
     }] : []; } } as never,
     () => "2026-11-13T00:00:00.000Z",
     provenanceRepository as never,
+    undefined,
+    manualPreBusinessCosts as never,
   );
 }
 
@@ -190,6 +193,55 @@ describe("BusinessStartDateCostAllocationService", () => {
     expect(records.get(complianceRecord.id)?.revision).toBe(complianceRecord.revision + 1);
   });
 
+
+  it("composes EMI, Compliance and dated manual costs exactly once in one shared 18-month pool", async () => {
+    const manualId = "feature:performance:pre-business-cost:55555555-5555-4555-8555-555555555555";
+    const report = await createService({}, undefined, {
+      async listEntries() { return [{
+        sourceId: manualId, revision: 1, amountPaise: 5_000, note: "Pre-launch setup",
+        origin: "manual", businessDate: "2026-01-15",
+        sourceRefs: [{ sourceId: manualId, revision: 1 },
+          { sourceId: "feature:performance:pre-business-cost-date-assignment:" + encodeURIComponent(manualId) + ":1", revision: 1 }],
+      }]; },
+    }).getCombinedReport();
+    const members = report.result.sources.filter(source =>
+      source.sourceKind === "emi" || source.sourceKind === "compliance" || source.sourceKind === "manual");
+    const summaries = report.result.sources.filter(source =>
+      source.sourceKind === "pre-business-pool" && source.disposition === "pre_business_pool_summary");
+    expect(members.some(source => source.sourceKind === "emi" && source.sourcePeriod?.from < report.businessStartDate)).toBe(true);
+    expect(members.some(source => source.sourceKind === "compliance" && source.sourcePeriod?.from < report.businessStartDate)).toBe(true);
+    expect(members).toContainEqual(expect.objectContaining({
+      sourceId: manualId, sourceKind: "manual", disposition: "allocated",
+      sourceRefs: expect.arrayContaining([expect.objectContaining({ sourceId: manualId, revision: 1 })]),
+    }));
+    expect(summaries).toHaveLength(1);
+    expect(summaries[0].sourceAmountPaise).toBe(15_000);
+    expect(summaries[0].daily.reduce((sum, row) => sum + row.amountPaise, 0)).toBe(15_000);
+    expect(report.result.sources.filter(source => source.sourceId === manualId)).toHaveLength(1);
+  });
+
+  it("isolates manual source failure while retaining successful EMI and Compliance allocation members", async () => {
+    const report = await createService({}, undefined, {
+      async listEntries() { throw new Error("manual_source_unavailable"); },
+    }).getCombinedReport();
+    expect(report.manualFailure).toContain("manual_source_unavailable");
+    expect(report.result.sources.some(source => source.sourceKind === "emi")).toBe(true);
+    expect(report.result.sources.some(source => source.sourceKind === "compliance")).toBe(true);
+  });
+
+  it("withholds undated manual costs for review and excludes post-start entries from the pre-business pool", async () => {
+    const report = await createService({}, undefined, {
+      async listEntries() { return [
+        { sourceId: "manual-undated", revision: 1, amountPaise: 600, note: "Unknown date", origin: "manual" },
+        { sourceId: "manual-post-start", revision: 1, amountPaise: 700, note: "Later expense", origin: "manual", businessDate: "2026-02-15" },
+      ]; },
+    }).getCombinedReport();
+    expect(report.result.sources).toContainEqual(expect.objectContaining({
+      sourceId: "manual-undated", disposition: "source_review_required",
+    }));
+    expect(report.result.sources.some(source => source.sourceId === "manual-post-start")).toBe(false);
+    expect(report.result.withheldAmountPaise).toBe(600);
+  });
 
   it("rebuilds current Compliance and effective prepayment EMI schedule allocations from owner services", async () => {
     const report = await createService().getReport();
