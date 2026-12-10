@@ -11,7 +11,7 @@ import {
 } from "../packages/storage-browser/src";
 import { DexieDriverWorkflowRepository } from "../packages/storage-browser/src/driver-workflow";
 import { createDriverCommand, createDriverCommandV2 } from "../packages/features/work-shift";
-import { WorkDriverSelectionService } from "../packages/application/src/work-driver-selection-service";
+import { WorkDriverSelectionService } from "../packages/features/work";
 import { DexieRecordRepository } from "../packages/storage-browser/src";
 import { rebuildTripHistoryProjection, readTripHistoryProjection } from "../packages/features/logbook";
 import type { GpsFix } from "../packages/core/src/types";

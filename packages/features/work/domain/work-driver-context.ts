@@ -51,7 +51,9 @@ function dataOf(record: RecordEnvelope<unknown>): Record<string, unknown> {
   return record.data as Record<string, unknown>;
 }
 
-export { resolveOperatingVehicle, type OperatingVehicleV1 } from "../../../domain/src/operating-vehicle";
+import { resolveOperatingVehicle } from "../../../domain/src/operating-vehicle";
+export { resolveOperatingVehicle };
+export type { OperatingVehicleV1 } from "../../../domain/src/operating-vehicle";
 /**
  * Resolves the one permitted operating pair from one repository snapshot.
  * This function is read-only: it never creates or repairs configuration.
