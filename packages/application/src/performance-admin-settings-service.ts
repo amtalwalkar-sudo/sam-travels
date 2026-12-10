@@ -146,8 +146,10 @@ implements PerformanceDriverTargetReadModel, PerformanceManualPreBusinessCostRea
     const settings = records.find(record => record.id === PERFORMANCE_ADMIN_SETTINGS_RECORD_ID);
     if (!settings) return undefined;
     if (settings.data.kind !== "settings") throw new Error("performance_admin_settings_identity_mismatch");
-    const manual = records.filter(record => record.data.kind === "pre_business_cost")
-      .map(record => record.id + "@" + record.revision + ":" + (record.businessDate ?? "undated"))
+    const manual = records.filter(record => record.data.kind === "pre_business_cost" ||
+        record.data.kind === "pre_business_cost_date_assignment")
+      .map(record => record.id + "@" + record.revision + ":" +
+        (record.data.kind === "pre_business_cost" ? (record.businessDate ?? "undated") : record.data.afterBusinessDate))
       .sort();
     return "performance-driver-target:" + settings.id + "@" + settings.revision + "|manual:" + manual.join(",");
   }
