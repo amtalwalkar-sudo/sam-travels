@@ -84,7 +84,7 @@ describe("Performance service Driver Target orchestration", () => {
         date: "2026-03-16", kind: "compliance", amountPaise: 500, verified: true,
         sourceRefs: [{ sourceId: "compliance-source", revision: 1 }],
       }] },
-      manualPreBusinessCosts: { listEntries: async () => [] },
+      manualPreBusinessCosts: { listDailyManualRecovery: async () => [] },
       completeness: { getCompleteness: async () => [{ source: "all", status: "complete" }] },
     };
     const result = await new PerformanceCalculationServiceV1(sources)
@@ -136,7 +136,7 @@ describe("Performance service Driver Target orchestration", () => {
         date: "2026-03-16", kind: "compliance", amountPaise: 500, verified: true,
         sourceRefs: [{ sourceId: "compliance-source", revision: 1 }],
       }] },
-      manualPreBusinessCosts: { listEntries: async () => [] },
+      manualPreBusinessCosts: { listDailyManualRecovery: async () => [] },
       completeness: { getCompleteness: async () => [{ source: "all", status: "complete" }] },
     };
     const result = await new PerformanceCalculationServiceV1(sources)
@@ -221,7 +221,7 @@ describe("Performance service Driver Target orchestration", () => {
         date, kind: "compliance" as const, amountPaise: 600, verified: true,
         sourceRefs: [{ sourceId: "compliance-" + date, revision: 1 }],
       })) },
-      manualPreBusinessCosts: { listEntries: async () => [] },
+      manualPreBusinessCosts: { listDailyManualRecovery: async () => [] },
       completeness: operatingCosts,
     };
     const service = new PerformanceCalculationServiceV1(sources);
