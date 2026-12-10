@@ -262,13 +262,14 @@ describe("BusinessStartDateCostAllocationService", () => {
     const report = await createService({}, undefined, {
       async listEntries() { return [
         { sourceId: "manual-undated", revision: 1, amountPaise: 600, note: "Unknown date", origin: "manual" },
-        { sourceId: "manual-post-start", revision: 1, amountPaise: 700, note: "Later expense", origin: "manual", businessDate: "2026-02-15" },
+        { sourceId: "manual-on-start", revision: 1, amountPaise: 700, note: "On start", origin: "manual", businessDate: "2026-02-15" },
+        { sourceId: "manual-after-start", revision: 1, amountPaise: 800, note: "Later expense", origin: "manual", businessDate: "2026-02-16" },
       ]; },
     }).getCombinedReport();
     expect(report.result.sources).toContainEqual(expect.objectContaining({
       sourceId: "manual-undated", disposition: "source_review_required",
     }));
-    expect(report.result.sources.some(source => source.sourceId === "manual-post-start")).toBe(false);
+    expect(report.result.sources.some(source => source.sourceId === "manual-on-start" || source.sourceId === "manual-after-start")).toBe(false);
     expect(report.result.withheldAmountPaise).toBe(600);
   });
 
