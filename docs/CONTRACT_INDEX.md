@@ -21,6 +21,18 @@ The repository is organised into six logical areas. Existing contract paths rema
 
 Start with the [Sam Travels System Blueprint](SAM_TRAVELS_SYSTEM_BLUEPRINT.md) for the end-to-end system map, then use the [Documentation Catalog](DOCUMENTATION_CATALOG.md) for the complete six-area inventory and each document's role. This index remains the authority map for normative owners; the catalog does not create or override authority.
 
+## Repository-wide architecture inheritance
+
+Architecture decoupling is a permanent requirement of the existing application architecture, not a separate project or parallel rulebook. Every new capability and every change to an existing capability inherits the same boundaries:
+
+- [Permanent Application Architecture](PERMANENT_APPLICATION_ARCHITECTURE.md) owns the approved architecture destination and scope limits.
+- [Architecture Foundation](ARCHITECTURE_FOUNDATION_CONTRACT.md) owns shared technical boundaries and composition guarantees.
+- [Feature Module](FEATURE_MODULE_CONTRACT.md) owns feature boundaries, public APIs and change isolation; [Shared Foundation Enforcement](SHARED_FOUNDATION_ENFORCEMENT_CONTRACT.md) is the mandatory inheritance checklist for every current and future workflow.
+- [Architecture Enforcement](ARCHITECTURE_ENFORCEMENT.md) defines automated checks, their limits and the evidence needed for completion.
+- The [Development Plan](../DEVELOPMENT_PLAN.md) carries these requirements into every delivery phase and implementation slice.
+
+For a new feature, bug fix, enhancement, calculation, screen, platform adapter, persistence change or refactor, read the relevant owner contracts, assess the affected boundaries, preserve existing guarantees, and add focused tests for any changed boundary. Update the owning contract and its evidence when requirements or implementation status change; do not copy the same rule into multiple documents. No separate re-decoupling pass should be needed for compliant future work.
+
 ## Conflict and precedence rules
 
 1. Approved product specifications own user-facing product decisions within their scope.
