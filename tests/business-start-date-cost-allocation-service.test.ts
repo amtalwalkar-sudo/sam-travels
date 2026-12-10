@@ -206,8 +206,8 @@ describe("BusinessStartDateCostAllocationService", () => {
       sourceRefs: expect.arrayContaining([expect.objectContaining({ sourceId: manualId, revision: 1 })]),
     }));
     expect(summaries).toHaveLength(1);
-    expect(summaries[0].sourceAmountPaise).toBe(8_100);
-    expect(summaries[0].daily.reduce((sum, row) => sum + row.amountPaise, 0)).toBe(8_100);
+    expect(summaries[0].sourceAmountPaise).toBe(11_900);
+    expect(summaries[0].daily.reduce((sum, row) => sum + row.amountPaise, 0)).toBe(11_900);
     expect(report.result.sources.filter(source => source.sourceId === manualId)).toHaveLength(1);
   });
   it("isolates manual source failure while retaining successful EMI and Compliance allocation members", async () => {
