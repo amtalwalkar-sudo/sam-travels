@@ -22,8 +22,9 @@ export function useDriverOdometerDrafts(
 
   const refresh = useCallback(async () => {
     await writes.current.catch(() => undefined);
-    const state = driver?.shiftId ? "active" : "idle";
-    const next = await repository.current!.reconcile(state, driver?.shiftId);
+    const next = driver
+      ? await repository.current!.reconcile(driver.shiftId ? "active" : "idle", driver.shiftId)
+      : await repository.current!.read();
     setDraft(next);
     setReady(true);
   }, [driver?.state, driver?.shiftId]);
