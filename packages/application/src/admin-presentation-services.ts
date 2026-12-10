@@ -15,8 +15,8 @@ import type { BusinessStartDateCostAllocationService } from "./business-start-da
 import type { getApplicationBusinessExpensesService } from "./business-expenses-runtime";
 import type { PerformanceAdminSettingsServiceV1 } from "./performance-admin-settings-service";
 import type { PerformanceCalculationServiceV1 } from "./performance-calculation-service";
-import type { WorkDriverSelectionPortV1 } from "./work-driver-selection-service";
-import type { OperatingConfigurationServiceV1 } from "./operating-configuration-service";
+import type { WorkDriverSelectionPortV1 } from "./work-driver-selection-port";
+import type { OperatingConfigurationServiceV1 } from "./operating-configuration-port";
 
 /**
  * Explicit application-service dependencies supplied by the composition root
