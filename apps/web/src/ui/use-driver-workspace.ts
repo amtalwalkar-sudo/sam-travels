@@ -349,6 +349,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
     ...odometerWorkspace,
     shiftOn, tripOn, localClock, elapsed,
     actions: { retry, dispatch,
+      updateOdometerDraft: odometerWorkspace.updateOdometerDraft,
       updateCancellationFeeDraft: cancellationFees.updateCancellationFeeDraft,
       submitCancellationFee: cancellationFees.submitCancellationFee,
       updateCompletedTripFinancialDraft: completedTripFinancials.updateCompletedTripFinancialDraft,
