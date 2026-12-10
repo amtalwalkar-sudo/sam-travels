@@ -175,7 +175,7 @@ class DriverWorkflowParityInterruptionTest {
             assertEquals(6, ended.getInt("revision"))
 
             val sharedFixture = JSONObject(assets.open("driver-workflow-parity-v1.json").bufferedReader().use { it.readText() })
-                .getJSONObject("boundaryDistance")
+                .getJSONObject("confirmedRotationDistance")
             val vehicleId = "feature:vehicle:MH01EF9012"
             val dailyId = "work:daily-business-km:" + java.net.URLEncoder.encode(vehicleId, "UTF-8") +
                 ":" + sharedFixture.getString("operationalDate")
