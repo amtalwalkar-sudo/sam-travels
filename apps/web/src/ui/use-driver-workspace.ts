@@ -262,6 +262,9 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
         : createDriverCommandV2(driver, eventType, "pwa", crypto.randomUUID(), undefined, odometer, rotation);
       const result = await workflow.dispatchBackground(command);
       setDriver(result.snapshot);
+      if (eventType === "shift_start" || eventType === "shift_end" || eventType === "shift_rotate") {
+        await odometerWorkspace.clearOdometerDraftAfter(eventType, result.snapshot.shiftId);
+      }
       const items = await workflow.pending();
       setPending(items);
       const evidence = await workflow.evidence();
