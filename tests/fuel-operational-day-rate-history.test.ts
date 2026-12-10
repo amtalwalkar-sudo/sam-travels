@@ -59,6 +59,37 @@ describe("Fuel prospective rate operational-day effectiveness", () => {
     expect(rate.effectiveFrom <= firstWorkingOperationalDateAfterDayOff).toBe(true);
   });
 
+  it("applies the effective rate on the first working day after a non-working effective date", () => {
+    const fuelPurchases = [
+      { id: "opening", revision: 1, data: fuel("opening", "2026-12-09T04:00:00.000Z", 100, 10_000) },
+      { id: "closing", revision: 1, data: fuel("closing", "2026-12-10T21:00:00.000Z", 110, 20_000) },
+    ];
+    const intervals = calculateFuelIntervals(fuelPurchases.map(item => item.data));
+    const rates = calculateFuelCostRateHistory(fuelPurchases.map(item => item.data), intervals);
+    const date = "2026-12-12"; // 11 Dec is a non-working day; rate is already effective.
+    const bucket = { businessKm: 10, fuelCostPaise: 0, maintenanceCostPaise: 0,
+      activeDrivingDay: true, refs: [] as { sourceId: string; revision: number }[],
+      fuelRefs: [] as { sourceId: string; revision: number }[],
+      maintenanceRefs: [] as { sourceId: string; revision: number }[] };
+    const completeness = [{ source: "fuel-rate-history", status: "complete" as const }];
+    applyFullCostFuelProjectionV1({
+      vehicleId,
+      fuelPurchases,
+      fuelRates: rates,
+      fuelIntervals: intervals,
+      distanceByDate: new Map([[date, {
+        record: { id: "work:daily-business-km:vehicle:" + date, revision: 4 },
+        businessKm: 10, entries: [], complete: true,
+      }]]),
+      activityByDate: new Map([[date, bucket]]),
+      correctionRefsBySourceId: new Map(),
+      completeness,
+    } as never);
+    expect(rates[0].effectiveFrom).toBe("2026-12-11");
+    expect(bucket.fuelCostPaise).toBe(20_000);
+    expect(completeness).toEqual([{ source: "fuel-rate-history", status: "complete" }]);
+  });
+
   it("groups checkpoints completed on the same operational date even across calendar midnight", () => {
     const history = calculateFuelCostRateHistory([
       fuel("opening-1", "2026-12-09T04:00:00.000Z", 100, 10_000),
