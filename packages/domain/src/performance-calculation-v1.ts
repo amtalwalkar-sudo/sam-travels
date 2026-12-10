@@ -37,6 +37,10 @@ export type PreBusinessRecoverySourceV1 = Readonly<{
   sourceRefs?: readonly PerformanceSourceRefV1[];
   businessDate?: string; reviewRequired?: string;
 }>;
+export type PerformancePreBusinessRecoveryDailyV1 = Readonly<{
+  date: string; amountPaise: number; sourceId: string; revision: number; origin: "manual"; note: string;
+  scheduleVersion?: number; sourceRefs?: readonly PerformanceSourceRefV1[];
+}>;
 export type PerformanceCompletenessV1 = Readonly<{
   source: string;
   status: "complete" | "incomplete" | "unavailable" | "review-required";
@@ -50,6 +54,7 @@ export type PerformanceCalculationInputV1 = Readonly<{
   revenue: readonly PerformanceDailyRevenueInputV1[];
   costs: readonly PerformanceDailyCostInputV1[];
   preBusinessRecovery: readonly PreBusinessRecoverySourceV1[];
+  preBusinessRecoveryDaily?: readonly PerformancePreBusinessRecoveryDailyV1[];
   completeness: readonly PerformanceCompletenessV1[];
   /** Shared Business Start Date source revision identity captured for this calculation. */
   sourceSnapshotId?: string;
@@ -235,7 +240,26 @@ export function calculatePerformanceV1(input: PerformanceCalculationInputV1): Pe
   if (periodToDay < periodFromDay) throw new Error("performance_period_invalid");
   if (periodToDay < businessStartDay) throw new Error("performance_period_before_business_start");
   safeAmount(input.monthlyDriverTargetPaise, "performance_monthly_target_invalid");
-  const recovery = allocatePreBusinessRecoveryV1(input.businessStartDate, input.preBusinessRecovery);
+  const recovery = input.preBusinessRecoveryDaily
+    ? (() => {
+        const from = input.businessStartDate, toExclusive = addMonthsClamped(input.businessStartDate, PRE_BUSINESS_RECOVERY_MONTHS_V1);
+        const daily = [...input.preBusinessRecoveryDaily].sort((a,b) =>
+          a.date.localeCompare(b.date) || a.sourceId.localeCompare(b.sourceId));
+        const seen = new Set<string>();
+        let totalPaise = 0;
+        for (const row of daily) {
+          assertDate(row.date); safeAmount(row.amountPaise, "performance_recovery_amount_invalid");
+          if (row.date < from || row.date >= toExclusive || !row.sourceId.trim() ||
+              !Number.isSafeInteger(row.revision) || row.revision < 1 ||
+              typeof row.note !== "string" || !row.note.trim()) throw new Error("performance_recovery_daily_source_invalid");
+          const key = row.sourceId + ":" + row.date;
+          if (seen.has(key)) throw new Error("performance_recovery_daily_duplicate");
+          seen.add(key); validateRefs(row.sourceRefs ?? []);
+          totalPaise = safeAdd(totalPaise, row.amountPaise);
+        }
+        return Object.freeze({ from, toExclusive, totalPaise, daily: Object.freeze(daily.map(row => Object.freeze({ ...row }))) });
+      })()
+    : allocatePreBusinessRecoveryV1(input.businessStartDate, input.preBusinessRecovery);
   const revenueByDate = new Map<string, number>();
   const refs: PerformanceSourceRefV1[] = [];
   const passbookSourceRefsByDate = new Map<string, PerformancePassbookSourceRefV1[]>();
