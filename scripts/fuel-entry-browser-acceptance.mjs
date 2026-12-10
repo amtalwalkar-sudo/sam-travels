@@ -378,7 +378,7 @@ try {
     assert.equal(Object.hasOwn(purchase.data, "locationEvidence"), false);
   }
   await context.setOffline(false);
-  console.log("Fuel Entry acceptance passed: real Admin-created Vehicle, partial draft visibly resumed after reload, three purchases including a completed full-tank interval, offline submission committed once, derived quantity preview verified, Fuel GPS coordinates and fix timestamp persisted in a separate durable evidence record, and next-day Work distance was confirmed through GPS-backed shift events.");
+  console.log("Fuel Entry acceptance passed: real Admin-created Vehicle, partial draft visibly resumed after reload, three purchases including a completed full-tank interval, offline submission committed once, derived quantity preview verified, Fuel GPS evidence persisted separately, and a previously confirmed Work odometer allocation was consumed while Driver Work remained idle.");
   await assertBrowserFuelPerformanceAndBackupJourney(page, purchases);
 } finally {
   await browser?.close();
