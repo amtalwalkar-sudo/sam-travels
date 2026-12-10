@@ -137,8 +137,8 @@ describe("Phase 4B canonical browser backup participant inventory", () => {
   it("cross-checks every persistent feature's record-schema owner and central migration implementation", () => {
     const schemaOwners = [
       { featureId: "platform", participantId: "platform-records", restoreValidatorId: "platform-records-v1", path: "../packages/core/src/persistence-contract.ts", symbols: ["assertRecordEnvelope"] },
-      { featureId: "work", participantId: "work-driver-state", restoreValidatorId: "work-driver-state-v1", path: "../packages/domain/src/driver-workflow.ts", symbols: ["assertDriverStateContract", "assertDriverIntentContract", "assertDriverEventContract", "assertDriverOutboxContract"] },
-      { featureId: "logbook", participantId: "logbook-events", restoreValidatorId: "logbook-events-v1", path: "../packages/domain/src/driver-workflow.ts", symbols: ["assertDriverEventContract"] },
+      { featureId: "work", participantId: "work-driver-state", restoreValidatorId: "work-driver-state-v1", path: "../packages/features/work/domain/driver-workflow.ts", symbols: ["assertDriverStateContract", "assertDriverIntentContract", "assertDriverEventContract", "assertDriverOutboxContract"] },
+      { featureId: "logbook", participantId: "logbook-events", restoreValidatorId: "logbook-events-v1", path: "../packages/features/work/domain/driver-workflow.ts", symbols: ["assertDriverEventContract"] },
       { featureId: "finance", participantId: "finance-records", restoreValidatorId: "finance-records-v1", path: "../packages/features/finance/index.ts", symbols: ["assertFinanceLoanRecordV1", "assertFinanceLoanPrepaymentStateV1"] },
       { featureId: "vehicle", participantId: "vehicle-records", restoreValidatorId: "vehicle-records-v1", path: "../packages/features/vehicle/index.ts", symbols: ["assertVehicleRecordV1"] },
       { featureId: "performance", participantId: "performance-records", restoreValidatorId: "performance-records-v1", path: "../packages/features/performance/index.ts", symbols: ["assertPerformanceRecordV1"] },
