@@ -178,7 +178,9 @@ Driver business semantics remain owned by this contract: the PWA controls shift 
 ## 8. Timing, GPS, and durability integration
 
 - Every driver transition creates a distinct event-scoped GPS evidence sidecar for shift start, shift end, trip creation/Going to pickup, Start ride, End ride, and Cancel ride. A trip-creation fix must never be reused as Start ride evidence.
-- The evidence policy `gps-event-fix-v1` requires horizontal accuracy no worse than 50 metres and a fix no more than 30 seconds from the original transition timestamp. The policy validates the actual fix timestamp and the original transition window; it is not a promise that every environment can obtain a compliant fix.
+- New Driver-event evidence uses the immutable policy identifier `gps-event-fix-v2`: horizontal accuracy no worse than 50 metres and an actual fix timestamp no more than 120 seconds from the original immutable transition timestamp. The policy validates the fix's actual timestamp; it is not a promise that every environment can obtain a compliant fix.
+- Historical Driver sidecars tagged `gps-event-fix-v1` retain their original 30-second window and are never relabelled. Fuel purchase evidence remains a separate 30-second policy. Recovery, retry scheduling, reactivation, verification and UI eligibility must use the sidecar's stored policy version rather than infer a policy from the event type.
+- New Driver-event capture is bounded to 12 provider acquisition attempts within the same original 120-second window. The attempt count is durable across worker/process recovery; a thirteenth provider request is not permitted. Execution deferrals before a provider request do not consume an attempt.
 - Business event/state/projection/outbox commitment and GPS sidecar acquisition/verification are separate durable operations. GPS acquisition failure must not erase, roll back, or duplicate a committed business action. UI and diagnostics must report business-event status and evidence status separately.
 - A retry may verify evidence only while the original event-time window remains valid. After expiry, preserve the failure/needs-attention status and original timestamps; do not use a later fix as proof of the original event location.
 - Keep non-blocking gestures, durable intents, atomic business transitions, idempotency, ordered business commands, independent evidence recovery and outbox rules.
@@ -227,3 +229,14 @@ New PWA and Android commands use workflowVersion: 2 and the distinct sequence:
 The work:selected-driver reference is Work-owned. Driver profile, assignment history and Vehicle remain Admin/Vehicle-owned. Selection is locked for the full active shift. Browser IndexedDB and Android Room validate and commit the same snapshots atomically with the event, state, intent and outbox.
 
 Existing v1 trip_start, trip_end and ride_cancel events and pending intents remain readable with their original semantics. They are never reinterpreted as v2 events; missing historical snapshots are never invented. The detailed field contract, transaction boundary and parity tests are defined in WORK_DRIVER_TRIP_SNAPSHOT_INTEGRATION_CONTRACT.md.
+
+
+## 11. Driver workflow acceptance sequence and release boundary
+
+The Driver workflow is being closed in controlled stages. The current automated implementation head `1bfa92278f6c1472c470d9ac2053e0e127b05efb` passed all six required CI jobs and the separate Android Driver GPS acceptance workflow on 2026-12-10. These are automated Browser/Android-emulator, Room, backup/restore and integration results; they are not physical-device acceptance.
+
+Physical Android phone/OEM acceptance is intentionally deferred until WP-08 and all related pull requests are completed and merged. Do not use the present automated green result to start phone acceptance early, and do not treat the deferral as a product requirement being waived. After the merge boundary, run the documented Driver workflow checklist on the target physical device and record device/OEM, app build, OS version, test conditions, outcomes and defects.
+
+After physical-device acceptance, perform a dedicated Driver-screen UI polish pass against the approved Driver workflow, overlay and mobile UX contracts. UI polish must not change business rules, persistence ownership, GPS policy or acceptance semantics without an explicit contract update and regression coverage. Only after the Driver-screen pass should work move to other screens, using their owning documentation and acceptance matrices as the implementation authority.
+
+Until those later stages are complete, WP-07 remains open for release/physical acceptance even though its current automated gates are green. Keep WP-08 sequencing and PR merge authorization governed by the project roadmap; this contract does not itself authorize a merge.
