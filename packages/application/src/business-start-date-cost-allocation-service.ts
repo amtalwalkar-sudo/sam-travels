@@ -252,7 +252,6 @@ export class BusinessStartDateCostAllocationService {
       result,
     });
   }
-
   private async getReportForSources(
     mode: "all" | "compliance" | "emi",
   ): Promise<BusinessStartDateCostAllocationReportV1> {
