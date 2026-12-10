@@ -76,20 +76,16 @@ describe("FullCostBreakevenService source integration", () => {
           result: { sources: [{
             sourceId: "loan:emi:1", sourceKind: "emi", sourceVersion: 3, scheduleVersion: 2,
             sourceAmountPaise: 500, disposition: "allocated",
-            daily: [{ date: "2026-11-01", amountPaise: 500, sourceId: "loan:emi:1",
-              sourceKind: "emi", sourceVersion: 3, scheduleVersion: 2 }],
+            daily: [{ date: "2026-11-01", amountPaise: 500, sourceId: "loan:emi:1", sourceKind: "emi", sourceVersion: 3, scheduleVersion: 2 }],
           }, {
             sourceId: "manual-pre-business-1", sourceKind: "manual", sourceVersion: 1,
             sourceAmountPaise: 500, disposition: "allocated",
             sourcePeriod: { from: "2025-12-01", to: "2025-12-01", label: "Pre-launch setup" },
-            daily: [{ date: "2026-11-01", amountPaise: 500, sourceId: "manual-pre-business-1",
-              sourceKind: "manual", sourceVersion: 1,
-              sourceRefs: [{ sourceId: "manual-pre-business-1", revision: 1 }] }],
+            daily: [{ date: "2026-11-01", amountPaise: 500, sourceId: "manual-pre-business-1", sourceKind: "manual", sourceVersion: 1, sourceRefs: [{ sourceId: "manual-pre-business-1", revision: 1 }] }],
           }, {
             sourceId: "pre-business-pool-summary", sourceKind: "pre-business-pool", sourceVersion: 1,
             sourceAmountPaise: 1_000, disposition: "pre_business_pool_summary",
-            daily: [{ date: "2026-11-01", amountPaise: 1_000, sourceId: "pre-business-pool-summary",
-              sourceKind: "pre-business-pool", sourceVersion: 1 }],
+            daily: [{ date: "2026-11-01", amountPaise: 1_000, sourceId: "pre-business-pool-summary", sourceKind: "pre-business-pool", sourceVersion: 1 }],
           }] },
         }),
       } as never,
@@ -364,7 +360,6 @@ describe("FullCostBreakevenService source integration", () => {
       .rejects.toThrow("operating_configuration_stale");
   });
 });
-
 describe("FullCostBreakevenService source snapshot consistency", () => {
   it("rejects a mixed-revision direct Full-Cost read when a source changes during projection", async () => {
     const vehicleId = "feature:vehicle:MH01AB1234";
@@ -397,9 +392,6 @@ describe("FullCostBreakevenService source snapshot consistency", () => {
       { submittedTripFinancialRecords: async () => [] } as never,
       records as never,
     );
-    await expect(service.getSourceProjection("2026-11-01", "2026-11-01"))
-      .rejects.toThrow("full_cost_breakeven_source_snapshot_changed_during_calculation");
-    expect(repositoryReads).toBe(3);
+    await expect(service.getSourceProjection("2026-11-01", "2026-11-01")).rejects.toThrow("full_cost_breakeven_source_snapshot_changed_during_calculation"); expect(repositoryReads).toBe(3);
   });
-
 });
