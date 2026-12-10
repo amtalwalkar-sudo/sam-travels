@@ -245,16 +245,9 @@ class DriverWorkflowCapacitorBridgeTest {
                 instrumentation.runOnMainSync {
                     activity!!.getBridge().getWebView().evaluateJavascript(expression, null)
                 }
-                val committed = awaitJavascript(
-                    activity!!, "window.__coordinatorCommit === 'committed'", 20_000,
-                )
-                val finalCommitStatus = javascriptValue(
-                    activity!!, "window.__coordinatorCommit || 'missing'",
-                )
-                assertTrue(
-                    "$eventType should commit through the production Capacitor Room adapter; status=$finalCommitStatus",
-                    committed,
-                )
+                val committed = awaitJavascript(activity!!, "window.__coordinatorCommit === 'committed'", 20_000)
+                assertTrue("$eventType should commit through the production Capacitor Room adapter; status=" +
+                    javascriptValue(activity!!, "window.__coordinatorCommit || 'missing'"), committed)
             }
 
             commit("coordinator-trip-create", "trip_create", "shift_active", 0)
