@@ -41,6 +41,7 @@ export type PreBusinessRecoverySourceV1 = Readonly<{
   /** Append-only correction records that explain the projected source amount. */
   sourceRefs?: readonly PerformanceSourceRefV1[];
   businessDate?: string;
+  reviewRequired?: string;
 }>;
 export type PerformanceCompletenessV1 = Readonly<{
   source: string;
@@ -252,8 +253,8 @@ export function calculatePerformanceV1(input: PerformanceCalculationInputV1): Pe
   };
   const completeness = input.completeness.map(item => Object.freeze({ ...item }));
   for (const source of input.preBusinessRecovery) {
-    if (source.businessDate === undefined) completeness.push({ source: "manual-pre-business-cost:" + source.sourceId,
-      status: "review-required", detail: "Manual pre-business cost has no reviewed effective date and is excluded from recovery." });
+    if (source.reviewRequired || source.businessDate === undefined) completeness.push({ source: "manual-pre-business-cost:" + source.sourceId,
+      status: "review-required", detail: source.reviewRequired ?? "Manual pre-business cost has no reviewed effective date and is excluded from recovery." });
   }
   for (const row of input.revenue) {
     const day = assertDate(row.date);
@@ -295,7 +296,7 @@ export function calculatePerformanceV1(input: PerformanceCalculationInputV1): Pe
       ...(row.scheduleVersion !== undefined ? { scheduleVersion: row.scheduleVersion } : {}) },
       ...(row.sourceRefs ?? [])]);
   }
-  for (const source of input.preBusinessRecovery) {
+  for (const source of input.preBusinessRecovery.filter(item => item.businessDate !== undefined && item.businessDate < input.businessStartDate)) {
     refs.push({ sourceId: source.sourceId, revision: source.revision,
       ...(source.scheduleVersion !== undefined ? { scheduleVersion: source.scheduleVersion } : {}) });
     refs.push(...(source.sourceRefs ?? []));
