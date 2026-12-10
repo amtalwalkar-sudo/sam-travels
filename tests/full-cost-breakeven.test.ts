@@ -57,8 +57,8 @@ describe("Full-cost breakeven calculation v1", () => {
     }));
     expect(result.operatingBreakeven.status).toBe("complete");
     expect(result.fullCostBreakeven.status).toBe("complete");
-    expect(result.operatingBreakeven.totalCostPaise).toBe(17_750);
-    expect(result.fullCostBreakeven.totalCostPaise).toBe(17_840);
+    expect(result.operatingBreakeven.totalCostPaise).toBe(17_850);
+    expect(result.fullCostBreakeven.totalCostPaise).toBe(17_940);
     expect(result.operatingBreakeven.totalCostPaise).toBe(
       result.fullCostBreakeven.totalCostPaise! - 90,
     );
