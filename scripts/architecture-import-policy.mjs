@@ -66,13 +66,13 @@ export function targetLayer(resolved) {
 }
 
 const forbiddenByLayer = {
-  core: new Set(["domain", "application", "storage", "ui", "web-app", "presentation", "feature-root", "feature-application", "feature-ports", "feature-adapters", "feature-presentation", "feature-tests"]),
+  core: new Set(["domain", "application", "storage", "ui", "web-app", "presentation", "feature-root", "feature-domain", "feature-application", "feature-ports", "feature-adapters", "feature-presentation", "feature-tests"]),
   domain: new Set(["application", "storage", "ui", "web-app", "presentation", "feature-root", "feature-domain", "feature-application", "feature-ports", "feature-adapters", "feature-presentation", "feature-tests"]),
   application: new Set(["storage", "ui", "web-app", "presentation", "feature-root", "feature-domain", "feature-application", "feature-ports", "feature-adapters", "feature-presentation", "feature-tests"]),
   presentation: new Set(["core", "domain", "application", "storage", "ui", "web-app", "feature-root", "feature-domain", "feature-application", "feature-ports", "feature-adapters", "feature-presentation", "feature-tests"]),
   storage: new Set(["ui", "web-app", "presentation", "feature-root", "feature-domain", "feature-application", "feature-ports", "feature-adapters", "feature-presentation", "feature-tests"]),
   "feature-domain": new Set(["application", "storage", "ui", "web-app", "presentation", "feature-root", "feature-application", "feature-ports", "feature-adapters", "feature-presentation", "feature-tests"]),
-  "feature-ports": new Set(["application", "storage", "ui", "web-app", "presentation", "feature-root", "feature-domain", "feature-application", "feature-adapters", "feature-presentation", "feature-tests"]),
+  "feature-ports": new Set(["application", "storage", "ui", "web-app", "presentation", "feature-root", "feature-application", "feature-adapters", "feature-presentation", "feature-tests"]),
   "feature-application": new Set(["storage", "ui", "web-app", "presentation", "feature-adapters", "feature-presentation", "feature-tests"]),
   "feature-adapters": new Set(["ui", "web-app", "presentation", "feature-presentation", "feature-tests"]),
   "feature-presentation": new Set(["application", "storage", "web-app", "feature-root", "feature-ports", "feature-adapters", "feature-tests"]),
