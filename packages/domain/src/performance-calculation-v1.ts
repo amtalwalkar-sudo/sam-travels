@@ -40,6 +40,7 @@ export type PreBusinessRecoverySourceV1 = Readonly<{
   scheduleVersion?: number;
   /** Append-only correction records that explain the projected source amount. */
   sourceRefs?: readonly PerformanceSourceRefV1[];
+  businessDate?: string;
 }>;
 export type PerformanceCompletenessV1 = Readonly<{
   source: string;
@@ -167,7 +168,8 @@ export function allocatePreBusinessRecoveryV1(
   }>[];
 }> {
   const startDay = assertDate(businessStartDate), toExclusive = addMonthsClamped(businessStartDate, PRE_BUSINESS_RECOVERY_MONTHS_V1);
-  const orderedSources = [...sources].sort((left, right) => left.sourceId.localeCompare(right.sourceId)), seen = new Set<string>();
+  const orderedSources = [...sources].filter(source => source.businessDate !== undefined && source.businessDate < businessStartDate)
+    .sort((left, right) => left.sourceId.localeCompare(right.sourceId)), seen = new Set<string>();
   let totalPaise = 0;
   for (const source of orderedSources) {
     safeAmount(source.amountPaise, "performance_recovery_amount_invalid");
@@ -249,6 +251,10 @@ export function calculatePerformanceV1(input: PerformanceCalculationInputV1): Pe
     passbookSourceRefsByDate.set(date, dailyRefs);
   };
   const completeness = input.completeness.map(item => Object.freeze({ ...item }));
+  for (const source of input.preBusinessRecovery) {
+    if (source.businessDate === undefined) completeness.push({ source: "manual-pre-business-cost:" + source.sourceId,
+      status: "review-required", detail: "Manual pre-business cost has no reviewed effective date and is excluded from recovery." });
+  }
   for (const row of input.revenue) {
     const day = assertDate(row.date);
     safeAmount(row.grossFarePaise, "performance_revenue_invalid");
