@@ -78,6 +78,18 @@ describe("FullCostBreakevenService source integration", () => {
             sourceAmountPaise: 500, disposition: "allocated",
             daily: [{ date: "2026-11-01", amountPaise: 500, sourceId: "loan:emi:1",
               sourceKind: "emi", sourceVersion: 3, scheduleVersion: 2 }],
+          }, {
+            sourceId: "manual-pre-business-1", sourceKind: "manual", sourceVersion: 1,
+            sourceAmountPaise: 500, disposition: "allocated",
+            sourcePeriod: { from: "2025-12-01", to: "2025-12-01", label: "Pre-launch setup" },
+            daily: [{ date: "2026-11-01", amountPaise: 250, sourceId: "manual-pre-business-1",
+              sourceKind: "manual", sourceVersion: 1,
+              sourceRefs: [{ sourceId: "manual-pre-business-1", revision: 1 }] }],
+          }, {
+            sourceId: "pre-business-pool-summary", sourceKind: "pre-business-pool", sourceVersion: 1,
+            sourceAmountPaise: 500, disposition: "pre_business_pool_summary",
+            daily: [{ date: "2026-11-01", amountPaise: 500, sourceId: "pre-business-pool-summary",
+              sourceKind: "pre-business-pool", sourceVersion: 1 }],
           }] },
         }),
       } as never,
@@ -113,10 +125,10 @@ describe("FullCostBreakevenService source integration", () => {
     expect("value" in result.sharedPrerequisites.confirmedBusinessDistance).toBe(false);
     expect(result.daily[0].activeDrivingDay).toBe(true);
     expect(result.provenance.sourceIds).toContain(dailyId);
-    expect(result.totalCostPaise).toBe(26_650);
+    expect(result.totalCostPaise).toBe(26_900);
     expect(result.daily[0].costs).toMatchObject({
       fuel: 15_000, maintenance: 2_000, "platform-fee": 100,
-      "traffic-challan": 9_000, emi: 500, miscellaneous: 50,
+      "traffic-challan": 9_000, emi: 500, "pre-business-manual-recovery": 250, miscellaneous: 50,
     });
     expect(result.provenance.sourceIds).toContain("paid-challan-1");
     expect(result.provenance.sourceIds).not.toContain("unpaid-challan-1");
@@ -125,6 +137,8 @@ describe("FullCostBreakevenService source integration", () => {
     expect(result.provenance.sourceIds).toContain("maintenance-accrual-1");
     expect(result.provenance.sourceIds).toContain("maintenance-rate-history-1");
     expect(result.provenance.sourceIds).toContain("loan:emi:1");
+    expect(result.provenance.sourceIds).toContain("manual-pre-business-1");
+    expect(result.provenance.sourceIds).not.toContain("pre-business-pool-summary");
     expect(result.provenance.sourceIds).toContain("work:trip-financial-obligation:trip-1");
     expect(result.daily[0].complete).toBe(false);
     expect(result.provenance.completeness).toContainEqual(expect.objectContaining({ source: "trip-financials", status: "incomplete" }));
