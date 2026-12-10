@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { calculateFullCostBreakevenV1, type BreakevenInputV1 } from "../packages/domain/src/full-cost-breakeven";
-
 function fixture(overrides: Partial<BreakevenInputV1> = {}): BreakevenInputV1 {
   const input: BreakevenInputV1 = {
     from: "2026-11-01", to: "2026-11-02",
@@ -27,7 +26,6 @@ function fixture(overrides: Partial<BreakevenInputV1> = {}): BreakevenInputV1 {
       ? [] : [{ source: "manual-pre-business-costs", status: "complete" as const }]),
   ] };
 }
-
 describe("Full-cost breakeven calculation v1", () => {
   it("calculates activity-based fuel and maintenance plus dated time costs", () => {
     const result = calculateFullCostBreakevenV1(fixture());
@@ -38,7 +36,6 @@ describe("Full-cost breakeven calculation v1", () => {
     expect(result.monthly).toEqual([{ month: "2026-11", totalCostPaise: 17_600 }]);
     expect(result.yearly).toEqual([{ year: "2026", totalCostPaise: 17_600 }]);
   });
-
   it("includes manual pre-business recovery in both outputs and excludes paid challans only from Operating", () => {
     const result = calculateFullCostBreakevenV1(fixture({
       businessStartDate: "2026-03-15",
@@ -68,7 +65,6 @@ describe("Full-cost breakeven calculation v1", () => {
       result.fullCostBreakeven.totalCostPaise! - 90,
     );
   });
-
   it("counts only explicitly qualified active driving days and includes zero-km active days in the average", () => {
     const result = calculateFullCostBreakevenV1(fixture({
       dailyActivity: [
@@ -82,7 +78,6 @@ describe("Full-cost breakeven calculation v1", () => {
     expect(result.activeDrivingDayCount).toBe(2);
     expect(result.averageBusinessKmPerActiveDrivingDay).toBe(50);
   });
-
   it("includes all confirmed business distance and uses active driving days only as the average denominator", () => {
     const result = calculateFullCostBreakevenV1(fixture({
       to: "2026-11-03",
@@ -104,7 +99,6 @@ describe("Full-cost breakeven calculation v1", () => {
       { period: "2026-11", businessKm: 150, activeDrivingDayCount: 2, averageBusinessKmPerActiveDrivingDay: 75 },
     ]);
   });
-
   it("does not count a shift-only day or a ride-only day as active without explicit qualification", () => {
     const result = calculateFullCostBreakevenV1(fixture({
       dailyActivity: [
@@ -117,7 +111,6 @@ describe("Full-cost breakeven calculation v1", () => {
     expect(result.activeDrivingDayCount).toBe(0);
     expect(result.averageBusinessKmPerActiveDrivingDay).toBeNull();
   });
-
   it("reconciles arbitrary ranges by summing canonical daily rows", () => {
     const result = calculateFullCostBreakevenV1(fixture());
     expect(result.totalCostPaise).toBe(result.daily.reduce((sum, row) => sum + row.totalCostPaise, 0));
@@ -125,7 +118,6 @@ describe("Full-cost breakeven calculation v1", () => {
     expect(result.monthly.reduce((sum, row) => sum + row.totalCostPaise, 0)).toBe(result.totalCostPaise);
     expect(result.yearly.reduce((sum, row) => sum + row.totalCostPaise, 0)).toBe(result.totalCostPaise);
   });
-
   it("retains source revisions and marks periods incomplete when a source is not complete", () => {
     const result = calculateFullCostBreakevenV1(fixture({
       completeness: [
@@ -138,7 +130,6 @@ describe("Full-cost breakeven calculation v1", () => {
     expect(result.daily.every(row => row.complete === false)).toBe(true);
     expect(result.provenance.completeness[0].detail).toBe("awaiting full checkpoint");
   });
-
   it("rejects invalid date windows and missing effective fuel rate for business distance", () => {
     expect(() => calculateFullCostBreakevenV1(fixture({ from: "2026-11-03" }))).toThrow("breakeven_period_invalid");
     expect(() => calculateFullCostBreakevenV1(fixture({
@@ -146,7 +137,6 @@ describe("Full-cost breakeven calculation v1", () => {
         distanceSourceId: "d", distanceSourceRevision: 1 }],
     }))).toThrow("breakeven_fuel_rate_unavailable");
   });
-
   it("withholds an unavailable Fuel component without withholding verified Maintenance", () => {
     const result = calculateFullCostBreakevenV1(fixture({
       dailyActivity: [{
@@ -167,7 +157,6 @@ describe("Full-cost breakeven calculation v1", () => {
     expect("value" in result.componentResults.fuel).toBe(false);
     expect(result.componentResults.maintenance).toMatchObject({ status: "available", value: 200 });
   });
-
   it("accepts explicit daily source amounts and preserves every source revision", () => {
     const result = calculateFullCostBreakevenV1(fixture({
       dailyActivity: [{
@@ -189,7 +178,6 @@ describe("Full-cost breakeven calculation v1", () => {
     expect(result.provenance.sourceIds).toContain("fuel-purchase-a");
     expect(result.totalCostPaise).toBe(1550);
   });
-
   it("reconciles cross-year weeks, months, years and a custom sub-range from daily rows", () => {
     const base = fixture({
       from: "2026-12-31", to: "2027-01-02",
@@ -215,7 +203,6 @@ describe("Full-cost breakeven calculation v1", () => {
     expect(custom.provenance.sourceIds).not.toContain("distance-2026-12-31");
     expect(custom.provenance.sourceIds).not.toContain("expense-2026-12-31");
   });
-
   it("uses leap-year calendar dates for daily and monthly reconciliation", () => {
     const result = calculateFullCostBreakevenV1(fixture({
       from: "2024-02-28", to: "2024-03-01",
@@ -231,7 +218,6 @@ describe("Full-cost breakeven calculation v1", () => {
     ]);
     expect(result.yearly).toEqual([{ year: "2024", totalCostPaise: 300 }]);
   });
-
   it("withholds shared prerequisites with reasons and no values when their source identities are missing", () => {
     const result = calculateFullCostBreakevenV1(fixture({
       dailyActivity: [],
@@ -244,7 +230,6 @@ describe("Full-cost breakeven calculation v1", () => {
       expect(prerequisite.reason).toBeTruthy();
     }
   });
-
   it("composes separate Operating and Full-Cost outputs with paid challans only in Full-Cost", () => {
     const result = calculateFullCostBreakevenV1(fixture({
       businessStartDate: "2026-01-01",
@@ -287,7 +272,6 @@ describe("Full-cost breakeven calculation v1", () => {
       period: "2026", verifiedSubtotalPaise: 3000, totalCostPaise: 3000, complete: true,
     })]);
   });
-
   it("keeps Operating Breakeven complete when challan evidence is unavailable and withholds Full-Cost total", () => {
     const result = calculateFullCostBreakevenV1(fixture({
       businessStartDate: "2026-01-01",
@@ -320,7 +304,6 @@ describe("Full-cost breakeven calculation v1", () => {
     expect(result.fullCostBreakeven.verifiedSubtotalPaise).toBe(3000);
     expect(result.fullCostBreakeven.withheldReasons.join(" ")).toContain("Challan source unavailable.");
   });
-
 
   it("reconciles both outputs across an ISO week and calendar-year boundary", () => {
     const result = calculateFullCostBreakevenV1(fixture({
@@ -363,7 +346,6 @@ describe("Full-cost breakeven calculation v1", () => {
     }
   });
 
-
   it("keeps partial readiness explicit across daily, ISO-week, month and year buckets", () => {
     const dates = ["2026-12-31", "2027-01-01"];
     const result = calculateFullCostBreakevenV1(fixture({
@@ -390,7 +372,6 @@ describe("Full-cost breakeven calculation v1", () => {
         { source: "traffic-challan-corrections", status: "unavailable", detail: "Paid-challan source could not be verified." },
       ],
     }));
-
     expect(result.operatingBreakeven).toMatchObject({
       status: "complete", totalCostPaise: 300, verifiedSubtotalPaise: 300,
     });
@@ -415,5 +396,4 @@ describe("Full-cost breakeven calculation v1", () => {
     ]);
     expect(result.operatingBreakeven.weekly.reduce((sum, row) => sum + (row.totalCostPaise ?? 0), 0)).toBe(300);
   });
-
 });
