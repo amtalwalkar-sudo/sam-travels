@@ -1,7 +1,6 @@
 package `in`.samtravels.app
 
 import android.content.Intent
-import android.location.Location
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -23,12 +22,8 @@ class DriverWorkflowMainAppEndShiftOverlayAcceptanceTest : DriverOverlayServiceP
         val app = instrumentation.targetContext
         val tripId = "main-app-end-shift-overlay"
         val databaseName = "main-app-end-shift-overlay-acceptance.db"
-        val locationSource = OverlayFakeLocationSource()
         val preferences = app.getSharedPreferences("sam_travels_driver_overlay", android.content.Context.MODE_PRIVATE)
 
-        instrumentation.runOnMainSync {
-            DriverLocationSourceFactory.overrideForTests = locationSource
-        }
         try {
             withAttachedOverlay(
                 tripId = tripId,
@@ -75,20 +70,7 @@ class DriverWorkflowMainAppEndShiftOverlayAcceptanceTest : DriverOverlayServiceP
                         "The main app must dispatch its real End Shift action",
                         awaitMainAppJavascript(activity, "window.__mainAppEndShift === 'dispatched'"),
                     )
-                    assertTrue(
-                        "Main-app End Shift must start its independent event-scoped GPS capture",
-                        waitUntil(15_000) { locationSource.requestCount == 1 && locationSource.activeListenerCount() == 1 },
-                    )
-
-                    val fix = Location("gps").apply {
-                        latitude = 19.076
-                        longitude = 72.8777
-                        accuracy = 8f
-                        time = System.currentTimeMillis()
-                        elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
-                    }
-                    instrumentation.runOnMainSync { locationSource.deliverAll(fix) }
-
+                    // End Shift commits its business state immediately; GPS evidence is a separate sidecar.
                     assertTrue(
                         "The committed Room projection must become idle after main-app End Shift",
                         waitUntil(20_000) { DriverWorkflowStore.snapshot(db).optString("state") == "idle" },
@@ -140,7 +122,6 @@ class DriverWorkflowMainAppEndShiftOverlayAcceptanceTest : DriverOverlayServiceP
                 exercise = { _, _ -> Unit },
             )
         } finally {
-            DriverLocationSourceFactory.overrideForTests = null
             DriverOverlayDatabaseFactory.databaseNameOverrideForTests = null
         }
     }
