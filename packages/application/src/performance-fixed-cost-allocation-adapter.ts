@@ -194,7 +194,16 @@ implements PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceC
         (emiRead.reason instanceof Error ? emiRead.reason.message : String(emiRead.reason)),
     }));
     const compliance = complianceRead.status === "fulfilled" ? complianceRead.value : undefined;
-    if (compliance?.manualFailure) unavailable.push(Object.freeze({ source: "manual-pre-business-costs", status: "unavailable", detail: "Manual pre-business cost read failed: " + compliance.manualFailure }));
+    if (compliance?.emiFailure) unavailable.push(Object.freeze({
+      source: "emi", status: "unavailable", detail: "EMI allocation could not be read: " + compliance.emiFailure,
+    }));
+    if (compliance?.complianceFailure) unavailable.push(Object.freeze({
+      source: "compliance", status: "unavailable", detail: "Compliance allocation could not be read: " + compliance.complianceFailure,
+    }));
+    if (compliance?.manualFailure) unavailable.push(Object.freeze({
+      source: "manual-pre-business-costs", status: "unavailable",
+      detail: "Manual pre-business cost read failed: " + compliance.manualFailure,
+    }));
     const emi = emiRead.status === "fulfilled" ? emiRead.value : undefined;
     const allSources = [
       ...(compliance?.result.sources ?? []), ...(emi?.result.sources ?? []),
