@@ -44,6 +44,21 @@ describe("Fuel prospective rate operational-day effectiveness", () => {
     });
   });
 
+  it("does not delay a rate because its first effective operational date is a non-working day", () => {
+    const history = calculateFuelCostRateHistory([
+      fuel("opening", "2026-12-09T04:00:00.000Z", 100, 10_000),
+      // Completion at 02:30 IST belongs to 10 Dec; the rate starts 11 Dec
+      // even if the driver does not work on 11 Dec.
+      fuel("closing", "2026-12-10T21:00:00.000Z", 110, 20_000),
+    ]);
+    const rate = history[0];
+    expect(rate.completionOperationalDate).toBe("2026-12-10");
+    expect(rate.effectiveFrom).toBe("2026-12-11");
+    // The first subsequent working day reads the already-effective rate.
+    const firstWorkingOperationalDateAfterDayOff = "2026-12-12";
+    expect(rate.effectiveFrom <= firstWorkingOperationalDateAfterDayOff).toBe(true);
+  });
+
   it("groups checkpoints completed on the same operational date even across calendar midnight", () => {
     const history = calculateFuelCostRateHistory([
       fuel("opening-1", "2026-12-09T04:00:00.000Z", 100, 10_000),
