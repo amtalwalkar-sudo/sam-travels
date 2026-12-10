@@ -229,6 +229,34 @@ describe("BusinessStartDateCostAllocationService", () => {
     expect(report.result.sources.some(source => source.sourceKind === "compliance")).toBe(true);
   });
 
+  it("preserves Compliance and manual members when the independent EMI source fails", async () => {
+    const report = await createService({
+      onLoanRead: () => { throw new Error("emi_source_unavailable"); },
+    }, undefined, {
+      async listEntries() { return [{
+        sourceId: "manual-valid", revision: 1, amountPaise: 1_000, note: "Before start",
+        origin: "manual", businessDate: "2026-01-10",
+      }]; },
+    }).getCombinedReport();
+    expect(report.emiFailure).toContain("emi_source_unavailable");
+    expect(report.result.sources.some(source => source.sourceKind === "compliance")).toBe(true);
+    expect(report.result.sources.some(source => source.sourceKind === "manual")).toBe(true);
+  });
+
+  it("preserves EMI and manual members when the independent Compliance source fails", async () => {
+    const report = await createService({
+      onComplianceRead: () => { throw new Error("compliance_source_unavailable"); },
+    }, undefined, {
+      async listEntries() { return [{
+        sourceId: "manual-valid", revision: 1, amountPaise: 1_000, note: "Before start",
+        origin: "manual", businessDate: "2026-01-10",
+      }]; },
+    }).getCombinedReport();
+    expect(report.complianceFailure).toContain("compliance_source_unavailable");
+    expect(report.result.sources.some(source => source.sourceKind === "emi")).toBe(true);
+    expect(report.result.sources.some(source => source.sourceKind === "manual")).toBe(true);
+  });
+
   it("withholds undated manual costs for review and excludes post-start entries from the pre-business pool", async () => {
     const report = await createService({}, undefined, {
       async listEntries() { return [
