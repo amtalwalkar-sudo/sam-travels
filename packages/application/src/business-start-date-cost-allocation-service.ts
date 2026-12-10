@@ -169,8 +169,8 @@ export class BusinessStartDateCostAllocationService {
       this.manualPreBusinessCosts ? this.manualPreBusinessCosts.listEntries() : Promise.resolve([] as readonly PreBusinessRecoverySourceV1[]),
     ]);
     let baseline: BusinessStartDateCostAllocationReportV1 | undefined;
-    let sources: BusinessStartDateCostAllocationReportV1["result"]["sources"] = [];
-    let sourceCorrectionRefs: NonNullable<BusinessStartDateCostAllocationReportV1["sourceCorrectionRefs"]> = [];
+    let sources: Array<BusinessStartDateCostAllocationReportV1["result"]["sources"][number]> = [];
+    let sourceCorrectionRefs: Array<NonNullable<BusinessStartDateCostAllocationReportV1["sourceCorrectionRefs"]>[number]> = [];
     let emiFailure: string | undefined;
     let complianceFailure: string | undefined;
     if (allRead.status === "fulfilled") {
