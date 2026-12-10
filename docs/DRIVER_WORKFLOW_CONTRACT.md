@@ -40,7 +40,9 @@ Authority: this contract owns the driver workflow's product semantics. It supple
 - Do not interrupt an active trip with an odometer pop-up. If no trip is active at 04:00, present the confirmation. If a trip is in pickup approach, wait until it is cancelled and its mandatory Cancellation Fee is saved. If a ride is active, wait until End ride and the Fare form are saved. Then present the odometer confirmation. Until the boundary is confirmed, block new trip creation and manual End Shift; keep the Online session active throughout.
 - A manually ended shift records its actual transition timestamp and its own event-scoped GPS evidence. Its required shift-end odometer reading must be entered before it can end.
 - A shift-end command must not be committed while an actual ride remains active or while a pickup-approach trip has not been cancelled and its mandatory cancellation-fee entry remains unsaved.
-- A pending completed-trip Fare does not block manual End Shift/Offline. The shift-end event preserves the still-pending Fare obligation for later completion; the driver cannot create another trip until that Fare is submitted.
+- A pending completed-trip Fare does not block manual End Shift/Offline. The shift-end event preserves the still-pending Fare obligation for later completion.
+- A driver must not start a subsequent shift while any required Fare from a previous shift remains outstanding. This is a shift-start prerequisite as well as a next-trip prerequisite. Submitting the final outstanding Fare only makes the driver eligible; it never starts a shift automatically.
+- The same outstanding-Fare prerequisite applies to 04:00 rotation: rotation must remain deferred until all required Fare obligations from the outgoing shift are successfully submitted. A boundary rotation must never bypass the manual shift-start financial prerequisite.
 - A pending Cancellation Fee blocks both manual End Shift/Offline and creation of another trip. An explicitly submitted fee of ₹0 is a valid closeout.
 
 ### Shift duration presentation
@@ -197,12 +199,11 @@ The following driver-workflow decisions are resolved and normative:
 4. GPS evidence is independent of business-event commitment. Pending/failed GPS evidence does not undo a recorded transition or independently block a later valid business action; evidence status must remain visible and truthful.
 
 The following product questions remain open and must not be guessed:
-- Whether a pending Fare obligation permits starting a subsequent new shift after the previous shift was ended. The current implementation permits `shift_start` while Fare remains pending, but the approved product rule currently specifies only that Fare blocks the next trip and does not block End Shift. Confirm whether starting a later shift is allowed; do not infer approval from implementation behavior.
-- Whether a controlled odometer correction changes only its target shift or requires deterministic recalculation/review of later shift-distance allocations. The original readings and historical projection lineage must remain preserved either way.
-- Whether unusually large odometer differences should produce configurable warnings/review prompts. The shared forgiving-entry policy requires warnings rather than arbitrary universal hard limits; no numeric threshold is approved here.
+- Historical odometer corrections are append-only and belong in the Timeline section/screen. Preserve each original reading and source event; append the corrected reading, actor, timestamp, reason and recalculation lineage. Recalculate all affected derived shift distances and daily totals deterministically without rewriting historical source events.
+- A configurable odometer-difference warning is required at 400 km above the previous confirmed reading. The warning is advisory only: it must not prevent a legitimate reading from being saved. The 400 km threshold is configuration, not a hard limit; persist the warning and its acknowledgement with the relevant validation/audit record.
 - The final visual interaction details for trip-financial correction (placement, navigation and confirmation layout). The required semantic flow and data-integrity rules are defined above; presentation acceptance is still required.
 
-No implementation may invent the unresolved odometer-allocation or numeric-warning policy. Record any later decision here and in the owning odometer contract before implementing it.
+Historical odometer correction and the 400 km advisory warning are approved product rules. Their Timeline presentation and end-to-end acceptance must be completed within Driver Workflow; no unrelated screen redesign is implied.
 
 ## 10. Contract ownership and acceptance
 
