@@ -160,7 +160,7 @@ onClick={event => { event.preventDefault(); void calculate(); }}>
 <span>{result.passbook.positionPaise >= 0 ? "Ahead of target" : "Behind target"} <strong>{signedMoney(result.passbook.positionPaise)}</strong></span>
 <span>Remaining to target <strong>{money(result.passbook.remainingTargetPaise)}</strong></span>
 </div>
-<p className="performance-explainer">Expected progress accrues across calendar days from Business Start Date. Only the startup month is prorated; later months use the full target. Days off and selected ranges do not reduce or reset it. Actual surplus is verified revenue minus Full-Cost expenses; shortfalls carry forward.</p>
+<p className="performance-explainer">Expected progress accrues daily from Business Start Date. Startup month alone is prorated; later months use full target. Days off and partial ranges do not reduce or reset it. Surplus is revenue minus Full-Cost expenses; shortfalls carry forward.</p>
 <div className="performance-table-wrap"><table className="performance-table">
 <thead><tr><th>Date</th><th>Expected cumulative</th><th>Actual daily surplus</th><th>Actual cumulative</th><th>Ahead / behind</th><th>Remaining</th><th>Source records</th></tr></thead>
 <tbody>{result.passbook.daily.slice().reverse().map(row => <tr key={row.date}>
