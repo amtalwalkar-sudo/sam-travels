@@ -379,3 +379,33 @@ The closeout includes the date-scoped historical Fuel correction regression, sou
 
 **Phase 3 automated acceptance: complete.** Physical phone testing remains deferred to the agreed final stage and is not claimed as complete. PR #117 remains draft and unmerged; PR #116 remains untouched, draft and unmerged. Phase 4 may now begin on a separate stacked draft PR.
 
+## 2026-12-11 — Owner-decision and merged-phase reconciliation
+
+This dated addendum supersedes older status statements in this historical ledger where they conflict with current repository state or the latest approved owner decisions. Earlier entries remain historical evidence at their recorded commits; they are not current policy.
+
+### Approved calculation decisions
+
+- **Shared pre-business recovery:** eligible manual pre-business cost entries join the same aggregate 18-month recovery pool as qualifying pre-start Compliance amounts and complete scheduled EMI amounts. The pool is counted once and is consumed by both Operating and Full-Cost Breakeven under Addendum K; paid traffic challans remain the only intentional output difference.
+- **Manual effective date:** a manual entry is eligible only when it has an explicit valid business/effective date strictly before the Business Start Date. Creation/edit timestamps are not substitutes. Missing, invalid or unreviewed dates are excluded as review-required; existing undated entries require explicit review and assignment of their actual effective date. Performance owns the manual records; Business Start Date allocation owns the shared recovery schedule.
+- **Driver Target:** Addendum J remains authoritative: only the first Business-Start-Date month is prorated once; each later calendar month carries the full monthly target even when the selected report range includes only part of that month.
+- **Daily Passbook guide:** expected cumulative progress is paced evenly over calendar days. In the startup month, spread the one-time prorated target across days from the Business Start Date through month-end; later months spread the full monthly target across every calendar day. Days off and partial viewing ranges do not pause, reset or reduce the guide. This is cumulative pacing, not a daily pass/fail rule.
+
+The normative details are now recorded in Breakeven Contract Addendum L, the Business Start Date Cost Allocation Contract, the Performance Passbook addendum and the Central Engines/Financial Aggregation contracts.
+
+### Current implementation disposition
+
+- C-01 remains an identified production composition defect until the Full-Cost path uses one combined EMI + Compliance + eligible manual pool and proves member/summary separation and source-once reconciliation.
+- C-02 remains an identified implementation mismatch until monthly/lifetime/selected-period target values and daily Passbook pacing follow Addendum J and Addendum L.
+- C-03 is no longer an owner-policy question. The owner decision is settled; the existing separate manual-only recovery path is a confirmed implementation mismatch until it consumes the canonical shared schedule.
+- The documentation updates do not claim these code paths have been corrected or tested. Implementation and end-to-end evidence remain outstanding.
+
+### Merged phase and PR status correction
+
+- PR #116 (Fuel historical maturation and automatic backfill) was merged on 2026-12-07. Its final head `ecfecff777976fe739cba70587102d7b018bd3e7` passed all six required CI jobs in run #47582143758. Automated Phase 2 Fuel historical maturation/backfill acceptance is complete; physical phone/OEM acceptance remains a separate deferred gate.
+- PR #117 (Operating and Full-Cost Breakeven composition) was merged on 2026-12-07. Its final head `dcaccf1869be291da523bd6ba2743deda666c2f0` passed all six required CI jobs in run #47600180096. Its dual-output implementation evidence is retained; the new C-01/C-02/C-03 defects are separate and are not closed by that earlier CI.
+- PR #115 is also merged. PRs #129, #130, #133 and #134 remain open/draft/unmerged at the time of this reconciliation. No merge or draft-status change is authorized by this addendum.
+- The current main baseline for this documentation reconciliation is `5674c45268c9034af26b94adf8fdb660235a86b2`. The earlier Phase 3 records that say PR #116/#117 remain draft/unmerged are historical and superseded by the actual GitHub merge metadata above.
+
+### Verification boundary
+
+This addendum records owner decisions and repository status. It does not certify the new shared-pool or Passbook behaviour. The documentation PR must pass all six required CI gates on its exact final head; the subsequent implementation must separately pass its full calculation, rendered-screen, browser/Room parity, correction/retry and backup/restore acceptance matrix on the exact final implementation head.
