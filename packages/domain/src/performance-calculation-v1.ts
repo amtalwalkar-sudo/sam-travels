@@ -28,10 +28,6 @@ export type PreBusinessRecoverySourceV1 = Readonly<{
   sourceRefs?: readonly PerformanceSourceRefV1[];
   businessDate?: string; reviewRequired?: string;
 }>;
-export type PerformancePreBusinessRecoveryDailyV1 = Readonly<{
-  date: string; amountPaise: number; sourceId: string; revision: number; origin: "manual"; note: string;
-  scheduleVersion?: number; sourceRefs?: readonly PerformanceSourceRefV1[];
-}>;
 export type PerformanceCompletenessV1 = Readonly<{
   source: string;
   status: "complete" | "incomplete" | "unavailable" | "review-required";
