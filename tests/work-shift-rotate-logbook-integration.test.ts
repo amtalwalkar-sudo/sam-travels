@@ -1,15 +1,15 @@
 import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 import type { RecordEnvelope } from "../packages/core/src/types";
-import type { DriverEvent } from "../packages/domain/src/driver-workflow";
+import type { DriverEvent } from "../packages/features/work";
 import { createApplicationRuntimeRegistry } from "../packages/application/src/runtime-registry";
 import { LOGBOOK_FEATURE_EXTENSION } from "../packages/features/logbook";
 import { createDriverCommandV2, WorkApplicationCoordinatorV1 } from "../packages/features/work";
 import { browserDatabase } from "../packages/storage-browser/src/database";
 import { DexieDriverWorkflowRepository } from "../packages/storage-browser/src/driver-workflow";
 import { DexieRecordRepository } from "../packages/storage-browser/src";
-import { WorkDriverSelectionService } from "../packages/application/src/work-driver-selection-service";
-import { OperatingConfigurationServiceV1 } from "../packages/application/src/operating-configuration-service";
+import { WorkDriverSelectionService } from "../packages/features/work";
+import { OperatingConfigurationServiceV1 } from "../packages/features/work";
 import { MaintenanceService } from "../packages/application/src/maintenance-service";
 import { VehicleService } from "../packages/application/src/vehicle-service";
 import {
