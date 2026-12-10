@@ -163,6 +163,7 @@ export class BusinessStartDateCostAllocationService {
 
   /** One canonical pool composed from independently read EMI, Compliance and manual source owners. */
   async getCombinedReport(): Promise<BusinessStartDateCostAllocationReportV1> {
+    const repositorySnapshotBefore = await this.snapshotBoundary?.capture();
     const [emiRead, complianceRead, manualRead] = await Promise.allSettled([
       this.getEmiReport(), this.getComplianceReport(),
       this.manualPreBusinessCosts ? this.manualPreBusinessCosts.listEntries() : Promise.resolve([] as readonly PreBusinessRecoverySourceV1[]),
@@ -220,6 +221,9 @@ export class BusinessStartDateCostAllocationService {
         refs: source.sourceRefs!.map(ref => ({ sourceId: ref.sourceId, revision: ref.revision })),
       })),
     ];
+    await this.snapshotBoundary?.assertUnchanged(
+      repositorySnapshotBefore, "business_start_date_combined_allocation_snapshot_changed_during_calculation",
+    );
     return Object.freeze({
       businessStartDate, businessSettingsSourceId, businessSettingsRevision,
       generatedAt: this.now(),
