@@ -189,6 +189,7 @@ describe("Performance service Driver Target orchestration", () => {
         completeness: [
           { source: "fuel-rate-history", status: "complete" },
           { source: "maintenance-accruals", status: "complete" },
+          { source: "manual-pre-business-costs", status: "complete" },
           { source: "active-driving-day-distance", status: "complete" },
           { source: "active-driving-day-classification", status: "complete" },
           { source: "business-expenses", status: "complete" },
