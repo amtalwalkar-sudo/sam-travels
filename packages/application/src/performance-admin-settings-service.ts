@@ -116,7 +116,10 @@ implements PerformanceDriverTargetReadModel, PerformanceManualPreBusinessCostRea
     const settings = records.find(record => record.id === PERFORMANCE_ADMIN_SETTINGS_RECORD_ID);
     if (!settings) return undefined;
     if (settings.data.kind !== "settings") throw new Error("performance_admin_settings_identity_mismatch");
-    return "performance-driver-target:" + settings.id + "@" + settings.revision;
+    const manual = records.filter(record => record.data.kind === "pre_business_cost")
+      .map(record => record.id + "@" + record.revision + ":" + (record.businessDate ?? "undated"))
+      .sort();
+    return "performance-driver-target:" + settings.id + "@" + settings.revision + "|manual:" + manual.join(",");
   }
 
   async getMonthlyTargetPaise(): Promise<number> {
@@ -132,12 +135,16 @@ implements PerformanceDriverTargetReadModel, PerformanceManualPreBusinessCostRea
     commandId: string;
     amountPaise: number;
     note: string;
+    businessDate: string;
     source: FeatureRecordSource;
     operation?: FeatureRecordOperationIdentityV1;
     now?: string;
   }): Promise<RecordEnvelope<PerformancePreBusinessCostRecordV1>> {
     if (!UUID.test(input.commandId) || !Number.isSafeInteger(input.amountPaise) ||
-        input.amountPaise <= 0 || typeof input.note !== "string" || !input.note.trim()) {
+        input.amountPaise <= 0 || typeof input.note !== "string" || !input.note.trim() ||
+        typeof input.businessDate !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(input.businessDate) ||
+        !Number.isFinite(Date.parse(input.businessDate + "T00:00:00.000Z")) ||
+        new Date(input.businessDate + "T00:00:00.000Z").toISOString().slice(0, 10) !== input.businessDate) {
       throw new Error("performance_pre_business_cost_invalid");
     }
     const commandId = input.commandId.toLowerCase();
@@ -154,14 +161,14 @@ implements PerformanceDriverTargetReadModel, PerformanceManualPreBusinessCostRea
     if (existing) {
       if (existing.data.kind !== "pre_business_cost" ||
           existing.data.amountPaise !== input.amountPaise || existing.data.note !== input.note.trim() ||
-          existing.data.commandId !== commandId) {
+          existing.data.commandId !== commandId || existing.businessDate !== input.businessDate) {
         throw new Error("performance_pre_business_cost_idempotency_conflict");
       }
       return existing as RecordEnvelope<PerformancePreBusinessCostRecordV1>;
     }
     try {
       return await this.records.create({
-        id, data, source: input.source, operation: input.operation, now: input.now,
+        id, data, source: input.source, businessDate: input.businessDate, operation: input.operation, now: input.now,
       }) as RecordEnvelope<PerformancePreBusinessCostRecordV1>;
     } catch (error) {
       // Concurrent retries may race after both observe the identity as absent.
@@ -170,7 +177,7 @@ implements PerformanceDriverTargetReadModel, PerformanceManualPreBusinessCostRea
       if (committed?.data.kind === "pre_business_cost" &&
           committed.data.amountPaise === input.amountPaise &&
           committed.data.note === input.note.trim() &&
-          committed.data.commandId === commandId) {
+          committed.data.commandId === commandId && committed.businessDate === input.businessDate) {
         return committed as RecordEnvelope<PerformancePreBusinessCostRecordV1>;
       }
       if (committed) throw new Error("performance_pre_business_cost_idempotency_conflict");
@@ -185,6 +192,7 @@ implements PerformanceDriverTargetReadModel, PerformanceManualPreBusinessCostRea
       return [Object.freeze({
         sourceId: record.id, revision: record.revision,
         amountPaise: record.data.amountPaise, note: record.data.note, origin: "manual" as const,
+        ...(record.businessDate ? { businessDate: record.businessDate } : {}),
       })];
     }));
   }
