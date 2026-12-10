@@ -48,7 +48,7 @@ export interface PerformanceComplianceReadModel extends PerformanceSnapshotReadM
   listDailyComplianceAllocations(from: string, to: string): Promise<readonly PerformanceDailyCostInputV1[]>;
 }
 export interface PerformanceManualPreBusinessCostReadModel extends PerformanceSnapshotReadModel {
-  listEntries(): Promise<readonly PreBusinessRecoverySourceV1[]>;
+  listDailyManualRecovery(from: string, to: string): Promise<readonly PerformanceDailyCostInputV1[]>;
 }
 export interface PerformanceCompletenessReadModel extends PerformanceSnapshotReadModel {
   getCompleteness(from: string, to: string): Promise<readonly PerformanceCompletenessV1[]>;
@@ -121,7 +121,7 @@ export class PerformanceCalculationServiceV1 {
       this.sources.operatingCosts.listDailyCosts(businessStartDate, periodTo),
       this.sources.emi.listDailyEmiAllocations(businessStartDate, periodTo),
       this.sources.compliance.listDailyComplianceAllocations(businessStartDate, periodTo),
-      this.sources.manualPreBusinessCosts.listEntries(),
+      this.sources.manualPreBusinessCosts.listDailyManualRecovery(businessStartDate, periodTo),
       this.sources.completeness.getCompleteness(businessStartDate, periodTo),
     ]);
     // Both Full-Cost periods are calculated from the operating-cost adapter's
@@ -193,13 +193,10 @@ export class PerformanceCalculationServiceV1 {
     if (operatingCosts.some(row => !allowedOperatingKinds.has(row.kind))) {
       throw new Error("performance_operating_cost_contains_time_cost");
     }
-    // EMI and Compliance already arrive as canonical daily allocations from
-    // BusinessStartDateCostAllocationService. Only manual entries use this
-    // Performance-owned recovery schedule.
-    const preBusinessRecovery = [...manualRecovery];
-    if (preBusinessRecovery.some(row => row.origin !== "manual")) {
+    if (manualRecovery.some(row => row.kind !== "pre-business-manual-recovery")) {
       throw new Error("performance_manual_pre_business_recovery_source_kind_invalid");
     }
+    const preBusinessRecovery: PreBusinessRecoverySourceV1[] = [];
 
     // Bind the result to the complete set of source revisions actually read,
     // not merely the shared Business Start Date settings revision. Reject a
@@ -210,11 +207,7 @@ export class PerformanceCalculationServiceV1 {
       ...operatingCosts.flatMap(row => row.sourceRefs),
       ...emiCosts.flatMap(row => row.sourceRefs),
       ...complianceCosts.flatMap(row => row.sourceRefs),
-      ...preBusinessRecovery.flatMap(row => [
-        { sourceId: row.sourceId, revision: row.revision,
-          ...(row.scheduleVersion !== undefined ? { scheduleVersion: row.scheduleVersion } : {}) },
-        ...(row.sourceRefs ?? []),
-      ]),
+      ...manualRecovery.flatMap(row => row.sourceRefs),
     ];
     for (const ref of sourceRefs) {
       if (!ref.sourceId.trim() || !Number.isSafeInteger(ref.revision) || ref.revision < 1 ||
@@ -249,9 +242,7 @@ export class PerformanceCalculationServiceV1 {
     const period = { from: periodFrom, to: periodTo };
     const refsFor = (rows: readonly { sourceRefs?: readonly PerformanceSourceRefV1[] }[]) =>
       rows.flatMap(row => row.sourceRefs ?? []);
-    const refsForRecovery = preBusinessRecovery.flatMap(row => [
-      { sourceId: row.sourceId, revision: row.revision }, ...(row.sourceRefs ?? []),
-    ]);
+
     const resultFor = (id: string, outcome: PromiseSettledResult<unknown>, value: number,
       refs: readonly PerformanceSourceRefV1[]) => performanceSourceResultV1(
         id, outcome.status === "fulfilled" ? value : undefined,
@@ -309,7 +300,7 @@ export class PerformanceCalculationServiceV1 {
         : complianceCosts.some(row => !row.verified)
           ? incompleteVerifiedSource("compliance", refsFor(complianceCosts.filter(row => row.verified)), period)
           : resultForCheckedSource("compliance", complianceRead, complianceCosts.reduce((sum, row) => sum + row.amountPaise, 0), refsFor(complianceCosts), ["compliance", "source-completeness:fixed-costs"]),
-      manualPreBusinessCosts: resultFor("manual-pre-business-costs", manualRecoveryRead, preBusinessRecovery.reduce((sum, row) => sum + row.amountPaise, 0), refsForRecovery),
+      manualPreBusinessCosts: resultFor("manual-pre-business-costs", manualRecoveryRead, manualRecovery.reduce((sum, row) => sum + row.amountPaise, 0), refsFor(manualRecovery)),
       sourceCompleteness: completenessRead.status === "rejected"
         ? { componentId: "source-completeness", status: "unavailable" as const,
             reason: completenessRead.reason instanceof Error ? completenessRead.reason.message : String(completenessRead.reason),
@@ -326,7 +317,7 @@ export class PerformanceCalculationServiceV1 {
     const input: PerformanceCalculationInputV1 = {
       businessStartDate, periodFrom, periodTo, monthlyDriverTargetPaise,
       revenue,
-      costs: [...operatingCosts, ...emiCosts, ...complianceCosts],
+      costs: [...operatingCosts, ...emiCosts, ...complianceCosts, ...manualRecovery],
       preBusinessRecovery, completeness, sourceSnapshotId, sourceReadiness,
     };
       const result = calculatePerformanceV1(input);
