@@ -171,7 +171,7 @@ describe("Performance Admin source records v1", () => {
     const entry = (await service.listEntries())[0];
     expect(entry.businessDate).toBe("2026-01-07");
     expect(entry.sourceRefs).toEqual(expect.arrayContaining([
-      { sourceId: created.id, revision: 1 },
+      { sourceId: legacyId, revision: 1 },
       { sourceId: first.id, revision: 1 },
       { sourceId: second.id, revision: 1 },
     ]));
