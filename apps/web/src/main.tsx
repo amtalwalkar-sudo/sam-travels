@@ -38,7 +38,7 @@ import { createAdminPresentationAdapters } from "./admin-presentation-adapters";
 import { WorkDriverSelectionService } from "../../../packages/application/src/work-driver-selection-service";
 import { createAdminFormRuntimeV1 } from "./admin-form-runtime";
 import { App } from "./ui/App";
-import { resolveDriverOperatingReadiness } from "./driver-operating-readiness";
+import { resolveDriverOperatingReadiness, resolveSingleOperatorPair } from "./driver-operating-readiness";
 import { ApplicationErrorBoundary } from "./ui/ApplicationErrorBoundary";
 import { AdminServicesProvider } from "./ui/admin-services-context";
 import "./ui/styles.css";
@@ -79,16 +79,9 @@ async function bootstrap(): Promise<void> {
   // Retain only the legacy vehicle assignment snapshot and Work's automatic sole-driver context.
   const ensureSingleOperatorSetup = async () => {
     const [allDrivers, allVehicles] = await Promise.all([driverRecords.list(), vehicles.list()]);
-    const soleDrivers = allDrivers.filter(row => row.data.lifecycleState === "active");
-    const soleVehicles = allVehicles.filter(row => row.data.lifecycleState === "active");
-    if (soleDrivers.length !== 1) {
-      return { ready: false as const, reason: soleDrivers.length === 0 ? "operating_driver_missing" : "operating_driver_ambiguous" };
-    }
-    if (soleVehicles.length !== 1) {
-      return { ready: false as const, reason: soleVehicles.length === 0 ? "operating_vehicle_missing" : "operating_vehicle_ambiguous" };
-    }
-    const driver = soleDrivers[0];
-    const vehicle = soleVehicles[0];
+    const pair = resolveSingleOperatorPair(allDrivers, allVehicles);
+    if (!pair.ready) return pair;
+    const { driver, vehicle } = pair;
     const assignments = getApplicationDriverAssignmentService();
     const history = await assignments.getHistory(driver.data.driverId);
     const currentAssignment = history?.data.assignments.find(item => !item.unassignedAt);
@@ -107,7 +100,24 @@ async function bootstrap(): Promise<void> {
     // configuration resolves through the same authoritative contract used by commands.
     return resolveDriverOperatingReadiness(() => operatingConfiguration.getForReadOnly());
   };
-  await ensureSingleOperatorSetup().catch(error => console.error("Automatic operating setup recovery failed", error));
+  const initialOperatingReadiness = await ensureSingleOperatorSetup().catch(error => {
+    console.error("Automatic operating setup recovery failed", error);
+    return {
+      ready: false as const,
+      reason: error instanceof Error && error.message.trim()
+        ? error.message
+        : "operating_configuration_unavailable",
+    };
+  });
+  // Publish the first startup result as well as later setup edits. The Work UI
+  // independently re-reads the authoritative contract when it mounts, so this
+  // event is informative and never substitutes for command-side validation.
+  window.dispatchEvent(new Event(initialOperatingReadiness.ready
+    ? "work-operating-configuration-ready"
+    : "work-operating-configuration-failed"));
+  if (!initialOperatingReadiness.ready) {
+    console.warn("Operating setup is not ready", initialOperatingReadiness.reason);
+  }
   window.addEventListener("work-operating-configuration-updated", event => {
     const complete = (event as CustomEvent<{ complete?: (error?: unknown) => void }>).detail?.complete;
     void ensureSingleOperatorSetup().then(
