@@ -305,7 +305,7 @@ export function AdminPerformanceSettingsSection() {
           <span>{entry.note}</span>
           <small>{entry.businessDate ? "Effective date " + entry.businessDate : "Review required · no effective date"} · Revision {entry.revision}</small>
           {entry.reviewRequired && <small>{entry.reviewRequired}</small>}
-          {!entry.businessDate && <div className="admin-capability-form">
+          {!entry.businessDate && !entry.reviewRequired && <div className="admin-capability-form">
             <label>Actual date incurred
               <input type="date" value={legacyDates[entry.sourceId] ?? ""}
                 onChange={event => setLegacyDates(current => ({ ...current, [entry.sourceId]: event.target.value }))} />
