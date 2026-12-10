@@ -143,7 +143,8 @@ describe("Performance fixed-cost allocation adapter v1", () => {
     await adapter.prepareSnapshot("2026-03-01", "2026-03-31");
     const rows = await adapter.listDailyManualRecovery("2026-03-01", "2026-03-31");
     expect(rows).toEqual([expect.objectContaining({
-      date: "2026-03-01", kind: "pre-business-manual-recovery", amountPaise: 6,
+      date: "2026-03-01", amountPaise: 6, sourceId: manualId, revision: 1,
+      origin: "manual", note: "setup",
       sourceRefs: expect.arrayContaining([
         { sourceId: manualId, revision: 1 }, { sourceId: correctionId, revision: 1 },
       ]),
