@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BusinessStartDateCostAllocationService } from "../packages/application/src/business-start-date-cost-allocation-service";
+import type { PreBusinessRecoverySourceV1 } from "../packages/domain/src/performance-calculation-v1";
 
 const loanId = "feature:finance:loan:123e4567-e89b-42d3-a456-426614174000";
 const loan = {
@@ -25,7 +26,7 @@ const rows = [
 ];
 function createService(options: { settlement?: boolean; overlap?: boolean; records?: typeof complianceRecord[];
   onComplianceRead?: () => void; onLoanRead?: () => void } = {}, provenanceRepository?: unknown,
-  manualPreBusinessCosts?: { listEntries(): Promise<readonly any[]> }) {
+  manualPreBusinessCosts?: { listEntries(): Promise<readonly PreBusinessRecoverySourceV1[]> }) {
   const overview = {
     records: options.records ?? (options.overlap ? [complianceRecord, {
       ...complianceRecord, id: "feature:compliance:123e4567-e89b-42d3-a456-426614174002",
