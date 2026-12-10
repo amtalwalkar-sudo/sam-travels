@@ -149,7 +149,7 @@ describe("PerformanceCalculationServiceV1", () => {
         origin: "emi" as never, note: "Must use canonical allocation rows" } as never,
     ]);
     await expect(new PerformanceCalculationServiceV1(readModels).calculate("2026-03-16", "2026-03-16"))
-      .rejects.toThrow("performance_manual_pre_business_recovery_source_kind_invalid");
+      .rejects.toThrow("performance_recovery_daily_source_invalid");
   });
   it("rejects cross-category source leakage instead of silently double counting", async () => {
     const readModels = sources();
@@ -367,7 +367,8 @@ describe("PerformanceCalculationServiceV1", () => {
     };
     const result = await new PerformanceCalculationServiceV1(readModels)
       .calculate("2027-09-15", "2027-09-15");
-    expect(result.recovery.totalPaise).toBe(0);
+    expect(result.recovery.totalPaise).toBe(18_000);
+    expect(result.recovery.toExclusive).toBe("2027-09-15");
     expect(result.daily).toHaveLength(1);
     expect(result.daily[0].date).toBe("2027-09-15");
     expect(result.daily[0].costs["pre-business-manual-recovery"]).toBe(0);
