@@ -74,6 +74,7 @@ The calculation product exposes **two distinct breakeven outputs**: **Operating 
 - Miscellaneous business expenses when recorded, including separately payable driver-paid toll/parking where applicable.
 - Compliance cost amortised over each applicable record's actual inclusive validity period, using the shared Business Start Date allocation rules.
 - The full scheduled EMI amount, allocated across its applicable monthly period; do not split EMI into principal and interest for this calculation.
+- Eligible pre-business recovery from the one aggregate 18-month pool containing complete pre-start scheduled EMI, qualifying Compliance amounts, and eligible manual pre-business costs, as defined by the Business Start Date Cost Allocation Contract. The same canonical recovery rows feed both breakeven outputs; paid traffic challans remain the only intentional category difference.
 - **Exclusion: traffic challans are never included in Operating Breakeven.**
 
 **Full-Cost Breakeven** includes every eligible cost included in Operating Breakeven plus traffic challans that are actually paid, recognized on their authoritative payment business date. Unpaid challans are excluded from both outputs. A challan correction or reversal restates the affected dated result according to the source correction contract.
@@ -466,3 +467,30 @@ The source-contract reconciliation is a prerequisite to breakeven implementation
 9. This addendum changes the breakeven result contract only. It does not authorize a Performance redesign, new cost categories, predictive breakeven, or changes to source ownership and upstream allocation contracts.
 
 Where Section 6, Addendum B, Addendum H or Addendum I conflicts with this two-output decision, Addendum K prevails for breakeven output count, cost inclusion, completeness and presentation. All other compatible source semantics remain in force.
+
+
+## Addendum L — Shared manual pre-business recovery and calendar-day Passbook pacing
+
+**Approval:** Explicit product-owner decisions confirmed 2026-12-11.  
+**Effective contract version:** 2.2  
+**Implementation effect:** Normative clarification of the existing Business Start Date recovery and Driver Target/Passbook rules. This addendum does not authorize unrelated architecture or presentation work.
+
+### L.1 Manual pre-business costs join the shared 18-month pool
+
+1. Eligible manual pre-business costs are included in the same aggregate 18-month recovery pool as complete scheduled pre-start EMI amounts and qualifying pre-start Compliance amounts. They are not a separate Performance-only recovery schedule.
+2. A manual entry is eligible only when it has an explicit, valid business/effective date strictly earlier than the Business Start Date. The record creation timestamp, edit timestamp, or date of administrative entry must never substitute for that date.
+3. Manual entries dated on or after the Business Start Date are excluded from the pre-business pool and follow the applicable normal source treatment. Missing, invalid, or unreviewed dates are review-required and excluded until the actual effective date is explicitly established.
+4. Existing manual entries without an effective date must be reviewed and assigned their actual effective date with correction/audit provenance preserved. Do not infer or bulk-default dates.
+5. Performance remains the owner of manual entry records and their lifecycle. The Business Start Date allocation capability consumes eligible manual records through the Performance public read contract and owns the single combined allocation schedule. Performance, Full-Cost Breakeven and presentation must consume the canonical shared recovery rows; no second manual-only allocator or duplicate recovery is permitted.
+6. The shared recovery rows contribute to both Operating Breakeven and Full-Cost Breakeven under the existing two-output contract. Paid traffic challans remain the only intentional category difference between those outputs. Driver Target continues to use the complete Full-Cost Breakeven output.
+7. Every eligible source amount must be represented once in the aggregate pool, retain source identity/revision/date and correction provenance, and reconcile exactly across 18 monthly instalments and their daily rows. Member rows and aggregate summaries are alternative representations of the same pool and must never be added together.
+
+### L.2 Gradual daily Driver Target guide
+
+1. Preserve Addendum J: only the first Business-Start-Date calendar month receives the one-time startup proration; every later calendar month carries the full configured monthly target. Attendance, working days, days off and selected report-range length do not reduce the monthly obligation.
+2. For daily Passbook pacing, spread the applicable monthly target evenly over calendar days. In the first Business-Start-Date month, spread the one-time prorated first-month target evenly over the calendar days from and including the Business Start Date through that month's end. In every later month, spread the full monthly target evenly across every calendar day of that month.
+3. Expected cumulative progress through a date is the sum of the calendar-day increments from the beginning of the applicable target month (or from the Business Start Date in the startup month) through that date. Days off still accrue the expected guide increment.
+4. Selecting a partial date range must not reset the daily guide at the range start or re-prorate the monthly obligation. The guide for a selected date retains the cumulative calendar-day position within its month. The period target obligation remains governed by Addendum J: every later calendar month intersected by the selected period carries its full monthly target.
+5. The daily guide is a pacing indicator, not an independent daily pass/fail target. Surplus and shortfall remain cumulative; later surplus may recover an earlier shortfall. Use deterministic paise rounding so monthly increments sum exactly to the applicable monthly target.
+
+This addendum supersedes any older statement that keeps manual pre-business recovery separate from EMI/Compliance, or that leaves the Passbook daily pacing rule to an arbitrary selected-period proration. All compatible source ownership, correction, completeness, snapshot, browser/Android parity and backup/restore safeguards remain in force.
