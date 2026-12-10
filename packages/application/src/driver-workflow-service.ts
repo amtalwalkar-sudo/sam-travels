@@ -1,7 +1,6 @@
 import type { DriverStateProjection, DriverTransitionCommand } from "../../core/src/commands";
 import type { GpsFix } from "../../core/src/types";
 import {
-  isWithinGpsRecoveryWindow,
   validateDriverCommand,
   type DriverEvent,
   type DriverIntent,
