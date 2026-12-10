@@ -2,7 +2,7 @@ import type { Table } from "dexie";
 import type { DriverStateProjection } from "../../core/src/commands";
 import type { GpsFix, RecordEnvelope } from "../../core/src/types";
 import type { DriverEvent,DriverIntent } from "../../domain/src/driver-workflow";
-import { EMPTY_DRIVER_STATE,assertDriverEventContract,assertNewDriverEventContract,assertDriverIntentContract,assertDriverOutboxContract,assertDriverStateContract,requiresDriverGpsEvidence,validateDriverTransition } from "../../domain/src/driver-workflow";
+import { EMPTY_DRIVER_STATE,assertDriverEventContract,assertNewDriverEventContract,assertDriverIntentContract,assertDriverOutboxContract,assertDriverStateContract,requiresDriverGpsEvidence,isOperationalBoundaryPending,validateDriverTransition } from "../../domain/src/driver-workflow";
 import { createPendingLocationEvidence, failLocationEvidence, validateLocationEvidence, verifyLocationEvidence, type LocationEvidenceRecordV1 } from "../../domain/src/location-evidence";
 import type { DriverWorkflowRepository } from "../../application/src/driver-workflow-service";
 import { browserDatabase } from "./database";
@@ -79,8 +79,9 @@ export class DexieDriverWorkflowRepository implements DriverWorkflowRepository{
     }
     return {error};
    }
-   const transitionPlan=validateDriverTransition(s,intent);
-   if(!transitionPlan.ok)throw new Error(transitionPlan.error);
+   if(s.state==="shift_active"&&(intent.command.eventType==="trip_create"||intent.command.eventType==="shift_end")&&
+     s.shiftStartedAt&&isOperationalBoundaryPending(s.shiftStartedAt,Date.parse(intent.command.transitionAt)))
+    throw new Error("operational_boundary_confirmation_required");
    if(intent.command.workflowVersion===2&&intent.command.eventType==="shift_rotate"&&s.state==="trip_active")
     throw new Error("shift_rotation_during_active_trip");
    if(intent.command.workflowVersion===2&&intent.command.eventType==="shift_start"&&intent.command.odometer){
