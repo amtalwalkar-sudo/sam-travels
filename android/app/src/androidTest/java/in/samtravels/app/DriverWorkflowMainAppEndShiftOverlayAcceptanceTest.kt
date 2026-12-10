@@ -94,7 +94,7 @@ class DriverWorkflowMainAppEndShiftOverlayAcceptanceTest : DriverOverlayServiceP
                         waitUntil(20_000) { DriverWorkflowStore.snapshot(db).optString("state") == "idle" },
                     )
                     assertEquals("The final Room event must be shift_end", "shift_end",
-                        DriverWorkflowStore.listEvents(db).last().optString("eventType"))
+                        DriverWorkflowStore.listEvents(db).last().optJSONObject("command")?.optString("eventType"))
                     assertEquals("The shift-end intent must be durably recorded", "recorded",
                         DriverWorkflowStore.listIntents(db).last().optString("status"))
 
