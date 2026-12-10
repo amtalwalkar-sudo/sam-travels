@@ -58,6 +58,7 @@ function fullCost(costs = [1_000, 500], activeDrivingDayCount = 1): BreakevenPer
       "miscellaneous-expenses": available("miscellaneous-expenses"), compliance: available("compliance"),
       emi: available("emi", costs[1]), "confirmed-business-distance": available("confirmed-business-distance", 10),
       "active-driving-days": available("active-driving-days", activeDrivingDayCount),
+      "pre-business-recovery": available("pre-business-recovery", 0),
     },
     sharedPrerequisites: {
       businessStartDate: { componentId: "business-start-date", status: "available", value: from, provenance: [] },
