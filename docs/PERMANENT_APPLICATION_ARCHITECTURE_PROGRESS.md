@@ -202,3 +202,17 @@ Stage 4 is complete and merged to main. PR #24 merged as `9493b4d8ec039de7b9f469
 - The merged Web workflow passed all 541 tests across 98 files, strict TypeScript compilation, production build, and rendered-PWA acceptance checks.
 - Stage 6 is complete. The typed presentation context contract, isolated Drive screen and primary screen composition, host context validation, retryable screen failure handling and safe local diagnostics, runtime mounting/replacement/failure tests, accessibility/responsive tests, and architecture enforcement are merged and verified.
 - Physical-device acceptance remains deliberately separate and has not been claimed. No visual redesign or changes to business/domain/persistence/backup/restore/recovery/Android ownership were included.
+
+
+## Repository-wide decoupling — D-01 implementation evidence (2026-12-10)
+
+The current-main architecture decoupling audit and exact gap evidence are recorded in [REPOSITORY_WIDE_ARCHITECTURE_FOUNDATION_GAP_REGISTER.md](REPOSITORY_WIDE_ARCHITECTURE_FOUNDATION_GAP_REGISTER.md). The first implementation slice, D-01 (application composition), is now implemented and automated-verified:
+
+- **Implementation:** [PR #130](https://github.com/amtalwalkar-sudo/sam-travels/pull/130), branch `feat/d01-application-composition`, exact head `4c8e0a64b6e2759397125201975425f95ffa3bb8`. PR remains **OPEN · DRAFT · UNMERGED**.
+- **Changed files:** `apps/web/src/main.tsx`, `apps/web/src/ui/App.tsx`, `apps/web/src/ui/use-driver-workspace.ts`, and `scripts/check-architecture.mjs`.
+- **Boundary delivered:** application runtimes and the shared timeline-enrichment dependency are composed at the outer bootstrap and injected into React presentation. The workspace hook no longer constructs its own timeline queue or network gateway. Architecture CI checks enforce the specific construction/injection boundary.
+- **Preserved scope:** no Work domain relocation, business-rule redesign, screen redesign, persistence/backup/recovery semantic change, or unrelated cleanup.
+- **Exact-head verification:** [CI run #48499742682](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/48499742682) passed all six jobs on the exact implementation SHA: Web, Architecture, Android, Production geocoder verification, Cross-platform encrypted backup restore, and Integrated regression. The Web job completed the full web regression suite and production build; Android build/unit/instrumentation and the cross-platform restore gate also passed.
+- **Acceptance limit:** this is automated CI verification, not physical-device/OEM acceptance. No merge is implied or authorized.
+
+D-01 is therefore **implemented and automated-verified**, pending the owner's review/merge decision. The next recommended bounded slice is D-04, a test-only proof that the real App can mount with its injected shell renderer replaced. D-02 Work capability code relocation remains deferred until a consumer inventory and a separately approved behaviour-preserving migration scope exist. See the gap register for exact evidence, exclusions and next-slice boundaries.
