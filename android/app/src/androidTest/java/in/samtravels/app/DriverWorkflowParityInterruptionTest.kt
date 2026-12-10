@@ -39,7 +39,7 @@ class DriverWorkflowParityInterruptionTest {
             .put("expectedPriorState", state).put("expectedRevision", revision).put("idempotencyKey", id).apply {
                 when (event) {
                     "shift_start" -> put("odometer", JSONObject().put("schemaVersion", 1).put("readingKm", 1000))
-                    "shift_end" -> put("odometer", JSONObject().put("schemaVersion", 1).put("readingKm", 1200).put("businessKm", 100))
+                    "shift_end" -> put("odometer", JSONObject().put("schemaVersion", 1).put("readingKm", 1200).put("businessKm", 200))
                     "shift_rotate" -> {
                         put("odometer", JSONObject().put("schemaVersion", 1).put("readingKm", 1100).put("businessKm", 100))
                         put("rotation", JSONObject().put("schemaVersion", 1).put("outgoingShiftId", "boundary-shift-start")
@@ -129,6 +129,12 @@ class DriverWorkflowParityInterruptionTest {
                 when (event) {
                     "shift_start" -> put("odometer", JSONObject().put("schemaVersion", 1).put("readingKm", 1000))
                     "shift_end" -> put("odometer", JSONObject().put("schemaVersion", 1).put("readingKm", 1100).put("businessKm", 100))
+                    "shift_rotate" -> {
+                        put("odometer", JSONObject().put("schemaVersion", 1).put("readingKm", 1100).put("businessKm", 100))
+                        put("rotation", JSONObject().put("schemaVersion", 1).put("outgoingShiftId", "boundary-shift-start")
+                            .put("outgoingShiftStartedAt", "2026-11-08T22:29:59.000Z")
+                            .put("outgoingStartOdometerKm", 1000).put("boundaryAt", "2026-11-08T22:30:00.000Z"))
+                    }
                 }
             }
         fun completeAt(id: String, event: String, state: String, revision: Int, at: String): JSONObject {
