@@ -72,7 +72,7 @@ const forbiddenByLayer = {
   presentation: new Set(["core", "domain", "application", "storage", "ui", "web-app", "feature-root", "feature-domain", "feature-application", "feature-ports", "feature-adapters", "feature-presentation", "feature-tests"]),
   storage: new Set(["ui", "web-app", "presentation", "feature-root", "feature-domain", "feature-application", "feature-ports", "feature-adapters", "feature-presentation", "feature-tests"]),
   "feature-domain": new Set(["application", "storage", "ui", "web-app", "presentation", "feature-root", "feature-application", "feature-ports", "feature-adapters", "feature-presentation", "feature-tests"]),
-  "feature-ports": new Set(["application", "storage", "ui", "web-app", "presentation", "feature-root", "feature-domain", "feature-application", "feature-adapters", "feature-presentation", "feature-tests"]),
+  "feature-ports": new Set(["application", "storage", "ui", "web-app", "presentation", "feature-root", "feature-application", "feature-adapters", "feature-presentation", "feature-tests"]),
   "feature-application": new Set(["storage", "ui", "web-app", "presentation", "feature-adapters", "feature-presentation", "feature-tests"]),
   "feature-adapters": new Set(["ui", "web-app", "presentation", "feature-presentation", "feature-tests"]),
   "feature-presentation": new Set(["application", "storage", "web-app", "feature-root", "feature-ports", "feature-adapters", "feature-tests"]),
@@ -93,7 +93,8 @@ export function isPublicFeatureEntry(resolved) {
   const normalized = withoutExtension.endsWith("/") ? withoutExtension.slice(0, -1) : withoutExtension;
   const parts = normalized.split("/");
   return parts[0] === "packages" && parts[1] === "features" &&
-    (parts.length === 3 || (parts.length === 4 && parts[3] === "index"));
+    (parts.length === 3 || (parts.length === 4 && parts[3] === "index") ||
+      (parts.length === 5 && ["domain", "ports"].includes(parts[3]) && parts[4] === "index"));
 }
 
 const browserPersistenceModules = new Set(["dexie", "idb", "idb-keyval", "localforage"]);

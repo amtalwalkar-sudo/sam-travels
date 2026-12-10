@@ -1,5 +1,5 @@
 import type { RecordEnvelope } from "../../core/src/types";
-import type { DriverEvent } from "./driver-workflow";
+import type { OperationalEventV1 as DriverEvent } from "../../core/src/operational-event";
 import { buildTripHistory } from "./trip-history";
 
 export type TripFinancialSourceLinkStatusV1 =

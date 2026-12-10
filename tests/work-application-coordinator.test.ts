@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { WorkApplicationCoordinatorV1 } from "../packages/features/work";
-import type { DriverWorkflowService } from "../packages/application/src/driver-workflow-service";
+import type { DriverWorkflowService } from "../packages/features/work";
 
 function coordinator() {
   return new WorkApplicationCoordinatorV1({

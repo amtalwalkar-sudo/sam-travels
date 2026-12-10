@@ -1,5 +1,5 @@
 import { type NetworkGateway } from "../../../core/src/network";
-import type { DriverEvent } from "../../../domain/src/driver-workflow";
+import type { OperationalEventV1 as DriverEvent } from "../../../core/src/operational-event";
 
 export type TimelineLocationStatus = "resolved" | "not_found" | "pending" | "unavailable";
 export type TimelineLocationEnrichment = Readonly<{

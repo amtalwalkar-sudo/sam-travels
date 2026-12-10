@@ -3,12 +3,12 @@ import {beforeEach,describe,expect,it} from "vitest";
 import {browserDatabase} from "../packages/storage-browser/src/database";
 import {DexieDriverWorkflowRepository} from "../packages/storage-browser/src/driver-workflow";
 import {DexieRecordRepository} from "../packages/storage-browser/src";
-import {WorkDriverSelectionService} from "../packages/application/src/work-driver-selection-service";
+import {WorkDriverSelectionService} from "../packages/features/work";
 import {createDriverCommandV2,DriverWorkflowService} from "../packages/features/work";
 import {buildTripHistory} from "../packages/domain/src/trip-history";
 import {TripFinancialService} from "../packages/application/src/trip-financial-service";
-import {operationalDateAt} from "../packages/domain/src/work-driver-context";
-import {isOperationalBoundaryPending,nextOperationalBoundaryAt} from "../packages/domain/src/driver-workflow";
+import {operationalDateAt} from "../packages/features/work";
+import {isOperationalBoundaryPending,nextOperationalBoundaryAt} from "../packages/features/work";
 import type {GpsFix} from "../packages/core/src/types";
 import parity from "./fixtures/driver-workflow-parity-v1.json";
 

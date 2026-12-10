@@ -1,14 +1,8 @@
 import type { Table } from "dexie";
-import type { DriverStateProjection } from "../../core/src/commands";
-import type { GpsFix } from "../../core/src/types";
-import type { DriverEvent,DriverIntent } from "../../domain/src/driver-workflow";
-import { EMPTY_DRIVER_STATE,assertDriverEventContract,assertDriverIntentContract,assertDriverOutboxContract,assertDriverStateContract,validateDriverCompletion } from "../../domain/src/driver-workflow";
-import type { DriverWorkflowRepository } from "../../application/src/driver-workflow-service";
 import { browserDatabase } from "./database";
-import { operationalDateAt, resolveWorkDriverContext } from "../../domain/src/work-driver-context";
-import { resolveDriverContextV1 } from "../../domain/src/driver-workflow";
-import { calculateShiftBusinessKm, classifyDailyDistanceAllocation, isValidShiftStartOdometer, reconcileDailyDistanceEntries } from "../../domain/src/work-distance-rules";
-import { canonicalOperationalPayloadV1, classifyOperationalCommandV1 } from "../../domain/src/operational-truth";
+import type { DriverStateProjection, GpsFix, DriverEvent, DriverIntent } from "../../features/work/domain/index";
+import type { DriverWorkflowRepository } from "../../features/work/ports/index";
+import { EMPTY_DRIVER_STATE, assertDriverEventContract, assertDriverIntentContract, assertDriverOutboxContract, assertDriverStateContract, validateDriverCompletion, operationalDateAt, resolveWorkDriverContext, resolveDriverContextV1, calculateShiftBusinessKm, classifyDailyDistanceAllocation, isValidShiftStartOdometer, reconcileDailyDistanceEntries, canonicalOperationalPayloadV1, classifyOperationalCommandV1 } from "../../features/work/domain/index";
 import { assertTripFinancialContinuationV1, TRIP_FINANCIAL_CONTINUATION_PREFIX, type TripFinancialContinuationV1 } from "../../domain/src/trip-financial-continuation";
 type SnapshotRow={id:"driver-state";value:DriverStateProjection};
 type OutboxRow={id:string;eventId:string;revision:number;integrationId:string;contractVersion:number;eventName:string;payloadVersion:number;delivered:boolean;createdAt:string};

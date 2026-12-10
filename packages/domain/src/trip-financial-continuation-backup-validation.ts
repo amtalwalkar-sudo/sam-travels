@@ -1,5 +1,5 @@
 import type { RecordEnvelope } from "../../core/src/types";
-import type { DriverEvent } from "./driver-workflow";
+type DriverEvent = Readonly<{ eventId: string; command: Readonly<{ eventType: string; workflowVersion?: number }> }>;
 import {
   assertTripFinancialContinuationV1,
   TRIP_FINANCIAL_CONTINUATION_PREFIX,

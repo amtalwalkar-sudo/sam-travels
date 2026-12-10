@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { browserDatabase } from "../packages/storage-browser/src/database";
 import { DexieRecordRepository } from "../packages/storage-browser/src";
-import { WorkDriverSelectionService } from "../packages/application/src/work-driver-selection-service";
+import { WorkDriverSelectionService } from "../packages/features/work";
 import { driverRecordId } from "../packages/domain/src/driver-record-identity";
 
 const at = "2026-11-19T08:00:00.000Z";

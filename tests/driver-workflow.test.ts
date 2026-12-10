@@ -16,7 +16,7 @@ import {
  dispatchCommittedFeatureEvent,
 } from "../packages/application/src";
 import { executeRegisteredCalculation } from "../packages/core/src/feature-contracts";
-import { assertDriverCommandContract, assertDriverEventContract, resolveDriverContextV1 } from "../packages/domain/src/driver-workflow";
+import { assertDriverCommandContract, assertDriverEventContract, resolveDriverContextV1 } from "../packages/features/work";
 
 const gps:GpsFix={latitude:19.076,longitude:72.8777,horizontalAccuracyM:8,fixAt:"2026-11-03T10:00:00.000Z",provider:"browser-geolocation"};
 describe("durable single-driver workflow",()=>{

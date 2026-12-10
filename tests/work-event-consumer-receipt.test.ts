@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { consumeDriverEventOnce } from "../packages/application/src/work-event-consumer-receipt";
+import { consumeDriverEventOnce } from "../packages/features/work";
 import type { RecordEnvelope } from "../packages/core/src/types";
-import type { DriverEvent } from "../packages/domain/src/driver-workflow";
+import type { DriverEvent } from "../packages/features/work";
 
 function event(): DriverEvent {
   const at = "2026-11-29T10:00:00.000Z";

@@ -1,7 +1,7 @@
 import type { AtomicRecordBatchRepository } from "../../core/src/repositories";
 import type { RecordAuthorV1 } from "../../core/src/types";
 import type { FinanceLoanRecordV1 } from "./finance-loan-service";
-import type { OperatingConfigurationServiceV1 } from "./operating-configuration-service";
+import type { OperatingConfigurationServiceV1 } from "./operating-configuration-port";
 import { FinanceLoanPrepaymentService, type FinanceLoanPrepaymentRevisionBuilder,
   type FinanceLoanPrepaymentStateValidator } from "./finance-loan-prepayment-service";
 

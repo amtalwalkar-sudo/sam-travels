@@ -1,9 +1,17 @@
 import type { AtomicRecordRepository } from "../../core/src/repositories";
 import type { RecordEnvelope } from "../../core/src/types";
 import { FeatureRecordService, type FeatureRecordOperationIdentityV1, type FeatureRecordSource } from "./feature-record-service";
-import { resolveOperatingVehicle } from "../../domain/src/work-driver-context";
-import type { OperatingConfigurationServiceV1 } from "./operating-configuration-service";
-import type { OperatingConfigurationV1, OperatingVehicleV1 } from "../../domain/src/work-driver-context";
+import { resolveOperatingVehicle, type OperatingVehicleV1 } from "../../domain/src/operating-vehicle";
+
+type ComplianceOperatingConfigurationV1 = Readonly<{ vehicleId: string; vehicleRevision?: number; driverId?: string }>;
+type ComplianceOperatingConfigurationPort = {
+  get(): Promise<ComplianceOperatingConfigurationV1>;
+  assertCurrent(expected: ComplianceOperatingConfigurationV1): Promise<unknown>;
+  getForReadOnly?(): Promise<ComplianceOperatingConfigurationV1>;
+  assertCurrentForReadOnly?(expected: ComplianceOperatingConfigurationV1): Promise<unknown>;
+  getVehicleForReadOnly?(): Promise<OperatingVehicleV1>;
+  assertVehicleCurrentForReadOnly?(expected: OperatingVehicleV1): Promise<unknown>;
+};
 
 export type ComplianceRecordV1 = Readonly<{
   schemaVersion: 1;
@@ -48,7 +56,7 @@ export class ComplianceService {
     validate: ComplianceRecordValidator,
     private readonly vehicles: VehicleDirectory,
     private readonly now: () => string = () => new Date().toISOString(),
-    private readonly operatingConfiguration?: Pick<OperatingConfigurationServiceV1, "get" | "assertCurrent"> & Partial<Pick<OperatingConfigurationServiceV1, "getForReadOnly" | "assertCurrentForReadOnly" | "getVehicleForReadOnly" | "assertVehicleCurrentForReadOnly">>,
+    private readonly operatingConfiguration?: ComplianceOperatingConfigurationPort,
   ) {
     this.repository = repository;
     this.records = new FeatureRecordService(repository, {
@@ -109,9 +117,9 @@ export class ComplianceService {
       if ("vehicleRevision" in operating && this.operatingConfiguration.assertVehicleCurrentForReadOnly) {
         await this.operatingConfiguration.assertVehicleCurrentForReadOnly(operating as OperatingVehicleV1);
       } else if (this.operatingConfiguration.assertCurrentForReadOnly && "driverId" in operating) {
-        await this.operatingConfiguration.assertCurrentForReadOnly(operating as OperatingConfigurationV1);
+        await this.operatingConfiguration.assertCurrentForReadOnly(operating as ComplianceOperatingConfigurationV1);
       } else if ("driverId" in operating) {
-        await this.operatingConfiguration.assertCurrent(operating as OperatingConfigurationV1);
+        await this.operatingConfiguration.assertCurrent(operating as ComplianceOperatingConfigurationV1);
       }
     } else if (!trustedImport) {
       if (!operating) throw new Error("operating_configuration_unavailable");

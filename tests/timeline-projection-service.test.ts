@@ -8,7 +8,7 @@ import { registerVehicleBrowserBackupParticipant } from "../apps/web/src/vehicle
 import { exportBrowserSnapshot, restoreBrowserSnapshot, markBrowserRestoreVerified } from "../packages/storage-browser/src";
 import { DexieDriverWorkflowRepository } from "../packages/storage-browser/src/driver-workflow";
 import { TimelineProjectionService } from "../packages/features/timeline";
-import type { DriverEvent } from "../packages/domain/src/driver-workflow";
+import type { DriverEvent } from "../packages/features/work";
 import { buildTimelineProjection } from "../packages/domain/src/timeline";
 
 const events = fixture as unknown as DriverEvent[];

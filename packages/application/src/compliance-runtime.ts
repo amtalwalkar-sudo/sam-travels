@@ -1,5 +1,5 @@
 import type { AtomicRecordRepository } from "../../core/src/repositories";
-import type { OperatingConfigurationServiceV1 } from "./operating-configuration-service";
+import type { OperatingConfigurationServiceV1 } from "./operating-configuration-port";
 import {
   ComplianceService,
   type ComplianceRecordValidator,

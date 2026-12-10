@@ -6,8 +6,8 @@ import {
   type DailyDistanceEntry,
 } from "./work-distance-rules";
 import type { DriverEvent } from "./driver-workflow";
-import type { RecordEnvelope } from "../../core/src/types";
-import { validateTripFinancialSourceLinks } from "./trip-financial-source-validation";
+import type { RecordEnvelope } from "../../../core/src/types";
+import { validateTripFinancialSourceLinks } from "../../../domain/src/trip-financial-source-validation";
 
 type WorkDistanceSourceEvent = {
   eventId?: unknown;

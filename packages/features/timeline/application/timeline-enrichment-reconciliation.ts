@@ -1,6 +1,6 @@
 import type { RecordRepository } from "../../../core/src/repositories";
 import type { RecordEnvelope } from "../../../core/src/types";
-import type { DriverEvent } from "../../../domain/src/driver-workflow";
+import type { OperationalEventV1 as DriverEvent } from "../../../core/src/operational-event";
 import type { TimelineEnrichmentRecord } from "./timeline-enrichment-record";
 
 export function monotonicTimelineEnvelopeUpdatedAt(createdAt: string, updatedAt: string): string {

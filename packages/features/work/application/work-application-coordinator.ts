@@ -2,13 +2,15 @@ import type { AtomicRecordRepository } from "../../../core/src/repositories";
 import type { RuntimeRegistry } from "../../../core/src/runtime-registry";
 import type { FeatureRecordSource } from "../../../application/src/feature-record-service";
 import type { MaintenanceService } from "../../../application/src/maintenance-service";
-import type { DriverEvent } from "../../../domain/src/driver-workflow";
+import type { DriverEvent } from "../domain/driver-workflow";
 import {
   DriverWorkflowService,
   type DriverWorkflowRepository,
   type EventLocationProvider,
-} from "../../../application/src/driver-workflow-service";
-import { accrueMaintenanceForCompletedWorkDay, consumeDriverEventOnce, dispatchCommittedFeatureEvent } from "../../../application/src";
+} from "./driver-workflow-service";
+import { accrueMaintenanceForCompletedWorkDay } from "./maintenance-daily-accrual-integration";
+import { consumeDriverEventOnce } from "./work-event-consumer-receipt";
+import { dispatchCommittedFeatureEvent } from "../../../application/src";
 import { LOGBOOK_WORK_EVENT_INTEGRATION, rebuildTripHistoryProjection } from "../../logbook";
 import type { TimelineEnrichmentQueue } from "../../timeline";
 

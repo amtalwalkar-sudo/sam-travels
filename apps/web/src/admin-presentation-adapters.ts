@@ -2,7 +2,7 @@ import type { AtomicRecordBatchRepository } from "../../../packages/core/src/rep
 import type { RecordEnvelope } from "../../../packages/core/src/types";
 import type { HistoricalCorrectionActorProvider } from "../../../packages/application/src/historical-correction-service";
 import type { AdminPresentationServices } from "../../../packages/application/src/admin-presentation-services";
-import type { OperatingConfigurationServiceV1 } from "../../../packages/application/src/operating-configuration-service";
+import type { OperatingConfigurationServiceV1 } from "../../../packages/application/src/operating-configuration-port";
 import { createMaintenanceExpenseCorrectionAdapter } from "./maintenance-expense-correction-runtime";
 import { createComplianceHistoricalCorrectionService } from "./compliance-historical-correction";
 

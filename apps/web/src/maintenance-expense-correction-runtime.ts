@@ -3,7 +3,7 @@ import type { RecordEnvelope } from "../../../packages/core/src/types";
 import { HistoricalCorrectionService } from "../../../packages/application/src/historical-correction-service";
 import { projectHistoricalCorrectionsV1 } from "../../../packages/domain/src/historical-correction";
 import type { HistoricalCorrectionActorProvider } from "../../../packages/application/src/historical-correction-service";
-import type { OperatingConfigurationServiceV1 } from "../../../packages/application/src/operating-configuration-service";
+import type { OperatingConfigurationServiceV1 } from "../../../packages/application/src/operating-configuration-port";
 
 export type MaintenanceExpenseCorrectionReferenceV1 = Readonly<{
   sourceId: string;

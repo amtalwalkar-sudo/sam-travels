@@ -2,7 +2,7 @@ import {
   type CalculationContract,
   type FeatureExtensionDefinition,
 } from "../../core/src/index";
-import type { DriverEvent } from "../../domain/src/driver-workflow";
+import type { OperationalEventV1 as DriverEvent } from "../../core/src/operational-event";
 
 export type TripDurationInput = { businessDate: string; startedAt: string; endedAt: string };
 
