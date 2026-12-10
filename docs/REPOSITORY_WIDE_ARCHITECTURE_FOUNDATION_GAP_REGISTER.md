@@ -1105,7 +1105,7 @@ The three findings below were reviewed against the current source paths and the 
 
 **Classification: CONFIRMED CURRENT CALCULATION DEFECT.**
 
-**Governing requirement:** `BUSINESS_START_DATE_COST_ALLOCATION_CONTRACT.md` §§2–5 and `CENTRAL_ENGINES_AND_END_TO_END_DATA_FLOW_CONTRACT.md` §§4.3–4.5 require one aggregate pool of qualifying pre-business Compliance and complete scheduled EMI amounts, recovered over 18 months, with each source recognized exactly once. The source-level ledger must preserve member provenance; the aggregate summary is not an additional cost.
+**Governing requirement:** `BUSINESS_START_DATE_COST_ALLOCATION_CONTRACT.md` §§2–5, Breakeven Contract Addendum L and `CENTRAL_ENGINES_AND_END_TO_END_DATA_FLOW_CONTRACT.md` §§3–4.5 require one aggregate pool of qualifying pre-business Compliance, complete scheduled EMI and eligible manual pre-business cost amounts, recovered over 18 months, with each source recognized exactly once. Manual costs require an explicit valid business/effective date strictly before the Business Start Date. The source-level ledger must preserve member provenance; the aggregate summary is not an additional cost.
 
 **Current production-path evidence:**
 - `BusinessStartDateCostAllocationService.getEmiReport()` and `getComplianceReport()` call `getReportForSources("emi")` and `getReportForSources("compliance")` separately. Each path applies `allocatePreBusinessCostPoolV1()` to only its own category before returning.
@@ -1115,7 +1115,7 @@ The three findings below were reviewed against the current source paths and the 
 - `PerformanceFixedCostAllocationAdapterV1` filters to allocated EMI or Compliance member rows and passes those canonical rows through, but because its two owner reads are separately pooled, it also does not receive the one combined EMI-plus-Compliance recovery schedule required by the contract.
 - `tests/business-start-date-cost-allocation.test.ts` proves the domain allocator can aggregate a combined input set. That test does not prove the production split-read composition or Full-Cost summary-row exclusion.
 
-**Required disposition:** retain as a confirmed calculation defect and keep the production integration proof open. The register records no implementation approval here. Closure requires a regression through the production read/composition path proving one combined pool, member/summary separation, source-once recognition, daily/period reconciliation, and Performance/Full-Cost parity with provenance.
+**Required disposition:** retain as a confirmed calculation defect. Closure requires a regression through the production read/composition path proving one combined EMI + Compliance + eligible manual pool, independent source failure handling, member/summary separation, source-once recognition, daily/period reconciliation, and identical canonical recovery rows/provenance in Operating Breakeven, Full-Cost Breakeven and Performance.
 
 #### C-02 — Driver Target still prorates arbitrary partial periods and later partial months
 
@@ -1130,27 +1130,25 @@ The three findings below were reviewed against the current source paths and the 
 - `performance-driver-target-v1.ts` applies the helper to the included dates for monthly target positions.
 - The Performance screen model and rendered explanation still describe calendar-day proration of selected-period/monthly targets. Existing calculation and rendered acceptance expectations must be reconciled with Addendum J rather than treated as policy authority.
 
-**Required disposition:** retain as a confirmed mismatch. Do not change the fixed monthly surplus rule or infer a business-day/attendance adjustment. The first-startup-month calculation and all later full-month obligations must be tested across full months, partial selected ranges, month/year boundaries and lifetime totals. The daily Passbook pacing/display curve must be checked against Addendum J as part of that work; this register does not invent a separate daily pacing policy.
+**Required disposition:** retain as a confirmed mismatch. The owner has now explicitly settled daily pacing in Breakeven Contract Addendum L: the startup-month prorated target is spread evenly from Business Start Date through month-end; each later full monthly target is spread evenly over every calendar day of that month. Days off do not pause the guide, and a partial viewing range does not reset it. Test monthly/lifetime obligations, partial selected ranges, daily cumulative progress, month/year boundaries and deterministic paise reconciliation.
 
-#### C-03 — Manual pre-business cost membership/ownership is an unresolved contract conflict
+#### C-03 — Manual pre-business cost recovery must join the shared pool
 
-**Classification: UNRESOLVED OWNER-POLICY CONFLICT — NOT A CONFIRMED IMPLEMENTATION DEFECT.**
+**Classification: OWNER POLICY RESOLVED; CURRENT IMPLEMENTATION MISMATCH CONFIRMED.**
 
-**Conflicting approved wording:**
-- `BUSINESS_START_DATE_COST_ALLOCATION_CONTRACT.md` §2 identifies manual dated business costs and describes the pre-business pool as the sum of eligible source amounts across applicable categories.
-- `CENTRAL_ENGINES_AND_END_TO_END_DATA_FLOW_CONTRACT.md` §§3 and 4.3 assigns the Business Start Date allocation capability to Compliance and complete scheduled EMI, while stating that Performance owns a separate manual-only 18-month recovery allocator and must never receive EMI or Compliance totals.
-- Current wiring follows the latter separation: `PerformanceCalculationServiceV1` accepts a distinct manual-pre-business-cost read model and rejects non-manual entries on that port; EMI and Compliance arrive through their separate canonical daily allocation ports.
+**Owner decision (2026-12-11):** eligible manual pre-business costs join the same aggregate 18-month recovery pool as qualifying pre-start Compliance amounts and complete scheduled EMI amounts. Eligibility requires an explicit valid business/effective date strictly before the Business Start Date. Existing undated entries must be reviewed and assigned their actual effective dates; creation/edit timestamps must not be substituted. Entries with missing, invalid or unreviewed dates remain review-required and excluded.
 
-These statements do not establish one unambiguous rule for whether manual pre-business costs join the same aggregate pool as EMI/Compliance or remain a separate Performance recovery schedule. The earlier §9.42 historical note that described a combined manual + EMI + Compliance fixture does not by itself resolve the current normative ownership conflict.
+**Ownership boundary:** Performance continues to own manual cost entry records and their correction/audit history. The Business Start Date allocation capability owns the one combined recovery schedule and reads eligible manual records through Performance's public read contract. Performance must not run a separate manual-only recovery allocator. The same canonical recovery rows feed Operating Breakeven, Full-Cost Breakeven and Performance; paid traffic challans remain the only intentional difference between the two breakeven outputs.
 
-**Required disposition:** keep unresolved pending an explicit owner decision identifying the governing accounting treatment and the corresponding owner of the combined/separate recovery schedule. Do not change code, tests, source ownership or either contract to settle this conflict by inference.
+**Current implementation evidence:** the existing Performance calculation path still accepts a distinct manual-pre-business-cost read model and allocates it separately from the EMI/Compliance owner rows. The central-engine contract also still described this manual-only ownership. Those statements are now superseded by Addendum L and the reconciled owner contracts. This is no longer a product-policy ambiguity; it is a confirmed code-path conformance gap.
 
+**Required disposition:** implement the approved shared-pool policy without moving ownership of manual source records. Prove strict date eligibility, safe handling of existing undated entries, source failure isolation, exactly-once inclusion, correction/retry provenance, and Full-Cost/Performance parity.
 ### 10.2 Historical calculation findings — do not revive or misclassify
 
 - **§9.41 historical Business Start Date mismatch:** its original remaining-validity/remaining-schedule implementation finding was superseded by the owner clarification and implementation record in §9.42. Do not copy that original finding forward as though the old domain allocator were still present. The current C-01 issue is a distinct production composition/consumption defect: separate source reads and summary/member handling.
 - **§9.42 domain aggregation evidence:** the combined-input domain allocator and its tests remain valid evidence for that function. They are not sufficient evidence that the current split production read path or every downstream consumer preserves the combined pool and source-once semantics.
 - **Two-output breakeven rule:** Breakeven Contract Addendum K (v2.1) supersedes older single-output wording. Operating Breakeven excludes traffic challans; Full-Cost includes eligible paid challans; Driver Target uses Full-Cost. The Phase 3 two-output implementation and recorded exact-head six-gate evidence remain historical implementation evidence, not proof that unrelated calculation findings C-01 through C-03 are closed.
-- **Older Passbook proration wording:** any older statement that prorates every selected partial month is superseded by Addendum J. The older wording must not be used to justify current C-02 behaviour.
+- **Older Passbook proration wording:** any older statement that prorates every selected partial month is superseded by Addendum J. Addendum L now also settles the daily pacing curve: calendar-day increments continue across days off and partial viewing ranges do not reset the cumulative guide.
 
 ### 10.3 Existing architecture and cross-cutting requirements — retained, not silently closed
 
@@ -1186,6 +1184,8 @@ The following are not converted into defects, completed items, or newly authoriz
 - Live Dropbox account authentication, upload/download, scheduled backup and restore remain separate owner/environment acceptance.
 - Single-vehicle/single-driver operation remains the approved current operating scope; multi-vehicle, multi-driver and fleet workflows remain deferred.
 - Finance payment/settlement expansion remains governed by its owner contract; no additional transaction/accounting policy is introduced here.
+- Fuel historical maturation and automatic backfill were completed by merged PR #116 on 2026-12-07; exact-head run #47582143758 passed all six required CI jobs. Physical phone/OEM acceptance remains separate and deferred.
+- Dual Operating/Full-Cost composition was completed by merged PR #117 on 2026-12-07; exact-head run #47600180096 passed all six required CI jobs. The current C-01/C-02/C-03 findings are later, distinct conformance gaps.
 - Historical PR #99 benchmark/device and other owner-directed external acceptance deferrals remain as recorded in the existing sections; a skipped benchmark is not a pass.
 - Operating Breakeven and Full-Cost Breakeven remain separate. Traffic challans remain excluded from Operating Breakeven. Driver Target remains based on the real Full-Cost output and the Addendum J fixed monthly surplus rule.
 - No business, persistence, backup/restore, browser/Android parity, data-integrity or application workflow requirement is removed or weakened.
@@ -1194,8 +1194,108 @@ The following are not converted into defects, completed items, or newly authoriz
 
 ### 10.5 Documentation drift and evidence limits
 
-- `CENTRAL_FINANCIAL_CALCULATION_AGGREGATION_CONTRACT.md` §4.7 still contains the older single-Full-Cost-only statement; Breakeven Contract Addendum K supersedes that wording. The stale technical-contract text should be reconciled in its own document under the normal approval process; this register update does not silently edit it.
-- `CALCULATION_IMPLEMENTATION_TRACEABILITY.md` retains Phase 3/PR status and older target-proration statements that are not a reliable current-main status summary. Its historical evidence should be preserved, but its current status needs a separate traceability reconciliation.
-- The current-main six-gate run is recorded above. No tests were executed as part of this documentation audit, and no application code, calculation contract, phase scope, PR state, or deferral was changed.
+- `CENTRAL_FINANCIAL_CALCULATION_AGGREGATION_CONTRACT.md` §4.7 has been reconciled to Addendum K's two-output rule and Addendum L's shared manual recovery rule.
+- `CALCULATION_IMPLEMENTATION_TRACEABILITY.md`, `BREAKEVEN_SOURCE_RECONCILIATION_AUDIT.md`, `PERFORMANCE_END_TO_END_IMPLEMENTATION_CONFORMANCE_AUDIT.md` and `CALCULATION_INPUT_DEPENDENCY_INVESTIGATION.md` now contain dated supersession notes. Their earlier statements remain historical and must not be read as current policy/status.
+- The current-main six-gate run is recorded above. Documentation edits on this branch require their own six-gate exact-head CI result. No application code or tests have been changed in this documentation slice.
 
-**Current disposition:** C-01 and C-02 are confirmed current calculation defects/mismatches; C-03 is an unresolved owner-policy conflict. The earlier §9.41 historical finding is superseded by §9.42 for the original domain-allocation issue, while the current production-path defect is recorded separately. Existing architecture, Phase 4B, UI/UX, backup/restore, recovery and external acceptance requirements remain open/partial/deferred as stated; this register is still an in-progress audit, not a completion certificate or implementation authorization.
+**Current disposition:** C-01, C-02 and C-03 are confirmed current implementation conformance gaps; the owner-policy decisions for all three are settled. The earlier §9.41 historical finding is superseded by §9.42 for the original domain-allocation issue, while the current production-path defect is recorded separately. Existing architecture, Phase 4B, UI/UX, backup/restore, recovery and external acceptance requirements remain open/partial/deferred as stated; this register is still an in-progress audit, not a completion certificate or implementation authorization.
+
+#### 10.6 — Current-main architecture decoupling audit (2026-12-08)
+
+**Audited baseline:** `main` at `5674c45268c9034af26b94adf8fdb660235a86b2` (2026-12-08).  
+**Exact-main CI:** [run #47963578422](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/47963578422) completed successfully on this SHA. All six workflow jobs passed: Architecture, Web, Android, Production geocoder verification, Cross-platform encrypted backup restore, and Integrated regression gate.  
+**Audit scope:** feature boundaries, application composition, presentation replacement, architecture enforcement and future-change protection. This is a focused architecture audit, not a new audit of every product or business-rule acceptance item.
+
+#### Method and evidence discipline
+
+The audit read the current architecture owner contracts and inspected the exact-main source, tests, scripts, feature manifests, and CI workflow. Earlier G-items in this register retain their original baseline; they are not automatically treated as open or closed by this addendum. No application source, tests, schema, migration, workflow, or runtime behavior was changed during this audit.
+
+#### Existing foundations verified — reuse, do not rebuild
+
+- **TypeScript/JavaScript dependency checks:** `scripts/architecture-import-parser.mjs` uses the TypeScript compiler parser for import/export, dynamic-import and CommonJS references. `scripts/architecture-import-policy.mjs` resolves configured aliases and applies layer/public-entry rules. `tests/architecture-import-parser.test.ts` and `tests/architecture-import-policy.test.ts` include positive and negative fixtures.
+- **Feature discovery:** `scripts/discover-features.mjs` validates explicit manifests and emits a sorted static catalogue. `tests/feature-discovery.test.ts` proves deterministic output, invalid entry rejection, missing export rejection and stale-catalogue detection.
+- **Registry and extension contracts:** `tests/feature-activation.test.ts`, `tests/feature-contracts.test.ts`, `tests/feature-extension.test.ts`, and `tests/feature-presentation.test.ts` cover dependency activation, versioned integration/calculation contracts, invalid contribution isolation and typed presentation contexts.
+- **Feature screen replacement and failure isolation:** `tests/feature-screen-host.test.tsx` and `tests/production-screen-replacement.test.ts` exercise registered production renderers, replacement renderers, typed context validation and isolated retryable failures.
+- **Android-specific boundaries:** `android/app/src/test/java/in/samtravels/app/KotlinArchitectureBoundaryTest.kt` uses Kotlin PSI for selected Room DAO access, platform-neutral import, Room declaration, Capacitor plugin and related boundary checks. These checks are useful and must be retained.
+- **Cross-platform CI:** all six jobs passed on the exact audited main SHA. This is automated evidence only; it does not close the explicitly deferred physical-device acceptance.
+
+#### Current confirmed gaps and disposition
+
+##### D-01 — Application service construction still occurs inside React presentation [P1]
+
+**Evidence:**
+- `apps/web/src/ui/App.tsx` constructs `TripFinancialCorrectionServiceV1`, calls `createTripFinancialFormRuntimeV1`, obtains `getPlatformRecordSource()`, and constructs `WorkApplicationRuntimeV1`.
+- `apps/web/src/ui/use-driver-workspace.ts` constructs a `NetworkGateway` and a `TimelineEnrichmentQueue`. The outer bootstrap in `apps/web/src/main.tsx` already creates the shared business-expense/timeline enrichment queue and passes it into `App` and `WorkApplicationRuntimeV1`; the hook creates a second queue instance over the same repository.
+- `packages/application/src/trip-financial-form-runtime.ts` explicitly documents that React workspaces bind to this application runtime and do not construct its working-copy repositories, form runtime or financial services.
+- `docs/FEATURE_MODULE_CONTRACT.md` identifies `apps/web/src/main.tsx` as the sole outer application composition root.
+- `scripts/check-architecture.mjs` checks several UI boundaries and the replaceable shell shape, but it does not currently reject these service constructions. Existing trip-financial and Work tests prove business behavior, not this composition ownership rule.
+
+**Smallest sufficient slice:** construct the required application runtimes and shared enrichment dependency once in `main.tsx`, inject them into `App`/workspace hooks, and add a narrow negative architecture fixture for prohibited UI service construction plus positive injection coverage. Preserve the existing Work, trip-financial, timeline and persistence behavior.
+
+**Exact implementation/test targets:** `apps/web/src/main.tsx`; `apps/web/src/ui/App.tsx`; `apps/web/src/ui/use-driver-workspace.ts`; `scripts/check-architecture.mjs`; focused architecture-boundary and trip-financial-runtime tests. Re-run existing `tests/driver-workflow.test.ts`, `tests/driver-workflow-v2.test.ts`, `tests/driver-workflow-parity.test.ts`, `tests/trip-financial-service.test.ts`, `tests/trip-financial-correction-service.test.ts`, `tests/trip-financial-continuation-recovery.test.ts`, and the full six-job CI workflow.
+
+**Exclusions:** do not redesign business rules, rewrite the 310-line workspace hook, move the Work domain/service implementation, change screen layouts, or alter persistence/backup semantics in this slice.
+
+##### D-02 — Work capability implementation remains partly in shared packages [P2 — defer]
+
+**Evidence:** `packages/features/work/index.ts` re-exports `DriverWorkflowService` and command/domain functions from `packages/application/src/driver-workflow-service.ts` and `packages/domain/src/driver-workflow.ts`. `packages/features/work/application/work-application-coordinator.ts` also imports those shared implementations. `packages/features/work-shift/index.ts` is a deprecated compatibility entry point.
+
+This is a real ownership/migration boundary, but the feature contract explicitly requires the current driver workflow to move incrementally without rewriting stable behavior. It is not included in D-01 and is not a reason to relocate the Work implementation before real-world use. Before any future move, inventory every consumer and preserve the existing Work, Android/browser parity, transaction, GPS, recovery and trip-financial regression suites.
+
+##### D-03 — Architecture enforcement documentation omits three current CI jobs [P1 — documentation correction]
+
+**Evidence:** `.github/workflows/ci.yml` defines six jobs: `architecture`, `web`, `android`, `geocoder-production`, `cross-platform-backup`, and `integrated-regression`. The integrated job requires the five preceding jobs to succeed on pull requests. `docs/ARCHITECTURE_ENFORCEMENT.md` previously described only Architecture, Web and Android in its CI acceptance section.
+
+**Repository administration boundary:** GitHub metadata at this audit showed `main.protected=false` and zero repository rulesets. The workflow's integrated gate is real CI evidence, but GitHub branch protection is not configured to prevent an otherwise permitted merge that bypasses checks. This audit does not change repository settings; owner/admin approval is required for that separate action.
+
+##### D-04 — Production shell replacement proof is narrower than the full contract claim [P2 — test-only]
+
+**Evidence:** `apps/web/src/ui/App.tsx` accepts an injectable `ShellRenderer`; `tests/presentation-shell-contracts.test.ts` verifies the framework-neutral shell contract; `tests/production-screen-replacement.test.ts` replaces production screen renderers under a replacement wrapper. The current test does not mount the real `App` with its `ShellRenderer` prop replaced.
+
+The existing screen replacement proof is valuable and must be retained. Add one production-App shell-injection test only when the composition boundary in D-01 is made injectable; no shell redesign or navigation rewrite is justified.
+
+#### Findings deliberately not promoted to implementation gaps
+
+- `apps/web/src/main.tsx` is the approved outer composition root. Its service wiring is expected; do not split it or introduce another composition framework merely to reduce file size.
+- `apps/web/src/ui/PrimaryScreenComposition.tsx` retains a central screen-to-mount-point/context switch, but each renderer is registered and mounted through `FeatureScreenHost` with versioned context contracts. Existing production replacement tests cover the renderers. Keep this routing/context adapter unless a specific violation is demonstrated.
+- The Kotlin/Java checks are targeted rather than a general dependency graph. Current evidence shows the Android platform adapter boundary and platform-neutral Kotlin checks; do not build a generic Kotlin architecture framework without actual separate Kotlin feature/layer boundaries.
+- The existing feature discovery, registry, public feature entry-point, calculation/integration, backup/recovery and screen-host foundations are not to be rebuilt. Re-audit a particular guarantee only when a current source/test finding shows a concrete gap.
+- Physical-phone/OEM acceptance remains explicitly deferred until after the relevant PRs are merged and the release artifact is available. CI/emulator results must not be described as physical-device proof.
+
+#### Approved next audit disposition
+
+D-01 is the only proposed first implementation slice. D-02 and D-04 remain deferred follow-ups; D-03 is a documentation correction plus a separate owner/admin decision. No application-code implementation is authorized by this audit record itself.
+
+
+### 10.7 — D-01 application-composition implementation verified (2026-12-10)
+
+**Implementation PR:** [#130 — D-01: compose application runtimes at bootstrap](https://github.com/amtalwalkar-sudo/sam-travels/pull/130) — **OPEN · DRAFT · UNMERGED**.  
+**Exact implementation head:** `4c8e0a64b6e2759397125201975425f95ffa3bb8`.  
+**Exact CI run:** [#48499742682](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/48499742682) completed successfully on that exact head. All six jobs passed: `web`, `architecture`, `android`, `cross-platform-backup`, `geocoder-production`, and `integrated-regression`.
+
+#### Implemented changes
+
+Only these four implementation files changed in PR #130:
+
+- `apps/web/src/main.tsx` — composes the Trip Financial form runtime once at the outer bootstrap, reuses the existing correction-service instance, constructs the Work application runtime there, and supplies the existing shared timeline-enrichment queue.
+- `apps/web/src/ui/App.tsx` — receives the composed Trip Financial and Work runtimes as dependencies and provides them to their existing consumers; it no longer constructs those application services.
+- `apps/web/src/ui/use-driver-workspace.ts` — receives the shared timeline-enrichment capability; it no longer constructs a second `TimelineEnrichmentQueue` or a local `NetworkGateway`.
+- `scripts/check-architecture.mjs` — rejects the prohibited service/queue construction at those presentation boundaries and verifies the required bootstrap composition/injection shape.
+
+#### Verification and enforced boundaries
+
+- The Web job passed the complete web regression suite, production build, and rendered-PWA acceptance steps.
+- The Architecture job passed the architecture boundary checker and Stage 5 privacy/trace/platform/impact checks.
+- Android build, unit tests, instrumentation/reliability gate, cross-platform encrypted backup restore, production geocoder verification, and the integrated regression gate all passed.
+- The exact-head workflow contained all six required jobs and each concluded `success`. This is automated CI evidence; it is not physical-device acceptance.
+- The PR changed exactly the four files listed above. No business-rule redesign, Work domain/service relocation, screen-layout change, persistence/backup/recovery semantic change, or unrelated refactor was included.
+- The verified ownership boundary is now: outer bootstrap composes these application runtimes and shared enrichment dependency; React presentation consumes injected capabilities; the architecture gate prevents reintroducing the specific prohibited constructors in the covered presentation files.
+
+**Disposition:** D-01 is **IMPLEMENTED AND AUTOMATED-VERIFIED** on the exact SHA above. It is not merged, and this record does not authorize merge. Keep PR #130 draft/unmerged until the owner explicitly authorizes otherwise. The six-gate result must be rechecked if the PR head changes.
+
+#### Remaining gap review and next candidate
+
+- **D-02 — Work capability ownership migration [P2]:** still a genuine ownership-placement issue, but it requires a complete consumer/dependency inventory and behaviour-preserving migration across Work, Android/browser parity, transactions, GPS, recovery and trip-financial regression. It is broader and riskier than necessary for the next safe slice; retain as deferred, not silently included.
+- **D-04 — production App shell-injection proof [P2, test-only]:** the existing App accepts an injectable `ShellRenderer`, while current tests cover the framework-neutral shell contract and production screen replacement under a replacement wrapper, not a mount of the actual App with its shell renderer replaced. D-01 has now made the application runtime dependencies explicit inputs to App, so the narrow missing proof can be added without a shell redesign.
+
+**Recommended next slice: D-04.** Add a focused test that mounts the real App with an alternate `ShellRenderer` and proves the injected shell receives/renders the expected screen and settings slots, while preserving existing lifecycle, provider, navigation and error behaviour. First reconcile the current App props and test harness; keep the test-only scope. No shell redesign, navigation rewrite, overlay-host project, or D-02 code relocation is included. D-02 remains deferred pending its own inventory and approval.
