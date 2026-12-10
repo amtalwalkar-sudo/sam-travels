@@ -1,10 +1,5 @@
-import type { CalculationComponentResultV1 } from "./calculation-readiness-v1"; import { defaultPerformanceSourceReadinessV1, type PerformanceSourceReadinessV1 } from "./performance-source-readiness-v1"; import { performanceProfitReadinessV1, performanceProfitReadinessSetV1 } from "./performance-calculation-readiness";
-import {
-  buildPerformancePassbookV1,
-  driverTargetForPeriodV1,
-  type PerformancePassbookV1,
-  type PerformancePassbookSourceRefV1,
-} from "./performance-passbook-v1";
+import type { CalculationComponentResultV1 } from "./calculation-readiness-v1"; import { defaultPerformanceSourceReadinessV1, type PerformanceSourceReadinessV1 } from "./performance-source-readiness-v1"; import { performanceProfitReadinessV1, performanceProfitReadinessSetV1 } from "./performance-calculation-readiness"; import { buildPerformanceRecoveryFromCanonicalDailyV1, type PerformancePreBusinessRecoveryDailyV1 } from "./performance-recovery-v1";
+import { buildPerformancePassbookV1, driverTargetForPeriodV1, type PerformancePassbookV1, type PerformancePassbookSourceRefV1 } from "./performance-passbook-v1";
 /** Performance Calculation Contract v1.0: pure calculation over verified, immutable application-owned source projections. */
 export const PERFORMANCE_CALCULATION_ID_V1 = "performance.calculation.v1" as const; export const PERFORMANCE_CALCULATION_VERSION_V1 = 1 as const; export const PERFORMANCE_BUSINESS_DAY_BOUNDARY = "04:00" as const;
 export const PRE_BUSINESS_RECOVERY_MONTHS_V1 = 18 as const;
@@ -241,24 +236,8 @@ export function calculatePerformanceV1(input: PerformanceCalculationInputV1): Pe
   if (periodToDay < businessStartDay) throw new Error("performance_period_before_business_start");
   safeAmount(input.monthlyDriverTargetPaise, "performance_monthly_target_invalid");
   const recovery = input.preBusinessRecoveryDaily
-    ? (() => {
-        const from = input.businessStartDate, toExclusive = addMonthsClamped(input.businessStartDate, PRE_BUSINESS_RECOVERY_MONTHS_V1);
-        const daily = [...input.preBusinessRecoveryDaily].sort((a,b) =>
-          a.date.localeCompare(b.date) || a.sourceId.localeCompare(b.sourceId));
-        const seen = new Set<string>();
-        let totalPaise = 0;
-        for (const row of daily) {
-          assertDate(row.date); safeAmount(row.amountPaise, "performance_recovery_amount_invalid");
-          if (row.date < from || row.date >= toExclusive || !row.sourceId.trim() ||
-              !Number.isSafeInteger(row.revision) || row.revision < 1 ||
-              typeof row.note !== "string" || !row.note.trim()) throw new Error("performance_recovery_daily_source_invalid");
-          const key = row.sourceId + ":" + row.date;
-          if (seen.has(key)) throw new Error("performance_recovery_daily_duplicate");
-          seen.add(key); validateRefs(row.sourceRefs ?? []);
-          totalPaise = safeAdd(totalPaise, row.amountPaise);
-        }
-        return Object.freeze({ from, toExclusive, totalPaise, daily: Object.freeze(daily.map(row => Object.freeze({ ...row }))) });
-      })()
+    ? buildPerformanceRecoveryFromCanonicalDailyV1(input.businessStartDate,
+        addMonthsClamped(input.businessStartDate, PRE_BUSINESS_RECOVERY_MONTHS_V1), input.preBusinessRecoveryDaily)
     : allocatePreBusinessRecoveryV1(input.businessStartDate, input.preBusinessRecovery);
   const revenueByDate = new Map<string, number>();
   const refs: PerformanceSourceRefV1[] = [];
