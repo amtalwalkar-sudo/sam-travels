@@ -201,11 +201,6 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
     try {
       const result = await workflow.retryBackground(eventId);
       setDriver(result.snapshot);
-      if (result.status === "recorded" && (eventType === "shift_start" || eventType === "shift_end" || eventType === "shift_rotate")) {
-        await odometerWorkspace.clearOdometerDraftAfter(eventType, result.snapshot.shiftId).catch(cause => {
-          setDriverMessage(cause instanceof Error ? "Shift saved; odometer draft cleanup will retry · " + cause.message : "Shift saved; odometer draft cleanup will retry");
-        });
-      }
       const items = await workflow.pending();
       setPending(items);
       const evidence = await workflow.evidence();
