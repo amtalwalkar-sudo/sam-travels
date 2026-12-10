@@ -11,11 +11,11 @@ export type DailyCostAllocationV1 = Readonly<{
   date: string;
   amountPaise: number;
   sourceId: string;
-  sourceKind: "compliance" | "emi" | "pre-business-pool";
+  sourceKind: "compliance" | "emi" | "manual" | "pre-business-pool";
   sourceVersion: number;
   scheduleVersion?: number;
 }>;
-export type AllocationDispositionV1 = "allocated" | "pre_business_historical" | "pre_business_pool_summary" | "overlap_review_required";
+export type AllocationDispositionV1 = "allocated" | "pre_business_historical" | "pre_business_pool_summary" | "overlap_review_required" | "source_review_required";
 export type CostAllocationSourceResultV1 = Readonly<{
   sourceId: string;
   sourceKind: "compliance" | "emi" | "pre-business-pool";
@@ -27,6 +27,8 @@ export type CostAllocationSourceResultV1 = Readonly<{
   sourcePeriod?: Readonly<{ from: string; to: string; label: string }>;
   eligibleFrom?: string;
   eligibleTo?: string;
+  sourceRefs?: readonly Readonly<{ sourceId: string; revision: number }>[];
+  reviewReason?: string;
   daily: readonly DailyCostAllocationV1[];
 }>;
 export type BusinessStartDateAllocationResultV1 = Readonly<{
@@ -295,7 +297,7 @@ export function buildBusinessStartDateAllocationResultV1(
       throw new Error("business_start_date_allocation_nonallocated_source_has_daily_rows");
     }
     if (source.disposition === "pre_business_historical") historicalAmountPaise += source.sourceAmountPaise;
-    else if (source.disposition === "overlap_review_required") withheldAmountPaise += source.sourceAmountPaise;
+    else if (source.disposition === "overlap_review_required" || source.disposition === "source_review_required") withheldAmountPaise += source.sourceAmountPaise;
     for (const row of source.daily) {
       assertDate(row.date); assertPaise(row.amountPaise, "business_start_date_allocation_amount_invalid");
       if (row.date < businessStartDate || !Number.isSafeInteger(row.sourceVersion) || row.sourceVersion < 1) {
