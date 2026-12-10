@@ -255,7 +255,8 @@
         "revision": 1,
         "amountPaise": 18000,
         "note": "Setup",
-        "origin": "manual"
+        "origin": "manual",
+        "businessDate": "2026-03-14"
       },
       {
         "sourceId": "feature:finance:loan:123e4567-e89b-42d3-a456-426614174092:emi:1:v1",
@@ -263,6 +264,7 @@
         "amountPaise": 1800,
         "note": "EMI installment 1",
         "origin": "emi",
+        "businessDate": "2026-02-01",
         "scheduleVersion": 1
       },
       {
@@ -270,7 +272,8 @@
         "revision": 2,
         "amountPaise": 3600,
         "note": "Parity pre-start insurance",
-        "origin": "compliance"
+        "origin": "compliance",
+        "businessDate": "2026-01-01"
       }
     ],
     "completeness": [
