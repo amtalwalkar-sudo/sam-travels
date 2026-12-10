@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BrowserEventLocationProvider } from "../apps/web/src/driver-workflow";
+import { GPS_RECOVERY_WINDOW_MS } from "../packages/domain/src/driver-workflow";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -104,7 +105,7 @@ describe("browser event GPS acquisition", () => {
     vi.stubGlobal("navigator", {
       geolocation: { watchPosition, clearWatch: vi.fn() },
     });
-    const transitionAt = new Date(Date.now() - 31_000).toISOString();
+    const transitionAt = new Date(Date.now() - GPS_RECOVERY_WINDOW_MS - 1).toISOString();
 
     await expect(new BrowserEventLocationProvider().capture(transitionAt)).rejects.toThrow(
       "gps_recovery_window_expired",
