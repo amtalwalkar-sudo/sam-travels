@@ -17,18 +17,15 @@ export function useDriverOdometerDrafts(
   const [draft, setDraft] = useState<DriverOdometerDraftV1>(EMPTY_DRIVER_ODOMETER_DRAFT);
   const [ready, setReady] = useState(false);
   const writes = useRef<Promise<unknown>>(Promise.resolve());
-  const activeDriver = driver;
+
 
   const refresh = useCallback(async () => {
-    const state = !activeDriver || activeDriver.state === "idle"
-      ? "idle"
-      : activeDriver.state === "shift_active"
-        ? "active"
-        : "other";
-    const next = await repository.current!.reconcile(state, activeDriver?.shiftId);
+    await writes.current.catch(() => undefined);
+    const state = driver?.shiftId ? "active" : "idle";
+    const next = await repository.current!.reconcile(state, driver?.shiftId);
     setDraft(next);
     setReady(true);
-  }, [activeDriver?.state, activeDriver?.shiftId]);
+  }, [driver?.state, driver?.shiftId]);
 
   useEffect(() => {
     let live = true;
@@ -53,6 +50,12 @@ export function useDriverOdometerDrafts(
     const operation = writes.current.catch(() => undefined).then(async () => {
       const next = await repository.current!.update({ [field]: value });
       setDraft(next);
+      setReady(true);
+    }).catch(async error => {
+      setReady(false);
+      const stored = await repository.current!.read().catch(() => EMPTY_DRIVER_ODOMETER_DRAFT);
+      setDraft(stored);
+      throw error;
     });
     writes.current = operation;
     return operation.then(() => undefined);
