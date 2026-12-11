@@ -297,6 +297,17 @@ This addendum records the Phase 4 implementation and automated acceptance eviden
 
 **Phase 4 implementation and automated acceptance: complete on the recorded head.** This does not constitute final release sign-off, physical-device acceptance, or production-dataset reconciliation.
 
+## 2026-12-11 — Current policy supersession note
+
+This note preserves the historical implementation observations above while recording the latest owner-approved policy. Earlier statements that only manual pre-business entries use a separate generic recovery schedule, or that a selected-period Passbook target is prorated by the included calendar days, are superseded.
+
+Eligible manual pre-business costs now join the same aggregate 18-month pool as qualifying pre-start EMI and Compliance amounts. They require an explicit valid business/effective date strictly before the Business Start Date. Undated or invalid entries are review-required and excluded until explicitly reviewed. Performance remains the source-record owner; the Business Start Date allocation capability owns the shared schedule. The same canonical recovery rows feed both breakeven outputs; paid traffic challans remain their only intentional category difference.
+
+Driver Target continues to use the fixed monthly surplus rule in Addendum J: first Business-Start-Date month only is prorated; later months carry the full monthly obligation, including when a selected period intersects only part of a month. The daily Passbook guide is now explicitly gradual calendar-day pacing: first-month prorated target is spread from Business Start Date to month-end; later full monthly targets are spread over every calendar day. Days off and partial viewing ranges do not reset or reduce cumulative pacing.
+
+Repository status is also corrected: PR #116 (Fuel historical maturation) and PR #117 (two-output Phase 3 composition) were merged on 2026-12-07 after their recorded six-gate exact-head runs. Their older draft/unmerged statements in this historical audit are superseded. Physical-phone/OEM acceptance remains separately deferred.
+
+These decisions do not claim the new shared recovery or target-pacing implementation is complete. The remaining implementation and end-to-end verification obligations are recorded in the current calculation gap register and traceability addendum.
 
 ## Current merged implementation and Driver Target conformance reconciliation — 2026-12-09
 
