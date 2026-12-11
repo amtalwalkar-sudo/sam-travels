@@ -113,6 +113,11 @@ Each form retains its own stable ID/version, owner, purpose, fields, labels, req
 
 A shared amount field does not make a platform fee, challan, fuel purchase, loan payment or maintenance expense the same business record.
 
+Admin remains a user-facing product surface, not a developer console. Its sections, forms, record lists and detail views must use concise business language and show only information useful to the task being performed. Labels, dates, units, statuses and validation reasons must be understandable without internal software knowledge. Do not display raw UUIDs, command/event IDs, service/component names, API error strings, stack traces, debug comments or internal schema keys in ordinary Admin workflows.
+
+Admin record and audit views may show business references, effective dates, source/provenance summaries and append-only correction history when those details are needed to review, reconcile or correct a record. Technical source identifiers and raw diagnostic details belong only in a clearly designated diagnostic context where they are necessary for authorised troubleshooting; preserve them in the underlying records and logs rather than deleting or weakening auditability. Errors must explain the business issue and the next useful action in plain language.
+
+
 Preserve the applicable shared-form guarantees:
 - editable working copy remains separate from the authoritative submitted record;
 - drafts use the existing shared working-copy runtime/repository and can be resumed after reload/restart where supported;
