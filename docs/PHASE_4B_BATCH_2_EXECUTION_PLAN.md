@@ -64,7 +64,7 @@ The first source trace confirms the intended shared stores and transaction owner
 
 Batch 2 closes only when all assigned software gaps in Groups 1–8 have production-path evidence and the required tests pass, with manual limitations stated accurately. All six required CI gates must pass on the exact frozen head.
 
-Physical-device/OEM checks remain manual and cannot be claimed from emulator/CI. Batch 4 (Groups 11, 12, 15 and 16) is not part of this work. Phase 5 is not started. PR #119 and this batch PR remain draft/unmerged unless the owner explicitly authorizes otherwise. PRs #116–#118 remain draft/unmerged; PR #115 remains unchanged. Batch 2 does not authorize changes to Batch 4, Fuel historical backfill, or any deferred manual acceptance work.
+Physical-device/OEM checks remain manual and cannot be claimed from emulator/CI. Batch 4 (Groups 11, 12, 15 and 16) is not part of this work. Phase 5 is not started. PR #115–#120 were subsequently merged on 2026-12-07; the earlier draft/unmerged hold text in this historical plan is superseded by the actual merge records. The Batch 2 evidence and limitations remain historical and do not imply that all Phase 4B groups are closed. Batch 2 does not authorize changes to Batch 4 or any deferred manual acceptance work.
 
 
 ## Exact-head Batch 2 CI checkpoint — run #47741722378
