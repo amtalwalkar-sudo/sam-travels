@@ -151,37 +151,32 @@ export class BusinessStartDateCostAllocationService {
   /** One canonical pool composed from independently read EMI, Compliance and manual source owners. */
   async getCombinedReport(): Promise<BusinessStartDateCostAllocationReportV1> {
     const repositorySnapshotBefore = await this.snapshotBoundary?.capture();
-    const [allRead, manualRead] = await Promise.allSettled([
-      this.getReportForSources("all", false),
+    const [emiRead, complianceRead, manualRead] = await Promise.allSettled([
+      this.getEmiReport(), this.getComplianceReport(),
       this.manualPreBusinessCosts ? this.manualPreBusinessCosts.listEntries() : Promise.resolve([] as readonly PreBusinessRecoverySourceV1[]),
     ]);
-    let baseline: BusinessStartDateCostAllocationReportV1 | undefined;
-    let sources: Array<BusinessStartDateCostAllocationReportV1["result"]["sources"][number]> = [];
-    let sourceCorrectionRefs: Array<NonNullable<BusinessStartDateCostAllocationReportV1["sourceCorrectionRefs"]>[number]> = [];
-    let emiFailure: string | undefined;
-    let complianceFailure: string | undefined;
-    if (allRead.status === "fulfilled") {
-      baseline = allRead.value;
-      sources = [...allRead.value.result.sources];
-      sourceCorrectionRefs = [...(allRead.value.sourceCorrectionRefs ?? [])];
-    } else {
-      const [emiRead, complianceRead] = await Promise.allSettled([this.getEmiReport(), this.getComplianceReport()]);
-      baseline = emiRead.status === "fulfilled" ? emiRead.value
-        : complianceRead.status === "fulfilled" ? complianceRead.value : undefined;
-      if (emiRead.status === "fulfilled") {
-        sources = [...sources, ...emiRead.value.result.sources];
-        sourceCorrectionRefs.push(...(emiRead.value.sourceCorrectionRefs ?? []));
-      } else emiFailure = emiRead.reason instanceof Error ? emiRead.reason.message : String(emiRead.reason);
-      if (complianceRead.status === "fulfilled") {
-        sources = [...sources, ...complianceRead.value.result.sources];
-        sourceCorrectionRefs.push(...(complianceRead.value.sourceCorrectionRefs ?? []));
-      } else complianceFailure = complianceRead.reason instanceof Error ? complianceRead.reason.message : String(complianceRead.reason);
-      if (emiRead.status === "fulfilled" && complianceRead.status === "fulfilled" &&
-          (emiRead.value.businessStartDate !== complianceRead.value.businessStartDate ||
-           emiRead.value.businessSettingsSourceId !== complianceRead.value.businessSettingsSourceId ||
-           emiRead.value.businessSettingsRevision !== complianceRead.value.businessSettingsRevision)) {
-        throw new Error("business_start_date_cost_allocation_snapshot_mismatch");
-      }
+    const baseline = emiRead.status === "fulfilled" ? emiRead.value
+      : complianceRead.status === "fulfilled" ? complianceRead.value : undefined;
+    let sources: Array<BusinessStartDateCostAllocationReportV1["result"]["sources"][number]> = [
+      ...(emiRead.status === "fulfilled" ? emiRead.value.result.sources : []),
+      ...(complianceRead.status === "fulfilled" ? complianceRead.value.result.sources : []),
+    ].filter(source => source.disposition !== "pre_business_pool_summary")
+      .map(source => source.disposition === "allocated" && source.sourcePeriod !== undefined &&
+          source.sourcePeriod.from < (baseline?.businessStartDate ?? "9999-12-31")
+        ? Object.freeze({ ...source, disposition: "pre_business_historical" as const, daily: Object.freeze([]) })
+        : source);
+    const sourceCorrectionRefs: Array<NonNullable<BusinessStartDateCostAllocationReportV1["sourceCorrectionRefs"]>[number]> = [
+      ...(complianceRead.status === "fulfilled" ? complianceRead.value.sourceCorrectionRefs ?? [] : []),
+    ];
+    const emiFailure = emiRead.status === "rejected"
+      ? emiRead.reason instanceof Error ? emiRead.reason.message : String(emiRead.reason) : undefined;
+    const complianceFailure = complianceRead.status === "rejected"
+      ? complianceRead.reason instanceof Error ? complianceRead.reason.message : String(complianceRead.reason) : undefined;
+    if (emiRead.status === "fulfilled" && complianceRead.status === "fulfilled" &&
+        (emiRead.value.businessStartDate !== complianceRead.value.businessStartDate ||
+         emiRead.value.businessSettingsSourceId !== complianceRead.value.businessSettingsSourceId ||
+         emiRead.value.businessSettingsRevision !== complianceRead.value.businessSettingsRevision)) {
+      throw new Error("business_start_date_cost_allocation_snapshot_mismatch");
     }
     const settings = baseline ? undefined : await this.settings.get();
     if (!baseline && !settings) throw new Error("business_start_date_not_configured");
@@ -202,30 +197,16 @@ export class BusinessStartDateCostAllocationService {
       }));
     const eligibleManualSources = manualSources.filter(source => !source.reviewRequired &&
       isValidManualDate(source.businessDate) && source.businessDate! < businessStartDate);
-    const useExistingPool = eligibleManualSources.length === 0 && baseline !== undefined &&
-      (allRead.status === "fulfilled" || !!emiFailure || !!complianceFailure);
     let result: BusinessStartDateAllocationResultV1;
-    if (useExistingPool) {
-      const base = baseline!.result;
-      result = Object.freeze({
-        ...base, sources: Object.freeze([...base.sources, ...manualReviewSources]),
-        withheldAmountPaise: base.withheldAmountPaise + manualReviewSources.reduce((sum, source) => sum + source.sourceAmountPaise, 0),
-      });
-    } else {
-      sources = sources.filter(source => source.disposition !== "pre_business_pool_summary")
-        .map(source => source.disposition === "allocated" && source.sourcePeriod !== undefined && source.sourcePeriod.to < businessStartDate
-          ? Object.freeze({ ...source, disposition: "pre_business_historical" as const, daily: Object.freeze([]) })
-          : source);
-      sources.push(...manualReviewSources);
-      for (const source of eligibleManualSources) sources.push(Object.freeze({
+    sources.push(...manualReviewSources);
+    for (const source of eligibleManualSources) sources.push(Object.freeze({
         sourceId: source.sourceId, sourceKind: "manual" as const, sourceVersion: source.revision,
         sourceAmountPaise: source.amountPaise, disposition: "pre_business_historical" as const,
         sourcePeriod: Object.freeze({ from: source.businessDate!, to: source.businessDate!, label: source.note }),
         ...(source.sourceRefs?.length ? { sourceRefs: source.sourceRefs.map(ref => ({ sourceId: ref.sourceId, revision: ref.revision })) } : {}),
         daily: Object.freeze([]),
       }));
-      result = buildBusinessStartDateAllocationResultV1(businessStartDate, allocatePreBusinessCostPoolV1(businessStartDate, sources));
-    }
+    result = buildBusinessStartDateAllocationResultV1(businessStartDate, allocatePreBusinessCostPoolV1(businessStartDate, sources));
     sourceCorrectionRefs.push(...manualSources.filter(source => source.sourceRefs?.length).map(source => ({
       sourceId: source.sourceId,
       refs: source.sourceRefs!.map(ref => ({ sourceId: ref.sourceId, revision: ref.revision })),
