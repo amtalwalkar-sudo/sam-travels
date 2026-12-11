@@ -1,7 +1,8 @@
 import type { PerformanceDailyCostInputV1, PerformanceCompletenessV1 } from "../../domain/src/performance-calculation-v1";
+import type { PerformancePreBusinessRecoveryDailyV1 } from "../../domain/src/performance-recovery-v1";
 import type { BusinessStartDateCostAllocationService } from "./business-start-date-cost-allocation-service";
 import type { CostAllocationSourceResultV1 } from "../../domain/src/business-start-date-cost-allocation";
-import type { PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceCompletenessReadModel } from "./performance-calculation-service";
+import type { PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceCompletenessReadModel, PerformanceManualPreBusinessCostReadModel } from "./performance-calculation-service";
 
 const DAY_MS = 86_400_000;
 function dayNumber(date: string): number {
@@ -20,7 +21,7 @@ function canonicalDailyRows(
   source: CostAllocationSourceResultV1,
   from: string,
   to: string,
-  kind: "emi" | "compliance",
+  kind: "emi" | "compliance" | "pre-business-manual-recovery",
   correctionRefs: readonly Readonly<{ sourceId: string; revision: number }>[] = [],
 ): readonly PerformanceDailyCostInputV1[] {
   return Object.freeze(source.daily.flatMap(row => {
@@ -51,17 +52,26 @@ function canonicalDailyRows(
  * daily rows; no second recovery schedule is created here.
  */
 export class PerformanceFixedCostAllocationAdapterV1
-implements PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceCompletenessReadModel {
+implements PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceCompletenessReadModel, PerformanceManualPreBusinessCostReadModel {
   private complianceSnapshot?: ReturnType<BusinessStartDateCostAllocationService["getComplianceReport"]>;
   private emiSnapshot?: ReturnType<BusinessStartDateCostAllocationService["getEmiReport"]>;
+  private combinedSnapshot?: ReturnType<BusinessStartDateCostAllocationService["getCombinedReport"]>;
 
   constructor(
-    private readonly allocation: Pick<BusinessStartDateCostAllocationService, "getComplianceReport" | "getEmiReport">,
+    private readonly allocation: Pick<BusinessStartDateCostAllocationService, "getComplianceReport" | "getEmiReport"> &
+      Partial<Pick<BusinessStartDateCostAllocationService, "getCombinedReport">>,
   ) {}
 
   async prepareSnapshot(from: string, _to: string): Promise<void> {
-    // Capture each independently owned report. A failed Compliance read must
-    // not prevent EMI from retaining its own snapshot, and vice versa.
+    if (this.allocation.getCombinedReport) {
+      this.combinedSnapshot = this.allocation.getCombinedReport();
+      const combined = await this.combinedSnapshot;
+      if (combined.businessStartDate !== from || combined.result.businessStartDate !== from) {
+        throw new Error("performance_allocation_snapshot_business_start_date_mismatch");
+      }
+      return;
+    }
+    // Legacy fallback retains independent component reads when no combined owner is supplied.
     this.complianceSnapshot = this.allocation.getComplianceReport();
     this.emiSnapshot = this.allocation.getEmiReport();
     const [compliance, emi] = await Promise.allSettled([this.complianceSnapshot, this.emiSnapshot]);
@@ -83,9 +93,14 @@ implements PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceC
   releaseSnapshot(): void {
     this.complianceSnapshot = undefined;
     this.emiSnapshot = undefined;
+    this.combinedSnapshot = undefined;
   }
 
   async getSnapshotIdentity(): Promise<string | undefined> {
+    if (this.combinedSnapshot) {
+      const report = await this.combinedSnapshot;
+      return "business-settings:" + report.businessSettingsRevision + ":" + report.businessStartDate;
+    }
     const [compliance, emi] = await Promise.allSettled([this.report("compliance"), this.report("emi")]);
     const available = [compliance, emi].flatMap(item =>
       item.status === "fulfilled" ? [item.value] : []);
@@ -98,6 +113,14 @@ implements PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceC
   }
 
   async getSourceSnapshotIdentity(): Promise<string> {
+    if (this.combinedSnapshot) {
+      const report = await this.combinedSnapshot;
+      return "performance-combined-cost-sources:" + report.result.sources.map(source =>
+        source.sourceId + "@" + source.sourceVersion + ":" + source.disposition + ":" +
+        source.daily.map(row => row.date + "=" + row.amountPaise).join(",") + ":" +
+        (source.sourceRefs ?? []).map(ref => ref.sourceId + "@" + ref.revision).sort().join(",")).sort().join("|") +
+        ":failures:" + [report.emiFailure, report.complianceFailure, report.manualFailure].join("|");
+    }
     const [compliance, emi] = await Promise.allSettled([this.report("compliance"), this.report("emi")]);
     const reports = [
       ...(compliance.status === "fulfilled" ? [{ kind: "compliance", report: compliance.value }] : []),
@@ -118,6 +141,7 @@ implements PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceC
   }
 
   private async report(kind: "compliance" | "emi") {
+    if (this.combinedSnapshot) return this.combinedSnapshot;
     const pending = kind === "compliance" ? this.complianceSnapshot : this.emiSnapshot;
     return pending ?? (kind === "compliance"
       ? this.allocation.getComplianceReport()
@@ -145,6 +169,19 @@ implements PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceC
     }));
   }
 
+  async listDailyManualRecovery(from: string): Promise<readonly PerformancePreBusinessRecoveryDailyV1[]> {
+    const report = await this.report("emi");
+    return Object.freeze(report.result.sources.filter(source =>
+      source.sourceKind === "manual" && source.disposition === "allocated").flatMap(source =>
+      source.daily.filter(row => row.date >= from).map(row => Object.freeze({
+        date: row.date, amountPaise: row.amountPaise, sourceId: source.sourceId,
+        revision: source.sourceVersion, origin: "manual" as const,
+        note: source.sourcePeriod?.label ?? source.sourceId,
+        ...(row.scheduleVersion !== undefined ? { scheduleVersion: row.scheduleVersion } : {}),
+        sourceRefs: row.sourceRefs ?? source.sourceRefs ?? Object.freeze([{ sourceId: source.sourceId, revision: source.sourceVersion }]),
+      }))));
+  }
+
   async getCompleteness(_from: string, _to: string): Promise<readonly PerformanceCompletenessV1[]> {
     const [complianceRead, emiRead] = await Promise.allSettled([
       this.report("compliance"), this.report("emi"),
@@ -163,11 +200,22 @@ implements PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceC
         (emiRead.reason instanceof Error ? emiRead.reason.message : String(emiRead.reason)),
     }));
     const compliance = complianceRead.status === "fulfilled" ? complianceRead.value : undefined;
+    if (compliance?.emiFailure) unavailable.push(Object.freeze({
+      source: "emi", status: "unavailable", detail: "EMI allocation could not be read: " + compliance.emiFailure,
+    }));
+    if (compliance?.complianceFailure) unavailable.push(Object.freeze({
+      source: "compliance", status: "unavailable", detail: "Compliance allocation could not be read: " + compliance.complianceFailure,
+    }));
+    if (compliance?.manualFailure) unavailable.push(Object.freeze({
+      source: "manual-pre-business-costs", status: "unavailable",
+      detail: "Manual pre-business cost read failed: " + compliance.manualFailure,
+    }));
     const emi = emiRead.status === "fulfilled" ? emiRead.value : undefined;
     const allSources = [
       ...(compliance?.result.sources ?? []), ...(emi?.result.sources ?? []),
     ];
     const blocked = allSources.filter(source => source.disposition === "overlap_review_required");
+    const manualReview = allSources.filter(source => source.sourceKind === "manual" && source.disposition === "source_review_required");
     const missingPeriod = allSources.filter(source =>
       (source.sourceKind === "compliance" || source.sourceKind === "emi") &&
       source.disposition === "allocated" && !source.sourcePeriod);
@@ -196,6 +244,8 @@ implements PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceC
         ].sort().join("; "),
       }));
     }
+    if (manualReview.length) outcomes.push(Object.freeze({ source: "manual-pre-business-costs", status: "review-required" as const,
+      detail: manualReview.map(source => source.reviewReason ?? source.sourceId + " requires effective-date review").join("; ") }));
     if (compliance && !unavailable.some(item => item.source === "compliance") &&
         !outcomes.some(item => item.source === "finance-and-compliance-allocation")) {
       outcomes.push(Object.freeze({ source: "compliance", status: "complete" as const }));

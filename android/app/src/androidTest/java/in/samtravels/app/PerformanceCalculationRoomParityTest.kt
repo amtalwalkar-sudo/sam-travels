@@ -159,9 +159,10 @@ class PerformanceCalculationRoomParityTest {
             assertEquals(23_400, expected.getInt("recoveryTotalPaise"))
             assertEquals("2027-09-15", expected.getString("recoveryToExclusive"))
             assertEquals(2_600, expected.getInt("lifetimeProfitPaise"))
-            assertEquals(902_419, expected.getInt("lifetimeTargetPaise"))
+            // Startup month contributes 17/31 of the target; the following 18 months each contribute the full target.
+            assertEquals(927_419, expected.getInt("lifetimeTargetPaise"))
             assertEquals(27_400, expected.getInt("lifetimeCostPaise"))
-            assertEquals(-899_819, expected.getInt("lifetimeTargetPositionPaise"))
+            assertEquals(-924_819, expected.getInt("lifetimeTargetPositionPaise"))
         } finally {
             backupParticipants.asReversed().forEach { it.close() }
             db.close()
