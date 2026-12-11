@@ -14,7 +14,8 @@ function breakeven(from: string, to: string): BreakevenPeriodResultV1 {
     costs: { fuel: date === "2026-03-16" ? 1_000 : 0, maintenance: 0,
       "platform-fee": 0, "traffic-challan": 0, miscellaneous: 0,
       compliance: date === "2026-03-16" ? 500 : 0,
-      emi: date === "2026-03-16" ? 2_000 : 0 },
+      emi: date === "2026-03-16" ? 2_000 : 0,
+      "pre-business-manual-recovery": 0 },
     businessKm: 0, activeDrivingDay: false, complete: true,
   }));
   const available = (componentId: string, value = 0) => ({
@@ -42,6 +43,7 @@ function breakeven(from: string, to: string): BreakevenPeriodResultV1 {
       compliance: available("compliance", 500), emi: available("emi", 2_000),
       "confirmed-business-distance": available("confirmed-business-distance", 0),
       "active-driving-days": available("active-driving-days", 0),
+      "pre-business-recovery": available("pre-business-recovery", 0),
     },
     sharedPrerequisites: {
       businessStartDate: { componentId: "business-start-date", status: "available", value: "2026-03-15", provenance: [] },
@@ -84,7 +86,7 @@ describe("Performance service Driver Target orchestration", () => {
         date: "2026-03-16", kind: "compliance", amountPaise: 500, verified: true,
         sourceRefs: [{ sourceId: "compliance-source", revision: 1 }],
       }] },
-      manualPreBusinessCosts: { listEntries: async () => [] },
+      manualPreBusinessCosts: { listDailyManualRecovery: async () => [] },
       completeness: { getCompleteness: async () => [{ source: "all", status: "complete" }] },
     };
     const result = await new PerformanceCalculationServiceV1(sources)
@@ -92,12 +94,12 @@ describe("Performance service Driver Target orchestration", () => {
     expect(calculateFullCost).toHaveBeenNthCalledWith(1, "2026-03-16", "2026-03-16");
     expect(calculateFullCost).toHaveBeenNthCalledWith(2, "2026-03-15", "2026-03-16");
     expect(result.period.targetAchievementReadiness.status).toBe("available");
-    expect(result.period.targetAchievementReadiness.value).toBe(6_000);
+    expect(result.period.targetAchievementReadiness.value).toBe(-10_000);
     expect(result.lifetime.targetAchievementReadiness.status).toBe("available");
-    expect(result.lifetime.targetAchievementReadiness.value).toBe(5_000);
+    expect(result.lifetime.targetAchievementReadiness.value).toBe(-10_000);
     expect(result.period.monthlyTargetPositions?.[0]).toMatchObject({
       month: "2026-03", revenuePaise: 10_500, fullCostPaise: 3_500,
-      targetPaise: 1_000, positionPaise: 6_000,
+      targetPaise: 17_000, positionPaise: -10_000,
     });
     expect(result.passbook.actualEligibleSurplusPaise).toBe(7_000);
   });
@@ -136,7 +138,7 @@ describe("Performance service Driver Target orchestration", () => {
         date: "2026-03-16", kind: "compliance", amountPaise: 500, verified: true,
         sourceRefs: [{ sourceId: "compliance-source", revision: 1 }],
       }] },
-      manualPreBusinessCosts: { listEntries: async () => [] },
+      manualPreBusinessCosts: { listDailyManualRecovery: async () => [] },
       completeness: { getCompleteness: async () => [{ source: "all", status: "complete" }] },
     };
     const result = await new PerformanceCalculationServiceV1(sources)
@@ -189,6 +191,7 @@ describe("Performance service Driver Target orchestration", () => {
         completeness: [
           { source: "fuel-rate-history", status: "complete" },
           { source: "maintenance-accruals", status: "complete" },
+          { source: "manual-pre-business-costs", status: "complete" },
           { source: "active-driving-day-distance", status: "complete" },
           { source: "active-driving-day-classification", status: "complete" },
           { source: "business-expenses", status: "complete" },
@@ -221,14 +224,14 @@ describe("Performance service Driver Target orchestration", () => {
         date, kind: "compliance" as const, amountPaise: 600, verified: true,
         sourceRefs: [{ sourceId: "compliance-" + date, revision: 1 }],
       })) },
-      manualPreBusinessCosts: { listEntries: async () => [] },
+      manualPreBusinessCosts: { listDailyManualRecovery: async () => [] },
       completeness: operatingCosts,
     };
     const service = new PerformanceCalculationServiceV1(sources);
 
     const before = await service.calculate(dates[0], dates[1]);
     expect(before.period.profitReadiness).toMatchObject({ status: "available", value: 7_200 });
-    expect(before.period.targetAchievementReadiness).toMatchObject({ status: "available", value: 5_200 });
+    expect(before.period.targetAchievementReadiness).toMatchObject({ status: "available", value: -8_800 });
     expect(before.daily.map(row => row.profitReadiness)).toEqual([
       expect.objectContaining({ status: "available", value: 4_100 }),
       expect.objectContaining({ status: "available", value: 3_100 }),
@@ -242,8 +245,8 @@ describe("Performance service Driver Target orchestration", () => {
 
     expect(after.period.profitReadiness).toMatchObject({ status: "available", value: 6_800 });
     expect(after.lifetime.profitReadiness).toMatchObject({ status: "available", value: 6_800 });
-    expect(after.period.targetAchievementReadiness).toMatchObject({ status: "available", value: 4_800 });
-    expect(after.lifetime.targetAchievementReadiness).toMatchObject({ status: "available", value: 4_800 });
+    expect(after.period.targetAchievementReadiness).toMatchObject({ status: "available", value: -9_200 });
+    expect(after.lifetime.targetAchievementReadiness).toMatchObject({ status: "available", value: -9_200 });
     expect(after.daily.map(row => row.profitReadiness)).toEqual([
       expect.objectContaining({ status: "available", value: 3_700 }),
       expect.objectContaining({ status: "available", value: 3_100 }),
