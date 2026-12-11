@@ -6,7 +6,19 @@
 
 ## Current product ownership amendment (2026-12-04)
 
-- [Single-Car / Single-Driver Business Ownership and Attribution Contract](SINGLE_CAR_SINGLE_DRIVER_OWNERSHIP_CONTRACT.md) — authoritative business ownership, attribution, no-Admin, migration and acceptance rules. It supersedes conflicting legacy Admin/fleet assumptions.
+- [Single-Car / Single-Driver Business Ownership and Attribution Contract](SINGLE_CAR_SINGLE_DRIVER_OWNERSHIP_CONTRACT.md) — authoritative business ownership, attribution, migration and acceptance rules. It defines no separate Admin person, account or role; the approved **Admin** navigation destination is a presentation hub, not an identity or authorization role. It supersedes conflicting legacy Admin-person/fleet assumptions.
+
+## Repository-wide architecture inheritance
+
+Architecture decoupling is a permanent requirement of the existing application architecture, not a separate project or parallel rulebook. Every new capability and every change to an existing capability inherits the same boundaries:
+
+- [Permanent Application Architecture](PERMANENT_APPLICATION_ARCHITECTURE.md) owns the approved architecture destination and scope limits.
+- [Architecture Foundation](ARCHITECTURE_FOUNDATION_CONTRACT.md) owns shared technical boundaries and composition guarantees.
+- [Feature Module](FEATURE_MODULE_CONTRACT.md) owns feature boundaries, public APIs and change isolation; [Shared Foundation Enforcement](SHARED_FOUNDATION_ENFORCEMENT_CONTRACT.md) is the mandatory inheritance checklist for every current and future workflow.
+- [Architecture Enforcement](ARCHITECTURE_ENFORCEMENT.md) defines automated checks, their limits and the evidence needed for completion.
+- The staged delivery plan carries these requirements into each delivery phase; it remains a planning artifact and does not override normative owner contracts or acceptance evidence.
+
+For a new feature, bug fix, enhancement, calculation, screen, platform adapter, persistence change or refactor, read the relevant owner contracts, assess the affected boundaries, preserve existing guarantees, and add focused tests for any changed boundary. Update the owning contract and its evidence when requirements or implementation status change; do not copy the same rule into multiple documents. No separate re-decoupling pass should be needed for compliant future work.
 
 ## Six-area documentation navigation
 
