@@ -19,7 +19,7 @@ The work is limited to closing documented Phase 4B gaps in:
 - feature registration, migrations, backup participant discovery, restore validation and rollback;
 - bounded/private diagnostics, architecture enforcement, native overlay form parity and the canonical 19-form lifecycle.
 
-The following remain outside this phase unless the owner explicitly approves a scope change: new business features or expense categories, predictive calculations, fleet/multi-driver workflows, unrelated Admin restructuring or UI redesign, wholesale bootstrap or persistence rewrites, parallel frameworks, and unrelated cleanup. Fuel historical backfill remains deferred. Physical-device/OEM acceptance, live Dropbox OAuth/account operations and owner-run real restore remain separately documented manual acceptance activities; CI must never be represented as completing them.
+The following remain outside this Phase 4B workstream unless the owner explicitly approves them: unapproved new business features or expense categories, predictive calculations, fleet/multi-driver workflows, unrelated Admin restructuring or UI redesign, wholesale bootstrap or persistence rewrites, parallel frameworks, and unrelated cleanup. This Phase 4B boundary does not override the separately approved financial scope in Addenda J/K/L: separate Operating and Full-Cost Breakeven outputs, the shared 18-month pre-business recovery pool, fixed monthly Driver Target, and calendar-day Passbook pacing remain governed by their owner contracts and calculation acceptance matrix. Historical Fuel maturation/backfill was completed by merged PR #116 and is not a deferred Phase 4B task. Physical-device/OEM acceptance, live Dropbox OAuth/account operations and owner-run real restore remain separately documented manual acceptance activities; CI must never be represented as completing them.
 
 ## 2. Execution model: four coherent batches
 
@@ -122,7 +122,6 @@ The first immediate action is to diagnose the Android failure in `AdminFormsCapa
 ## Batch 3 closeout update — 2026-12-07
 
 Batch 3 (Migration, backup and restore; Groups 9, 10 and 13) implementation evidence is complete on the current branch candidate. The ownership inventory now contains exact browser/native owner test names for all 11 owners and distinguishes shared rollback transaction proofs from owner-specific semantic/round-trip proofs. Room v1→v2 and v2→v3 migration rollback/retry are covered; browser v4→v6 upgrade abort/retry is covered by `tests/storage-migrations.test.ts` (`aborts a browser schema upgrade atomically and retries through the production schema`). The only remaining Batch 3 action is the final six-gate CI run on the exact updated head. Batch 2 and Batch 4 remain untouched. Phase 4B remains open and Phase 5 is not authorized. PR #119 remains draft/unmerged.
-
 
 ## Current scope-status clarification — Fuel historical maturation — 2026-12-09
 
