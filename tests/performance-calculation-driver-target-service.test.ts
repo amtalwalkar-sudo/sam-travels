@@ -14,7 +14,7 @@ function breakeven(from: string, to: string): BreakevenPeriodResultV1 {
     costs: { fuel: date === "2026-03-16" ? 1_000 : 0, maintenance: 0,
       "platform-fee": 0, "traffic-challan": 0, miscellaneous: 0,
       compliance: date === "2026-03-16" ? 500 : 0,
-      emi: date === "2026-03-16" ? 2_000 : 0 },
+      emi: date === "2026-03-16" ? 2_000 : 0, "pre-business-manual-recovery": 0 },
     businessKm: 0, activeDrivingDay: false, complete: true,
   }));
   const available = (componentId: string, value = 0) => ({
@@ -40,6 +40,7 @@ function breakeven(from: string, to: string): BreakevenPeriodResultV1 {
       "platform-fees": available("platform-fees"), "paid-challans": available("paid-challans"),
       "miscellaneous-expenses": available("miscellaneous-expenses"),
       compliance: available("compliance", 500), emi: available("emi", 2_000),
+      "pre-business-recovery": available("pre-business-recovery"),
       "confirmed-business-distance": available("confirmed-business-distance", 0),
       "active-driving-days": available("active-driving-days", 0),
     },
