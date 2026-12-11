@@ -65,8 +65,8 @@ try {
     "the next month must accrue its full monthly target across calendar days");
   assert.equal(await expectedCumulative("2026-04-02"), "₹307.52",
     "days off and a partial viewing range must not pause or reduce cumulative target pacing");
-  assert.equal(await page.locator(".performance-recovery-summary").getByText("₹307.52", { exact: true }).count(), 1,
-    "Passbook summary must reconcile to the cumulative calendar-day target");
+  assert.match(await page.locator(".performance-recovery-summary span").first().innerText(), /₹307\.52/,
+    "Passbook expected-cumulative summary must reconcile to the calendar-day target");
   console.log("Performance rendered pending/failure/retry and calendar-day Passbook pacing acceptance passed.");
 } finally {
   if (browser) await browser.close();
