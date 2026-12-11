@@ -72,9 +72,18 @@ export async function exerciseAdminRecordCommitFailure(page, submit, successAsse
   await assertVisibleControlsAccessible(page, actionName + " form before submit");
   await installNextAdminRecordCommitFailure(page);
   await submit();
-  await page.getByRole("status").filter({
-    hasText: "injected_admin_record_commit_failure",
-  }).last().waitFor({ state: "visible", timeout: 15000 });
+  try {
+    await page.getByRole("status").filter({
+      hasText: "injected_admin_record_commit_failure",
+    }).last().waitFor({ state: "visible", timeout: 15000 });
+  } catch (error) {
+    const statusTexts = await page.getByRole("status").allTextContents();
+    const injected = await page.evaluate(() => window.__adminRecordCommitFailureWasInjected?.());
+    const values = await readVisibleAdminFormValues(page);
+    throw new Error(actionName + " commit-failure injection did not surface; injected=" +
+      JSON.stringify(injected) + "; statuses=" + JSON.stringify(statusTexts) +
+      "; formValues=" + JSON.stringify(values) + "; cause=" + String(error));
+  }
   assert.equal(await page.evaluate(() => window.__adminRecordCommitFailureWasInjected?.()), true,
     actionName + " must reach the authoritative records persistence boundary");
   assert.deepEqual(await readAuthoritativeRecords(page), before,
