@@ -182,3 +182,10 @@ Batch 3 covers Groups 9, 10 and 13 only. The ownership inventory, all-11-owner s
 - All six required jobs passed: architecture, web, android, Production geocoder verification, Cross-platform encrypted backup restore, and Integrated regression gate.
 - The Android receipt schema assertion correction in `4b9984a98868d7e07f61317f92a84a511a7c6874` is validated by this run; the simultaneous duplicate receiver-delivery tests and production coordinator replay race also passed in the complete suite.
 - This run validates the pre-evidence documentation head only. Updating these tracking documents creates a new head, so all six gates must run again on that exact final documentation head before Batch 2 or Group 3 is closed.
+
+
+## Batch 2 merged-head CI reconciliation — 2026-12-11
+
+- PR #120 was merged on 2026-12-07 at final head `a5b2880700e985f0e58b94daa400f11e86136cd7`.
+- [Workflow run #47749925462](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/47749925462) passed all six required jobs on that exact head: Web, Architecture, Android, Production geocoder verification, Cross-platform encrypted backup restore and Integrated regression gate.
+- The six-gate pass is verification evidence for that head; it does not, by itself, close every Batch 2 matrix group. Group status remains governed by the production-path and acceptance evidence recorded in the consolidated gap register. Phase 4B remains open until all required groups and separately deferred manual gates are accurately dispositioned.
