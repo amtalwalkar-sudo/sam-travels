@@ -1,6 +1,6 @@
 # Phase 4B — Consolidated Gap Register
 
-**Current Batch 2 candidate:** draft PR #120 branch `feature/phase4b-batch2-durability-parity`, stacked on Batch 3 closeout head `7f23642d40ff7cfd1a4d21f264e00e314305a2f5` from PR #119.  
+**Latest Batch 2 implementation checkpoint:** PR #120 branch `feature/phase4b-batch2-durability-parity`, stacked on Batch 3 closeout head `7f23642d40ff7cfd1a4d21f264e00e314305a2f5` from PR #119, was merged on 2026-12-07. The merge is a repository-history fact, not proof that every assigned Batch 2 gap is closed.  
 **Batch 2 plan:** [Phase 4B Batch 2 Execution Plan](PHASE_4B_BATCH_2_EXECUTION_PLAN.md).  
 **Prior Batch 3 evidence:** inventory reconciliation `6fade10be9afbbec65331aa04f225d6f07e7f99b`; browser upgrade abort/retry test `3c8b9b21089d6bbbecff13f2a1d374e5ebabd276` (assertion hardening `947f756d2b460f6cce39b6518ba971dd2946d746`).  
 **Status:** Batch 3 is closed on its exact-head six-gate CI run. Batch 2 is now active; its assigned Groups 1–8 remain open pending production-path audit and evidence. Batch 4 remains untouched. Phase 4B remains open.  
@@ -89,7 +89,7 @@ See `docs/PHASE_4B_PERSISTENCE_OWNERSHIP_INVENTORY.json` → `restoreRollbackEvi
 
 ## Exact-head Batch 2 CI checkpoint — run #47741722378
 
-- PR: #120 (`feature/phase4b-batch2-durability-parity`), still draft and unmerged.
+- PR: #120 (`feature/phase4b-batch2-durability-parity`), merged on 2026-12-07. This checkpoint's earlier draft status is historical.
 - Exact PR head tested: `6808032e0188f070af079f799581f3f08f7f5cd9`.
 - GitHub Actions run: [#47741722378](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/47741722378) — completed successfully on that exact head.
 - All six required gates passed: Web/PWA, Architecture, Android, Production geocoder verification, Cross-platform encrypted backup restore, and Integrated regression.
@@ -120,3 +120,10 @@ See `docs/PHASE_4B_PERSISTENCE_OWNERSHIP_INVENTORY.json` → `restoreRollbackEvi
 - All six required jobs passed: architecture, web, android, Production geocoder verification, Cross-platform encrypted backup restore, and Integrated regression gate.
 - The Android receipt schema assertion correction in `4b9984a98868d7e07f61317f92a84a511a7c6874` is validated by this run; the simultaneous duplicate receiver-delivery tests and production coordinator replay race also passed in the complete suite.
 - This run validates the pre-evidence documentation head only. Updating these tracking documents creates a new head, so all six gates must run again on that exact final documentation head before Batch 2 or Group 3 is closed.
+
+
+## Post-merge Batch 2 final-head CI — run #47749925462
+
+- PR #120 final head: `a5b2880700e985f0e58b94daa400f11e86136cd7`; PR #120 was merged on 2026-12-07.
+- [Workflow run #47749925462](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/47749925462) completed successfully on that exact head. All six required jobs passed: Web, Architecture, Android, Production geocoder verification, Cross-platform encrypted backup restore and Integrated regression gate.
+- This exact-head CI pass is recorded as verification evidence, not as automatic closure of Groups 1–8. The open gaps in this register remain open until their production-path and acceptance evidence is reviewed and explicitly reconciled here.
