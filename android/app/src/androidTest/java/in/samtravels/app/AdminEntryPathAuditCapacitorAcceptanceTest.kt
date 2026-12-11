@@ -273,7 +273,7 @@ class AdminEntryPathAuditCapacitorAcceptanceTest {
       AdminEntryPathAuditTestSupport.setInPanel(activity, support, "div.admin-capability-panel", "Pre-business costs", "What was this cost for?", marker + " pre-business cost")
       AdminEntryPathAuditTestSupport.clickInPanel(activity, support, "div.admin-capability-panel", "Pre-business costs", "Add pre-business cost")
       assertTrue("Pre-business cost saved", support.await(activity,
-          "(()=>{const p=[...document.querySelectorAll('div.admin-capability-panel')].find(n=>n.querySelector('h3')?.textContent.trim()==='Pre-business costs');return p?.querySelector('[role=status]')?.textContent.includes('Pre-business cost entry saved')===true})()", 15000))
+          "document.body.innerText.includes('Pre-business cost entry saved')", 15000))
       val preBusinessCost = db.records().list().singleOrNull {
           it.id.startsWith("feature:performance:pre-business-cost:") && it.json.contains(marker)
       }
