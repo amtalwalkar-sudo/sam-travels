@@ -27,7 +27,8 @@ export function registerPerformanceBrowserBackupParticipant(): () => void {
         throw new Error("performance_pre_business_cost_backup_identity_invalid");
       }
       if (data.kind === "pre_business_cost_date_assignment" &&
-          record.id !== PRE_BUSINESS_DATE_ASSIGNMENT_PREFIX + encodeURIComponent(data.sourceId) + ":" + data.chainRevision) {
+          record.id !== PRE_BUSINESS_DATE_ASSIGNMENT_PREFIX + encodeURIComponent(data.sourceId) + ":" + data.chainRevision ||
+          record.businessDate !== data.afterBusinessDate) {
         throw new Error("performance_pre_business_cost_date_assignment_backup_identity_invalid");
       }
     },
@@ -49,7 +50,8 @@ export function registerPerformanceBrowserBackupParticipant(): () => void {
           seen.add(data.commandId);
         }
         if (data.kind === "pre_business_cost_date_assignment" &&
-            record.id !== PRE_BUSINESS_DATE_ASSIGNMENT_PREFIX + encodeURIComponent(data.sourceId) + ":" + data.chainRevision) {
+            record.id !== PRE_BUSINESS_DATE_ASSIGNMENT_PREFIX + encodeURIComponent(data.sourceId) + ":" + data.chainRevision ||
+            record.businessDate !== data.afterBusinessDate) {
           throw new Error("performance_pre_business_cost_date_assignment_backup_identity_invalid");
         }
       }
