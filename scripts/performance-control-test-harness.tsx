@@ -38,6 +38,13 @@ function PerformanceControlHarness() {
               ...periodReadiness,
               componentId: "lifetime-driver-target-achievement",
             });
+            const activeDayReadiness = Object.freeze({
+              componentId: "active-driving-days",
+              status: "available" as const,
+              value: 0,
+              provenance: Object.freeze([]),
+              period,
+            });
             const daily: { date: string; profitPaise: number }[] = [];
             for (let cursor = Date.parse(businessStartDate + "T00:00:00.000Z");
               cursor <= Date.parse(to + "T00:00:00.000Z"); cursor += 86_400_000) {
@@ -52,7 +59,7 @@ function PerformanceControlHarness() {
             resolve({
               result: {
                 ...result,
-                period: { ...result.period, targetAchievementReadiness: periodReadiness },
+                period: { ...result.period, targetAchievementReadiness: periodReadiness, activeDrivingDayReadiness: activeDayReadiness, activeDrivingDayCount: 0 },
                 lifetime: { ...result.lifetime, targetAchievementReadiness: lifetimeReadiness },
                 passbook,
               },
