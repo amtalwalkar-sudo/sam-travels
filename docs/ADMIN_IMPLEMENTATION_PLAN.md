@@ -6,7 +6,7 @@
 **Status:** Approved implementation direction; execution proceeds through reviewed vertical slices  
 **Product authority:** [Admin Functional Specification](ADMIN_FUNCTIONAL_SPECIFICATION.md)  
 **Repository:** Sam Travels  
-**Scope:** All six Admin sections and the Admin navigation/access experience
+**Scope:** All six Admin sections and the Admin navigation/presentation experience
 
 This plan is the separate implementation plan required by the frozen Admin specification. It authorizes implementation in the slices below. It does not authorize a catch-all Admin data module, a rewrite of stable foundations, or undocumented business rules.
 
