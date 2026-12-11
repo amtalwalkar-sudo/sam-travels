@@ -204,10 +204,13 @@ describe("Performance fixed-cost allocation adapter v1", () => {
     });
     expect(await adapter.listDailyComplianceAllocations("2026-03-01", "2026-12-31")).toEqual([]);
     await expect(adapter.getCompleteness("2026-03-01", "2026-03-31"))
-      .resolves.toEqual([expect.objectContaining({
-        status: "review-required",
-        detail: expect.stringContaining("compliance:missing-daily has incomplete daily allocation rows"),
-      })]);
+      .resolves.toEqual(expect.arrayContaining([
+        expect.objectContaining({ source: "manual-pre-business-costs", status: "unavailable" }),
+        expect.objectContaining({
+          source: "finance-and-compliance-allocation", status: "review-required",
+          detail: expect.stringContaining("compliance:missing-daily has incomplete daily allocation rows"),
+        }),
+      ]));
   });
   it("keeps EMI available when the independent Compliance report fails", async () => {
     const report = {
