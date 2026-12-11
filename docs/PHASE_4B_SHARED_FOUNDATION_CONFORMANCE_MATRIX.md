@@ -65,7 +65,7 @@ Execution sequencing, mandatory scope guardrails, change-control and stop rules 
 - No mass file moves, wholesale bootstrap rewrite, UI redesign, new expense categories, predictive calculations, fleet/multi-driver workflows or unrelated Admin restructuring.
 - Do not weaken existing tests, lower package limits, or add broad suppressions to make a gate green.
 - Physical-device/OEM acceptance, live Dropbox account/OAuth, and owner-run real restore remain separate gates. CI must not be represented as those manual passes.
-- PRs #116, #117 and #118 remain draft and unmerged. Phase 4B work is isolated on this branch.
+- PRs #116, #117 and #118 were merged on 2026-12-07. The earlier draft/unmerged note is historical and superseded by GitHub merge records. Phase 4B work remains separately tracked by this matrix.
 
 ## Exit gate
 
@@ -109,7 +109,7 @@ The current Android end-to-end Admin acceptance traverses and persists the busin
 
 ## Exact-head CI failure review — run #47715929386
 
-- Head: `ef5c1dfa09127bcad224dab7952529670b511b01`; PR #119 remains draft and unmerged.
+- Head: `ef5c1dfa09127bcad224dab7952529670b511b01`; PR #119 was merged on 2026-12-07; this checkpoint's draft/unmerged status is historical and superseded. Merge does not itself close all Phase 4B groups.
 - Architecture: passed.
 - Web/PWA: passed.
 - Android: failed in `AdminFormsCapacitorAcceptanceTest.replacementAdminFormsUseRoomBackedWebView`, at the prepayment-preview assertion (source line 182 at this head). The run summary reports one instrumentation failure among 215 tests. The failure message/underlying prepayment validation cause must be recovered from the Android test report before changing production code or fixture data.
@@ -129,7 +129,7 @@ The current Android end-to-end Admin acceptance traverses and persists the busin
 - Production geocoder verification: passed.
 - Cross-platform encrypted backup/restore: passed.
 - Integrated regression: passed.
-- PR #119 remains draft and unmerged.
+- PR #119 was merged on 2026-12-07; this checkpoint's draft/unmerged status is historical and superseded. Merge does not itself close all Phase 4B groups.
 - This is a validated checkpoint, not Phase 4B final acceptance. Any subsequent implementation commit changes the head and requires the six-gate final verification again.
 
 
@@ -151,7 +151,7 @@ Batch 3 covers Groups 9, 10 and 13 only. The ownership inventory, all-11-owner s
 
 ## Exact-head Batch 2 CI checkpoint — run #47741722378
 
-- PR: #120 (`feature/phase4b-batch2-durability-parity`), still draft and unmerged.
+- PR: #120 (`feature/phase4b-batch2-durability-parity`), merged on 2026-12-07. Its exact-head evidence remains a historical Batch 2 checkpoint.
 - Exact PR head tested: `6808032e0188f070af079f799581f3f08f7f5cd9`.
 - GitHub Actions run: [#47741722378](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/47741722378) — completed successfully on that exact head.
 - All six required gates passed: Web/PWA, Architecture, Android, Production geocoder verification, Cross-platform encrypted backup restore, and Integrated regression.
