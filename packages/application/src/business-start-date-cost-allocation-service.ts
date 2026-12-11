@@ -153,7 +153,9 @@ export class BusinessStartDateCostAllocationService {
     const repositorySnapshotBefore = await this.snapshotBoundary?.capture();
     const [emiRead, complianceRead, manualRead] = await Promise.allSettled([
       this.getEmiReport(), this.getComplianceReport(),
-      this.manualPreBusinessCosts ? this.manualPreBusinessCosts.listEntries() : Promise.resolve([] as readonly PreBusinessRecoverySourceV1[]),
+      this.manualPreBusinessCosts
+        ? this.manualPreBusinessCosts.listEntries()
+        : Promise.reject(new Error("business_start_date_manual_cost_source_unavailable")),
     ]);
     const baseline = emiRead.status === "fulfilled" ? emiRead.value
       : complianceRead.status === "fulfilled" ? complianceRead.value : undefined;
