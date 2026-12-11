@@ -1,6 +1,6 @@
 # Work/Shift Odometer and Daily Business-Kilometre Contract
 
-**Status:** Implemented in the PWA and Capacitor/Android persistence paths; physical-device acceptance remains outstanding.  
+**Status:** Core v2 shift odometer capture, rotation and daily-distance projection are implemented in the PWA and Capacitor/Android persistence paths. The approved historical-correction cascade below requires explicit implementation/acceptance evidence before this contract is considered fully accepted; physical-device acceptance remains outstanding.  
 **Owner:** Work/Shift.  
 **Compatibility:** Legacy v1 events remain readable and are not backfilled with invented odometer values. New v2 shift transitions require confirmed readings.
 
@@ -51,10 +51,23 @@
 ## Integrity, correction and recovery
 
 - Shift command odometer values are immutable event data. Do not overwrite a submitted reading.
-- Any future correction must append a linked correction with actor, reason, timestamp and source revision; it must preserve the original and deterministically rebuild affected daily projections.
+- Any correction must append a linked correction with actor, reason, timestamp and source revision; it must preserve the original and deterministically rebuild affected daily projections.
+- Correcting an earlier shift's odometer triggers recalculation and review of all later distance allocations that depend on the corrected odometer chain. Re-evaluate from the earliest affected source fact, preserve the full correction/revision provenance, and do not leave dependent later allocations silently stale. If a later allocation cannot be deterministically reconciled, expose it for review and do not represent it as fully reconciled.
+- No numeric threshold is approved for unusually large odometer differences. Do not introduce an automatic size-based warning or review prompt without a separately approved threshold and policy.
 - Browser transactions and Room transactions must atomically write the transition, event, projection, intent and outbox. A failed write must roll back all authoritative changes.
 - Backup/restore must retain shift event odometer values and daily projections. Recovery must rebuild daily projections from source events without double-counting.
 - Legacy v1 shifts remain visible in history but are not assigned fabricated start/end readings or business kilometres.
+
+## Historical correction cascade and review
+
+A controlled correction to an earlier shift's odometer is not limited to that shift. It must trigger recalculation and review of every later distance allocation whose result depends on the corrected odometer chain.
+
+- Preserve the original immutable shift event and append the correction with actor, reason, timestamp, source revision and correction identity.
+- Recompute affected daily business-kilometre projections deterministically from the earliest affected source fact, carrying the corrected source revision through dependent allocations.
+- Review the later allocations affected by the changed chain. Do not silently retain stale allocations or silently overwrite historical values.
+- If a dependent allocation cannot be reconciled deterministically, expose it for review and do not represent it as fully reconciled.
+- Browser IndexedDB and Android Room must produce the same corrected allocation outcomes and provenance. Backup/restore must preserve the original, correction chain, source revisions and reproducible derived results.
+- This correction cascade is distinct from a threshold-based anomaly detector. No numeric threshold is approved for unusually large differences, and no automatic size-based warning/review prompt is specified.
 
 ## Acceptance gates
 
@@ -67,6 +80,9 @@
 7. Before rotation, an awaiting-boundary contribution is visible in `unallocatedBusinessKm` and excluded from `totalBusinessKm`; after confirmed rotation it moves to allocated totals exactly once. A malformed/missing legacy contribution remains unresolved and cannot be represented as a complete zero-distance day.
 7. Duplicate rotation, retry, process death, offline restart and backup/restore preserve one rotation and one daily contribution.
 8. Physical Android acceptance remains a release gate for declaring this foundation fully accepted.
+9. Correcting an earlier shift odometer deterministically recalculates and reviews every dependent later allocation; unresolved dependent allocations remain visibly review-required and are not reported as fully reconciled.
+10. Browser and Room parity plus backup/restore preserve the original reading, correction chain, dependent source revisions and recalculated projections.
+11. No threshold-based warning or review prompt is introduced for unusually large odometer differences without a separately approved numeric threshold and policy.
 
 ## Implementation status and remaining acceptance
 

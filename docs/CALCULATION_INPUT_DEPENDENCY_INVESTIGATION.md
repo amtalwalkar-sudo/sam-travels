@@ -1060,3 +1060,9 @@ Implementation status is tracked in [Calculation Implementation Traceability](./
 ### Phase 3 implementation decision — Addendum K (2026-12-06)
 
 The product owner explicitly retained the dependency plan's two-output rule. Breakeven Contract v2.1 Addendum K now normatively defines separate Operating Breakeven (excludes traffic challans) and Full-Cost Breakeven (includes paid traffic challans); Driver Target remains based on Full-Cost. This versioned amendment supersedes the older single-output restriction in Section 6 and Addendum B. The outputs must share one source snapshot and provenance, with independent completeness: a challan-source failure withholds Full-Cost but does not block an otherwise complete Operating result. Verified component subtotals remain visible but are never represented as complete totals.
+
+## 2026-12-11 — Current disposition of historical Fuel deferral
+
+The earlier statements in this investigation that Fuel historical maturation/backfill remained deferred are historical and superseded. PR #116, which implemented Fuel historical maturation and automatic backfill, was merged on 2026-12-07. Its exact final head `ecfecff777976fe739cba70587102d7b018bd3e7` passed all six required CI jobs in run #47582143758. Automated Fuel historical maturation/backfill acceptance is complete on that recorded head. Physical phone/OEM acceptance remains a separate deferred gate.
+
+This status correction does not change the other source-dependency findings in this investigation, and it does not imply that the separate C-01/C-02/C-03 shared recovery and Driver Target conformance gaps are closed.
