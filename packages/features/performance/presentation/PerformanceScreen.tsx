@@ -77,7 +77,7 @@ return <section className="performance-dashboard" aria-labelledby="performance-t
 <label>Period to<input type="date" required value={to} min={from} onChange={event => { setTo(event.target.value); setRangePreset("custom"); }} /></label>
 <button className="primary-action" type="submit" disabled={loading || !from || !to || from > to}
 onClick={event => { event.preventDefault(); void calculate(); }}>
-{loading ? "Calculating…" : "Refresh"}
+{loading ? "Calculating…" : "Refresh performance"}
 </button>
 </form>
 {error && <p className="performance-error" role="alert">{error}</p>}
