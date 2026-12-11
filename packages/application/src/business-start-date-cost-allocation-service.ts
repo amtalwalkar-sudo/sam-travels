@@ -168,6 +168,14 @@ export class BusinessStartDateCostAllocationService {
     const sourceCorrectionRefs: Array<NonNullable<BusinessStartDateCostAllocationReportV1["sourceCorrectionRefs"]>[number]> = [
       ...(complianceRead.status === "fulfilled" ? complianceRead.value.sourceCorrectionRefs ?? [] : []),
     ];
+    sources = sources.map(source => {
+      const baseId = source.sourceId.replace(/:allocated$/, "");
+      const correctionRefs = sourceCorrectionRefs.find(item => item.sourceId === baseId)?.refs ?? [];
+      if (!correctionRefs.length) return source;
+      const refs = new Map<string, { sourceId: string; revision: number }>();
+      for (const ref of [...(source.sourceRefs ?? []), ...correctionRefs]) refs.set(ref.sourceId + "@" + ref.revision, ref);
+      return Object.freeze({ ...source, sourceRefs: Object.freeze([...refs.values()].map(ref => Object.freeze({ ...ref }))) });
+    });
     const emiFailure = emiRead.status === "rejected"
       ? emiRead.reason instanceof Error ? emiRead.reason.message : String(emiRead.reason) : undefined;
     const complianceFailure = complianceRead.status === "rejected"
