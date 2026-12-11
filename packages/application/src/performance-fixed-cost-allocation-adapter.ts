@@ -211,9 +211,9 @@ implements PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceC
       detail: "Manual pre-business cost read failed: " + compliance.manualFailure,
     }));
     const emi = emiRead.status === "fulfilled" ? emiRead.value : undefined;
-    const allSources = [
+    const allSources = [...new Map([
       ...(compliance?.result.sources ?? []), ...(emi?.result.sources ?? []),
-    ];
+    ].map(source => [source.sourceId, source] as const)).values()];
     const blocked = allSources.filter(source => source.disposition === "overlap_review_required");
     const manualReview = allSources.filter(source => source.sourceKind === "manual" && source.disposition === "source_review_required");
     const missingPeriod = allSources.filter(source =>
@@ -254,10 +254,6 @@ implements PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceC
         !outcomes.some(item => item.source === "finance-and-compliance-allocation")) {
       outcomes.push(Object.freeze({ source: "emi", status: "complete" as const }));
     }
-    if (manualReview.length) outcomes.push(Object.freeze({
-      source: "manual-pre-business-costs", status: "review-required",
-      detail: manualReview.map(source => source.reviewReason ?? source.sourceId + " requires effective-date review").join("; "),
-    }));
     return Object.freeze(outcomes);
   }
 }
