@@ -243,9 +243,6 @@ export function applyPerformanceFullCostDriverTargetV1(input: {
     const previousRefs = new Map<string, (typeof result.passbook.daily)[number]["sourceRefs"]>(
       result.passbook.daily.map(row => [row.date, row.sourceRefs] as const),
     );
-    const manualRecoveryIds = new Set(result.recovery.daily.flatMap(row => [
-      row.sourceId, ...(row.sourceRefs ?? []).map(ref => ref.sourceId),
-    ]));
     passbook = buildPerformancePassbookV1({
       businessStartDate: result.businessStartDate,
       periodTo: result.periodTo,
@@ -253,7 +250,7 @@ export function applyPerformanceFullCostDriverTargetV1(input: {
       daily: fullCost.lifetime.daily.map(row => ({
         date: row.date,
         profitPaise: (revenueByDate.get(row.date) ?? 0) - row.totalCostPaise,
-        sourceRefs: (previousRefs.get(row.date) ?? []).filter(ref => !manualRecoveryIds.has(ref.sourceId)),
+        sourceRefs: previousRefs.get(row.date) ?? [],
       })),
     });
   }
