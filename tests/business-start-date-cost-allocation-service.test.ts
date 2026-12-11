@@ -145,6 +145,8 @@ describe("BusinessStartDateCostAllocationService", () => {
       { async list() { return []; } } as never,
       () => "2026-11-13T00:00:00.000Z",
       repository as never,
+      undefined,
+      { async listEntries() { return []; } } as never,
     );
     await expect(service.getReport()).resolves.toMatchObject({ businessStartDate: "2026-02-15" });
     expect(records.get(draftId)?.revision).toBe(2);
@@ -179,6 +181,8 @@ describe("BusinessStartDateCostAllocationService", () => {
       { async list() { return []; } } as never,
       () => "2026-11-13T00:00:00.000Z",
       repository as never,
+      undefined,
+      { async listEntries() { return []; } } as never,
     );
     await expect(service.getReport()).rejects.toThrow(
       "business_start_date_cost_allocation_source_snapshot_changed_during_calculation",
