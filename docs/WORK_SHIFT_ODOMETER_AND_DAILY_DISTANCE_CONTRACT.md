@@ -21,6 +21,14 @@
 - UI values are drafts only. A reading becomes authoritative only when the corresponding shift transition, event, projection and outbox are committed atomically. The draft itself must be a durable shared-form working copy, not component-local React state: retain it across navigation, app background/close, WebView recreation and supported process/device recovery without creating an odometer fact or advancing Work state.
 - GPS, trip routes, fares, elapsed time and estimated map distance never substitute for odometer readings.
 
+## Owner-approved correction and warning policy — 2026-12-11
+
+- **Historical odometer correction:** correcting a confirmed odometer reading for an earlier shift must trigger deterministic recalculation of every later shift-distance allocation affected by that reading. The recalculation must identify the complete downstream impact, produce an auditable before/after review of changed allocations and refresh dependent daily business/personal kilometre projections and Maintenance inputs where applicable.
+- Preserve the original confirmed reading and immutable source event. Record the correction as an append-only correction with actor, reason, target, revision/chain identity and timestamp. Preserve prior projection revisions and their lineage; do not rewrite or erase historical facts. Recalculation/review must be idempotent and recoverable across retry, process restart and backup/restore.
+- A downstream allocation that cannot be deterministically reconciled must remain explicitly unresolved/withheld for review. Never silently substitute zero, retain a stale total as current, or claim a complete daily projection while affected allocations remain unresolved.
+- **Large-difference warning:** when a relevant odometer difference exceeds **300 km**, show a clear warning/review prompt before committing the affected shift transition or correction. The 300 km value is a warning threshold, not a hard cap: the driver may continue after acknowledging the warning, subject to the ordinary non-negative, monotonic and source-integrity validations. Do not silently clamp or reject a reading solely because it exceeds 300 km.
+- The warning applies consistently to the relevant odometer-difference checks across shift start/end, boundary rotation and controlled historical correction. Keep the measured difference and acknowledgement in the auditable workflow; do not alter the source reading to avoid the warning.
+
 ## Shift start
 
 - Every v2 shift start requires a non-negative whole-kilometre odometer reading.
