@@ -48,6 +48,9 @@ describe("Full-Cost manual pre-business recovery", () => {
 
   it("withholds both outputs when a legacy manual cost date needs review", () => {
     const result = calculateFullCostBreakevenV1(fixture({
+      businessStartDate: "2026-03-15",
+      businessStartDateSourceRef: { sourceId: "business-settings", revision: 1 },
+      vehicleIdentity: { vehicleId: "vehicle-1", vehicleRevision: 1 },
       completeness: [
         { source: "finance", status: "complete" },
         { source: "fuel", status: "complete" },
