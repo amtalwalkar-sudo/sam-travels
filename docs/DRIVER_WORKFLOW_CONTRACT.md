@@ -199,6 +199,7 @@ Do not infer or implement that remaining interaction until its owner contract an
 - `FEATURE_MODULE_CONTRACT.md` owns feature boundaries, public entry points, calculation ownership, forms as adapters, and add-on isolation.
 - `TRANSACTION_AND_RECOVERY_CONTRACT.md`, persistence, backup, security, and lifecycle contracts remain authoritative for their existing guarantees.
 - The UI/UX and application shell presentation contract owns presentation architecture and visual/component standards; it does not override these business rules.
+- Acceptance for the resolved owner decisions must prove: (a) a completed ride with an unsaved required Fare blocks a subsequent shift start in both PWA and Android Room, the pending obligation survives restart, and saving either a positive Fare or explicit ₹0 permits the next shift subject to normal rules; (b) the Fare gate does not block unrelated valid actions within the current shift; (c) correcting an earlier shift odometer recalculates/reviews dependent later allocations with idempotency, retry, browser/Room parity and backup/restore coverage; and (d) unusually large odometer differences do not trigger an unapproved threshold-based warning or review prompt.
 - Approval of this contract documents product requirements only. It does not claim that every listed behavior is implemented, tested, or accepted on a physical phone.
 
 
