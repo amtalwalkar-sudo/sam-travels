@@ -110,7 +110,7 @@ implements PerformanceDriverTargetReadModel {
         const data = row.data as { kind?: unknown } | undefined;
         const businessDate = (row as { businessDate?: unknown }).businessDate;
         const legacyManualDate = data?.kind === "pre_business_cost" &&
-          typeof businessDate === "string" && !isValidBusinessDate(businessDate);
+          businessDate !== undefined && !(typeof businessDate === "string" && isValidBusinessDate(businessDate));
         if (legacyManualDate) {
           const { businessDate: _invalidLegacyDate, ...validEnvelope } = row;
           assertRecordEnvelope(validEnvelope as RecordEnvelope<unknown>);
