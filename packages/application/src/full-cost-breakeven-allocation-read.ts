@@ -23,7 +23,8 @@ export async function readFullCostAllocationV1(
     return { report, emiFailure: report.emiFailure, complianceFailure: report.complianceFailure, manualFailure: report.manualFailure };
   }
   if (!allocation.getEmiReport || !allocation.getComplianceReport) {
-    return { report: await allocation.getReport() };
+    const report = await allocation.getReport();
+    return { report, emiFailure: report.emiFailure, complianceFailure: report.complianceFailure, manualFailure: report.manualFailure };
   }
   const [emiRead, complianceRead] = await Promise.allSettled([
     Promise.resolve().then(() => allocation.getEmiReport!()),
