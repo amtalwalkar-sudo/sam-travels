@@ -73,7 +73,7 @@ function createService(options: { settlement?: boolean; overlap?: boolean; recor
     () => "2026-11-13T00:00:00.000Z",
     provenanceRepository as never,
     undefined,
-    manualPreBusinessCosts as never,
+    (manualPreBusinessCosts ?? { async listEntries() { return []; } }) as never,
   );
 }
 describe("BusinessStartDateCostAllocationService", () => {
