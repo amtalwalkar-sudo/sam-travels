@@ -307,3 +307,13 @@ The source-owner and correction/effective-date implementation matrix is supporte
 - Physical Android phone/OEM acceptance remains explicitly deferred by the owner.
 - Final Performance visual composition approval remains separate from calculation and wiring completion.
 - Signed/update-compatible and unsigned release APK publication must be checked on the final successful main push; those release steps were skipped in the failed `b541813` run.
+
+## 2026-12-11 — Shared pre-business recovery policy update
+
+This addendum supersedes the historical §14/§15-era implementation note in §14.2 that only manual pre-business entries use a generic recovery schedule. That statement accurately described the earlier implementation but no longer represents the approved policy.
+
+The owner has confirmed that eligible manual pre-business costs join the same aggregate 18-month pool as qualifying pre-start Compliance amounts and complete scheduled EMI amounts. A manual entry qualifies only with an explicit valid business/effective date strictly before the Business Start Date. Creation/edit timestamps are not substitutes. Undated, invalid or unreviewed entries remain review-required and excluded until their actual effective date is explicitly assigned with correction/audit provenance.
+
+Performance continues to own manual entry records and their lifecycle. The Business Start Date allocation capability owns the combined recovery schedule and consumes eligible manual records through Performance's public read contract. There is no separate Performance manual-only recovery allocator. Every eligible EMI, Compliance and manual source amount must be counted once, with canonical daily rows and source provenance.
+
+This is a policy reconciliation, not implementation evidence. The existing audit findings about canonical EMI/Compliance pass-through remain historical. The current production-path composition and member/summary handling must be verified against the updated contracts before this requirement is closed.
