@@ -100,3 +100,10 @@ Physical-device/OEM checks remain manual and cannot be claimed from emulator/CI.
 - All six required jobs passed: architecture, web, android, Production geocoder verification, Cross-platform encrypted backup restore, and Integrated regression gate.
 - The Android receipt schema assertion correction in `4b9984a98868d7e07f61317f92a84a511a7c6874` is validated by this run; the simultaneous duplicate receiver-delivery tests and production coordinator replay race also passed in the complete suite.
 - This run validates the pre-evidence documentation head only. Updating these tracking documents creates a new head, so all six gates must run again on that exact final documentation head before Batch 2 or Group 3 is closed.
+
+
+## Post-merge final PR #120 head CI — run #47749925462
+
+- PR #120 final head: `a5b2880700e985f0e58b94daa400f11e86136cd7`; PR #120 was merged on 2026-12-07.
+- [Workflow run #47749925462](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/47749925462) completed successfully on that exact head. All six required jobs passed: Web, Architecture, Android, Production geocoder verification, Cross-platform encrypted backup restore and Integrated regression gate.
+- This is exact-head CI evidence for the merged PR #120 candidate. It does not automatically close Batch 2 or Groups 1–8; consult the current consolidated gap register for the remaining production-path and acceptance gaps.
