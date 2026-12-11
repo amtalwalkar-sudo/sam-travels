@@ -51,7 +51,7 @@ export function createAdminFormRuntimeV1(dependencies: Readonly<{
           const rupees = Number(command.values.amountRupees);
           const note = String(command.values.note ?? "").trim();
           const businessDate = String(command.values.businessDate ?? "");
-          if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(businessDate) || !Number.isFinite(Date.parse(businessDate + "T00:00:00.000Z")) ||
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(businessDate) || !Number.isFinite(Date.parse(businessDate + "T00:00:00.000Z")) ||
               new Date(businessDate + "T00:00:00.000Z").toISOString().slice(0, 10) !== businessDate ||
               !Number.isFinite(rupees) || rupees <= 0 || !Number.isSafeInteger(Math.round(rupees * 100)) || !note) {
             throw new Error("performance_pre_business_cost_invalid");
