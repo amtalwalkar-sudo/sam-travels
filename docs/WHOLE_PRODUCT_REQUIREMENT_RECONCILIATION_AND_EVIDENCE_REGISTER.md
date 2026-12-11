@@ -220,6 +220,16 @@ The following conflicts were already identified during the audit and must remain
 | AUTH-15 | Shift End pre-commit confirmation versus post-commit Undo | The redesign contract previously required a genuine five-second post-commit Undo; PR #122's body and branch-local execution-contract copy specify no post-commit Undo. The Driver Workflow contract protects immutable events and transaction history. | Owner clarification received 2026-12-11: require a one-step confirmation pop-up before commitment, with **End Shift** and **Back**. Confirming commits the normal shift-end transaction once; Back/dismissal leaves the shift unchanged. No post-commit Undo is required. | **Resolved (owner decision recorded 2026-12-11).** Driver Workflow owns the pre-commit transaction semantics; UI redesign contract owns the presentation. Acceptance must prove confirm/commit, Back/no-op, dismissal/no-op, duplicate-tap protection and no GPS sidecar request before confirmation. |
 | AUTH-16 | PR #111 merge authorization versus its owner-approved draft-only guardrail | PR #111 body and `PR_111_SINGLE_PR_EXPENSE_FOUNDATION_EXECUTION_ADDENDUM.md` §§2/5 explicitly require draft/unmerged status until the owner separately authorizes merge. The user later instructed read-only audit and that PR #111 status is historical evidence only, not current acceptance proof. No explicit merge approval was found in the available conversation record. | Live metadata shows PR #111 CLOSED/MERGED at 077a06b3079f7483b7f1c59d90483e9ac010eed7. Its historical run #47098002718 passed five jobs; Production geocoder verification was skipped. PR #110 is closed draft/unmerged. | Record the merge as a process/authorization discrepancy; do not infer retroactive approval or change the merged PR. PR #111 CI/A15/form evidence is historical only and cannot certify current main or PR #126 acceptance. No further implementation or merge is authorized by this fact. |
 
+### Additional open Driver Workflow product questions (not cross-document authority conflicts)
+
+The following questions remain explicitly open in `DRIVER_WORKFLOW_CONTRACT.md` §9. They do not block consolidation of the current owner contracts, but the corresponding behaviour must not be guessed or implemented as settled policy:
+
+1. Whether a pending completed-trip Fare obligation permits starting a subsequent new shift after the previous shift has ended.
+2. Whether a controlled odometer correction changes only its target shift or requires deterministic recalculation/review of later shift-distance allocations.
+3. Whether unusually large odometer differences should produce configurable warnings/review prompts; no numeric threshold is currently approved.
+
+The final visual placement/navigation/confirmation details for trip-financial correction remain a presentation acceptance item, not a change to its already-defined financial semantics. These items are separate from AUTH-13/AUTH-16 historical PR-process discrepancies and are not new conflicts between the architecture and calculation inputs.
+
 A conflict is not resolved merely by choosing one interpretation in this register. Record both passages, their authority/date, the controlling approved decision and the exact documents requiring later correction. Never silently edit a historical audit to hide the conflict.
 
 ## 8. Evidence status vocabulary — use exactly
