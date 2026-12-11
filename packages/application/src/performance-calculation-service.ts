@@ -14,7 +14,7 @@ import {
 } from "../../domain/src/performance-calculation-v1";
 
 type DailyCostKind = PerformanceDailyCostInputV1["kind"];
-export type PerformanceOperatingCostKindV1 = Exclude<DailyCostKind, "emi" | "compliance">;
+export type PerformanceOperatingCostKindV1 = Exclude<DailyCostKind, "emi" | "compliance" | "pre-business-manual-recovery">;
 
 export interface PerformanceSnapshotReadModel {
   prepareSnapshot?(from: string, to: string): Promise<void>;
