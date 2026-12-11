@@ -271,7 +271,7 @@ implements PerformanceDriverTargetReadModel {
       row.data.sourceId === input.sourceId).sort((a,b) =>
         (a.data.kind === "pre_business_cost_date_assignment" ? a.data.chainRevision : 0) -
         (b.data.kind === "pre_business_cost_date_assignment" ? b.data.chainRevision : 0));
-    let currentDate: string | null = source.businessDate ?? null;
+    let currentDate: string | null = typeof source.businessDate === "string" ? source.businessDate : null;
     let previousId: string | null = null;
     for (let index = 0; index < chain.length; index++) {
       const row = chain[index];
@@ -317,7 +317,7 @@ implements PerformanceDriverTargetReadModel {
         row.data.sourceId === record.id).sort((a,b) =>
           (a.data.kind === "pre_business_cost_date_assignment" ? a.data.chainRevision : 0) -
           (b.data.kind === "pre_business_cost_date_assignment" ? b.data.chainRevision : 0));
-      let effectiveDate: string | undefined = record.businessDate;
+      let effectiveDate: string | undefined = typeof record.businessDate === "string" ? record.businessDate : undefined;
       let previousId: string | null = null;
       let valid = true;
       const refs: { sourceId: string; revision: number }[] = [{ sourceId: record.id, revision: record.revision }];
