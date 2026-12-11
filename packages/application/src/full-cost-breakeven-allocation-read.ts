@@ -53,5 +53,6 @@ export async function readFullCostAllocationV1(
     },
     emiFailure: emiRead.status === "rejected" ? readFailure(emiRead.reason) : undefined,
     complianceFailure: complianceRead.status === "rejected" ? readFailure(complianceRead.reason) : undefined,
+    manualFailure: "combined manual pre-business source read is not configured",
   };
 }
