@@ -30,15 +30,18 @@ function canonicalDailyRows(
         !Number.isSafeInteger(row.amountPaise) || row.amountPaise < 0) {
       throw new Error("performance_canonical_allocation_row_invalid");
     }
+    const refs = new Map<string, Readonly<{ sourceId: string; revision: number; scheduleVersion?: number }>>();
+    const sourceRef = Object.freeze({
+      sourceId: row.sourceId, revision: row.sourceVersion,
+      ...(row.scheduleVersion !== undefined ? { scheduleVersion: row.scheduleVersion } : {}),
+    });
+    refs.set(sourceRef.sourceId + "@" + sourceRef.revision, sourceRef);
+    for (const ref of [...(row.sourceRefs ?? []), ...correctionRefs]) {
+      refs.set(ref.sourceId + "@" + ref.revision, Object.freeze({ ...ref }));
+    }
     return [Object.freeze({
       date: row.date, kind, amountPaise: row.amountPaise, verified: true,
-      sourceRefs: Object.freeze([
-        Object.freeze({
-          sourceId: row.sourceId, revision: row.sourceVersion,
-          ...(row.scheduleVersion !== undefined ? { scheduleVersion: row.scheduleVersion } : {}),
-        }),
-        ...correctionRefs.map(ref => Object.freeze({ ...ref })),
-      ]),
+      sourceRefs: Object.freeze([...refs.values()]),
     })];
   }));
 }
