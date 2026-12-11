@@ -60,13 +60,13 @@ Sam Travels is delivered through **seven phases**. Work proceeds in order, with 
 - Verify Dexie transaction parity for browser-only PWA.
 - Complete startup reconciliation, pending-intent recovery, stale-operation handling, and user-visible recovery states.
 - Add failure-injection, concurrency, migration, and native repository tests.
-- Keep business modules deferred until the driver workflow and recovery acceptance gate passes.
+- The original blanket business-module deferral was an earlier sequencing rule. Later explicit user approvals supersede it for the slices they authorize; further runtime expansion remains subject to the Phase 4B gate and current owner contracts.
 
 **Automated CI gate passed; physical-device acceptance outstanding:** capability ownership and dependency rules are enforceable in CI; web UI state/orchestration has been separated from presentation; native transition policy and transactional store have explicit ownership; browser IndexedDB and Room close/reopen recovery are tested; concurrent PWA/native enqueue is serialized; and Android replay of a completed transition is tested both in-process and after durable Room reopen. Run #135 on commit `3ce16e5` completed successfully: web checks/build and Android build, unit tests, and emulator instrumentation all passed. Physical-device validation remains outstanding for permission changes, GPS retry, overlay/service restart, process interruption, offline relaunch, and reboot. Do not mark Phase 4 accepted until those device checks are recorded.
 
 ## Phase 4B — Mandatory shared foundation runtime enforcement and acceptance
 
-**Separate implementation phase; required before Phase 5 business-module expansion.** This phase turns the normative shared contract in [SHARED_FOUNDATION_ENFORCEMENT_CONTRACT.md](docs/SHARED_FOUNDATION_ENFORCEMENT_CONTRACT.md) into verified runtime and CI guarantees for every existing and future feature. It is separate from the Performance Phase 4 work. **The owner explicitly authorized Phase 4B implementation on 2026-12-07.** Current execution and evidence are tracked in [Phase 4B Shared Foundation Conformance Matrix](docs/PHASE_4B_SHARED_FOUNDATION_CONFORMANCE_MATRIX.md).
+**Separate implementation phase; required before further Phase 5 runtime expansion.** This phase turns the normative shared contract in [SHARED_FOUNDATION_ENFORCEMENT_CONTRACT.md](docs/SHARED_FOUNDATION_ENFORCEMENT_CONTRACT.md) into verified runtime and CI guarantees for every existing and future feature. It is separate from the Performance Phase 4 work. Later owner-approved Phase 5 slices have since received implementation work; this gate does not retroactively void those approvals or reinstate a blanket module deferral. It remains required for further runtime expansion. **The owner explicitly authorized Phase 4B implementation on 2026-12-07.** Current execution and evidence are tracked in [Phase 4B Shared Foundation Conformance Matrix](docs/PHASE_4B_SHARED_FOUNDATION_CONFORMANCE_MATRIX.md).
 
 **Implementation sequence:**
 - Audit existing TypeScript, Kotlin/Android, Room, IndexedDB, GPS, lifecycle, network, recovery, backup/restore, feature-registration, and diagnostics paths against the shared contract. Produce a gap matrix that distinguishes already implemented, partially implemented, missing, and device-only acceptance.
@@ -109,7 +109,7 @@ Sam Travels is delivered through **seven phases**. Work proceeds in order, with 
 - Device-only limitations and results are recorded separately; CI green is not represented as physical-device acceptance.
 - User reviews the evidence and explicitly authorizes proceeding to the next runtime feature phase.
 
-**Historical scope guard:** This statement applied to the original planning phase when it was written. It does not describe the current PR #69, which contains implementation and integration work. Current PR scope and acceptance must be read from PR #69 and the exact-SHA evidence linked by the [Contract and Documentation Index](docs/CONTRACT_INDEX.md).
+**Historical scope guard:** This paragraph records the original planning boundary; it is not a statement of the current scope or acceptance state of any active PR. Current scope is governed by the latest user-approved decisions, owner contracts, PR descriptions and exact-head evidence linked by the [Contract and Documentation Index](docs/CONTRACT_INDEX.md).
 
 ## Phase 5 — Business modules (incremental delivery and acceptance)
 
@@ -135,7 +135,7 @@ Normative rules and current status are maintained in the [Breakeven and Driver T
 
 **Approved Phase 5 slice complete — Work/Shift capability modularity:** introduced `packages/features/work-shift/index.ts` as the public capability contract; routed the existing Work/Shift UI, platform adapter types, and contract tests through that entry point; and extended the architecture gate to enforce dependency direction, prohibit feature dependencies on UI/storage adapters, and reject external consumers that bypass the public Work/Shift entry point to import its domain/application implementation directly. Added `tests/work-shift-contract.test.ts` to exercise command creation, transition policy, and completion validation through the public entry point. This is a behaviour-preserving architecture/test completion only; it did not implement a business-module slice or permanently defer business modules subsequently approved. The broader module and financial requirements above are governed by their current owner contracts and acceptance evidence.
 
-**Exit gate:** each requested module is separately scoped, reviewed, tested, and approved. Phase 5 is not globally closed merely because individual slices have been implemented.
+**Exit gate:** each requested module is separately scoped, reviewed, tested, and approved. Phase 5 is not globally closed merely because individual slices have been implemented. The Phase 4B shared-foundation gate remains applicable to further runtime expansion.
 
 ## Phase 6 — Recovery and resilience
 
