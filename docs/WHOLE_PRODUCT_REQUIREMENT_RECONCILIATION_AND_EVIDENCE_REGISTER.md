@@ -4,9 +4,9 @@
 **Status:** Canonical whole-product register — initial baseline recorded; atomic reconciliation is IN PROGRESS and no requirement is closed by this document alone.  
 **Owner direction:** Owner-directed documentation and audit control. This register does not authorize product implementation or change any product rule.  
 **Baseline branch:** `fix/driver-workflow-independent-gps`  
-**Baseline commit inspected:** `c6dc57e3ad2464f04438ab2620c3c1a207847b53`  
+**Baseline commit inspected:** `dbdd2e32f9fa1802dce207161e1afcf5d94b388d`  
 **PR:** #126, draft and unmerged; base `main`.  
-**Last baseline inspection:** 2026-12-09.
+**Last baseline inspection:** 2026-12-11.
 
 > This is the single whole-product traceability and evidence register. Existing phase, feature, architecture, calculation, platform and historical matrices remain source-specific evidence records. They are linked and reconciled here; they are not competing whole-product registers and are not deleted or rewritten.
 
