@@ -64,7 +64,7 @@ Settings remains a top-corner gear/panel and is not a primary destination.
 | 2 | 4 | Drive, dual progress strip, readiness, consistent forms, pre-commit End Shift confirmation, end-of-day summary | Not started; approval required |
 | 3 | 5 | Capacitor overlay parity using existing bridge/state/form contracts | Not started; approval required |
 | 4 | 6–7 | Timeline filters and Performance explainability | Not started; approval required |
-| 5 | 8–9 | Business/Admin presentation and full application acceptance | Not started; approval required |
+| 5 | 8–9 | Admin presentation and full application acceptance | Not started; approval required |
 
 No later-stage UI, logic, tests or migrations may be started as part of Batch 1.
 
@@ -157,10 +157,12 @@ The four later branches are a stacked feature chain, not main: comparison agains
 
 The branch-local copy of this contract on uiux/batch-5-business-settings is not an owner authorization source. Its header says “Batch 2 only” and that Batch 3 and later remain gated, while §8 labels Batch 3 authorized; it has no corresponding Batch 4/5 authorization sections. This is internally inconsistent with the PR #123–#125 implementation/merge state. The PR bodies themselves repeatedly say draft/unmerged, awaiting user acceptance or no merge authorized. Preserve these facts; do not infer retroactive approval and do not merge/retarget the stacked branch chain into main.
 
-### Product-contract conflicts that block later batches
+### Product-contract reconciliation and remaining delivery boundaries
 
 1. **Primary navigation label — resolved:** the owner confirmed **Admin** as the visible fourth destination, consistent with `UI_UX_SHELL_FOUNDATION_CONTRACT.md` Stage 4. This contract now uses Admin for both the visible label and existing route key. PR #121's Business label on main is an implementation discrepancy to correct through the normal authorized delivery path; this documentation decision does not itself authorize a merge or alter PR state.
 2. **Shift End confirmation — resolved:** the owner requires a pre-commit confirmation pop-up with **End Shift** and **Back** actions. This is not a post-commit Undo. The Driver Workflow contract owns the transaction semantics; this contract owns the presentation. PR #122's no-post-commit-Undo wording is consistent with this decision, but the pre-commit confirmation requirement must be represented in the owner contract and later acceptance evidence.
+The Admin navigation and Shift End confirmation owner decisions are resolved in the current contract. Later batch authorization requirements remain unchanged; documentation reconciliation does not authorize implementation of Batch 2 or later.
+
 3. **Visual-system precedence:** the Stage 4 clean-slate decision permits a custom presentation and says no mandatory screen template/design system/component library is imposed. Direction C and Batch 1 shell tokens remain in this execution contract. Treat Stage 4 as the current shell architecture boundary; do not turn prior tokens into a mandatory feature-screen design system.
 
 No production source, test, PR status, branch or merge was changed by this reconciliation. This section records live facts and authorization boundaries only.
