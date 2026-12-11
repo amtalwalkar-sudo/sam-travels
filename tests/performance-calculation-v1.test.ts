@@ -4,7 +4,7 @@ import {
   calculatePerformanceV1,
   type PerformanceCalculationInputV1,
 } from "../packages/domain/src/performance-calculation-v1";
-import { buildPerformancePassbookV1, proratedDriverTargetForRangeV1 } from "../packages/domain/src/performance-passbook-v1";
+import { buildPerformancePassbookV1, expectedCumulativeDriverTargetV1 } from "../packages/domain/src/performance-passbook-v1";
 
 function fixture(overrides: Partial<PerformanceCalculationInputV1> = {}): PerformanceCalculationInputV1 {
   return {
@@ -28,7 +28,7 @@ function fixture(overrides: Partial<PerformanceCalculationInputV1> = {}): Perfor
     ],
     preBusinessRecovery: [
       { sourceId: "pre-business-manual-1", revision: 1, amountPaise: 18_000, note: "Initial setup",
-        origin: "manual" },
+        origin: "manual", businessDate: "2026-03-01" },
     ],
     completeness: [{ source: "verified-records", status: "complete" }],
     ...overrides,
@@ -56,7 +56,7 @@ describe("Performance Calculation Contract v1.0", () => {
 
   it("recovers each pre-business source over exactly 18 months from business start", () => {
     const result = allocatePreBusinessRecoveryV1("2026-03-15", [
-      { sourceId: "pre-1", revision: 1, amountPaise: 18_000, note: "setup", origin: "manual" },
+      { sourceId: "pre-1", revision: 1, amountPaise: 18_000, note: "setup", origin: "manual", businessDate: "2026-03-01" },
     ]);
     expect(result.from).toBe("2026-03-15");
     expect(result.toExclusive).toBe("2027-09-15");
@@ -66,9 +66,20 @@ describe("Performance Calculation Contract v1.0", () => {
     expect(result.daily.every(row => row.date < result.toExclusive)).toBe(true);
   });
 
+  it("includes only explicitly dated costs strictly before Business Start Date", () => {
+    const result = allocatePreBusinessRecoveryV1("2026-03-15", [
+      { sourceId: "eligible-before", revision: 1, amountPaise: 1_000, note: "before", origin: "manual", businessDate: "2026-03-14" },
+      { sourceId: "excluded-on-start", revision: 1, amountPaise: 2_000, note: "on start", origin: "manual", businessDate: "2026-03-15" },
+      { sourceId: "excluded-after", revision: 1, amountPaise: 3_000, note: "after", origin: "manual", businessDate: "2026-03-16" },
+      { sourceId: "excluded-undated", revision: 1, amountPaise: 4_000, note: "undated", origin: "manual" },
+    ]);
+    expect(result.totalPaise).toBe(1_000);
+    expect(new Set(result.daily.map(row => row.sourceId))).toEqual(new Set(["eligible-before"]));
+  });
+
   it("keeps the 18-month recovery window correct across leap day and a month-end start", () => {
     const result = allocatePreBusinessRecoveryV1("2024-01-31", [
-      { sourceId: "leap-year-recovery", revision: 1, amountPaise: 1_800, note: "historical setup", origin: "manual" },
+      { sourceId: "leap-year-recovery", revision: 1, amountPaise: 1_800, note: "historical setup", origin: "manual", businessDate: "2024-01-30" },
     ]);
     expect(result.from).toBe("2024-01-31");
     expect(result.toExclusive).toBe("2025-07-31");
@@ -81,7 +92,7 @@ describe("Performance Calculation Contract v1.0", () => {
 
   it("recovers the aggregate pool in 18 equal monthly instalments with date clamping", () => {
     const result = allocatePreBusinessRecoveryV1("2026-03-15", [
-      { sourceId: "partial-month", revision: 1, amountPaise: 54_900, note: "setup", origin: "manual" },
+      { sourceId: "partial-month", revision: 1, amountPaise: 54_900, note: "setup", origin: "manual", businessDate: "2026-03-01" },
     ]);
     const firstCycle = result.daily.filter(row => row.date >= "2026-03-15" && row.date < "2026-04-15")
       .reduce((sum, row) => sum + row.amountPaise, 0);
@@ -96,7 +107,7 @@ describe("Performance Calculation Contract v1.0", () => {
 
   it("assigns indivisible recovery paise to the earliest monthly instalments", () => {
     const result = allocatePreBusinessRecoveryV1("2026-01-31", [
-      { sourceId: "remainder", revision: 1, amountPaise: 19, note: "remainder", origin: "manual" },
+      { sourceId: "remainder", revision: 1, amountPaise: 19, note: "remainder", origin: "manual", businessDate: "2026-01-30" },
     ]);
     const monthlyTotals = Array.from({ length: 18 }, (_, index) => {
       const from = new Date(Date.UTC(2026, 0, 31));
@@ -118,8 +129,8 @@ describe("Performance Calculation Contract v1.0", () => {
 
   it("allocates remainder paise across the earliest monthly instalments", () => {
     const result = allocatePreBusinessRecoveryV1("2026-03-15", [
-      { sourceId: "a", revision: 1, amountPaise: 1, note: "one paise", origin: "manual" },
-      { sourceId: "b", revision: 1, amountPaise: 2, note: "two paise", origin: "manual" },
+      { sourceId: "a", revision: 1, amountPaise: 1, note: "one paise", origin: "manual", businessDate: "2026-03-01" },
+      { sourceId: "b", revision: 1, amountPaise: 2, note: "two paise", origin: "manual", businessDate: "2026-03-01" },
     ]);
     expect(result.totalPaise).toBe(3);
     expect(result.daily.filter(row => row.amountPaise > 0).map(row => [row.date, row.amountPaise]))
@@ -164,22 +175,22 @@ describe("Performance Calculation Contract v1.0", () => {
     expect(result.period.targetPaise).toBe(31_000);
   });
 
-  it("prorates selected-period and lifetime targets across partial calendar months", () => {
+  it("keeps full later-month obligations when the selected period includes only part of a month", () => {
     const result = calculatePerformanceV1(fixture({
       periodFrom: "2026-04-05", periodTo: "2026-05-15",
       monthlyDriverTargetPaise: 30_000,
     }));
-    // April 5-30 is 26/30 days; May 1-15 is 15/31 days.
+    // Both April and May carry the full monthly obligation even though the selected range is partial.
     expect(result.period.monthlyDriverTargetPaise).toBe(30_000);
-    expect(result.period.targetPaise).toBe(26_000 + 14_516);
-    // Lifetime March 15-31 (17/31), all April, then May 1-15.
-    expect(result.lifetime.targetPaise).toBe(16_452 + 30_000 + 14_516);
+    expect(result.period.targetPaise).toBe(60_000);
+    // Lifetime includes startup-only March proration and full April and May obligations.
+    expect(result.lifetime.targetPaise).toBe(16_452 + 30_000 + 30_000);
   });
 
-  it("prorates the configured monthly target for a one-day selected period", () => {
+  it("keeps the full monthly obligation for a one-day selected period", () => {
     const result = calculatePerformanceV1(fixture({ periodFrom: "2026-04-05", periodTo: "2026-04-05" }));
     expect(result.period.monthlyDriverTargetPaise).toBe(50_000);
-    expect(result.period.targetPaise).toBe(1_667);
+    expect(result.period.targetPaise).toBe(50_000);
     expect(result.daily).toHaveLength(1);
   });
 
@@ -246,7 +257,7 @@ describe("Performance Calculation Contract v1.0", () => {
     for (const row of result.passbook.daily) {
       expect(row.actualCumulativeSurplusPaise).toBe(previousActual + row.actualDailySurplusPaise);
       expect(row.expectedCumulativeTargetPaise).toBe(
-        proratedDriverTargetForRangeV1(31_000, result.businessStartDate, row.date),
+        expectedCumulativeDriverTargetV1(31_000, result.businessStartDate, row.date),
       );
       expect(row.positionPaise).toBe(row.actualCumulativeSurplusPaise - row.expectedCumulativeTargetPaise);
       expect(row.remainingTargetPaise).toBe(Math.max(0, -row.positionPaise));
@@ -255,6 +266,29 @@ describe("Performance Calculation Contract v1.0", () => {
   });
 
 
+
+  it("paces the startup-prorated first month and full later months across calendar days", () => {
+    const passbook = buildPerformancePassbookV1({
+      businessStartDate: "2026-03-15", periodTo: "2026-04-05",
+      monthlyDriverTargetPaise: 31_000,
+      daily: Array.from({ length: 22 }, (_, index) => ({
+        date: new Date(Date.parse("2026-03-15T00:00:00.000Z") + index * 86_400_000).toISOString().slice(0, 10),
+        profitPaise: 0, revenuePaise: 0, costPaise: 0,
+      })),
+    });
+    expect(passbook.daily.find(row => row.date === "2026-03-15")?.expectedCumulativeTargetPaise).toBe(1_000);
+    expect(passbook.daily.find(row => row.date === "2026-03-31")?.expectedCumulativeTargetPaise).toBe(17_000);
+    expect(passbook.daily.find(row => row.date === "2026-04-01")?.expectedCumulativeTargetPaise).toBe(18_033);
+    expect(passbook.daily.at(-1)?.expectedCumulativeTargetPaise).toBe(22_167);
+    expect(buildPerformancePassbookV1({
+      businessStartDate: "2026-03-15", periodTo: "2026-04-30",
+      monthlyDriverTargetPaise: 31_000,
+      daily: Array.from({ length: 47 }, (_, index) => ({
+        date: new Date(Date.parse("2026-03-15T00:00:00.000Z") + index * 86_400_000).toISOString().slice(0, 10),
+        profitPaise: 0, revenuePaise: 0, costPaise: 0,
+      })),
+    }).expectedCumulativeTargetPaise).toBe(48_000);
+  });
 
   it("carries the verified source identities into each daily Passbook row", () => {
     const result = calculatePerformanceV1({
@@ -305,8 +339,8 @@ describe("Performance Calculation Contract v1.0", () => {
 
   it("rejects duplicate recovery source identities and invalid amounts", () => {
     expect(() => allocatePreBusinessRecoveryV1("2026-03-15", [
-      { sourceId: "same", revision: 1, amountPaise: 1, note: "a", origin: "manual" },
-      { sourceId: "same", revision: 2, amountPaise: 1, note: "b", origin: "manual" },
+      { sourceId: "same", revision: 1, amountPaise: 1, note: "a", origin: "manual", businessDate: "2026-03-01" },
+      { sourceId: "same", revision: 2, amountPaise: 1, note: "b", origin: "manual", businessDate: "2026-03-01" },
     ])).toThrow("performance_recovery_source_invalid");
   });
 });

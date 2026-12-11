@@ -1,19 +1,7 @@
-import {
-  allocateComplianceCostV1,
-  allocatePreBusinessCostPoolV1,
-  allocateScheduledEmisV1,
-  buildBusinessStartDateAllocationResultV1,
-  type BusinessStartDateAllocationResultV1,
-  type ComplianceAllocationInputV1,
-  type EmiAllocationRowV1,
-} from "../../domain/src/business-start-date-cost-allocation";
-import type { BusinessSettingsService } from "./business-settings-service";
-import type { ComplianceAnalysisService } from "./compliance-analysis-service";
-import type { FinanceLoanService } from "./finance-loan-service";
-import type { FinanceLoanPrepaymentService } from "./finance-loan-prepayment-service";
-import type { FinanceLoanPaymentService, FinancePaymentEntryV1 } from "./finance-loan-payment-service";
-import type { AtomicRecordRepository } from "../../core/src/repositories";
-import type { RecordEnvelope } from "../../core/src/types";
+import { allocateComplianceCostV1, allocatePreBusinessCostPoolV1, allocateScheduledEmisV1, buildBusinessStartDateAllocationResultV1, type BusinessStartDateAllocationResultV1, type ComplianceAllocationInputV1, type EmiAllocationRowV1 } from "../../domain/src/business-start-date-cost-allocation";
+import type { PreBusinessRecoverySourceV1 } from "../../domain/src/performance-calculation-v1"; import type { BusinessSettingsService } from "./business-settings-service"; import type { ComplianceAnalysisService } from "./compliance-analysis-service";
+import type { FinanceLoanService } from "./finance-loan-service"; import type { FinanceLoanPrepaymentService } from "./finance-loan-prepayment-service"; import type { FinanceLoanPaymentService, FinancePaymentEntryV1 } from "./finance-loan-payment-service";
+import type { AtomicRecordRepository } from "../../core/src/repositories"; import type { RecordEnvelope } from "../../core/src/types";
 import { AuthoritativeRecordSnapshotBoundaryV1 } from "./authoritative-record-snapshot-boundary";
 
 const PROVENANCE_PREFIX = "reporting:business-start-date-cost-allocation:provenance:";
@@ -50,6 +38,9 @@ export type BusinessStartDateCostAllocationReportV1 = Readonly<{
     sourceId: string;
     refs: readonly Readonly<{ sourceId: string; revision: number }>[];
   }>[];
+  emiFailure?: string;
+  complianceFailure?: string;
+  manualFailure?: string;
   result: BusinessStartDateAllocationResultV1;
 }>;
 
@@ -71,6 +62,7 @@ export class BusinessStartDateCostAllocationService {
     private readonly now: () => string = () => new Date().toISOString(),
     private readonly provenanceRepository?: AtomicRecordRepository,
     private readonly recordSource: RecordEnvelope<unknown>["source"] = "web",
+    private readonly manualPreBusinessCosts?: Pick<{ listEntries(): Promise<readonly PreBusinessRecoverySourceV1[]>; getSourceSnapshotIdentity?(): Promise<string | undefined> }, "listEntries" | "getSourceSnapshotIdentity">,
   ) {
     this.snapshotBoundary = provenanceRepository
       ? new AuthoritativeRecordSnapshotBoundaryV1(provenanceRepository)
@@ -143,7 +135,7 @@ export class BusinessStartDateCostAllocationService {
   }
 
   async getReport(): Promise<BusinessStartDateCostAllocationReportV1> {
-    return this.getReportForSources("all");
+    return this.getCombinedReport();
   }
 
   /** Reads only Compliance-owned inputs; a loan/prepayment/payment read cannot block Compliance. */
@@ -156,8 +148,107 @@ export class BusinessStartDateCostAllocationService {
     return this.getReportForSources("emi");
   }
 
+  /** One canonical pool composed from independently read EMI, Compliance and manual source owners. */
+  async getCombinedReport(): Promise<BusinessStartDateCostAllocationReportV1> {
+    const repositorySnapshotBefore = await this.snapshotBoundary?.capture();
+    const [allRead, manualRead] = await Promise.allSettled([
+      this.getReportForSources("all", false),
+      this.manualPreBusinessCosts ? this.manualPreBusinessCosts.listEntries() : Promise.resolve([] as readonly PreBusinessRecoverySourceV1[]),
+    ]);
+    let baseline: BusinessStartDateCostAllocationReportV1 | undefined;
+    let sources: Array<BusinessStartDateCostAllocationReportV1["result"]["sources"][number]> = [];
+    let sourceCorrectionRefs: Array<NonNullable<BusinessStartDateCostAllocationReportV1["sourceCorrectionRefs"]>[number]> = [];
+    let emiFailure: string | undefined;
+    let complianceFailure: string | undefined;
+    if (allRead.status === "fulfilled") {
+      baseline = allRead.value;
+      sources = [...allRead.value.result.sources];
+      sourceCorrectionRefs = [...(allRead.value.sourceCorrectionRefs ?? [])];
+    } else {
+      const [emiRead, complianceRead] = await Promise.allSettled([this.getEmiReport(), this.getComplianceReport()]);
+      baseline = emiRead.status === "fulfilled" ? emiRead.value
+        : complianceRead.status === "fulfilled" ? complianceRead.value : undefined;
+      if (emiRead.status === "fulfilled") {
+        sources = [...sources, ...emiRead.value.result.sources];
+        sourceCorrectionRefs.push(...(emiRead.value.sourceCorrectionRefs ?? []));
+      } else emiFailure = emiRead.reason instanceof Error ? emiRead.reason.message : String(emiRead.reason);
+      if (complianceRead.status === "fulfilled") {
+        sources = [...sources, ...complianceRead.value.result.sources];
+        sourceCorrectionRefs.push(...(complianceRead.value.sourceCorrectionRefs ?? []));
+      } else complianceFailure = complianceRead.reason instanceof Error ? complianceRead.reason.message : String(complianceRead.reason);
+      if (emiRead.status === "fulfilled" && complianceRead.status === "fulfilled" &&
+          (emiRead.value.businessStartDate !== complianceRead.value.businessStartDate ||
+           emiRead.value.businessSettingsSourceId !== complianceRead.value.businessSettingsSourceId ||
+           emiRead.value.businessSettingsRevision !== complianceRead.value.businessSettingsRevision)) {
+        throw new Error("business_start_date_cost_allocation_snapshot_mismatch");
+      }
+    }
+    const settings = baseline ? undefined : await this.settings.get();
+    if (!baseline && !settings) throw new Error("business_start_date_not_configured");
+    const businessStartDate = baseline?.businessStartDate ?? settings!.data.businessStartDate;
+    const businessSettingsSourceId = baseline?.businessSettingsSourceId ?? settings!.id;
+    const businessSettingsRevision = baseline?.businessSettingsRevision ?? settings!.revision;
+    const manualSources = manualRead.status === "fulfilled" ? manualRead.value : [];
+    const isValidManualDate = (value: string | undefined): value is string => !!value &&
+      /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value + "T00:00:00.000Z")) &&
+      new Date(value + "T00:00:00.000Z").toISOString().slice(0, 10) === value;
+    const manualReviewSources = manualSources.filter(source => source.reviewRequired || !isValidManualDate(source.businessDate))
+      .map(source => Object.freeze({
+        sourceId: source.sourceId, sourceKind: "manual" as const, sourceVersion: source.revision,
+        sourceAmountPaise: source.amountPaise, disposition: "source_review_required" as const,
+        reviewReason: source.reviewRequired ?? "Manual pre-business cost requires an explicitly reviewed effective date.",
+        ...(source.sourceRefs?.length ? { sourceRefs: source.sourceRefs.map(ref => ({ sourceId: ref.sourceId, revision: ref.revision })) } : {}),
+        daily: Object.freeze([]),
+      }));
+    const eligibleManualSources = manualSources.filter(source => !source.reviewRequired &&
+      isValidManualDate(source.businessDate) && source.businessDate! < businessStartDate);
+    const useExistingPool = eligibleManualSources.length === 0 && baseline !== undefined &&
+      (allRead.status === "fulfilled" || !!emiFailure || !!complianceFailure);
+    let result: BusinessStartDateAllocationResultV1;
+    if (useExistingPool) {
+      const base = baseline!.result;
+      result = Object.freeze({
+        ...base, sources: Object.freeze([...base.sources, ...manualReviewSources]),
+        withheldAmountPaise: base.withheldAmountPaise + manualReviewSources.reduce((sum, source) => sum + source.sourceAmountPaise, 0),
+      });
+    } else {
+      sources = sources.filter(source => source.disposition !== "pre_business_pool_summary")
+        .map(source => source.disposition === "allocated" && source.sourcePeriod !== undefined && source.sourcePeriod.from < businessStartDate
+          ? Object.freeze({ ...source, disposition: "pre_business_historical" as const, daily: Object.freeze([]) })
+          : source);
+      sources.push(...manualReviewSources);
+      for (const source of eligibleManualSources) sources.push(Object.freeze({
+        sourceId: source.sourceId, sourceKind: "manual" as const, sourceVersion: source.revision,
+        sourceAmountPaise: source.amountPaise, disposition: "pre_business_historical" as const,
+        sourcePeriod: Object.freeze({ from: source.businessDate!, to: source.businessDate!, label: source.note }),
+        ...(source.sourceRefs?.length ? { sourceRefs: source.sourceRefs.map(ref => ({ sourceId: ref.sourceId, revision: ref.revision })) } : {}),
+        daily: Object.freeze([]),
+      }));
+      result = buildBusinessStartDateAllocationResultV1(businessStartDate, allocatePreBusinessCostPoolV1(businessStartDate, sources));
+    }
+    sourceCorrectionRefs.push(...manualSources.filter(source => source.sourceRefs?.length).map(source => ({
+      sourceId: source.sourceId,
+      refs: source.sourceRefs!.map(ref => ({ sourceId: ref.sourceId, revision: ref.revision })),
+    })));
+    const generatedAt = this.now();
+    await this.snapshotBoundary?.assertUnchanged(
+      repositorySnapshotBefore, "business_start_date_cost_allocation_source_snapshot_changed_during_calculation",
+    );
+    const provenance = await this.retainProvenance(businessStartDate, businessSettingsRevision, result, generatedAt, sourceCorrectionRefs);
+    const provenanceHistory = await this.getProvenanceHistory();
+    return Object.freeze({
+      businessStartDate, businessSettingsSourceId, businessSettingsRevision, generatedAt,
+      ...(provenance ? { provenance } : {}),
+      ...(provenanceHistory ? { provenanceHistory } : {}),
+      ...(sourceCorrectionRefs.length ? { sourceCorrectionRefs: Object.freeze(sourceCorrectionRefs) } : {}),
+      ...(emiFailure ? { emiFailure } : {}),
+      ...(complianceFailure ? { complianceFailure } : {}),
+      ...(manualRead.status === "rejected" ? { manualFailure: manualRead.reason instanceof Error ? manualRead.reason.message : String(manualRead.reason) } : {}),
+      result,
+    });
+  }
   private async getReportForSources(
-    mode: "all" | "compliance" | "emi",
+    mode: "all" | "compliance" | "emi", persistProvenance = true,
   ): Promise<BusinessStartDateCostAllocationReportV1> {
     const repositorySnapshotBefore = await this.snapshotBoundary?.capture();
     const [settings, overview, loans] = await Promise.all([
@@ -285,10 +376,10 @@ export class BusinessStartDateCostAllocationService {
     // Only the combined report is a canonical whole-allocation provenance
     // snapshot. Component-only reads must not be persisted as if they covered
     // both EMI and Compliance inputs.
-    const provenance = mode === "all"
+    const provenance = mode === "all" && persistProvenance
       ? await this.retainProvenance(businessStartDate, settings.revision, result, generatedAt, sourceCorrectionRefs)
       : undefined;
-    const provenanceHistory = mode === "all" ? await this.getProvenanceHistory() : undefined;
+    const provenanceHistory = mode === "all" && persistProvenance ? await this.getProvenanceHistory() : undefined;
     return Object.freeze({
       businessStartDate,
       businessSettingsSourceId: settings.id,

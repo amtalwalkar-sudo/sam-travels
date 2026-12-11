@@ -325,7 +325,7 @@ class NativeBackupRestoreCoordinatorTest {
             assertEquals(23_400, expected.getInt("recoveryTotalPaise"))
             assertEquals(27_400, expected.getInt("lifetimeCostPaise"))
             assertEquals(2_600, expected.getInt("lifetimeProfitPaise"))
-            assertEquals(-899_819, expected.getInt("lifetimeTargetPositionPaise"))
+            assertEquals(-924_819, expected.getInt("lifetimeTargetPositionPaise"))
 
             // Match the production plugin's explicit verify/discard sequence.
             NativeBackupRestoreCoordinator.markVerified(database, restored.checkpointId)

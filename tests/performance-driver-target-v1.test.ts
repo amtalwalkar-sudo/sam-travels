@@ -30,11 +30,11 @@ function fullCost(costs = [1_000, 500], activeDrivingDayCount = 1): BreakevenPer
   const daily = [
     { date: from, totalCostPaise: costs[0], costs: {
       fuel: costs[0], maintenance: 0, "platform-fee": 0, "traffic-challan": 0,
-      miscellaneous: 0, compliance: 0, emi: 0,
+      miscellaneous: 0, compliance: 0, emi: 0, "pre-business-manual-recovery": 0,
     }, businessKm: 10, activeDrivingDay: activeDrivingDayCount > 0, complete: true },
     { date: to, totalCostPaise: costs[1], costs: {
       fuel: 0, maintenance: 0, "platform-fee": 0, "traffic-challan": 0,
-      miscellaneous: 0, compliance: 0, emi: costs[1],
+      miscellaneous: 0, compliance: 0, emi: costs[1], "pre-business-manual-recovery": 0,
     }, businessKm: 0, activeDrivingDay: false, complete: true },
   ];
   const available = (componentId: string, value = 0) => ({
@@ -58,6 +58,7 @@ function fullCost(costs = [1_000, 500], activeDrivingDayCount = 1): BreakevenPer
       "miscellaneous-expenses": available("miscellaneous-expenses"), compliance: available("compliance"),
       emi: available("emi", costs[1]), "confirmed-business-distance": available("confirmed-business-distance", 10),
       "active-driving-days": available("active-driving-days", activeDrivingDayCount),
+      "pre-business-recovery": available("pre-business-recovery", 0),
     },
     sharedPrerequisites: {
       businessStartDate: { componentId: "business-start-date", status: "available", value: from, provenance: [] },

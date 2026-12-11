@@ -9,6 +9,7 @@ import { registerBrowserFeatureBackupParticipant } from "../../../packages/stora
 const PREFIX = "feature:performance:";
 const SETTINGS_ID = PREFIX + "settings";
 const PRE_BUSINESS_PREFIX = PREFIX + "pre-business-cost:";
+const PRE_BUSINESS_DATE_ASSIGNMENT_PREFIX = PREFIX + "pre-business-cost-date-assignment:";
 
 export function registerPerformanceBrowserBackupParticipant(): () => void {
   return registerBrowserFeatureBackupParticipant({
@@ -24,6 +25,10 @@ export function registerPerformanceBrowserBackupParticipant(): () => void {
       if (data.kind === "pre_business_cost" &&
           record.id !== PRE_BUSINESS_PREFIX + data.commandId.toLowerCase()) {
         throw new Error("performance_pre_business_cost_backup_identity_invalid");
+      }
+      if (data.kind === "pre_business_cost_date_assignment" &&
+          record.id !== PRE_BUSINESS_DATE_ASSIGNMENT_PREFIX + encodeURIComponent(data.sourceId) + ":" + data.chainRevision) {
+        throw new Error("performance_pre_business_cost_date_assignment_backup_identity_invalid");
       }
     },
     validateSnapshot(records) {
@@ -42,6 +47,10 @@ export function registerPerformanceBrowserBackupParticipant(): () => void {
             throw new Error("performance_pre_business_cost_backup_identity_invalid");
           }
           seen.add(data.commandId);
+        }
+        if (data.kind === "pre_business_cost_date_assignment" &&
+            record.id !== PRE_BUSINESS_DATE_ASSIGNMENT_PREFIX + encodeURIComponent(data.sourceId) + ":" + data.chainRevision) {
+          throw new Error("performance_pre_business_cost_date_assignment_backup_identity_invalid");
         }
       }
     },

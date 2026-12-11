@@ -15,9 +15,10 @@ import { PerformanceTripRevenueAdapterV1 } from "./performance-trip-revenue-adap
 export type PerformanceCalculationRuntimeDependenciesV1 = Readonly<{
   businessSettings: Pick<BusinessSettingsService, "get">;
   adminSettings: Pick<PerformanceAdminSettingsServiceV1,
-    "getMonthlyTargetPaise" | "getSourceSnapshotIdentity" | "listEntries" | "prepareSnapshot" | "releaseSnapshot">;
+    "getMonthlyTargetPaise" | "getSourceSnapshotIdentity" | "prepareSnapshot" | "releaseSnapshot">;
   fullCost: Pick<FullCostBreakevenService, "getSourceProjection">;
-  allocation: Pick<BusinessStartDateCostAllocationService, "getComplianceReport" | "getEmiReport">;
+  allocation: Pick<BusinessStartDateCostAllocationService, "getComplianceReport" | "getEmiReport"> &
+    Partial<Pick<BusinessStartDateCostAllocationService, "getCombinedReport">>;
   tripFinancials: Pick<TripFinancialService, "submittedTripFinancialRecords">;
   historicalTripBackfills?: HistoricalTripBackfillRevenueReaderV1;
   historicalTripBackfillCorrections?: HistoricalTripBackfillCorrectionReaderV1;
@@ -48,7 +49,7 @@ export function createPerformanceCalculationServiceV1(
     operatingCosts,
     emi: fixedCosts,
     compliance: fixedCosts,
-    manualPreBusinessCosts: dependencies.adminSettings,
+    manualPreBusinessCosts: fixedCosts,
     completeness,
   }, new PerformanceCalculationSnapshotBoundaryV1(dependencies.recordRepository));
 }
