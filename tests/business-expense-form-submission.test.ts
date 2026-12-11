@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { beginFuelLocationCapture, createBusinessExpenseFormSubmissionHandler } from "../apps/web/src/business-expense-form-submission";
+import { beginFuelLocationCapture, createBusinessExpenseFormSubmissionHandler, retryFuelLocationCaptureForPurchase } from "../apps/web/src/business-expense-form-submission";
 import {
   FUEL_ENTRY_FORM_V1,
   PLATFORM_FEE_FORM_V1, MISC_BUSINESS_EXPENSE_FORM_V1, TRAFFIC_CHALLAN_FORM_V1,
@@ -9,6 +9,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
+
+afterEach(() => vi.restoreAllMocks());
 
 describe("Fuel Entry submit-time GPS acquisition", () => {
   it("requests a fresh device fix and resolves with its actual timestamp and accuracy", async () => {
@@ -95,13 +97,50 @@ describe("Fuel Entry submit-time GPS acquisition", () => {
       timestamp: Date.now() - 30_001,
     } as GeolocationPosition);
     await expect(capture.promise).resolves.toEqual({
-      status: "unavailable", reason: "stale_device_fix",
+      status: "unavailable", reason: "fix_outside_30s_window",
     });
   });
 });
 
 
 
+
+describe("Fuel GPS evidence retry", () => {
+  it("uses the browser location provider for an already-saved purchase", async () => {
+    vi.useFakeTimers();
+    const transitionAt = new Date().toISOString();
+    let success: ((position: GeolocationPosition) => void) | undefined;
+    const getCurrentPosition = vi.fn((callback: (position: GeolocationPosition) => void) => {
+      success = callback;
+    });
+    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition } });
+    const prepareFuelLocationCaptureRetry = vi.fn(async () => true);
+    const recordFuelLocationCapture = vi.fn(async () => undefined);
+    const queue = { prepareFuelLocationCaptureRetry, recordFuelLocationCapture } as never;
+
+    const retry = retryFuelLocationCaptureForPurchase(
+      "purchase-retry-1", queue, transitionAt, { getCurrentPosition } as unknown as Geolocation, false,
+    );
+    await Promise.resolve();
+    expect(getCurrentPosition).toHaveBeenCalledTimes(1);
+    success!({
+      coords: {
+        latitude: 19.076, longitude: 72.8777, accuracy: 12.5,
+        altitude: null, altitudeAccuracy: null, heading: null, speed: null,
+      },
+      timestamp: Date.parse(transitionAt),
+    } as GeolocationPosition);
+    await expect(retry).resolves.toBe(true);
+    expect(recordFuelLocationCapture).toHaveBeenCalledWith({
+      eventId: "fuel:purchase-retry-1",
+      captureTiming: "late",
+      outcome: {
+        status: "captured", latitude: 19.076, longitude: 72.8777,
+        accuracyMeters: 12.5, fixAt: transitionAt, gpsProvider: "device",
+      },
+    });
+  });
+});
 
 describe("Admin business expense form submission mapping", () => {
   function setup() {

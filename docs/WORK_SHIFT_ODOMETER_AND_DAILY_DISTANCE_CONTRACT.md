@@ -18,14 +18,22 @@
 
 - Work/Shift is the sole authority for shift odometer readings and business-kilometre calculation.
 - PWA and Capacitor/native Android use the same v2 command fields and validation. Room is authoritative on installed Android; IndexedDB is authoritative for browser-only PWA use.
-- UI values are drafts only. A reading becomes authoritative only when the corresponding shift transition, event, projection and outbox are committed atomically.
+- UI values are drafts only. A reading becomes authoritative only when the corresponding shift transition, event, projection and outbox are committed atomically. The draft itself must be a durable shared-form working copy, not component-local React state: retain it across navigation, app background/close, WebView recreation and supported process/device recovery without creating an odometer fact or advancing Work state.
 - GPS, trip routes, fares, elapsed time and estimated map distance never substitute for odometer readings.
+
+## Owner-approved correction and warning policy — 2026-12-11
+
+- **Historical odometer correction:** correcting a confirmed odometer reading for an earlier shift must trigger deterministic recalculation of every later shift-distance allocation affected by that reading. The recalculation must identify the complete downstream impact, produce an auditable before/after review of changed allocations and refresh dependent daily business/personal kilometre projections and Maintenance inputs where applicable.
+- Preserve the original confirmed reading and immutable source event. Record the correction as an append-only correction with actor, reason, target, revision/chain identity and timestamp. Preserve prior projection revisions and their lineage; do not rewrite or erase historical facts. Recalculation/review must be idempotent and recoverable across retry, process restart and backup/restore.
+- A downstream allocation that cannot be deterministically reconciled must remain explicitly unresolved/withheld for review. Never silently substitute zero, retain a stale total as current, or claim a complete daily projection while affected allocations remain unresolved.
+- **Large-difference warning:** when a relevant odometer difference exceeds **300 km**, show a clear warning/review prompt before committing the affected shift transition or correction. The 300 km value is a warning threshold, not a hard cap: the driver may continue after acknowledging the warning, subject to the ordinary non-negative, monotonic and source-integrity validations. Do not silently clamp or reject a reading solely because it exceeds 300 km.
+- The warning applies consistently to the relevant odometer-difference checks across shift start/end, boundary rotation and controlled historical correction. Keep the measured difference and acknowledgement in the auditable workflow; do not alter the source reading to avoid the warning.
 
 ## Shift start
 
 - Every v2 shift start requires a non-negative whole-kilometre odometer reading.
 - The first-ever shift has no previous reading: the field starts empty and personal kilometres are reported as “Not available (first shift)”.
-- Later shift starts prefill the last confirmed shift-end reading. A reading below that value is rejected.
+- Later shift starts prefill the last confirmed shift-end reading. A reading below that value is rejected. The prefilled/edited value remains a recoverable draft until the explicit shift_start commit succeeds.
 - If the driver enters a higher reading, the command records the previous confirmed reading and the exact difference as personal kilometres. This is part of the immutable shift-start event.
 - The confirmed start reading becomes the current shift's start reading and the latest confirmed odometer reading.
 
@@ -34,7 +42,7 @@
 - Every v2 shift end requires a non-negative whole-kilometre reading greater than or equal to that shift's confirmed start reading.
 - Business kilometres are calculated as end reading minus start reading. The client-provided calculated value is checked again at the authoritative commit boundary; it is not trusted as an independent input.
 - The confirmed end reading becomes the latest confirmed reading for the next shift.
-- A failed or interrupted shift-end command does not update the confirmed reading or create a daily distance contribution.
+- A failed or interrupted shift-end command does not update the confirmed reading or create a daily distance contribution. Preserve the same shift-end odometer working copy for retry; do not lose or silently replace the driver's entered value.
 
 ## Daily business-kilometre projection
 

@@ -594,3 +594,20 @@ Exact existing test bodies now mapped to the remaining backup contract:
 - Phase C — bounded gap implementation and regression coverage: complete.
 - Phase D — exact-head integrated verification: complete on `f101c2afb35e5abbfb2e11670645596c35b9c4ee` (run `46355631837`).
 - Phase E — final scope/documentation review: final audit and PR description reconciliation recorded; external manual acceptance remains explicitly listed above.
+
+
+## 19. Live PR-state correction — 2026-12-09
+
+The final §18 statement that PR #108 remains open, draft and unmerged is no longer current repository state. Live GitHub metadata confirms PR #108 is CLOSED/MERGED at merge commit 34b953816156840b5568ec7bb0b771b8b8c97300.
+
+The recorded final PR head remains 8b4e9d54c405dbcc04fff3b9e8da5aae525c4d9e, run #46353449115. Its actual job results were:
+- Web: success
+- Architecture: success
+- Android: success
+- Cross-platform encrypted backup restore: success
+- Integrated regression gate: success
+- Production geocoder verification: skipped
+
+Therefore this run did **not** pass all six jobs under the later six-gate definition; geocoder was skipped and must not be described as passed. The physical phone/OEM, live Dropbox OAuth/account and production-data acceptance limits in §18 remain separate.
+
+The merge is a repository fact and conflicts with the original PR #108 body and CENTRAL_ENGINES_IMPLEMENTATION_CONTROL_CONTRACT.md §§3/11, which required the PR to remain draft/unmerged until the owner explicitly authorized merge. No retroactive authorization is inferred. Preserve the original instruction as historical authority evidence; do not modify or reverse the merged PR from this audit.

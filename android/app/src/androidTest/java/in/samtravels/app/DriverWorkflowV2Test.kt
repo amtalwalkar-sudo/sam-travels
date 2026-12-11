@@ -111,6 +111,17 @@ class DriverWorkflowV2Test {
         assertEquals("trip_active",riding.getString("state"))
         val ended=run("ride-end-v2","end_ride","trip_active",3)
         assertEquals("shift_active",ended.getString("state"))
+        val prematureTrip=JSONObject().put("schemaVersion",1).put("workflowVersion",2)
+            .put("commandId","trip-before-fare").put("eventId","trip-before-fare").put("eventType","trip_create")
+            .put("originSurface","native_overlay").put("transitionAt",java.time.Instant.now().toString())
+            .put("expectedPriorState","shift_active").put("expectedRevision",4).put("idempotencyKey","trip-before-fare")
+        val fareGateFailure=runCatching { DriverWorkflowStore.queue(db,prematureTrip) }.exceptionOrNull()
+        assertEquals("trip_completed_financials_required",fareGateFailure?.message)
+        assertNull(db.records().get("driver-intent:trip-before-fare"))
+        val completedFare = JSONObject().put("farePaise", 0L)
+        DriverTripFinancialStore.ensureDraft(db, "trip-v2")
+        DriverTripFinancialStore.updateDraft(db, "trip-v2", completedFare)
+        DriverTripFinancialStore.submit(db, "trip-v2", completedFare)
         val secondPickup=run("trip-v2-cancel","trip_create","shift_active",4)
         assertEquals("going_to_pickup",secondPickup.getString("state"))
         val cancelled=run("ride-cancel-v2","cancel_ride","going_to_pickup",5)
@@ -261,10 +272,10 @@ class DriverWorkflowV2Test {
         fun complete(id:String,event:String,state:String,revision:Int,at:String,
             odometer:JSONObject?=null,rotation:JSONObject?=null):JSONObject {
             DriverWorkflowStore.queue(db,command(id,event,state,revision,at,odometer,rotation),java.time.Instant.parse(at))
-            return DriverWorkflowStore.complete(db,id,
-                JSONObject().put("latitude",19.076).put("longitude",72.8777).put("horizontalAccuracyM",8)
-                    .put("fixAt",at).put("provider","deferred-boundary-test"),
-                java.time.Instant.parse(at).plusSeconds(1))
+            val gps = if(event=="shift_rotate") null else JSONObject()
+                .put("latitude",19.076).put("longitude",72.8777).put("horizontalAccuracyM",8)
+                .put("fixAt",at).put("provider","deferred-boundary-test")
+            return DriverWorkflowStore.complete(db,id,gps,java.time.Instant.parse(at).plusSeconds(1))
         }
 
         complete("boundary-shift-start","shift_start","idle",0,startedAt,
@@ -281,8 +292,15 @@ class DriverWorkflowV2Test {
         assertNull(db.records().get("driver-intent:boundary-rotation-deferred"))
 
         complete("boundary-ride-end","end_ride","trip_active",3,at(120))
+        val completedFare = JSONObject().put("farePaise", 0L)
+        DriverTripFinancialStore.ensureDraft(db, "boundary-trip-create")
+        DriverTripFinancialStore.updateDraft(db, "boundary-trip-create", completedFare)
+        DriverTripFinancialStore.submit(db, "boundary-trip-create", completedFare)
         complete("boundary-shift-rotate","shift_rotate","shift_active",4,at(180),
             JSONObject().put("schemaVersion",1).put("readingKm",45100).put("businessKm",100),rotation)
+        assertNull("04:00 shift rotation must not create GPS evidence",DriverWorkflowStore.getGpsEvidence(db,"boundary-shift-rotate"))
+        val rotationEvent=DriverWorkflowStore.listEvents(db).first { it.optString("eventId")=="boundary-shift-rotate" }
+        assertFalse("04:00 shift rotation must not carry GPS evidence status",rotationEvent.has("evidenceStatus"))
         val dailyId="work:daily-business-km:"+java.net.URLEncoder.encode("feature:vehicle:MH01AB1234","UTF-8")+":2026-11-08"
         val daily=JSONObject(db.records().get(dailyId)!!.json).getJSONObject("data")
         assertEquals(100,daily.getLong("totalBusinessKm"))

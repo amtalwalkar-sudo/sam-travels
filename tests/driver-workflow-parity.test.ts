@@ -99,13 +99,14 @@ describe("shared driver workflow parity and interruption contract", () => {
     service = new DriverWorkflowService(repository, { capture: captureRecoveredFix });
     expect(await repository.getIntent(parity.interruptedEventId)).toMatchObject({ status: "pending_location" });
 
-    // Exercise the same automatic startup path used by the PWA after IndexedDB reopen.
-    await service.resumePendingBackground();
-    await vi.waitFor(async () => {
-      expect(await repository.getIntent(parity.interruptedEventId)).toMatchObject({ status: "recorded" });
+    // Recovery commits the saved business action even though its original
+    // evidence window has expired; it never replays the action or fabricates a fix.
+    await service.resumePendingBackground(undefined, Date.parse(pendingAt) + 120_001);
+    expect(await repository.getIntent(parity.interruptedEventId)).toMatchObject({ status: "recorded" });
+    expect(captureRecoveredFix).not.toHaveBeenCalled();
+    expect(await repository.getGpsEvidence(parity.interruptedEventId)).toMatchObject({
+      status: "failed", reason: "gps_recovery_window_expired",
     });
-    expect(captureRecoveredFix).toHaveBeenCalledTimes(1);
-    expect(captureRecoveredFix).toHaveBeenCalledWith(pendingAt);
     const recovered = await repository.getSnapshot();
     expect(recovered).toMatchObject({ state: "trip_active", revision: 3 });
     expect((await repository.listEvents()).filter(event => event.eventId === parity.interruptedEventId)).toHaveLength(1);

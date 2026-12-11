@@ -130,12 +130,19 @@ export async function assertFuelLocationEvidenceForPurchases(page, purchases) {
     const evidence = (await readBrowserRecords(page)).find(row =>
       row.id === "timeline-enrichment:fuel:" + purchase.id
     );
-    assert.equal(evidence.data.capturePolicyVersion, "fuel-submit-fix-v1");
+    assert.equal(evidence.data.capturePolicyVersion, "location-evidence.v1");
     assert.equal(evidence.data.gpsProvider, "device");
     assert.equal(evidence.data.accuracyMeters, 8);
     assert.equal(typeof evidence.data.fixAt, "string");
     assert.equal(typeof purchase.data.occurredAt, "string");
     assert.equal(Object.hasOwn(purchase.data, "locationEvidence"), false);
+    const sidecar = (await readBrowserRecords(page)).find(row =>
+      row.id === "location-evidence:fuel_entry:fuel:" + purchase.id
+    );
+    assert.equal(sidecar.data.subjectType, "fuel_entry");
+    assert.equal(sidecar.data.subjectId, "fuel:" + purchase.id);
+    assert.equal(sidecar.data.status, "verified");
+    assert.equal(sidecar.data.policyVersion, "location-evidence.v1");
   }
 }
 
@@ -164,6 +171,11 @@ export async function assertFuelGpsFailureRetry(page, panel, purchaseId, vehicle
   assert.equal(deniedPurchaseRows.length, 1, "GPS denial must not roll back or duplicate the Fuel purchase");
   const deniedEvidence = deniedRows.find(row => row.id === "timeline-enrichment:fuel:" + purchaseId);
   assert.equal(deniedEvidence.data.captureStatus, "permission_denied");
+  const deniedSidecar = deniedRows.find(row =>
+    row.id === "location-evidence:fuel_entry:fuel:" + purchaseId
+  );
+  assert.equal(deniedSidecar.data.status, "failed");
+  assert.equal(deniedSidecar.data.reason, "permission_denied");
   assert.equal(Object.hasOwn(deniedEvidence.data, "latitude"), false,
     "permission denial must not invent or retain coordinates");
   // Driver performs no retry action. Grant permission in the browser fixture
@@ -207,6 +219,11 @@ export async function assertFuelGpsFailureRetry(page, panel, purchaseId, vehicle
   assert.equal(restoredEvidence.data.captureStatus, "captured");
   assert.equal(restoredEvidence.data.captureRetryCount, 1);
   assert.equal(restoredEvidence.data.previousCaptureStatus, "permission_denied");
+  const restoredSidecar = (await readBrowserRecords(page)).find(row =>
+    row.id === "location-evidence:fuel_entry:fuel:" + purchaseId
+  );
+  assert.equal(restoredSidecar.data.status, "verified");
+  assert.equal(restoredSidecar.data.subjectId, "fuel:" + purchaseId);
   assert.equal(restoredEvidence.data.latitude, 19.076);
   assert.equal(restoredEvidence.data.longitude, 72.8777);
   assert.equal(typeof restoredEvidence.data.fixAt, "string");

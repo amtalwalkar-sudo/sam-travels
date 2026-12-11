@@ -26,18 +26,18 @@ This contract continues to own the cross-cutting Android guarantees used by the 
 - **Do not implement continuous GPS tracking.** No location polling, subscription, periodic sampling, or background location collection between required user-triggered events, even while a shift is active.
 - Start a bounded, fresh location request only for shift start/end, trip creation/Going to pickup, Start ride, End ride, and ride cancellation. These are six distinct event types; do not reuse one event's GPS fix for another. Stop that request after a reliable fix or recoverable failure/timeout.
 - Acquire GPS offline; internet/network assistance may improve time-to-fix but is never mandatory.
-- For each required transition, continue that event's acquisition until a fix passes the configured accuracy and freshness policy. Do not mark the transition complete with unreliable/missing GPS evidence.
+- For each required transition, continue that event's acquisition until a fix passes the configured accuracy and freshness policy or a recoverable failure/timeout occurs. Never mark GPS evidence verified with unreliable/missing coordinates. The business transition may commit independently; its evidence sidecar remains pending/failed until resolved.
 - Store fix timestamp and transition timestamp separately, along with coordinates, horizontal accuracy, and source.
 - The overlay must not control or gate event-based location acquisition.
-- Request only the location permissions needed for this event-based behavior. If permission is denied/revoked or location services are disabled, expose the blocker and retain the pending event for recovery.
+- Request only the location permissions needed for this event-based behavior. If permission is denied/revoked or location services are disabled, expose the blocker and preserve the already-committed business event with its pending/failed evidence sidecar for recovery. Do not replay or roll back the business event merely to retry GPS.
 - Android may restrict background execution. Resume pending event work only where permitted; do not claim guaranteed execution while the app is backgrounded or terminated.
 
 ## Non-blocking driver interaction
 
 - The swipe/gesture handler must synchronously acknowledge receipt in the presentation layer and update the visual state immediately. It must not await GPS, Room, IndexedDB, bridge round-trips, network calls, or reconciliation before rendering feedback.
 - Dispatch the event workflow asynchronously. Capture event intent, stable event ID/idempotency key, and transition timestamp immediately; enqueue durable journal work and GPS acquisition off the main/UI thread.
-- Use a clear state distinction such as `received`, `pending_location`, `pending_persistence`, `recorded`, and `needs_attention`. Never show `recorded` before reliable GPS evidence and the authoritative durable commit exist.
-- Persist pending event intents to Room using background I/O, then perform GPS acquisition and final event commit asynchronously. Keep UI animation/rendering independent from native callbacks and persistence latency.
+- Distinguish gesture received, business intent safely queued, business transition recorded, and GPS sidecar pending/verified/failed. Show `recorded` after the authoritative business transaction commits; never show GPS verified before the evidence sidecar commit. GPS failure does not change the business intent from recorded.
+- Persist pending event intents to Room using background I/O, then commit the validated business event, state/revision, outbox and initial pending GPS evidence sidecar atomically. Perform GPS acquisition and evidence-sidecar verification asynchronously in a separate transaction. Keep UI animation/rendering independent from native callbacks and persistence latency.
 - Maintain an ordered, idempotent event queue/state machine. Preserve each gesture's event ID, timestamp, event type, and own GPS request. Rapid consecutive actions must not be dropped, merged, duplicated, or have their GPS snapshots crossed.
 - Surface progress and recoverable errors non-modally; do not freeze the screen, block navigation, or require a repeated swipe while acquisition is pending.
 - If durable intent enqueue itself fails, immediately show a clear actionable error and do not represent the event as safely queued. Preserve the original gesture context for a retry/recovery path where possible.
@@ -51,7 +51,7 @@ This contract continues to own the cross-cutting Android guarantees used by the 
 - The overlay must remain able to issue driver actions when the WebView is paused, recreated, or not currently visible. It must submit through the same domain transition contract and durable journal, not create a parallel record.
 - Both surfaces render from the shared state projection and its revision. On opening/resuming, each surface must fetch/reconcile the latest durable revision before enabling actions; do not rely only on events that may have been missed while a surface was inactive.
 - Give each command a stable command/event ID, origin surface (pwa or native_overlay), transition timestamp, expected prior state/revision, and idempotency key. Preserve the originating event's identity through GPS acquisition, persistence, and propagation.
-- A command is acknowledged visually immediately as received/pending, without waiting for GPS or storage I/O. Both surfaces show consistent pending/completed/needs-attention status; neither may claim the business transition is recorded until the shared durable transition and required GPS evidence are committed.
+- A command is acknowledged visually immediately as received/pending, without waiting for GPS or storage I/O. Both surfaces show consistent business-transition and GPS-sidecar statuses; neither may claim the business transition is recorded before its shared durable business transaction commits, and neither may claim location verified before the sidecar commits.
 - Persist the transition and resulting state revision once in the authoritative local journal/repository. Notify the other surface only after the durable commit; retries and duplicate notifications must be idempotent.
 - Serialize state-changing commands through one ordered transition coordinator. Validate each command against the latest committed state/revision. If near-simultaneous actions conflict (for example, End Ride and Cancel Ride), accept at most one valid transition, reject/stale-mark the other with a clear explanation, and never let surfaces display contradictory final states.
 - Do not use network/cloud sync as the mechanism between the PWA and overlay on the same device. Local native event/state delivery must work offline; Dropbox/cloud services are for backup and external recovery, not live control synchronization.
@@ -60,14 +60,13 @@ This contract continues to own the cross-cutting Android guarantees used by the 
 - GPS remains event-triggered only. Cross-surface state propagation must not start continuous GPS or create extra location requests; the single accepted transition owns its one event-scoped GPS acquisition.
 
 
-## Header internet access control
+## Connectivity status and offline operation
 
-- Display an Internet icon immediately beside the GPS icon in the PWA header and native Android-facing header/status surface.
-- Tapping it exposes the persisted app-level Internet Access toggle and a clear status: policy disabled, device offline, connecting/working, or service/authentication error.
-- This is not an Android runtime permission request. Android's `INTERNET` permission is normally declared in the manifest and granted at install time; the in-app toggle controls whether Sam Travels initiates network requests.
-- PWA and native surfaces use one shared persisted policy and propagate changes locally/offline. The choice survives app restart and device reboot.
-- All native and web network clients must consult the same versioned policy gateway. No direct SDK/client/network call may bypass it.
-- Turning access off prevents new optional requests and safely defers eligible work; it must not interrupt local driver actions or discard records. Distinguish app policy from actual network connectivity and Dropbox authentication.
+- Do not expose or persist an application-level **Internet Access** master toggle. Connectivity is an environmental condition, not a driver-controlled business setting.
+- Core driver actions, local persistence, event-scoped GPS acquisition and recovery must remain usable without internet. Internet availability must never be a prerequisite for a valid shift/trip/financial action or for local GNSS acquisition.
+- A surface may display a read-only connectivity indicator if the approved UI contract calls for one. It must distinguish device/browser connectivity from provider reachability, authentication and capability-specific permission; it must not imply that a provider is reachable merely because the OS reports a network.
+- All optional network requests must use the shared versioned network/security gateway. No direct SDK/client/network call may bypass it.
+- On network loss, preserve local work and defer optional requests safely. On connectivity/lifecycle opportunities, resume eligible work with bounded retry/backoff; do not use a master toggle, recurring reachability polling or a permanent service.
 - Keep the shell and core workflows available offline; remote assets and optional services must not be startup dependencies.
 
 ## Durable state restoration and device interruption
@@ -105,11 +104,11 @@ This contract continues to own the cross-cutting Android guarantees used by the 
 1. On gesture receipt, create a stable event ID/idempotency key and capture the transition timestamp.
 2. Immediately update the UI to a non-blocking pending state; do not wait for GPS.
 3. Enqueue the pending intent durably in Room using background I/O.
-4. Acquire a fresh GPS fix for that event and validate it against the named, versioned reliability policy.
-5. Commit the transition, GPS snapshot, and native journal status to Room in a transaction.
-6. Reconcile the journal into web/domain storage asynchronously.
-7. Mark the event reconciled only after the receiving transaction commits.
-8. Replay safely after crashes; duplicates must be idempotently ignored.
+4. In the business completion transaction, create the event's GPS evidence sidecar with `pending` status and commit the accepted business event, state projection/revision, terminal intent status, and outbox to Room atomically. Do not wait for a GPS fix to commit the business transition.
+5. Start bounded event-specific GPS acquisition asynchronously. Validate the actual fix against the named, versioned policy and update only that event's evidence sidecar in a separate Room transaction.
+6. Reconcile the committed business event and its initial evidence status into web/domain storage asynchronously; subsequent evidence-status changes must also propagate idempotently.
+7. Mark each reconciliation step complete only after the receiving transaction commits.
+8. Replay safely after crashes; evidence recovery must not replay the business action, and duplicates must be idempotently ignored.
 
 ## Clock and timer continuity
 
@@ -136,4 +135,4 @@ Test on physical Android devices for immediate gesture feedback under slow/cold 
 
 ## Crash-safe transition transaction and recovery
 
-The native implementation must conform to [the Transaction and Recovery Contract](TRANSACTION_AND_RECOVERY_CONTRACT.md). Room first durably queues each command intent; after the event-scoped GPS fix is validated, one completion transaction commits event/evidence, projection/revision, terminal status, and outbox. A failed completion leaves the prior intent recoverable and must not publish a committed revision. Outbox and bridge delivery are at-least-once and idempotent. Recovery must tolerate every documented crash window, preserve the original transition instant, and never backdate a later GPS fix.
+The native implementation must conform to [the Transaction and Recovery Contract](TRANSACTION_AND_RECOVERY_CONTRACT.md). Room first durably queues each command intent; the business completion transaction then validates the command and commits the immutable event, resulting projection/revision, terminal intent status, initial `pending` GPS evidence sidecar, and outbox. GPS acquisition and evidence verification run asynchronously; a later transaction updates only the sidecar. A GPS failure never rolls back a committed business transition. A failed business completion leaves the prior intent recoverable and must not publish a committed revision. Outbox and bridge delivery are at-least-once and idempotent. Recovery must tolerate every documented crash window, preserve the original transition instant, and never backdate a later GPS fix.

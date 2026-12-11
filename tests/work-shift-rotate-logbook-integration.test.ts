@@ -5,6 +5,7 @@ import type { DriverEvent } from "../packages/domain/src/driver-workflow";
 import { createApplicationRuntimeRegistry } from "../packages/application/src/runtime-registry";
 import { LOGBOOK_FEATURE_EXTENSION } from "../packages/features/logbook";
 import { createDriverCommandV2, WorkApplicationCoordinatorV1 } from "../packages/features/work";
+import { submitCompletedTripFinancials } from "../packages/application/src/trip-financial-service";
 import { browserDatabase } from "../packages/storage-browser/src/database";
 import { DexieDriverWorkflowRepository } from "../packages/storage-browser/src/driver-workflow";
 import { DexieRecordRepository } from "../packages/storage-browser/src";
@@ -42,13 +43,6 @@ const event: DriverEvent = {
       outgoingStartOdometerKm: 45000,
       boundaryAt: "2026-11-10T04:00:00.000Z",
     },
-  },
-  gps: {
-    latitude: 19.076,
-    longitude: 72.8777,
-    horizontalAccuracyM: 8,
-    fixAt: at,
-    provider: "test",
   },
 };
 
@@ -191,7 +185,8 @@ describe("production Work shift-rotation integration", () => {
           command, status: "pending_location", createdAt: transitionAt, updatedAt: transitionAt,
         });
         await baseRepository.completeIntent(
-          eventId, gpsAt(transitionAt), new Date(Date.parse(transitionAt) + 1_000).toISOString(),
+          eventId, eventType === "shift_rotate" ? undefined : gpsAt(transitionAt),
+          new Date(Date.parse(transitionAt) + 1_000).toISOString(),
         );
       };
 
@@ -210,12 +205,14 @@ describe("production Work shift-rotation integration", () => {
       expect(await baseRepository.getIntent("dexie-rotation-blocked")).toBeUndefined();
 
       await commit("end_ride", "dexie-ride-end", at(150));
+      await submitCompletedTripFinancials(records, "web", "dexie-trip-create", { farePaise: 0 }, "dexie-trip-fare");
       await commit(
         "shift_rotate", rotationEventId, at(180),
         { schemaVersion: 1, readingKm: 45_100, businessKm: 100 },
         { schemaVersion: 1, outgoingShiftId: shiftId, outgoingShiftStartedAt: startedAt,
           outgoingStartOdometerKm: 45_000, boundaryAt },
       );
+      expect(await baseRepository.getGpsEvidence(rotationEventId)).toBeUndefined();
 
       const dailyId = `work:daily-business-km:${encodedVehicleId}:${operationalDate}`;
       const dailyBeforeReplay = await records.get<Record<string, unknown>>(dailyId);

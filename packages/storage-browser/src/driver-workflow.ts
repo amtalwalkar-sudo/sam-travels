@@ -1,10 +1,12 @@
 import type { Table } from "dexie";
 import type { DriverStateProjection } from "../../core/src/commands";
-import type { GpsFix } from "../../core/src/types";
+import type { GpsFix, RecordEnvelope } from "../../core/src/types";
 import type { DriverEvent,DriverIntent } from "../../domain/src/driver-workflow";
-import { EMPTY_DRIVER_STATE,assertDriverEventContract,assertDriverIntentContract,assertDriverOutboxContract,assertDriverStateContract,validateDriverCompletion } from "../../domain/src/driver-workflow";
+import { EMPTY_DRIVER_STATE,assertDriverEventContract,assertNewDriverEventContract,assertDriverIntentContract,assertDriverOutboxContract,assertDriverStateContract,requiresDriverGpsEvidence,validateDriverTransition } from "../../domain/src/driver-workflow";
+import { createPendingLocationEvidence, failLocationEvidence, validateLocationEvidence, verifyLocationEvidence, type LocationEvidenceRecordV1 } from "../../domain/src/location-evidence";
 import type { DriverWorkflowRepository } from "../../application/src/driver-workflow-service";
 import { browserDatabase } from "./database";
+import { DexieDriverWorkflowEvidenceStore } from "./driver-workflow-evidence";
 import { operationalDateAt, resolveWorkDriverContext } from "../../domain/src/work-driver-context";
 import { resolveDriverContextV1 } from "../../domain/src/driver-workflow";
 import { calculateShiftBusinessKm, classifyDailyDistanceAllocation, isValidShiftStartOdometer, reconcileDailyDistanceEntries } from "../../domain/src/work-distance-rules";
@@ -17,7 +19,17 @@ const intents=()=>browserDatabase.table("driverIntents") as Table<DriverIntent,s
 const events=()=>browserDatabase.table("driverEvents") as Table<DriverEvent,string>;
 const outbox=()=>browserDatabase.table("driverOutbox") as Table<OutboxRow,string>;
 const sameCommand=(left:DriverIntent["command"],right:DriverIntent["command"])=>JSON.stringify(left)===JSON.stringify(right);
+async function assertFinancialTransitionPrerequisites(eventType:string):Promise<void>{
+ const obligations=(await browserDatabase.records.toArray()).filter(record=>
+  record.id.startsWith("work:trip-financial-obligation:")).map(record=>record.data as {kind?:string;status?:string});
+ if((eventType==="trip_create"||eventType==="shift_rotate")&&obligations.some(item=>item.kind==="completed_ride_financials"&&item.status==="pending"))
+  throw new Error("trip_completed_financials_required");
+ if((eventType==="shift_end"||eventType==="shift_rotate")&&obligations.some(item=>item.kind==="cancellation_fee"&&item.status==="pending"))
+  throw new Error("trip_cancellation_fee_required");
+}
+
 export class DexieDriverWorkflowRepository implements DriverWorkflowRepository{
+ private readonly evidence = new DexieDriverWorkflowEvidenceStore();
  private listeners=new Set<(s:DriverStateProjection)=>void>();
  async getSnapshot(){const value=(await states().get("driver-state"))?.value??EMPTY_DRIVER_STATE;assertDriverStateContract(value);return value}
  async queueIntent(intent:DriverIntent,continuationId?:string){
@@ -79,13 +91,7 @@ export class DexieDriverWorkflowRepository implements DriverWorkflowRepository{
     if(calculateShiftBusinessKm(start,odometer.readingKm,odometer.businessKm)===undefined)
      throw new Error("shift_end_odometer_invalid");
    }
-   if(intent.command.eventType==="shift_end"||intent.command.eventType==="shift_rotate"){
-    const outstanding=(await browserDatabase.records.toArray()).some(record=>
-     record.id.startsWith("work:trip-financial-obligation:")&&
-     (record.data as {kind?:string;status?:string}).kind==="cancellation_fee"&&
-     (record.data as {kind?:string;status?:string}).status==="pending");
-    if(outstanding)throw new Error("trip_cancellation_fee_required");
-   }
+   await assertFinancialTransitionPrerequisites(intent.command.eventType);
    if(continuationId){
     if(intent.command.eventType!=="trip_create"||intent.command.workflowVersion!==2)
      throw new Error("trip_financial_continuation_command_invalid");
@@ -119,16 +125,10 @@ export class DexieDriverWorkflowRepository implements DriverWorkflowRepository{
  async getIntent(id:string){const intent=await intents().get(id);if(intent)assertDriverIntentContract(intent);return intent}
  async reactivateIntent(id:string){return browserDatabase.transaction("rw",states(),intents(),async()=>{const i=await intents().get(id);if(!i)throw new Error("intent_missing");assertDriverIntentContract(i);if(i.status!=="needs_attention"&&i.status!=="pending_location")throw new Error("intent_not_recoverable");const s=await this.getSnapshot();if(i.command.expectedRevision!==s.revision||i.command.expectedPriorState!==s.state)throw new Error("stale_revision");const next={...i,status:"pending_location" as const,updatedAt:new Date().toISOString(),reason:undefined};assertDriverIntentContract(next);await intents().put(next);return next})}
  async listPending(){const pending=await intents().where("status").anyOf("pending_location","needs_attention").toArray();pending.forEach(assertDriverIntentContract);return pending}
- async completeIntent(id:string,gps:GpsFix,now=new Date().toISOString()){
-  const snapshot=await browserDatabase.transaction("rw",browserDatabase.records,states(),intents(),events(),outbox(),async()=>{const intent=await intents().get(id);if(!intent)throw new Error("intent_missing");assertDriverIntentContract(intent);if(intent.status==="recorded"){const recorded=await events().get(id);if(!recorded)throw new Error("recorded_event_missing");assertDriverEventContract(recorded);if(!sameCommand(recorded.command,intent.command))throw new Error("recorded_event_identity_conflict");const durableOutbox=await outbox().get("driver-state:"+recorded.revision);if(!durableOutbox)throw new Error("recorded_outbox_missing");assertDriverOutboxContract(durableOutbox);if(durableOutbox.eventId!==id)throw new Error("recorded_outbox_identity_conflict");return this.getSnapshot()}if(intent.status!=="pending_location")throw new Error("intent_not_pending");const current=await this.getSnapshot();
-   if(intent.command.eventType==="shift_end"||intent.command.eventType==="shift_rotate"){
-    const outstanding=(await browserDatabase.records.toArray()).some(record=>
-     record.id.startsWith("work:trip-financial-obligation:")&&
-     (record.data as {kind?:string;status?:string}).kind==="cancellation_fee"&&
-     (record.data as {kind?:string;status?:string}).status==="pending");
-    if(outstanding)throw new Error("trip_cancellation_fee_required");
-   }
-   const plan=validateDriverCompletion(current,intent,gps,Date.parse(now));if(!plan.ok)throw new Error(plan.error);const next=plan.value;assertDriverStateContract(next);let command=intent.command;
+ async completeIntent(id:string,gps?:GpsFix,now=new Date().toISOString()){
+  const snapshot=await browserDatabase.transaction("rw",browserDatabase.records,states(),intents(),events(),outbox(),async()=>{const intent=await intents().get(id);if(!intent)throw new Error("intent_missing");assertDriverIntentContract(intent);const gpsRequired=requiresDriverGpsEvidence(intent.command.eventType);if(!gpsRequired&&gps)throw new Error("gps_not_required");const gpsValidation=gpsRequired&&gps?validateLocationEvidence(gps,intent.command.transitionAt,Date.parse(now)):undefined;const acceptedGps=gps&&gpsValidation?.accepted?gps:undefined;const gpsFailureReason=gps&&gpsValidation&&!gpsValidation.accepted?gpsValidation.reason:undefined;if(intent.status==="recorded"){const recorded=await events().get(id);if(!recorded)throw new Error("recorded_event_missing");assertDriverEventContract(recorded);if(!sameCommand(recorded.command,intent.command))throw new Error("recorded_event_identity_conflict");const durableOutbox=await outbox().get("driver-state:"+recorded.revision);if(!durableOutbox)throw new Error("recorded_outbox_missing");assertDriverOutboxContract(durableOutbox);if(durableOutbox.eventId!==id)throw new Error("recorded_outbox_identity_conflict");if(gps){const evidenceId="location-evidence:driver_event:"+id;const evidenceRow=await browserDatabase.records.get(evidenceId);if(!evidenceRow)throw new Error("location_evidence_missing");const evidence=evidenceRow.data as LocationEvidenceRecordV1;if(evidence.subjectType!=="driver_event"||evidence.subjectId!==id||evidence.transitionAt!==intent.command.transitionAt)throw new Error("location_evidence_identity_conflict");if(evidence.status==="pending"){const updated=acceptedGps?verifyLocationEvidence(evidence,acceptedGps,now):failLocationEvidence(evidence,gpsFailureReason??"gps_invalid",now);await browserDatabase.records.put({...evidenceRow,revision:evidenceRow.revision+1,updatedAt:now,data:updated})}}return this.getSnapshot()}if(intent.status!=="pending_location")throw new Error("intent_not_pending");const current=await this.getSnapshot();
+   await assertFinancialTransitionPrerequisites(intent.command.eventType);
+   const plan=validateDriverTransition(current,intent);if(!plan.ok)throw new Error(plan.error);const next=plan.value;assertDriverStateContract(next);let command=intent.command;
    if(command.workflowVersion===2&&command.eventType==="shift_start")command={...command,driverContext:resolveWorkDriverContext(await browserDatabase.records.toArray(),command.transitionAt)};
    else if(command.workflowVersion===2&&command.eventType==="trip_create"){
     if(!current.shiftId||!current.shiftContext)throw new Error("work_shift_context_missing");
@@ -205,8 +205,16 @@ export class DexieDriverWorkflowRepository implements DriverWorkflowRepository{
    }
    assertDriverStateContract(next);
    intent.command=command;
-   const event={eventId:id,command,gps,committedAt:now,revision:next.revision};assertDriverEventContract(event);
-   await events().add(event);await states().put({id:"driver-state",value:next});
+   const event={eventId:id,command,...(gpsRequired?(acceptedGps?{gps:acceptedGps,evidenceStatus:"verified" as const}:{evidenceStatus:gpsFailureReason?"failed" as const:"pending" as const}):{}),committedAt:now,revision:next.revision};assertNewDriverEventContract(event);
+   await events().add(event);
+   if(gpsRequired){
+    const pendingEvidence=createPendingLocationEvidence("driver_event",id,command.transitionAt,now);
+    const evidence=acceptedGps?verifyLocationEvidence(pendingEvidence,acceptedGps,now):gpsFailureReason?failLocationEvidence(pendingEvidence,gpsFailureReason,now):pendingEvidence;
+    const evidenceId="location-evidence:driver_event:"+id;
+    const evidenceRow:RecordEnvelope<LocationEvidenceRecordV1>={id:evidenceId,schemaVersion:1,createdAt:now,updatedAt:now,source:"integration",revision:1,data:evidence};
+    await browserDatabase.records.put(evidenceRow);
+   }
+   await states().put({id:"driver-state",value:next});
    const completedIntent={...intent,status:"recorded" as const,updatedAt:now,reason:undefined};assertDriverIntentContract(completedIntent);await intents().put(completedIntent);const outboxRecord={id:"driver-state:"+next.revision,eventId:id,revision:next.revision,integrationId:"logbook.work-driver-events.v1",contractVersion:1,eventName:"work.driver-event-committed",payloadVersion:1,delivered:false,createdAt:now};assertDriverOutboxContract(outboxRecord);await outbox().put(outboxRecord);
    if(command.eventType==="trip_create"){
     const rows=await browserDatabase.records.where("id").startsWith(TRIP_FINANCIAL_CONTINUATION_PREFIX).toArray();
@@ -223,6 +231,13 @@ export class DexieDriverWorkflowRepository implements DriverWorkflowRepository{
    return next});
   this.listeners.forEach(fn=>fn(snapshot));return snapshot;
  }
+ async getGpsEvidence(eventId:string):Promise<LocationEvidenceRecordV1|undefined>{return this.evidence.get(eventId)}
+ async listPendingGpsEvidence():Promise<LocationEvidenceRecordV1[]>{return this.evidence.listPending()}
+ async listGpsEvidence():Promise<LocationEvidenceRecordV1[]>{return this.evidence.list()}
+ recordGpsEvidence(eventId:string,gps:GpsFix,now=new Date().toISOString()):Promise<void>{return this.evidence.record(eventId,gps,now)}
+ markGpsEvidenceFailed(eventId:string,reason:string,now=new Date().toISOString()):Promise<void>{return this.evidence.fail(eventId,reason,now)}
+ reactivateGpsEvidence(eventId:string,now=new Date().toISOString()):Promise<LocationEvidenceRecordV1>{return this.evidence.reactivate(eventId,now)}
+ claimGpsEvidenceAttempt(eventId:string,now=new Date().toISOString()):Promise<number|null>{return this.evidence.claimAttempt(eventId,now)}
  async markNeedsAttention(id:string,reason:string){await browserDatabase.transaction("rw",states(),intents(),async()=>{const i=await intents().get(id);if(i){assertDriverIntentContract(i);if(i.status!=="recorded"){const next={...i,status:"needs_attention" as const,reason,updatedAt:new Date().toISOString()};assertDriverIntentContract(next);await intents().put(next)}}})}
  async listEvents(){const result=await events().orderBy("committedAt").toArray();result.forEach(assertDriverEventContract);return result}
  async listUndeliveredEvents(){

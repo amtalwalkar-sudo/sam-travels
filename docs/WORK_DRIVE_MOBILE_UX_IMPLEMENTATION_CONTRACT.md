@@ -201,7 +201,8 @@ The following describes the intended presentation. The Driver Workflow, Odometer
 | Online / no active trip | Create trip, or End shift when valid | Fuel Entry as a separate independent action; current confirmed reading | Automatically create a trip |
 | Going to pickup | Start ride | Cancel trip as a valid secondary action | Invent pickup-arrival step/event |
 | Ride active | End ride | Clear active-ride state | Offer Offline or End shift |
-| Ride ended / Fare outstanding | Complete required trip financial entry | Fare required; optional Toll/Parking sections | Treat trip as financially finalised before successful submission |
+| Ride ended / Fare outstanding, shift still active | Complete required trip financial entry | Fare required; optional Toll/Parking sections | Treat trip as financially finalised before successful submission; create next trip automatically |
+| Shift ended / Fare outstanding | Complete the pending Fare while Offline | Preserve ended shift state and durable Fare obligation; next shift still requires manual Start shift | Reopen the ended shift or create a trip when Fare is submitted |
 | Trip cancelled / cancellation fee outstanding | Complete cancellation-fee entry | Fee required; ₹0 valid | Allow the next Work action or shift end before required fee is saved |
 | 04:00 boundary pending during a trip | Continue the current trip workflow | Nonintrusive pending indication only if it does not interrupt the trip | Show odometer modal during active ride or before required cancellation/Fare save |
 | 04:00 boundary pending and safe to resolve | Confirm boundary odometer | Existing confirmed reading and personal-km consequence where applicable | Represent rotation as Offline/Online or split a trip |
@@ -212,11 +213,20 @@ The workflow must preserve the existing approved rule that:
 - an active ride prevents manual Offline/shift end;
 - pickup-approach cancellation requires the cancellation-fee entry to be saved before another Work action or shift end;
 - End ride creates a required Fare-entry obligation;
+- a pending Fare may remain after manual End Shift; later Fare submission closes only that obligation and never reopens the ended shift;
 - Fare and cancellation fee may explicitly be ₹0;
 - the 04:00 boundary does not interrupt a trip, and its odometer confirmation is deferred until the required trip workflow is resolved;
 - a Fuel Entry can be opened without an active shift and does not mutate shift/trip state.
 
 Do not invent new obligation ordering if multiple obligations coexist. Follow the authoritative workflow contract and document any unresolved ordering conflict before changing it.
+
+### 6.1 Completed trip and cancellation financial readback
+
+- The driver must be able to inspect a submitted financial record after its pending form disappears. Work's pending-obligation list alone is not a history/readback surface.
+- Completed-trip detail must show Fare, Toll amount and payer, Parking amount and payer, and Net Trip Earnings before fuel, linked to the immutable trip ID/context. Show zero values as submitted values, not as missing data.
+- Cancelled-trip detail must show Cancellation Fee and whether the obligation is pending or submitted.
+- Distinguish a pending form, a submitted immutable record, and an auditable correction. Do not infer per-trip amounts from aggregate shift totals or display a generic “not available” placeholder as if it were a final product state.
+- A corrected submitted value must retain a visible link to its original value and correction history; the correction UX remains governed by the dedicated financial-correction decision/contract.
 
 ## 7. Shared form experience — presentation only
 
@@ -255,7 +265,7 @@ Follow the existing Form Architecture and Behaviour Contract:
 
 ### 7.3 Draft and interruption behaviour
 
-- If the driver partially completes a form and closes it, navigates away, backgrounds the app or returns later, the same form instance's entered values must be available for resumption under the shared form contract.
+- If the driver partially completes a form and closes it, navigates away, backgrounds the app or returns later, the same form instance's entered values must be available for resumption under the shared form contract. This explicitly includes shift-start odometer, shift-end odometer and 04:00 boundary odometer confirmation; component-local state is not sufficient.
 - Do not show an explicit Saved-success message merely because an in-progress working copy was retained.
 - Do not mix working-copy values between different feature forms, records or business-event identities.
 - A retry must preserve the original operation identity where it is a retry of the same intended submission.
@@ -271,6 +281,7 @@ This section defines only how the already-approved feature forms should be prese
 
 - Present a focused odometer entry with a large numeric input and an explicit unit (km).
 - On the first-ever shift, leave the reading blank; do not invent a default or display personal km as zero.
+- Persist the entered reading as a durable working copy tied to the intended shift-start operation. Restore it after supported interruption/restart and clear/complete it only after the authoritative shift_start commit succeeds.
 - On later shifts, show the previous confirmed end reading as the prefill/reference according to the odometer contract.
 - If the entered value is higher, show the provisional personal-kilometre difference before confirmation.
 - A lower-than-previous confirmed reading must follow the existing controlled correction path; do not silently accept it.
@@ -281,6 +292,7 @@ This section defines only how the already-approved feature forms should be prese
 - Present one large numeric odometer input and the last confirmed/start reading as context.
 - Show the calculated business-kilometre difference as read-only information.
 - Use the End shift action only when the authoritative workflow permits it.
+- Persist the entered reading as a durable working copy tied to the active shift ID/revision. Restore it after supported interruption/restart; preserve it on failure and clear/complete it only after the authoritative shift_end commit succeeds.
 - Do not show shift ended until the durable shift-end operation succeeds.
 - Show the elapsed shift duration after the shift ends, in accordance with the Driver Workflow contract.
 
@@ -288,6 +300,7 @@ This section defines only how the already-approved feature forms should be prese
 
 - Reuse the generic form presentation, but retain the boundary operation's own feature/workflow identity.
 - Prefill from the last confirmed odometer reading as specified by the odometer contract.
+- Persist edits as a durable working copy keyed to the outgoing shift and exact 04:00 boundary identity. Restore the same value if the prompt is dismissed/interrupted; discard or mark stale only through an explicit reconciliation if the underlying shift/boundary revision changes. Complete the draft only after the atomic shift_rotate commit succeeds.
 - Explain an upward adjustment as personal kilometres where calculable.
 - Do not present while a ride is active.
 - If the boundary occurs during pickup approach, defer until the trip is cancelled and its required cancellation fee is saved.
@@ -313,7 +326,7 @@ This section defines only how the already-approved feature forms should be prese
 - Do not combine the cancellation fee with Fare.
 - Do not add Toll/Parking fields to the cancellation form.
 - Preserve the cancellation-fee obligation until successfully submitted.
-- Do not permit another Work action or shift end while the required fee remains unsaved, as required by the Driver Workflow contract.
+- Do not permit another trip or shift end while the required Cancellation Fee remains unsaved, as required by the Driver Workflow contract. This cancellation-fee rule is distinct from pending completed-trip Fare, which permits manual End Shift.
 
 ### 8.6 Fuel Entry form
 
@@ -322,8 +335,10 @@ This section defines only how the already-approved feature forms should be prese
 - Driver-entered purchase values are total amount paid and price per kg; calculate kg as amount paid divided by price per kg. Do not ask the driver to enter calculated kg as a separate required field.
 - Full-tank refill is the default. Provide a partial-refill checkbox/choice; partial must not be the default.
 - Every fuel purchase remains an expense according to the Fuel contract. Partial refills remain excluded from the applicable cost/km and mileage calculations under that contract.
-- Capture entry timestamp and event-scoped GPS snapshot at submission according to the Fuel and GPS contracts.
+- Commit the Fuel purchase independently of GPS acquisition and reverse geocoding. Capture entry timestamp and event-scoped GPS evidence in a separate durable sidecar according to the Fuel and GPS contracts; neither location capture nor geocoding may delay or roll back the purchase.
 - Reverse-geocode locality only when connectivity is available; lack of internet must not block entry or submission.
+- In each recorded Fuel purchase row, expose GPS capture status separately from reverse-geocoding status/locality. Distinguish pending, captured/verified, permission denied, timeout/unavailable and geocoding pending/complete/failed; never imply that a purchase failed because location enrichment failed.
+- Fuel evidence retries are automatic and bounded as specified by Fuel Entry §2.3; do not expose a driver-facing retry button or ask for a second Fuel submission. Any internal/background retry must reuse the existing purchase's evidence/enrichment identity and remain inside the original 30-second evidence window. After expiry, retain the failed/unavailable reason without backdating a later fix.
 - Preserve a partially completed Fuel form for resumption.
 - Do not make Fuel dependent on shift start, odometer form completion, trip completion, Maintenance or Performance.
 - Do not add fuel calculations or summaries to the Work/Drive screen beyond what the Fuel contract explicitly requires.
@@ -334,10 +349,11 @@ Use the existing Transaction/Recovery and Application Lifecycle contracts. This 
 
 - Core driver operations and form entry must not require internet connectivity.
 - Clearly distinguish local app/store unavailability from lack of internet.
-- Distinguish at least the meanings already represented by the runtime: in progress, safely queued/pending, GPS verification, committed/recorded, failed, and needs attention.
+- Distinguish at least the meanings already represented by the runtime: in progress, safely queued/pending, GPS verification, committed/recorded, failed, and needs attention. GPS status is applicable only to the event types that require GPS; for events such as `shift_rotate`, show “GPS not required”/“Not applicable”, never “GPS unavailable”, “failed” or a retry warning merely because no sidecar exists.
 - Never show “saved”, “recorded”, “submitted” or “complete” before the authoritative durable commit.
 - If durable intent acceptance fails, say the action was not safely queued/needs attention; do not imply it will recover automatically.
 - If an operation is pending, identify the operation and retain its identity and entered values.
+- Timeline cards and event details must distinguish `GPS not required` from `GPS pending`, `GPS verified`, and `GPS failed/unavailable`. A non-GPS event must not create a missing-evidence warning or offer a GPS retry.
 - A retry of the same intended operation must reuse its stable identity and be idempotent.
 - A failure in one feature's form must not corrupt another feature's form or data.
 - After app resume, process restart, WebView recreation or supported service recreation, reconcile authoritative state before enabling state-changing controls.
@@ -369,7 +385,7 @@ Use the existing Transaction/Recovery and Application Lifecycle contracts. This 
 
 The following presentation details were raised in the earlier UX draft but were not decided in this discussion. They must not be silently invented during implementation:
 
-1. Whether the single configured active Driver should be auto-selected or explicitly selected when entering Work.
+1. **Resolved by `SINGLE_CAR_SINGLE_DRIVER_OWNERSHIP_CONTRACT.md`:** Work automatically uses the one configured active Driver and Vehicle. No manual driver/vehicle selection is presented or required. The internal Work-selected Driver reference is established automatically at operating-configuration readiness and remains locked during an active shift.
 2. Exact Fuel action placement/prominence (persistent secondary action versus an action list/menu). Fuel remains accessible without an active shift either way.
 3. Exact placement and visual prominence of the pending 04:00 boundary indicator, and its safe-to-resolve priority relative to other non-mandatory actions.
 4. Exact contents and dismissal behaviour of the post-shift summary, beyond the already-required elapsed duration and confirmed end reading.

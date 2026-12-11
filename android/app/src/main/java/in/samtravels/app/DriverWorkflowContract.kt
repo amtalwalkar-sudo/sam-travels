@@ -164,24 +164,51 @@ internal object DriverWorkflowContract {
         val revision = integer(event, "revision")
         require(revision == integer(command, "expectedRevision") + 1L) { "driver_event_revision_mismatch" }
         parseInstant(event.optString("committedAt"), "invalid_driver_event_timestamp")
-        val gps = event.optJSONObject("gps") ?: error("invalid_driver_event_gps")
-        val latitude = number(gps, "latitude")
-        val longitude = number(gps, "longitude")
-        val accuracy = number(gps, "horizontalAccuracyM")
-        require(latitude in -90.0..90.0 && longitude in -180.0..180.0 &&
-            accuracy in 0.0..50.0 && gps.optString("provider").isNotBlank()) {
-            "invalid_driver_event_gps"
-        }
-        val fixAt = parseInstant(gps.optString("fixAt"), "invalid_driver_event_gps")
-        val transitionAt = parseInstant(command.optString("transitionAt"), "invalid_driver_event_gps")
-        require(kotlin.math.abs(Duration.between(transitionAt, fixAt).toMillis()) <= 30_000L) {
-            "invalid_driver_event_gps"
+        val evidenceStatus = event.optString("evidenceStatus")
+        val gps = event.optJSONObject("gps")
+        val gpsRequired = DriverTransitionPolicy.requiresGpsEvidence(command.optString("eventType"))
+        // Read historical shift_rotate rows written by older builds without rewriting them.
+        // New commits are held to the stricter rule in validateNewlyCommittedEvent.
+        if (gps == null) {
+            if (gpsRequired) {
+                require(evidenceStatus == "pending" || evidenceStatus == "failed") {
+                    "invalid_driver_event_evidence"
+                }
+            } else {
+                require(evidenceStatus.isBlank() || evidenceStatus == "pending" || evidenceStatus == "failed") {
+                    "invalid_driver_event_evidence"
+                }
+            }
+        } else {
+            val latitude = number(gps, "latitude")
+            val longitude = number(gps, "longitude")
+            val accuracy = number(gps, "horizontalAccuracyM")
+            require(latitude in -90.0..90.0 && longitude in -180.0..180.0 &&
+                accuracy > 0.0 && accuracy <= LocationEvidencePolicy.MAX_ACCURACY_METERS &&
+                gps.optString("provider").isNotBlank()) {
+                "invalid_driver_event_gps"
+            }
+            val fixAt = parseInstant(gps.optString("fixAt"), "invalid_driver_event_gps")
+            val transitionAt = parseInstant(command.optString("transitionAt"), "invalid_driver_event_gps")
+            val committedAt = parseInstant(event.optString("committedAt"), "invalid_driver_event_gps")
+            require(evidenceStatus.isBlank() || evidenceStatus == "verified") { "invalid_driver_event_evidence" }
+            require(kotlin.math.abs(Duration.between(transitionAt, fixAt).toMillis()) <=
+                LocationEvidencePolicy.MAX_FIX_AGE_MILLIS &&
+                kotlin.math.abs(Duration.between(transitionAt, committedAt).toMillis()) <=
+                LocationEvidencePolicy.MAX_FIX_AGE_MILLIS &&
+                !fixAt.isAfter(committedAt)) {
+                "invalid_driver_event_gps"
+            }
         }
     }
 
     /** New commits must be attributable; legacy command rows remain readable through validateStoredEvent. */
     fun validateNewlyCommittedEvent(event: JSONObject) {
         validateEvent(event)
+        val command = event.getJSONObject("command")
+        if (!DriverTransitionPolicy.requiresGpsEvidence(command.optString("eventType"))) {
+            require(!event.has("gps") && !event.has("evidenceStatus")) { "unexpected_driver_event_gps_evidence" }
+        }
         require(event.has("createdBy")) { "driver_event_author_required" }
     }
 

@@ -1,6 +1,6 @@
 import type { FormSubmissionCommand } from "../../../packages/application/src/form-submission-port";
 import type { AdminPresentationServices } from "../../../packages/application/src/admin-presentation-services";
-import type { RecordEnvelope } from "../../../packages/core/src/types";
+import type { RecordEnvelope, GpsFix } from "../../../packages/core/src/types";
 import {
   FUEL_ENTRY_FORM_V1,
   PLATFORM_FEE_FORM_V1,
@@ -9,6 +9,7 @@ import {
 } from "../../../packages/application/src";
 import { fuelBusinessDateFromInstant } from "../../../packages/features/business-expenses";
 import { driverRecordId } from "../../../packages/domain/src/driver-record-identity";
+import { validateLocationEvidence } from "../../../packages/domain/src/location-evidence";
 import { FUEL_LOCATION_CAPTURE_POLICY_V1, type TimelineEnrichmentQueue } from "../../../packages/features/timeline";
 import { captureNativeFuelLocation, isNativeTimelineEnrichmentPlatform } from "./timeline-enrichment-native";
 
@@ -45,7 +46,8 @@ type FuelLocationCaptureOutcome =
 
 /** Starts only when Submit is pressed. Its promise is deliberately never awaited by submission. */
 export function beginFuelLocationCapture(geolocation: Geolocation | undefined =
-  typeof navigator === "undefined" ? undefined : navigator.geolocation): Readonly<{
+  typeof navigator === "undefined" ? undefined : navigator.geolocation,
+  transitionAt = new Date().toISOString()): Readonly<{
   promise: Promise<FuelLocationCaptureOutcome>;
   completedAt(): number | undefined;
 }> {
@@ -86,9 +88,13 @@ export function beginFuelLocationCapture(geolocation: Geolocation | undefined =
         }
         // maximumAge: 0 requests a fresh fix; also validate the provider's
         // timestamp so a stale cached callback is never presented as capture.
-        const fixAgeMs = Date.now() - capturedAt.getTime();
-        if (fixAgeMs < 0 || fixAgeMs > FUEL_LOCATION_CAPTURE_POLICY_V1.maxFixAgeMs) {
-          finish({ status: "unavailable", reason: "stale_device_fix" });
+        const fix: GpsFix = {
+          latitude, longitude, horizontalAccuracyM: accuracyMeters,
+          fixAt: capturedAt.toISOString(), provider: "device",
+        };
+        const validation = validateLocationEvidence(fix, transitionAt, Date.now(), "fuel_entry");
+        if (!validation.accepted) {
+          finish({ status: "unavailable", reason: validation.reason });
           return;
         }
         finish({ status: "captured", latitude, longitude, accuracyMeters,
@@ -112,14 +118,17 @@ export function beginFuelLocationCapture(geolocation: Geolocation | undefined =
 export async function retryFuelLocationCaptureForPurchase(
   purchaseId: string,
   locationEnrichment: TimelineEnrichmentQueue,
+  transitionAt = new Date().toISOString(),
+  geolocation: Geolocation | undefined = typeof navigator === "undefined" ? undefined : navigator.geolocation,
+  nativePlatform = isNativeTimelineEnrichmentPlatform(),
 ): Promise<boolean> {
   const eventId = "fuel:" + purchaseId;
   if (!await locationEnrichment.prepareFuelLocationCaptureRetry(eventId)) return false;
-  if (isNativeTimelineEnrichmentPlatform()) {
+  if (nativePlatform) {
     await captureNativeFuelLocation(eventId);
     return true;
   }
-  const capture = beginFuelLocationCapture();
+  const capture = beginFuelLocationCapture(geolocation, transitionAt);
   const outcome = await capture.promise;
   await locationEnrichment.recordFuelLocationCapture({ eventId, outcome, captureTiming: "late" });
   if (typeof window !== "undefined") {
@@ -157,6 +166,10 @@ export function startAutomaticFuelLocationRetries(
       // Never cause a permission prompt from background recovery. A denied
       // permission is retried only after the driver changes it in OS/browser settings.
       if (!nativeCapture && (permissionState === "denied" || permissionState === "prompt")) return;
+      // Reconcile purchases that committed just before the WebView/process stopped.
+      // Native pending tasks remain owned by WorkManager; browser-only callbacks
+      // are marked interrupted and may retry only inside the original 30s window.
+      await locationEnrichment.recoverInterruptedFuelLocationCaptures(nativeCapture).catch(() => 0);
       const purchases = await service.listFuelPurchases();
       for (const purchase of purchases) {
         const eventId = "fuel:" + purchase.id;
@@ -169,7 +182,7 @@ export function startAutomaticFuelLocationRetries(
         }
         if (!nativeCapture && status === "permission_denied" && permissionState !== "granted") continue;
         if (status === "permission_denied" || status === "timeout" || status === "unavailable") {
-          await retryFuelLocationCaptureForPurchase(purchase.id, locationEnrichment);
+          await retryFuelLocationCaptureForPurchase(purchase.id, locationEnrichment, purchase.data.occurredAt);
         }
       }
     } catch {
@@ -240,12 +253,18 @@ export function createBusinessExpenseFormSubmissionHandler(
       catch { return created; } // Purchase is authoritative; location recovery is best-effort.
       if (isNativeTimelineEnrichmentPlatform()) {
         void captureNativeFuelLocation(eventId).catch(async () => {
-          const outcome = await beginFuelLocationCapture().promise;
+          const outcome = await beginFuelLocationCapture(
+            typeof navigator === "undefined" ? undefined : navigator.geolocation,
+            occurredAt,
+          ).promise;
           await locationEnrichment.recordFuelLocationCapture({ eventId, outcome, captureTiming: "late" });
           if (typeof window !== "undefined") window.dispatchEvent(new Event("timeline-enrichment-queue-updated"));
         }).catch(() => undefined);
       } else {
-        const outcome = beginFuelLocationCapture().promise;
+        const outcome = beginFuelLocationCapture(
+          typeof navigator === "undefined" ? undefined : navigator.geolocation,
+          occurredAt,
+        ).promise;
         void outcome.then(value => locationEnrichment.recordFuelLocationCapture({
           eventId, outcome: value, captureTiming: "late",
         })).then(() => {

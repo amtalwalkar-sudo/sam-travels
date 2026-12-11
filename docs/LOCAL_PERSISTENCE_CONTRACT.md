@@ -39,7 +39,7 @@ The choice is runtime-wide, not feature-specific. Features must not select a dif
 
 - An Android business write is durable only after its Room transaction commits.
 - A browser-only business write is durable only after its IndexedDB transaction commits.
-- For an accepted Android driver transition, commit the event, required GPS evidence/status, resulting state projection/revision, and durable outbox entries in one Room transaction wherever they share the same database.
+- For an accepted Android driver transition, commit the immutable business event, its initial GPS evidence sidecar/status (normally `pending`), resulting state projection/revision, terminal intent status, and durable outbox entries in one Room transaction wherever they share the same database. GPS coordinates are not required for this business commit.
 - Do not publish a committed state notification before the authoritative transaction commits.
 - Bridge notifications, UI rendering, Dropbox transport, and other external side effects occur after commit. Required follow-up work is represented by durable outbox records and processed idempotently.
 - Never imply that a Room transaction and an IndexedDB transaction form one atomic transaction.
@@ -74,4 +74,4 @@ The choice is runtime-wide, not feature-specific. Features must not select a dif
 
 ## Crash-safe transaction and replay rules
 
-The authoritative-store transaction and recovery rules are specified in [the Transaction and Recovery Contract](TRANSACTION_AND_RECOVERY_CONTRACT.md). For both adapters, durable intent enqueue is distinct from business completion; a GPS-required transition is recorded only after validated evidence, event, projection/revision, and outbox commit together. Notifications and external effects are post-commit. Duplicate commands and deliveries must be harmless through stable IDs and atomic receiver deduplication. Recovery never clears source data to bypass an error.
+The authoritative-store transaction and recovery rules are specified in [the Transaction and Recovery Contract](TRANSACTION_AND_RECOVERY_CONTRACT.md). For both adapters, durable intent enqueue is distinct from business completion. A GPS-required business transition is recorded when its event, projection/revision, terminal status, initial pending evidence sidecar, and outbox commit together; GPS verification is a separate sidecar update and does not gate or roll back the business event. Notifications and external effects are post-commit. Duplicate commands and deliveries must be harmless through stable IDs and atomic receiver deduplication. Recovery never clears source data to bypass an error.

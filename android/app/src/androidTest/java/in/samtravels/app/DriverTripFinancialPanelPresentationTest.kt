@@ -45,9 +45,29 @@ class DriverTripFinancialPanelPresentationTest {
             val obligation = DriverTripFinancialStore.pendingObligations(db).single()
             val draft = DriverTripFinancialStore.ensureDraft(db, "overlay-ui-trip")
             val root = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-            val panel = DriverTripFinancialPanel(
-                context, db, executor, Handler(Looper.getMainLooper()),
-            ) { submitted.countDown() }
+            val main = Handler(Looper.getMainLooper())
+            val actions = object : DriverFinancialFormActions {
+                override fun updateTripDraft(tripId: String, values: JSONObject) {
+                    executor.execute { DriverTripFinancialStore.updateDraft(db, tripId, values) }
+                }
+                override fun submitTripFinancials(tripId: String, values: JSONObject, onComplete: (String) -> Unit) {
+                    executor.execute {
+                        val message = try {
+                            DriverTripFinancialStore.updateDraft(db, tripId, values)
+                            DriverTripFinancialStore.submit(db, tripId, values)
+                            "Fare and trip financials submitted"
+                        } catch (error: Exception) {
+                            "Trip financials not submitted · " + (error.message ?: "retry")
+                        }
+                        main.post { onComplete(message) }
+                    }
+                }
+                override fun updateCancellationFeeDraft(tripId: String, feePaise: Long?) = Unit
+                override fun submitCancellationFee(tripId: String, feePaise: Long, onComplete: (String) -> Unit) {
+                    onComplete("unused")
+                }
+            }
+            val panel = DriverTripFinancialPanel(context, actions) { submitted.countDown() }
             val window = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
 
             InstrumentationRegistry.getInstrumentation().runOnMainSync {

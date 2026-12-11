@@ -4,6 +4,10 @@ Status: completed source audit; no business, calculation, persistence, or native
 Audit baseline: `e990ad7e2b74459dc86ac24ae984e625ca97c8ea` (main).
 Scope: Stage 1 only — existing shell, navigation, presentation entry points, responsive rules, and relevant contracts.
 
+## Owner-decision supersession — 2026-12-11
+
+This audit's baseline and its statement that the visible fourth destination is Business are historical observations from `e990ad7e2b74459dc86ac24ae984e625ca97c8ea`. The owner subsequently confirmed that the intended visible destination is **Admin**, consistent with the Stage 4 Shell Foundation Contract. The existing `Admin` route identity remains unchanged. Do not treat the older Business label or the old audit recommendation as current product authority.
+
 ## Executive findings
 
 The application already has a replaceable React shell and four primary destinations. The current route identity for the fourth destination is `Admin`, while its user-facing label is `Business`. Keep this compatibility mapping: the user-facing product area is Business, with the Admin hub as its internal management experience.

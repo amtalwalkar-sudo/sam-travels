@@ -128,16 +128,12 @@ class DriverWorkflowProcessRestartTest {
             val recovered = DriverWorkflowStore.reactivate(db, "restart-pending-trip")
             assertEquals("pending_location", recovered.getString("status"))
 
-            // Use an explicit event-time clock so this test proves post-restart commit
-            // deterministically without depending on CI scheduling within the 30s GPS window.
-            val transitionAt = java.time.Instant.parse(
-                marker.getString("preparedPendingAt"),
-            )
-            val gps = JSONObject().put("latitude", 19.076).put("longitude", 72.8777)
-                .put("horizontalAccuracyM", 8.0).put("fixAt", transitionAt.toString())
-                .put("provider", "android-process-restart-test")
+            // The restart is deliberately beyond the original evidence window.
+            // Recovery must commit the saved action without inventing a historical fix.
+            val transitionAt = java.time.Instant.parse(marker.getString("preparedPendingAt"))
+            val expiredAt = transitionAt.plusSeconds(31)
             val completed = DriverWorkflowStore.complete(
-                db, "restart-pending-trip", gps, transitionAt.plusSeconds(1),
+                db, "restart-pending-trip", null, expiredAt,
             )
             assertEquals("going_to_pickup", completed.getString("state"))
             assertEquals(2, completed.getInt("revision"))
@@ -146,15 +142,30 @@ class DriverWorkflowProcessRestartTest {
             assertEquals("recorded", JSONObject(
                 db.records().get("driver-intent:restart-pending-trip")!!.json,
             ).getString("status"))
+            assertEquals("pending", DriverWorkflowStore.getGpsEvidence(db, "restart-pending-trip")!!
+                .getString("status"))
+
+            // The evidence worker observes expiry independently; the committed
+            // action and its outbox are not rolled back or replayed.
+            LocationEvidenceStore.fail(
+                db, "driver_event", "restart-pending-trip", "gps_recovery_window_expired", expiredAt,
+            )
+            assertEquals("failed", DriverWorkflowStore.getGpsEvidence(db, "restart-pending-trip")!!
+                .getString("status"))
+            assertEquals("gps_recovery_window_expired",
+                DriverWorkflowStore.getGpsEvidence(db, "restart-pending-trip")!!.getString("reason"))
+            assertTrue(!DriverWorkflowStore.listEvents(db).last().has("gps"))
 
             // Replaying completion for the same command must return the committed
             // projection and must not append another event or outbox entry.
             val replayed = DriverWorkflowStore.complete(
-                db, "restart-pending-trip", gps, transitionAt.plusSeconds(2),
+                db, "restart-pending-trip", null, expiredAt.plusSeconds(1),
             )
             assertEquals(2, replayed.getInt("revision"))
             assertEquals(2, DriverWorkflowStore.listEvents(db).size)
             assertEquals(2, db.records().list().count { it.id.startsWith("driver-outbox:") })
+            assertEquals("recorded", DriverWorkflowStore.getIntent(db, "restart-pending-trip")!!
+                .getString("status"))
         } finally {
             db.close()
             app.deleteDatabase(databaseName)

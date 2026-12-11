@@ -73,7 +73,19 @@ try {
   await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ timeout: 30000 });
 
   async function completeSwipe(label, nextState) {
-    await page.locator('input[type="range"][aria-label="Swipe to ' + label + '"]').press("End");
+    const slider = page.locator('input[type="range"][aria-label="Swipe to ' + label + '"]');
+    await slider.waitFor({ state: "visible", timeout: 30000 });
+    // The state heading is published as soon as the durable transition commits.
+    // Its async outbox delivery can still be finishing, during which the next
+    // swipe is intentionally disabled. Wait for the actual control readiness,
+    // not just the optimistic/committed heading, before sending keyboard input.
+    await page.waitForFunction((expectedLabel) => {
+      const input = document.querySelector('input[type="range"]');
+      return input instanceof HTMLInputElement &&
+        input.getAttribute("aria-label") === "Swipe to " + expectedLabel &&
+        !input.disabled;
+    }, label, { timeout: 30000 });
+    await slider.press("End");
     await page.getByRole("heading", { name: nextState, exact: true }).waitFor({ timeout: 30000 });
   }
   await completeSwipe("Going to pickup", "Going To Pickup");

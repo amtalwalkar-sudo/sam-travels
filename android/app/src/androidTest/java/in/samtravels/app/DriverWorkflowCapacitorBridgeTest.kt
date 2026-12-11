@@ -9,6 +9,7 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -219,12 +220,12 @@ class DriverWorkflowCapacitorBridgeTest {
                 odometer: JSONObject? = null, rotation: JSONObject? = null) {
                 val value = command(eventId, eventType, priorState, revision, odometer, rotation)
                 val transitionAt = value.getString("transitionAt")
-                val gps = JSONObject()
+                val gps = if (DriverTransitionPolicy.requiresGpsEvidence(eventType)) JSONObject()
                     .put("latitude", 19.076)
                     .put("longitude", 72.8777)
                     .put("horizontalAccuracyM", 8.0)
                     .put("fixAt", transitionAt)
-                    .put("provider", "room-coordinator-integration")
+                    .put("provider", "room-coordinator-integration") else null
                 val expression = """
                     (() => {
                       const plugin = window.Capacitor?.Plugins?.DriverWorkflow;
@@ -239,7 +240,7 @@ class DriverWorkflowCapacitorBridgeTest {
                     })()
                 """.trimIndent()
                     .replace("__COMMAND__", value.toString())
-                    .replace("__GPS__", gps.toString())
+                    .replace("__GPS__", gps?.toString() ?: "null")
                     .replace("__EVENT_ID__", eventId)
                 instrumentation.runOnMainSync {
                     activity!!.getBridge().getWebView().evaluateJavascript(expression, null)
@@ -284,6 +285,8 @@ class DriverWorkflowCapacitorBridgeTest {
             )
 
             commit("coordinator-ride-end", "end_ride", "trip_active", 2)
+            val completedFare = JSONObject().put("farePaise", 0L)
+            DriverTripFinancialStore.ensureDraft(database, "coordinator-trip-create"); DriverTripFinancialStore.updateDraft(database, "coordinator-trip-create", completedFare); DriverTripFinancialStore.submit(database, "coordinator-trip-create", completedFare)
             commit(
                 rotationEventId, "shift_rotate", "shift_active", 3,
                 JSONObject().put("schemaVersion", 1).put("readingKm", 45_100).put("businessKm", 100),
@@ -296,6 +299,7 @@ class DriverWorkflowCapacitorBridgeTest {
             val operationalDate = DriverWorkflowStore.operationalDateAt(startedAt)
             val encodedVehicle = java.net.URLEncoder.encode(vehicleId, "UTF-8")
             val dailyId = "work:daily-business-km:$encodedVehicle:$operationalDate"
+            assertNull("04:00 shift rotation must not create GPS evidence",DriverWorkflowStore.getGpsEvidence(database,rotationEventId)); assertFalse("04:00 rotation must not carry GPS status",DriverWorkflowStore.listEvents(database).first { it.optString("eventId")==rotationEventId }.has("evidenceStatus"))
             val dailyRow = database.records().get(dailyId)
             assertNotNull("Room must atomically commit the allocated daily distance before replay", dailyRow)
             val daily = JSONObject(dailyRow!!.json).getJSONObject("data")
@@ -311,7 +315,6 @@ class DriverWorkflowCapacitorBridgeTest {
             assertNotNull("Room must persist the shift-rotation outbox before WebView replay", pendingOutbox)
             assertFalse("Shift-rotation outbox must remain pending until application consumers finish",
                 JSONObject(pendingOutbox!!.json).optBoolean("delivered"))
-
             // The plugin writes the event/outbox to Room. Reloading the real WebView
             // reconstructs WorkApplicationRuntimeV1 and exercises its startup replay
             // through NativeDriverWorkflowRepository and WorkApplicationCoordinatorV1.
@@ -323,7 +326,6 @@ class DriverWorkflowCapacitorBridgeTest {
             )
             val workspaceStatus = javascriptValue(activity!!, "document.querySelector('.work-local-status')?.textContent || 'missing'")
             assertTrue("The restarted WebView should complete its Work startup recovery; status=$workspaceStatus", workspaceReady)
-
             val accrualId = "feature:maintenance:daily-accrual:$encodedVehicle:$operationalDate"
             val receiptId = "integration-receipt:logbook.work-driver-events.v1:$rotationEventId"
             val deadline = SystemClock.uptimeMillis() + 60_000

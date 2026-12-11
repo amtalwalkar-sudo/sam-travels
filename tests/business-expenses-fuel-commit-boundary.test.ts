@@ -95,12 +95,16 @@ describe("Fuel form authoritative local commit boundary", () => {
 
     await expect(submit(command)).rejects.toThrow("simulated_fuel_purchase_commit_failure");
     expect((await service.listFuelPurchases())).toHaveLength(0);
+    expect(await repository.get("location-evidence:fuel_entry:fuel:feature:business-expenses:fuel:123e4567-e89b-42d3-a456-426614174088")).toBeUndefined();
     expect(gpsStarts).toEqual([]);
     expect(gpsOutcomes).not.toHaveBeenCalled();
 
     await submit(command);
     const purchaseId = "feature:business-expenses:fuel:123e4567-e89b-42d3-a456-426614174088";
     expect((await service.listFuelPurchases()).map(row => row.id)).toEqual([purchaseId]);
+    expect(await repository.get("location-evidence:fuel_entry:fuel:" + purchaseId)).toMatchObject({
+      data: { subjectType: "fuel_entry", subjectId: "fuel:" + purchaseId, status: "pending" },
+    });
     expect(gpsStarts).toEqual(["fuel:" + purchaseId]);
     await vi.waitFor(() => expect(gpsOutcomes).toHaveBeenCalledTimes(1));
     const rows = await repository.list();
@@ -164,6 +168,7 @@ describe("Fuel form authoritative local commit boundary", () => {
     expect(injected).toBe(true);
     expect(await repository.get(purchaseId)).toBeUndefined();
     expect(await repository.get(operationId)).toBeUndefined();
+    expect(await repository.get("location-evidence:fuel_entry:fuel:" + purchaseId)).toBeUndefined();
     expect(await service.listFuelPurchases()).toHaveLength(0);
     expect(gpsStarts).toEqual([]);
     expect(gpsOutcomes).not.toHaveBeenCalled();
@@ -173,6 +178,9 @@ describe("Fuel form authoritative local commit boundary", () => {
     expect((await service.listFuelPurchases()).map(row => row.id)).toEqual([purchaseId]);
     expect(gpsStarts).toEqual(["fuel:" + purchaseId]);
     expect(await repository.get(operationId)).toMatchObject({ id: operationId });
+    expect(await repository.get("location-evidence:fuel_entry:fuel:" + purchaseId)).toMatchObject({
+      data: { subjectType: "fuel_entry", subjectId: "fuel:" + purchaseId, status: "pending" },
+    });
     expect((await repository.list()).filter(row => row.id === purchaseId)).toHaveLength(1);
     expect((await repository.list()).filter(row => row.id === operationId)).toHaveLength(1);
     await browserDatabase.records.clear();

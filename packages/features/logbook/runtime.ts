@@ -2,7 +2,7 @@ import {
   type CalculationContract,
   type FeatureExtensionDefinition,
 } from "../../core/src/index";
-import type { DriverEvent } from "../../domain/src/driver-workflow";
+import { requiresDriverGpsEvidence, type DriverEvent } from "../../domain/src/driver-workflow";
 
 export type TripDurationInput = { businessDate: string; startedAt: string; endedAt: string };
 
@@ -47,12 +47,23 @@ export const LOGBOOK_WORK_EVENT_INTEGRATION = Object.freeze({
       Number.isSafeInteger(command.expectedRevision) &&
       WORK_STATES.includes(command.expectedPriorState as typeof WORK_STATES[number]) &&
       typeof command.idempotencyKey === "string" && command.idempotencyKey.length > 0 &&
-      (command.workflowVersion === undefined || command.workflowVersion === 2) &&
-      !!gps && Number.isFinite(gps.latitude) && gps.latitude >= -90 && gps.latitude <= 90 &&
-      Number.isFinite(gps.longitude) && gps.longitude >= -180 && gps.longitude <= 180 &&
-      Number.isFinite(gps.horizontalAccuracyM) && gps.horizontalAccuracyM >= 0 &&
-      typeof gps.fixAt === "string" && Number.isFinite(Date.parse(gps.fixAt)) &&
-      typeof gps.provider === "string" && gps.provider.length > 0)) return false;
+      (command.workflowVersion === undefined || command.workflowVersion === 2))) return false;
+    const gpsRequired = requiresDriverGpsEvidence(command.eventType);
+    const evidenceValid = gps
+      ? Number.isFinite(gps.latitude) && gps.latitude >= -90 && gps.latitude <= 90 &&
+        Number.isFinite(gps.longitude) && gps.longitude >= -180 && gps.longitude <= 180 &&
+        Number.isFinite(gps.horizontalAccuracyM) && gps.horizontalAccuracyM > 0 &&
+        gps.horizontalAccuracyM <= 50 && typeof gps.fixAt === "string" &&
+        Number.isFinite(Date.parse(gps.fixAt)) &&
+        Math.abs(Date.parse(gps.fixAt) - Date.parse(command.transitionAt)) <= 30_000 &&
+        Math.abs(Date.parse(event.committedAt) - Date.parse(command.transitionAt)) <= 30_000 &&
+        Date.parse(gps.fixAt) <= Date.parse(event.committedAt) &&
+        typeof gps.provider === "string" && gps.provider.length > 0 &&
+        (event.evidenceStatus === undefined || event.evidenceStatus === "verified")
+      : gpsRequired
+        ? event.evidenceStatus === "pending" || event.evidenceStatus === "failed"
+        : event.evidenceStatus === undefined || event.evidenceStatus === "pending" || event.evidenceStatus === "failed";
+    if (!evidenceValid) return false;
     if (command.workflowVersion === 2) {
       if (!["shift_start", "shift_end", "shift_rotate", "trip_create", "start_ride", "end_ride", "cancel_ride"].includes(command.eventType)) return false;
       if (command.eventType === "trip_create" && !command.tripContext) return false;

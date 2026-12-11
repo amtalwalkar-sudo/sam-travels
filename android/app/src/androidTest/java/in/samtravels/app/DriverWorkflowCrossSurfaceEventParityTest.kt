@@ -23,7 +23,7 @@ class DriverWorkflowCrossSurfaceEventParityTest : DriverOverlayServicePresentati
     private class FakeLocationSource : DriverLocationSource {
         @Volatile var listener: LocationListener? = null
         override fun bestProvider(): String = "gps"
-        override fun requestLocationUpdates(provider: String, listener: LocationListener, looper: Looper) {
+        override fun requestLocationUpdates(provider: String, listener: LocationListener, looper: Looper?) {
             assertEquals(Looper.getMainLooper(), looper)
             this.listener = listener
         }
@@ -129,7 +129,7 @@ class DriverWorkflowCrossSurfaceEventParityTest : DriverOverlayServicePresentati
                 assertTrue("Overlay action must queue its own Room command", waitUntil {
                     DriverWorkflowStore.listIntents(db).any {
                         it.optJSONObject("command")?.optString("eventType") == "start_ride" &&
-                            it.optString("status") == "pending_location"
+                            it.optString("status") in setOf("pending_location", "recorded")
                     } && source.listener != null
                 })
                 val intent = DriverWorkflowStore.listIntents(db).single {

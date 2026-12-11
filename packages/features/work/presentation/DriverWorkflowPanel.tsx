@@ -15,7 +15,11 @@ type CompletedTripFinancialDraft = {
 export type DriverWorkflowWorkspace = Readonly<{
   driver: DriverStateProjection | null;
   pending: ReadonlyArray<{ command: DriverTransitionCommand; status: string; reason?: string }>;
+  gpsEvidencePending: number;
+  gpsEvidenceFailed: number;
+  gpsEvidenceFailures: ReadonlyArray<{ eventId: string; reason?: string; transitionAt: string }>;
   pendingBlocksWorkflow: boolean;
+  pendingBlocksShiftEnd: boolean;
   pendingBoundary: boolean;
   boundaryAt?: string;
   driverBusy: boolean;
@@ -57,7 +61,7 @@ export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
     setBoundaryOdometer("");
   }, [workspace.driver?.state, workspace.driver?.lastConfirmedOdometerKm, workspace.driver?.shiftStartOdometerKm]);
   const {
-    driver, pending, pendingBlocksWorkflow, pendingBoundary, boundaryAt, driverBusy,
+    driver, pending, gpsEvidencePending, gpsEvidenceFailed, gpsEvidenceFailures = [], pendingBlocksWorkflow, pendingBlocksShiftEnd, pendingBoundary, boundaryAt, driverBusy,
     driverMessage, shiftOn, hasWorkDriverSelection,
     pendingCancellationFees, cancellationFeeDrafts, cancellationFeeBusy,
     pendingCompletedTripFinancials, completedTripFinancialDrafts, completedTripFinancialBusy, completedTripFinancialSummaries,
@@ -65,6 +69,20 @@ export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
   const { retry, dispatch, updateCancellationFeeDraft, submitCancellationFee,
     updateCompletedTripFinancialDraft, submitCompletedTripFinancials } = workspace.actions;
   const swipeAction = getDriverSwipeAction(driver?.state);
+  // A failed evidence sidecar and its retained workflow intent can describe
+  // the same event. Async status refreshes can briefly publish one side before
+  // the other, so derive ownership from the authoritative pending IDs as well
+  // as the failure list. Pending recovery owns the retry while an intent exists.
+  const pendingEventIds = new Set(pending.map(item => item.command.eventId));
+  const visibleGpsEvidenceFailures = gpsEvidenceFailures.filter(
+    failure => !pendingEventIds.has(failure.eventId),
+  );
+  // Also collapse duplicate snapshots of the same intent during recovery.
+  const pendingRecovery = [...new Map(
+    pending.map(item => [item.command.eventId, item]),
+  ).values()].filter(item =>
+    !visibleGpsEvidenceFailures.some(failure => failure.eventId === item.command.eventId)
+  );
 
   return (
 <section className="driver-card work-driver-card" style={driverPresentationCssVars}>
@@ -72,6 +90,22 @@ export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
           <div><small>YOUR CURRENT STATUS</small><h2>{!driver ? "Restoring your work" : driver.state.replaceAll("_", " ").replace(/\b\w/g, (c) => c.toUpperCase())}</h2></div>
         </div>
         <p className="driver-message" aria-live="polite">{driverMessage}</p>
+        {gpsEvidencePending > 0 && <small className="driver-note" aria-live="polite">
+          {gpsEvidencePending} GPS evidence capture(s) pending in the background. You can continue with the next driver action.
+        </small>}
+        {gpsEvidenceFailed > 0 && <small className="driver-note" role="status">
+          {gpsEvidenceFailed} GPS evidence capture(s) could not be verified. The related driver actions remain recorded.
+        </small>}
+        {visibleGpsEvidenceFailures.map(item => {
+          const retryAllowed = Number.isFinite(Date.parse(item.transitionAt)) &&
+            Math.abs(Date.now() - Date.parse(item.transitionAt)) <= 30_000;
+          return <div className="pending-row" key={item.eventId}>
+            <span>GPS evidence · {item.reason ?? "location unavailable"}</span>
+            {retryAllowed
+              ? <button disabled={driverBusy} onClick={() => retry(item.eventId)}>Retry GPS</button>
+              : <small className="pending-expired">The 30-second evidence window expired. The action remains recorded.</small>}
+          </div>;
+        })}
         <div className="driver-odometer-summary">
           <small>LATEST CONFIRMED ODOMETER</small>
           <strong>{driver?.lastConfirmedOdometerKm === undefined ? "Not available yet" : driver.lastConfirmedOdometerKm.toLocaleString("en-IN") + " km"}</strong>
@@ -111,11 +145,11 @@ export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
             onChange={event => setShiftEndOdometer(event.target.value)} disabled={driverBusy} />
               </label>
               <small className="driver-note">Business kilometres: {Math.max(0, Number(shiftEndOdometer || driver.shiftStartOdometerKm) - driver.shiftStartOdometerKm)} km</small>
-              <button className="secondary-action" disabled={driverBusy || pendingBlocksWorkflow ||
+              <button className="secondary-action" disabled={driverBusy || pendingBlocksShiftEnd ||
                 !Number.isSafeInteger(Number(shiftEndOdometer || driver.shiftStartOdometerKm)) ||
                 Number(shiftEndOdometer || driver.shiftStartOdometerKm) < driver.shiftStartOdometerKm}
                 onClick={() => dispatch("shift_end", Number(shiftEndOdometer || driver.shiftStartOdometerKm))}>End shift</button>
-            </> : !pendingBoundary && <button className="secondary-action" disabled={driverBusy || pendingBlocksWorkflow}
+            </> : !pendingBoundary && <button className="secondary-action" disabled={driverBusy || pendingBlocksShiftEnd}
               onClick={() => dispatch("shift_end")}>End legacy shift</button>}
             {!driver?.shiftContext && <small className="driver-note">This shift uses legacy v1 history. End it and start a new shift to create v2 trips with a fixed Driver and Vehicle snapshot.</small>}
           </>}
@@ -199,9 +233,9 @@ export function DriverWorkflowPanel({ workspace }: DriverWorkflowPanelProps) {
             </div>;
           })}
         </div>}
-        {pending.length > 0 && <div className="pending-list">
+        {pendingRecovery.length > 0 && <div className="pending-list">
           <strong>Pending recovery</strong>
-          {pending.map((item) => <div className="pending-row" key={item.command.eventId}>
+          {pendingRecovery.map((item) => <div className="pending-row" key={item.command.eventId}>
             <span>{item.command.eventType.replaceAll("_", " ")} · {item.status.replaceAll("_", " ")}{item.reason === "gps_recovery_window_expired" ? " · GPS window expired" : ""}</span>
             {item.reason === "gps_recovery_window_expired"
               ? <small className="pending-expired">Reissue as a new action when ready</small>

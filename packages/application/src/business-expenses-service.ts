@@ -5,7 +5,7 @@ import { projectHistoricalCorrectionsV1, type HistoricalCorrectionV1 } from "../
 import type { SubmitHistoricalCorrectionV1 } from "./historical-correction-service";
 import type { OperatingConfigurationServiceV1 } from "./operating-configuration-service";
 import { driverRecordId } from "../../domain/src/driver-record-identity";
-
+import { createPendingLocationEvidence } from "../../domain/src/location-evidence";
 export type FuelPurchaseV1 = Readonly<{
   schemaVersion: 1; kind: "fuel_purchase"; id: string; revision: number;
   businessDate: string; occurredAt: string; vehicleId: string; odometerKm: number;
@@ -50,7 +50,6 @@ export type FuelReadModelsV1 = Readonly<{
   fuelCostRates: readonly FuelCostRateHistoryEntryV1[];
   dailyExpenseOutputs: readonly DailyBusinessExpenseV1[];
 }>;
-
 export type BusinessExpensesDomain = Readonly<{
   validateRecord(value: unknown): asserts value is BusinessExpenseRecordV1;
   validateFuelPurchase(value: unknown): asserts value is FuelPurchaseV1;
@@ -68,17 +67,14 @@ export type BusinessExpenseHistoricalCorrectionPortV1 = Readonly<{
     correction: HistoricalCorrectionV1; currentData: unknown; chainRevision: number;
   }>>;
 }>;
-
 const PREFIX = "feature:business-expenses:";
 const FUEL_PREFIX = PREFIX + "fuel:";
 const ENTRY_PREFIX = PREFIX + "entry:";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
 function sourceId(prefix: string, uuid: string): string {
   if (typeof uuid !== "string" || !UUID.test(uuid)) throw new Error("business_expense_uuid_invalid");
   return prefix + uuid.toLowerCase();
 }
-
 /** Shared application service for authoritative expense facts and deterministic read models. */
 export class BusinessExpensesService {
   private readonly records: FeatureRecordService<BusinessExpenseRecordV1>;
@@ -87,7 +83,7 @@ export class BusinessExpensesService {
     private readonly repository: AtomicRecordRepository,
     private readonly domain: BusinessExpensesDomain,
     private readonly vehicles: BusinessExpenseVehicleDirectory,
-    now: () => string = () => new Date().toISOString(),
+    private readonly now: () => string = () => new Date().toISOString(),
     private readonly historicalCorrections?: BusinessExpenseHistoricalCorrectionPortV1,
     private readonly operatingConfiguration?: Pick<OperatingConfigurationServiceV1, "get" | "assertCurrent"> &
       Partial<Pick<OperatingConfigurationServiceV1, "getForReadOnly" | "getVehicleForReadOnly" | "assertCurrentForReadOnly" | "assertVehicleCurrentForReadOnly">>,
@@ -117,8 +113,21 @@ export class BusinessExpensesService {
     const data: FuelPurchaseV1 = { ...input.data, schemaVersion: 1, kind: "fuel_purchase", id, revision: 1 };
     this.domain.validateFuelPurchase(data);
     if (operating) await this.operatingConfiguration?.assertCurrent(operating);
-    return this.records.create({ id, data, source: input.source, businessDate: data.businessDate, operation: input.operation, now: input.now }) as
-      Promise<RecordEnvelope<FuelPurchaseV1>>;
+    const committedAt = input.now ?? this.now();
+    const eventId = "fuel:" + id;
+    const evidence = createPendingLocationEvidence("fuel_entry", eventId, data.occurredAt, committedAt);
+    const evidenceId = "location-evidence:fuel_entry:" + eventId;
+    const evidenceEnvelope: RecordEnvelope<typeof evidence> = {
+      id: evidenceId, schemaVersion: 1, createdAt: committedAt, updatedAt: committedAt,
+      source: "integration", revision: 1, data: evidence,
+    };
+    return this.records.create({
+      id, data, source: input.source, businessDate: data.businessDate,
+      operation: input.operation, now: committedAt,
+      // Historical imports are not new driver actions and must not trigger GPS
+      // capture or imply a retrospective evidence requirement.
+      additionalRecords: input.source === "import" ? [] : [evidenceEnvelope],
+    }) as Promise<RecordEnvelope<FuelPurchaseV1>>;
   }
 
 

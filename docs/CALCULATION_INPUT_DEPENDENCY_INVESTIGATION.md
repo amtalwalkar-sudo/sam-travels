@@ -1060,3 +1060,17 @@ Implementation status is tracked in [Calculation Implementation Traceability](./
 ### Phase 3 implementation decision — Addendum K (2026-12-06)
 
 The product owner explicitly retained the dependency plan's two-output rule. Breakeven Contract v2.1 Addendum K now normatively defines separate Operating Breakeven (excludes traffic challans) and Full-Cost Breakeven (includes paid traffic challans); Driver Target remains based on Full-Cost. This versioned amendment supersedes the older single-output restriction in Section 6 and Addendum B. The outputs must share one source snapshot and provenance, with independent completeness: a challan-source failure withholds Full-Cost but does not block an otherwise complete Operating result. Verified component subtotals remain visible but are never represented as complete totals.
+
+## 2026-12-11 — Current disposition of historical Fuel deferral
+
+The earlier statements in this investigation that Fuel historical maturation/backfill remained deferred are historical and superseded. PR #116, which implemented Fuel historical maturation and automatic backfill, was merged on 2026-12-07. Its exact final head `ecfecff777976fe739cba70587102d7b018bd3e7` passed all six required CI jobs in run #47582143758. Automated Fuel historical maturation/backfill acceptance is complete on that recorded head. Physical phone/OEM acceptance remains a separate deferred gate.
+
+This status correction does not change the other source-dependency findings in this investigation, and it does not imply that the separate C-01/C-02/C-03 shared recovery and Driver Target conformance gaps are closed.
+
+## Current merged-state clarification — 2026-12-09
+
+This addendum supersedes the two stale status statements in the historical plan above that (a) say Fuel historical backfill remains deferred and (b) say PR #116 remains draft until acceptance. The Fuel historical maturation contract later in this same document was implemented and merged in PR #116 at 3f014e616b816356d6fc975d671e2c4c9e4714ec; PR head 9f9a7c368d5b42ab9727aa94054c19b2f6598a3c passed all six required jobs in run #47583590255. The statement in the earlier source-failure section is retained as a historical pre-authorization scope snapshot only. Historical Fuel backfill is now implemented; it is not currently deferred.
+
+The separate two-output Phase 3 work was implemented and merged in PR #117 at e0bee203d85483ceeb1149ced7e4c4b68d9e9e29; all six required jobs passed on PR head dcaccf1869be291da523bd6ba2743deda666c2f0 in run #47600180096. Performance composition/readiness follow-up was implemented and merged in PR #118 at 7cefdfca6c988145bdead2ee8585d3474626fc01; all six required jobs passed on PR head 2f27b19276a44119595bbd7610a3fbeb3769f90c in run #47685812342.
+
+Current calculation conformance is not thereby closed. The canonical whole-product register still records the Driver Target later-month proration mismatch (WPR-0088) and Passbook pacing review (WPR-0090). Current Fuel GPS retry parity (WPR-0074) and Fuel location-status presentation (WPR-0100) are distinct from historical Fuel maturation and remain open.

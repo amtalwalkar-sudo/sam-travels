@@ -31,6 +31,9 @@ class TimelineEnrichmentPlugin : Plugin() {
             @Suppress("DEPRECATION")
             context.registerReceiver(listener, filter)
         }
+        // Recover the crash window where verified evidence was committed but
+        // the process died before scheduling its derived Timeline drain.
+        TimelineEnrichmentScheduler.schedule(context)
     }
 
     override fun handleOnDestroy() {

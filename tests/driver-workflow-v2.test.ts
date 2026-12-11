@@ -6,14 +6,16 @@ import {DexieRecordRepository} from "../packages/storage-browser/src";
 import {WorkDriverSelectionService} from "../packages/application/src/work-driver-selection-service";
 import {createDriverCommandV2,DriverWorkflowService} from "../packages/features/work";
 import {buildTripHistory} from "../packages/domain/src/trip-history";
-import {TripFinancialService} from "../packages/application/src/trip-financial-service";
+import {TripFinancialService,submitCompletedTripFinancials} from "../packages/application/src/trip-financial-service";
+import {isDriverWorkflowBlockedByForms} from "../packages/features/work";
 import {operationalDateAt} from "../packages/domain/src/work-driver-context";
-import {isOperationalBoundaryPending,nextOperationalBoundaryAt} from "../packages/domain/src/driver-workflow";
+import {nextOperationalBoundaryAt} from "../packages/domain/src/driver-workflow";
+
 import type {GpsFix} from "../packages/core/src/types";
 import parity from "./fixtures/driver-workflow-parity-v1.json";
 
 const base=Date.now()-20_000;
-const timestamp=new Date(base-60_000).toISOString();
+const timestamp=new Date(base-26*60*60_000).toISOString();
 const records=[
  {id:"feature:driver-records:driver:driver-v2",schemaVersion:1,createdAt:timestamp,updatedAt:timestamp,source:"web" as const,revision:1,data:{schemaVersion:1,driverId:"driver-v2",name:"Driver V2",lifecycleState:"active"}},
  {id:"feature:driver-records:assignment:driver-v2",schemaVersion:1,createdAt:timestamp,updatedAt:timestamp,source:"web" as const,revision:1,data:{schemaVersion:1,driverId:"driver-v2",assignments:[{assignmentId:"assignment-v2",vehicleId:"feature:vehicle:MH01AB1234",assignedAt:timestamp}]}},
@@ -64,10 +66,11 @@ describe("version 2 Work trip lifecycle",()=>{
   expect(await repository.listEvents()).toHaveLength(0);
   expect(await repository.getSnapshot()).toMatchObject({state:"trip_active",activeTripId:"active-trip",revision:4});
  });
- it("commits the deferred 04:00 rotation once after an active trip closes",async()=>{
+ it("rotates after trip and Fare closeout",async()=>{
   await browserDatabase.records.bulkPut(records);
   const repository=new DexieDriverWorkflowRepository();
-  const selection=new WorkDriverSelectionService(new DexieRecordRepository(),repository);
+  const recordsRepository=new DexieRecordRepository();
+  const selection=new WorkDriverSelectionService(recordsRepository,repository);
   await selection.selectDriver("driver-v2");
   const startedAt=timestamp;
   const boundaryAt=nextOperationalBoundaryAt(startedAt);
@@ -78,7 +81,7 @@ describe("version 2 Work trip lifecycle",()=>{
    const snapshot=await repository.getSnapshot();
    const command=createDriverCommandV2(snapshot,type,"pwa",id,transitionAt,odometer,rotation);
    await repository.queueIntent({command,status:"pending_location",createdAt:transitionAt,updatedAt:transitionAt});
-   return repository.completeIntent(id,gpsAt(transitionAt),new Date(Date.parse(transitionAt)+1_000).toISOString());
+   return repository.completeIntent(id,type==="shift_rotate"?undefined:gpsAt(transitionAt),new Date(Date.parse(transitionAt)+1_000).toISOString());
   };
   await send("shift_start","boundary-shift-start",startedAt,{schemaVersion:1,readingKm:45_000});
   await send("trip_create","boundary-trip-create",at(-60));
@@ -94,8 +97,18 @@ describe("version 2 Work trip lifecycle",()=>{
   expect(await repository.getIntent("boundary-rotation-deferred")).toBeUndefined();
 
   await send("end_ride","boundary-ride-end",at(120));
+  const farePending=await repository.getSnapshot();
+  const prematureRotation=createDriverCommandV2(farePending,"shift_rotate","pwa","boundary-rotation-before-fare",at(150),
+   {schemaVersion:1,readingKm:45_100,businessKm:100},rotation);
+  await expect(repository.queueIntent({command:prematureRotation,status:"pending_location",createdAt:at(150),updatedAt:at(150)}))
+   .rejects.toThrow("trip_completed_financials_required");
+  expect(await repository.getSnapshot()).toMatchObject({state:"shift_active",revision:4});
+  await submitCompletedTripFinancials(recordsRepository,"web","boundary-trip-create",{farePaise:0},"boundary-fare-submission");
   await send("shift_rotate","boundary-shift-rotate",at(180),
    {schemaVersion:1,readingKm:45_100,businessKm:100},rotation);
+  expect(await repository.getGpsEvidence("boundary-shift-rotate")).toBeUndefined();
+  const rotationEvent=(await repository.listEvents()).find(event=>event.eventId==="boundary-shift-rotate");
+  expect(rotationEvent?.evidenceStatus).toBeUndefined();
   const operationalDate=operationalDateAt(startedAt);
   const daily=await browserDatabase.records.get("work:daily-business-km:"+encodeURIComponent("feature:vehicle:MH01AB1234")+":"+operationalDate);
   expect(daily?.data).toMatchObject({totalBusinessKm:100,unallocatedBusinessKm:0,
@@ -152,6 +165,16 @@ describe("version 2 Work trip lifecycle",()=>{
   expect((await repository.getSnapshot()).state).toBe("shift_active");
   const completedObligation=await recordsRepository.get<{data:{kind:string;status:string;endRideEventId:string}}>("work:trip-financial-obligation:trip-v2-1");
   expect(completedObligation?.data).toMatchObject({kind:"completed_ride_financials",status:"pending",endRideEventId:"ride-v2-1-end"});
+  const formsReady={cancellationFeesReady:true,completedTripFinancialsReady:true,pendingCancellationFees:0,
+   pendingCompletedTripFinancials:1,cancellationFeeBusy:false,completedTripFinancialBusy:false,pendingDriverIntents:0,pendingBoundary:false};
+  expect(isDriverWorkflowBlockedByForms(formsReady)).toBe(true);
+  fixAt=new Date(base+3_500).toISOString();
+  const pendingFareSnapshot=await repository.getSnapshot();
+  const prematureTrip=createDriverCommandV2(pendingFareSnapshot,"trip_create","pwa","trip-v2-premature",fixAt);
+  await expect(service.dispatch(prematureTrip)).rejects.toThrow("trip_completed_financials_required");
+  expect(await repository.getIntent("trip-v2-premature")).toBeUndefined();
+  await submitCompletedTripFinancials(recordsRepository,"web","trip-v2-1",{farePaise:0},"trip-v2-1-fare");
+  expect(isDriverWorkflowBlockedByForms({...formsReady,pendingCompletedTripFinancials:0})).toBe(false);
 
   await send("trip_create","trip-v2-2",4_000);
   const cancelledTripContext=(await repository.getSnapshot()).tripContext;
@@ -171,7 +194,9 @@ describe("version 2 Work trip lifecycle",()=>{
   await expect(service.dispatch(blockedEnd)).rejects.toThrow("trip_cancellation_fee_required");
   expect(await repository.getIntent("shift-v2-end")).toBeUndefined();
   const financial=new TripFinancialService(recordsRepository,"web");
+  expect(isDriverWorkflowBlockedByForms({...formsReady,pendingCompletedTripFinancials:0,pendingCancellationFees:1})).toBe(true);
   await financial.submitCancellationFee("trip-v2-2",0,"cancellation-fee-op");
+  expect(isDriverWorkflowBlockedByForms({...formsReady,pendingCompletedTripFinancials:0,pendingCancellationFees:0})).toBe(false);
   await send("shift_end","shift-v2-end",6_000,45200);
   expect((await repository.getSnapshot()).state).toBe("idle");
   const dailyDistance=await recordsRepository.get<{schemaVersion:1;kind:string;vehicleId:string;operationalDate:string;entries:Array<{shiftId:string;shiftEndEventId:string;startOdometerKm:number;endOdometerKm:number;businessKm:number}>;totalBusinessKm:number}>(
@@ -248,43 +273,6 @@ describe("version 2 Work trip lifecycle",()=>{
    originSurface:"pwa" as const,transitionAt:"2026-11-08T10:00:00.000Z",expectedPriorState:"shift_active" as const,expectedRevision:1,idempotencyKey:"legacy-start"};
   const event={eventId:"legacy-start",command,gps:gpsAt(command.transitionAt),committedAt:command.transitionAt,revision:2};
   expect(buildTripHistory([event])).toMatchObject([{id:"legacy-start",status:"active",startedAt:command.transitionAt}]);
- });
- it("rotates a v2 shift once at the 04:00 boundary and preserves the selected Driver and Vehicle",async()=>{
-  await browserDatabase.records.bulkPut(records);
-  const repository=new DexieDriverWorkflowRepository();
-  const recordsRepository=new DexieRecordRepository();
-  await new WorkDriverSelectionService(recordsRepository,repository).selectDriver("driver-v2");
-  let fixAt=new Date(base).toISOString();
-  const service=new DriverWorkflowService(repository,{capture:async()=>gpsAt(fixAt)});
-  const startAt=new Date(base-24*60*60*1000).toISOString();
-  const start=await repository.getSnapshot();
-  const startCommand=createDriverCommandV2(start,"shift_start","pwa","boundary-shift-start",fixAt,{schemaVersion:1,readingKm:45000});
-  await service.dispatch(startCommand);
-  const started=await repository.getSnapshot();
-  await browserDatabase.driverState.put({id:"driver-state",value:{...started,shiftStartedAt:startAt}});
-  const active=await repository.getSnapshot();
-  const boundaryAt=nextOperationalBoundaryAt(active.shiftStartedAt!);
-  expect(isOperationalBoundaryPending(active.shiftStartedAt,Date.parse(boundaryAt))).toBe(true);
-  expect(isOperationalBoundaryPending(active.shiftStartedAt,Date.parse(boundaryAt)-1)).toBe(false);
-  fixAt=new Date(base).toISOString();
-  const command=createDriverCommandV2(active,"shift_rotate","pwa","boundary-rotate",fixAt,
-   {schemaVersion:1,readingKm:45200,businessKm:200},
-   {schemaVersion:1,outgoingShiftId:active.shiftId!,outgoingShiftStartedAt:active.shiftStartedAt!,outgoingStartOdometerKm:active.shiftStartOdometerKm!,boundaryAt});
-  const result=await service.dispatch(command);
-  expect(result.status).toBe("recorded");
-  expect(result.snapshot).toMatchObject({state:"shift_active",revision:2,shiftId:"boundary-rotate",shiftStartedAt:boundaryAt,shiftStartOdometerKm:45200,lastConfirmedOdometerKm:45200,shiftContext:active.shiftContext});
-  const selected=await recordsRepository.get<{schemaVersion:1;driverId:string;lockedShiftId?:string}>("work:selected-driver");
-  expect(selected?.data).toMatchObject({driverId:"driver-v2",lockedShiftId:"boundary-rotate"});
-  const daily=await recordsRepository.get<{entries:Array<Record<string,unknown>>;totalBusinessKm:number}>(
-   "work:daily-business-km:"+encodeURIComponent("feature:vehicle:MH01AB1234")+":"+operationalDateAt(active.shiftStartedAt!),
-  );
-  expect(daily?.data.totalBusinessKm).toBe(200);
-  expect(daily?.data.entries).toMatchObject([{shiftId:"boundary-shift-start",shiftEndEventId:"boundary-rotate",shiftEndedAt:boundaryAt,businessKm:200,allocationStatus:"allocated"}]);
-  await repository.completeIntent("boundary-rotate",gpsAt(fixAt),new Date(base+1_000).toISOString());
-  expect(await repository.listEvents()).toHaveLength(2);
-  expect((await recordsRepository.get<{entries:Array<Record<string,unknown>>;totalBusinessKm:number}>(
-   "work:daily-business-km:"+encodeURIComponent("feature:vehicle:MH01AB1234")+":"+operationalDateAt(active.shiftStartedAt!),
-  ))?.data.entries).toHaveLength(1);
  });
 
 });

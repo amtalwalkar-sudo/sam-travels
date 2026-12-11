@@ -68,6 +68,41 @@ class TimelineEnrichmentStoreTest {
     }
 
 
+    @Test fun verifiedIndependentDriverSidecarIsEnqueuedAfterTheOriginalEventWasCommitted() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val database = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java)
+            .allowMainThreadQueries().build()
+        try {
+            val eventId = "room-sidecar-only-trip"
+            val transitionAt = Instant.now().toString()
+            val event = JSONObject()
+                .put("eventId", eventId)
+                .put("command", JSONObject().put("eventType", "trip_create"))
+                .put("committedAt", transitionAt)
+                .put("evidenceStatus", "pending")
+            database.logBookEvents().put(LogBookEventRecord(eventId, event.toString(), 1, transitionAt))
+            LocationEvidenceStore.ensurePending(database, "driver_event", eventId, transitionAt)
+            val fix = JSONObject()
+                .put("latitude", 19.076).put("longitude", 72.8777)
+                .put("horizontalAccuracyM", 8.0).put("fixAt", transitionAt).put("provider", "gps")
+            LocationEvidenceStore.verify(database, "driver_event", eventId, fix, Instant.now())
+
+            val store = TimelineEnrichmentStore(database)
+            assertEquals(1, store.enqueueDriverEventLocations())
+            assertEquals(0, store.enqueueDriverEventLocations())
+            val queued = JSONObject(store.getRecord("timeline-enrichment:" + eventId)!!.json)
+                .getJSONObject("data")
+            assertEquals(eventId, queued.getString("eventId"))
+            assertEquals("captured", queued.getString("captureStatus"))
+            assertEquals("pending", queued.getString("status"))
+            assertEquals(19.076, queued.getDouble("latitude"), 0.000001)
+            assertEquals(8.0, queued.getDouble("accuracyMeters"), 0.000001)
+            assertEquals(transitionAt, queued.getString("fixAt"))
+        } finally {
+            database.close()
+        }
+    }
+
     @Test fun everyCurrentWorkLocationEventTypeIsEnqueuedOnceWithItsOwnEvidence() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val database = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java)

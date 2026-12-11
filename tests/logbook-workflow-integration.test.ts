@@ -38,6 +38,15 @@ describe("Work to Log Book event integration", () => {
     expect(LOGBOOK_WORK_EVENT_INTEGRATION.validatePayload(event(type, state, 2))).toBe(true);
   });
 
+  it("accepts a committed Work event while its GPS evidence is pending", () => {
+    const value = event("shift_start", "idle", 2) as Record<string, unknown>;
+    delete value.gps;
+    value.evidenceStatus = "pending";
+    expect(LOGBOOK_WORK_EVENT_INTEGRATION.validatePayload(value)).toBe(true);
+    delete value.evidenceStatus;
+    expect(LOGBOOK_WORK_EVENT_INTEGRATION.validatePayload(value)).toBe(false);
+  });
+
   it("continues accepting legacy v1 event meanings", () => {
     expect(LOGBOOK_WORK_EVENT_INTEGRATION.validatePayload(event("trip_start", "shift_active"))).toBe(true);
   });

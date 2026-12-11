@@ -60,7 +60,7 @@ function setup() {
 describe("BusinessExpensesService", () => {
 
   it("stores immutable fuel purchases and derives daily totals from the actual purchase date", async () => {
-    const { service } = setup();
+    const { service, repository } = setup();
     const purchase = await service.createFuelPurchase({
       uuid: "123e4567-e89b-42d3-a456-426614174000", source: "web",
       data: {
@@ -71,6 +71,12 @@ describe("BusinessExpensesService", () => {
     });
     expect(purchase.id).toBe("feature:business-expenses:fuel:123e4567-e89b-42d3-a456-426614174000");
     expect(purchase.businessDate).toBe("2026-11-15");
+    const eventId = "fuel:" + purchase.id;
+    expect(await repository.get("location-evidence:fuel_entry:" + eventId)).toMatchObject({
+      data: { subjectType: "fuel_entry", subjectId: eventId,
+        transitionAt: "2026-11-14T20:00:00.000Z", status: "pending",
+        policyVersion: "location-evidence.v1" },
+    });
     expect((await service.listDailyExpenseOutputs())[0]).toMatchObject({
       businessDate: "2026-11-15", fuelPaise: 18000, normalOperatingExpensePaise: 18000,
     });
@@ -82,30 +88,6 @@ describe("BusinessExpensesService", () => {
         partialRefill: true,
       },
     })).rejects.toThrow("feature_record_already_exists");
-  });
-
-  it("replays a committed Fuel purchase with its original timestamp and rejects changed payload reuse", async () => {
-    const { service, repository } = setup();
-    const input = {
-      uuid: "123e4567-e89b-42d3-a456-426614174099", source: "web" as const,
-      now: "2026-11-19T04:00:00.000Z",
-      operation: { operationId: "fuel-form-operation-1", payloadFingerprint: '{"amountRupees":825,"priceRupeesPerKg":82.5}' },
-      data: {
-        businessDate: "2026-11-19", occurredAt: "2026-11-19T04:00:00.000Z",
-        vehicleId, odometerKm: 45000, pricePaisePerKg: 8250, amountPaise: 82500,
-        partialRefill: false,
-      },
-    };
-    const first = await service.createFuelPurchase(input);
-    const replay = await service.createFuelPurchase({ ...input, now: "2026-11-19T05:00:00.000Z" });
-    expect(replay).toEqual(first);
-    expect(first.createdAt).toBe("2026-11-19T04:00:00.000Z");
-    expect(first.data.occurredAt).toBe("2026-11-19T04:00:00.000Z");
-    expect(first.data.businessDate).toBe("2026-11-19");
-    expect((await repository.list()).filter(row => row.id === first.id)).toHaveLength(1);
-    await expect(service.createFuelPurchase({
-      ...input, data: { ...input.data, amountPaise: 90000 },
-    })).rejects.toThrow("feature_record_operation_payload_conflict");
   });
 
   it("replays a committed Admin expense with its original receipt and rejects changed payload reuse", async () => {

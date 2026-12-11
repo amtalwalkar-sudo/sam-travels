@@ -1,15 +1,22 @@
 import { DRIVER_EVENT_TYPES, type DriverStateProjection, type DriverTransitionCommand, type DriverEventType, type DriverWorkflowState } from "../../core/src/commands";
 import type { GpsFix } from "../../core/src/types";
-import { validateGpsFix } from "../../core/src/gps";
+import { validateLocationEvidence, type LocationEvidenceStatus } from "./location-evidence";
 import type { RecordEnvelope } from "../../core/src/types";
 import { resolveOperatingConfiguration } from "./work-driver-context";
 import { calculateShiftBusinessKm, isValidShiftStartOdometer } from "./work-distance-rules";
 export type DriverIntentStatus = "pending_location" | "needs_attention" | "recorded" | "rejected";
 export type DriverIntent = { command: DriverTransitionCommand; status: DriverIntentStatus; createdAt: string; updatedAt: string; reason?: string };
-export type DriverEvent = { eventId: string; command: DriverTransitionCommand; gps: GpsFix; committedAt: string; revision: number; createdBy?: { driverId: string; role: "driver" } | { personId: string; role: "driver" } };
+export type DriverEvent = { eventId: string; command: DriverTransitionCommand; gps?: GpsFix; evidenceStatus?: LocationEvidenceStatus; committedAt: string; revision: number; createdBy?: { driverId: string; role: "driver" } | { personId: string; role: "driver" } };
 export type DriverTransitionError = "invalid_command" | "stale_revision" | "invalid_transition" | "duplicate_command" | "gps_required" | "gps_invalid" | "intent_missing";
 export type DriverResult<T> = { ok: true; value: T } | { ok: false; error: DriverTransitionError };
-export const GPS_RECOVERY_WINDOW_MS = 30_000;
+export const DRIVER_GPS_REQUIRED_EVENT_TYPES = [
+ "shift_start","shift_end","trip_start","trip_end","ride_cancel",
+ "trip_create","start_ride","end_ride","cancel_ride",
+] as const;
+export function requiresDriverGpsEvidence(eventType: DriverEventType): boolean {
+ return (DRIVER_GPS_REQUIRED_EVENT_TYPES as readonly string[]).includes(eventType);
+}
+export const GPS_RECOVERY_WINDOW_MS = 120_000;
 export function isWithinGpsRecoveryWindow(transitionAt: string, nowMs = Date.now()): boolean {
  const transitionMs = Date.parse(transitionAt);
  return Number.isFinite(transitionMs) && Math.abs(nowMs - transitionMs) <= GPS_RECOVERY_WINDOW_MS;
@@ -174,11 +181,30 @@ export function assertDriverEventContract(value: unknown): asserts value is Driv
   throw new Error("invalid_driver_event");
  }
  const gps = event.gps as Record<string, unknown> | undefined;
- if (!gps || typeof gps !== "object" || typeof gps.provider !== "string" || !gps.provider.trim() ||
-     !validInstant(gps.fixAt) || typeof gps.latitude !== "number" || typeof gps.longitude !== "number" ||
-     typeof gps.horizontalAccuracyM !== "number" ||
-     !validateGpsFix(gps as unknown as GpsFix, (event.command as DriverTransitionCommand).transitionAt, Date.parse(gps.fixAt)).accepted) {
-  throw new Error("invalid_driver_event_gps");
+ const gpsRequired = requiresDriverGpsEvidence((event.command as DriverTransitionCommand).eventType);
+ // Historical shift_rotate rows may contain GPS evidence written by older builds.
+ // New commits are checked more strictly by assertNewDriverEventContract below.
+ if (!gps && !gpsRequired && event.evidenceStatus === undefined) return;
+ if (!gps) {
+  if (event.evidenceStatus !== "pending" && event.evidenceStatus !== "failed") {
+   throw new Error("invalid_driver_event_evidence");
+  }
+ } else {
+  if (typeof gps !== "object" || typeof gps.provider !== "string" || !gps.provider.trim() ||
+      !validInstant(gps.fixAt) || typeof gps.latitude !== "number" || typeof gps.longitude !== "number" ||
+      typeof gps.horizontalAccuracyM !== "number" ||
+      !validateLocationEvidence(gps as unknown as GpsFix, (event.command as DriverTransitionCommand).transitionAt, Date.parse(event.committedAt as string)).accepted ||
+      (event.evidenceStatus !== undefined && event.evidenceStatus !== "verified")) {
+   throw new Error("invalid_driver_event_gps");
+  }
+ }
+}
+export function assertNewDriverEventContract(value: unknown): asserts value is DriverEvent {
+ assertDriverEventContract(value);
+ const event = value as DriverEvent;
+ if (!requiresDriverGpsEvidence(event.command.eventType) &&
+     (event.gps !== undefined || event.evidenceStatus !== undefined)) {
+  throw new Error("unexpected_driver_event_gps_evidence");
  }
 }
 /** Next 04:00 Asia/Kolkata boundary strictly after a shift start. */
@@ -203,8 +229,7 @@ export function transitionTarget(state:DriverWorkflowState,event:DriverEventType
  };
  return allowed[state][event]??null;
 }
-export function validateDriverCompletion(snapshot:DriverStateProjection,intent:DriverIntent,gps:GpsFix|null,nowMs=Date.now()):DriverResult<DriverStateProjection>{
- if(!gps)return{ok:false,error:"gps_required"};
+export function validateDriverTransition(snapshot:DriverStateProjection,intent:DriverIntent):DriverResult<DriverStateProjection>{
  const c=intent.command;if(intent.status!=="pending_location")return{ok:false,error:"intent_missing"};
  if(c.expectedRevision!==snapshot.revision||c.expectedPriorState!==snapshot.state)return{ok:false,error:"stale_revision"};
  const target=transitionTarget(snapshot.state,c.eventType);if(!target)return{ok:false,error:"invalid_transition"};
@@ -215,8 +240,6 @@ export function validateDriverCompletion(snapshot:DriverStateProjection,intent:D
   if(calculateShiftBusinessKm(snapshot.shiftStartOdometerKm,c.odometer.readingKm,c.odometer.businessKm)===undefined)return{ok:false,error:"invalid_command"};
  }
  if(c.eventType==="shift_rotate"){const r=c.rotation;if(!r||snapshot.state!=="shift_active"||snapshot.shiftId!==r.outgoingShiftId||snapshot.shiftStartedAt!==r.outgoingShiftStartedAt||snapshot.shiftStartOdometerKm!==r.outgoingStartOdometerKm||Date.parse(r.boundaryAt)!==Date.parse(nextOperationalBoundaryAt(r.outgoingShiftStartedAt))||Date.parse(c.transitionAt)<Date.parse(r.boundaryAt))return{ok:false,error:"invalid_command"};}
-
- if(!validateGpsFix(gps,c.transitionAt,nowMs).accepted)return{ok:false,error:"gps_invalid"};
  const next:DriverStateProjection={...snapshot,schemaVersion:1,revision:snapshot.revision+1,state:target,lastEventId:c.eventId};
  if(c.eventType==="shift_start"){
   next.shiftStartedAt=c.transitionAt;
@@ -229,4 +252,13 @@ export function validateDriverCompletion(snapshot:DriverStateProjection,intent:D
  if(c.eventType==="trip_start"||c.eventType==="start_ride")next.tripStartedAt=c.transitionAt;
  else if(c.eventType==="trip_end"||c.eventType==="ride_cancel"||c.eventType==="end_ride"||c.eventType==="cancel_ride"){next.tripStartedAt=undefined;next.activeTripId=undefined;next.tripContext=undefined;}
  return{ok:true,value:next};
+}
+/** Validate and commit eligibility of the business transition independently of GPS.
+ * When a fix is supplied, validate it as evidence; when absent, the action remains valid.
+ */
+export function validateDriverCompletion(snapshot:DriverStateProjection,intent:DriverIntent,gps:GpsFix|null,nowMs=Date.now()):DriverResult<DriverStateProjection>{
+ const transition=validateDriverTransition(snapshot,intent);
+ if(!transition.ok)return transition;
+ if(gps&&!validateLocationEvidence(gps,intent.command.transitionAt,nowMs).accepted)return{ok:false,error:"gps_invalid"};
+ return transition;
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent } from "react";
 
 export type TimelineEventDetailModel = Readonly<{
+  eventId: string;
   title: string;
   category: string;
   status: string;
@@ -9,6 +10,7 @@ export type TimelineEventDetailModel = Readonly<{
   location: string;
   evidence: string;
   fare: string;
+  odometerKm?: number;
 }>;
 
 export type TimelineEventDetailProps = Readonly<{
@@ -54,6 +56,7 @@ export function TimelineEventDetail({ event, onClose }: TimelineEventDetailProps
       <dl>
         <div><dt>Time</dt><dd>{event.time}</dd></div>
         <div><dt>Duration</dt><dd>{event.duration}</dd></div>
+        {typeof event.odometerKm === "number" && <div><dt>Odometer</dt><dd>{new Intl.NumberFormat("en-IN").format(event.odometerKm)} km</dd></div>}
         <div><dt>Location</dt><dd>{event.location}</dd></div>
         <div><dt>Fare / fee</dt><dd>{event.fare}</dd></div>
         <div><dt>Location evidence</dt><dd>{event.evidence}</dd></div>

@@ -1,21 +1,20 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { NetworkGateway } from "../../../../packages/core/src";
+import { useEffect, useState } from "react";
 import type { AtomicRecordRepository, RecordRepository } from "../../../../packages/core/src";
 import type { RuntimeRegistry } from "../../../../packages/core/src";
 import type { WorkDriverSelectionService } from "../../../../packages/application/src";
 import type { DriverStateProjection, DriverTransitionCommand } from "../../../../packages/features/work-shift";
-import { createDriverCommand, createDriverCommandV2, DriverWorkflowService, isOperationalBoundaryPending, nextOperationalBoundaryAt } from "../../../../packages/features/work";
+import { createDriverCommand, createDriverCommandV2, DriverWorkflowService, isDriverWorkflowBlockedByForms, isDriverShiftEndBlockedByForms, isOperationalBoundaryPending, nextOperationalBoundaryAt } from "../../../../packages/features/work";
 import { useWorkApplicationRuntime } from "./work-application-runtime-context";
 import { useCancellationFeeWorkspace } from "./use-cancellation-fee-workspace";
 import { useCompletedTripFinancialsWorkspace } from "./use-completed-trip-financials-workspace";
-import { TimelineProjectionService, TimelineEnrichmentQueue, GeoapifyProxyReverseGeocoder } from "../../../../packages/features/timeline";
 
 import { useTripFinancialFormRuntime } from "./trip-financial-form-context";
 import { buildTripHistoryWithBackfills, type TripHistoryRecord } from "../../../../packages/features/logbook";
 import { assertHistoricalTripBackfillV1, type HistoricalTripBackfillV1 } from "../../../../packages/domain/src/historical-trip-backfill";
 import { HISTORICAL_TRIP_BACKFILL_PREFIX } from "../../../../packages/application/src/historical-trip-backfill-service";
 import { recordBrowserDiagnostic } from "../diagnostics";
-import { isNativeTimelineEnrichmentPlatform, scheduleNativeTimelineEnrichment } from "../timeline-enrichment-native";
+import type { LocationEvidenceRecordV1 } from "../../../../packages/domain/src/location-evidence";
+import { useDriverTimeline } from "./use-driver-timeline";
 
 
 export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository: RecordRepository & AtomicRecordRepository) {
@@ -29,6 +28,9 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
   const [driver, setDriver] = useState<DriverStateProjection | null>(null);
   const [workflow, setWorkflow] = useState<DriverWorkflowService | null>(null);
   const [pending, setPending] = useState<{ command: DriverTransitionCommand; status: string; reason?: string }[]>([]);
+  const [gpsEvidencePending, setGpsEvidencePending] = useState(0);
+  const [gpsEvidenceFailed, setGpsEvidenceFailed] = useState(0);
+  const [gpsEvidenceFailures, setGpsEvidenceFailures] = useState<Array<{ eventId: string; reason?: string; transitionAt: string }>>([]);
   const [driverBusy, setDriverBusy] = useState(false);
   const [driverMessage, setDriverMessage] = useState("Restoring driver state…");
   const [hasWorkDriverSelection, setHasWorkDriverSelection] = useState(false);
@@ -39,11 +41,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
     return () => window.clearInterval(timer);
   }, []);
 
-  const gateway = useMemo(() => new NetworkGateway(), []);
-  const enrichmentQueue = useMemo(
-    () => new TimelineEnrichmentQueue(repo, gateway, new GeoapifyProxyReverseGeocoder()),
-    [repo, gateway],
-  );
+  const timeline = useDriverTimeline(repo, workflow);
 
   useEffect(() => { setReady(true); }, []);
 
@@ -68,7 +66,7 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
             service.events(), platformRepository.list<HistoricalTripBackfillV1>(),
           ]);
           if (!live) return;
-          const enqueued = await enrichmentQueue.enqueue(events);
+          const enqueued = await timeline.enqueueEvents(events);
           if (enqueued > 0) {
             window.dispatchEvent(new Event("timeline-enrichment-queue-updated"));
             window.dispatchEvent(new Event("timeline-enrichment-updated"));
@@ -87,6 +85,11 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
         setDriver(restored.snapshot);
         const pendingItems = restored.pending;
         setPending(pendingItems);
+        const initialEvidence = await service.evidence();
+        setGpsEvidencePending(initialEvidence.filter(item => item.status === "pending").length);
+        const initialFailures = failedDriverEvidence(initialEvidence, pendingItems);
+        setGpsEvidenceFailed(initialFailures.length);
+        setGpsEvidenceFailures(initialFailures);
         setDriverMessage(
           pendingItems.length
             ? pendingItems.length + " action(s) awaiting location/recovery"
@@ -94,18 +97,25 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
         );
 
         const refreshWorkflowStatus = () => {
-          void service.pending().then(items => {
+          void Promise.all([service.pending(), service.evidence()]).then(([items, evidence]) => {
             if (!live) return;
             setPending(items);
             const acquiring = items.some(item => item.status === "pending_location");
             const attention = items.find(item => item.status === "needs_attention");
+            const pendingCount = evidence.filter(item => item.status === "pending").length;
+            const failedItems = failedDriverEvidence(evidence, items);
+            setGpsEvidencePending(pendingCount);
+            setGpsEvidenceFailed(failedItems.length);
+            setGpsEvidenceFailures(failedItems);
             setDriverMessage(current => {
-              if (acquiring) return "Action saved · GPS verification continuing in the background";
+              if (acquiring) return "Action recorded · GPS verification continuing in the background";
               if (attention) return attention.reason === "gps_recovery_window_expired"
-                ? "GPS evidence window expired · reissue the action when ready"
+                ? "Action recorded · GPS evidence window expired"
                 : "Action retained · " + (attention.reason ?? "location needs attention");
-              if (/GPS verification|Retry queued|Retrying the original pending action/.test(current)) {
-                return "Recorded securely on this device";
+              if (pendingCount > 0) return "Recorded securely · GPS evidence pending in background";
+              if (failedItems.length > 0) return "Recorded securely · GPS evidence unavailable";
+              if (/GPS verification|Retry queued|Retrying the original pending action|GPS evidence retry/.test(current)) {
+                return "Action remains recorded · GPS evidence verified";
               }
               return current;
             });
@@ -130,6 +140,13 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
             if (!live) return;
             setDriver(state.snapshot);
             setPending(state.pending);
+            void service.evidence().then(evidence => {
+              if (!live) return;
+              setGpsEvidencePending(evidence.filter(item => item.status === "pending").length);
+              const failedItems = failedDriverEvidence(evidence, state.pending);
+              setGpsEvidenceFailed(failedItems.length);
+              setGpsEvidenceFailures(failedItems);
+            });
           });
         };
         window.addEventListener("focus", resumeWorkflow);
@@ -157,27 +174,39 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
       live = false;
       unsubscribe?.();
     };
-  }, [workRuntime, platformRepository]);
+  }, [workRuntime, platformRepository, timeline.enqueueEvents]);
 
   async function retry(eventId: string) {
     if (!workflow || driverBusy) return;
     setDriverBusy(true);
-    setDriverMessage("Retrying the original pending action…");
+    setDriverMessage("Retrying GPS evidence in the background…");
     try {
       const result = await workflow.retryBackground(eventId);
       setDriver(result.snapshot);
       const items = await workflow.pending();
       setPending(items);
+      const evidence = await workflow.evidence();
+      setGpsEvidencePending(evidence.filter(item => item.status === "pending").length);
+      const failedItems = failedDriverEvidence(evidence, items);
+      setGpsEvidenceFailed(failedItems.length);
+      setGpsEvidenceFailures(failedItems);
       const actionItem = items.find(item => item.command.eventId === eventId);
       const stillPending = actionItem?.status === "pending_location";
+      const retriedEvidence = evidence.find(item => item.subjectType === "driver_event" && item.subjectId === eventId);
       setDriverMessage(
-        result.status === "recorded" || (!stillPending && !actionItem)
-          ? "Recovered action recorded"
-          : (result.reason ?? actionItem?.reason) === "gps_recovery_window_expired"
-            ? "GPS evidence window expired · reissue the action when ready"
-            : actionItem?.status === "needs_attention"
-              ? "Action retained · " + (actionItem.reason ?? "location needs attention")
-              : "Retry queued · GPS is being checked in the background",
+        retriedEvidence?.status === "pending"
+          ? "Action remains recorded · GPS evidence retry running in the background"
+          : retriedEvidence?.status === "verified"
+            ? "Action remains recorded · GPS evidence verified"
+            : retriedEvidence?.status === "failed"
+              ? "Action remains recorded · GPS evidence could not be verified"
+              : result.status === "recorded" || (!stillPending && !actionItem)
+                ? "Recovered action recorded"
+                : (result.reason ?? actionItem?.reason) === "gps_recovery_window_expired"
+                  ? "GPS evidence window expired · reissue the action when ready"
+                  : actionItem?.status === "needs_attention"
+                    ? "Action retained · " + (actionItem.reason ?? "location needs attention")
+                    : "Retry queued · GPS is being checked in the background",
       );
     } catch (cause) {
       void recordBrowserDiagnostic({ subsystem: "recovery", operation: "retry_pending_action", failureCategory: "recovery", recoveryResult: "retry_failed" });
@@ -214,6 +243,11 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
       setDriver(result.snapshot);
       const items = await workflow.pending();
       setPending(items);
+      const evidence = await workflow.evidence();
+      setGpsEvidencePending(evidence.filter(item => item.status === "pending").length);
+      const failedItems = failedDriverEvidence(evidence, items);
+      setGpsEvidenceFailed(failedItems.length);
+      setGpsEvidenceFailures(failedItems);
       const actionItem = items.find(item => item.command.eventId === command.eventId);
       const stillPending = actionItem?.status === "pending_location";
       setDriverMessage(
@@ -260,32 +294,33 @@ export function useDriverWorkspace(runtime: RuntimeRegistry, platformRepository:
     cancellationFees.pendingCancellationFees.length === 0 &&
     completedTripFinancials.pendingCompletedTripFinancials.length === 0 &&
     !cancellationFees.cancellationFeeBusy && !completedTripFinancials.completedTripFinancialBusy;
-  // A pending Fare does not block other actions: that product rule remains explicitly unresolved.
-  const pendingBlocksWorkflow = pendingBoundary || pending.some((item) => item.reason !== "gps_recovery_window_expired") ||
-    cancellationFees.pendingCancellationFees.length > 0 || cancellationFees.cancellationFeeBusy;
+  const pendingBlocksWorkflow = isDriverWorkflowBlockedByForms({
+    cancellationFeesReady: cancellationFees.obligationsReady,
+    completedTripFinancialsReady: completedTripFinancials.obligationsReady,
+    pendingCancellationFees: cancellationFees.pendingCancellationFees.length,
+    pendingCompletedTripFinancials: completedTripFinancials.pendingCompletedTripFinancials.length,
+    cancellationFeeBusy: cancellationFees.cancellationFeeBusy,
+    completedTripFinancialBusy: completedTripFinancials.completedTripFinancialBusy,
+    pendingDriverIntents: pending.filter(item => item.reason !== "gps_recovery_window_expired").length,
+    pendingBoundary,
+  });
+  const pendingBlocksShiftEnd = isDriverShiftEndBlockedByForms({
+    cancellationFeesReady: cancellationFees.obligationsReady,
+    completedTripFinancialsReady: completedTripFinancials.obligationsReady,
+    pendingCancellationFees: cancellationFees.pendingCancellationFees.length,
+    pendingCompletedTripFinancials: completedTripFinancials.pendingCompletedTripFinancials.length,
+    cancellationFeeBusy: cancellationFees.cancellationFeeBusy,
+    completedTripFinancialBusy: completedTripFinancials.completedTripFinancialBusy,
+    pendingDriverIntents: pending.filter(item => item.reason !== "gps_recovery_window_expired").length,
+    pendingBoundary: false,
+  });
 
 
-  const loadTimeline = useCallback(async (fromDate: string, toDate: string, _signal?: AbortSignal) => {
-    if (!workflow) throw new Error("Work history is still loading");
-    const readModel = await new TimelineProjectionService({ listEvents: () => workflow.events() })
-      .read(new Date().toISOString());
-    const visibleEventIds = new Set(readModel.projection.calendarDays
-      .filter(day => day.date >= fromDate && day.date <= toDate)
-      .flatMap(day => day.eventIds));
-    const visibleEvents = readModel.events.filter(event => visibleEventIds.has(event.eventId));
-    const locations = (async () => {
-      if (!enrichmentQueue) return {};
-      const enqueued = await enrichmentQueue.enqueue(visibleEvents);
-      if (isNativeTimelineEnrichmentPlatform() && enqueued > 0) await scheduleNativeTimelineEnrichment(true).catch(() => undefined);
-      else if (enqueued > 0) window.dispatchEvent(new Event("timeline-enrichment-queue-updated"));
-      return enrichmentQueue.locations(visibleEvents.map(event => event.eventId));
-    })();
-    return { model: readModel, locations };
-  }, [workflow, enrichmentQueue]);
+  const loadTimeline = timeline.loadTimeline;
 
 
   return {
-    repo, error, ready, driver, tripHistory, pending, pendingBlocksWorkflow, pendingBoundary, boundaryAt, driverBusy, driverMessage,
+    repo, error, ready, driver, tripHistory, pending, gpsEvidencePending, gpsEvidenceFailed, gpsEvidenceFailures, pendingBlocksWorkflow, pendingBlocksShiftEnd, pendingBoundary, boundaryAt, driverBusy, driverMessage,
     ...cancellationFees,
     ...completedTripFinancials,
     shiftOn, tripOn, localClock, elapsed,
@@ -306,4 +341,15 @@ function refreshWorkDriverSelection(
   void selection.getSelectedDriver().then(value => {
     if (isLive()) setConfigured(!!value?.driverId);
   });
+}
+
+function failedDriverEvidence(
+  evidence: readonly LocationEvidenceRecordV1[],
+  pending: readonly { command: DriverTransitionCommand }[],
+): Array<{ eventId: string; reason?: string; transitionAt: string }> {
+  const pendingIds = new Set(pending.map(item => item.command.eventId));
+  return evidence.filter(item => item.subjectType === "driver_event" && item.status === "failed" &&
+    !pendingIds.has(item.subjectId)).map(item => ({
+      eventId: item.subjectId, reason: item.reason, transitionAt: item.transitionAt,
+    }));
 }

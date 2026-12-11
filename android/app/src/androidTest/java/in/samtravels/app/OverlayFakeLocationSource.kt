@@ -18,7 +18,7 @@ internal class OverlayFakeLocationSource : DriverLocationSource {
 
     override fun bestProvider(): String = "gps"
 
-    @Synchronized override fun requestLocationUpdates(provider: String, listener: LocationListener, looper: Looper) {
+    @Synchronized override fun requestLocationUpdates(provider: String, listener: LocationListener, looper: Looper?) {
         assertEquals("Overlay GPS callbacks must be delivered on the main looper", Looper.getMainLooper(), looper)
         requestCount += 1
         activeListeners.add(listener)
@@ -41,5 +41,11 @@ internal class OverlayFakeLocationSource : DriverLocationSource {
     @Synchronized fun deliver(location: Location) {
         val active = listener ?: error("overlay_location_listener_not_registered")
         active.onLocationChanged(location)
+    }
+
+    @Synchronized fun deliverAll(location: Location) {
+        val active = activeListeners.toList()
+        if (active.isEmpty()) error("overlay_location_listener_not_registered")
+        active.forEach { it.onLocationChanged(location) }
     }
 }

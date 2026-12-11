@@ -2,10 +2,16 @@ package `in`.samtravels.app
 
 import org.json.JSONObject
 import java.time.Instant
-import kotlin.math.abs
 
 /** Pure driver transition and GPS policy shared by native persistence callers. */
 object DriverTransitionPolicy {
+    private val gpsRequiredEventTypes = setOf(
+        "shift_start", "shift_end", "trip_start", "trip_end", "ride_cancel",
+        "trip_create", "start_ride", "end_ride", "cancel_ride",
+    )
+
+    fun requiresGpsEvidence(eventType: String): Boolean = eventType in gpsRequiredEventTypes
+
     fun swipeEvent(state: String): String? = when (state) {
         "shift_active" -> "trip_create"
         "going_to_pickup" -> "start_ride"
@@ -30,23 +36,15 @@ object DriverTransitionPolicy {
         val latitude = gps.optDouble("latitude", Double.NaN)
         val longitude = gps.optDouble("longitude", Double.NaN)
         val accuracy = gps.optDouble("horizontalAccuracyM", Double.NaN)
-
-        require(
-            latitude.isFinite() && longitude.isFinite()
-                && latitude in -90.0..90.0 && longitude in -180.0..180.0,
-        ) { "invalid_gps_coordinates" }
-        require(accuracy.isFinite() && accuracy >= 0.0 && accuracy <= MAX_ACCURACY_METRES) {
-            "gps_accuracy_exceeds_50m"
+        require(gps.optString("provider").isNotBlank()) { "invalid_gps_provider" }
+        val fixAt = runCatching { Instant.parse(gps.getString("fixAt")).toEpochMilli() }.getOrElse {
+            throw IllegalArgumentException("invalid_fix_timestamp")
         }
-
-        val fixAt = Instant.parse(gps.getString("fixAt"))
-        val transitionAt = Instant.parse(transitionAtValue)
-        require(fixAt.toEpochMilli() <= now.toEpochMilli() + FUTURE_TOLERANCE_MILLIS) {
-            "gps_fix_from_future"
-        }
-        require(abs(fixAt.toEpochMilli() - transitionAt.toEpochMilli()) <= MAX_FIX_AGE_MILLIS) {
-            "gps_fix_outside_30s_window"
-        }
+        val reason = LocationEvidencePolicy.failureReason(
+            latitude, longitude, accuracy, fixAt, transitionAtValue, now.toEpochMilli(),
+            LocationEvidencePolicy.DRIVER_EVENT_WINDOW_MILLIS,
+        )
+        require(reason == null) { reason ?: "invalid_gps_evidence" }
     }
 
     /** Candidate fixes are sampled repeatedly; only evidence satisfying the event policy may finish acquisition. */
@@ -56,7 +54,4 @@ object DriverTransitionPolicy {
             true
         }.getOrDefault(false)
 
-    private const val MAX_ACCURACY_METRES = 50.0
-    private const val MAX_FIX_AGE_MILLIS = 30_000L
-    private const val FUTURE_TOLERANCE_MILLIS = 5_000L
 }

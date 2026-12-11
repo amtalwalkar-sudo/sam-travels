@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { DriverEvent } from "../../../domain/src/driver-workflow";
+import { requiresDriverGpsEvidence, type DriverEvent } from "../../../domain/src/driver-workflow";
 import type { TimelineMetric, TimelineMetricId, TimelineShiftProjection } from "../../../domain/src/timeline";
 import type { TimelineScreenContext } from "./timeline-screen-model";
 import type { TimelineLocationEnrichment, TimelineLocationMap } from "../application/timeline-reverse-geocoding";
@@ -10,9 +10,9 @@ import { timelineShiftDisplayStatus } from "./timeline-shift-status";
 import { TimelineScreenShell, type TimelineDaySectionModel } from "./TimelineScreenShell";
 import type { TimelineEventCardModel } from "./TimelineEventCard";
 import { indiaCalendarDate, moveTimelineDate, timelineWeekStart, formatTimelineDate, formatTimelineWeekday, formatTimelineEventTime } from "./timeline-date";
-function eventTitle(event: DriverEvent): string {
+export function eventTitle(event: DriverEvent): string {
   const names: Record<string, string> = {
-    shift_start: "Shift started", shift_end: "Shift ended",
+    shift_start: "Shift started", shift_end: "Shift ended", shift_rotate: "04:00 shift rotation",
     trip_create: "Pickup started", start_ride: "Ride started",
     end_ride: "Ride completed", cancel_ride: "Pickup cancelled",
     trip_start: "Ride started", trip_end: "Ride completed", ride_cancel: "Ride cancelled",
@@ -76,11 +76,13 @@ function ShiftSummary({ shift, onOpen }: { shift: TimelineShiftProjection; onOpe
   </section>;
 }
 
-function locationLabel(event: DriverEvent, location?: TimelineLocationEnrichment): string {
+export function locationLabel(event: DriverEvent, location?: TimelineLocationEnrichment): string {
   if (location?.status === "resolved") return location.label ?? "Location captured · place name not available";
   if (location?.status === "pending") return "Location captured · place name pending";
+  if (location?.status === "not_found") return "Location captured · no place name found";
   if (location?.status === "unavailable") return "Location captured · place name will retry";
-  return event.gps ? "Location captured · name not available" : "Location not available";
+  if (event.gps) return "Location captured · name not available";
+  return requiresDriverGpsEvidence(event.command.eventType) ? "Location not available" : "GPS not required for this shift rotation";
 }
 function eventDescription(event: DriverEvent, allEvents: readonly DriverEvent[]): string {
   const kind = event.command.eventType;
@@ -99,12 +101,18 @@ function eventDescription(event: DriverEvent, allEvents: readonly DriverEvent[])
     return minutes === undefined ? "Ride duration unavailable" : "Ride duration · " + durationLabel(minutes);
   }
   if (kind === "trip_create") return "Pickup journey started";
+  if (kind === "shift_rotate") return "04:00 boundary confirmed · logical shift rotated";
   if (kind === "shift_start" || kind === "shift_end") return "Recorded driver action";
   return "Recorded system activity";
 }
-function eventKind(event: DriverEvent): TimelineEventCardModel["kind"] {
+export function eventEvidenceLabel(event: DriverEvent, hasLocation: boolean, locationsLoaded: boolean): string {
+  if (event.gps || hasLocation) return "GPS evidence is attached to this event";
+  if (!requiresDriverGpsEvidence(event.command.eventType)) return "GPS evidence not required for this event";
+  return locationsLoaded ? "GPS evidence not available" : "Checking GPS evidence…";
+}
+export function eventKind(event: DriverEvent): TimelineEventCardModel["kind"] {
   const kind = event.command.eventType;
-  if (kind === "shift_start" || kind === "shift_end") return "shift";
+  if (kind === "shift_start" || kind === "shift_end" || kind === "shift_rotate") return "shift";
   if (kind === "trip_create") return "pickup";
   if (kind === "start_ride" || kind === "end_ride" || kind === "trip_start" || kind === "trip_end") return "ride";
   if (kind === "cancel_ride" || kind === "ride_cancel") return "cancelled";
@@ -112,7 +120,7 @@ function eventKind(event: DriverEvent): TimelineEventCardModel["kind"] {
 }
 
 type LoadedTimeline = Awaited<ReturnType<TimelineScreenContext["loadTimeline"]>>;
-type TimelineModel = LoadedTimeline["model"] & { locations: TimelineLocationMap };
+type TimelineModel = LoadedTimeline["model"] & { locations: TimelineLocationMap; locationsLoaded: boolean };
 
 export function TimelineScreen({ context }: { context: TimelineScreenContext }) {
   const [mode, setMode] = useState<TimelinePeriodMode>("day");
@@ -158,11 +166,16 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
     try {
       const result = await context.loadTimeline(fromDate, toDate, controller.signal);
       if (requestId !== requestSequence.current) return;
-      setModel({ ...result.model, locations: {} });
+      setModel({ ...result.model, locations: {}, locationsLoaded: false });
       void result.locations.then(locations => {
-        if (requestId === requestSequence.current) setModel(current => current ? { ...current, locations } : current);
+        if (requestId === requestSequence.current) {
+          setModel(current => current ? { ...current, locations, locationsLoaded: true } : current);
+        }
       }).catch(() => {
         // Optional locality enrichment never blocks or invalidates core history.
+        if (requestId === requestSequence.current) {
+          setModel(current => current ? { ...current, locationsLoaded: true } : current);
+        }
       }).finally(() => {
         if (requestId === requestSequence.current && activeRequest.current === controller) activeRequest.current = null;
       });
@@ -207,6 +220,17 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
 
   const allEvents = model?.events ?? [];
   const eventById = useMemo(() => new Map(allEvents.map(event => [event.eventId, event])), [model]);
+
+  // Event detail can open before asynchronous Timeline locality reads finish.
+  // Reconcile the visible evidence statement when the independent sidecar map arrives.
+  useEffect(() => {
+    if (!selectedEvent || !model?.locationsLoaded) return;
+    const source = eventById.get(selectedEvent.eventId);
+    if (!source) return;
+    const evidence = eventEvidenceLabel(source, !!model.locations[selectedEvent.eventId], true);
+    setSelectedEvent(current => current && current.evidence !== evidence
+      ? { ...current, evidence } : current);
+  }, [selectedEvent?.eventId, selectedEvent?.evidence, model?.locations, model?.locationsLoaded, eventById]);
   const shiftByEvent = useMemo(() => {
     const map = new Map<string, TimelineShiftProjection>();
     for (const shift of model?.projection.logicalShifts ?? []) {
@@ -287,15 +311,17 @@ export function TimelineScreen({ context }: { context: TimelineScreenContext }) 
     if (!event) return;
     const location = locationLabel(event, model?.locations[eventId]);
     setSelectedEvent({
+      eventId,
       title: eventTitle(event),
       category: eventKind(event).toUpperCase(),
       status: event.command.eventType === "cancel_ride" || event.command.eventType === "ride_cancel"
         ? "Cancelled attempt" : event.command.eventType === "end_ride" || event.command.eventType === "trip_end"
-          ? "Completed" : "Recorded",
+          ? "Completed" : event.command.eventType === "shift_rotate" ? "Shift rotated" : "Recorded",
       time: formatTimelineEventTime(event.command.transitionAt) + " · " + formatTimelineDate(selectedDate),
       duration: eventDescription(event, allEvents),
       location,
-      evidence: event.gps ? "GPS evidence is attached to this event" : "GPS evidence not available",
+      evidence: eventEvidenceLabel(event, !!model?.locations[eventId], !!model?.locationsLoaded),
+      odometerKm: event.command.odometer?.readingKm,
       fare: "Not available from the current public Timeline detail contract",
     });
   };

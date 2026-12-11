@@ -1,38 +1,118 @@
-/* Replaceable, driver-first Work presentation. The shell styles opaque slots only. */
-.work-screen-shell{width:100%;max-width:720px;margin:0 auto;padding:8px 0 28px;display:grid;gap:14px}
-.work-screen-header{padding:24px 22px 20px;border-radius:22px;background:linear-gradient(145deg,#102d3c 0%,#194c58 100%);color:#fff;box-shadow:0 12px 32px rgba(16,45,60,.16)}
+/* Drive / Work screen presentation only. No workflow or interaction rules live here. */
+.work-screen-shell{
+  --work-ink:#183847;
+  --work-muted:#687d87;
+  --work-line:#e3ebee;
+  --work-soft:#f5f8f9;
+  --work-accent:#176b59;
+  width:100%;max-width:720px;margin:0 auto;padding:10px 0 28px;
+  display:grid;gap:13px
+}
+.work-screen-header{
+  padding:21px 22px 19px;border-radius:20px;
+  background:linear-gradient(145deg,#102d3c 0%,#194c58 100%);
+  color:#fff;box-shadow:0 10px 26px rgba(16,45,60,.13)
+}
 .work-screen-title .work-screen-eyebrow{display:block;color:#b9d4d8;font-size:10px;font-weight:800;letter-spacing:.14em}
-.work-screen-title h1{margin:8px 0 5px;color:#fff;font-size:clamp(30px,7vw,42px);line-height:1.05;letter-spacing:-1.3px}
-.work-screen-title p{margin:0;color:#d2e1e3;font-size:13px;line-height:1.5}
+.work-screen-title h1{margin:7px 0 5px;color:#fff;font-size:clamp(28px,6vw,36px);line-height:1.05;letter-spacing:-1px}
+.work-screen-title p{margin:0;color:#d2e1e3;font-size:12px;line-height:1.5}
 .work-screen-status{min-width:0}
-.work-local-status{display:flex;align-items:center;gap:10px;padding:11px 14px;border:1px solid #e4c98e;border-radius:13px;background:#fff8e9;color:#79561d;font-size:12px;line-height:1.45}
-.work-local-status.is-ready{border-color:#cce4d5;background:#eff8f2;color:#286044}
-.work-local-status-indicator{width:9px;height:9px;flex:0 0 9px;border-radius:50%;background:currentColor}
-.work-screen-workflow{min-width:0}
-.work-driver-card{margin:0;padding:20px;border:1px solid #e2e9ec;border-radius:22px;background:#fff;box-shadow:0 10px 32px rgba(20,49,62,.07)}
-.work-driver-card .driver-head{align-items:flex-start;gap:12px}
-.work-driver-card .driver-head small{font-size:10px;font-weight:800;letter-spacing:.12em;color:#72838b}
-.work-driver-card .driver-head h2{margin:7px 0 0;color:#183847;font-size:25px;line-height:1.12;letter-spacing:-.5px;text-transform:capitalize}
-.work-driver-card .driver-message{min-height:0;margin:12px 0;padding:10px 12px;border-radius:12px;background:#f3f7f8;color:#526872;font-size:12px;line-height:1.5}
-.work-driver-card .driver-odometer-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0;padding:14px;border:1px solid #e4ecef;border-radius:14px;background:#f7fafb}
+.work-local-status{display:flex;align-items:center;gap:9px;min-height:42px;padding:10px 13px;border:1px solid #e8d8b6;border-radius:12px;background:#fff9ed;color:#795b28;font-size:11px;line-height:1.4}
+.work-local-status.is-ready{border-color:#cfe5d7;background:#f0f8f3;color:#286044}
+.work-local-status-indicator{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:currentColor}
+.work-screen-workflow,.work-screen-extensions{min-width:0}
+.work-driver-card{
+  display:flex;flex-direction:column;gap:0;margin:0;padding:18px;
+  border:1px solid var(--work-line);border-radius:19px;background:#fff;
+  box-shadow:0 5px 20px rgba(20,49,62,.055);color:var(--work-ink)
+}
+.work-driver-card .driver-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.work-driver-card .driver-head>div{min-width:0}
+.work-driver-card .driver-head small{font-size:9px;font-weight:800;letter-spacing:.13em;color:#7b8d95}
+.work-driver-card .driver-head h2{margin:5px 0 0;color:var(--work-ink);font-size:23px;line-height:1.15;letter-spacing:-.45px;text-transform:capitalize}
+.work-driver-card .driver-message{min-height:0;margin:12px 0 0;padding:11px 12px;border:1px solid #eaf0f2;border-radius:11px;background:#f6f9fa;color:#526872;font-size:12px;line-height:1.5}
+.work-driver-card>.driver-note[aria-live],
+.work-driver-card>.driver-note[role="status"]{
+  display:block;margin:9px 0 0;padding:10px 12px;border:1px solid #e7edf0;
+  border-radius:11px;background:#f7f9fa;color:#586f79;font-size:11px;line-height:1.5
+}
+.work-driver-card>.pending-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;padding:10px 11px;border:1px solid #f0e3c9;border-radius:11px;background:#fffbf3;color:#705b36;font-size:11px}
+.work-driver-card .pending-expired{color:#896b39;font-size:10px;line-height:1.45}
+.work-driver-card .driver-odometer-summary{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  margin:14px 0 0;padding:13px 14px;border:1px solid #e4ecef;
+  border-radius:13px;background:var(--work-soft)
+}
 .work-driver-card .driver-odometer-summary small{font-size:9px;font-weight:800;letter-spacing:.08em;color:#72838b}
-.work-driver-card .driver-odometer-summary strong{color:#183847;font-size:20px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.work-driver-card .driver-selection{display:grid;gap:7px;width:100%;margin:12px 0;color:#435964;font-size:12px;font-weight:700}
-.work-driver-card .driver-selection input,.work-driver-card .driver-selection select,.work-driver-card .pending-row input,.work-driver-card .pending-row select{width:100%;min-width:0;min-height:52px;padding:12px 14px;border:1px solid #d5e0e5;border-radius:13px;background:#fbfcfd;color:#18313d;font:inherit;font-size:16px}
-.work-driver-card input:focus-visible,.work-driver-card select:focus-visible,.work-driver-card button:focus-visible{outline:3px solid #72aeb8;outline-offset:2px}
-.work-driver-card .driver-actions-stateful{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:14px}
-.work-driver-card .primary-action,.work-driver-card .secondary-action,.work-driver-card .cancel-trip-action{width:100%;min-height:56px;border-radius:14px;font-size:15px;font-weight:800}
-.work-driver-card .primary-action{background:#176b59;color:#fff}
+.work-driver-card .driver-odometer-summary strong{color:var(--work-ink);font-size:19px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.work-driver-card>.driver-note[role="alert"]{margin:12px 0 0;padding:11px 12px;border:1px solid #f0d9d5;border-radius:11px;background:#fff6f4;color:#914b42;font-size:11px;line-height:1.55}
+.work-driver-card .driver-actions-stateful{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:11px;
+  margin-top:14px;padding:14px;border:1px solid #e8eef0;border-radius:15px;background:#fbfcfc
+}
+.work-driver-card .driver-selection{display:grid;gap:6px;width:100%;margin:0;color:#435964;font-size:11px;font-weight:750}
+.work-driver-card .driver-selection input,
+.work-driver-card .driver-selection select,
+.work-driver-card .pending-row input,
+.work-driver-card .pending-row select{
+  width:100%;min-width:0;min-height:48px;padding:11px 12px;
+  border:1px solid #d7e1e5;border-radius:11px;background:#fff;color:#18313d;
+  font:inherit;font-size:16px
+}
+.work-driver-card input:focus-visible,.work-driver-card select:focus-visible,.work-driver-card button:focus-visible{
+  outline:3px solid #72aeb8;outline-offset:2px
+}
+.work-driver-card .driver-actions-stateful>.driver-note{margin:0;color:#71838b;font-size:10px;line-height:1.5}
+.work-driver-card .primary-action,
+.work-driver-card .secondary-action,
+.work-driver-card .cancel-trip-action{
+  width:100%;min-height:50px;padding:12px 15px;border:0;border-radius:12px;
+  font-size:13px;font-weight:800;cursor:pointer
+}
+.work-driver-card .primary-action{background:var(--work-accent);color:#fff}
 .work-driver-card .secondary-action{background:#eaf1f3;color:#244b58}
-.work-driver-card .cancel-trip-action{min-height:52px;border:1px solid #f0d8d5;border-radius:14px;background:#fff5f3;color:#a23e35;font-size:14px;font-weight:750}
-.work-driver-card .driver-note{margin-top:10px;color:#71838b;font-size:11px}
-.work-driver-card .pending-list{margin-top:18px;padding-top:16px;border-top:1px solid #e9eff1}
-.work-driver-card .pending-list>strong{display:block;margin-bottom:6px;color:#203d49;font-size:14px}
-.work-driver-card .pending-list>p{margin:0 0 12px;color:#637780;font-size:12px;line-height:1.55}
-.work-driver-card .pending-row{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:10px;padding:14px 0;border-bottom:1px solid #edf1f2;color:#334e59;font-size:13px}
-.work-driver-card .pending-row label{display:grid;gap:7px;font-weight:700}
-.work-driver-card .pending-row button{min-height:50px;border-radius:13px;background:#176b59;color:#fff;font-size:13px}
-.work-screen-extensions{min-width:0}
-@media(min-width:700px){.work-screen-shell{padding-top:18px}.work-driver-card{padding:24px}}
-@media(max-width:380px){.work-screen-header{padding:21px 18px}.work-driver-card{padding:16px}.work-driver-card .driver-odometer-summary{align-items:flex-start;flex-direction:column;gap:6px}}
-@media(prefers-reduced-motion:reduce){.work-screen-shell *{scroll-behavior:auto!important;transition:none!important}}
+.work-driver-card .cancel-trip-action{border:1px solid #f0d8d5;background:#fff5f3;color:#a23e35}
+.work-driver-card .primary-action:disabled,
+.work-driver-card .secondary-action:disabled,
+.work-driver-card .cancel-trip-action:disabled,
+.work-driver-card .pending-row button:disabled{opacity:.48;cursor:not-allowed}
+.work-driver-card .swipe-action-bar{display:grid;gap:8px;padding:12px;border:1px solid #dce9e8;border-radius:12px;background:#f2f8f7}
+.work-driver-card .swipe-action-label{color:#48636c;font-size:11px;font-weight:650}
+.work-driver-card .swipe-action-label strong{color:#174f48}
+.work-driver-card .swipe-action-range{width:100%;min-height:34px;margin:0;accent-color:var(--work-accent);touch-action:pan-y}
+.work-driver-card .swipe-action-hint{color:#7b8e94;font-size:10px;text-align:center}
+.work-driver-card .swipe-action-bar.is-disabled{opacity:.55}
+.work-driver-card .pending-list{display:grid;gap:0;margin-top:14px;padding:13px 13px 4px;border:1px solid #e8eef0;border-radius:14px;background:#fff}
+.work-driver-card .pending-list>strong{display:block;margin-bottom:5px;color:#203d49;font-size:13px}
+.work-driver-card .pending-list>p{margin:0 0 8px;color:#637780;font-size:11px;line-height:1.5}
+.work-driver-card .pending-list .pending-row{
+  display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:9px;
+  padding:11px 0;border:0;border-top:1px solid #edf1f2;border-radius:0;
+  background:transparent;color:#334e59;font-size:12px
+}
+.work-driver-card .pending-list .pending-row label{display:grid;gap:6px;font-size:11px;font-weight:750}
+.work-driver-card .pending-list .pending-row button{
+  width:100%;min-height:46px;padding:10px 12px;border:0;border-radius:11px;
+  background:var(--work-accent);color:#fff;font-size:12px;font-weight:800
+}
+.work-driver-card .pending-list details{padding:10px 0;border-top:1px solid #edf1f2}
+.work-driver-card .pending-list summary{color:#45616c;font-size:11px;font-weight:750;cursor:pointer}
+.work-driver-card .pending-list details label{display:grid;gap:6px;margin-top:10px;color:#435964;font-size:11px;font-weight:700}
+.work-driver-card .pending-list .pending-row>small{color:#647981;font-size:10px;line-height:1.5}
+.work-driver-card .pending-list .pending-row>small:only-child{padding:3px 0}
+@media(min-width:700px){
+  .work-screen-shell{padding-top:16px;gap:14px}
+  .work-driver-card{padding:21px}
+  .work-driver-card .driver-actions-stateful{padding:16px}
+}
+@media(max-width:440px){
+  .work-screen-header{padding:19px 18px}
+  .work-driver-card{padding:15px}
+  .work-driver-card .driver-head h2{font-size:21px}
+  .work-driver-card .driver-odometer-summary{align-items:flex-start;flex-direction:column;gap:5px}
+  .work-driver-card>.pending-row{align-items:flex-start;flex-direction:column}
+  .work-driver-card .pending-list{padding:12px 11px 4px}
+}
+@media(prefers-reduced-motion:reduce){
+  .work-screen-shell *{scroll-behavior:auto!important;transition:none!important}
+}

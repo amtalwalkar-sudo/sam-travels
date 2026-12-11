@@ -216,10 +216,18 @@ try {
   assert.equal(committedEvents.length, 9, "the rendered journey must commit all nine Work events");
   assert.deepEqual(committedEvents.map(event => event.command.eventType),
     ["shift_start", "trip_create", "start_ride", "end_ride", "trip_create", "cancel_ride", "shift_end", "shift_start", "trip_create"]);
-  assert.equal(new Set(committedEvents.map(event => event.gps.fixAt)).size, 9,
-    "each persisted Work event must retain its own GPS fix timestamp");
-  assert.equal(new Set(committedEvents.map(event => event.gps.latitude)).size, 9,
-    "each persisted Work event must retain its own independently acquired coordinates");
+  const evidenceRows = await readBrowserRecords(page);
+  const evidenceByEventId = new Map(committedEvents.map(event => {
+    const row = evidenceRows.find(item => item.id === "location-evidence:driver_event:" + event.eventId);
+    assert.ok(row, "every committed Work event must have an independent GPS evidence sidecar: " + event.command.eventType);
+    assert.equal(row.data.status, "verified", "every simulated successful GPS capture must be verified");
+    return [event.eventId, row.data.gps];
+  }));
+  const evidenceFixes = committedEvents.map(event => evidenceByEventId.get(event.eventId));
+  assert.equal(new Set(evidenceFixes.map(fix => fix.fixAt)).size, 9,
+    "each independent GPS evidence sidecar must retain its own fix timestamp");
+  assert.equal(new Set(evidenceFixes.map(fix => fix.latitude)).size, 9,
+    "each independent GPS evidence sidecar must retain its own independently acquired coordinates");
   assert.equal(await page.evaluate(() => Number(localStorage.getItem("__workflow_geo_calls") || "0")), 12,
     "each committed event plus the three deliberate failed-and-retried GPS attempts (initial shift start, trip creation and shift end) must acquire its own fix request");
   await page.waitForFunction(async eventIds => {
@@ -242,7 +250,8 @@ try {
     assert.ok(row, "every committed Work location source must enter Timeline enrichment: " + source.command.eventType);
     assert.deepEqual(
       [row.data.eventId, row.data.latitude, row.data.longitude, row.data.fixAt, row.data.createdAt],
-      [source.eventId, source.gps.latitude, source.gps.longitude, source.gps.fixAt, source.committedAt],
+      [source.eventId, evidenceByEventId.get(source.eventId).latitude, evidenceByEventId.get(source.eventId).longitude,
+        evidenceByEventId.get(source.eventId).fixAt, source.committedAt],
       "Timeline enrichment must retain the exact source event and GPS evidence: " + source.command.eventType,
     );
   }
@@ -276,9 +285,21 @@ try {
 
   await page.locator('input[type="range"][aria-label="Swipe to Going to pickup"]').press("End");
   await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
-  await page.locator('input[type="range"][aria-label="Swipe to Start trip"]').press("End");
-  await page.getByRole("heading", { name: "Trip Active", exact: true }).waitFor({ state: "visible" });
-  await page.locator('input[type="range"][aria-label="Swipe to End trip"]').press("End");
+  const startTripSwipe = page.locator('input[type="range"][aria-label="Swipe to Start trip"]');
+  await startTripSwipe.waitFor({ state: "visible" });
+  await page.waitForFunction(() => {
+    const control = document.querySelector('input[type="range"][aria-label="Swipe to Start trip"]');
+    return control instanceof HTMLInputElement && !control.disabled;
+  }, null, { timeout: 15000 });
+  await startTripSwipe.press("End");
+  await page.getByRole("heading", { name: "Trip Active", exact: true }).waitFor({ state: "visible", timeout: 15000 });
+  const endTripSwipe = page.locator('input[type="range"][aria-label="Swipe to End trip"]');
+  await endTripSwipe.waitFor({ state: "visible" });
+  await page.waitForFunction(() => {
+    const control = document.querySelector('input[type="range"][aria-label="Swipe to End trip"]');
+    return control instanceof HTMLInputElement && !control.disabled;
+  }, null, { timeout: 15000 });
+  await endTripSwipe.press("End");
   try {
     await page.getByText("Fare and trip financials required", { exact: true }).waitFor({ state: "visible", timeout: 15000 });
   } catch (cause) {
@@ -322,20 +343,15 @@ try {
   await page.getByRole("button", { name: "Start shift", exact: true }).waitFor({ state: "visible" });
   const shiftEndEvent = await page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");
-    const db = await new Promise((resolve, reject) => {
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    const rows = await new Promise((resolve, reject) => {
+    const db = await new Promise((resolve, reject) => { request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
+    const events = await new Promise((resolve, reject) => {
       const read = db.transaction("driverEvents", "readonly").objectStore("driverEvents").getAll();
-      read.onsuccess = () => resolve(read.result);
-      read.onerror = () => reject(read.error);
+      read.onsuccess = () => resolve(read.result); read.onerror = () => reject(read.error);
     });
     db.close();
-    return rows.find(event => event.command.eventType === "shift_end" &&
-      event.command.odometer?.readingKm === 1010) ?? null;
+    return events.find(item => item.command.eventType === "shift_end" && item.command.odometer?.readingKm === 1010) ?? null;
   });
-  assert.ok(shiftEndEvent?.gps?.fixAt, "End Shift must commit its own event-scoped GPS evidence");
+  assert.ok(shiftEndEvent, "End Shift must commit its business event independently of GPS");
   assert.equal(shiftEndEvent.command.odometer.readingKm, 1010, "End Shift must persist the submitted authoritative odometer");
   await page.waitForFunction(async expected => {
     const request = indexedDB.open("sam-travels-browser");
@@ -349,25 +365,27 @@ try {
       read.onerror = () => reject(read.error);
     });
     db.close();
+    const evidence = rows.find(item => item.id === "location-evidence:driver_event:" + expected.eventId);
     const row = rows.find(item => item.id === "timeline-enrichment:" + expected.eventId);
-    return row?.data?.fixAt === expected.fixAt && row?.data?.createdAt === expected.createdAt;
-  }, {
-    eventId: shiftEndEvent.eventId,
-    fixAt: shiftEndEvent.gps.fixAt,
-    createdAt: shiftEndEvent.committedAt,
-  }, { timeout: 15000 });
+    return evidence?.data?.status === "verified" && row?.data?.fixAt === evidence.data.gps?.fixAt && row?.data?.createdAt === expected.createdAt;
+  }, { eventId: shiftEndEvent.eventId, createdAt: shiftEndEvent.committedAt }, { timeout: 15000 });
+  const shiftEndEvidence = (await readBrowserRecords(page)).find(row =>
+    row.id === "location-evidence:driver_event:" + shiftEndEvent.eventId)?.data;
+  const shiftEndGps = shiftEndEvidence?.gps;
+  assert.equal(shiftEndEvidence.status, "verified", "End Shift must persist verified GPS in its independent sidecar");
+  assert.ok(shiftEndGps?.fixAt, "End Shift GPS sidecar must retain its own fix timestamp");
   const shiftEndEnrichment = (await readBrowserRecords(page)).find(
     row => row.id === "timeline-enrichment:" + shiftEndEvent.eventId,
   );
   assert.deepEqual(
     [shiftEndEnrichment?.data?.fixAt, shiftEndEnrichment?.data?.createdAt],
-    [shiftEndEvent.gps.fixAt, shiftEndEvent.committedAt],
-    "End Shift GPS evidence must reach Timeline enrichment without changing its event timestamp",
+    [shiftEndGps.fixAt, shiftEndEvent.committedAt],
+    "End Shift GPS sidecar must reach Timeline enrichment without changing its event timestamp",
   );
 
   console.log("Rendered Timeline acceptance passed: day/week navigation, seven-day selection, persisted Work event readback, event details, GPS evidence and refresh verified.");
   console.log("Rendered End Shift acceptance passed: trip financial completion, shift-end odometer, event-scoped GPS and persisted return to idle verified.");
-  console.log("Rendered Work acceptance passed: Fare and cancellation submissions return to shift_active, manual swipes alone create subsequent trips, Admin fare correction, immutable Work/GPS events, actor provenance and seven committed event fixes plus one failed/retried GPS acquisition verified.");
+  console.log("Rendered Work acceptance passed: Fare/cancellation, manual swipes, immutable events, GPS sidecars and retries verified.");
 } finally {
   await browser?.close();
   try { process.kill(-server.pid, "SIGTERM"); } catch { server.kill("SIGTERM"); }

@@ -1,12 +1,12 @@
 # Admin End-to-End Implementation Plan
 
-> **Product amendment — 2026-12-04:** The former Admin-person and multi-vehicle/multi-driver model is retired for this product. Sam Travels is a single-business, single-car, single-driver app. Car-owned records attach to the stable car ID; driver-owned records attach to the stable driver ID; business-wide records remain explicitly unassigned and must not be attached to an Admin or substituted Driver. There is no Admin person, account or role. The normative ownership, attribution, migration and acceptance rules are in [Single-Car / Single-Driver Business Ownership and Attribution Contract](SINGLE_CAR_SINGLE_DRIVER_OWNERSHIP_CONTRACT.md), which supersedes conflicting sections below. The word “Admin” may remain as a legacy screen/module name temporarily, but it is not a business person, role, owner or authorization requirement.
+> **Product amendment — 2026-12-04:** The former Admin-person and multi-vehicle/multi-driver model is retired for this product. Sam Travels is a single-business, single-car, single-driver app. Car-owned records attach to the stable car ID; driver-owned records attach to the stable driver ID; business-wide records remain explicitly unassigned and must not be attached to an Admin or substituted Driver. There is no Admin person, account or role. The normative ownership, attribution, migration and acceptance rules are in [Single-Car / Single-Driver Business Ownership and Attribution Contract](SINGLE_CAR_SINGLE_DRIVER_OWNERSHIP_CONTRACT.md), which supersedes conflicting sections below. The visible **Admin** navigation destination and its management workspace remain part of the product experience. “Admin” is a screen/workspace label only; it is not a business person, account, role, owner or authorization requirement.
 
 
 **Status:** Approved implementation direction; execution proceeds through reviewed vertical slices  
 **Product authority:** [Admin Functional Specification](ADMIN_FUNCTIONAL_SPECIFICATION.md)  
 **Repository:** Sam Travels  
-**Scope:** All six Admin sections and the Admin navigation/access experience
+**Scope:** All six Admin sections and the Admin navigation/presentation experience
 
 This plan is the separate implementation plan required by the frozen Admin specification. It authorizes implementation in the slices below. It does not authorize a catch-all Admin data module, a rewrite of stable foundations, or undocumented business rules.
 

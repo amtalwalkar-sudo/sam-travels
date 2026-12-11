@@ -1,5 +1,6 @@
 export type TimelineEnrichmentRecord = Readonly<{
   eventId: string;
+  transitionAt?: string;
   latitude?: number;
   longitude?: number;
   accuracyMeters?: number;
@@ -8,7 +9,7 @@ export type TimelineEnrichmentRecord = Readonly<{
   captureStatus?: "pending" | "captured" | "permission_denied" | "timeout" | "unavailable";
   captureTiming?: "submission_event" | "late";
   captureReason?: string;
-  capturePolicyVersion?: "fuel-submit-fix-v1";
+  capturePolicyVersion?: "fuel-submit-fix-v1" | "location-evidence.v1";
   captureRetryCount?: number;
   previousCaptureStatus?: "permission_denied" | "timeout" | "unavailable";
   previousCaptureReason?: string;

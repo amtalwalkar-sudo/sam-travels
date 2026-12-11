@@ -1,5 +1,4 @@
 package `in`.samtravels.app
-
 import android.content.Context
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -17,16 +16,13 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
-
 @RunWith(AndroidJUnit4::class)
 class DriverWorkflowStoreTest {
     private val db = Room.inMemoryDatabaseBuilder(
         ApplicationProvider.getApplicationContext<Context>(),
         LocalDatabase::class.java,
     ).allowMainThreadQueries().build()
-
     @After fun closeDatabase() = db.close()
-
     private fun command(id: String, event: String = "shift_start", seedIdentity: Boolean = true): JSONObject {
         if (seedIdentity) DriverWorkflowIdentityTestFixtures.seed(db, "driver-test")
         return JSONObject()
@@ -40,18 +36,15 @@ class DriverWorkflowStoreTest {
             .put("expectedRevision", 0)
             .put("idempotencyKey", id)
     }
-
     private fun gps(accuracy: Double = 8.0) = JSONObject()
         .put("latitude", 19.076)
         .put("longitude", 72.8777)
         .put("horizontalAccuracyM", accuracy)
         .put("fixAt", java.time.Instant.now().toString())
         .put("provider", "android-test")
-
     @Test fun completionAtomicallyWritesEventProjectionIntentAndOutbox() {
         DriverWorkflowStore.queue(db, command("event-1"))
         val next = DriverWorkflowStore.complete(db, "event-1", gps())
-
         assertEquals("shift_active", next.getString("state"))
         assertEquals(1, next.getInt("revision"))
         assertEquals("recorded", JSONObject(db.records().get("driver-intent:event-1")!!.json).getString("status"))
@@ -69,26 +62,45 @@ class DriverWorkflowStoreTest {
         assertEquals(1, JSONObject(db.records().get("driver-state")!!.json)
             .getJSONObject("value").getInt("revision"))
     }
-
-    @Test fun failedGpsValidationLeavesIntentPendingAndProjectionUnchanged() {
+    @Test fun invalidGpsFailsOnlyEvidenceAndStillCommitsTheBusinessAction() {
         DriverWorkflowStore.queue(db, command("event-bad-gps"))
-        var rejected = false
-        try {
-            DriverWorkflowStore.complete(db, "event-bad-gps", gps(51.0))
-        } catch (_: IllegalArgumentException) {
-            rejected = true
-        }
-        assertTrue(rejected)
-        // A failed first transition must not create a projection; its implicit baseline is idle/revision 0.
-        val persistedState = db.records().get("driver-state")?.let { JSONObject(it.json).getJSONObject("value") }
-        assertEquals("idle", persistedState?.optString("state", "idle") ?: "idle")
-        assertEquals(0, persistedState?.optInt("revision", 0) ?: 0)
-        assertEquals("pending_location", JSONObject(db.records().get("driver-intent:event-bad-gps")!!.json)
-            .getString("status"))
-        assertTrue(db.logBookEvents().list().isEmpty())
-        assertFalse(db.records().list().any { it.id.startsWith("driver-outbox:") })
+        val committed = DriverWorkflowStore.complete(db, "event-bad-gps", gps(51.0))
+        assertEquals("shift_active", committed.getString("state"))
+        assertEquals(1, committed.getInt("revision"))
+        assertEquals("recorded", DriverWorkflowStore.getIntent(db, "event-bad-gps")!!.getString("status"))
+        val evidence = DriverWorkflowStore.getGpsEvidence(db, "event-bad-gps")!!
+        assertEquals("failed", evidence.getString("status"))
+        assertEquals("accuracy_exceeds_50m", evidence.getString("reason"))
+        assertEquals(1, db.logBookEvents().list().size)
+        assertEquals(1, db.records().list().count { it.id.startsWith("driver-outbox:") })
+        assertFalse(JSONObject(db.logBookEvents().list().single().json).has("gps"))
     }
-
+    @Test fun fuelEvidenceSidecarSupportsVerifiedFailedAndDeadlineBoundRetryStates() {
+        val transitionAt = java.time.Instant.now().toString()
+        val eventId = "fuel:feature:business-expenses:fuel:android-evidence-retry"
+        LocationEvidenceStore.ensurePending(db, "fuel_entry", eventId, transitionAt)
+        val id = LocationEvidenceStore.recordId("fuel_entry", eventId)
+        assertEquals("pending", JSONObject(db.records().get(id)!!.json)
+            .getJSONObject("data").getString("status"))
+        LocationEvidenceStore.verify(db, "fuel_entry", eventId, gps())
+        assertEquals("verified", JSONObject(db.records().get(id)!!.json)
+            .getJSONObject("data").getString("status"))
+        LocationEvidenceStore.fail(db, "fuel_entry", eventId, "late_retry")
+        assertEquals("verified", JSONObject(db.records().get(id)!!.json)
+            .getJSONObject("data").getString("status"))
+        val retryEventId = "fuel:feature:business-expenses:fuel:android-evidence-retry-failed"
+        LocationEvidenceStore.ensurePending(db, "fuel_entry", retryEventId, transitionAt)
+        LocationEvidenceStore.fail(db, "fuel_entry", retryEventId, "permission_denied")
+        assertTrue(LocationEvidenceStore.reactivate(db, "fuel_entry", retryEventId,
+            transitionAt, java.time.Instant.parse(transitionAt).plusSeconds(5)))
+        assertEquals("pending", JSONObject(db.records().get(
+            LocationEvidenceStore.recordId("fuel_entry", retryEventId),
+        )!!.json).getJSONObject("data").getString("status"))
+        LocationEvidenceStore.fail(db, "fuel_entry", retryEventId, "permission_denied",
+            java.time.Instant.parse(transitionAt).plusSeconds(6))
+        assertFalse(LocationEvidenceStore.reactivate(db, "fuel_entry", retryEventId,
+            transitionAt, java.time.Instant.parse(transitionAt).plusSeconds(31)))
+    }
     @Test fun competingPwaAndOverlayCommandsCannotBothQueueAtOneRevision() {
         val ready = CountDownLatch(2)
         val start = CountDownLatch(1)
@@ -114,13 +126,11 @@ class DriverWorkflowStoreTest {
             pool.shutdownNow()
         }
     }
-
     @Test fun recordedIntentCannotBeReactivatedOrDowngraded() {
         DriverWorkflowStore.queue(db, command("event-terminal"))
         DriverWorkflowStore.markNeedsAttention(db, "event-terminal", "gps_timeout")
         DriverWorkflowStore.reactivate(db, "event-terminal")
         DriverWorkflowStore.complete(db, "event-terminal", gps())
-
         var rejected = false
         try { DriverWorkflowStore.reactivate(db, "event-terminal") }
         catch (_: IllegalArgumentException) { rejected = true }
@@ -136,14 +146,12 @@ class DriverWorkflowStoreTest {
         assertEquals(first.getString("status"), duplicate.getString("status"))
         assertEquals(first.getJSONObject("command").getString("commandId"),
             duplicate.getJSONObject("command").getString("commandId"))
-
         var rejected = false
         try { DriverWorkflowStore.queue(db, command("same-event", "trip_start")) }
         catch (_: IllegalStateException) { rejected = true }
         assertTrue(rejected)
         assertEquals(1, db.records().list().count { it.id.startsWith("driver-intent:") })
     }
-
     @Test fun commandAndIdempotencyKeysCannotBeReusedForAnotherEvent() {
         val first = command("identity-owner")
         DriverWorkflowStore.queue(db, first)
@@ -155,7 +163,6 @@ class DriverWorkflowStoreTest {
             runCatching { DriverWorkflowStore.queue(db, reusedCommand) }.exceptionOrNull()?.message)
         assertEquals(1, DriverWorkflowStore.listIntents(db).size)
     }
-
     @Test fun pendingIntentSurvivesRoomReopenAndCanBeRecovered() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val databaseName = "driver-workflow-recovery-test.db"
@@ -165,7 +172,6 @@ class DriverWorkflowStoreTest {
         DriverWorkflowIdentityTestFixtures.seed(first, "driver-test", "person-test")
         DriverWorkflowStore.queue(first, command("persistent-event"))
         first.close()
-
         val reopened = Room.databaseBuilder(context, LocalDatabase::class.java, databaseName)
             .allowMainThreadQueries().build()
         try {
@@ -182,12 +188,10 @@ class DriverWorkflowStoreTest {
             context.deleteDatabase(databaseName)
         }
     }
-
     @Test fun replayedCompletionCannotDuplicateEventProjectionOrOutbox() {
         DriverWorkflowStore.queue(db, command("event-replay"))
         val first = DriverWorkflowStore.complete(db, "event-replay", gps())
         assertEquals(1, first.getInt("revision"))
-
         val replayed = DriverWorkflowStore.complete(db, "event-replay", gps())
         assertEquals(first.getString("state"), replayed.getString("state"))
         assertEquals(first.getInt("revision"), replayed.getInt("revision"))
@@ -198,7 +202,6 @@ class DriverWorkflowStoreTest {
         assertEquals("recorded", JSONObject(db.records().get("driver-intent:event-replay")!!.json)
             .getString("status"))
     }
-
     @Test fun committedTransitionReplayAfterRoomReopenCannotDuplicateEventOrOutbox() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val databaseName = "driver-workflow-commit-replay-test.db"
@@ -210,7 +213,6 @@ class DriverWorkflowStoreTest {
         val committed = DriverWorkflowStore.complete(first, "durable-replay", gps())
         assertEquals(1, committed.getInt("revision"))
         first.close()
-
         val reopened = Room.databaseBuilder(context, LocalDatabase::class.java, databaseName)
             .allowMainThreadQueries().build()
         try {
@@ -230,7 +232,6 @@ class DriverWorkflowStoreTest {
             context.deleteDatabase(databaseName)
         }
     }
-
     @Test fun injectedFailureAtEachCompletionWriteBoundaryRollsBackEveryAuthoritativeWrite() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val boundaries = listOf(
@@ -238,6 +239,7 @@ class DriverWorkflowStoreTest {
             "state" to "CREATE TRIGGER fail_state BEFORE INSERT ON records WHEN NEW.id='driver-state' BEGIN SELECT RAISE(ABORT, 'injected_state_failure'); END",
             "intent" to "CREATE TRIGGER fail_intent BEFORE INSERT ON records WHEN NEW.id='driver-intent:fault-intent' BEGIN SELECT RAISE(ABORT, 'injected_intent_failure'); END",
             "outbox" to "CREATE TRIGGER fail_outbox BEFORE INSERT ON records WHEN NEW.id='driver-outbox:1' BEGIN SELECT RAISE(ABORT, 'injected_outbox_failure'); END",
+            "evidence" to "CREATE TRIGGER fail_evidence BEFORE INSERT ON records WHEN NEW.id='location-evidence:driver_event:fault-evidence' BEGIN SELECT RAISE(ABORT, 'injected_evidence_failure'); END",
         )
         boundaries.forEach { (boundary, sql) ->
             val local = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java)
@@ -246,6 +248,7 @@ class DriverWorkflowStoreTest {
                 "logbook" -> "fault-logbook"
                 "state" -> "fault-state"
                 "intent" -> "fault-intent"
+                "evidence" -> "fault-evidence"
                 else -> "fault-outbox"
             }
             try {
@@ -267,7 +270,6 @@ class DriverWorkflowStoreTest {
             }
         }
     }
-
     @Test fun workRepositoryGatewayExposesSnapshotPendingIntentsAndCommittedEvents() {
         DriverWorkflowStore.queue(db, command("gateway-event"))
         assertEquals("idle", DriverWorkflowStore.snapshot(db).getString("state"))

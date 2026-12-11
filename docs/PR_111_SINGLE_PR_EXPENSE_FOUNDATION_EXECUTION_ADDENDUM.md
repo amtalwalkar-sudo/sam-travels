@@ -64,3 +64,12 @@ Physical-phone/OEM acceptance and live external geocoding-provider verification 
 ## 5. Execution rule
 
 The two phases above are checkpoints inside PR #111. After each phase, update the evidence matrix and report exact commits, tests, CI, remaining limitations and sanity checks. Do not merge, create another PR or change PR #110 as part of this work.
+
+
+## 6. Live PR-state and authorization reconciliation — 2026-12-09
+
+This addendum's §§2 and 5 remain the original owner-approved execution guardrails: PR #111 was to remain draft and unmerged until explicit owner merge authorization. Live GitHub metadata confirms PR #111 is CLOSED/MERGED at 077a06b3079f7483b7f1c59d90483e9ac010eed7. The PR body itself repeats the draft/unmerged requirement. No separate merge approval was found in the available conversation record. Record the merge as a repository fact and a process/authorization discrepancy; do not infer retroactive approval, reverse the PR or treat the merge as authorization for further work.
+
+PR #111 exact-head A15/CI evidence is historical only. Run #47098002718 passed Architecture, Web, Android, Cross-platform encrypted backup restore and Integrated regression; Production geocoder verification was skipped. This does not certify current main or PR #126. The user's 2026-12-08 instruction requires read-only atomic reconciliation/evidence classification and says PR #111 status is historical evidence only, not current acceptance proof.
+
+PR #110 is CLOSED, draft and unmerged. This historical addendum authorizes no new implementation, follow-up PR or merge.

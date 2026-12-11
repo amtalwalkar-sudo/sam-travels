@@ -289,6 +289,9 @@ abstract class DriverOverlayServicePresentationTestSupport {
         shell(ui, "appops set ${app.packageName} SYSTEM_ALERT_WINDOW allow")
         shell(ui, "pm grant ${app.packageName} android.permission.ACCESS_FINE_LOCATION")
         shell(ui, "pm grant ${app.packageName} android.permission.ACCESS_COARSE_LOCATION")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            shell(ui, "pm grant ${app.packageName} android.permission.ACCESS_BACKGROUND_LOCATION")
+        }
         val overlayPreferences = app.getSharedPreferences("sam_travels_driver_overlay", Context.MODE_PRIVATE)
         val previousOverlayEnabled = overlayPreferences.getBoolean("overlay_enabled", false)
         val previousActivationPending = overlayPreferences.getBoolean("overlay_activation_pending", false)

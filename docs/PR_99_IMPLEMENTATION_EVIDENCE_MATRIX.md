@@ -1021,3 +1021,27 @@ Owner-confirmed target: mainstream Android phones released in **2022 or later**,
 ## Current status addendum — 2026-11-30
 
 PR #99 was merged on 2026-11-28 at `ef1f3671d5aafbb4ad064092da18700df61536cd`. The evidence matrix remains a historical evidence record for that workstream; its earlier open/draft wording is not current PR state. Later merged changes include PR #100, PR #106 and PR #107. Current main baseline is `ce251a053caf4e7dc1489612bdb7a7d52e2b0140`; post-merge CI run [#5533](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/46310297796) succeeded. This does not turn deferred physical-device/OEM, live Dropbox, owner visual or large-snapshot physical benchmark checks into passes. Use the [Central Engines and End-to-End Data Flow Contract](CENTRAL_ENGINES_AND_END_TO_END_DATA_FLOW_CONTRACT.md) for current integration ownership and acceptance obligations.
+
+## Current Fuel-scope supersession — 2026-12-09
+
+The B0a Fuel row in §0 (B0a source baseline 2026-11-17) states that Fuel has no geolocation access or location enrichment. That statement was accurate for the PR #99 audited baseline and must remain as historical evidence; it is not the current Fuel requirement.
+
+Fuel Entry v1.3 and the 2026-12-02 owner clarification subsequently require a separate purchase-scoped GPS evidence sidecar captured on explicit Submit, with its actual fix timestamp distinct from the immutable purchase timestamp. Purchase commit remains non-blocking for GPS, network and reverse geocoding; later locality enrichment is independent. PR #111 implemented and merged that slice at `077a06b3079f7483b7f1c59d90483e9ac010eed7`.
+
+Current residuals are not the existence of Fuel GPS: Android automatic retry count parity (WPR-0074/WPR-0138) and per-purchase Fuel GPS/reverse-geocoding status presentation (WPR-0100) remain open. No driver-facing retry button or second Fuel submission is permitted by Fuel Entry §2.3. Use the current owner contract and whole-product register for present-day Fuel scope; do not apply the 2026-11-17 B0a no-GPS baseline as current policy.
+
+This supersession does not reopen PR #99 or claim that PR #99's historical entry-path audit proved the later Fuel GPS slice. The Fuel GPS implementation and its exact acceptance evidence belong to PR #111 and the current WPR rows.
+
+## Current WPR reverse-mapping supplement — driver trip lifecycle and financial facts — 2026-12-09
+
+This supplement links the historical PR #99 B0 evidence families to the current canonical whole-product requirement leaves. It does not rewrite the historical B0 baseline, change PR #99's merged status, or convert historical test evidence into current PR #126 acceptance. The canonical definitions and current evidence classifications are maintained in WHOLE_PRODUCT_REQUIREMENT_RECONCILIATION_AND_EVIDENCE_REGISTER.md §12.74.
+
+| PR #99 evidence family | Current WPR reverse mapping | Reuse boundary |
+|---|---|---|
+| Trip and trip-financial records | WPR-0198…WPR-0224; GPS sidecars WPR-0167…WPR-0170; lifecycle parent/cross-layer references WPR-0003, WPR-0004 and WPR-0011. | Reuse historical source/event/financial lineage tests only for the assertions they execute. Current correction service supersedes the old baseline's no-correction implementation statement; rendered correction UI, Android/Room parity and populated correction-chain restore remain open. |
+| Work/Shift PWA actions and odometer collection | Trip lifecycle WPR-0198…WPR-0214; event GPS WPR-0167…WPR-0170; gesture/surface requirements WPR-0004/WPR-0011. | Domain command tests and native overlay gestures do not prove rendered PWA pointer/touch interaction inside Android WebView. Keep that surface-specific gap open. |
+| Work trip financials / cancellation fee | Cancellation gate/form WPR-0182, WPR-0188, WPR-0194…WPR-0197; completed-trip Fare lifecycle and financial facts WPR-0210…WPR-0219; immutable source/correction WPR-0220…WPR-0224. | Reuse form/service tests for exact fields, payer rules, zero validity and idempotency where asserted. Customer-paid pass-through calculation and full rendered/Room acceptance remain open. |
+| Log Book event linkage | Lifecycle event/state children WPR-0199, WPR-0202, WPR-0204, WPR-0206, WPR-0208, WPR-0210 and WPR-0211; source/correction lineage WPR-0222…WPR-0224 only where the consumer actually projects those facts. | Event creation and Log Book projection are separate assertions. Do not infer correction-chain projection or restore parity from generic Work outbox tests. |
+| Portable backup / restore and recovery | Pending Fare continuation WPR-0213; immutable source and correction chain WPR-0220…WPR-0224; relevant source-link/backup requirements already indexed in the canonical register. | PR #99 historical populated-graph restore tests may be reused as design/evidence for the specific records and adapters they exercise. They do not prove the current correction chain is populated, restored and projected identically in both directions. |
+
+**Historical-status note:** PR #99 was merged on 2026-11-28. This mapping is a reverse-navigation supplement to its historical evidence matrix, not a reopening or reclassification of that PR. Current PR #126 acceptance remains governed by its own exact-head CI and the open/partial child rows in the canonical register. The latest green CI #8079 on SHA 9e020b93a471cbb6ff6f8f57ce4a9167a292a585 predates the §12.74 documentation commit and is not exact-head evidence for the new documentation head.

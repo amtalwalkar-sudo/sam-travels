@@ -6,7 +6,19 @@
 
 ## Current product ownership amendment (2026-12-04)
 
-- [Single-Car / Single-Driver Business Ownership and Attribution Contract](SINGLE_CAR_SINGLE_DRIVER_OWNERSHIP_CONTRACT.md) — authoritative business ownership, attribution, no-Admin, migration and acceptance rules. It supersedes conflicting legacy Admin/fleet assumptions.
+- [Single-Car / Single-Driver Business Ownership and Attribution Contract](SINGLE_CAR_SINGLE_DRIVER_OWNERSHIP_CONTRACT.md) — authoritative business ownership, attribution, migration and acceptance rules. It defines no separate Admin person, account or role; the approved **Admin** navigation destination is a presentation hub, not an identity or authorization role. It supersedes conflicting legacy Admin-person/fleet assumptions.
+
+## Repository-wide architecture inheritance
+
+Architecture decoupling is a permanent requirement of the existing application architecture, not a separate project or parallel rulebook. Every new capability and every change to an existing capability inherits the same boundaries:
+
+- [Permanent Application Architecture](PERMANENT_APPLICATION_ARCHITECTURE.md) owns the approved architecture destination and scope limits.
+- [Architecture Foundation](ARCHITECTURE_FOUNDATION_CONTRACT.md) owns shared technical boundaries and composition guarantees.
+- [Feature Module](FEATURE_MODULE_CONTRACT.md) owns feature boundaries, public APIs and change isolation; [Shared Foundation Enforcement](SHARED_FOUNDATION_ENFORCEMENT_CONTRACT.md) is the mandatory inheritance checklist for every current and future workflow.
+- [Architecture Enforcement](ARCHITECTURE_ENFORCEMENT.md) defines automated checks, their limits and the evidence needed for completion.
+- The staged delivery plan carries these requirements into each delivery phase; it remains a planning artifact and does not override normative owner contracts or acceptance evidence.
+
+For a new feature, bug fix, enhancement, calculation, screen, platform adapter, persistence change or refactor, read the relevant owner contracts, assess the affected boundaries, preserve existing guarantees, and add focused tests for any changed boundary. Update the owning contract and its evidence when requirements or implementation status change; do not copy the same rule into multiple documents. No separate re-decoupling pass should be needed for compliant future work.
 
 ## Six-area documentation navigation
 
@@ -37,6 +49,14 @@ Start with the [Sam Travels System Blueprint](SAM_TRAVELS_SYSTEM_BLUEPRINT.md) f
 - [Phase 4B Shared Foundation Conformance Matrix](PHASE_4B_SHARED_FOUNDATION_CONFORMANCE_MATRIX.md) — acceptance evidence and exit status; remains the acceptance matrix authority.
 - [Phase 4B Persistence Ownership Inventory](PHASE_4B_PERSISTENCE_OWNERSHIP_INVENTORY.json) — checked-in machine-readable record envelope, browser/Room database versions and feature → record-schema owner → migration → backup participant → restore validator cross-reference; enforced by `tests/canonical-backup-participant-inventory.test.ts`.
 
+## Repository-wide execution and scope guardrails
+
+- [Whole-Application Execution, Scope and Evidence Guardrails Contract](WHOLE_APPLICATION_EXECUTION_SCOPE_AND_EVIDENCE_GUARDRAILS_CONTRACT.md) — owner-directed mandatory read-before-change protocol, exhaustive contract-to-requirement reconciliation, strict scope/change-control rules, root-cause and test-integrity guardrails, three-level acceptance, deferral protection and exact-head completion evidence. It governs execution discipline only and does not replace or override normative product/technical owner contracts or phase-specific acceptance matrices.
+
+## Canonical whole-product traceability and evidence
+
+- [Whole-Product Requirement Reconciliation and Evidence Register](WHOLE_PRODUCT_REQUIREMENT_RECONCILIATION_AND_EVIDENCE_REGISTER.md) — the single whole-product atomic requirement and evidence register. It preserves the owner's 19-point checklist, reconciles normative contracts and existing matrices, tracks source/test/evidence mapping, authority conflicts and explicit deferrals. Its initial baseline is in progress; it does not claim final atomic totals or close requirements by documentation alone.
+
 ## Project entry points
 
 - [Repository README](../README.md) — project overview and documentation entry point.
@@ -44,6 +64,7 @@ Start with the [Sam Travels System Blueprint](SAM_TRAVELS_SYSTEM_BLUEPRINT.md) f
 - [Documentation Catalog](DOCUMENTATION_CATALOG.md) — complete six-area Markdown inventory and document roles.
 - [Architecture overview](../ARCHITECTURE.md) — high-level system map; detailed rules remain in the owner contracts below.
 - [Development Plan](../DEVELOPMENT_PLAN.md) — staged delivery history and plan.
+- [Driver Workflow Contract Reconciliation Log](DRIVER_WORKFLOW_CONTRACT_RECONCILIATION.md) — durable decision, contradiction, implementation-evidence and outstanding-acceptance ledger for the driver workflow; this records status but does not override normative owner contracts.
 
 ## Normative contracts and their scope
 
@@ -63,6 +84,10 @@ Start with the [Sam Travels System Blueprint](SAM_TRAVELS_SYSTEM_BLUEPRINT.md) f
 | Shared form mechanics and behaviour | [Form Architecture and Behaviour](FORM_ARCHITECTURE_AND_BEHAVIOUR_CONTRACT.md) | Form definition, lifecycle, validation boundary and presentation mechanics |
 | Admin presentation replacement | [Admin Presentation Replacement](ADMIN_PRESENTATION_REPLACEMENT_CONTRACT.md) | Replaceable Admin shell, six sections, every Admin form and component-level isolation; business rules remain with capability owners |
 | Work/Shift and Trip business rules | [Driver Workflow](DRIVER_WORKFLOW_CONTRACT.md) | Authoritative driver state machine and business workflow |
+| Local operational facts and invariants | [Operational Truth Contract](OPERATIONAL_TRUTH_CONTRACT.md) | Work/Shift distance, Trip lifecycle/financial facts and offline conflict/recovery semantics across browser and Android |
+| Trip-financial continuation and recovery | [Trip-Financial Continuation and Recovery](TRIP_FINANCIAL_CONTINUATION_AND_RECOVERY_CONTRACT.md) | Durable financial hand-off and manual next-trip transition; does not create a trip automatically |
+| Business ownership and attribution | [Single-Car / Single-Driver Ownership](SINGLE_CAR_SINGLE_DRIVER_OWNERSHIP_CONTRACT.md) | Owner-approved one-business/one-car/one-driver model, bounded setup and no Admin identity/role |
+| Performance Passbook and active-driving-day rules | [Performance Passbook and Active Driving Day Addendum v1](PERFORMANCE_PASSBOOK_AND_ACTIVE_DRIVING_DAY_ADDENDUM_V1.md) | Approved cumulative Passbook and active-day classification rules; supplements the Breakeven/Driver Target contract |
 | Work/Trip cross-feature snapshots | [Work Driver Trip Snapshot Integration](WORK_DRIVER_TRIP_SNAPSHOT_INTEGRATION_CONTRACT.md) | Immutable operational context and integration transaction |
 | Native overlay behaviour | [Driver Overlay](DRIVER_OVERLAY_CONTRACT.md) | Overlay lifecycle, supported actions, minimize/restore and surface acceptance |
 | Native Android platform responsibilities | [Android Native](ANDROID_NATIVE_CONTRACT.md) | Kotlin/OS capabilities; overlay details defer to Driver Overlay |
@@ -80,25 +105,26 @@ Start with the [Sam Travels System Blueprint](SAM_TRAVELS_SYSTEM_BLUEPRINT.md) f
 | Business Start Date cost allocation | [Business Start Date Cost Allocation](BUSINESS_START_DATE_COST_ALLOCATION_CONTRACT.md) | Downstream aggregate pre-business cost pool, 18 equal monthly recovery instalments and daily Full Cost Breakeven distribution; source records and source-owned allocation history remain unchanged |
 | Fuel Entry and business expense sources | [Fuel Entry and Business Expense Calculation](FUEL_ENTRY_AND_BUSINESS_EXPENSE_CALCULATION_CONTRACT.md) | Fuel purchase checkpoints/intervals, paid platform fees and challans, miscellaneous expense source dates, and no-double-counting boundaries |
 | Work/Shift odometer and daily business kilometres | [Work/Shift Odometer and Daily Business-Kilometre](WORK_SHIFT_ODOMETER_AND_DAILY_DISTANCE_CONTRACT.md) | Confirmed shift odometer facts, 04:00 rotation, fully allocated daily business distance, and explicit legacy/pending states |
-| Finance loan payment policy | [Loan Payment Workflow](FINANCE_LOAN_PAYMENT_WORKFLOW_CONTRACT.md) | Proposal only until formally ratified; implementation does not approve this draft |
+| Finance loan payment policy | [Loan Payment Workflow](FINANCE_LOAN_PAYMENT_WORKFLOW_CONTRACT.md) | Owner-approved normative v1 policy, ratified 2026-11-22; implementation must conform to the ratified allocation rules |
 | Finance loan prepayment | [Loan Prepayment](FINANCE_LOAN_PREPAYMENT_CONTRACT.md) | Prepayment eligibility, schedule effects and validation |
 | Finance settlement and closure | [Loan Settlement and Closure](FINANCE_LOAN_SETTLEMENT_AND_CLOSURE_CONTRACT.md) | Approved-for-implementation settlement/closure rules; implementation evidence is separate |
 | Performance calculation approval | [Finance and Performance Approval](FINANCE_PERFORMANCE_CALCULATION_APPROVAL.md) | Approval boundary; no unapproved metric/accounting policy |
 | Whole-system engine inventory and end-to-end data flow | [Central Engines and End-to-End Data Flow](CENTRAL_ENGINES_AND_END_TO_END_DATA_FLOW_CONTRACT.md) | Current normative engine ownership, production data paths, cross-platform parity, recovery and acceptance obligations |
+| Calculation input dependency and end-to-end implementation | [Calculation Input Dependency Investigation](CALCULATION_INPUT_DEPENDENCY_INVESTIGATION.md) | Authoritative calculation source dependency, completeness, failure-isolation and implementation contract |
 | Central Engines implementation execution and scope control | [Central Engines Implementation Control](CENTRAL_ENGINES_IMPLEMENTATION_CONTROL_CONTRACT.md) | Mandatory single-PR execution phases, change authorization, audit evidence, scope freeze, stop rules and definition of done for PR #108 |
 | Central Engines implementation audit (PR #108) | [Central Engines Implementation Audit](CENTRAL_ENGINES_IMPLEMENTATION_AUDIT_PR108.md) | Final exact-head implementation audit and evidence-backed gap register for PR #108; automated findings are closed on the recorded final head and external acceptance limits are explicit |
 | Financial calculation composition and completeness | [Central Financial Calculation and Aggregation](CENTRAL_FINANCIAL_CALCULATION_AGGREGATION_CONTRACT.md) | Narrow technical owner for financial aggregation completeness, provenance and downstream composition; current implementation status is reconciled by the central-engine contract and exact-head evidence |
-| Breakeven and Driver Target product rules | [Breakeven and Driver Target Calculation Contract](BREAKEVEN_AND_DRIVER_TARGET_CALCULATION_CONTRACT.md) | v2.0 owner contract for full-cost breakeven and fixed monthly Driver Target; only the first Business-Start-Date month is prorated (Addendum J); runtime calculation, cumulative Passbook and active-driving-day distance summaries are implemented and verified on merged PR #97; production-data reconciliation, physical-device acceptance and final visual approval remain separate gates |
+| Breakeven and Driver Target product rules | [Breakeven and Driver Target Calculation Contract](BREAKEVEN_AND_DRIVER_TARGET_CALCULATION_CONTRACT.md) | v2.1 owner contract: Addendum J governs first-Business-Start-Date-month-only proration and fixed later-month targets; Addendum K defines separate Operating and Full-Cost Breakeven outputs. PRs #116–#118 are merged, but current traceability records WPR-0088 as a confirmed selected-period proration implementation/test mismatch and WPR-0089/WPR-0090 as remaining rendered/Passbook acceptance checks. Consult Calculation Implementation Traceability and the Whole-Product Register; do not infer full target conformance from older PR #97/#118 CI. Physical-device and production-data reconciliation remain separate gates |
 | Admin product behaviour | [Admin Functional Specification](ADMIN_FUNCTIONAL_SPECIFICATION.md) | Approved six-section Admin product behaviour |
 | Admin capability technical design | [Admin Capability Contracts](ADMIN_CAPABILITY_CONTRACTS.md) | Historical Slice 1 design; product and shared technical owners prevail |
-| Presentation architecture and shell | [UI/UX Shell Foundation](UI_UX_SHELL_FOUNDATION_CONTRACT.md) | Replaceable presentation and interaction architecture |
+| Presentation architecture and shell | [UI/UX Shell Foundation](UI_UX_SHELL_FOUNDATION_CONTRACT.md) | Replaceable presentation and interaction architecture; Stage 4 authoritative clean-slate decision specifies Drive/Timeline/Performance/Admin bottom destinations and no mandatory feature-screen design system |
 | Timeline product behaviour | [Timeline Design](TIMELINE_DESIGN_PROPOSAL.md) | Approved Timeline product design; technical safeguards remain with owner contracts |
 | Timeline visual artifact fidelity | [Timeline Mockup Fidelity](TIMELINE_MOCKUP_VISUAL_FIDELITY_CONTRACT.md) | Versioned visual reference governance |
 | Timeline presentation replacement | [Timeline Presentation Replacement Implementation](TIMELINE_PRESENTATION_REPLACEMENT_IMPLEMENTATION_CONTRACT.md) | Driver-first layered day/week review and decoupled presentation replacement; design decisions delegated to the assistant under the approved product and architecture constraints |
 | Timeline replacement execution plan | [Timeline Presentation Replacement Implementation Plan](TIMELINE_PRESENTATION_REPLACEMENT_IMPLEMENTATION_PLAN.md) | Phased delivery, component-isolation checklist, dependency map, test matrix, scope-change protocol and evidence ledger; follows the normative replacement contract |
 | Application-wide functional assurance and end-to-end testing | [Application-Wide Functional Assurance and End-to-End Testing](APPLICATION_WIDE_FUNCTIONAL_ASSURANCE_AND_END_TO_END_TESTING_CONTRACT.md) | Whole-application workflow, data-flow, calculation, persistence, recovery and cross-runtime proof; physical-device, live Dropbox and live geocoding acceptance remain separate |
 | Offline-first connectivity, location enrichment and cross-runtime parity | [Application-Wide Offline Connectivity and Cross-Runtime Parity Addendum](APPLICATION_WIDE_OFFLINE_CONNECTIVITY_AND_CROSS_RUNTIME_PARITY_ADDENDUM.md) | Owner-approved 2026-12-02 clarification: no app-level Internet Access toggle or Timeline opt-in, no recurring connectivity polling, shared location enrichment across all sources, native durable background scheduling, PWA lifecycle handling, strict browser–Room parity and non-skippable proof gates |
-| PR #111 single-PR expense-foundation execution | [PR #111 Single-PR Assurance and Expense-Foundation Execution Addendum](PR_111_SINGLE_PR_EXPENSE_FOUNDATION_EXECUTION_ADDENDUM.md) | Owner-approved delivery amendment: complete Fuel/business-expense source foundation and Full-Cost Breakeven integration within PR #111; no follow-up PR or intermediate merge |
+| PR #111 single-PR expense-foundation execution | [PR #111 Single-PR Assurance and Expense-Foundation Execution Addendum](PR_111_SINGLE_PR_EXPENSE_FOUNDATION_EXECUTION_ADDENDUM.md) | Historical owner-approved scope and draft-only merge guardrail for PR #111; PR #111 is live-merged despite that guardrail and no merge approval found. Retained as historical authority evidence; its CI/A15 results do not certify current PR #126 |
 | Architecture CI checks and limits | [Architecture Enforcement](ARCHITECTURE_ENFORCEMENT.md) | Automated architecture checks and their limits |
 | Cross-platform/device acceptance | [Platform Acceptance](PLATFORM_ACCEPTANCE_CONTRACT.md) | Verification layers, release gate and physical-device distinction |
 | Android device readiness | [Android Device Readiness](ANDROID_DEVICE_READINESS_CONTRACT.md) | Launch/resume readiness prerequisites |
@@ -114,6 +140,9 @@ Start with the [Sam Travels System Blueprint](SAM_TRAVELS_SYSTEM_BLUEPRINT.md) f
 | [Admin Implementation Plan](ADMIN_IMPLEMENTATION_PLAN.md) | Delivery slices and completion definition; follows product and technical owners |
 | [Consolidated Product Foundation Implementation Control](CONSOLIDATED_PRODUCT_FOUNDATION_IMPLEMENTATION_CONTROL.md) | Execution contract for PR #97: scope, internal stages, no-drift guardrails, evidence ledger and definition of done; does not override normative owner contracts |
 | [Feature Extension Architecture](FEATURE_EXTENSION_ARCHITECTURE.md) | Developer guide for adding features/calculations; not a replacement contract |
+| [Calculation Implementation Guardrails](CALCULATION_IMPLEMENTATION_GUARDRAILS.md) | Binding calculation scope, traceability, test-integrity and execution guardrails |
+| [Calculation Implementation Traceability](CALCULATION_IMPLEMENTATION_TRACEABILITY.md) | Calculation implementation/test/UI evidence ledger; historical statuses remain baseline-qualified |
+| [UI/UX Redesign Execution Contract](UI_UX_REDESIGN_EXECUTION_CONTRACT.md) | Owner-approved frozen UI/UX decisions; current authorization remains Batch 1 only. PR #121 is live-merged to main despite its draft/pending-approval body and no merge approval found; PRs #122–#125 are merged only into stacked feature branches, not main. AUTH-13…AUTH-15 record these and the Undo/navigation conflicts |
 | [Dropbox Setup](DROPBOX_SETUP.md) | One-time OAuth and integration setup |
 | [Room Migration Runbook](ROOM_MIGRATION_RUNBOOK.md) | Operational procedure; schema policy remains in Persistence Schema |
 | [Phase 6 Background Backup Design](PHASE_6_BACKGROUND_BACKUP_DESIGN.md) | Backup implementation design/status; behaviour remains in Dropbox Backup |

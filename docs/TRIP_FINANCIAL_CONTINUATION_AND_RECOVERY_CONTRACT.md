@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A submitted Cancellation Fee or completed-trip Fare closes that trip's financial obligation and returns Work to the ready stage (`shift_active`). The swipe bar must show **Going to pickup**. The driver must manually swipe that action to create the next trip and enter `going_to_pickup`.
+A submitted Cancellation Fee or completed-trip Fare closes that trip's financial obligation; it does not itself change the current Work projection. If a shift is still active and all other gates are clear, Work remains in the ready stage (`shift_active`) and the swipe bar shows **Going to pickup**. If the driver has already ended the shift while Fare is pending, Work remains Offline (`idle`) after Fare submission; do not reopen the ended shift or show Going to pickup. The next shift requires a separate manual Start shift. In either case, the driver must manually swipe Going to pickup to create the next trip.
 
 Submitting either financial form must never create, queue, retry, or resume a `trip_create`. It must not change the Work projection or fabricate a Work event. This is a deliberate driver-controlled transition, not an automatic continuation.
 
@@ -14,13 +14,15 @@ A pending continuation record means the financial hand-off was saved. It is not 
 
 ## Manual next-trip transition
 
-- After Fare submission or Cancellation Fee submission, Work remains `shift_active`.
+- Financial submission never changes the current driver workflow projection. With an active shift, the driver remains `shift_active` (subject to a pending 04:00 boundary or other business gate). If the shift was ended while Fare remained pending, submission leaves Work `idle`; it must not resurrect the ended shift.
+- A pending completed-trip Fare blocks creation of another trip, but it does not by itself block manual End Shift/Offline. The Fare obligation remains durable after shift end and must be submitted before a new trip can be created. Submitting it after shift end closes only the financial obligation; it does not reopen that shift.
+- A pending Cancellation Fee blocks both creation of another trip and manual End Shift/Offline. The cancelled trip must have its mandatory fee obligation submitted (₹0 is valid) before either action is accepted.
 - The only next-trip creation path is the driver's explicit **Going to pickup** swipe.
 - The swipe dispatches one normal workflow-version-2 `trip_create` with a fresh transition timestamp and fresh event-scoped GPS evidence.
 - The committed event and state projection move Work to `going_to_pickup`.
 - Duplicate gestures, replay, process death, or Browser/Room races must not create duplicate trips.
-- A pending GPS/permission/storage failure leaves Work in `shift_active`; it never creates a synthetic trip.
-- Existing cancellation and Fare obligations must be resolved before the next Work action can be accepted.
+- A GPS/permission/evidence-sidecar failure does not roll back the committed business state and never creates a synthetic trip. A business transaction failure leaves the prior business state unchanged and its intent recoverable.
+- A completed-trip Fare obligation must be resolved before a new `trip_create`; it does not block manual `shift_end`. A cancellation-fee obligation must be resolved before either `trip_create` or `shift_end`. These are distinct gates and must not be collapsed into a generic “pending financial form blocks all actions” rule.
 
 ## Backward-compatible recovery
 
@@ -36,4 +38,4 @@ Cross-platform canonical comparison normalizes runtime-local envelope source and
 
 ## Regression coverage
 
-Cover both Fare and Cancellation Fee submission, explicit return to `shift_active`, absence of an automatically queued `trip_create`, manual swipe as the only next-trip path, idempotent form replay, legacy already-committed acknowledgement, interrupted/uncommitted legacy attempts, unavailable GPS, and Browser/Room backup/restore parity.
+Cover both Fare and Cancellation Fee submission, no synthetic `trip_create`, manual swipe as the only next-trip path, idempotent form replay, legacy acknowledgement, interrupted attempts, GPS-sidecar failure, and Browser/Room backup/restore parity. Prove pending Fare blocks `trip_create` but permits manual `shift_end`; after Fare is submitted with the shift still active, the state remains `shift_active`; after Fare is submitted following shift end, the state remains `idle` and the ended shift is not reopened. Prove pending Cancellation Fee blocks both `trip_create` and `shift_end`; test zero-valued submissions as valid completed obligations.

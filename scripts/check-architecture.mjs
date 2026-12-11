@@ -1,4 +1,5 @@
 import { readFile, readdir, stat } from "node:fs/promises";
+import { auditUiShell } from "./check-ui-shell-boundaries.mjs";
 import path from "node:path";
 import { analyzeBrowserPersistenceReferences, analyzeModuleReferences } from "./architecture-import-parser.mjs";
 import { createAliasResolver, isBrowserPersistenceModule, isForbiddenLayerDependency, isPublicFeatureEntry, resolveImport, targetLayer } from "./architecture-import-policy.mjs";
@@ -156,6 +157,7 @@ for (const absolute of sourceFiles) {
 const androidPersistenceGateways = new Set([
   "android/app/src/main/java/in/samtravels/app/LocalDatabase.kt",
   "android/app/src/main/java/in/samtravels/app/DriverWorkflowStore.kt",
+  "android/app/src/main/java/in/samtravels/app/LocationEvidenceStore.kt",
   "android/app/src/main/java/in/samtravels/app/DriverFinancialContinuationStore.kt",
   "android/app/src/main/java/in/samtravels/app/DriverWorkflowIdentity.kt",
   "android/app/src/main/java/in/samtravels/app/DriverWorkflowOutbox.kt",
@@ -376,11 +378,14 @@ for (const absolute of sourceFiles) {
   if (/initializeApplication[A-Z][A-Za-z0-9_]*\s*\(/.test(content) && relative !== "apps/web/src/main.tsx") failures.push(relative + ": only the application composition root may initialize application services or lifecycle");
 }
 
+const uiShellAudit = await auditUiShell(root, sourceFiles, normalize);
+failures.push(...uiShellAudit.failures);
+
 if (failures.length) {
   console.error("Architecture gate failed:");
   for (const failure of failures) console.error(` - ${failure}`);
   process.exitCode = 1;
 } else {
   const dependencyCount = [...featureGraph.values()].reduce((sum, edges) => sum + edges.size, 0);
-  console.log(`Architecture gate passed: ${sourceFiles.length} source files checked; dependency direction, public feature boundaries (${featureGraph.size} feature packages / ${dependencyCount} declared edges), Android/Kotlin adapter boundaries, cycle checks, and source-size limits are within policy.`);
+  console.log(`Architecture gate passed: ${sourceFiles.length} source files checked; ${uiShellAudit.componentCount} UI/Shell components audited for injected dependencies, module-scoped mutable state, direct persistence, duplicated monetary conversion, shell contracts, and dependency direction; public feature boundaries (${featureGraph.size} feature packages / ${dependencyCount} declared edges), Android/Kotlin adapter boundaries, cycle checks, and source-size limits are within policy.`);
 }

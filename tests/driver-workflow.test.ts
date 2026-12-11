@@ -16,7 +16,7 @@ import {
  dispatchCommittedFeatureEvent,
 } from "../packages/application/src";
 import { executeRegisteredCalculation } from "../packages/core/src/feature-contracts";
-import { assertDriverCommandContract, assertDriverEventContract, resolveDriverContextV1 } from "../packages/domain/src/driver-workflow";
+import { assertDriverCommandContract, assertDriverEventContract, resolveDriverContextV1, validateDriverTransition, validateDriverCompletion } from "../packages/domain/src/driver-workflow";
 
 const gps:GpsFix={latitude:19.076,longitude:72.8777,horizontalAccuracyM:8,fixAt:"2026-11-03T10:00:00.000Z",provider:"browser-geolocation"};
 describe("durable single-driver workflow",()=>{
@@ -28,6 +28,21 @@ describe("durable single-driver workflow",()=>{
   expect(()=>assertDriverEventContract(event)).not.toThrow();
   expect(()=>assertDriverEventContract({...event,createdBy:{personId:"person-001",role:"driver" as const}})).not.toThrow();
   expect(()=>assertDriverEventContract({...event,createdBy:{personId:"person-001",driverId:"driver-001",role:"driver" as const}})).toThrow("invalid_driver_event_author");
+  const {gps: _gps, ...pendingEvent}=event;
+  expect(()=>assertDriverEventContract({...pendingEvent,evidenceStatus:"pending"})).not.toThrow();
+  expect(()=>assertDriverEventContract(pendingEvent)).toThrow("invalid_driver_event_evidence");
+ });
+ it("validates the business transition without requiring a GPS fix",()=>{
+  const snapshot={schemaVersion:1 as const,revision:0,state:"idle" as const};
+  const transitionAt="2026-11-08T10:00:00.000Z";
+  const command=createDriverCommand(snapshot,"shift_start","pwa","gps-independent-plan",transitionAt);
+  const intent={command,status:"pending_location" as const,createdAt:transitionAt,updatedAt:transitionAt};
+  expect(validateDriverTransition(snapshot,intent)).toMatchObject({
+   ok:true,value:{schemaVersion:1,revision:1,state:"shift_active",lastEventId:command.eventId,shiftStartedAt:transitionAt},
+  });
+  expect(validateDriverCompletion(snapshot,intent,null)).toMatchObject({
+   ok:true,value:{revision:1,state:"shift_active",lastEventId:command.eventId},
+  });
  });
  it("validates the exact immutable driverContext shape and event placement",()=>{
   const base=createDriverCommand({schemaVersion:1,revision:1,state:"shift_active"},"trip_start","pwa","trip-context","2026-11-08T10:00:00.000Z");
@@ -240,32 +255,6 @@ describe("durable single-driver workflow",()=>{
   expect(pending[0].command.originSurface).toBe("native_overlay");
   expect(pending[0].status).toBe("pending_location");
  });
-
- it("returns a saved driver action before GPS finishes and commits it in the background",async()=>{
-  const repo=new DexieDriverWorkflowRepository();
-  const transitionAt=new Date().toISOString();
-  const command=createDriverCommand(await repo.getSnapshot(),"shift_start","pwa","cmd-background",transitionAt);
-  let finishGps:(fix:GpsFix)=>void=()=>{throw new Error("GPS resolver not initialized")};
-  const service=new DriverWorkflowService(repo,{capture:()=>new Promise(resolve=>{finishGps=resolve})});
-  const statusChanges:number[]=[];
-  const unsubscribe=service.subscribeStatus(()=>statusChanges.push(Date.now()));
-  const result=await service.dispatchBackground(command);
-
-  expect(result.status).toBe("pending_location");
-  expect((await repo.getSnapshot()).revision).toBe(0);
-  expect((await repo.getIntent(command.eventId))?.status).toBe("pending_location");
-
-  finishGps({...gps,fixAt:transitionAt});
-  for(let attempt=0;attempt<20&&(await repo.getSnapshot()).revision===0;attempt++){
-   await new Promise(resolve=>setTimeout(resolve,0));
-  }
-  expect((await repo.getSnapshot()).revision).toBe(1);
-  expect((await repo.getIntent(command.eventId))?.status).toBe("recorded");
-  expect(statusChanges.length).toBeGreaterThan(0);
-  unsubscribe();
- });
-
-
 
  it("persists integration acknowledgement and does not replay delivered events after restart",async()=>{
   const repo=new DexieDriverWorkflowRepository();

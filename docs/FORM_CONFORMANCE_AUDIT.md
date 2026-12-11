@@ -103,3 +103,21 @@ Do not mark the shared-form gap closed until every in-scope implemented form has
 ## Current scope note — 2026-11-18
 
 This audit's form inventory predates the dedicated Fuel Entry UI. Its Admin and Work/Trip form findings remain evidence only for the forms and assertions it names. Separate CI script `fuel-entry-browser-acceptance.mjs` now proves a subset of Fuel draft values (price, amount and partial-refill choice) persist in IndexedDB and visibly resume after browser reload; this is not established by this historical audit itself and does not prove Fuel submission, full Vehicle/odometer field resume, offline purchase commit, GPS integration or Android Room UI. The current Fuel form and owner contract are tracked in FUEL_ENTRY_AND_BUSINESS_EXPENSE_CALCULATION_CONTRACT.md. PR #99's B0 source/test audit (Implementation Evidence Matrix Section 0D) is the current place to establish remaining Fuel coverage. Do not infer Fuel submit conformance from the generic SharedFormRuntime or Business Expense service tests.
+
+
+## Current form and Fuel-location scope reconciliation — 2026-12-09
+
+The 2026-11-18 scope note above is historical and is superseded where it says Fuel has no GPS/location capability or must not request geolocation. Fuel v1.3 and the 2026-12-02 owner clarification require submit-time Fuel-scoped GPS evidence, separate from immutable purchase facts, with non-blocking purchase submission and later independent geocoding. PR #111 merged this implementation. Current acceptance gaps are explicitly tracked in the whole-product register: Android Fuel worker retry count versus the five-retry contract (WPR-0074), and missing per-purchase Fuel GPS/geocoding status feedback in the rendered Fuel row (WPR-0100); automatic retries are background-only and no driver-facing retry button or second submission is permitted.
+
+The canonical form inventory now contains 19 definitions. Generic inventory/conformance tests iterate every declared field for metadata, requiredness, type/value and max-length rules and exercise shared working-copy recovery/Save/Submit mechanics. This remains generic runtime evidence, not proof of each feature's domain validation, each owner service's commit semantics, all 19 rendered route/handler bindings, or all Android Room/overlay paths. See whole-product register §12.20 for the exact 19 form IDs and their owner-specific remaining evidence.
+
+The Single-Car/Single-Driver Ownership contract also supersedes any older Admin-person/role setup assumptions in this audit's historical scripts. Admin is a business settings destination, not a separate Admin identity. Do not add a synthetic Admin person or role to make a form appear conformant.
+
+
+## PR #111 live-state and historical-evidence correction — 2026-12-09
+
+Live GitHub metadata confirms PR #111 is CLOSED/MERGED at 077a06b3079f7483b7f1c59d90483e9ac010eed7. Its PR body and PR_111_SINGLE_PR_EXPENSE_FOUNDATION_EXECUTION_ADDENDUM.md §§2/5 required it to remain draft and unmerged until explicit owner merge authorization. No separate merge approval was found in the available conversation record. Preserve this as a merge-authorization discrepancy; do not infer retroactive approval or change the merged PR.
+
+The recorded A15 exact-head run #47098002718 passed Architecture, Web, Android, Cross-platform encrypted backup restore and Integrated regression; Production geocoder verification was skipped. All PR #111 CI/form/A15 results are historical evidence for that PR's tested head only. The user's 2026-12-08 instruction explicitly requires PR #111 status to be treated as historical evidence, not current acceptance proof. It does not certify current main, PR #126 or the post-PR111 shell.
+
+PR #110 is CLOSED, draft and unmerged. This correction changes documentation only.

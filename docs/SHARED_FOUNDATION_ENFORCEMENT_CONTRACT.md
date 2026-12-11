@@ -5,6 +5,8 @@ Scope: every current and future Sam Travels workflow, including driver shifts/tr
 
 This document is the shared-feature inheritance and onboarding checklist derived from [ARCHITECTURE_FOUNDATION_CONTRACT.md](ARCHITECTURE_FOUNDATION_CONTRACT.md). It requires every feature to consume the shared guarantees; it is not a competing detailed specification. For exact persistence, transaction, GPS, lifecycle, offline, recovery, compatibility, backup, diagnostics and architecture rules, the named owner contracts in [Contract and Documentation Index](CONTRACT_INDEX.md) prevail. If wording differs, update this checklist to reference the owner rather than maintaining a second rule.
 
+This requirement applies not only when onboarding a new feature, but also whenever an existing feature or workflow is changed: bug fixes, enhancements, calculations, forms/screens, platform adapters, persistence/recovery paths and refactors must preserve the same shared boundaries. Existing code is not exempt merely because it predates this checklist. Conformance is assessed for the boundaries affected by each change; this does not require unrelated features to be rewritten.
+
 ## 1. Mandatory inheritance
 
 Every feature and workflow MUST inherit the shared foundation guarantees through approved domain/application contracts and platform adapters. Feature authors must not create competing implementations of:

@@ -41,6 +41,9 @@ export function FuelEntryPanel() {
   }, [services]);
 
   const start = useCallback(async () => {
+    // Keep the mounted form instance authoritative across close/reopen. A new
+    // page load has no copyRef and will recover the durable working copy below.
+    if (copyRef.current) return;
     // Opening can be retriggered by provider updates while the async load is
     // still running. Share that load so two empty working copies cannot race
     // and leave the populated draft hidden behind a newer blank one.
@@ -111,18 +114,41 @@ export function FuelEntryPanel() {
     return () => window.removeEventListener("timeline-enrichment-queue-updated", refreshEvidence);
   }, [refreshFuelReadModels]);
 
+  const draftWriteFailure = useRef<unknown>(null);
+
   function change(field: string, value: unknown) {
     if (copyRef.current?.status === "pending") {
       setMessage("A previous submission is pending. Retry it without changing its saved values.");
       return;
     }
     setValues(previous => ({ ...previous, [field]: value }));
-    queue.current = queue.current.then(async () => {
+    // Serialize writes and rebase once if another surface advanced the same
+    // working-copy revision. A conflict must never be swallowed and followed
+    // by a submit using an older revision.
+    queue.current = queue.current.catch(() => undefined).then(async () => {
       const current = copyRef.current;
       if (!current) return;
-      const updated = await services.formRuntime.update(FUEL_ENTRY_FORM_V1, current, field, value);
-      copyRef.current = updated; setCopy(updated);
-    }).catch(error => setMessage(error instanceof Error ? error.message : "Fuel draft could not be saved."));
+      try {
+        const updated = await services.formRuntime.update(FUEL_ENTRY_FORM_V1, current, field, value);
+        copyRef.current = updated;
+        setCopy(updated);
+        draftWriteFailure.current = null;
+      } catch (cause) {
+        if (!(cause instanceof Error) || cause.message !== "form_copy_revision_conflict") throw cause;
+        const latest = await services.formRuntime.open(FUEL_ENTRY_FORM_V1, current.instanceId);
+        if (latest.status === "pending") {
+          throw new Error("A previous submission is pending. Retry it without changing its saved values.");
+        }
+        const rebased = await services.formRuntime.update(FUEL_ENTRY_FORM_V1, latest, field, value);
+        copyRef.current = rebased;
+        setCopy(rebased);
+        draftWriteFailure.current = null;
+      }
+    }).catch(error => {
+      draftWriteFailure.current = error;
+      setMessage(error instanceof Error ? error.message : "Fuel draft could not be saved.");
+      throw error;
+    });
   }
 
   async function submit(event: FormEvent) {
@@ -133,6 +159,7 @@ export function FuelEntryPanel() {
     let purchaseCommitted = false;
     try {
       await queue.current;
+      if (draftWriteFailure.current) throw draftWriteFailure.current;
       const current = copyRef.current;
       if (!current) throw new Error("fuel_entry_form_not_ready");
       const commandSnapshot = await services.operatingConfiguration.get();
@@ -150,13 +177,12 @@ export function FuelEntryPanel() {
           ...previous, [vehicleId]: Math.max(previous[vehicleId] ?? 0, current.values.odometerKm as number),
         }));
       }
-      await refreshFuelReadModels();
+      // The submitted copy is immutable now. Detach it before any follow-up
+      // read so a transient read-model failure cannot leave the UI editing a
+      // stale in-progress object whose durable status is already submitted.
       copyRef.current = undefined; setCopy(undefined); setValues({});
-      await services.operatingConfiguration.assertCurrent(commandSnapshot);
-      const opened = await services.formRuntime.open(FUEL_ENTRY_FORM_V1, crypto.randomUUID());
-      const withVehicle = await services.formRuntime.update(FUEL_ENTRY_FORM_V1, opened, "vehicleId", vehicles[0]?.id);
-      const next = await services.formRuntime.update(FUEL_ENTRY_FORM_V1, withVehicle, "partialRefill", false);
-      copyRef.current = next; setCopy(next); setValues({ vehicleId: vehicles[0]?.id, partialRefill: false });
+      draftWriteFailure.current = null;
+      await start();
     } catch (error) {
       const detail = error instanceof Error ? error.message : "Unknown follow-up error.";
       setMessage(purchaseCommitted
@@ -195,22 +221,22 @@ export function FuelEntryPanel() {
       {vehicles.length === 1 && <p className="admin-vehicle-context"><strong>Configured operating vehicle</strong><span>{vehicles[0].data.registrationNumber} · {vehicles[0].data.make} {vehicles[0].data.model}</span></p>}
       <form onSubmit={submit}>
         <label>Odometer (km)
-          <input required disabled={!copy || copy.status === "pending"} type="number" min="1" step="1" inputMode="numeric" value={String(values.odometerKm ?? "")}
+          <input required disabled={busy || !copy || copy.status === "pending"} type="number" min="1" step="1" inputMode="numeric" value={String(values.odometerKm ?? "")}
             onChange={event => change("odometerKm", event.target.value === "" ? undefined : Number(event.target.value))} />
         </label>
         <label>Price per kg (₹)
-          <input required disabled={!copy || copy.status === "pending"} type="number" min="0.01" step="0.01" inputMode="decimal" value={String(values.priceRupeesPerKg ?? "")}
+          <input required disabled={busy || !copy || copy.status === "pending"} type="number" min="0.01" step="0.01" inputMode="decimal" value={String(values.priceRupeesPerKg ?? "")}
             onChange={event => change("priceRupeesPerKg", event.target.value === "" ? undefined : Number(event.target.value))} />
         </label>
         <label>Amount paid (₹)
-          <input required disabled={!copy || copy.status === "pending"} type="number" min="0.01" step="0.01" inputMode="decimal" value={String(values.amountRupees ?? "")}
+          <input required disabled={busy || !copy || copy.status === "pending"} type="number" min="0.01" step="0.01" inputMode="decimal" value={String(values.amountRupees ?? "")}
             onChange={event => change("amountRupees", event.target.value === "" ? undefined : Number(event.target.value))} />
         </label>
         {calculatedQuantityMilliKg !== undefined && <p className="fuel-derived-preview">Calculated fuel quantity: <strong>{(calculatedQuantityMilliKg / 1000).toFixed(3)} kg</strong></p>}
         {latestOdometer !== undefined && <small>Latest recorded odometer for this vehicle: {latestOdometer.toLocaleString("en-IN")} km</small>}
         {odometerRegression && <p className="fuel-odometer-warning" role="status">This reading is below the latest recorded odometer ({latestOdometer} km). Check it before submitting; the entry will not be blocked.</p>}
         <label className="fuel-partial-choice">
-          <input type="checkbox" disabled={!copy || copy.status === "pending"} checked={values.partialRefill === true} onChange={event => change("partialRefill", event.target.checked)} />
+          <input type="checkbox" disabled={busy || !copy || copy.status === "pending"} checked={values.partialRefill === true} onChange={event => change("partialRefill", event.target.checked)} />
           Partial refill
         </label>
         <small>Full tank is the default. All purchases count as fuel expense; only full-tank refills form mileage checkpoints.</small>

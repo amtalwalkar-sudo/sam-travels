@@ -57,6 +57,34 @@ class DriverOverlayServicePresentationTest : DriverOverlayServicePresentationTes
         }
     }
 
+    @Test fun pendingCompletedRideFinancialsBlockNextDriverSwipeUntilSubmitted() {
+        val tripId = "overlay-fare-gates-next-state"
+        withAttachedOverlay(tripId, { db, now ->
+            DriverTripFinancialStore.createPendingObligation(db, tripId, "overlay-fare-gate-end", now, null)
+            DriverTripFinancialStore.ensureDraft(db, tripId)
+        }) { ui, db ->
+            assertTrue("Pending Fare must disable the next driver-state swipe", waitUntil {
+                findOverlayNode(ui) {
+                    it.className?.toString() == "android.widget.SeekBar" &&
+                        it.contentDescription?.toString()?.contains("Swipe to Going to pickup") == true
+                }?.isEnabled == false
+            })
+            setText(ui, "Fare (₹)", "0")
+            clickText(ui, "Submit trip financials")
+            assertTrue("Fare submission must close the pending obligation", waitUntil {
+                val row = db.records().get("work:trip-financial-obligation:$tripId") ?: return@waitUntil false
+                JSONObject(row.json).getJSONObject("data").optString("status") == "submitted"
+            })
+            assertTrue("The next driver action becomes available only after form closeout", waitUntil {
+                findOverlayNode(ui) {
+                    it.contentDescription?.toString()?.contains("Swipe to Going to pickup") == true
+                }?.isEnabled == true
+            })
+            assertEquals("Form submission must not itself advance the workflow", "shift_active",
+                DriverWorkflowStore.snapshot(db).optString("state"))
+        }
+    }
+
     @Test fun attachedOverlayCanMinimizeToBubbleAndRestoreTheSameFinancialForm() {
         val tripId = "overlay-minimize-restore"
         withAttachedOverlay(tripId, { db, now ->

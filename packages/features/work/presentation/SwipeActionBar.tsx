@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import swipePresentation from "../../../../contracts/driver-swipe-presentation-v1.json";
 
 type SwipeActionBarProps = {
@@ -48,6 +48,14 @@ export function SwipeActionBar({ label, disabled = false, onConfirm }: SwipeActi
     else reset();
   };
 
+  const completeKeyboard = (event: KeyboardEvent<HTMLInputElement>) => {
+    // Playwright and assistive keyboard users can move a native range directly
+    // to its maximum with End. Update the synchronous ref before completing so
+    // the action does not depend on React's queued onChange render.
+    if (event.key === "End") updateProgress(100);
+    complete();
+  };
+
   return (
     <div className={`swipe-action-bar${disabled ? " is-disabled" : ""}`}>
       <label className="swipe-action-label" htmlFor="driver-state-swipe">
@@ -70,7 +78,7 @@ export function SwipeActionBar({ label, disabled = false, onConfirm }: SwipeActi
         onKeyDown={() => { firedRef.current = false; }}
         onPointerUp={completePointer}
         onPointerCancel={() => { pointerStartXRef.current = null; draggedRef.current = false; reset(); }}
-        onKeyUp={complete}
+        onKeyUp={completeKeyboard}
         onBlur={reset}
       />
       <span className="swipe-action-hint">Drag the handle fully to the right</span>

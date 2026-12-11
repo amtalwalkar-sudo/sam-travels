@@ -118,7 +118,7 @@ export function DeviceReadinessPrompt() {
                   <span className={item.required ? "device-readiness-mark required" : "device-readiness-mark"}>{item.required ? "!" : "↗"}</span>
                   <span className="device-readiness-copy">
                     <strong>{item.title}</strong><small>{item.description}</small>
-                    <em>{item.required ? "Essential for driver location actions" : "Recommended for optional background reliability"}</em>
+                    <em>{item.required ? "Needed for automatic GPS evidence in the background; driver actions still save without it" : "Recommended for optional background reliability"}</em>
                   </span>
                   <span className="device-readiness-action">{openingSettingId === item.id ? "Opening…" : "Open"}</span>
                 </button>

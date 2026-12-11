@@ -2,15 +2,13 @@ import type { NetworkGateway } from "../../../core/src/network";
 import type { RecordRepository } from "../../../core/src/repositories";
 import type { RecordEnvelope } from "../../../core/src/types";
 import type { DriverEvent } from "../../../domain/src/driver-workflow";
+import type { LocationEvidenceRecordV1 } from "../../../domain/src/location-evidence";
+import { FuelLocationEvidenceQueue } from "./fuel-location-evidence-queue";
+export { FUEL_LOCATION_CAPTURE_POLICY_V1 } from "./fuel-location-evidence-queue";
 import type { ReverseGeocoderAdapter, TimelineLocationEnrichment, TimelineLocationMap } from "./timeline-reverse-geocoding";
 import type { TimelineEnrichmentRecord } from "./timeline-enrichment-record";
 import { monotonicTimelineEnvelopeUpdatedAt, reconcileTimelineEnrichment } from "./timeline-enrichment-reconciliation";
 export const TIMELINE_ENRICHMENT_RECORD_PREFIX = "timeline-enrichment:";
-export const FUEL_LOCATION_CAPTURE_POLICY_V1 = Object.freeze({
-  version: "fuel-submit-fix-v1" as const,
-  maxFixAgeMs: 30_000,
-  maxAccuracyMeters: 50,
-});
 const MAX_BATCH_SIZE = 5;
 const SUCCESS_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const NEGATIVE_CACHE_TTL_MS = 60 * 60 * 1000;
@@ -27,12 +25,15 @@ function recordId(eventId: string) {
  * every status/result is stored in a platform RecordRepository record of its own.
  */
 export class TimelineEnrichmentQueue {
+  private readonly fuelEvidence: FuelLocationEvidenceQueue;
   constructor(
     private readonly records: RecordRepository,
     private readonly gateway: Pick<NetworkGateway, "run">,
     private readonly adapter: ReverseGeocoderAdapter,
     private readonly now: () => number = Date.now,
-  ) {}
+  ) {
+    this.fuelEvidence = new FuelLocationEvidenceQueue(records, now);
+  }
   private draining = false;
   async enqueue(events: readonly DriverEvent[]): Promise<number> {
     const nowMs = this.now();
@@ -51,7 +52,9 @@ export class TimelineEnrichmentQueue {
     }
     let enqueued = 0;
     for (const event of events) {
-      const gps = event.gps;
+      const evidence = event.gps ? undefined :
+        await this.records.get<LocationEvidenceRecordV1>("location-evidence:driver_event:" + event.eventId);
+      const gps = event.gps ?? (evidence?.data.status === "verified" ? evidence.data.gps : undefined);
       if (!eligibleEvents.has(event.command.eventType) || !gps ||
           !Number.isFinite(gps.latitude) || !Number.isFinite(gps.longitude) ||
           gps.latitude < -90 || gps.latitude > 90 || gps.longitude < -180 || gps.longitude > 180) continue;
@@ -59,7 +62,7 @@ export class TimelineEnrichmentQueue {
       const createdAt = Number.isFinite(Date.parse(event.committedAt)) ? event.committedAt : now;
       const current = await this.records.get<TimelineEnrichmentRecord>(id);
       if (current) {
-        if (await reconcileTimelineEnrichment(this.records, current, event, now, createdAt)) enqueued += 1;
+        if (await reconcileTimelineEnrichment(this.records, current, { ...event, gps }, now, createdAt)) enqueued += 1;
         continue;
       }
       const next: RecordEnvelope<TimelineEnrichmentRecord> = {
@@ -87,186 +90,24 @@ export class TimelineEnrichmentQueue {
    * This placeholder survives WebView/process recreation while the asynchronous
    * device GPS callback is still outstanding.
    */
-  async beginFuelLocationCapture(eventId: string): Promise<void> {
-    if (!eventId.startsWith("fuel:feature:business-expenses:fuel:")) {
-      throw new Error("fuel_location_event_identity_invalid");
-    }
-    const id = recordId(eventId);
-    if (await this.records.get<TimelineEnrichmentRecord>(id)) return;
-    const now = new Date(this.now()).toISOString();
-    const data: TimelineEnrichmentRecord = {
-      eventId, status: "capture_pending", provider: "geoapify",
-      createdAt: now, attempts: 0, captureStatus: "pending",
-      capturePolicyVersion: FUEL_LOCATION_CAPTURE_POLICY_V1.version,
-    };
-    await this.records.put({
-      id, schemaVersion: 1, createdAt: now, updatedAt: now,
-      source: "integration", revision: 1, data,
-    });
-  }
-  /**
-   * Browser callbacks cannot survive WebView destruction; native WorkManager jobs can.
-   */
-  async recoverInterruptedFuelLocationCaptures(preservePendingForNativeWorker = false): Promise<number> {
-    const rows = await this.records.list<TimelineEnrichmentRecord>();
-    const fuelPurchases = rows.filter(row =>
-      row.id.startsWith("feature:business-expenses:fuel:"),
-    );
-    const enrichmentRows = new Map(rows
-      .filter(row => row.id.startsWith(TIMELINE_ENRICHMENT_RECORD_PREFIX + "fuel:"))
-      .map(row => [row.id, row] as const));
-    let recovered = 0;
-
-    // A process can die after the purchase commits but before its separate GPS
-    // placeholder is written. Reconcile from authoritative purchases so that
-    // this narrow crash window cannot silently erase the required evidence state.
-    for (const purchase of fuelPurchases) {
-      const eventId = "fuel:" + purchase.id;
-      const id = recordId(eventId);
-      if (enrichmentRows.has(id)) continue;
-      const now = new Date(this.now()).toISOString();
-      const data: TimelineEnrichmentRecord = {
-        eventId, status: preservePendingForNativeWorker ? "capture_pending" : "capture_unavailable",
-        provider: "geoapify", createdAt: purchase.createdAt, attempts: 0,
-        captureStatus: preservePendingForNativeWorker ? "pending" : "unavailable",
-        ...(preservePendingForNativeWorker ? {} : { captureReason: "capture_interrupted_before_placeholder" }),
-        capturePolicyVersion: FUEL_LOCATION_CAPTURE_POLICY_V1.version,
-      };
-      await this.records.put({
-        id, schemaVersion: 1, createdAt: now, updatedAt: now,
-        source: "integration", revision: 1, data,
-      });
-      enrichmentRows.set(id, {
-        id, schemaVersion: 1, createdAt: now, updatedAt: now,
-        source: "integration", revision: 1, data,
-      } as RecordEnvelope<TimelineEnrichmentRecord>);
-      recovered += 1;
-    }
-
-    // Browser callbacks die with their WebView. Native WorkManager requests do
-    // not: retain their durable pending marker so the worker can finish or resume.
-    for (const row of enrichmentRows.values()) {
-      if (row.data.captureStatus !== "pending" || preservePendingForNativeWorker) continue;
-      const updatedAt = new Date(this.now()).toISOString();
-      const data: TimelineEnrichmentRecord = {
-        ...row.data,
-        status: "capture_unavailable",
-        captureStatus: "unavailable",
-        captureReason: "capture_interrupted",
-        capturePolicyVersion: FUEL_LOCATION_CAPTURE_POLICY_V1.version,
-      };
-      await this.writeNext(row, data, updatedAt);
-      recovered += 1;
-    }
-    return recovered;
-  }
-  // Read capture status from the separate evidence record.
-  async fuelLocationCaptureStatus(eventId: string): Promise<"pending" | "captured" | "permission_denied" | "timeout" | "unavailable" | "missing"> {
-    if (!eventId.startsWith("fuel:feature:business-expenses:fuel:")) {
-      throw new Error("fuel_location_event_identity_invalid");
-    }
-    const row = await this.records.get<TimelineEnrichmentRecord>(recordId(eventId));
-    return row?.data.captureStatus ?? "missing";
+  beginFuelLocationCapture(eventId: string): Promise<void> {
+    return this.fuelEvidence.beginFuelLocationCapture(eventId);
   }
 
-  /** Re-open a failed GPS evidence capture without mutating its purchase. */
-  async prepareFuelLocationCaptureRetry(eventId: string): Promise<boolean> {
-    if (!eventId.startsWith("fuel:feature:business-expenses:fuel:")) {
-      throw new Error("fuel_location_event_identity_invalid");
-    }
-    const id = recordId(eventId);
-    const current = await this.records.get<TimelineEnrichmentRecord>(id);
-    if (!current || !["permission_denied", "timeout", "unavailable"].includes(current.data.captureStatus ?? "") ||
-        (current.data.captureRetryCount ?? 0) >= 5) {
-      return false;
-    }
-    const now = new Date(this.now()).toISOString();
-    const data: TimelineEnrichmentRecord = {
-      eventId,
-      status: "capture_pending",
-      provider: "geoapify",
-      createdAt: current.data.createdAt,
-      attempts: current.data.attempts,
-      captureStatus: "pending",
-      capturePolicyVersion: FUEL_LOCATION_CAPTURE_POLICY_V1.version,
-      captureRetryCount: (current.data.captureRetryCount ?? 0) + 1,
-      previousCaptureStatus: current.data.captureStatus as "permission_denied" | "timeout" | "unavailable",
-      ...(current.data.captureReason ? { previousCaptureReason: current.data.captureReason } : {}),
-    };
-    try {
-      await this.writeNext(current, data, now);
-      return true;
-    } catch (cause) {
-      // A second tap can race the first before React disables the button. If
-      // another request already reopened this exact evidence row, treat the
-      // loser as an idempotent no-op rather than surfacing a retry failure.
-      const latest = await this.records.get<TimelineEnrichmentRecord>(id);
-      if (latest && latest.revision > current.revision &&
-          (latest.data.captureStatus === "pending" || latest.data.captureStatus === "captured")) {
-        return false;
-      }
-      throw cause;
-    }
+  recoverInterruptedFuelLocationCaptures(preservePendingForNativeWorker = false): Promise<number> {
+    return this.fuelEvidence.recoverInterruptedFuelLocationCaptures(preservePendingForNativeWorker);
   }
 
-  /**
-   * Persist the GPS result for a Fuel Entry submission under its stable fuel-event
-   * identity. The purchase itself is already committed; this evidence/enrichment
-   * record is separate and can never delay or roll back that purchase.
-   */
-  async recordFuelLocationCapture(input: Readonly<{
-    eventId: string;
-    outcome:
-      | Readonly<{ status: "captured"; latitude: number; longitude: number; accuracyMeters: number; fixAt: string; gpsProvider: "device" }>
-      | Readonly<{ status: "permission_denied" | "timeout" | "unavailable"; reason: string }>;
-    captureTiming: "submission_event" | "late";
-  }>): Promise<void> {
-    if (!input.eventId.startsWith("fuel:feature:business-expenses:fuel:")) {
-      throw new Error("fuel_location_event_identity_invalid");
-    }
-    const id = recordId(input.eventId);
-    const current = await this.records.get<TimelineEnrichmentRecord>(id);
-    if (current && current.data.captureStatus !== "pending") return;
-    const now = new Date(this.now()).toISOString();
-    const captured = input.outcome.status === "captured";
-    if (captured && (!Number.isFinite(input.outcome.latitude) || input.outcome.latitude < -90 ||
-        input.outcome.latitude > 90 || !Number.isFinite(input.outcome.longitude) ||
-        input.outcome.longitude < -180 || input.outcome.longitude > 180 ||
-        !Number.isFinite(input.outcome.accuracyMeters) || input.outcome.accuracyMeters <= 0 ||
-        input.outcome.accuracyMeters > FUEL_LOCATION_CAPTURE_POLICY_V1.maxAccuracyMeters ||
-        !Number.isFinite(Date.parse(input.outcome.fixAt)))) {
-      throw new Error("fuel_location_evidence_invalid");
-    }
-    const data: TimelineEnrichmentRecord = {
-      eventId: input.eventId,
-      status: captured ? "pending" : "capture_unavailable",
-      provider: "geoapify",
-      createdAt: current?.data.createdAt ?? now,
-      attempts: current?.data.attempts ?? 0,
-      captureStatus: input.outcome.status,
-      captureTiming: input.captureTiming,
-      capturePolicyVersion: FUEL_LOCATION_CAPTURE_POLICY_V1.version,
-      ...(current?.data.captureRetryCount !== undefined
-        ? { captureRetryCount: current.data.captureRetryCount } : {}),
-      ...(current?.data.previousCaptureStatus
-        ? { previousCaptureStatus: current.data.previousCaptureStatus } : {}),
-      ...(current?.data.previousCaptureReason
-        ? { previousCaptureReason: current.data.previousCaptureReason } : {}),
-      ...(captured ? {
-        latitude: input.outcome.latitude,
-        longitude: input.outcome.longitude,
-        accuracyMeters: input.outcome.accuracyMeters,
-        fixAt: input.outcome.fixAt,
-        gpsProvider: input.outcome.gpsProvider,
-      } : { captureReason: input.outcome.reason }),
-    };
-    if (current) {
-      await this.writeNext(current, data, now);
-    } else {
-      await this.records.put({
-        id, schemaVersion: 1, createdAt: now, updatedAt: now, source: "integration", revision: 1, data,
-      });
-    }
+  fuelLocationCaptureStatus(eventId: string) {
+    return this.fuelEvidence.fuelLocationCaptureStatus(eventId);
+  }
+
+  prepareFuelLocationCaptureRetry(eventId: string): Promise<boolean> {
+    return this.fuelEvidence.prepareFuelLocationCaptureRetry(eventId);
+  }
+
+  recordFuelLocationCapture(input: Parameters<FuelLocationEvidenceQueue["recordFuelLocationCapture"]>[0]): Promise<void> {
+    return this.fuelEvidence.recordFuelLocationCapture(input);
   }
 
   async drain(limit = MAX_BATCH_SIZE, signal?: AbortSignal): Promise<TimelineLocationMap> {

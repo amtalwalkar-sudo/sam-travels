@@ -27,7 +27,7 @@ internal object SharedFixtureWorkSeeder {
                 command.put("driverContext", JSONObject(it.toString()))
             }
             val gps = JSONObject().put("latitude", 19.076).put("longitude", 72.8777).put("horizontalAccuracyM", 8)
-                .put("fixAt", transitionAt).put("provider", "android-test")
+                .put("fixAt", transitionAt).put("provider", "browser-geolocation")
             DriverWorkflowStore.queue(database, command, java.time.Instant.parse(transitionAt))
             DriverWorkflowStore.complete(database, eventId, gps, java.time.Instant.parse(transitionAt))
             val expectedOutbox = (0 until workFixture.getJSONArray("outboxStates").length())

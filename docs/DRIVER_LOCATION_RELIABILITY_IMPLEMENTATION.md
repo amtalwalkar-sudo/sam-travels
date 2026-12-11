@@ -23,10 +23,10 @@ Replace one-shot location requests with event-scoped sampling. Continue receivin
 Validate each candidate fix independently: coordinate range, finite values, horizontal accuracy, fix timestamp, provider, and permission/service state. Keep the best candidate only as transient acquisition state. Never substitute a cached/last-known fix or attach a fix to another event. Persist the actual accepted fix and its actual timestamp.
 
 ### 3. Align acquisition and recovery with the approved evidence window
-The existing `gps-event-fix-v1` contract is strict: accuracy must be 50 metres or better and the fix must be no more than 30 seconds old relative to the original transition timestamp. Keep that rule unchanged in this PR. The acquisition deadline must not exceed that evidence window. A timeout must leave the original intent durable and visibly recoverable; it must not be converted into a successful event or silently given a later timestamp. After the original evidence window expires, a later fix cannot prove the original event-time location. Any later resolution must use the existing explicit degraded-evidence/manual-review path, with truthful status and original transition timestamp preserved.
+The existing `gps-event-fix-v1` contract is strict: accuracy must be 50 metres or better and the fix must be no more than 30 seconds old relative to the original transition timestamp. Keep that rule unchanged in this PR. The acquisition deadline must not exceed that evidence window. Android's current worker uses at most three bounded acquisition attempts at approximately 10-second intervals and must stop at the original 30-second deadline; WorkManager deferral/retry must recheck the same deadline before any further acquisition. A timeout must leave the committed business event durable and visibly mark its GPS sidecar failed/needs-attention; it must not be converted into a successful event or silently given a later timestamp. After the original evidence window expires, a later fix cannot prove the original event-time location. Any later resolution must use the existing explicit degraded-evidence/manual-review path, with truthful status and original transition timestamp preserved.
 
 ### 4. Responsive driver interaction and durable intent
-A swipe receives immediate visual acknowledgement. Persist its stable intent promptly through the authoritative repository, then acquire GPS asynchronously. Keep the screen, navigation, animations, clock, and unrelated presentation responsive. Prevent conflicting state transitions while one transition is unresolved, but do not block unrelated UI work. A transition is not shown as completed until valid GPS evidence and the authoritative local transaction commit. Retries remain idempotent.
+A swipe receives immediate visual acknowledgement. Persist its stable intent promptly through the authoritative repository, then acquire GPS asynchronously. Keep the screen, navigation, animations, clock, and unrelated presentation responsive. Prevent conflicting state transitions while one transition is unresolved, but do not block unrelated UI work. The business action is shown as recorded once its authoritative local transaction commits; GPS evidence is shown separately as pending, verified or failed. Do not label evidence verified until its sidecar commit succeeds. GPS failure never rolls back the business event. Retries remain idempotent and may not create another event or outbox entry.
 
 ### 5. Durable offline Timeline enrichment
 Treat reverse geocoding as optional derived enrichment, never as trip evidence or a prerequisite for committing a driver event. Persist an idempotent pending enrichment task keyed to the immutable event identity and coordinates. Store the provider result/status separately from the original event. Success, not-found, capture-unavailable and retryable transport failure states must be distinguishable. Legacy network-disabled rows are eligible for automatic retry when connectivity returns. Repeated processing must not duplicate work or alter the source event.
@@ -68,3 +68,43 @@ There is no periodic internet polling and no continuous GPS tracking. The app re
 ## Acceptance and release claims
 
 A green CI run is necessary but does not prove every physical-device behavior. Report automated CI separately from physical Android verification, especially offline GPS acquisition, background scheduling, process death, battery restrictions, and a live Geoapify proxy request.
+
+
+## Current implementation conformance finding — 2026-12-09
+
+The approved gps-event-fix-v1 contract in this plan requires a 30-second maximum event-to-fix window. A current source/test inspection found that the Android Driver-event asynchronous path still uses a 120-second window:
+
+- FuelLocationCapturePolicy.DRIVER_EVENT_WINDOW_MILLIS = 120_000L.
+- DriverRecoveryPolicy.GPS_EVIDENCE_WINDOW_MILLIS = 120_000L.
+- DriverLocationCaptureWorker uses the 120-second Driver-event constant for recovery, deferral, retry and acquisition deadline.
+- DriverTransitionPolicyTest explicitly accepts a reliable fix at 119 seconds.
+
+The worker declares three attempts at approximately 10-second intervals, but its deadline is 120 seconds, despite comments saying 30 seconds. Direct command validation uses the 30-second MAX_FIX_AGE_MILLIS, so initial supplied evidence and background sidecar evidence currently disagree.
+
+**Status: NOT CONFORMANT.** This implementation plan's 30-second requirement remains authoritative; the 120-second implementation/test behaviour is not an approved change. Correct all Driver-event paths to one 30,000 ms deadline and replace the two-minute acceptance test with exact-boundary rejection tests before claiming GPS event evidence complete. See whole-product register §12.30 / WPR-0102.
+
+
+## Attempt-count authority conflict — 2026-12-09
+
+The three-attempt statement in §3 matches the current Android implementation, but it conflicts with an earlier user-approved project requirement recorded in the project continuation context: 12 bounded attempts at 10-second intervals. This audit does not silently supersede that user instruction. Track as AUTH-11 in the canonical whole-product register pending explicit owner confirmation of the attempt count.
+
+The 30-second original event-time evidence deadline and <=50m accuracy rule remain mandatory under either attempt count. The current 120-second Android sidecar/recovery window is non-compliant and must be corrected; the attempt count must be resolved separately before changing MAX_ATTEMPTS. Do not extend the evidence deadline to accommodate more attempts, and do not accept a late fix.
+
+
+## Owner authority update — 2026-12-10: 120-second Driver-event policy
+
+The owner has selected **120,000 ms** as the authoritative Driver-event evidence window, superseding the former 30,000 ms Driver-event rule for new evidence under `gps-event-fix-v2`. Keep the ≤50m accuracy rule and immutable original transition timestamp. A fix must retain its actual acquisition timestamp and be no more than 120 seconds from the original event transition. `gps-event-fix-v1` remains historical and must not be retroactively relabelled. Fuel purchase evidence retains its independent 30-second policy.
+
+The 2026-12-09 conformance finding below is preserved as historical audit evidence. Its disposition is superseded: Android's 120-second sidecar/recovery window is aligned with the new authority; Browser/domain and direct-command validation still use 30 seconds and therefore require parity work. WPR-0102 remains open until all Driver-event paths and exact-boundary tests consistently use v2. This authority update does **not** choose between three and twelve acquisition attempts. Keep `MAX_ATTEMPTS` unchanged until AUTH-11 is resolved; retry count and evidence age are separate decisions.
+
+## Owner authority update — 2026-12-10: 12 Driver GPS acquisition attempts
+
+The owner has explicitly resolved AUTH-11: **12 Driver-event GPS acquisition attempts are authoritative**, replacing the former three-attempt implementation/contract. This is independent of the already-approved **120,000 ms** Driver-event evidence window under `gps-event-fix-v2`; it does not extend that deadline. Keep the ≤50m accuracy requirement, immutable original transition timestamp, event-bound fix identity, and Fuel purchase GPS's separate 30-second policy.
+
+The Android worker now reserves each acquisition attempt against the durable Driver-event evidence sidecar. The attempt count is persisted before each provider request, survives WorkManager re-execution and Room/process reopen, and cannot be reset by failed-evidence reactivation. The worker uses its existing approximately 10-second cadence and stops when either 12 attempts have been consumed or the original 120-second evidence window expires. A thirteenth attempt is not permitted. Execution deferrals that occur before a provider request do not consume an acquisition attempt, but every re-entry must recheck the same original deadline.
+
+The browser/domain policy now applies `gps-event-fix-v2` (120 seconds) to new Driver-event evidence while preserving `location-evidence.v1` (30 seconds) for Fuel purchase evidence. Historical Driver evidence remains under its originally persisted policy version; do not relabel existing snapshots. Exact-boundary, post-deadline, attempt-limit and durable-recovery regressions are required. WPR-0102 and AUTH-11 remain open until all platform paths, rendered evidence states and exact-head acceptance evidence are verified; this implementation slice does not close the broader WP-09 acceptance matrix.
+
+**Legacy retry-state migration:** older `location-evidence.v1` Driver sidecars did not persist an attempt counter. When such a sidecar is first resumed under the new worker, its prior three-attempt maximum is conservatively counted as already consumed; the new worker then persists attempts four through twelve. New `gps-event-fix-v2` sidecars begin at zero. This prevents an upgrade or process restart from resetting the total acquisition budget.
+
+**Cross-runtime retry/recovery parity follow-up:** new Browser/Dexie Driver-event sidecars now initialize and retain `attemptCount: 0` as part of the shared evidence record, and Browser evidence reactivation accepts the approved 120-second original-transition window (not the former 30-second window). Fuel sidecars do not receive a Driver attempt counter and remain on their independent 30-second evidence policy. Legacy Driver v1 sidecars without a stored counter remain conservatively treated as having consumed the former three attempts when resumed by Android.
