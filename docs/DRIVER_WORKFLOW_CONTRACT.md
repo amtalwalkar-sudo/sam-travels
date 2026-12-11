@@ -20,6 +20,7 @@ Authority: this contract owns the driver workflow's product semantics. It supple
 - The driver manually switches from Offline to Online to start a shift.
 - A shift cannot start until the driver has entered and confirmed the required shift-start odometer reading.
 - A new shift must not start while a completed ride from the preceding shift still has an outstanding required Fare entry. The Fare must be durably saved first; an explicitly entered ₹0 Fare satisfies the requirement. This gate does not create a general prohibition on other valid actions within the current shift.
+- Enforce this gate at the authoritative shift-start commit boundary against the durable Fare obligation, not only by disabling a presentation control. The PWA and Android Room paths must agree on the committed outcome, including when Fare save and shift start are attempted concurrently.
 - Shift start records its actual transition timestamp and its own event-scoped GPS evidence under `gps-event-fix-v1`.
 - A shift becomes active only after the authoritative durable transition and required evidence are committed. Gesture receipt or a pending GPS request is not a completed shift start.
 - A failed or pending start must not cause the overlay to appear as though the shift were active.
