@@ -115,7 +115,10 @@ describe("Performance fixed-cost allocation adapter v1", () => {
     // reconstruct a new distribution for the requested report window.
     expect(firstDayEmi.reduce((sum, row) => sum + row.amountPaise, 0)).toBe(2);
     expect(firstDayCompliance.reduce((sum, row) => sum + row.amountPaise, 0)).toBe(2);
-    expect(completeness).toEqual([expect.objectContaining({ status: "review-required" })]);
+    expect(completeness).toEqual(expect.arrayContaining([
+      expect.objectContaining({ source: "finance-and-compliance-allocation", status: "review-required" }),
+      expect.objectContaining({ source: "manual-pre-business-costs", status: "unavailable" }),
+    ]));
   });
 
   it("projects canonical manual recovery rows with append-only correction provenance", async () => {
