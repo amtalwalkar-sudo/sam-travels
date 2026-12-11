@@ -220,10 +220,10 @@ implements PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceC
     const blocked = allSources.filter(source => source.disposition === "overlap_review_required");
     const manualReview = allSources.filter(source => source.sourceKind === "manual" && source.disposition === "source_review_required");
     const missingPeriod = allSources.filter(source =>
-      (source.sourceKind === "compliance" || source.sourceKind === "emi") &&
+      (source.sourceKind === "compliance" || source.sourceKind === "emi" || source.sourceKind === "manual") &&
       source.disposition === "allocated" && !source.sourcePeriod);
     const incompleteDaily = allSources.filter(source => {
-      if ((source.sourceKind !== "compliance" && source.sourceKind !== "emi") ||
+      if ((source.sourceKind !== "compliance" && source.sourceKind !== "emi" && source.sourceKind !== "manual") ||
           source.disposition !== "allocated" || !source.eligibleFrom || !source.eligibleTo) return false;
       const expectedDays = dayNumber(source.eligibleTo) - dayNumber(source.eligibleFrom) + 1;
       const dates = source.daily.map(row => row.date);
