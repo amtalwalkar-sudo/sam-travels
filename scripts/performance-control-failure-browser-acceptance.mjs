@@ -55,8 +55,10 @@ try {
   await passbookTable.waitFor();
   const expectedCumulative = async date => passbookTable.locator("tbody tr")
     .filter({ hasText: date }).locator("td").nth(1).innerText();
+  assert.equal(await page.getByRole("button", { name: "Explain active driving days" }).innerText().then(value => value.includes("0")), true,
+    "the complete fixture has zero active days");
   assert.equal(await expectedCumulative("2026-03-15"), "₹16.13",
-    "Passbook must begin pacing on Business Start Date even when the selected range starts later");
+    "Passbook must begin pacing on Business Start Date even when the selected range starts later and there are zero active days");
   assert.equal(await expectedCumulative("2026-03-31"), "₹274.19",
     "startup-month pacing must reach the one-time prorated obligation at month end");
   assert.equal(await expectedCumulative("2026-04-01"), "₹290.86",
