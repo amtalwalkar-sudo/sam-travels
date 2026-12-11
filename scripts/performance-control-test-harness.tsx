@@ -38,7 +38,7 @@ function PerformanceControlHarness() {
               ...periodReadiness,
               componentId: "lifetime-driver-target-achievement",
             });
-            const daily = [];
+            const daily: { date: string; profitPaise: number }[] = [];
             for (let cursor = Date.parse(businessStartDate + "T00:00:00.000Z");
               cursor <= Date.parse(to + "T00:00:00.000Z"); cursor += 86_400_000) {
               daily.push({ date: new Date(cursor).toISOString().slice(0, 10), profitPaise: 0 });
