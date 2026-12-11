@@ -1,9 +1,9 @@
 # Phase 4B — Batch 2 Execution Plan
 
-**Status:** active; implementation not yet claimed complete.  
-**Branch:** `feature/phase4b-batch2-durability-parity`  
-**Stacked on:** Batch 3 closeout head `7f23642d40ff7cfd1a4d21f264e00e314305a2f5` from draft PR #119.  
-**Batch PR:** draft PR to be opened against `feature/shared-foundation-phase4b`.  
+**Status:** historical execution record; PR #120 was merged on 2026-12-07. This document preserves the Batch 2 scope, implementation and evidence trail; current group closure must be determined from the latest Phase 4B conformance matrix and exact-head CI evidence. Merge status alone is not a blanket Phase 4B completion claim.  
+**Branch:** `feature/phase4b-batch2-durability-parity` (historical implementation branch)  
+**Stacked on:** Batch 3 closeout head `7f23642d40ff7cfd1a4d21f264e00e314305a2f5` from PR #119 (merged).  
+**Batch PR:** PR #120 (merged).  
 **Authority:** `docs/PHASE_4B_SHARED_FOUNDATION_CONFORMANCE_MATRIX.md`, `docs/PHASE_4B_GAP_REGISTER.md`, and the normative owner contracts.
 
 ## Objective
