@@ -178,7 +178,7 @@ onClick={event => { event.preventDefault(); void calculate(); }}>
 </div>}
 {activeView === "recovery" && <div className="performance-recovery">
 <div className="performance-recovery-summary"><span>Recovery window <strong>{result.recovery.from} — {result.recovery.toExclusive} (exclusive)</strong></span>
-<span>Total eligible pre-business amounts <strong>{money(result.recovery.totalPaise)}</strong></span></div>
+<span>Manual share of recovery pool <strong>{money(result.recovery.totalPaise)}</strong></span></div>
 <div className="performance-table-wrap"><table className="performance-table">
 <thead><tr><th>Source / note</th><th>Origin</th><th>Allocated daily</th><th>Source revision</th></tr></thead>
 <tbody>{result.recovery.daily.filter(row => row.date >= result.periodFrom && row.date <= result.periodTo).slice(-90).map((row, index) => <tr key={row.sourceId + ":" + row.date + ":" + index}>
