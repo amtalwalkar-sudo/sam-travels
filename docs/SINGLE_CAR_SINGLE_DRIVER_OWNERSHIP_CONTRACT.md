@@ -2,7 +2,7 @@
 
 **Status:** User-approved product and business-rule amendment, 2026-12-04. This contract supersedes earlier multi-vehicle, multi-driver and Admin-person assumptions wherever they conflict.
 **Scope:** Business ownership, record relationships, attribution, authorization, corrections, bootstrap, persistence, backup/restore and cross-platform behaviour.
-**Product rule:** One business, one operating car, one driver. There is no Admin person, Admin account or Admin role.
+**Product rule:** One business, one operating car, one driver. There is no Admin person, Admin account or Admin role. This does not remove the **Admin** navigation destination or its presentation workspace; Admin is a screen/workspace label, not a person, identity, role or authorization requirement.
 
 ## 1. Authoritative ownership model
 
