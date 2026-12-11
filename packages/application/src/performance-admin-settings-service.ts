@@ -1,5 +1,6 @@
 import type { AtomicRecordRepository } from "../../core/src/repositories";
 import type { RecordEnvelope } from "../../core/src/types";
+import { assertRecordEnvelope } from "../../core/src/persistence-contract";
 import type { PreBusinessRecoverySourceV1 } from "../../domain/src/performance-calculation-v1";
 import type { BusinessSettingsService } from "./business-settings-service";
 import { FeatureRecordService, type FeatureRecordOperationIdentityV1, type FeatureRecordSource } from "./feature-record-service";
@@ -41,6 +42,11 @@ export type PerformancePreBusinessCostDateAssignmentRecordV1 = Readonly<{
 }>;
 type PerformanceAdminRecordV1 = PerformanceAdminSettingsRecordV1 | PerformancePreBusinessCostRecordV1 | PerformancePreBusinessCostDateAssignmentRecordV1;
 
+function isValidBusinessDate(value: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    Number.isFinite(Date.parse(value + "T00:00:00.000Z")) &&
+    new Date(value + "T00:00:00.000Z").toISOString().slice(0, 10) === value;
+}
 function validatePerformanceAdminRecord(value: unknown): asserts value is PerformanceAdminRecordV1 {
   if (!value || typeof value !== "object" || (value as { schemaVersion?: unknown }).schemaVersion !== 1) {
     throw new Error("performance_admin_record_invalid");
@@ -90,12 +96,31 @@ implements PerformanceDriverTargetReadModel, PerformanceManualPreBusinessCostRea
   private readonly records: FeatureRecordService<PerformanceAdminRecordV1>;
   private snapshot?: Promise<Array<RecordEnvelope<PerformanceAdminRecordV1>>>;
 
-  constructor(repository: AtomicRecordRepository, now?: () => string) {
+  constructor(private readonly repository: AtomicRecordRepository, now?: () => string) {
     this.records = new FeatureRecordService(repository, {
       featureId: "performance",
       recordIdPrefix: PERFORMANCE_RECORD_PREFIX,
       validate: validatePerformanceAdminRecord,
     }, now);
+  }
+
+  private async listValidatedRecords(): Promise<Array<RecordEnvelope<PerformanceAdminRecordV1>>> {
+    const rows = await this.repository.list<unknown>();
+    return rows.filter(row => row.id.startsWith(PERFORMANCE_RECORD_PREFIX) && !row.deletedAt)
+      .map(row => {
+        const data = row.data as { kind?: unknown } | undefined;
+        const businessDate = (row as { businessDate?: unknown }).businessDate;
+        const legacyManualDate = data?.kind === "pre_business_cost" &&
+          typeof businessDate === "string" && !isValidBusinessDate(businessDate);
+        if (legacyManualDate) {
+          const { businessDate: _invalidLegacyDate, ...validEnvelope } = row;
+          assertRecordEnvelope(validEnvelope as RecordEnvelope<unknown>);
+        } else {
+          assertRecordEnvelope(row);
+        }
+        validatePerformanceAdminRecord(row.data);
+        return row as RecordEnvelope<PerformanceAdminRecordV1>;
+      }).sort((left, right) => left.id.localeCompare(right.id));
   }
 
   async getSettings(): Promise<RecordEnvelope<PerformanceAdminSettingsRecordV1> | undefined> {
@@ -133,7 +158,7 @@ implements PerformanceDriverTargetReadModel, PerformanceManualPreBusinessCostRea
   }
 
   async prepareSnapshot(_from: string, _to: string): Promise<void> {
-    this.snapshot = this.records.list();
+    this.snapshot = this.listValidatedRecords();
     await this.snapshot;
   }
 
@@ -142,7 +167,7 @@ implements PerformanceDriverTargetReadModel, PerformanceManualPreBusinessCostRea
   }
 
   async getSourceSnapshotIdentity(): Promise<string | undefined> {
-    const records = this.snapshot ? await this.snapshot : await this.records.list();
+    const records = this.snapshot ? await this.snapshot : await this.listValidatedRecords();
     const settings = records.find(record => record.id === PERFORMANCE_ADMIN_SETTINGS_RECORD_ID);
     if (!settings) return undefined;
     if (settings.data.kind !== "settings") throw new Error("performance_admin_settings_identity_mismatch");
@@ -227,11 +252,11 @@ implements PerformanceDriverTargetReadModel, PerformanceManualPreBusinessCostRea
     if (!input.sourceId.startsWith(PRE_BUSINESS_COST_PREFIX) || !Number.isSafeInteger(input.sourceRevision) ||
         input.sourceRevision < 1 || !validDate(input.afterBusinessDate) || !input.reason.trim() ||
         !UUID.test(input.commandId)) throw new Error("performance_pre_business_cost_date_assignment_invalid");
-    const source = await this.records.get(input.sourceId);
+    const source = (await this.listValidatedRecords()).find(record => record.id === input.sourceId);
     if (!source || source.revision !== input.sourceRevision || source.data.kind !== "pre_business_cost") {
       throw new Error("performance_pre_business_cost_date_assignment_source_stale");
     }
-    const all = await this.records.list();
+    const all = await this.listValidatedRecords();
     const commandReplay = all.find(row => row.data.kind === "pre_business_cost_date_assignment" &&
       row.data.commandId === input.commandId.toLowerCase());
     if (commandReplay) {
@@ -286,7 +311,7 @@ implements PerformanceDriverTargetReadModel, PerformanceManualPreBusinessCostRea
   }
 
   async listEntries(): Promise<readonly PreBusinessRecoverySourceV1[]> {
-    const records = this.snapshot ? await this.snapshot : await this.records.list();
+    const records = this.snapshot ? await this.snapshot : await this.listValidatedRecords();
     return Object.freeze(records.flatMap(record => {
       if (record.data.kind !== "pre_business_cost") return [];
       const chain = records.filter(row => row.data.kind === "pre_business_cost_date_assignment" &&
@@ -308,9 +333,7 @@ implements PerformanceDriverTargetReadModel, PerformanceManualPreBusinessCostRea
         refs.push({ sourceId: correction.id, revision: correction.revision });
       }
       const validEffectiveDate = valid && !!effectiveDate &&
-        /^\d{4}-\d{2}-\d{2}$/.test(effectiveDate) &&
-        Number.isFinite(Date.parse(effectiveDate + "T00:00:00.000Z")) &&
-        new Date(effectiveDate + "T00:00:00.000Z").toISOString().slice(0, 10) === effectiveDate;
+        isValidBusinessDate(effectiveDate);
       return [Object.freeze({
         sourceId: record.id, revision: record.revision,
         amountPaise: record.data.amountPaise, note: record.data.note, origin: "manual" as const,
