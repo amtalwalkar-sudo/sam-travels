@@ -161,7 +161,7 @@ export function buildPerformancePassbookV1(input: {
       sourceRefs,
     });
   });
-  const expectedCumulativeTargetPaise = proratedDriverTargetForRangeV1(
+  const expectedCumulativeTargetPaise = expectedCumulativeDriverTargetV1(
     input.monthlyDriverTargetPaise, input.businessStartDate, input.periodTo,
   );
   const positionPaise = actualCumulativeSurplusPaise - expectedCumulativeTargetPaise;
