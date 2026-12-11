@@ -211,7 +211,10 @@ implements PerformanceDriverTargetReadModel {
     };
     if (input.operation) {
       const replay = await this.records.replayOperation(input.operation, id, data);
-      if (replay) return replay as RecordEnvelope<PerformancePreBusinessCostRecordV1>;
+      if (replay) {
+        if (replay.businessDate !== input.businessDate) throw new Error("performance_pre_business_cost_idempotency_conflict");
+        return replay as RecordEnvelope<PerformancePreBusinessCostRecordV1>;
+      }
     }
     const existing = await this.records.get(id);
     if (existing) {
@@ -262,7 +265,8 @@ implements PerformanceDriverTargetReadModel {
       if (commandReplay.data.kind !== "pre_business_cost_date_assignment" ||
           commandReplay.data.sourceId !== input.sourceId || commandReplay.data.sourceRevision !== source.revision ||
           commandReplay.data.afterBusinessDate !== input.afterBusinessDate ||
-          commandReplay.data.reason !== input.reason.trim()) {
+          commandReplay.data.reason !== input.reason.trim() ||
+          commandReplay.businessDate !== input.afterBusinessDate) {
         throw new Error("performance_pre_business_cost_date_assignment_idempotency_conflict");
       }
       return commandReplay as RecordEnvelope<PerformancePreBusinessCostDateAssignmentRecordV1>;
@@ -293,10 +297,16 @@ implements PerformanceDriverTargetReadModel {
     };
     if (input.operation) {
       const replay = await this.records.replayOperation(input.operation, id, data);
-      if (replay) return replay as RecordEnvelope<PerformancePreBusinessCostDateAssignmentRecordV1>;
+      if (replay) {
+        if (replay.businessDate !== input.afterBusinessDate) {
+          throw new Error("performance_pre_business_cost_date_assignment_idempotency_conflict");
+        }
+        return replay as RecordEnvelope<PerformancePreBusinessCostDateAssignmentRecordV1>;
+      }
     }
     try {
-      return await this.records.create({ id, data, source: input.source, operation: input.operation, now: input.now }) as RecordEnvelope<PerformancePreBusinessCostDateAssignmentRecordV1>;
+      return await this.records.create({ id, data, source: input.source, businessDate: input.afterBusinessDate,
+        operation: input.operation, now: input.now }) as RecordEnvelope<PerformancePreBusinessCostDateAssignmentRecordV1>;
     } catch (error) {
       const committed = await this.records.get(id);
       if (committed?.data.kind === "pre_business_cost_date_assignment" &&
