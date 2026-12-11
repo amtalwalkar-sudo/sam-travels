@@ -21,9 +21,9 @@ Exactly four primary destinations, in this order:
 1. Drive
 2. Timeline
 3. Performance
-4. Business
+4. Admin
 
-Compatibility detail: the existing route/screen key for the fourth destination remains `Admin`, while its visible navigation and shell identity remain `Business`. Admin is the management hub within Business, not a fifth destination. Do not rename route IDs or break existing hashes in this redesign.
+Compatibility detail: the existing route/screen key for the fourth destination remains `Admin`, and its visible navigation and shell identity are also **Admin**. Do not rename route IDs or break existing hashes in this redesign.
 
 Settings remains a top-corner gear/panel and is not a primary destination.
 
@@ -37,13 +37,12 @@ Settings remains a top-corner gear/panel and is not a primary destination.
 - The progress strip links to the relevant Performance explanation.
 - Any progress ratio must use the correct existing revenue/progress measure and daily threshold; it must not compare expense totals to revenue thresholds.
 
-### Undo and end-of-day summary for later stages
-- A successful shift-end action should automatically present a dismissible End-of-Day Summary.
-- A real five-second Undo opportunity is paired with the summary and remains visible during its recovery window.
-- Undo is implemented only where the existing lifecycle and transaction contracts support a genuine reversible transition.
-- Do not fake rollback with a toast, destructively delete financial records, or reverse an already irreversible external operation.
-- Protect against duplicate taps and duplicate durable records.
-- App interruption/restart/offline behaviour must follow the authoritative transaction and recovery contracts. Do not promise rollback beyond what those contracts prove.
+### Shift-end confirmation and end-of-day summary for later stages
+- Before committing a manual End Shift action, present a one-step confirmation pop-up with **End Shift** and **Back** actions after required inputs and workflow prerequisites are satisfied.
+- Selecting **End Shift** confirms and commits the normal shift-end transaction exactly once. Selecting **Back** or dismissing the pop-up cancels the pending intent and leaves the shift unchanged; it creates no shift-end event and triggers no shift-end GPS evidence request.
+- This is a pre-commit confirmation, not a post-commit Undo. Do not show or promise a five-second Undo window, and do not add a compensating rollback solely to support this interaction.
+- A successfully committed shift end should automatically present a dismissible End-of-Day Summary.
+- Protect against duplicate taps and duplicate durable records. App interruption/restart/offline behaviour must follow the authoritative transaction and recovery contracts.
 
 ### Forms and native overlay for later stages
 - Fare, Toll, Parking, Cancellation and Fuel use consistent field order, validation, submission feedback and relative placement.
@@ -54,7 +53,7 @@ Settings remains a top-corner gear/panel and is not a primary destination.
 ### Other screens for later stages
 - Timeline: chronological real events with Today, Yesterday, This Week and custom date/range filters; summary totals must derive from filtered authoritative records.
 - Performance: read-only financial overview with explainable drill-downs for revenue, costs, Operating Breakeven, Full-Cost Breakeven, P&L and Driver Target. Use existing calculation outputs and provenance; do not duplicate formulas.
-- Business: sectioned existing management capabilities, including vehicle/driver compliance, maintenance, loans, commissions, traffic challans and other business information. Do not invent modules or fields.
+- Admin: sectioned existing management capabilities, including vehicle/driver compliance, maintenance, loans, commissions, traffic challans and other business information. Do not invent modules or fields.
 - End-of-day summaries must distinguish recorded daily facts from allocated fixed costs and calculated profit.
 
 ## 2. Frozen delivery batches
@@ -62,7 +61,7 @@ Settings remains a top-corner gear/panel and is not a primary destination.
 | Batch | Stages | Scope | Current status |
 |---|---|---|---|
 | 1 | 1–3 | Shell audit, shared visual tokens, responsive shell/navigation | Authorized now |
-| 2 | 4 | Drive, dual progress strip, readiness, consistent forms, real Undo, end-of-day summary | Not started; approval required |
+| 2 | 4 | Drive, dual progress strip, readiness, consistent forms, pre-commit End Shift confirmation, end-of-day summary | Not started; approval required |
 | 3 | 5 | Capacitor overlay parity using existing bridge/state/form contracts | Not started; approval required |
 | 4 | 6–7 | Timeline filters and Performance explainability | Not started; approval required |
 | 5 | 8–9 | Business/Admin presentation and full application acceptance | Not started; approval required |
@@ -74,7 +73,7 @@ No later-stage UI, logic, tests or migrations may be started as part of Batch 1.
 ### Stage 1 — Shell audit
 - Inventory existing shell, route, navigation, screen-host, global readiness/recovery and responsive-style files.
 - Identify exact files to modify and preserve.
-- Record compatibility constraints, especially the existing `Admin` route key / `Business` label.
+- Record compatibility constraints, especially the existing `Admin` route key and visible `Admin` label.
 - No source changes are required merely to complete the audit.
 
 ### Stage 2 — Visual system
@@ -160,8 +159,8 @@ The branch-local copy of this contract on uiux/batch-5-business-settings is not 
 
 ### Product-contract conflicts that block later batches
 
-1. **Primary navigation label:** UI_UX_SHELL_FOUNDATION_CONTRACT.md Stage 4 (explicitly marked authoritative) requires bottom destinations Drive, Timeline, Performance, Admin. This contract's §1 says the visible destination is Business while retaining Admin as the route key. Main currently contains the Business label from PR #121. The owner must reconcile the two current product contracts before any shell-label change; do not silently choose.
-2. **Shift End Undo:** this contract's §1 Batch 2 requirements call for a genuine five-second post-commit Undo where the lifecycle supports it. PR #122's body and the branch-local execution-contract copy instead declare a no-post-commit-Undo shift contract. DRIVER_WORKFLOW_CONTRACT.md preserves immutable event/financial history and append-only correction semantics; no inspected owner contract/test proves a reversible Shift End transaction. This is unresolved product/transaction authority, not permission to invent a rollback. Do not implement or remove Undo until the owner resolves it. A toast, destructive deletion or fake rollback is prohibited.
+1. **Primary navigation label — resolved:** the owner confirmed **Admin** as the visible fourth destination, consistent with `UI_UX_SHELL_FOUNDATION_CONTRACT.md` Stage 4. This contract now uses Admin for both the visible label and existing route key. PR #121's Business label on main is an implementation discrepancy to correct through the normal authorized delivery path; this documentation decision does not itself authorize a merge or alter PR state.
+2. **Shift End confirmation — resolved:** the owner requires a pre-commit confirmation pop-up with **End Shift** and **Back** actions. This is not a post-commit Undo. The Driver Workflow contract owns the transaction semantics; this contract owns the presentation. PR #122's no-post-commit-Undo wording is consistent with this decision, but the pre-commit confirmation requirement must be represented in the owner contract and later acceptance evidence.
 3. **Visual-system precedence:** the Stage 4 clean-slate decision permits a custom presentation and says no mandatory screen template/design system/component library is imposed. Direction C and Batch 1 shell tokens remain in this execution contract. Treat Stage 4 as the current shell architecture boundary; do not turn prior tokens into a mandatory feature-screen design system.
 
 No production source, test, PR status, branch or merge was changed by this reconciliation. This section records live facts and authorization boundaries only.
