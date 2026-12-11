@@ -190,6 +190,10 @@ implements PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceC
       this.report("compliance"), this.report("emi"),
     ]);
     const unavailable: PerformanceCompletenessV1[] = [];
+    if (!this.allocation.getCombinedReport) unavailable.push(Object.freeze({
+      source: "manual-pre-business-costs", status: "unavailable",
+      detail: "The combined manual pre-business source read is not configured.",
+    }));
     if (complianceRead.status === "rejected") unavailable.push(Object.freeze({
       source: "compliance",
       status: "unavailable",
