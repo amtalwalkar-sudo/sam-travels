@@ -1,6 +1,6 @@
 # Repository Markdown Documentation Audit and Reconciliation
 
-**Status:** Phase 1 inventory and Phase 2 authority reconciliation are historical completed baselines. Phase 3 establishes the six-area documentation structure, System Blueprint and complete catalog; final link/CI evidence is recorded against the exact final PR head.  
+**Status:** Phase 1–3 inventory and documentation-structure counts below are historical snapshots. The current whole-product reconciliation baseline is recorded in §9, measured from the recursive Git tree and catalog on the PR #126 reconciliation branch; current completion/acceptance remains open until final-head CI and evidence review.  
 **Historical Phase 1 baseline:** 63 tracked Markdown files at PR #69 baseline `1d4f5ddd08ad38591dba82b3537f353d8705ca30`.  
 **Historical Phase 2 inventory:** 65 tracked Markdown files at the Phase 2 reconciliation head; its original counts and CI references remain historical and are not the current repository inventory.  
 **Phase 3 starting inventory:** 84 tracked Markdown files on PR #96 head `17183028a425b0c3dde7cb4137b78778d5385a78`.  
@@ -283,3 +283,23 @@ Delivered in this phase:
 At the time this historical Phase 3 record was written, PR #96 remained draft and unmerged pending review and explicit user authorization. PR #96 was subsequently merged as `b54181330e4e89d1f25b2e1e56a40b8264f19014`; the old draft/unmerged status is no longer current. The Phase 3 scope remains documentation-only: no application source, runtime behaviour, database schema, migrations, APK publication or physical-device testing was changed or claimed by that phase.
 
 **Scope confirmation:** This phase is documentation-only. Application source, runtime behaviour, database schema, migrations, APK publication and physical-device testing are not changed or claimed.
+
+## 9. Current reconciliation baseline — 2026-12-11
+
+This section supersedes earlier file-count and catalog-coverage claims for current repository status. Earlier Phase 1–3 counts, PR references and completion statements remain historical records of their named baselines and must not be presented as current inventory.
+
+**Measured branch:** `fix/driver-workflow-independent-gps` (PR #126, draft/open, targeting `main`).  
+**Inventory commit inspected:** `c4bf0ddfa7991b3cda33a6fa0ba8a5815cfd72da`.  
+**Recursive Git tree:** 121 tracked Markdown files total; 116 under `docs/` and 5 at repository root. The tree response was not truncated.  
+**Catalog coverage:** `DOCUMENTATION_CATALOG.md` contains 121 unique Markdown links. Each resolves to exactly one tracked Markdown file: 121/121 covered, with no missing paths, extra paths or duplicate entries. The catalog is navigational; normative authority remains in the Contract Index and owner contracts.
+
+**Reconciliation inputs consolidated on this branch:**
+- PR #129 architecture inputs: Architecture Foundation, Shared Foundation Enforcement, Architecture Enforcement, Permanent Application Architecture progress, and the synchronized architecture/product control and gap-register updates.
+- PR #134 calculation and assurance inputs: Breakeven/Driver Target, Business Start Date allocation, Central Engines, Central Financial Aggregation, Passbook/active-day policy, Form Architecture, Admin presentation replacement and platform/end-to-end assurance contracts.
+- PR #126 remains the canonical whole-product requirement/evidence register. Overlapping traceability, dependency, performance conformance, Phase 4B and Contract Index documents were reconciled rather than blindly overwritten; PR #126-specific historical evidence was retained.
+
+**Authority decisions reconciled in owner documents:** Admin is the visible fourth navigation destination and is not an Admin person/account/role; manual End Shift uses pre-commit **End Shift / Back** confirmation and has no post-commit five-second Undo; GPS-required business events commit with an initial pending evidence sidecar while GPS verification remains independent; the 12-attempt / 120-second Driver-event evidence policy and separate 30-second Fuel policy are retained; Operating and Full-Cost Breakeven remain separate, with challan-only failure isolation; the shared 18-month pre-business pool and calendar-day Passbook pacing are documented in their calculation owners.
+
+**Remaining documentation and acceptance boundaries:** AUTH-13 and AUTH-16 remain historical PR authorization/process discrepancies, not product decisions to infer retroactively. The whole-product register remains in progress; candidate requirement leaves are not certified atomic and green CI does not promote requirements to Verified. Rendered PWA, Android Room, backup/restore, physical-device, live-provider and independent-review evidence remain distinct where the owner matrices require them.
+
+**Verification:** The inventory/catalog comparison is a source-tree check, not a CI pass. Run all six required CI gates on the exact final head after all reconciliation edits; prior runs on earlier heads do not transfer. Do not declare documentation baseline freeze or phase completion until that exact-head evidence and remaining register obligations are reviewed.
