@@ -23,13 +23,13 @@ function isIsoInstant(value: unknown): value is string {
   return Number.isFinite(Date.parse(value));
 }
 
-function isBusinessDate(value: unknown): value is string {
+export function isBusinessDate(value: unknown): value is string {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const parsed = new Date(value + "T00:00:00.000Z");
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
-/** Fail closed at every authoritative record persistence ingress and backup restore ingress. */
+/** Validate envelope shape; legacy invalid effective dates are preserved for review, while new writes validate them before persistence. */
 export function assertRecordEnvelope(value: unknown): asserts value is RecordEnvelope<unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error("record_invalid_envelope");
@@ -70,7 +70,7 @@ export function assertRecordEnvelope(value: unknown): asserts value is RecordEnv
       author.role === "driver";
     if (!personAuthor && !driverAuthor) throw new Error("record_invalid_update_author_provenance");
   }
-  if (record.businessDate !== undefined && !isBusinessDate(record.businessDate)) {
+  if (record.businessDate !== undefined && (typeof record.businessDate !== "string" || record.businessDate.length > 32)) {
     throw new Error("record_invalid_business_date");
   }
   if (record.deletedAt !== undefined && record.deletedAt !== null && !isIsoInstant(record.deletedAt)) {

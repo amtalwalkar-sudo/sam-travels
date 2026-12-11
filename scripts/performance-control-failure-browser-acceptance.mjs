@@ -41,7 +41,31 @@ try {
     "successful retry must render the normal Performance detail controls");
   assert.equal(await page.getByRole("button", { name: "Explain Period revenue", exact: true }).count(), 1,
     "successful retry must render actionable KPI drilldowns");
-  console.log("Performance rendered pending, disabled, failure, retry and successful-recovery acceptance passed.");
+
+  // Verify the actual Performance screen renders the Passbook's cumulative
+  // calendar-day guide across a startup month, a later full month and a
+  // partial viewing range that begins after Business Start Date.
+  await page.getByLabel("Period from").fill("2026-03-16");
+  await page.getByLabel("Period to").fill("2026-04-02");
+  await refresh.click();
+  await page.getByText("Calculating from verified records…", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Resolve pending calculation" }).click();
+  await page.getByRole("tab", { name: "Driver Passbook", exact: true }).click();
+  const passbookTable = page.locator(".performance-recovery .performance-table");
+  await passbookTable.waitFor();
+  const expectedCumulative = async date => passbookTable.locator("tbody tr")
+    .filter({ hasText: date }).locator("td").nth(1).innerText();
+  assert.equal(await expectedCumulative("2026-03-15"), "₹16.13",
+    "Passbook must begin pacing on Business Start Date even when the selected range starts later");
+  assert.equal(await expectedCumulative("2026-03-31"), "₹274.19",
+    "startup-month pacing must reach the one-time prorated obligation at month end");
+  assert.equal(await expectedCumulative("2026-04-01"), "₹290.86",
+    "the next month must accrue its full monthly target across calendar days");
+  assert.equal(await expectedCumulative("2026-04-02"), "₹307.52",
+    "days off and a partial viewing range must not pause or reduce cumulative target pacing");
+  assert.equal(await page.locator(".performance-recovery-summary").getByText("₹307.52", { exact: true }).count(), 1,
+    "Passbook summary must reconcile to the cumulative calendar-day target");
+  console.log("Performance rendered pending/failure/retry and calendar-day Passbook pacing acceptance passed.");
 } finally {
   if (browser) await browser.close();
   try { process.kill(-server.pid, "SIGTERM"); } catch {}
