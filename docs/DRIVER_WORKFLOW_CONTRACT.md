@@ -19,6 +19,7 @@ Authority: this contract owns the driver workflow's product semantics. It supple
 
 - The driver manually switches from Offline to Online to start a shift.
 - A shift cannot start until the driver has entered and confirmed the required shift-start odometer reading.
+- A new shift must not start while a completed ride from the preceding shift still has an outstanding required Fare entry. The Fare must be durably saved first; an explicitly entered ₹0 Fare satisfies the requirement. This gate does not create a general prohibition on other valid actions within the current shift.
 - Shift start records its actual transition timestamp and its own event-scoped GPS evidence under `gps-event-fix-v1`.
 - A shift becomes active only after the authoritative durable transition and required evidence are committed. Gesture receipt or a pending GPS request is not a completed shift start.
 - A failed or pending start must not cause the overlay to appear as though the shift were active.
@@ -110,13 +111,14 @@ The additive v2 implementation and daily-distance projection are specified by [W
 - A lower-than-previous confirmed start reading is not a normal edit. It requires a separate controlled correction path.
 - A correction must preserve the original reading and record the corrected reading, correction timestamp, and reason. It must be auditable; never overwrite the original value silently.
 - Corrections follow the [Forgiving Data Entry and Historical Correction Contract](FORGIVING_DATA_ENTRY_AND_HISTORICAL_CORRECTION_CONTRACT.md) and the [Transaction and Recovery Contract](TRANSACTION_AND_RECOVERY_CONTRACT.md). The correction path must preserve the original odometer reading and apply the same append-only, attributable, idempotent semantics as other submitted business facts.
+- Correcting an earlier shift's odometer must trigger recalculation and review of every later distance allocation that depends on the corrected odometer chain. Rebuild affected projections deterministically from the corrected source history; do not leave dependent later allocations silently stale. If a dependent allocation cannot be reconciled deterministically, surface it for review rather than representing it as fully reconciled.
 
 ## 5. Fare, toll, parking, and trip financial finalization
 
 ### Fare
 
 - For a completed ride, Fare is required before the trip can be financially finalized.
-- An empty Fare means “not entered” and blocks financial finalization.
+- An empty Fare means “not entered” and blocks financial finalization and the start of a subsequent shift. The next shift remains blocked until the Fare is durably saved; an explicitly entered ₹0 Fare is valid.
 - An explicitly entered Fare of ₹0 is valid (for example, a complimentary ride). Zero must not be treated as missing.
 - Present the Fare entry after the End ride event has been recorded with its timestamp/GPS evidence and the ride-duration interval has been closed.
 - Keep the ended ride and its pending Fare state durable if the user leaves the form or the app is interrupted.
@@ -176,15 +178,18 @@ Driver business semantics remain owned by this contract: the PWA controls shift 
 - The Work screen must not display a prominent live shift timer, but duration calculations and historical reporting remain required. See the shift-duration presentation decision in Section 2.
 - No continuous GPS tracking is permitted between these user-triggered events.
 
-## 9. Explicitly unresolved product decisions
+## 9. Resolved owner decisions and remaining open product decision
 
-The following are intentionally not guessed or silently decided by this contract:
-1. Whether a pending Fare entry blocks creation of another trip or other driver actions.
-2. Whether controlled odometer corrections alter only the corrected shift or require recalculation/review of later shift distance allocations.
-4. Thresholds or warnings for unusually large odometer differences.
-5. The exact user interaction for editing a financial entry after trip finalization, while preserving auditable corrections.
+The following Work/Shift decisions are approved and normative:
 
-No implementation may invent these behaviours. Each requires an explicit product decision and an update to this contract before the corresponding workflow is finalized.
+1. **Pending Fare and shift start:** a new shift is blocked while a completed ride from the preceding shift has an outstanding required Fare. The Fare must be durably saved first; an explicit ₹0 is valid. This does not impose a general block on other valid actions within the current shift.
+2. **Historical odometer correction:** correcting an earlier shift triggers recalculation and review of later distance allocations that depend on the corrected odometer chain. Preserve the original and correction history; do not leave downstream projections silently stale.
+3. **Unusually large odometer differences:** no numeric threshold is approved, and no threshold-based warning or review prompt is specified. Do not invent a threshold or add an automatic size-based prompt.
+
+The remaining unresolved product decision is:
+1. The exact user interaction for editing a financial entry after trip finalization, while preserving auditable corrections.
+
+Do not infer or implement that remaining interaction until its owner contract and acceptance tests are approved.
 
 ## 10. Contract ownership and acceptance
 
