@@ -230,6 +230,7 @@ export class BusinessStartDateCostAllocationService {
   }
   private async getReportForSources(
     mode: "all" | "compliance" | "emi",
+    persistProvenance = false,
   ): Promise<BusinessStartDateCostAllocationReportV1> {
     const repositorySnapshotBefore = await this.snapshotBoundary?.capture();
     const [settings, overview, loans] = await Promise.all([
