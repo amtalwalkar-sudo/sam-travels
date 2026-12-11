@@ -65,6 +65,24 @@ describe("Full-cost breakeven calculation v1", () => {
       result.fullCostBreakeven.totalCostPaise! - 90,
     );
   });
+  it("withholds both breakeven outputs when a legacy manual cost date needs review", () => {
+    const result = calculateFullCostBreakevenV1(fixture({
+      datedCosts: [],
+      completeness: [
+        { source: "finance", status: "complete" },
+        { source: "fuel", status: "complete" },
+        { source: "active-driving-day-distance", status: "complete" },
+        { source: "maintenance-accruals", status: "complete" },
+        { source: "manual-pre-business-costs", status: "complete" },
+        { source: "manual-pre-business-costs", status: "review-required", detail: "Legacy manual cost date requires review." },
+      ],
+    }));
+    expect(result.componentResults["pre-business-recovery"]).toMatchObject({
+      status: "incomplete", reason: "Legacy manual cost date requires review.",
+    });
+    expect(result.operatingBreakeven.status).toBe("incomplete");
+    expect(result.fullCostBreakeven.status).toBe("incomplete");
+  });
   it("counts only explicitly qualified active driving days and includes zero-km active days in the average", () => {
     const result = calculateFullCostBreakevenV1(fixture({
       dailyActivity: [
