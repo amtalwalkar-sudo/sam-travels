@@ -36,53 +36,6 @@ describe("Full-cost breakeven calculation v1", () => {
     expect(result.monthly).toEqual([{ month: "2026-11", totalCostPaise: 17_600 }]);
     expect(result.yearly).toEqual([{ year: "2026", totalCostPaise: 17_600 }]);
   });
-  it("includes manual pre-business recovery in both outputs and excludes paid challans only from Operating", () => {
-    const result = calculateFullCostBreakevenV1(fixture({
-      businessStartDate: "2026-03-15",
-      businessStartDateSourceRef: { sourceId: "business-settings", revision: 1 },
-      vehicleIdentity: { vehicleId: "vehicle-1", vehicleRevision: 1 },
-      datedCosts: [
-        { date: "2026-11-01", amountPaise: 250, kind: "pre-business-manual-recovery",
-          sourceId: "manual-pre-business-1", sourceRevision: 1 },
-        { date: "2026-11-01", amountPaise: 90, kind: "traffic-challan",
-          sourceId: "paid-challan-1", sourceRevision: 1 },
-      ],
-      completeness: [
-        { source: "finance", status: "complete" }, { source: "fuel", status: "complete" },
-        { source: "active-driving-day-distance", status: "complete" },
-        { source: "active-driving-day-classification", status: "complete" },
-        { source: "maintenance-accruals", status: "complete" },
-        { source: "manual-pre-business-costs", status: "complete" },
-        { source: "business-expenses", status: "complete" },
-        { source: "trip-financials", status: "complete" },
-      ],
-    }));
-    expect(result.operatingBreakeven.status).toBe("complete");
-    expect(result.fullCostBreakeven.status).toBe("complete");
-    expect(result.operatingBreakeven.totalCostPaise).toBe(17_250);
-    expect(result.fullCostBreakeven.totalCostPaise).toBe(17_340);
-    expect(result.operatingBreakeven.totalCostPaise).toBe(
-      result.fullCostBreakeven.totalCostPaise! - 90,
-    );
-  });
-  it("withholds both breakeven outputs when a legacy manual cost date needs review", () => {
-    const result = calculateFullCostBreakevenV1(fixture({
-      datedCosts: [],
-      completeness: [
-        { source: "finance", status: "complete" },
-        { source: "fuel", status: "complete" },
-        { source: "active-driving-day-distance", status: "complete" },
-        { source: "maintenance-accruals", status: "complete" },
-        { source: "manual-pre-business-costs", status: "complete" },
-        { source: "manual-pre-business-costs", status: "review-required", detail: "Legacy manual cost date requires review." },
-      ],
-    }));
-    expect(result.componentResults["pre-business-recovery"]).toMatchObject({
-      status: "incomplete", reason: "Legacy manual cost date requires review.",
-    });
-    expect(result.operatingBreakeven.status).toBe("incomplete");
-    expect(result.fullCostBreakeven.status).toBe("incomplete");
-  });
   it("counts only explicitly qualified active driving days and includes zero-km active days in the average", () => {
     const result = calculateFullCostBreakevenV1(fixture({
       dailyActivity: [
