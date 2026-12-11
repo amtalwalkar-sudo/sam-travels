@@ -51,7 +51,7 @@ This ledger is updated with each implementation phase. Statuses are independent:
 | Driver Target requires all Full-Cost components, shared Business Start Date, vehicle identity, confirmed distance and verified revenue | Driver Target readiness projection and Full-Cost prerequisite/component panel | `tests/performance-driver-target-v1.test.ts`; service integration tests | Implemented and tested; rendered Performance acceptance checks three shared prerequisites and nine cost components |
 | Active working days use authoritative Work/Shift and submitted ride/cancellation evidence, preserving 04:00 operational dates | Full-Cost active-day component matches submitted trip context to finalized Work daily-distance shift identity/date | Full-Cost boundary/shift mismatch tests; Driver Target service tests; Android Room active-day parity | Implemented and tested; rendered Performance acceptance shows active-day source/provenance |
 | Missing active-day evidence differs from verified zero active days | Explicit active-day readiness; complete Work evidence may prove zero | `tests/performance-driver-target-v1.test.ts`; `tests/full-cost-breakeven-zero-distance-maintenance.test.ts` | Implemented and tested; exact-head CI passed |
-| Monthly target remains fixed monthly rupee surplus above Full-Cost; only selected range/calendar-day proration applies | Driver Target domain projection and Performance target presentation | `tests/performance-driver-target-v1.test.ts`; browser target calendar-proration assertions | Implemented, tested and rendered |
+| Monthly target remains fixed monthly rupee surplus above Full-Cost; only the startup month is prorated, later months are full, and daily Passbook pacing is calendar-day based | Driver Target domain projection and Performance target presentation | `tests/performance-driver-target-v1.test.ts`; rendered Passbook acceptance | Owner-approved in Addenda J/L; domain tests and rendered acceptance now cover calendar-day pacing across the startup month and a later full month, including a partial viewing range. Exact-head six-gate CI remains pending before C-02 closure |
 | Daily/lifetime Full-Cost reconciliation and source-revision/schedule mismatch rejection | Driver Target readiness reconciliation and snapshot identity checks | `tests/performance-driver-target-v1.test.ts`; `tests/performance-calculation-driver-target-service.test.ts` | Implemented and tested; exact-head CI passed |
 | Passbook surplus uses verified revenue less Full-Cost and withholds claims when dependencies are unavailable | Performance Passbook projection from Full-Cost daily/monthly results | Driver Target domain/service tests; rendered Passbook unavailable assertion | Implemented, tested and rendered |
 | Maintenance correction history displays corrected expense and visit values | `scripts/maintenance-correction-browser-acceptance.mjs` | Maintenance correction service and provenance tests | Rendered Maintenance correction/history acceptance passed in exact-head web CI |
@@ -69,7 +69,7 @@ This ledger is updated with each implementation phase. Statuses are independent:
 | Admin Challan | `admin-form-browser-acceptance.mjs` verifies Payment date form label and submission | Passed exact-head CI |
 | Maintenance history | `maintenance-correction-browser-acceptance.mjs` verifies corrected expense and visit values/history | Passed exact-head CI |
 | Full-Cost Breakeven | Rendered Performance Full-Cost readiness panel verifies shared prerequisites, nine components, active-day provenance and withheld-value behavior | Passed exact-head CI |
-| Performance / Driver Target / Passbook | `performance-screen-browser-acceptance.mjs` verifies nine source outcomes, Full-Cost, active days, calendar-day target proration, Passbook withholding and provenance | Passed exact-head CI |
+| Performance / Driver Target / Passbook | `performance-screen-browser-acceptance.mjs` verifies startup-only selected-period/monthly targets, nine source outcomes, Full-Cost, active days, Passbook withholding and provenance. `performance-control-failure-browser-acceptance.mjs` now renders a complete Passbook fixture and checks daily cumulative values on the startup date, startup-month end, next-month dates and a partial viewing range | Rendered daily pacing is explicitly covered by the complete-fixture browser harness; exact-head CI must pass before the screen acceptance is closed |
 | Admin calculation diagnostics | `AdminPerformanceSettingsSection` renders read-only calculation source readiness/reasons, affected downstream calculations from the dependency graph, active-driving-day and Driver Target dependency states, snapshot identity and source revisions; `admin-form-browser-acceptance.mjs` exercises these rendered details | Implemented; rendered Admin diagnostics browser acceptance passed on exact head `5785aa5557c670a99f496e9c6d01a9b679b71ed4`; Android and integrated gates pending |
 
 ### Cross-cutting acceptance still requiring explicit closure
@@ -77,7 +77,7 @@ This ledger is updated with each implementation phase. Statuses are independent:
 - **Snapshot fences audited and covered:** repository-wide before/after revision fence is captured around source preparation/reads and rejects changed business-record revisions (`AuthoritativeRecordSnapshotBoundaryV1`; `tests/performance-calculation-service.test.ts`, including restore-journal churn exclusion). Per-source snapshot identities are compared before/after; Business Start Date/fixed-cost identities must match; repeated source IDs at conflicting revisions/schedule versions are rejected (`performance_source_snapshot_changed_during_calculation`, `performance_source_snapshot_revision_mismatch`, `performance_source_revision_conflict`). Exact-head CI passed these regressions on `caeb564`.
 - **Source failure isolation:** EMI versus Compliance is covered in both directions; Fuel-unavailable with Maintenance available is covered. A reverse Maintenance-unavailable/Fuel-available regression has now been added in `tests/performance-source-readiness.test.ts` on `761c5e8`; exact-head CI is running and must pass before this row is closed.
 - Verify shared prerequisites (Business Start Date, vehicle identity and confirmed business distance) are represented as explicit readiness results with provenance, and that incomplete prerequisites do not produce a complete-looking target.
-- Keep Fuel historical interval maturation/backfill deferred. Its absence is not a blocker to the current acceptance phase if Fuel remains explicitly incomplete/unavailable where no effective rate exists.
+- Fuel historical interval maturation/backfill was completed by merged PR #116 with six-gate exact-head CI evidence. Physical phone/OEM acceptance remains separately deferred.
 
 ## Later phases — current status
 
@@ -89,7 +89,7 @@ This ledger is updated with each implementation phase. Statuses are independent:
 | Driver Target Full-Cost and active-day integration | Implemented and regression-tested on current head | Exact-head CI green; rendered Performance acceptance passed |
 | Work, Fuel, Challan, Maintenance, Full-Cost and Performance screen acceptance | Passed on current head | See screen matrix above |
 | Admin calculation-diagnostics rendered acceptance | Rendered browser acceptance passed on exact head `5785aa5557c670a99f496e9c6d01a9b679b71ed4`; full cross-platform CI pending | Android Room-backed Admin entry-path and integrated gates still running |
-| Fuel historical maturation and automatic historical backfill | Deferred by explicit scope decision | Do not start until the preceding acceptance matrix is closed |
+| Fuel historical maturation and automatic historical backfill | Implemented and automated-verified in merged PR #116 | Exact head `ecfecff777976fe739cba70587102d7b018bd3e7`; six-gate run #47582143758 |
 | Physical phone testing | Deferred to final stage | Not represented as completed by browser/Android CI |
 
 ## Evidence log
@@ -132,11 +132,11 @@ Phase 1 is closed. The final tested implementation head is `5b9bd70ccecc00770b88
 | Require all Full-Cost components and shared Business Start Date, vehicle and confirmed-distance prerequisites | `performance-driver-target-v1.ts` withholds target values and reasons when any Full-Cost component/prerequisite is incomplete or unavailable | `tests/performance-driver-target-v1.test.ts` | Existing rendered Performance Full-Cost readiness panel acceptance; exact-head CI pending |
 | Require authoritative active-working-day evidence; preserve 04:00 shift/trip assignment | Consumes Full-Cost's active-day result built from submitted trip/cancellation context matched to finalized Work daily-distance shift IDs and immutable operational dates | Existing `tests/full-cost-breakeven-service.test.ts` boundary/shift mismatch cases; new zero-distance Maintenance coverage | Existing rendered distance history and active-day acceptance; exact-head CI pending |
 | Distinguish missing active-day evidence from a valid zero-active-day period | Target requires complete distance evidence; zero qualifying days is valid when Work distance evidence is complete. Maintenance cost is verified zero when complete distance evidence proves zero business km | `tests/performance-driver-target-v1.test.ts`; `tests/full-cost-breakeven-zero-distance-maintenance.test.ts` | Pending exact-head CI |
-| Reconcile Full-Cost with Performance daily/lifetime costs and reject mixed source revisions/schedules | Target readiness verifies date-level and lifetime totals excluding manual pre-business recovery, plus overlapping source revisions and schedule versions across period/lifetime projections | `tests/performance-driver-target-v1.test.ts`; `tests/performance-calculation-driver-target-service.test.ts` | Pending exact-head CI |
+| Reconcile Full-Cost with Performance daily/lifetime costs and reject mixed source revisions/schedules | Current target-readiness implementation reconciles Full-Cost while excluding the separately recovered manual pre-business amount; Addendum L now requires the shared manual + EMI + Compliance pool to be included in the Full-Cost basis | `tests/performance-driver-target-v1.test.ts`; `tests/performance-calculation-driver-target-service.test.ts` | Existing tests are not proof of Addendum L conformance; update and rerun under C-01/C-03 |
 | Calculate Passbook surplus from gross verified revenue less Full-Cost | When lifetime target readiness is available, the Passbook is rebuilt from the same Full-Cost daily results; monthly positions use Full-Cost monthly totals | `tests/performance-driver-target-v1.test.ts`; `tests/performance-calculation-driver-target-service.test.ts` | Pending exact-head CI |
 | Verify Maintenance history after correction | Browser acceptance now checks corrected expense and visit values in the rendered Maintenance history, not only persistence and aggregate total | `scripts/maintenance-correction-browser-acceptance.mjs` | Pending exact-head CI |
 
-Fuel historical maturation and automatic backfill remain explicitly deferred. If Fuel readiness is incomplete, Full-Cost and Driver Target remain withheld rather than substituting a partial cost total.
+Fuel historical maturation/backfill is automated-verified by merged PR #116. If a required effective rate or historical source remains incomplete for a particular record/date, Full-Cost and Driver Target must still be withheld rather than substituting a partial cost total.
 
 
 ## Exact-head acceptance evidence — 2026-12-05
@@ -146,7 +146,7 @@ Fuel historical maturation and automatic backfill remain explicitly deferred. If
 - Pull-request CI run #7060 / run ID `47545554676`: web, architecture, Android, cross-platform encrypted backup restore, production geocoder verification and integrated regression gate succeeded.
 - The web workflow includes rendered PWA acceptance for Maintenance correction/history, Compliance overview, Admin workspace/forms and persistence retry, Fuel draft/submission recovery, Work shift transitions, Performance calculations/dashboard and Performance refresh failure/retry.
 - These CI results close the exact-head automated gates; they do not close the separately identified Admin calculation-diagnostics rendered acceptance or the explicit two-fence code/test audit above.
-- PR #115 remains draft and unmerged. No merge authorization is implied.
+- PR #115 was merged on 2026-12-07; its former draft/unmerged status is historical. No merge authorization is implied for currently open draft PRs.
 
 
 ## Acceptance-matrix follow-up — 2026-12-05
@@ -379,7 +379,36 @@ The closeout includes the date-scoped historical Fuel correction regression, sou
 
 **Phase 3 automated acceptance: complete.** Physical phone testing remains deferred to the agreed final stage and is not claimed as complete. PR #117 remains draft and unmerged; PR #116 remains untouched, draft and unmerged. Phase 4 may now begin on a separate stacked draft PR.
 
+## 2026-12-11 — Owner-decision and merged-phase reconciliation
 
+This dated addendum supersedes older status statements in this historical ledger where they conflict with current repository state or the latest approved owner decisions. Earlier entries remain historical evidence at their recorded commits; they are not current policy.
+
+### Approved calculation decisions
+
+- **Shared pre-business recovery:** eligible manual pre-business cost entries join the same aggregate 18-month recovery pool as qualifying pre-start Compliance amounts and complete scheduled EMI amounts. The pool is counted once and is consumed by both Operating and Full-Cost Breakeven under Addendum K; paid traffic challans remain the only intentional output difference.
+- **Manual effective date:** a manual entry is eligible only when it has an explicit valid business/effective date strictly before the Business Start Date. Creation/edit timestamps are not substitutes. Missing, invalid or unreviewed dates are excluded as review-required; existing undated entries require explicit review and assignment of their actual effective date. Performance owns the manual records; Business Start Date allocation owns the shared recovery schedule.
+- **Driver Target:** Addendum J remains authoritative: only the first Business-Start-Date month is prorated once; each later calendar month carries the full monthly target even when the selected report range includes only part of that month.
+- **Daily Passbook guide:** expected cumulative progress is paced evenly over calendar days. In the startup month, spread the one-time prorated target across days from the Business Start Date through month-end; later months spread the full monthly target across every calendar day. Days off and partial viewing ranges do not pause, reset or reduce the guide. This is cumulative pacing, not a daily pass/fail rule.
+
+The normative details are now recorded in Breakeven Contract Addendum L, the Business Start Date Cost Allocation Contract, the Performance Passbook addendum and the Central Engines/Financial Aggregation contracts.
+
+### Current implementation disposition
+
+- **C-01 — implementation present on PR #138:** the Business Start Date allocation service now composes eligible EMI, Compliance and explicitly dated manual costs into one canonical 18-month pool; member/summary separation, source-once reconciliation, independent source failures and correction provenance have regression coverage. Exact-head six-gate CI and the complete rendered/browser–Room/backup acceptance review are still required before closure.
+- **C-02 — implementation present on PR #138:** startup-only first-month proration, full later-month obligations and calendar-day Passbook pacing are implemented and covered by domain tests. Rendered selected-period/monthly target assertions and a complete-fixture Passbook browser test now verify the daily guide across the startup month, a later full month and a partial viewing range. Exact-head six-gate CI remains required before C-02 closure.
+- **C-03 — implementation present on PR #138:** Performance owns manual pre-business record lifecycle and reviewed date assignment; the Business Start Date allocation service consumes that public source and owns the shared schedule. Effective-date, review-required, source-failure and shared-pool regressions are present. Exact-head CI and end-to-end acceptance remain required before closure.
+- These are implementation and test updates, not closure claims. C-01/C-02/C-03 remain open until the exact final head passes all six required CI gates and the required rendered, browser–Room parity, correction/retry and backup/restore evidence is reviewed.
+
+### Merged phase and PR status correction
+
+- PR #116 (Fuel historical maturation and automatic backfill) was merged on 2026-12-07. Its final head `ecfecff777976fe739cba70587102d7b018bd3e7` passed all six required CI jobs in run #47582143758. Automated Phase 2 Fuel historical maturation/backfill acceptance is complete; physical phone/OEM acceptance remains a separate deferred gate.
+- PR #117 (Operating and Full-Cost Breakeven composition) was merged on 2026-12-07. Its final head `dcaccf1869be291da523bd6ba2743deda666c2f0` passed all six required CI jobs in run #47600180096. Its dual-output implementation evidence is retained; the new C-01/C-02/C-03 defects are separate and are not closed by that earlier CI.
+- PR #115 is also merged. PRs #129, #130, #133, #134 and #138 remain open/draft/unmerged. PRs #135, #136 and #137 remain open/unmerged as superseded validation checkpoints for traceability. No merge or draft-status change is authorized by this addendum.
+- The current main baseline for this documentation reconciliation is `5674c45268c9034af26b94adf8fdb660235a86b2`. The earlier Phase 3 records that say PR #116/#117 remain draft/unmerged are historical and superseded by the actual GitHub merge metadata above.
+
+### Verification boundary
+
+This addendum records owner decisions, implementation disposition and the remaining acceptance boundary. PRs #129 and #134 must pass all six required CI gates on their exact final documentation heads. PR #138 must separately pass all six gates on its exact final implementation head and the full calculation, rendered-screen, browser/Room parity, correction/retry and backup/restore acceptance matrix. C-02 remains open until the new complete-fixture rendered Passbook pacing test and all six required CI gates pass on the exact final implementation head.
 
 ## Current merged PR reconciliation and remaining calculation conformance — 2026-12-09
 
@@ -398,7 +427,6 @@ The phase/PR state recorded in earlier entries above is historical and must not 
 - WPR-0084…WPR-0087 and WPR-0091…WPR-0093 remain governed by their source owner contracts and the current canonical register. In particular, snapshot consistency is an optimistic revision-drift fence, not database-wide MVCC/serializable isolation.
 
 Historical statements above saying PR #116, #117 or #118 remain draft/unmerged are superseded by the merge records in this section. PR #126 remains a separate open draft PR; no merge authorization is inferred.
-
 
 ## Current PR #115 merge-state reconciliation — 2026-12-09
 
