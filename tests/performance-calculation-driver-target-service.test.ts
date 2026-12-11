@@ -199,6 +199,7 @@ describe("Performance service Driver Target orchestration", () => {
           { source: "miscellaneous-expense-corrections", status: "complete" },
           { source: "compliance-allocation", status: "complete" },
           { source: "emi-allocation", status: "complete" },
+          { source: "manual-pre-business-costs", status: "complete" },
         ],
       };
     };
