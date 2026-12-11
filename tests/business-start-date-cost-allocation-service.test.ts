@@ -209,8 +209,7 @@ describe("BusinessStartDateCostAllocationService", () => {
       sourceId: manualId, sourceKind: "manual", disposition: "allocated",
       sourceRefs: expect.arrayContaining([expect.objectContaining({ sourceId: manualId, revision: 1 })]),
     }));
-    expect(summaries).toHaveLength(1);
-    expect(summaries[0].sourceAmountPaise).toBe(11_900);
+    expect(summaries).toHaveLength(1); expect(summaries[0].sourceAmountPaise).toBe(11_900);
     expect(summaries[0].daily.reduce((sum, row) => sum + row.amountPaise, 0)).toBe(11_900);
     expect(report.result.sources.filter(source => source.sourceId === manualId)).toHaveLength(1);
   });
@@ -218,8 +217,7 @@ describe("BusinessStartDateCostAllocationService", () => {
     const report = await createService({}, undefined, {
       async listEntries() { throw new Error("manual_source_unavailable"); },
     }).getCombinedReport();
-    expect(report.manualFailure).toContain("manual_source_unavailable");
-    expect(report.result.sources.some(source => source.sourceKind === "emi")).toBe(true);
+    expect(report.manualFailure).toContain("manual_source_unavailable"); expect(report.result.sources.some(source => source.sourceKind === "emi")).toBe(true);
     expect(report.result.sources.some(source => source.sourceKind === "compliance")).toBe(true);
   });
   it("preserves Compliance and manual members when the independent EMI source fails", async () => {
@@ -231,8 +229,7 @@ describe("BusinessStartDateCostAllocationService", () => {
         origin: "manual", businessDate: "2026-01-10",
       }]; },
     }).getCombinedReport();
-    expect(report.emiFailure).toContain("emi_source_unavailable");
-    expect(report.result.sources.some(source => source.sourceKind === "compliance")).toBe(true);
+    expect(report.emiFailure).toContain("emi_source_unavailable"); expect(report.result.sources.some(source => source.sourceKind === "compliance")).toBe(true);
     expect(report.result.sources.some(source => source.sourceKind === "manual")).toBe(true);
   });
   it("preserves EMI and manual members when the independent Compliance source fails", async () => {
@@ -244,8 +241,7 @@ describe("BusinessStartDateCostAllocationService", () => {
         origin: "manual", businessDate: "2026-01-10",
       }]; },
     }).getCombinedReport();
-    expect(report.complianceFailure).toContain("compliance_source_unavailable");
-    expect(report.result.sources.some(source => source.sourceKind === "emi")).toBe(true);
+    expect(report.complianceFailure).toContain("compliance_source_unavailable"); expect(report.result.sources.some(source => source.sourceKind === "emi")).toBe(true);
     expect(report.result.sources.some(source => source.sourceKind === "manual")).toBe(true);
   });
   it("withholds undated manual costs for review and excludes post-start entries from the pre-business pool", async () => {
