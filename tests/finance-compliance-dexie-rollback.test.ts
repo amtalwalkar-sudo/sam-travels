@@ -125,7 +125,7 @@ describe("Compliance production Dexie rollback", () => {
       decision: "confirmed", rationale: "Verify production adapter rollback.",
     }), "injected_compliance_review_after_bulk_put");
     let reopened = await reopen();
-    expect(await reopened.list({} as never)).toHaveLength(2);
+    expect(await reopened.list()).toHaveLength(2);
     expect(await service.list()).toHaveLength(0);
   });
 });
