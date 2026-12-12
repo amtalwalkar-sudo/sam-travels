@@ -85,7 +85,7 @@ export type BreakevenDistanceSummaryV1 = Readonly<{
 }>;
 export type BreakevenPeriodResultV1 = Readonly<{
   /** Independent verified component outcomes; withheld components never carry a numeric value. */
-  componentResults: Readonly<Record<"fuel" | "maintenance" | "platform-fees" | "paid-challans" | "miscellaneous-expenses" | "compliance" | "emi" | "confirmed-business-distance" | "active-driving-days", import("./calculation-readiness-v1").CalculationComponentResultV1<number>>>;
+  componentResults: Readonly<Record<"fuel" | "maintenance" | "platform-fees" | "paid-challans" | "miscellaneous-expenses" | "compliance" | "emi" | "pre-business-recovery" | "confirmed-business-distance" | "active-driving-days", import("./calculation-readiness-v1").CalculationComponentResultV1<number>>>;
   /** Operating excludes paid traffic challans; Full-Cost includes them. */
   operatingBreakeven: BreakevenOutputSummaryV1;
   fullCostBreakeven: BreakevenOutputSummaryV1;
