@@ -137,3 +137,11 @@ See `docs/PHASE_4B_PERSISTENCE_OWNERSHIP_INVENTORY.json` → `restoreRollbackEvi
 - Existing `recoversRestoredUnverifiedRoomCheckpointAfterDatabaseReopen` and `DriverWorkflowProcessRestartTest` remain complementary evidence for reopened-database recovery and workflow survival across the CI force-stop/OS-reboot boundary.
 - Implementation/test commit: `ba024c00222fc529e985143ed92af9ce04da8b0a`. CI run [#48915615292](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/48915615292) was triggered for this test head; validation is pending. Do not close the startup-recovery group until the six required gates pass on the final head.
 - These tests exercise Room recovery on CI; physical-device/OEM and live Dropbox acceptance remain separate manual gates.
+
+
+## Native GPS acquisition cleanup — implementation and regression evidence (CI pending)
+
+- `DriverWorkflowPlugin.requestReliableFix` now removes a location listener and pending timeout on the partial-acquisition exception path, in addition to releasing the wake lock. This covers providers that register a listener and then throw while completing request setup.
+- `DriverWorkflowNativeGpsBridgeAcceptanceTest.sixSequentialCapacitorGpsCapturesUseIndependentNativeFixes` now also injects that provider failure after listener registration and verifies the WebView receives the failure and the native listener is removed.
+- Existing coverage continues to verify six independent native requests/fixes, listener cleanup after successful capture, the 50m/30s GPS evidence policy, and rejection of inaccurate, stale, or invalid coordinates.
+- Implementation/test commit: `5487ba031860c40758913daaa412a39704f5b3bd`. Validation is pending on the final PR head; do not close GPS parity until all six required gates pass.
