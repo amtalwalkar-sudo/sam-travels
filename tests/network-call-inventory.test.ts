@@ -5,21 +5,21 @@ import inventory from "../contracts/network-call-inventory-v1.json";
 
 const roots = ["apps/web/src", "packages", "services", "android/app/src/main"];
 const patterns: Readonly<Record<string, RegExp>> = {
-  fetch: /\\bfetch\\s*\\(/,
-  fetcher: /\\bfetcher\\s*\\(/,
-  instance_request: /\\bthis\\.request\\s*\\(/,
-  http_url_connection: /\\bHttpURLConnection\\b/,
-  open_connection: /\\bopenConnection\\s*\\(/,
-  xhr: /\\bXMLHttpRequest\\b/,
-  websocket: /\\bWebSocket\\s*\\(/,
-  okhttp: /\\bOkHttpClient\\b/,
+  fetch: /\bfetch\s*\(/,
+  fetcher: /\bfetcher\s*\(/,
+  instance_request: /\bthis\.request\s*\(/,
+  http_url_connection: /\bHttpURLConnection\b/,
+  open_connection: /\bopenConnection\s*\(/,
+  xhr: /\bXMLHttpRequest\b/,
+  websocket: /\bWebSocket\s*\(/,
+  okhttp: /\bOkHttpClient\b/,
 };
 
 function sourceFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) return sourceFiles(path);
-    return /\\.(ts|tsx|js|jsx|kt|java)$/.test(entry.name) ? [path] : [];
+    return /\.(ts|tsx|js|jsx|kt|java)$/.test(entry.name) ? [path] : [];
   });
 }
 
@@ -34,7 +34,7 @@ describe("app-initiated network call-site inventory", () => {
           .filter(([, pattern]) => pattern.test(source))
           .map(([name]) => name)
           .sort();
-        if (matched.length) discovered[relative(root, absolutePath).replaceAll("\\\\", "/")] = matched;
+        if (matched.length) discovered[relative(root, absolutePath).replaceAll("\\", "/")] = matched;
       }
     }
 
