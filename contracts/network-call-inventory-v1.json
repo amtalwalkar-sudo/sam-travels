@@ -5,6 +5,7 @@
     "packages/features/backup/dropbox-oauth.ts": {
       "purpose": "PWA Dropbox OAuth and encrypted-backup API transport.",
       "patterns": [
+        "fetch",
         "fetcher"
       ],
       "boundary": "DropboxBackupClient; OAuth authorization-code exchange is single-shot; refresh and idempotent Dropbox operations use bounded transient retry."
