@@ -68,7 +68,6 @@ export class DexieDriverWorkflowRepository implements DriverWorkflowRepository{
     }
     return {error};
    }
-   if(!transitionTarget(s.state,intent.command.eventType))throw new Error("invalid_transition");
    if(intent.command.workflowVersion===2&&intent.command.eventType==="shift_rotate"&&s.state==="trip_active")
     throw new Error("shift_rotation_during_active_trip");
    if(intent.command.workflowVersion===2&&intent.command.eventType==="shift_start"&&intent.command.odometer){
@@ -88,6 +87,7 @@ export class DexieDriverWorkflowRepository implements DriverWorkflowRepository{
      (record.data as {kind?:string;status?:string}).status==="pending");
     if(outstanding)throw new Error("trip_cancellation_fee_required");
    }
+   if(!transitionTarget(s.state,intent.command.eventType))throw new Error("invalid_transition");
    if(continuationId){
     if(intent.command.eventType!=="trip_create"||intent.command.workflowVersion!==2)
      throw new Error("trip_financial_continuation_command_invalid");
