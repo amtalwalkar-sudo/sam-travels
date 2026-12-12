@@ -37,7 +37,7 @@ class RoomWorkflowSideRecordAtomicityTest {
             .put("expectedPriorState", prior).put("expectedRevision", revision)
             .put("idempotencyKey", id)
 
-    private fun context(driverId: String = "side-record-driver") =
+    private fun driverContext(driverId: String = "side-record-driver") =
         JSONObject().put("schemaVersion", 1).put("driverId", driverId)
             .put("assignmentId", "side-record-assignment")
             .put("vehicleId", "feature:vehicle:SIDE123")
@@ -76,7 +76,7 @@ class RoomWorkflowSideRecordAtomicityTest {
         var db = builder.build()
         val at = Instant.now()
         val driverId = "completed-ride-driver"
-        val shiftContext = context(driverId)
+        val shiftContext = driverContext(driverId)
         val tripContext = JSONObject(shiftContext.toString()).put("shiftId", "completed-ride-shift")
             .put("operationalDate", DriverWorkflowStore.operationalDateAt(at.toString()))
         val tripId = "completed-ride-trip"
@@ -145,7 +145,7 @@ class RoomWorkflowSideRecordAtomicityTest {
             putState(db, JSONObject().put("schemaVersion", 1).put("revision", 1).put("state", "shift_active")
                 .put("shiftId", shiftId).put("shiftStartedAt", at.toString())
                 .put("shiftStartOdometerKm", 100).put("shiftStartPersonalKm", 0)
-                .put("lastConfirmedOdometerKm", 100).put("shiftContext", context(driverId)), at.toString())
+                .put("lastConfirmedOdometerKm", 100).put("shiftContext", driverContext(driverId)), at.toString())
             putSelectedLock(db, at.toString(), driverId, shiftId)
             val cmd = command(eventId, "shift_end", "shift_active", 1, at)
                 .put("odometer", JSONObject().put("schemaVersion", 1).put("readingKm", 120).put("businessKm", 20))
@@ -203,7 +203,7 @@ class RoomWorkflowSideRecordAtomicityTest {
             putState(db, JSONObject().put("schemaVersion", 1).put("revision", 5).put("state", "shift_active")
                 .put("shiftId", "continuation-claim-shift").put("shiftStartedAt", at.toString())
                 .put("shiftStartOdometerKm", 100).put("lastConfirmedOdometerKm", 100)
-                .put("shiftContext", context("continuation-claim-driver")), at.toString())
+                .put("shiftContext", driverContext("continuation-claim-driver")), at.toString())
             val pending = continuationEnvelope(tripId, at.toString())
             db.records().put(StoredRecord(continuationId, pending.toString(), 1, at.toString()))
             val cmd = command(eventId, "trip_create", "shift_active", 5, at)
@@ -254,7 +254,7 @@ class RoomWorkflowSideRecordAtomicityTest {
             putState(db, JSONObject().put("schemaVersion", 1).put("revision", 5).put("state", "shift_active")
                 .put("shiftId", "continuation-completion-shift").put("shiftStartedAt", at.toString())
                 .put("shiftStartOdometerKm", 100).put("lastConfirmedOdometerKm", 100)
-                .put("shiftContext", context("continuation-completion-driver")), at.toString())
+                .put("shiftContext", driverContext("continuation-completion-driver")), at.toString())
             val pending = continuationEnvelope(tripId, at.toString())
             db.records().put(StoredRecord(continuationId, pending.toString(), 1, at.toString()))
             val cmd = command(eventId, "trip_create", "shift_active", 5, at)
