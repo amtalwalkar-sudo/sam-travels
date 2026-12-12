@@ -38,8 +38,18 @@ describe("Performance backup participant", () => {
       {
         id: "feature:performance:pre-business-cost:22222222-2222-4222-8222-222222222222",
         schemaVersion: 1, createdAt: timestamp, updatedAt: timestamp, source: "android", revision: 1,
+        businessDate: "2026-01-10",
         data: { schemaVersion: 1, kind: "pre_business_cost", amountPaise: 34_000,
           note: "Pre-launch permit", commandId: "22222222-2222-4222-8222-222222222222" },
+      },
+      {
+        id: "feature:performance:pre-business-cost-date-assignment:feature%3Aperformance%3Apre-business-cost%3A11111111-1111-4111-8111-111111111111:1",
+        schemaVersion: 1, createdAt: timestamp, updatedAt: timestamp, source: "web", revision: 1,
+        data: { schemaVersion: 1, kind: "pre_business_cost_date_assignment",
+          sourceId: "feature:performance:pre-business-cost:11111111-1111-4111-8111-111111111111",
+          sourceRevision: 1, beforeBusinessDate: null, afterBusinessDate: "2026-01-05",
+          reason: "Reviewed original invoice", commandId: "33333333-3333-4333-8333-333333333333",
+          chainRevision: 1, supersedesAssignmentId: null },
       },
     ]);
     const snapshot = await exportBrowserSnapshot("0.1.0");
@@ -51,7 +61,7 @@ describe("Performance backup participant", () => {
     await restoreBrowserSnapshot({
       data: snapshot.data, manifest: snapshot.manifest as never, confirmed: true,
     });
-    expect(await browserDatabase.records.count()).toBe(3);
+    expect(await browserDatabase.records.count()).toBe(4);
     expect(await browserDatabase.records.get("feature:performance:settings"))
       .toMatchObject({ data: { monthlyDriverTargetPaise: 4_500_000 } });
   });

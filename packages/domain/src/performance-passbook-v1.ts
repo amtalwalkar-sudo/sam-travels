@@ -71,6 +71,48 @@ export function proratedDriverTargetForRangeV1(monthlyTargetPaise: number, from:
   return total;
 }
 
+/** Startup-only proration, followed by full monthly obligations. */
+export function driverTargetForPeriodV1(monthlyTargetPaise: number, businessStartDate: string, from: string, to: string): number {
+  if (!Number.isSafeInteger(monthlyTargetPaise) || monthlyTargetPaise < 0) throw new Error("performance_monthly_target_invalid");
+  dayNumber(businessStartDate); dayNumber(from); dayNumber(to);
+  if (to < from || to < businessStartDate) return 0;
+  let cursor = businessStartDate, total = 0;
+  while (cursor <= to) {
+    const [year, month] = cursor.split("-").map(Number);
+    const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const monthEnd = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+    const obligation = cursor === businessStartDate
+      ? Number((BigInt(monthlyTargetPaise) * BigInt(days - Number(cursor.slice(8)) + 1) * 2n + BigInt(days)) / (2n * BigInt(days)))
+      : monthlyTargetPaise;
+    if (monthEnd >= from && cursor <= to) total = add(total, obligation);
+    cursor = dateAt(dayNumber(monthEnd) + 1);
+  }
+  return total;
+}
+
+/** Cumulative calendar-day pacing; exact monthly amount is reached on month-end. */
+export function expectedCumulativeDriverTargetV1(monthlyTargetPaise: number, businessStartDate: string, throughDate: string): number {
+  if (!Number.isSafeInteger(monthlyTargetPaise) || monthlyTargetPaise < 0) throw new Error("performance_monthly_target_invalid");
+  dayNumber(businessStartDate); dayNumber(throughDate);
+  if (throughDate < businessStartDate) return 0;
+  let cursor = businessStartDate, total = 0;
+  while (cursor <= throughDate) {
+    const [year, month] = cursor.split("-").map(Number);
+    const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const monthEnd = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+    const segmentEnd = monthEnd < throughDate ? monthEnd : throughDate;
+    const elapsed = dayNumber(segmentEnd) - dayNumber(cursor) + 1;
+    const monthObligation = cursor === businessStartDate
+      ? Number((BigInt(monthlyTargetPaise) * BigInt(days - Number(cursor.slice(8)) + 1) * 2n + BigInt(days)) / (2n * BigInt(days)))
+      : monthlyTargetPaise;
+    const segmentDays = cursor === businessStartDate ? days - Number(cursor.slice(8)) + 1 : days;
+    const paced = Number((BigInt(monthObligation) * BigInt(elapsed) * 2n + BigInt(segmentDays)) / (2n * BigInt(segmentDays)));
+    total = add(total, paced);
+    cursor = dateAt(dayNumber(segmentEnd) + 1);
+  }
+  return total;
+}
+
 /** Builds a cumulative ledger; later surplus naturally recovers earlier shortfall. */
 export function buildPerformancePassbookV1(input: {
   businessStartDate: string;
@@ -89,7 +131,7 @@ export function buildPerformancePassbookV1(input: {
     dayNumber(row.date);
     if (!Number.isSafeInteger(row.profitPaise)) throw new Error("performance_passbook_surplus_invalid");
     actualCumulativeSurplusPaise = add(actualCumulativeSurplusPaise, row.profitPaise);
-    const expectedCumulativeTargetPaise = proratedDriverTargetForRangeV1(
+    const expectedCumulativeTargetPaise = expectedCumulativeDriverTargetV1(
       input.monthlyDriverTargetPaise, input.businessStartDate, row.date,
     );
     const positionPaise = actualCumulativeSurplusPaise - expectedCumulativeTargetPaise;
@@ -119,7 +161,7 @@ export function buildPerformancePassbookV1(input: {
       sourceRefs,
     });
   });
-  const expectedCumulativeTargetPaise = proratedDriverTargetForRangeV1(
+  const expectedCumulativeTargetPaise = expectedCumulativeDriverTargetV1(
     input.monthlyDriverTargetPaise, input.businessStartDate, input.periodTo,
   );
   const positionPaise = actualCumulativeSurplusPaise - expectedCumulativeTargetPaise;

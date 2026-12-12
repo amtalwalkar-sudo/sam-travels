@@ -319,6 +319,7 @@ try {
     () => page.getByRole("button", { name: "Save monthly target", exact: true }).click(),
     "Monthly Driver Target saved.", "Monthly Driver Target");
 
+  await page.getByLabel("Date incurred").fill("2023-12-15");
   await page.getByLabel("Amount (₹)").fill("12500");
   await page.getByLabel("What was this cost for?").fill("Pre-launch vehicle registration");
   await exerciseAdminRecordCommitFailure(page,
@@ -347,7 +348,7 @@ try {
     console.log("Performance dashboard present:", (await page.locator(".performance-dashboard").count()) === 1);
     throw new Error("performance_dashboard_results_not_rendered");
   }
-  await page.getByText("Target for selected period", { exact: true }).first().waitFor({ state: "visible" });
+  await page.getByText("Period target", { exact: true }).first().waitFor({ state: "visible" });
   await page.getByRole("tab", { name: "Monthly roll-up", exact: true }).click();
   await page.getByRole("columnheader", { name: "Ledger cost subtotal", exact: true }).waitFor({ state: "visible" });
   await page.getByRole("tab", { name: "Pre-business recovery", exact: true }).click();

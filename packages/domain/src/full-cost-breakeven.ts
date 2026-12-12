@@ -10,7 +10,7 @@ export const FULL_COST_BREAKEVEN_ID = "performance.full-cost-breakeven.v1" as co
 export const FULL_COST_BREAKEVEN_VERSION = 1 as const;
 export type BreakevenCostKindV1 =
   | "fuel" | "maintenance" | "platform-fee" | "traffic-challan"
-  | "miscellaneous" | "compliance" | "emi";
+  | "miscellaneous" | "compliance" | "emi" | "pre-business-manual-recovery";
 export type BreakevenDailyCostV1 = Readonly<{
   date: string;
   amountPaise: number;
@@ -85,7 +85,7 @@ export type BreakevenDistanceSummaryV1 = Readonly<{
 }>;
 export type BreakevenPeriodResultV1 = Readonly<{
   /** Independent verified component outcomes; withheld components never carry a numeric value. */
-  componentResults: Readonly<Record<"fuel" | "maintenance" | "platform-fees" | "paid-challans" | "miscellaneous-expenses" | "compliance" | "emi" | "confirmed-business-distance" | "active-driving-days", import("./calculation-readiness-v1").CalculationComponentResultV1<number>>>;
+  componentResults: Readonly<Record<"fuel" | "maintenance" | "platform-fees" | "paid-challans" | "miscellaneous-expenses" | "compliance" | "emi" | "pre-business-recovery" | "confirmed-business-distance" | "active-driving-days", import("./calculation-readiness-v1").CalculationComponentResultV1<number>>>;
   /** Operating excludes paid traffic challans; Full-Cost includes them. */
   operatingBreakeven: BreakevenOutputSummaryV1;
   fullCostBreakeven: BreakevenOutputSummaryV1;
@@ -117,7 +117,7 @@ export type BreakevenPeriodResultV1 = Readonly<{
 }>;
 const DAY_MS = 86_400_000;
 const KINDS: readonly BreakevenCostKindV1[] = Object.freeze([
-  "fuel", "maintenance", "platform-fee", "traffic-challan", "miscellaneous", "compliance", "emi",
+  "fuel", "maintenance", "platform-fee", "traffic-challan", "miscellaneous", "compliance", "emi", "pre-business-manual-recovery",
 ]);
 function paise(value: number): void {
   if (!Number.isSafeInteger(value) || value < 0) throw new Error("breakeven_amount_invalid");
@@ -294,18 +294,18 @@ export function calculateFullCostBreakevenV1(input: BreakevenInputV1): Breakeven
     { id: "miscellaneous-expenses", costKind: "miscellaneous", completenessSources: ["business-expenses", "trip-financials"], optionalCompletenessSources: ["historical-trip-backfills", "miscellaneous-expense-corrections"] },
     { id: "compliance", costKind: "compliance", completenessSources: ["compliance-allocation"] },
     { id: "emi", costKind: "emi", completenessSources: ["emi-allocation"] },
+    { id: "pre-business-recovery", costKind: "pre-business-manual-recovery", completenessSources: ["manual-pre-business-costs"] },
   ] as const;
   const componentResults = Object.fromEntries(componentDefinitions.map(definition => {
     const aliases = definition.completenessSources.flatMap(source =>
       source === "fuel-rate-history" ? ["fuel"] : source === "emi-allocation" || source === "compliance-allocation"
         ? ["finance-and-compliance-allocation", "finance"] : []);
-    const sourceStates = [
-      ...definition.completenessSources.map(source =>
-        input.completeness.find(item => item.source === source) ??
-        input.completeness.find(item => aliases.includes(item.source))),
-      ...(("optionalCompletenessSources" in definition ? definition.optionalCompletenessSources : []) ?? [])
-        .map(source => input.completeness.find(item => item.source === source)).filter(Boolean),
-    ];
+    const optionalSources = ("optionalCompletenessSources" in definition ? definition.optionalCompletenessSources : []) ?? [];
+    const sourceStates = definition.completenessSources.flatMap(source => {
+      const matches = input.completeness.filter(item => item.source === source);
+      return matches.length ? matches : input.completeness.filter(item => aliases.includes(item.source));
+    });
+    sourceStates.push(...optionalSources.flatMap(source => input.completeness.filter(item => item.source === source)));
     const sourceState = sourceStates.find(state => state && state.status !== "complete") ?? sourceStates[0];
     const ready = sourceStates.every(state => state?.status === "complete");
     const provenance = definition.costKind === "fuel" || definition.costKind === "maintenance"

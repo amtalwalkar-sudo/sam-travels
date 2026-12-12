@@ -43,8 +43,10 @@ function sources(): PerformanceCalculationReadModelsV1 {
           sourceRefs: [{ sourceId: "compliance", revision: 1 }] },
       ]),
     },
-    manualPreBusinessCosts: { listEntries: vi.fn(async () => [
-      { sourceId: "manual-pre", revision: 1, amountPaise: 3_000, note: "Initial setup", origin: "manual" as const },
+    manualPreBusinessCosts: { listDailyManualRecovery: vi.fn(async () => [
+      { date: "2026-03-16", amountPaise: 3_000, sourceId: "manual-pre", revision: 1,
+        origin: "manual" as const, note: "Initial setup",
+        sourceRefs: [{ sourceId: "manual-pre", revision: 1 }] },
     ]) },
     completeness: { getCompleteness: vi.fn(async () => [{ source: "all", status: "complete" as const }]) },
   };
@@ -84,7 +86,7 @@ describe("PerformanceCalculationServiceV1", () => {
     expect(result.period.targetAchievementReadiness.status).toBe("unavailable");
     expect("value" in result.period.targetAchievementReadiness).toBe(false);
     expect(result.daily[0].costs["pre-business-manual-recovery"]).toBeGreaterThan(0);
-    expect(result.recovery.daily.every(row => row.origin === "manual")).toBe(true);
+    expect(result.recovery.totalPaise).toBe(3_000);
     expect(result.provenance.sourceRefs.map(row => row.sourceId)).toContain("emi");
     expect(result.provenance.sourceRefs.map(row => row.sourceId)).toContain("compliance");
   });
@@ -105,7 +107,7 @@ describe("PerformanceCalculationServiceV1", () => {
     expect("value" in result.period.profitReadiness).toBe(false);
   });
 
-  it("keeps canonical pre-start EMI and Compliance daily allocations out of Performance recovery", async () => {
+  it("keeps EMI and Compliance out of the manual recovery display while consuming canonical daily rows", async () => {
     const readModels = sources();
     readModels.emi.listDailyEmiAllocations = vi.fn(async () => [
       { date: "2026-03-15", kind: "emi" as const, amountPaise: 100, verified: true,
@@ -126,14 +128,9 @@ describe("PerformanceCalculationServiceV1", () => {
         sourceRefs: [{ sourceId: "compliance-current", revision: 1 }] },
     ]);
     const result = await new PerformanceCalculationServiceV1(readModels).calculate("2026-03-15", "2026-04-14");
-    // The owning Business Start Date allocation service has already created
-    // the 18-month daily rows. Performance must consume those rows verbatim;
-    // its own recovery schedule is reserved for manual Admin entries only.
+    // Manual member rows remain visible; EMI and Compliance stay in their own cost categories.
     expect(result.recovery.totalPaise).toBe(3_000);
-    expect(result.recovery.daily.reduce((sum, row) => sum + row.amountPaise, 0)).toBe(3_000);
-    expect(new Set(result.recovery.daily.map(row => row.origin))).toEqual(new Set(["manual"]));
-    expect(result.recovery.daily.some(row => row.sourceId === "emi-before-start" ||
-      row.sourceId === "compliance-before-start")).toBe(false);
+    expect(result.recovery.daily.every(row => row.origin === "manual")).toBe(true);
     expect(result.daily.find(row => row.date === "2026-03-15")?.costs.emi).toBe(100);
     expect(result.daily.find(row => row.date === "2026-03-15")?.costs.compliance).toBe(200);
     expect(result.daily.find(row => row.date === "2026-03-16")?.costs.emi).toBe(2_100);
@@ -147,12 +144,12 @@ describe("PerformanceCalculationServiceV1", () => {
   });
   it("rejects EMI or Compliance totals supplied through the manual recovery port", async () => {
     const readModels = sources();
-    readModels.manualPreBusinessCosts.listEntries = vi.fn(async () => [
-      { sourceId: "incorrect-emi-recovery", revision: 1, amountPaise: 1_000,
-        note: "Must use canonical allocation rows", origin: "emi" as const },
+    readModels.manualPreBusinessCosts.listDailyManualRecovery = vi.fn(async () => [
+      { date: "2026-03-16", amountPaise: 1_000, sourceId: "incorrect-emi-recovery", revision: 1,
+        origin: "emi" as never, note: "Must use canonical allocation rows" } as never,
     ]);
     await expect(new PerformanceCalculationServiceV1(readModels).calculate("2026-03-16", "2026-03-16"))
-      .rejects.toThrow("performance_manual_pre_business_recovery_source_kind_invalid");
+      .rejects.toThrow("performance_recovery_daily_source_invalid");
   });
   it("rejects cross-category source leakage instead of silently double counting", async () => {
     const readModels = sources();
@@ -321,7 +318,7 @@ describe("PerformanceCalculationServiceV1", () => {
       operatingCosts: { listDailyCosts: async () => [] },
       emi: { listDailyEmiAllocations: async () => [] },
       compliance: { listDailyComplianceAllocations: async () => [] },
-      manualPreBusinessCosts: { listEntries: async () => [] },
+      manualPreBusinessCosts: { listDailyManualRecovery: async () => [] },
     };
     const service = new PerformanceCalculationServiceV1(readModels);
     const first = await service.calculate("2026-04-05", "2026-04-05");
@@ -341,7 +338,7 @@ describe("PerformanceCalculationServiceV1", () => {
     const admin = new PerformanceAdminSettingsServiceV1(repository);
     const command = {
       commandId: "55555555-5555-4555-8555-555555555555",
-      amountPaise: 18_000, note: "Launch preparation", source: "web" as const,
+      amountPaise: 18_000, note: "Launch preparation", businessDate: "2026-03-01", source: "web" as const,
     };
     const [created, retried] = await Promise.all([
       admin.createPreBusinessCost(command), admin.createPreBusinessCost(command),
@@ -349,20 +346,29 @@ describe("PerformanceCalculationServiceV1", () => {
     expect(created.id).toBe(retried.id);
     expect(await admin.listEntries()).toHaveLength(1);
     const base = sources();
+    const manual = (await admin.listEntries())[0];
+    const from = Date.parse("2026-03-15T00:00:00.000Z");
+    const to = Date.parse("2027-09-15T00:00:00.000Z");
+    const days = (to - from) / 86_400_000;
+    const quotient = Math.floor(manual.amountPaise / days), remainder = manual.amountPaise % days;
+    const canonicalRows = Array.from({ length: days }, (_, index) => ({
+      date: new Date(from + index * 86_400_000).toISOString().slice(0, 10),
+      amountPaise: quotient + (index < remainder ? 1 : 0),
+      sourceId: manual.sourceId, revision: manual.revision, origin: "manual" as const, note: manual.note,
+      sourceRefs: [{ sourceId: manual.sourceId, revision: manual.revision }],
+    }));
     const readModels: PerformanceCalculationReadModelsV1 = {
       ...base,
       revenue: { listVerifiedDailyRevenue: async () => [] },
       operatingCosts: { listDailyCosts: async () => [] },
       emi: { listDailyEmiAllocations: async () => [] },
       compliance: { listDailyComplianceAllocations: async () => [] },
-      manualPreBusinessCosts: admin,
+      manualPreBusinessCosts: { listDailyManualRecovery: async () => canonicalRows },
     };
     const result = await new PerformanceCalculationServiceV1(readModels)
       .calculate("2027-09-15", "2027-09-15");
-    expect(result.recovery.from).toBe("2026-03-15");
-    expect(result.recovery.toExclusive).toBe("2027-09-15");
     expect(result.recovery.totalPaise).toBe(18_000);
-    expect(result.recovery.daily[result.recovery.daily.length - 1].date).toBe("2027-09-14");
+    expect(result.recovery.toExclusive).toBe("2027-09-15");
     expect(result.daily).toHaveLength(1);
     expect(result.daily[0].date).toBe("2027-09-15");
     expect(result.daily[0].costs["pre-business-manual-recovery"]).toBe(0);
@@ -374,7 +380,7 @@ describe("PerformanceCalculationServiceV1", () => {
     await admin.setMonthlyDriverTargetPaise(50_000, "web");
     const base = sources();
     const readModels: PerformanceCalculationReadModelsV1 = {
-      ...base, driverTarget: admin, manualPreBusinessCosts: admin,
+      ...base, driverTarget: admin, manualPreBusinessCosts: { listDailyManualRecovery: async () => [] },
     };
     const result = await new PerformanceCalculationServiceV1(readModels)
       .calculate("2026-03-16", "2026-03-16");

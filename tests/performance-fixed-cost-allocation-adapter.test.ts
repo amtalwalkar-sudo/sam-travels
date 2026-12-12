@@ -115,7 +115,44 @@ describe("Performance fixed-cost allocation adapter v1", () => {
     // reconstruct a new distribution for the requested report window.
     expect(firstDayEmi.reduce((sum, row) => sum + row.amountPaise, 0)).toBe(2);
     expect(firstDayCompliance.reduce((sum, row) => sum + row.amountPaise, 0)).toBe(2);
-    expect(completeness).toEqual([expect.objectContaining({ status: "review-required" })]);
+    expect(completeness).toEqual(expect.arrayContaining([
+      expect.objectContaining({ source: "finance-and-compliance-allocation", status: "review-required" }),
+      expect.objectContaining({ source: "manual-pre-business-costs", status: "unavailable" }),
+    ]));
+  });
+
+  it("projects canonical manual recovery rows with append-only correction provenance", async () => {
+    const manualId = "feature:performance:pre-business-cost:manual-1";
+    const correctionId = "feature:performance:pre-business-cost-date-assignment:manual-1:1";
+    const manual = source({
+      sourceId: manualId, sourceKind: "manual", sourceVersion: 1, sourceAmountPaise: 100,
+      disposition: "allocated", sourcePeriod: { from: "2026-01-01", to: "2026-01-01", label: "setup" },
+      sourceRefs: [{ sourceId: manualId, revision: 1 }, { sourceId: correctionId, revision: 1 }],
+      daily: [{ date: "2026-03-01", amountPaise: 6, sourceId: manualId, sourceKind: "manual",
+        sourceVersion: 1, sourceRefs: [{ sourceId: manualId, revision: 1 }, { sourceId: correctionId, revision: 1 }] }],
+    });
+    const report = {
+      businessStartDate: "2026-03-01", businessSettingsRevision: 1,
+      generatedAt: "2026-11-15T00:00:00.000Z",
+      result: { calculationId: "business-start-date-cost-allocation.v2", calculationVersion: 2,
+        businessStartDate: "2026-03-01", sources: [manual], daily: [], monthly: [], yearly: [],
+        allocatedAmountPaise: 6, historicalAmountPaise: 100, withheldAmountPaise: 0 },
+    } as unknown as BusinessStartDateCostAllocationReportV1;
+    const adapter = new PerformanceFixedCostAllocationAdapterV1({
+      getCombinedReport: async () => report,
+      getComplianceReport: async () => report,
+      getEmiReport: async () => report,
+    });
+    await adapter.prepareSnapshot("2026-03-01", "2026-03-31");
+    const rows = await adapter.listDailyManualRecovery("2026-03-01");
+    expect(rows).toEqual([expect.objectContaining({
+      date: "2026-03-01", amountPaise: 6, sourceId: manualId, revision: 1,
+      origin: "manual", note: "setup",
+      sourceRefs: expect.arrayContaining([
+        { sourceId: manualId, revision: 1 }, { sourceId: correctionId, revision: 1 },
+      ]),
+    })]);
+    adapter.releaseSnapshot();
   });
 
   it("rejects an allocation snapshot for a different business start date", async () => {
@@ -167,10 +204,13 @@ describe("Performance fixed-cost allocation adapter v1", () => {
     });
     expect(await adapter.listDailyComplianceAllocations("2026-03-01", "2026-12-31")).toEqual([]);
     await expect(adapter.getCompleteness("2026-03-01", "2026-03-31"))
-      .resolves.toEqual([expect.objectContaining({
-        status: "review-required",
-        detail: expect.stringContaining("compliance:missing-daily has incomplete daily allocation rows"),
-      })]);
+      .resolves.toEqual(expect.arrayContaining([
+        expect.objectContaining({ source: "manual-pre-business-costs", status: "unavailable" }),
+        expect.objectContaining({
+          source: "finance-and-compliance-allocation", status: "review-required",
+          detail: expect.stringContaining("compliance:missing-daily has incomplete daily allocation rows"),
+        }),
+      ]));
   });
   it("keeps EMI available when the independent Compliance report fails", async () => {
     const report = {

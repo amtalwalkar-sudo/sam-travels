@@ -1,6 +1,6 @@
 import type { CalculationComponentResultV1, CalculationSourceRevisionV1 } from "./calculation-readiness-v1";
 import type { BreakevenPeriodResultV1 } from "./full-cost-breakeven";
-import { buildPerformancePassbookV1, proratedDriverTargetForRangeV1 } from "./performance-passbook-v1";
+import { buildPerformancePassbookV1, driverTargetForPeriodV1 } from "./performance-passbook-v1";
 import type {
   PerformanceCalculationResultV1,
   PerformanceDailyRevenueInputV1,
@@ -81,24 +81,15 @@ function sourceRevisionIssue(
   return undefined;
 }
 
-function recoveryByDate(result: PerformanceCalculationResultV1): Map<string, number> {
-  const totals = new Map<string, number>();
-  for (const row of result.recovery.daily) {
-    totals.set(row.date, (totals.get(row.date) ?? 0) + row.amountPaise);
-  }
-  return totals;
-}
-
 function reconcilePeriodCosts(
   result: PerformanceCalculationResultV1,
   breakeven: BreakevenPeriodResultV1,
-  recovery: ReadonlyMap<string, number>,
 ): string | undefined {
   if (result.daily.length !== breakeven.fullCostBreakeven.daily.length) return "Performance and Full-Cost daily periods have different coverage.";
   const fullCostByDate = new Map<string, number>(breakeven.fullCostBreakeven.daily.flatMap(row =>
     row.totalCostPaise === undefined ? [] : [[row.date, row.totalCostPaise] as const]));
   for (const row of result.daily) {
-    const comparable = row.totalCostPaise - (recovery.get(row.date) ?? 0);
+    const comparable = row.totalCostPaise;
     if (!Number.isSafeInteger(comparable) || comparable < 0 || fullCostByDate.get(row.date) !== comparable) {
       return "Performance and Full-Cost daily costs do not reconcile on " + row.date + ".";
     }
@@ -110,7 +101,6 @@ function reconcileLifetimeCosts(
   result: PerformanceCalculationResultV1,
   breakeven: BreakevenPeriodResultV1,
   revenueRows: readonly PerformanceDailyRevenueInputV1[],
-  recovery: ReadonlyMap<string, number>,
 ): string | undefined {
   const revenueByDate = new Map<string, number>();
   for (const row of revenueRows) {
@@ -129,15 +119,12 @@ function reconcileLifetimeCosts(
     const performancePassbookRow = passbookByDate.get(row.date);
     if (!performancePassbookRow) return "Performance Passbook is missing " + row.date + ".";
     const performanceCost = revenue - performancePassbookRow.actualDailySurplusPaise;
-    const comparable = performanceCost - (recovery.get(row.date) ?? 0);
+    const comparable = performanceCost;
     if (!Number.isSafeInteger(comparable) || comparable < 0 || comparable !== row.totalCostPaise) {
       return "Performance and lifetime Full-Cost costs do not reconcile on " + row.date + ".";
     }
   }
-  const recoveryThroughPeriod = result.recovery.daily
-    .filter(row => row.date >= result.businessStartDate && row.date <= result.periodTo)
-    .reduce((sum, row) => sum + row.amountPaise, 0);
-  if (result.lifetime.costPaise - recoveryThroughPeriod !== breakeven.fullCostBreakeven.totalCostPaise) {
+  if (result.lifetime.costPaise !== breakeven.fullCostBreakeven.totalCostPaise) {
     return "Performance and lifetime Full-Cost totals do not reconcile.";
   }
   return undefined;
@@ -170,7 +157,6 @@ export function applyPerformanceFullCostDriverTargetV1(input: {
   revenue: readonly PerformanceDailyRevenueInputV1[];
 }): PerformanceCalculationResultV1 {
   const { result, fullCost, revenue } = input;
-  const recovery = recoveryByDate(result);
   const periodIssues = fullCostIssues(fullCost.period, result.periodFrom, result.periodTo);
   const lifetimeIssues = fullCostIssues(fullCost.lifetime, result.businessStartDate, result.periodTo);
   let periodReason = periodIssues?.reason ?? fullCost.periodFailureReason;
@@ -190,12 +176,12 @@ export function applyPerformanceFullCostDriverTargetV1(input: {
 
   if (!periodReason && fullCost.period) {
     periodReason = sourceRevisionIssue(result, fullCost.period) ??
-      reconcilePeriodCosts(result, fullCost.period, recovery);
+      reconcilePeriodCosts(result, fullCost.period);
     if (periodReason) periodStatus = "incomplete";
   }
   if (!lifetimeReason && fullCost.lifetime) {
     lifetimeReason = sourceRevisionIssue(result, fullCost.lifetime) ??
-      reconcileLifetimeCosts(result, fullCost.lifetime, revenue, recovery);
+      reconcileLifetimeCosts(result, fullCost.lifetime, revenue);
     if (lifetimeReason) lifetimeStatus = "incomplete";
   }
   if (fullCost.period && fullCost.lifetime) {
@@ -257,9 +243,6 @@ export function applyPerformanceFullCostDriverTargetV1(input: {
     const previousRefs = new Map<string, (typeof result.passbook.daily)[number]["sourceRefs"]>(
       result.passbook.daily.map(row => [row.date, row.sourceRefs] as const),
     );
-    const manualRecoveryIds = new Set(result.recovery.daily.flatMap(row => [
-      row.sourceId, ...(row.sourceRefs ?? []).map(ref => ref.sourceId),
-    ]));
     passbook = buildPerformancePassbookV1({
       businessStartDate: result.businessStartDate,
       periodTo: result.periodTo,
@@ -267,7 +250,7 @@ export function applyPerformanceFullCostDriverTargetV1(input: {
       daily: fullCost.lifetime.daily.map(row => ({
         date: row.date,
         profitPaise: (revenueByDate.get(row.date) ?? 0) - row.totalCostPaise,
-        sourceRefs: (previousRefs.get(row.date) ?? []).filter(ref => !manualRecoveryIds.has(ref.sourceId)),
+        sourceRefs: previousRefs.get(row.date) ?? [],
       })),
     });
   }
@@ -278,7 +261,7 @@ export function applyPerformanceFullCostDriverTargetV1(input: {
         const monthFrom = rows[0]?.date;
         const monthTo = rows[rows.length - 1]?.date;
         const targetPaise = monthFrom && monthTo
-          ? proratedDriverTargetForRangeV1(result.period.monthlyDriverTargetPaise!, monthFrom, monthTo) : 0;
+          ? driverTargetForPeriodV1(result.period.monthlyDriverTargetPaise!, result.businessStartDate, monthFrom, monthTo) : 0;
         const revenuePaise = rows.reduce((sum, row) => sum + row.grossRevenuePaise, 0);
         return Object.freeze({
           month: month.period, revenuePaise, fullCostPaise: month.totalCostPaise!,
