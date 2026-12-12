@@ -326,3 +326,15 @@ The Room workflow transaction-path inventory has been extended with four failure
 | Financial continuation completion | Continuation update after trip-create event/state/intent/outbox writes | Workflow writes roll back while continuation remains attempting; same completion retries and acknowledges |
 
 These tests use SQLite triggers against the production Room transaction path. They are targeted evidence only; the broader feature-owned transaction-path inventory is still incomplete. Group 2 remains open. PR #144 exact head `8d240a759f4f46ffc8ada269a276f0cbf881ab7c` passed Android and all six required CI gates in run `48998591441`.
+
+
+## Group 2 — Room financial form submission transaction evidence
+
+The two financial submission owners are now covered by `RoomTripFinancialSubmissionAtomicityTest.kt`:
+
+| Production transaction | Injected failure boundary | Verified recovery |
+|---|---|---|
+| Completed-ride financial submission | Continuation insert after obligation and working-copy updates | Both prior writes roll back across Room reopen; same submission retries and creates the continuation |
+| Cancellation-fee submission | Continuation insert after obligation and working-copy updates | Both prior writes roll back across Room reopen; same submission retries and creates the continuation |
+
+The tests exercise the production Room gateways and SQLite transaction boundary, not mocks. They extend existing cancellation-fee failure-boundary tests and completed-ride submission invariants. Group 2 remains open pending the complete feature-owned transaction-path inventory. The test implementation commit is `b5bc3a0f7fd806550d82c883af91bba8c2ded413`; final documentation-inclusive six-gate CI is required.
