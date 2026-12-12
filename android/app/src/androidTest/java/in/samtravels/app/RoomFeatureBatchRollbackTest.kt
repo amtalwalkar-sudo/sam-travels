@@ -119,7 +119,7 @@ class RoomFeatureBatchRollbackTest {
             val settledLedger = record(ledgerId, 2,
                 JSONObject(ledgerData.toString()).put("entries", JSONArray().put(payment).put(settlement)))
             db.openHelper.writableDatabase.execSQL(
-                "CREATE TRIGGER fail_finance_settlement BEFORE UPDATE ON records " +
+                "CREATE TRIGGER fail_finance_settlement BEFORE INSERT ON records " +
                     "WHEN NEW.id = '$ledgerId' BEGIN SELECT RAISE(ABORT, 'injected_finance_settlement_failure'); END",
             )
             val failure = runCatching {
