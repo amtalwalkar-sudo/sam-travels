@@ -313,3 +313,16 @@ No product code was changed by this audit. PR #139 remains open/draft/unmerged. 
 - `RoomFeatureRecordOperationReceiptAtomicityTest.featureRecordUpdateAndOperationReceiptRollbackTogetherAcrossReopenAndRetry` injects the same failure after the target update, proves the original target and absent receipt survive reopen, retries successfully, and verifies the target advances only once.
 - Implementation/test commit: `7b9dac04650e482045bd6d42ef5980ba3fc6c18a`. Exact-head Android and six-gate CI verification is pending for the documentation-inclusive candidate.
 - This closes only the identified Room operation-receipt transaction evidence gap. The complete feature-owned multi-record transaction inventory remains open; Group 2 and Batch 2 remain open.
+
+## Group 2 — additional Room workflow side-record transaction evidence
+
+The Room workflow transaction-path inventory has been extended with four failure-injection/reopen/retry cases in `RoomWorkflowSideRecordAtomicityTest.kt`:
+
+| Production side-record path | Failure boundary | Required rollback/retry evidence |
+|---|---|---|
+| Completed-ride financial obligation | Obligation insert during `end_ride` completion | No event/state/intent/outbox/obligation partial commit after reopen; same completion retries successfully |
+| Daily business-kilometre projection | Later outbox insert after projection append during `shift_end` | Projection, workflow state, event, intent, outbox and selected-driver lock all roll back; retry commits one projection |
+| Financial continuation claim | Intent insert after `markAttempting` during `trip_create` queue | Continuation remains pending and unclaimed after reopen; same command retries |
+| Financial continuation completion | Continuation update after trip-create event/state/intent/outbox writes | Workflow writes roll back while continuation remains attempting; same completion retries and acknowledges |
+
+These tests use SQLite triggers against the production Room transaction path. They are targeted evidence only; the broader feature-owned transaction-path inventory is still incomplete. Group 2 remains open. The new documentation-inclusive head requires its own Android instrumentation run and all six required CI gates.
