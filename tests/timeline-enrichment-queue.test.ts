@@ -130,6 +130,24 @@ describe("durable Timeline enrichment queue", () => {
       data: { status: "retry_wait", attempts: 1, nextAttemptAt: "2026-11-08T03:00:30.000Z" },
     });
   });
+  it("parks permanent provider configuration failures without scheduling repeated retries", async () => {
+    const records = new DexieRecordRepository();
+    const now = Date.parse("2026-11-08T03:00:00.000Z");
+    const reverse = vi.fn(async () => {
+      const { TimelineGeocodingFailure } = await import("../packages/features/timeline/application/timeline-reverse-geocoding");
+      throw new TimelineGeocodingFailure("authentication_or_configuration", false);
+    });
+    const queue = new TimelineEnrichmentQueue(records, { run: operation => operation() }, { provider: "geoapify", reverse }, () => now);
+    await queue.enqueue([event("event-config")]);
+    await queue.drain();
+    expect(await records.get("timeline-enrichment:event-config")).toMatchObject({
+      data: { status: "failed", attempts: 1, lastFailure: "authentication_or_configuration" },
+    });
+    expect(await queue.nextWakeAt()).toBeUndefined();
+    await queue.drain();
+    expect(reverse).toHaveBeenCalledTimes(1);
+  });
+
   it("recovers pending enrichment after IndexedDB is reopened", async () => {
     const records = new DexieRecordRepository();
     const reverse = vi.fn(async () => "Mumbai");
