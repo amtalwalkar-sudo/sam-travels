@@ -189,3 +189,13 @@ Batch 3 covers Groups 9, 10 and 13 only. The ownership inventory, all-11-owner s
 - PR #120 was merged on 2026-12-07 at final head `a5b2880700e985f0e58b94daa400f11e86136cd7`.
 - [Workflow run #47749925462](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/47749925462) passed all six required jobs on that exact head: Web, Architecture, Android, Production geocoder verification, Cross-platform encrypted backup restore and Integrated regression gate.
 - The six-gate pass is verification evidence for that head; it does not, by itself, close every Batch 2 matrix group. Group status remains governed by the production-path and acceptance evidence recorded in the consolidated gap register. Phase 4B remains open until all required groups and separately deferred manual gates are accurately dispositioned.
+
+
+## Startup recovery — retry and database-isolation evidence (CI pending)
+
+- `NativeStartupRecovery.ensure` keys readiness by the physical Room database path (with a per-instance fallback for in-memory databases). Recovery is marked ready only after `NativeBackupRecovery.recoverPending` returns successfully; exceptions leave the database eligible for a later retry.
+- `NativeBackupStartupRecoveryTest.failedStartupRecoveryDoesNotCacheReadinessAndCanBeRetried` injects a SQLite trigger failure during checkpoint rollback, verifies the failed recovery leaves the restored data intact, removes the injected fault, and verifies the same database retries successfully and becomes idempotently ready.
+- `NativeBackupStartupRecoveryTest.readinessForOneDatabaseDoesNotSkipAnotherDatabaseRecovery` marks one database ready, seeds a pending restore in a distinct Room database, and verifies the second database independently rolls back its checkpoint.
+- Existing `recoversRestoredUnverifiedRoomCheckpointAfterDatabaseReopen` and `DriverWorkflowProcessRestartTest` remain complementary evidence for reopened-database recovery and workflow survival across the CI force-stop/OS-reboot boundary.
+- Implementation/test commit: `ba024c00222fc529e985143ed92af9ce04da8b0a`. CI run [#48915615292](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/48915615292) was triggered for this test head; validation is pending. Do not close the startup-recovery group until the six required gates pass on the final head.
+- These tests exercise Room recovery on CI; physical-device/OEM and live Dropbox acceptance remain separate manual gates.
