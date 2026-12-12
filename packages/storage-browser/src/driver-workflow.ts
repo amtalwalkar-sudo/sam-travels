@@ -9,6 +9,7 @@ import { operationalDateAt, resolveWorkDriverContext } from "../../domain/src/wo
 import { resolveDriverContextV1 } from "../../domain/src/driver-workflow";
 import { calculateShiftBusinessKm, classifyDailyDistanceAllocation, isValidShiftStartOdometer, reconcileDailyDistanceEntries } from "../../domain/src/work-distance-rules";
 import { canonicalOperationalPayloadV1, classifyOperationalCommandV1 } from "../../domain/src/operational-truth";
+import { transitionTarget } from "../../domain/src/driver-workflow";
 import { assertTripFinancialContinuationV1, TRIP_FINANCIAL_CONTINUATION_PREFIX, type TripFinancialContinuationV1 } from "../../domain/src/trip-financial-continuation";
 type SnapshotRow={id:"driver-state";value:DriverStateProjection};
 type OutboxRow={id:string;eventId:string;revision:number;integrationId:string;contractVersion:number;eventName:string;payloadVersion:number;delivered:boolean;createdAt:string};
@@ -67,6 +68,7 @@ export class DexieDriverWorkflowRepository implements DriverWorkflowRepository{
     }
     return {error};
    }
+   if(!transitionTarget(s.state,intent.command.eventType))throw new Error("invalid_transition");
    if(intent.command.workflowVersion===2&&intent.command.eventType==="shift_rotate"&&s.state==="trip_active")
     throw new Error("shift_rotation_during_active_trip");
    if(intent.command.workflowVersion===2&&intent.command.eventType==="shift_start"&&intent.command.odometer){
