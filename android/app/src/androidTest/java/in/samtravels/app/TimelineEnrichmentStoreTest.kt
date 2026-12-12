@@ -232,6 +232,25 @@ class TimelineEnrichmentStoreTest {
         }
     }
 
+    @Test fun permanentGeocodingFailureIsNotEligibleForAutomaticRetry() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val database = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java)
+            .allowMainThreadQueries().build()
+        try {
+            val store = TimelineEnrichmentStore(database)
+            store.putRecord(envelope("timeline-enrichment:config", JSONObject()
+                .put("eventId", "config").put("latitude", 19.076).put("longitude", 72.8777)
+                .put("status", "failed").put("lastFailure", "authentication_or_configuration")
+                .put("provider", "geoapify").put("attempts", 1)))
+            val (due, more) = store.dueEnrichmentRows(System.currentTimeMillis(), 5)
+            assertTrue(due.isEmpty())
+            assertFalse(more)
+            assertTrue(store.nextWorkDelayMillis(System.currentTimeMillis()) == null)
+        } finally {
+            database.close()
+        }
+    }
+
     @Test fun dueWorkIsReturnedInBoundedBatches() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val database = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java)
