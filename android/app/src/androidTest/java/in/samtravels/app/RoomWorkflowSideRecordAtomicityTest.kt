@@ -297,4 +297,85 @@ class RoomWorkflowSideRecordAtomicityTest {
             context.deleteDatabase(name)
         }
     }
+
+
+    @Test fun completedRideFinancialSubmissionSideRecordFailuresRollbackAcrossRoomReopenAndRetry() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        data class FailureBoundary(val name: String, val trigger: String)
+        val boundaries = listOf(
+            FailureBoundary(
+                "obligation",
+                "CREATE TRIGGER fail_completed_financial_obligation BEFORE INSERT ON records " +
+                    "WHEN NEW.id = 'work:trip-financial-obligation:completed-financial-atomic-trip' " +
+                    "BEGIN SELECT RAISE(ABORT, 'injected_completed_financial_obligation_failure'); END",
+            ),
+            FailureBoundary(
+                "draft",
+                "CREATE TRIGGER fail_completed_financial_draft BEFORE INSERT ON records " +
+                    "WHEN NEW.id = '__sam_travels_form_working_copy__:work.trip-completed-financials:completed-financial-atomic-trip' " +
+                    "BEGIN SELECT RAISE(ABORT, 'injected_completed_financial_draft_failure'); END",
+            ),
+        )
+        boundaries.forEachIndexed { index, boundary ->
+            val databaseName = "room-completed-financial-submit-atomicity-$index.db"
+            context.deleteDatabase(databaseName)
+            val databaseBuilder = builder(context, databaseName)
+            var db = databaseBuilder.build()
+            val now = Instant.now()
+            val tripId = "completed-financial-atomic-trip"
+            val obligationId = "work:trip-financial-obligation:$tripId"
+            val draftId = "__sam_travels_form_working_copy__:work.trip-completed-financials:$tripId"
+            val continuationId = "work:trip-financial-continuation:$tripId"
+            val driverId = "completed-financial-driver-$index"
+            val shiftContext = driverContext(driverId)
+            val values = JSONObject().put("farePaise", 12500L)
+            try {
+                DriverWorkflowIdentityTestFixtures.seed(db, driverId, "completed-financial-person-$index")
+                putState(db, JSONObject().put("schemaVersion", 1).put("revision", 5)
+                    .put("state", "shift_active").put("shiftId", "completed-financial-shift")
+                    .put("shiftStartedAt", now.toString()).put("shiftStartOdometerKm", 100)
+                    .put("lastConfirmedOdometerKm", 100).put("shiftContext", shiftContext), now.toString())
+                DriverTripFinancialStore.createPendingObligation(
+                    db, tripId, "completed-financial-end-event", now.toString(),
+                    JSONObject(shiftContext.toString()).put("shiftId", "completed-financial-shift")
+                        .put("operationalDate", DriverWorkflowStore.operationalDateAt(now.toString())),
+                )
+                DriverTripFinancialStore.ensureDraft(db, tripId)
+                DriverTripFinancialStore.updateDraft(db, tripId, values)
+                db.openHelper.writableDatabase.execSQL(boundary.trigger)
+
+                assertTrue(
+                    "${boundary.name} submission write must fail",
+                    runCatching { DriverTripFinancialStore.submit(db, tripId, values) }.isFailure,
+                )
+                db.openHelper.writableDatabase.execSQL("DROP TRIGGER fail_completed_financial_${boundary.name}")
+
+                fun assertSubmissionRolledBack() {
+                    val obligation = JSONObject(db.records().get(obligationId)!!.json).getJSONObject("data")
+                    val draft = JSONObject(db.records().get(draftId)!!.json).getJSONObject("data")
+                    assertEquals("pending", obligation.getString("status"))
+                    assertFalse(obligation.has("operationId"))
+                    assertEquals("in_progress", draft.getString("status"))
+                    assertEquals(12500L, draft.getJSONObject("values").getLong("farePaise"))
+                    assertNull(db.records().get(continuationId))
+                }
+                assertSubmissionRolledBack()
+                db.close()
+                db = databaseBuilder.build()
+                assertSubmissionRolledBack()
+
+                val submitted = DriverTripFinancialStore.submit(db, tripId, values)
+                assertEquals("submitted", submitted.getJSONObject("data").getString("status"))
+                assertEquals("submitted", JSONObject(db.records().get(draftId)!!.json)
+                    .getJSONObject("data").getString("status"))
+                val continuation = JSONObject(db.records().get(continuationId)!!.json).getJSONObject("data")
+                assertEquals("pending", continuation.getString("status"))
+                assertEquals("completed_ride_financials", continuation.getString("sourceKind"))
+            } finally {
+                db.close()
+                context.deleteDatabase(databaseName)
+            }
+        }
+    }
+
 }
