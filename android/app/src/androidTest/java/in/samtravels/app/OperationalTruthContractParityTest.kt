@@ -48,6 +48,15 @@ class OperationalTruthContractParityTest {
         }
     }
 
+    @Test fun nextOperationalBoundaryMatchesSharedFixture() {
+        val rows = fixture.getJSONArray("operationalBoundaryCases")
+        for (index in 0 until rows.length()) {
+            val row = rows.getJSONObject(index)
+            assertEquals(row.getString("id"), row.getString("expected"),
+                OperationalBoundaryPolicy.nextBoundaryAt(row.getString("shiftStartedAt")).toString())
+        }
+    }
+
     @Test fun syncConflictPolicyMatchesSharedFixture() {
         val rows = fixture.getJSONArray("syncConflictCases")
         for (index in 0 until rows.length()) {
