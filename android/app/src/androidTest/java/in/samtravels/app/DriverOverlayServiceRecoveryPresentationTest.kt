@@ -69,10 +69,10 @@ class DriverOverlayServiceRecoveryPresentationTest : DriverOverlayServicePresent
             val intentsBefore = DriverWorkflowStore.listIntents(db).size
 
             assertTrue("Native overlay must surface a deferred 04:00 boundary after startup", waitUntil {
-                findOverlayNode { it.text?.toString()?.contains("04:00 boundary confirmation required") == true } != null &&
-                    findOverlayNode { it.text?.toString()?.contains("Confirm 04:00 odometer in app") == true } != null
+                findOverlayNode(ui) { it.text?.toString()?.contains("04:00 boundary confirmation required") == true } != null &&
+                    findOverlayNode(ui) { it.text?.toString()?.contains("Confirm 04:00 odometer in app") == true } != null
             })
-            val swipe = findOverlayNode { it.text?.toString()?.contains("Swipe to Going to pickup") == true }
+            val swipe = findOverlayNode(ui) { it.text?.toString()?.contains("Swipe to Going to pickup") == true }
             assertTrue("Normal shift actions must remain disabled until odometer confirmation", swipe == null || !swipe.isEnabled)
             assertEquals("Boundary detection must not mutate workflow revision", revisionBefore,
                 DriverWorkflowStore.snapshot(db).optInt("revision"))
