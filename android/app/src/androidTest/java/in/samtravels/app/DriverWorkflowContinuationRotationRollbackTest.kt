@@ -140,7 +140,7 @@ class DriverWorkflowContinuationRotationRollbackTest {
                 assertTrue(DriverWorkflowStore.listEvents(f.db).none { it.optString("eventId") == eventId })
                 val intent = JSONObject(f.db.records().get("driver-intent:$eventId")!!.json)
                 assertEquals("pending_location", intent.getString("status"))
-                assertTrue(f.db.records().any { it.id == "driver-outbox:1" })
+                assertTrue(f.db.records().list().any { it.id == "driver-outbox:1" })
                 assertNull(f.db.records().get("driver-outbox:2"))
                 val continuation = JSONObject(f.db.records().get(continuationId)!!.json)
                 assertEquals(2, continuation.getInt("revision"))
