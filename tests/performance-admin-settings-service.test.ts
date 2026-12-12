@@ -167,6 +167,11 @@ describe("Performance Admin source records v1", () => {
     };
     const first = await service.assignPreBusinessCostDate(firstInput);
     expect(await service.assignPreBusinessCostDate(firstInput)).toEqual(first);
+    const firstEnvelope = await repository.get(first.id);
+    await repository.put({ ...firstEnvelope!, businessDate: "2026-01-06" });
+    await expect(service.assignPreBusinessCostDate(firstInput))
+      .rejects.toThrow("performance_pre_business_cost_date_assignment_idempotency_conflict");
+    await repository.put({ ...firstEnvelope!, businessDate: "2026-01-05" });
     const second = await service.assignPreBusinessCostDate({
       ...firstInput, afterBusinessDate: "2026-01-07", reason: "Corrected after receipt review",
       commandId: "99999999-9999-4999-8999-999999999999",
