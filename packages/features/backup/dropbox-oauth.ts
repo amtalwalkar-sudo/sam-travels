@@ -117,7 +117,9 @@ export class DropboxBackupClient {
       refresh_token: tokens.refreshToken,
       client_id: this.clientId,
     });
-    const response = await this.fetcher(TOKEN_ENDPOINT, {
+    // Refresh-token exchange is safe to retry on transient transport/provider failures.
+    // Authorization-code exchange above is intentionally single-shot: codes are one-use.
+    const response = await this.fetchDropbox(TOKEN_ENDPOINT, {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: form,
