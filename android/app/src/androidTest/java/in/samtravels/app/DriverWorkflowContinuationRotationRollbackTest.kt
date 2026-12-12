@@ -94,7 +94,8 @@ class DriverWorkflowContinuationRotationRollbackTest {
                 assertNull(f.db.records().get("driver-intent:$eventId"))
             }
             assertPendingUnclaimed()
-            f.db.dbCloseAndReopen()
+            f.db.close()
+            f.db = f.builder.build()
             assertPendingUnclaimed()
         } finally {
             f.db.close()
@@ -217,6 +218,3 @@ class DriverWorkflowContinuationRotationRollbackTest {
     }
 }
 
-private fun LocalDatabase.dbCloseAndReopen() {
-    close()
-}
