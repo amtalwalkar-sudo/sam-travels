@@ -58,6 +58,20 @@ class OperationalTruthContractParityTest {
         }
     }
 
+    @Test fun clockCorrectionsKeepOneDeterministicBoundaryWithoutAutoRotation() {
+        val rows = fixture.getJSONArray("clockChangeCases")
+        for (index in 0 until rows.length()) {
+            val row = rows.getJSONObject(index)
+            val startedAt = row.getString("shiftStartedAt")
+            assertEquals(row.getString("id"), row.getString("expectedBoundary"),
+                OperationalBoundaryPolicy.nextBoundaryAt(startedAt).toString())
+            assertEquals(row.getString("id"), row.getBoolean("expectedPending"),
+                OperationalBoundaryPolicy.isPending(startedAt, java.time.Instant.parse(row.getString("now"))))
+            assertEquals(row.getString("id"), row.getString("expectedOperationalDate"),
+                DriverWorkflowStore.operationalDateAt(row.getString("now")))
+        }
+    }
+
     @Test fun syncConflictPolicyMatchesSharedFixture() {
         val rows = fixture.getJSONArray("syncConflictCases")
         for (index in 0 until rows.length()) {
