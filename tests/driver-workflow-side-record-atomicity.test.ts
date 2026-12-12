@@ -229,17 +229,25 @@ describe("browser feature side-record transaction boundaries", () => {
     const repository = new DexieDriverWorkflowRepository();
     const eventId = "continuation-claim-attempt";
     const command = createDriverCommandV2(snapshot, "trip_create", "pwa", eventId, at);
-    const originalAdd = browserDatabase.driverIntents.add.bind(browserDatabase.driverIntents);
-    browserDatabase.driverIntents.add = async () => {
-      throw new Error("injected_intent_insert_failure");
-    };
+    const nativeAdd = IDBObjectStore.prototype.add;
+    let injected = false;
+    IDBObjectStore.prototype.add = function(this: IDBObjectStore, value: any, key?: IDBValidKey) {
+      if (!injected && this.name === "driverIntents" &&
+          value?.command?.eventId === eventId) {
+        injected = true;
+        this.transaction.abort();
+        throw new Error("injected_intent_insert_failure");
+      }
+      return nativeAdd.call(this, value, key);
+    } as typeof IDBObjectStore.prototype.add;
     try {
       await expect(repository.queueIntent({
         command, status: "pending_location", createdAt: at, updatedAt: at,
-      }, continuationId)).rejects.toThrow("injected_intent_insert_failure");
+      }, continuationId)).rejects.toThrow();
     } finally {
-      browserDatabase.driverIntents.add = originalAdd;
+      IDBObjectStore.prototype.add = nativeAdd;
     }
+    expect(injected).toBe(true);
 
     expect(await repository.getIntent(eventId)).toBeUndefined();
     expect(await browserDatabase.records.get(continuationId)).toMatchObject({
@@ -276,14 +284,9 @@ describe("browser feature side-record transaction boundaries", () => {
       {
         id: continuationId, schemaVersion: 1, createdAt: at, updatedAt: at,
         source: "integration", revision: 1,
-        data: {
-          ...createTripFinancialContinuationV1({
-            tripId, sourceKind: "completed_ride_financials", sourceEventId: "source-end-event-2", now: at,
-          }),
-          status: "attempting",
-          attemptEventId: "continuation-completion-attempt",
-          attemptTransitionAt: at,
-        },
+        data: createTripFinancialContinuationV1({
+          tripId, sourceKind: "completed_ride_financials", sourceEventId: "source-end-event-2", now: at,
+        }),
       },
     ]);
     const repository = new DexieDriverWorkflowRepository();
