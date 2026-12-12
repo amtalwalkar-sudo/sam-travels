@@ -6,6 +6,7 @@ import { DexieDriverWorkflowRepository } from "../packages/storage-browser/src/d
 import { DexieRecordRepository } from "../packages/storage-browser/src";
 import { WorkDriverSelectionService } from "../packages/application/src/work-driver-selection-service";
 import { createDriverCommandV2, DriverWorkflowService } from "../packages/features/work";
+import { transitionTarget } from "../packages/domain/src/driver-workflow";
 import type { GpsFix } from "../packages/core/src/types";
 import { NetworkGateway } from "../packages/core/src/network";
 
@@ -22,6 +23,12 @@ describe("shared driver workflow parity and interruption contract", () => {
     await browserDatabase.close();
     await browserDatabase.delete();
     await browserDatabase.open();
+  });
+
+  it("matches every supported command transition in the shared PWA/native parity fixture", () => {
+    for (const row of parity.commandTransitionCases) {
+      expect(transitionTarget(row.from, row.eventType), row.id).toBe(row.to);
+    }
   });
 
   it("recovers a durable v2 ride-start intent after the browser database is reopened", async () => {
