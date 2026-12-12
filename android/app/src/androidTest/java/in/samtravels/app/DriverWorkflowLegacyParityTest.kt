@@ -32,6 +32,10 @@ class DriverWorkflowLegacyParityTest {
         DriverWorkflowIdentityTestFixtures.seedOperatingPair(
             db, "legacy-driver", "legacy-person", "MH01LP1234", "legacy-assignment", transitionAt,
         )
+        val driverRow = db.records().get("feature:driver-records:driver:legacy-driver")!!
+        val driverEnvelope = JSONObject(driverRow.json)
+        driverEnvelope.getJSONObject("data").put("selectedForWork", true)
+        db.records().put(StoredRecord(driverRow.id, driverEnvelope.toString(), driverRow.schemaVersion, transitionAt))
         val projection = JSONObject().put("schemaVersion", 1).put("revision", 0).put("state", state)
         db.records().put(StoredRecord("driver-state", JSONObject().put("value", projection).toString(), 1, transitionAt))
     }
