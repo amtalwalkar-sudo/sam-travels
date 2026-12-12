@@ -117,5 +117,58 @@
       "from": "going_to_pickup",
       "to": "shift_active"
     }
+  ],
+  "legacyCommandCases": [
+    {
+      "id": "legacy-trip-start-then-trip-end",
+      "commands": [
+        "trip_start",
+        "trip_end"
+      ],
+      "expectedStates": [
+        "trip_active",
+        "shift_active"
+      ],
+      "expectedRevision": 2
+    },
+    {
+      "id": "legacy-trip-start-then-ride-cancel",
+      "commands": [
+        "trip_start",
+        "ride_cancel"
+      ],
+      "expectedStates": [
+        "trip_active",
+        "shift_active"
+      ],
+      "expectedRevision": 2
+    }
+  ],
+  "invalidTransitionCases": [
+    {
+      "id": "legacy-trip-start-from-idle",
+      "from": "idle",
+      "eventType": "trip_start"
+    },
+    {
+      "id": "legacy-trip-end-from-shift",
+      "from": "shift_active",
+      "eventType": "trip_end"
+    },
+    {
+      "id": "legacy-ride-cancel-from-shift",
+      "from": "shift_active",
+      "eventType": "ride_cancel"
+    },
+    {
+      "id": "v2-start-ride-without-pickup",
+      "from": "shift_active",
+      "eventType": "start_ride"
+    },
+    {
+      "id": "v2-end-ride-without-active-ride",
+      "from": "shift_active",
+      "eventType": "end_ride"
+    }
   ]
 }
