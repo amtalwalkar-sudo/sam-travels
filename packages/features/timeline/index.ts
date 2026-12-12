@@ -3,7 +3,7 @@ export { TimelineScreen } from "./presentation/TimelineScreen";
 export type { TimelineScreenContext } from "./presentation/timeline-screen-model";
 export { TimelineProjectionService } from "./application/timeline-projection-service";
 export type { TimelineReadModel, TimelineEventSource, TimelineEvidenceSource } from "./application/timeline-projection-service";
-export { GeoapifyProxyReverseGeocoder, TimelineReverseGeocodingService } from "./application/timeline-reverse-geocoding";
+export { GeoapifyProxyReverseGeocoder, TimelineReverseGeocodingService, TimelineGeocodingFailure } from "./application/timeline-reverse-geocoding";
 export type { TimelineLocationStatus, TimelineLocationEnrichment, TimelineLocationMap, ReverseGeocoderAdapter } from "./application/timeline-reverse-geocoding";
 export {
   TimelineEnrichmentQueue, TIMELINE_ENRICHMENT_RECORD_PREFIX, FUEL_LOCATION_CAPTURE_POLICY_V1,
