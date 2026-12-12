@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Allowlist of direct app-runtime network transport call sites. Any new call site must be reviewed and added with its security boundary and retry contract.",
+  "entries": {
+    "packages/features/backup/dropbox-oauth.ts": {
+      "purpose": "PWA Dropbox OAuth and encrypted-backup API transport.",
+      "patterns": [
+        "fetcher"
+      ],
+      "boundary": "DropboxBackupClient; OAuth authorization-code exchange is single-shot; refresh and idempotent Dropbox operations use bounded transient retry."
+    },
+    "packages/features/timeline/application/timeline-reverse-geocoding.ts": {
+      "purpose": "PWA reverse-geocoding request to the Sam Travels proxy only.",
+      "patterns": [
+        "instance_request"
+      ],
+      "boundary": "GeoapifyProxyReverseGeocoder; coordinates only; provider credential remains server-side; durable queue classifies permanent and transient failures."
+    },
+    "services/geocoder/src/index.ts": {
+      "purpose": "Cloudflare geocoder worker request to Geoapify.",
+      "patterns": [
+        "fetch"
+      ],
+      "boundary": "Server-side worker; validates origin and coordinates, applies rate limits, uses server secret and returns normalized locality only."
+    },
+    "android/app/src/main/java/in/samtravels/app/DailyDropboxBackupWorker.kt": {
+      "purpose": "Native WorkManager Dropbox OAuth, encrypted backup upload and remote verification.",
+      "patterns": [
+        "http_url_connection",
+        "open_connection"
+      ],
+      "boundary": "Connected-constrained unique WorkManager work; bounded retry classification; encrypted payload; no client-side Dropbox secret."
+    },
+    "android/app/src/main/java/in/samtravels/app/TimelineEnrichmentWorker.kt": {
+      "purpose": "Native WorkManager reverse-geocoding request to the Sam Travels proxy.",
+      "patterns": [
+        "http_url_connection",
+        "open_connection"
+      ],
+      "boundary": "Connected-constrained deferred enrichment; source GPS evidence remains immutable; proxy holds provider secret."
+    }
+  }
+}\n
