@@ -146,7 +146,8 @@ class DriverWorkflowContinuationRotationRollbackTest {
                 assertEquals(eventId, continuation.getJSONObject("data").getString("attemptEventId"))
             }
             assertCompletionRolledBack()
-            f.db.dbCloseAndReopen()
+            f.db.close()
+            f.db = f.builder.build()
             assertCompletionRolledBack()
         } finally {
             f.db.close()
@@ -209,7 +210,8 @@ class DriverWorkflowContinuationRotationRollbackTest {
                 assertEquals(1, f.db.records().list().count { it.id.startsWith("driver-outbox:") })
             }
             assertRotationRolledBack()
-            f.db.dbCloseAndReopen()
+            f.db.close()
+            f.db = f.builder.build()
             assertRotationRolledBack()
         } finally {
             f.db.close()
