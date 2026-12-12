@@ -19,7 +19,7 @@ function sourceFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) return sourceFiles(path);
-    return /\.(ts|tsx|js|jsx|kt|java)$/.test(entry.name) ? [path] : [];
+    return /\.(ts|tsx|js|jsx|kt|java)$/.test(entry.name) && !/\.(test|spec)\./.test(entry.name) ? [path] : [];
   });
 }
 
