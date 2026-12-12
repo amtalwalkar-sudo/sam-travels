@@ -34,6 +34,7 @@ internal class DriverOverlayPresentation(
     private val onSwipeTransition: () -> Unit,
     private val onTransition: (String) -> Unit,
     private val onRecovery: () -> Unit,
+    private val onBoundaryConfirmation: () -> Unit,
     private val onAttachmentFailure: () -> Unit,
 ) {
     private val visual = DriverPresentationContract.fromAssets(context)
@@ -52,6 +53,7 @@ internal class DriverOverlayPresentation(
         private set
     var recoveryButton: Button? = null
         private set
+    private var boundaryButton: Button? = null
     private var swipeLabel: TextView? = null
     private var swipeBar: SeekBar? = null
     private var cancelButton: Button? = null
@@ -154,6 +156,15 @@ internal class DriverOverlayPresentation(
         }
         timerText = elapsed
         content.addView(elapsed)
+
+        boundaryButton = Button(context).apply {
+            text = "Confirm 04:00 odometer in app"
+            isAllCaps = false
+            contentDescription = "Open app to confirm the 04:00 boundary odometer"
+            visibility = View.GONE
+            setOnClickListener { onBoundaryConfirmation() }
+        }
+        content.addView(boundaryButton)
 
         val label = TextView(context).apply {
             text = "Swipe to Going to pickup"
@@ -279,6 +290,8 @@ internal class DriverOverlayPresentation(
         pending: Boolean,
         expiredPending: Boolean,
         financialPending: Boolean,
+        boundaryPending: Boolean,
+        boundaryAt: String?,
         canSwipe: Boolean,
         feeTripId: String?,
         feePaise: Long?,
@@ -293,6 +306,8 @@ internal class DriverOverlayPresentation(
         val baseStatus = "Sam Travels · " + state.replace("_", " ") + " · r" + revision
         val nextStatus = message ?: if (pending) {
             "Action awaiting GPS · " + state.replace("_", " ")
+        } else if (boundaryPending) {
+            baseStatus + " · 04:00 boundary confirmation required"
         } else if (expiredPending) {
             baseStatus + " · previous GPS action expired"
         } else {
@@ -309,6 +324,8 @@ internal class DriverOverlayPresentation(
         swipeBar?.contentDescription = swipeText ?: "Trip action unavailable"
         swipeLabel?.visibility = if (swipeText == null) View.GONE else View.VISIBLE
         swipeBar?.visibility = if (swipeText == null) View.GONE else View.VISIBLE
+        boundaryButton?.visibility = if (boundaryPending) View.VISIBLE else View.GONE
+        boundaryButton?.text = if (boundaryAt != null) "Confirm 04:00 odometer in app · " + boundaryAt else "Confirm 04:00 odometer in app"
         swipeBar?.progress = 0
         swipeBar?.isEnabled = canSwipe
         swipeBar?.animate()?.alpha(if (canSwipe) 1f else visual.disabledOpacity)?.setDuration(visual.motionDurationMs.toLong())
