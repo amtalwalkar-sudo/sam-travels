@@ -30,15 +30,18 @@ function canonicalDailyRows(
         !Number.isSafeInteger(row.amountPaise) || row.amountPaise < 0) {
       throw new Error("performance_canonical_allocation_row_invalid");
     }
+    const refs = new Map<string, Readonly<{ sourceId: string; revision: number; scheduleVersion?: number }>>();
+    const sourceRef = Object.freeze({
+      sourceId: row.sourceId, revision: row.sourceVersion,
+      ...(row.scheduleVersion !== undefined ? { scheduleVersion: row.scheduleVersion } : {}),
+    });
+    refs.set(sourceRef.sourceId + "@" + sourceRef.revision + "@" + (sourceRef.scheduleVersion ?? ""), sourceRef);
+    for (const ref of [...(row.sourceRefs ?? []), ...correctionRefs]) {
+      refs.set(ref.sourceId + "@" + ref.revision + "@" + (ref.scheduleVersion ?? ""), Object.freeze({ ...ref }));
+    }
     return [Object.freeze({
       date: row.date, kind, amountPaise: row.amountPaise, verified: true,
-      sourceRefs: Object.freeze([
-        Object.freeze({
-          sourceId: row.sourceId, revision: row.sourceVersion,
-          ...(row.scheduleVersion !== undefined ? { scheduleVersion: row.scheduleVersion } : {}),
-        }),
-        ...correctionRefs.map(ref => Object.freeze({ ...ref })),
-      ]),
+      sourceRefs: Object.freeze([...refs.values()]),
     })];
   }));
 }
@@ -187,6 +190,10 @@ implements PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceC
       this.report("compliance"), this.report("emi"),
     ]);
     const unavailable: PerformanceCompletenessV1[] = [];
+    if (!this.allocation.getCombinedReport) unavailable.push(Object.freeze({
+      source: "manual-pre-business-costs", status: "unavailable",
+      detail: "The combined manual pre-business source read is not configured.",
+    }));
     if (complianceRead.status === "rejected") unavailable.push(Object.freeze({
       source: "compliance",
       status: "unavailable",
@@ -217,10 +224,10 @@ implements PerformanceEmiReadModel, PerformanceComplianceReadModel, PerformanceC
     const blocked = allSources.filter(source => source.disposition === "overlap_review_required");
     const manualReview = allSources.filter(source => source.sourceKind === "manual" && source.disposition === "source_review_required");
     const missingPeriod = allSources.filter(source =>
-      (source.sourceKind === "compliance" || source.sourceKind === "emi") &&
+      (source.sourceKind === "compliance" || source.sourceKind === "emi" || source.sourceKind === "manual") &&
       source.disposition === "allocated" && !source.sourcePeriod);
     const incompleteDaily = allSources.filter(source => {
-      if ((source.sourceKind !== "compliance" && source.sourceKind !== "emi") ||
+      if ((source.sourceKind !== "compliance" && source.sourceKind !== "emi" && source.sourceKind !== "manual") ||
           source.disposition !== "allocated" || !source.eligibleFrom || !source.eligibleTo) return false;
       const expectedDays = dayNumber(source.eligibleTo) - dayNumber(source.eligibleFrom) + 1;
       const dates = source.daily.map(row => row.date);

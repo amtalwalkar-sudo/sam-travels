@@ -142,8 +142,9 @@ export function AdminPerformanceSettingsSection() {
     event.preventDefault();
     setSavingEntry(true);
     setMessage("");
+    let copy: Awaited<ReturnType<typeof services.formRuntime.open>> | undefined;
+    let value = Number(amount);
     try {
-      const value = Number(amount);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(businessDate) || !Number.isFinite(Date.parse(businessDate + "T00:00:00.000Z")) ||
           new Date(businessDate + "T00:00:00.000Z").toISOString().slice(0, 10) !== businessDate ||
           !Number.isFinite(value) || value <= 0 || !Number.isSafeInteger(Math.round(value * 100)) || !note.trim()) {
@@ -151,7 +152,7 @@ export function AdminPerformanceSettingsSection() {
       }
       const instanceId = preBusinessInstanceId.current ?? crypto.randomUUID();
       preBusinessInstanceId.current = instanceId;
-      let copy = await services.formRuntime.open(PRE_BUSINESS_COST_FORM_V1, instanceId);
+      copy = await services.formRuntime.open(PRE_BUSINESS_COST_FORM_V1, instanceId);
       if (copy.status !== "pending") {
         copy = await services.formRuntime.update(PRE_BUSINESS_COST_FORM_V1, copy, "businessDate", businessDate);
         copy = await services.formRuntime.update(PRE_BUSINESS_COST_FORM_V1, copy, "amountRupees", value);
@@ -167,6 +168,29 @@ export function AdminPerformanceSettingsSection() {
       await refresh();
       setMessage("Pre-business cost entry saved.");
     } catch (error) {
+      let failure = error;
+      if (error instanceof Error && error.message === "performance_pre_business_cost_invalid" &&
+          copy?.status === "pending" && preBusinessInstanceId.current) {
+        try {
+          const restarted = await services.formRuntime.restartRejectedSubmission(
+            PRE_BUSINESS_COST_FORM_V1, preBusinessInstanceId.current, copy.operationId,
+            { businessDate, amountRupees: value, note: note.trim() },
+          );
+          copy = restarted;
+          setPreBusinessCopy(restarted);
+          await services.formRuntime.save(PRE_BUSINESS_COST_FORM_V1, restarted);
+          preBusinessInstanceId.current = undefined;
+          setPreBusinessCopy(undefined);
+          setAmount("");
+          setNote("");
+          setBusinessDate("");
+          await refresh();
+          setMessage("Pre-business cost entry saved.");
+          return;
+        } catch (retryError) {
+          failure = retryError;
+        }
+      }
       if (preBusinessInstanceId.current) {
         try {
           const pending = await services.formRuntime.open(PRE_BUSINESS_COST_FORM_V1, preBusinessInstanceId.current);
@@ -180,7 +204,7 @@ export function AdminPerformanceSettingsSection() {
           // Preserve the original failure; the pending intent remains in the shared form repository.
         }
       }
-      setMessage(error instanceof Error ? error.message : "Pre-business cost could not be saved.");
+      setMessage(failure instanceof Error ? failure.message : "Pre-business cost could not be saved.");
     } finally {
       setSavingEntry(false);
     }

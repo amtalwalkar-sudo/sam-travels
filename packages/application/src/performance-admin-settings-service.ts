@@ -237,7 +237,8 @@ implements PerformanceDriverTargetReadModel {
       if (commandReplay.data.kind !== "pre_business_cost_date_assignment" ||
           commandReplay.data.sourceId !== input.sourceId || commandReplay.data.sourceRevision !== source.revision ||
           commandReplay.data.afterBusinessDate !== input.afterBusinessDate ||
-          commandReplay.data.reason !== input.reason.trim()) {
+          commandReplay.data.reason !== input.reason.trim() ||
+          commandReplay.businessDate !== input.afterBusinessDate) {
         throw new Error("performance_pre_business_cost_date_assignment_idempotency_conflict");
       }
       return commandReplay as RecordEnvelope<PerformancePreBusinessCostDateAssignmentRecordV1>;
