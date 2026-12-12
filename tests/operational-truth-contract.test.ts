@@ -3,7 +3,7 @@ import type { DriverTransitionCommand, DriverWorkflowState } from "../packages/c
 import { classifyOperationalCommandV1, type KnownOperationalCommandV1 } from "../packages/domain/src/operational-truth";
 import { transitionTarget } from "../packages/domain/src/driver-workflow";
 import { operationalDateAt } from "../packages/domain/src/work-driver-context";
-import { nextOperationalBoundaryAt } from "../packages/domain/src/driver-workflow";
+import { isOperationalBoundaryPending, nextOperationalBoundaryAt } from "../packages/domain/src/driver-workflow";
 import operationalTruth from "../contracts/operational-truth-v1.json";
 
 const baseCommand = (overrides: Partial<DriverTransitionCommand> = {}): DriverTransitionCommand => ({
@@ -44,6 +44,18 @@ describe("Operational Truth shared conformance contract", () => {
     }[];
     for (const row of rows) {
       expect(nextOperationalBoundaryAt(row.shiftStartedAt), row.id).toBe(row.expected);
+    }
+  });
+
+  it("keeps the same 04:00 boundary identity across forward and backward wall-clock corrections", () => {
+    const rows = operationalTruth.clockChangeCases as readonly {
+      id: string; shiftStartedAt: string; now: string; expectedBoundary: string;
+      expectedPending: boolean; expectedOperationalDate: string;
+    }[];
+    for (const row of rows) {
+      expect(nextOperationalBoundaryAt(row.shiftStartedAt), row.id).toBe(row.expectedBoundary);
+      expect(isOperationalBoundaryPending(row.shiftStartedAt, Date.parse(row.now)), row.id).toBe(row.expectedPending);
+      expect(operationalDateAt(row.now), row.id).toBe(row.expectedOperationalDate);
     }
   });
 
