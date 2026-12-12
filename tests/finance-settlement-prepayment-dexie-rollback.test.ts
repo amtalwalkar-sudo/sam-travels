@@ -105,7 +105,7 @@ describe("Finance settlement and prepayment production Dexie rollback", () => {
     const schedule = createLoanScheduleVersion(1, details, "2026-01-10T10:00:00.000Z");
     const data = { schemaVersion: 1 as const, kind: "loan" as const, details,
       currentScheduleVersion: 1, scheduleVersions: [schedule] as unknown as FinanceLoanRecordV1["scheduleVersions"] };
-    await repository.put(envelope(data));
+    await repository.put({ ...envelope(data), createdAt: "2026-01-10T10:00:00.000Z", updatedAt: "2026-01-10T10:00:00.000Z" });
     const loans = { async get(id: string) { return id === loanId ? repository.get<FinanceLoanRecordV1>(id) : undefined; } };
     const service = new FinanceLoanPrepaymentService(repository, loans,
       (value, loan, id) => assertFinanceLoanPrepaymentStateV1(value, loan, id),
