@@ -331,5 +331,4 @@ class TimelineEnrichmentStoreTest {
             database.close()
         }
     }
-
 }

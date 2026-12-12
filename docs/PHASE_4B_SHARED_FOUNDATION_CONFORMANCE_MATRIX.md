@@ -326,3 +326,14 @@ The Room workflow transaction-path inventory has been extended with four failure
 | Financial continuation completion | Continuation update after trip-create event/state/intent/outbox writes | Workflow writes roll back while continuation remains attempting; same completion retries and acknowledges |
 
 These tests use SQLite triggers against the production Room transaction path. They are targeted evidence only; the broader feature-owned transaction-path inventory is still incomplete. Group 2 remains open. The new documentation-inclusive head requires its own Android instrumentation run and all six required CI gates.
+
+## Group 2 — Timeline enrichment per-record reconciliation recovery
+
+The Room Timeline queue has two multi-row reconciliation loops whose contract is resumable per-record progress rather than all-or-nothing batch atomicity:
+
+| Production owner | Failure injection | Recovery evidence |
+|---|---|---|
+| `TimelineEnrichmentStore.enqueueDriverEventLocations` | Abort the second ordered derived-row insert | First row remains durable; after Room reopen, replay inserts the missing second row without duplicating or revising the first |
+| `TimelineEnrichmentStore.normalizeLegacyNetworkDisabledRows` | Abort the second ordered legacy-row rewrite | First row remains normalized; after Room reopen, replay normalizes the remaining row exactly once |
+
+Tests: `TimelineEnrichmentStoreTest.eventLocationQueueRecoversPartialBatchAfterRoomReopenAndRetry` and `TimelineEnrichmentStoreTest.legacyTimelineRowNormalizationRecoversAfterPartialBatchFailureAndReopen`. This documents resumable per-record semantics, not batch atomicity. Group 2 remains open.
