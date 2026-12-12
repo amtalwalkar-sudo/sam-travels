@@ -18,6 +18,16 @@
     {"id":"reject-shift-end-during-ride","from":"trip_active","event":"shift_end","expected":null},
     {"id":"reject-rotation-during-ride","from":"trip_active","event":"shift_rotate","expected":null}
   ],
+  "operationalDateCases": [
+    {"id":"one-millisecond-before-0400","instant":"2026-11-08T22:29:59.999Z","expected":"2026-11-08"},
+    {"id":"exactly-0400-boundary","instant":"2026-11-08T22:30:00.000Z","expected":"2026-11-09"},
+    {"id":"one-millisecond-after-0400","instant":"2026-11-08T22:30:00.001Z","expected":"2026-11-09"},
+    {"id":"utc-date-previous-evening-local-after-midnight","instant":"2026-11-08T19:00:00.000Z","expected":"2026-11-08"},
+    {"id":"utc-date-same-local-0130","instant":"2026-11-08T20:00:00.000Z","expected":"2026-11-08"},
+    {"id":"year-rollover-before-0400","instant":"2026-12-31T22:29:59.999Z","expected":"2026-12-31"},
+    {"id":"year-rollover-exactly-0400","instant":"2026-12-31T22:30:00.000Z","expected":"2027-01-01"},
+    {"id":"equivalent-offset-instant","instant":"2026-11-09T04:00:00+05:30","expected":"2026-11-09"}
+  ],
   "syncConflictCases": [
     {"id":"same-event-same-payload","existingIdentity":"event","samePayload":true,"expected":"idempotent_replay"},
     {"id":"same-event-different-payload","existingIdentity":"event","samePayload":false,"expected":"identity_conflict"},
