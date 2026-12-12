@@ -293,3 +293,12 @@ No product code was changed by this audit. PR #139 remains open/draft/unmerged. 
 - `RoomWorkflowSideRecordAtomicityTest.financialContinuationClaimRollsBackWithIntentInsertAcrossRoomReopenAndRetry` injects failure at intent insertion after the continuation claim write, reopens Room, proves the continuation is still pending with no attempt identity, then retries the same command.
 - `RoomWorkflowSideRecordAtomicityTest.financialContinuationCompletionRollsBackWithTripCreateAcrossRoomReopenAndRetry` injects failure at the continuation completion write after the trip-create event/state/intent/outbox writes, reopens Room, proves all workflow writes rolled back while the continuation remains attempting, then retries and verifies completed acknowledgement.
 - These tests exercise the production Room workflow transaction and specialized Room gateways with SQLite failure injection; they do not constitute a complete inventory of every feature-owned multi-record transaction. Group 2 and Batch 2 remain open. PR #144 exact head `8d240a759f4f46ffc8ada269a276f0cbf881ab7c` passed Android and all six required CI gates in run `48998591441`.
+
+
+## Group 2 — Room trip-financial submission rollback and retry
+
+- Production transaction owner: `DriverCancellationFeeStore.submitCancellationFee` and `submitCompletedTripFinancials`. Each updates the authoritative obligation and form working copy, then creates the financial continuation inside one Room transaction.
+- `RoomTripFinancialSubmissionAtomicityTest.completedRideFinancialSubmissionRollsBackAndRetriesAcrossRoomReopen` injects failure at continuation insertion after both preceding record updates. It proves the obligation remains pending, the draft remains in progress with its entered values, and no continuation exists after close/reopen; the same submission then succeeds and creates one pending continuation.
+- `RoomTripFinancialSubmissionAtomicityTest.cancellationFeeSubmissionRollsBackAndRetriesAcrossRoomReopen` applies the same failure/reopen/retry proof to cancellation-fee obligation + draft + continuation.
+- Test implementation commit: `b5bc3a0f7fd806550d82c883af91bba8c2ded413`. The documentation-inclusive head requires its own Android execution and all-six-gate CI verification.
+- This adds targeted coverage for the two financial form submission transaction paths; it does not complete the broader feature-owned transaction-path inventory. Group 2 remains open.
