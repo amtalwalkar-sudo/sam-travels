@@ -222,3 +222,13 @@ The shared `tests/fixtures/driver-workflow-parity-v1.json::commandTransitionCase
 - [Workflow run #48936117207](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/48936117207) completed successfully on that exact head. All six required gates passed: Web, Architecture, Android, Production geocoder verification, Cross-platform encrypted backup restore, and Integrated regression gate.
 - This verifies the frozen documentation-inclusive head and the specifically recorded Group 6 clock-change/downtime-confirmation and Group 8 legacy-alias/invalid-transition subgaps. It does not close all Batch 2 Groups 1–8 or Phase 4B.
 - PR #139 remains open, draft and unmerged. No merge or draft-status change is authorized. Physical-device/OEM and live Dropbox/owner-run restore remain manual acceptance items.
+
+
+## Documentation-inclusive exact-head CI reconciliation — 2026-12-12
+
+- PR #139 head tested: `748a74b062907a1a6d576c0f99724ab340df7ca1` on `feature/phase4b-batch2-recovery-parity`.
+- [Workflow run #48938738563](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/48938738563) completed successfully on that exact SHA. All six required jobs passed: Architecture, Web, Android, Production geocoder verification, Cross-platform encrypted backup restore, and Integrated regression.
+- The earlier #48936117207 record remains historical evidence for its own exact SHA; it is not substituted for this newer run.
+- This confirms the recorded software evidence on the tested head; it does not close all Batch 2 Groups 1–8 or Phase 4B. Physical-device/OEM and live Dropbox/owner-run restore remain manual acceptance items.
+- PR #139 was rechecked as open, draft, and unmerged. No merge or draft-status change is authorized.
+- This documentation reconciliation is committed after the tested head. The resulting documentation-inclusive head must receive its own six-gate run before it can be described as final-head validated.
