@@ -9,6 +9,7 @@ import { operationalDateAt, resolveWorkDriverContext } from "../../domain/src/wo
 import { resolveDriverContextV1 } from "../../domain/src/driver-workflow";
 import { calculateShiftBusinessKm, classifyDailyDistanceAllocation, isValidShiftStartOdometer, reconcileDailyDistanceEntries } from "../../domain/src/work-distance-rules";
 import { canonicalOperationalPayloadV1, classifyOperationalCommandV1 } from "../../domain/src/operational-truth";
+import { transitionTarget } from "../../domain/src/driver-workflow";
 import { assertTripFinancialContinuationV1, TRIP_FINANCIAL_CONTINUATION_PREFIX, type TripFinancialContinuationV1 } from "../../domain/src/trip-financial-continuation";
 type SnapshotRow={id:"driver-state";value:DriverStateProjection};
 type OutboxRow={id:string;eventId:string;revision:number;integrationId:string;contractVersion:number;eventName:string;payloadVersion:number;delivered:boolean;createdAt:string};
@@ -86,6 +87,7 @@ export class DexieDriverWorkflowRepository implements DriverWorkflowRepository{
      (record.data as {kind?:string;status?:string}).status==="pending");
     if(outstanding)throw new Error("trip_cancellation_fee_required");
    }
+   if(!transitionTarget(s.state,intent.command.eventType))throw new Error("invalid_transition");
    if(continuationId){
     if(intent.command.eventType!=="trip_create"||intent.command.workflowVersion!==2)
      throw new Error("trip_financial_continuation_command_invalid");

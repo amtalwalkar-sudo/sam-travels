@@ -10,6 +10,13 @@ export type TimelineLocationEnrichment = Readonly<{
 }>;
 export type TimelineLocationMap = Readonly<Record<string, TimelineLocationEnrichment>>;
 
+export class TimelineGeocodingFailure extends Error {
+  constructor(readonly failure: "authentication_or_configuration" | "provider_unavailable" | "provider_rejected_request", readonly retryable: boolean) {
+    super(failure);
+    this.name = "TimelineGeocodingFailure";
+  }
+}
+
 export interface ReverseGeocoderAdapter {
   readonly provider: string;
   reverse(latitude: number, longitude: number, signal?: AbortSignal): Promise<string | undefined>;
@@ -38,8 +45,13 @@ export class GeoapifyProxyReverseGeocoder implements ReverseGeocoderAdapter {
       body: JSON.stringify({ latitude, longitude }),
       signal,
     });
-    if (!response.ok) throw new Error("geoapify_proxy_http_" + response.status);
-    const body = await response.json() as { label?: unknown };
+    const body = await response.json().catch(() => ({})) as { label?: unknown; error?: unknown };
+    if (!response.ok) {
+      const category = body.error === "provider_configuration" ? "authentication_or_configuration"
+        : body.error === "provider_rejected_request" ? "provider_rejected_request"
+        : "provider_unavailable";
+      throw new TimelineGeocodingFailure(category, category === "provider_unavailable");
+    }
     return typeof body.label === "string" && body.label.trim() ? body.label.trim() : undefined;
   }
 }

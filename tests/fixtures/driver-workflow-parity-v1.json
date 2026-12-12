@@ -45,5 +45,130 @@
     "expectedActiveDrivingDayCount": 1,
     "expectedTotalBusinessKm": 42,
     "expectedAverageBusinessKmPerActiveDrivingDay": 42
-  }
+  },
+  "commandTransitionCases": [
+    {
+      "id": "shift-start-v2",
+      "workflowVersion": 2,
+      "eventType": "shift_start",
+      "from": "idle",
+      "to": "shift_active"
+    },
+    {
+      "id": "shift-end-v2",
+      "workflowVersion": 2,
+      "eventType": "shift_end",
+      "from": "shift_active",
+      "to": "idle"
+    },
+    {
+      "id": "shift-rotate-v2",
+      "workflowVersion": 2,
+      "eventType": "shift_rotate",
+      "from": "shift_active",
+      "to": "shift_active"
+    },
+    {
+      "id": "trip-start-legacy",
+      "workflowVersion": 1,
+      "eventType": "trip_start",
+      "from": "shift_active",
+      "to": "trip_active"
+    },
+    {
+      "id": "trip-end-legacy",
+      "workflowVersion": 1,
+      "eventType": "trip_end",
+      "from": "trip_active",
+      "to": "shift_active"
+    },
+    {
+      "id": "ride-cancel-legacy",
+      "workflowVersion": 1,
+      "eventType": "ride_cancel",
+      "from": "trip_active",
+      "to": "shift_active"
+    },
+    {
+      "id": "trip-create-v2",
+      "workflowVersion": 2,
+      "eventType": "trip_create",
+      "from": "shift_active",
+      "to": "going_to_pickup"
+    },
+    {
+      "id": "start-ride-v2",
+      "workflowVersion": 2,
+      "eventType": "start_ride",
+      "from": "going_to_pickup",
+      "to": "trip_active"
+    },
+    {
+      "id": "end-ride-v2",
+      "workflowVersion": 2,
+      "eventType": "end_ride",
+      "from": "trip_active",
+      "to": "shift_active"
+    },
+    {
+      "id": "cancel-ride-v2",
+      "workflowVersion": 2,
+      "eventType": "cancel_ride",
+      "from": "going_to_pickup",
+      "to": "shift_active"
+    }
+  ],
+  "legacyCommandCases": [
+    {
+      "id": "legacy-trip-start-then-trip-end",
+      "commands": [
+        "trip_start",
+        "trip_end"
+      ],
+      "expectedStates": [
+        "trip_active",
+        "shift_active"
+      ],
+      "expectedRevision": 2
+    },
+    {
+      "id": "legacy-trip-start-then-ride-cancel",
+      "commands": [
+        "trip_start",
+        "ride_cancel"
+      ],
+      "expectedStates": [
+        "trip_active",
+        "shift_active"
+      ],
+      "expectedRevision": 2
+    }
+  ],
+  "invalidTransitionCases": [
+    {
+      "id": "legacy-trip-start-from-idle",
+      "from": "idle",
+      "eventType": "trip_start"
+    },
+    {
+      "id": "legacy-trip-end-from-shift",
+      "from": "shift_active",
+      "eventType": "trip_end"
+    },
+    {
+      "id": "legacy-ride-cancel-from-shift",
+      "from": "shift_active",
+      "eventType": "ride_cancel"
+    },
+    {
+      "id": "v2-start-ride-without-pickup",
+      "from": "shift_active",
+      "eventType": "start_ride"
+    },
+    {
+      "id": "v2-end-ride-without-active-ride",
+      "from": "shift_active",
+      "eventType": "end_ride"
+    }
+  ]
 }

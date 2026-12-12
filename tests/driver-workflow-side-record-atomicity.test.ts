@@ -5,6 +5,7 @@ import { DexieDriverWorkflowRepository } from "../packages/storage-browser/src/d
 import { DexieRecordRepository } from "../packages/storage-browser/src";
 import { WorkDriverSelectionService } from "../packages/application/src/work-driver-selection-service";
 import { createDriverCommandV2 } from "../packages/features/work";
+import { createTripFinancialContinuationV1 } from "../packages/domain/src/trip-financial-continuation";
 import type { GpsFix } from "../packages/core/src/types";
 
 const at = "2026-11-10T10:00:00.000Z";
@@ -195,6 +196,128 @@ describe("browser feature side-record transaction boundaries", () => {
     await assertFailedCommitSurvivesReopen({
       eventId, sideRecordId: obligationId,
       snapshot: { state: "going_to_pickup", revision: 5, activeTripId: "side-failure-cancelled-trip" },
+    });
+  });
+
+
+  it("rolls back the trip-financial continuation claim when durable intent insertion fails", async () => {
+    const snapshot = {
+      schemaVersion: 1 as const, revision: 7, state: "shift_active" as const,
+      shiftId, shiftStartedAt: "2026-11-10T08:00:00.000Z",
+      shiftStartOdometerKm: 45000, lastConfirmedOdometerKm: 45000,
+      shiftContext: shiftContextSnapshot,
+    };
+    await browserDatabase.driverState.put({ id: "driver-state", value: snapshot });
+    const tripId = "continuation-claim-trip";
+    const obligationId = "work:trip-financial-obligation:" + tripId;
+    const continuationId = "work:trip-financial-continuation:" + tripId;
+    await browserDatabase.records.bulkPut([
+      {
+        id: obligationId, schemaVersion: 1, createdAt: at, updatedAt: at,
+        source: "integration", revision: 1,
+        data: { schemaVersion: 1, tripId, kind: "completed_ride_financials",
+          status: "submitted", endRideEventId: "source-end-event" },
+      },
+      {
+        id: continuationId, schemaVersion: 1, createdAt: at, updatedAt: at,
+        source: "integration", revision: 1,
+        data: createTripFinancialContinuationV1({
+          tripId, sourceKind: "completed_ride_financials", sourceEventId: "source-end-event", now: at,
+        }),
+      },
+    ]);
+    const repository = new DexieDriverWorkflowRepository();
+    const eventId = "continuation-claim-attempt";
+    const command = createDriverCommandV2(snapshot, "trip_create", "pwa", eventId, at);
+    const nativeAdd = IDBObjectStore.prototype.add;
+    let injected = false;
+    IDBObjectStore.prototype.add = function(this: IDBObjectStore, value: any, key?: IDBValidKey) {
+      if (!injected && this.name === "driverIntents" &&
+          value?.command?.eventId === eventId) {
+        injected = true;
+        this.transaction.abort();
+        throw new Error("injected_intent_insert_failure");
+      }
+      return nativeAdd.call(this, value, key);
+    } as typeof IDBObjectStore.prototype.add;
+    try {
+      await expect(repository.queueIntent({
+        command, status: "pending_location", createdAt: at, updatedAt: at,
+      }, continuationId)).rejects.toThrow();
+    } finally {
+      IDBObjectStore.prototype.add = nativeAdd;
+    }
+    expect(injected).toBe(true);
+
+    expect(await repository.getIntent(eventId)).toBeUndefined();
+    expect(await browserDatabase.records.get(continuationId)).toMatchObject({
+      revision: 1,
+      data: { status: "pending" },
+    });
+    await browserDatabase.close();
+    await browserDatabase.open();
+    expect(await new DexieDriverWorkflowRepository().getIntent(eventId)).toBeUndefined();
+    expect(await browserDatabase.records.get(continuationId)).toMatchObject({
+      revision: 1,
+      data: { status: "pending" },
+    });
+  });
+
+  it("rolls back trip creation when continuation completion persistence fails", async () => {
+    const snapshot = {
+      schemaVersion: 1 as const, revision: 8, state: "shift_active" as const,
+      shiftId, shiftStartedAt: "2026-11-10T08:00:00.000Z",
+      shiftStartOdometerKm: 45000, lastConfirmedOdometerKm: 45000,
+      shiftContext: shiftContextSnapshot,
+    };
+    await browserDatabase.driverState.put({ id: "driver-state", value: snapshot });
+    const tripId = "continuation-completion-trip";
+    const obligationId = "work:trip-financial-obligation:" + tripId;
+    const continuationId = "work:trip-financial-continuation:" + tripId;
+    await browserDatabase.records.bulkPut([
+      {
+        id: obligationId, schemaVersion: 1, createdAt: at, updatedAt: at,
+        source: "integration", revision: 1,
+        data: { schemaVersion: 1, tripId, kind: "completed_ride_financials",
+          status: "submitted", endRideEventId: "source-end-event-2" },
+      },
+      {
+        id: continuationId, schemaVersion: 1, createdAt: at, updatedAt: at,
+        source: "integration", revision: 1,
+        data: createTripFinancialContinuationV1({
+          tripId, sourceKind: "completed_ride_financials", sourceEventId: "source-end-event-2", now: at,
+        }),
+      },
+    ]);
+    const repository = new DexieDriverWorkflowRepository();
+    const eventId = "continuation-completion-attempt";
+    const command = createDriverCommandV2(snapshot, "trip_create", "pwa", eventId, at);
+    await repository.queueIntent({
+      command, status: "pending_location", createdAt: at, updatedAt: at,
+    }, continuationId);
+
+    await injectRecordPutFailure(continuationId, () =>
+      repository.completeIntent(eventId, gps, "2026-11-10T10:00:01.000Z"),
+    );
+
+    expect(await repository.getSnapshot()).toMatchObject({ state: "shift_active", revision: 8 });
+    expect(await repository.listEvents()).toHaveLength(0);
+    expect(await repository.getIntent(eventId)).toMatchObject({ status: "pending_location" });
+    expect(await browserDatabase.driverOutbox.count()).toBe(0);
+    expect(await browserDatabase.records.get(continuationId)).toMatchObject({
+      revision: 2,
+      data: { status: "attempting", attemptEventId: eventId },
+    });
+    await browserDatabase.close();
+    await browserDatabase.open();
+    const reopened = new DexieDriverWorkflowRepository();
+    expect(await reopened.getSnapshot()).toMatchObject({ state: "shift_active", revision: 8 });
+    expect(await reopened.listEvents()).toHaveLength(0);
+    expect(await reopened.getIntent(eventId)).toMatchObject({ status: "pending_location" });
+    expect(await browserDatabase.driverOutbox.count()).toBe(0);
+    expect(await browserDatabase.records.get(continuationId)).toMatchObject({
+      revision: 2,
+      data: { status: "attempting", attemptEventId: eventId },
     });
   });
 

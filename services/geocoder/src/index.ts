@@ -84,7 +84,9 @@ export default {
 
     try {
       const result = await fetch(upstream.toString(), { headers: { Accept: "application/json" } });
-      if (!result.ok) return response({ error: "geocoding_unavailable" }, 502, origin, true);
+      if (result.status === 401 || result.status === 403) return response({ error: "provider_configuration" }, 503, origin, true);
+      if (result.status === 429 || result.status >= 500) return response({ error: "provider_unavailable" }, 502, origin, true);
+      if (!result.ok) return response({ error: "provider_rejected_request" }, 502, origin, true);
       const payload = await result.json() as { features?: Array<{ properties?: Record<string, unknown> }> };
       const properties = payload.features?.[0]?.properties;
       const label = properties ? localityLabel(properties) : undefined;

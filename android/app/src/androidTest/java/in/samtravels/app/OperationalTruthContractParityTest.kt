@@ -39,6 +39,40 @@ class OperationalTruthContractParityTest {
         }
     }
 
+    @Test fun operationalDateMatchesShared0400AsiaKolkataFixtures() {
+        val rows = fixture.getJSONArray("operationalDateCases")
+        for (index in 0 until rows.length()) {
+            val row = rows.getJSONObject(index)
+            assertEquals(row.getString("id"), row.getString("expected"),
+                DriverWorkflowStore.operationalDateAt(row.getString("instant")))
+        }
+    }
+
+    @Test fun nextOperationalBoundaryMatchesSharedFixture() {
+        val rows = fixture.getJSONArray("operationalBoundaryCases")
+        for (index in 0 until rows.length()) {
+            val row = rows.getJSONObject(index)
+            assertEquals(row.getString("id"), row.getString("expected"),
+                java.time.format.DateTimeFormatterBuilder().appendInstant(3).toFormatter()
+                    .format(OperationalBoundaryPolicy.nextBoundaryAt(row.getString("shiftStartedAt"))))
+        }
+    }
+
+    @Test fun clockCorrectionsKeepOneDeterministicBoundaryWithoutAutoRotation() {
+        val rows = fixture.getJSONArray("clockChangeCases")
+        for (index in 0 until rows.length()) {
+            val row = rows.getJSONObject(index)
+            val startedAt = row.getString("shiftStartedAt")
+            assertEquals(row.getString("id"), row.getString("expectedBoundary"),
+                java.time.format.DateTimeFormatterBuilder().appendInstant(3).toFormatter()
+                    .format(OperationalBoundaryPolicy.nextBoundaryAt(startedAt)))
+            assertEquals(row.getString("id"), row.getBoolean("expectedPending"),
+                OperationalBoundaryPolicy.isPending(startedAt, java.time.Instant.parse(row.getString("now"))))
+            assertEquals(row.getString("id"), row.getString("expectedOperationalDate"),
+                DriverWorkflowStore.operationalDateAt(row.getString("now")))
+        }
+    }
+
     @Test fun syncConflictPolicyMatchesSharedFixture() {
         val rows = fixture.getJSONArray("syncConflictCases")
         for (index in 0 until rows.length()) {

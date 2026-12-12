@@ -14,6 +14,17 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class DriverWorkflowParityInterruptionTest {
+    @Test fun everySupportedCommandTransitionMatchesSharedPwaFixture() {
+        val assets = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().context.assets
+        val fixture = JSONObject(assets.open("driver-workflow-parity-v1.json").bufferedReader().use { it.readText() })
+        val cases = fixture.getJSONArray("commandTransitionCases")
+        for (index in 0 until cases.length()) {
+            val row = cases.getJSONObject(index)
+            assertEquals(row.getString("id"), row.getString("to"),
+                DriverTransitionPolicy.target(row.getString("from"), row.getString("eventType")))
+        }
+    }
+
     @Test fun v2RideStartRecoveryAfterRoomReopenMatchesSharedPwaScenario() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val assets = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().context.assets
