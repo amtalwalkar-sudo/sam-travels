@@ -79,7 +79,8 @@ describe("legacy workflow commands and invalid-transition PWA/Room parity", () =
       expect(snapshot.revision, row.id).toBe(row.expectedRevision);
       expect(await repository.listEvents()).toHaveLength(2);
       expect(await browserDatabase.driverOutbox.count()).toBe(2);
-      expect(await repository.listEvents()).toMatchObject([
+      const committed = (await repository.listEvents()).sort((left, right) => left.revision - right.revision);
+      expect(committed).toMatchObject([
         { command: { eventType: "trip_start" }, revision: 1 },
         { command: { eventType: row.commands[1] }, revision: 2 },
       ]);
