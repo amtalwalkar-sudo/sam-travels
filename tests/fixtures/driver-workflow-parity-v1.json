@@ -45,5 +45,77 @@
     "expectedActiveDrivingDayCount": 1,
     "expectedTotalBusinessKm": 42,
     "expectedAverageBusinessKmPerActiveDrivingDay": 42
-  }
+  },
+  "commandTransitionCases": [
+    {
+      "id": "shift-start-v2",
+      "workflowVersion": 2,
+      "eventType": "shift_start",
+      "from": "idle",
+      "to": "shift_active"
+    },
+    {
+      "id": "shift-end-v2",
+      "workflowVersion": 2,
+      "eventType": "shift_end",
+      "from": "shift_active",
+      "to": "idle"
+    },
+    {
+      "id": "shift-rotate-v2",
+      "workflowVersion": 2,
+      "eventType": "shift_rotate",
+      "from": "shift_active",
+      "to": "shift_active"
+    },
+    {
+      "id": "trip-start-legacy",
+      "workflowVersion": 1,
+      "eventType": "trip_start",
+      "from": "shift_active",
+      "to": "trip_active"
+    },
+    {
+      "id": "trip-end-legacy",
+      "workflowVersion": 1,
+      "eventType": "trip_end",
+      "from": "trip_active",
+      "to": "shift_active"
+    },
+    {
+      "id": "ride-cancel-legacy",
+      "workflowVersion": 1,
+      "eventType": "ride_cancel",
+      "from": "trip_active",
+      "to": "shift_active"
+    },
+    {
+      "id": "trip-create-v2",
+      "workflowVersion": 2,
+      "eventType": "trip_create",
+      "from": "shift_active",
+      "to": "going_to_pickup"
+    },
+    {
+      "id": "start-ride-v2",
+      "workflowVersion": 2,
+      "eventType": "start_ride",
+      "from": "going_to_pickup",
+      "to": "trip_active"
+    },
+    {
+      "id": "end-ride-v2",
+      "workflowVersion": 2,
+      "eventType": "end_ride",
+      "from": "trip_active",
+      "to": "shift_active"
+    },
+    {
+      "id": "cancel-ride-v2",
+      "workflowVersion": 2,
+      "eventType": "cancel_ride",
+      "from": "going_to_pickup",
+      "to": "shift_active"
+    }
+  ]
 }
