@@ -1,0 +1,115 @@
+import "fake-indexeddb/auto";
+import { beforeEach, describe, expect, it } from "vitest";
+import type { DriverIntent } from "../packages/domain/src/driver-workflow";
+import type { DriverTransitionCommand, DriverWorkflowState } from "../packages/core/src/commands";
+import parity from "./fixtures/driver-workflow-parity-v1.json";
+import { browserDatabase } from "../packages/storage-browser/src/database";
+import { DexieDriverWorkflowRepository } from "../packages/storage-browser/src/driver-workflow";
+import { DexieRecordRepository } from "../packages/storage-browser/src";
+import { WorkDriverSelectionService } from "../packages/application/src/work-driver-selection-service";
+import type { GpsFix } from "../packages/core/src/types";
+
+const at = "2026-11-08T10:00:00.000Z";
+const vehicleId = "feature:vehicle:MH01LP1234";
+const gps: GpsFix = {
+  latitude: 19.076, longitude: 72.8777, horizontalAccuracyM: 8,
+  fixAt: at, provider: "legacy-parity-test",
+};
+
+function legacyCommand(
+  eventType: "trip_start" | "trip_end" | "ride_cancel",
+  state: DriverWorkflowState,
+  revision: number,
+  id: string,
+): DriverIntent {
+  const command: DriverTransitionCommand = {
+    schemaVersion: 1, commandId: id, eventId: id, eventType, originSurface: "pwa",
+    transitionAt: at, expectedPriorState: state, expectedRevision: revision, idempotencyKey: id,
+    ...(eventType === "trip_start" ? { driverContext: {
+      schemaVersion: 1 as const, driverId: "legacy-driver", assignmentId: "legacy-assignment", vehicleId,
+    } } : {}),
+  };
+  return { command, status: "pending_location", createdAt: at, updatedAt: at };
+}
+
+describe("legacy workflow commands and invalid-transition PWA/Room parity", () => {
+  beforeEach(async () => {
+    await browserDatabase.close();
+    await browserDatabase.delete();
+    await browserDatabase.open();
+  });
+
+  async function prepare(state: DriverWorkflowState) {
+    await browserDatabase.records.bulkPut([
+      { id: "feature:driver-records:driver:legacy-driver", schemaVersion: 1, createdAt: at, updatedAt: at,
+        source: "web", revision: 1, data: { schemaVersion: 1, driverId: "legacy-driver",
+          name: "Legacy Driver", lifecycleState: "active" } },
+      { id: "feature:driver-records:assignment:legacy-driver", schemaVersion: 1, createdAt: at, updatedAt: at,
+        source: "web", revision: 1, data: { schemaVersion: 1, driverId: "legacy-driver", assignments: [{
+          assignmentId: "legacy-assignment", vehicleId, assignedAt: at,
+        }] } },
+      { id: vehicleId, schemaVersion: 1, createdAt: at, updatedAt: at, source: "web", revision: 1,
+        data: { schemaVersion: 1, registrationNumber: "MH01LP1234", make: "Make", model: "Model",
+          vehicleType: "Sedan", fuelType: "Petrol", yearOfManufacture: 2024,
+          ownership: "Owned", lifecycleState: "active" } },
+    ]);
+    const repository = new DexieDriverWorkflowRepository();
+    await new WorkDriverSelectionService(new DexieRecordRepository(), repository).selectDriver("legacy-driver");
+    await browserDatabase.driverState.put({
+      id: "driver-state",
+      value: { schemaVersion: 1, revision: 0, state },
+    });
+    return repository;
+  }
+
+  it("commits both legacy terminal aliases with the same state/revision sequence as Room", async () => {
+    for (const row of parity.legacyCommandCases) {
+      await browserDatabase.close();
+      await browserDatabase.delete();
+      await browserDatabase.open();
+      const repository = await prepare("shift_active");
+      let snapshot = await repository.getSnapshot();
+      for (let index = 0; index < row.commands.length; index += 1) {
+        const eventType = row.commands[index] as "trip_start" | "trip_end" | "ride_cancel";
+        const intent = legacyCommand(eventType, snapshot.state, snapshot.revision, row.id + "-" + eventType);
+        await repository.queueIntent(intent);
+        snapshot = await repository.completeIntent(intent.command.eventId, gps, at);
+        expect(snapshot.state, row.id + ":" + eventType).toBe(row.expectedStates[index]);
+      }
+      expect(snapshot.revision, row.id).toBe(row.expectedRevision);
+      expect(await repository.listEvents()).toHaveLength(2);
+      expect(await browserDatabase.driverOutbox.count()).toBe(2);
+      expect(await repository.listEvents()).toMatchObject([
+        { command: { eventType: "trip_start" }, revision: 1 },
+        { command: { eventType: row.commands[1] }, revision: 2 },
+      ]);
+    }
+  });
+
+  it("rejects every shared invalid transition before writing an intent or event", async () => {
+    for (const row of parity.invalidTransitionCases) {
+      await browserDatabase.close();
+      await browserDatabase.delete();
+      await browserDatabase.open();
+      const repository = await prepare(row.from as DriverWorkflowState);
+      const id = "invalid-" + row.id;
+      const eventType = row.eventType as DriverTransitionCommand["eventType"];
+      const command: DriverTransitionCommand = {
+        schemaVersion: 1, commandId: id, eventId: id, eventType, originSurface: "pwa",
+        transitionAt: at, expectedPriorState: row.from as DriverWorkflowState,
+        expectedRevision: 0, idempotencyKey: id,
+        ...(eventType === "trip_start" ? { driverContext: {
+          schemaVersion: 1 as const, driverId: "legacy-driver", assignmentId: "legacy-assignment", vehicleId,
+        } } : {}),
+        ...(["trip_create", "start_ride", "end_ride", "cancel_ride"].includes(eventType)
+          ? { workflowVersion: 2 as const } : {}),
+      };
+      const intent: DriverIntent = { command, status: "pending_location", createdAt: at, updatedAt: at };
+      await expect(repository.queueIntent(intent), row.id).rejects.toThrow("invalid_transition");
+      expect(await repository.getSnapshot()).toMatchObject({ state: row.from, revision: 0 });
+      expect(await repository.getIntent(id)).toBeUndefined();
+      expect(await repository.listEvents()).toHaveLength(0);
+      expect(await browserDatabase.driverOutbox.count()).toBe(0);
+    }
+  });
+});
