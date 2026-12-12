@@ -39,6 +39,15 @@ class OperationalTruthContractParityTest {
         }
     }
 
+    @Test fun operationalDateMatchesShared0400AsiaKolkataFixtures() {
+        val rows = fixture.getJSONArray("operationalDateCases")
+        for (index in 0 until rows.length()) {
+            val row = rows.getJSONObject(index)
+            assertEquals(row.getString("id"), row.getString("expected"),
+                DriverWorkflowStore.operationalDateAt(row.getString("instant")))
+        }
+    }
+
     @Test fun syncConflictPolicyMatchesSharedFixture() {
         val rows = fixture.getJSONArray("syncConflictCases")
         for (index in 0 until rows.length()) {
