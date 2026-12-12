@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { DriverTransitionCommand, DriverWorkflowState } from "../packages/core/src/commands";
 import { classifyOperationalCommandV1, type KnownOperationalCommandV1 } from "../packages/domain/src/operational-truth";
 import { transitionTarget } from "../packages/domain/src/driver-workflow";
+import { operationalDateAt } from "../packages/domain/src/work-driver-context";
 import operationalTruth from "../contracts/operational-truth-v1.json";
 
 const baseCommand = (overrides: Partial<DriverTransitionCommand> = {}): DriverTransitionCommand => ({
@@ -24,6 +25,15 @@ describe("Operational Truth shared conformance contract", () => {
     for (const row of rows) {
       expect(transitionTarget(row.from as DriverWorkflowState, row.event as DriverTransitionCommand["eventType"]), row.id)
         .toBe(row.expected);
+    }
+  });
+
+  it("matches the shared 04:00 Asia/Kolkata operational-date boundary fixtures", () => {
+    const rows = operationalTruth.operationalDateCases as readonly {
+      id: string; instant: string; expected: string;
+    }[];
+    for (const row of rows) {
+      expect(operationalDateAt(row.instant), row.id).toBe(row.expected);
     }
   });
 
