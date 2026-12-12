@@ -215,6 +215,23 @@ class DriverWorkflowContinuationRotationRollbackTest {
             f.db.close()
             f.db = f.builder.build()
             assertRotationRolledBack()
+
+            // Retry the exact durable intent after reopen. The earlier injected
+            // failure must not leave a partial projection or shift-lock update.
+            val retried = DriverWorkflowStore.complete(
+                f.db, eventId, gps(transitionAt), Instant.parse(transitionAt).plusSeconds(1),
+            )
+            assertEquals("shift_active", retried.getString("state"))
+            assertEquals(2, retried.getInt("revision"))
+            assertEquals(eventId, retried.getString("shiftId"))
+            assertEquals(boundaryAt, retried.getString("shiftStartedAt"))
+            assertEquals(45100, retried.getLong("shiftStartOdometerKm"))
+            assertEquals(eventId, JSONObject(f.db.records().get("work:selected-driver")!!.json)
+                .getJSONObject("data").getString("lockedShiftId"))
+            val projection = JSONObject(f.db.records().get(dailyId)!!.json).getJSONObject("data")
+            assertEquals(100L, projection.getLong("totalBusinessKm"))
+            assertTrue(DriverWorkflowStore.listEvents(f.db).any { it.optString("eventId") == eventId })
+            assertTrue(f.db.records().get("driver-outbox:2") != null)
         } finally {
             f.db.close()
             f.context.deleteDatabase(f.databaseName)
