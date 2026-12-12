@@ -216,7 +216,7 @@ The shared operational-truth fixture now exercises both browser and Room date cl
 
 ## Network failure classification — CI pending
 
-The Cloudflare proxy now returns sanitized failure categories, distinguishing provider authentication/configuration, rejected requests and transient provider unavailability. Browser and Android durable queues persist terminal `failed` status for permanent failures and retain bounded backoff for transient failures. Targeted tests cover proxy secret redaction, PWA adapter classification, durable IndexedDB terminal state, native category mapping and Room exclusion of terminal rows from automatic retry. Group 7 remains partial until the complete application network-call inventory and retry/replay-order acceptance are proven. No CI pass is claimed for this head yet.
+The Cloudflare proxy now returns sanitized failure categories, distinguishing provider authentication/configuration, rejected requests and transient provider unavailability. Browser and Android durable queues persist terminal `failed` status for permanent failures and retain bounded backoff for transient failures. Targeted tests cover proxy secret redaction, PWA adapter classification, durable IndexedDB terminal state in `tests/timeline-enrichment-failure-classification.test.ts`, native category mapping and Room exclusion of terminal rows from automatic retry. Group 7 remains partial until the complete application network-call inventory and retry/replay-order acceptance are proven. No CI pass is claimed for this head yet.
 
 
 ## PWA/native supported-command parity map — CI pending
