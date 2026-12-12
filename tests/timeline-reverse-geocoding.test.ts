@@ -26,6 +26,22 @@ describe("Timeline reverse geocoding", () => {
     await expect(adapter.reverse(19.076, 72.8777)).resolves.toBe("Andheri, Mumbai, Maharashtra, India");
   });
 
+  it("classifies provider authentication/configuration failures as terminal", async () => {
+    const request = vi.fn(async () => new Response(JSON.stringify({ error: "provider_configuration" }), { status: 503 })) as unknown as typeof fetch;
+    const adapter = new GeoapifyProxyReverseGeocoder("https://geocoder.example", request);
+    await expect(adapter.reverse(19.076, 72.8777)).rejects.toMatchObject({
+      name: "TimelineGeocodingFailure", failure: "authentication_or_configuration", retryable: false,
+    });
+  });
+
+  it("keeps provider availability failures retryable", async () => {
+    const request = vi.fn(async () => new Response(JSON.stringify({ error: "provider_unavailable" }), { status: 502 })) as unknown as typeof fetch;
+    const adapter = new GeoapifyProxyReverseGeocoder("https://geocoder.example", request);
+    await expect(adapter.reverse(19.076, 72.8777)).rejects.toMatchObject({
+      name: "TimelineGeocodingFailure", failure: "provider_unavailable", retryable: true,
+    });
+  });
+
   it("uses the deployed Sam Travels proxy when no build-time endpoint is supplied", async () => {
     const request = vi.fn(async (input: string) => {
       expect(input).toBe("https://sam-travels.amtalwalkar.workers.dev/reverse-geocode");
