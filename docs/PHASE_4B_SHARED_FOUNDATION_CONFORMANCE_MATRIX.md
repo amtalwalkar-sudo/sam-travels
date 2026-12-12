@@ -222,3 +222,33 @@ The Cloudflare proxy now returns sanitized failure categories, distinguishing pr
 ## PWA/native supported-command parity map — CI pending
 
 The shared parity fixture now declares all 10 accepted driver event types and their state transitions. Both the PWA domain transition function and Android Room transition policy consume the same fixture. Existing production-path evidence compares the same interruption scenario's state sequence, final revision, event count, outbox count and recovered intent; the live cross-surface test verifies a PWA trip-create followed by native-overlay ride-start against the shared Room projection. This is not yet a full committed-outcome/revision comparison for every command: legacy `trip_end`/`ride_cancel`, all per-command negative/stale cases and retry paths remain open. Group 8 remains partial.
+
+
+## Batch 2 closeout evidence addendum — operational date and legacy-command parity
+
+This addendum supersedes the earlier Group 6 and Group 8 statements above only for the specifically named subgaps below. It does not broaden their acceptance claims.
+
+### Group 6 — operational-date clock changes and confirmed recovery
+
+- Shared fixture: `tests/fixtures/operational-truth-v1.json::clockChangeCases` (before 04:00, forward jump across 04:00, backward correction before boundary, and forward crossing again).
+- PWA: `tests/operational-truth-contract.test.ts::keeps the same 04:00 boundary identity across forward and backward wall-clock corrections`.
+- Room: `OperationalTruthContractParityTest.clockCorrectionsKeepOneDeterministicBoundaryWithoutAutoRotation`.
+- PWA downtime/resume: `tests/operational-boundary-resume.test.ts::retains the old shift across downtime, then commits one confirmed rotation after reopen`.
+- Room persistent recovery: `OperationalBoundaryRotationRecoveryTest.confirmedRotationAfterDowntimeSurvivesRoomReopenAndRecordedReplayExactlyOnce`.
+- Existing active-trip and 04:00 persistence checks remain: `DriverWorkflowV2Test.defersFourAmRotationDuringActiveTripAndCommitsItOnceAfterTripCloses`; `DriverWorkflowParityInterruptionTest.operationalDayBoundarySurvivesRoomReopenAndUsesFourAmIndiaCutover`.
+- Contract interpretation: wall-clock changes affect the pending indicator and operational-date classification; the deterministic boundary identity remains stable. Clock crossing, app startup, or resume does not autonomously rotate a shift. Rotation requires explicit confirmation with odometer evidence. Rollback before 04:00 clears the pending indicator without mutating workflow state.
+- Disposition: the named software clock-change/downtime/confirmed-rotation subgap is covered. Physical-device/OEM clock behavior remains manual; Group 6 as a whole remains partial if other production-path requirements are outstanding.
+
+### Group 8 — legacy aliases and invalid-transition rejection
+
+- Shared fixture: `tests/fixtures/driver-workflow-parity-v1.json::legacyCommandCases` and `invalidTransitionCases`.
+- PWA: `tests/driver-workflow-legacy-parity.test.ts::commits both legacy terminal aliases with the same state and revision sequence as Room`; `rejects every shared invalid transition before writing intents or events`.
+- Room: `DriverWorkflowLegacyParityTest.legacyTripStartEndAndRideCancelCommitSameStateAndRevisionSequencesAsPwa`; `invalidLegacyAndV2TransitionsAreRejectedWithoutPersistingIntentsOrEvents`.
+- Production guard: `packages/storage-browser/src/driver-workflow.ts::DexieDriverWorkflowRepository.queueIntent` now checks `transitionTarget` before persistence while retaining the established specific validation-error precedence. Android `DriverWorkflowStore.queue` already applied the matching guard.
+- Disposition: legacy `trip_end`/`ride_cancel` commit parity and shared invalid-transition pre-write rejection are covered. The complete per-command valid/stale/retry/interruption same-outcome matrix remains open; Group 8 remains partial.
+
+### Candidate validation record
+
+- Code candidate: `afdcc15c5433f077e15b8fc679e9565bc66fe810`.
+- [Run #48934854135](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/48934854135) passed all six required gates on that exact code candidate: Web, Architecture, Android, Production geocoder verification, Cross-platform encrypted backup restore, and Integrated regression.
+- This evidence predates this documentation addendum. The documentation-inclusive head must receive a fresh six-gate run before the addendum is considered finally validated. PR #139 remains draft/open/unmerged; physical-device/OEM and live Dropbox acceptance remain manual.
