@@ -72,8 +72,12 @@ class DriverOverlayServiceRecoveryPresentationTest : DriverOverlayServicePresent
                 findOverlayNode(ui) { it.text?.toString()?.contains("04:00 boundary confirmation required") == true } != null &&
                     findOverlayNode(ui) { it.text?.toString()?.contains("Confirm 04:00 odometer in app") == true } != null
             })
-            val swipe = findOverlayNode(ui) { it.text?.toString()?.contains("Swipe to Going to pickup") == true }
-            assertTrue("Normal shift actions must remain disabled until odometer confirmation", swipe == null || !swipe.isEnabled)
+            val swipe = findOverlayNode(ui) {
+                it.className?.toString() == "android.widget.SeekBar" &&
+                    it.contentDescription?.toString()?.contains("Swipe to Going to pickup") == true
+            }
+            assertTrue("The normal shift swipe must be present for the active shift", swipe != null)
+            assertTrue("Normal shift actions must remain disabled until odometer confirmation", !swipe!!.isEnabled)
             assertEquals("Boundary detection must not mutate workflow revision", revisionBefore,
                 DriverWorkflowStore.snapshot(db).optInt("revision"))
             assertEquals("Boundary detection must not append a rotation event", eventsBefore,
