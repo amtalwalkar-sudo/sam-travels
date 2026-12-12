@@ -252,3 +252,11 @@ This addendum supersedes the earlier Group 6 and Group 8 statements above only f
 - Code candidate: `afdcc15c5433f077e15b8fc679e9565bc66fe810`.
 - [Run #48934854135](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/48934854135) passed all six required gates on that exact code candidate: Web, Architecture, Android, Production geocoder verification, Cross-platform encrypted backup restore, and Integrated regression.
 - This evidence predates this documentation addendum. The documentation-inclusive head must receive a fresh six-gate run before the addendum is considered finally validated. PR #139 remains draft/open/unmerged; physical-device/OEM and live Dropbox acceptance remain manual.
+
+
+## Documentation-inclusive exact-head closeout — 2026-12-12
+
+- Frozen PR #139 head: `6a623daa23c7dbb202535ba76f303d3cc39f8005` (`feature/phase4b-batch2-recovery-parity`).
+- [Workflow run #48936117207](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/48936117207) passed all six required gates on that exact SHA: Web, Architecture, Android, Production geocoder verification, Cross-platform encrypted backup restore, and Integrated regression gate.
+- This is the verified exact-head CI closeout for this candidate. It validates the named software evidence recorded above, not blanket closure of Batch 2, all 16 Phase 4B groups, or the separately documented manual acceptance activities.
+- PR #139 is confirmed open/draft/unmerged. Keep it that way unless the owner explicitly authorizes a status change or merge.
