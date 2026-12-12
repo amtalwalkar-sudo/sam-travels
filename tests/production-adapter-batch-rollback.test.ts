@@ -24,9 +24,11 @@ async function assertDexieBatchRollsBackAcrossReopen(
   mutations: readonly AtomicRecordMutation[],
 ): Promise<void> {
   const repository = new DexieRecordRepository();
-  const originals = mutations.map((mutation, index) =>
-    envelope(mutation.id, mutation.expectedRevision ?? 1, "before-" + index),
-  );
+  const originals = mutations
+    .filter((mutation): mutation is typeof mutation & { expectedRevision: number } =>
+      mutation.expectedRevision !== null,
+    )
+    .map(mutation => envelope(mutation.id, mutation.expectedRevision, "before-" + mutation.id));
 
   for (const original of originals) await repository.put(original);
   const table = browserDatabase.records as unknown as {
@@ -48,16 +50,15 @@ async function assertDexieBatchRollsBackAcrossReopen(
     table.bulkPut = originalBulkPut;
   }
 
-  for (const original of originals) {
-    expect(await repository.get(original.id)).toEqual(original);
+  for (const mutation of mutations) {
+    expect(await repository.get(mutation.id)).toEqual(
+      originals.find(original => original.id === mutation.id),
+    );
   }
 
   await browserDatabase.close();
   await browserDatabase.open();
   const reopened = new DexieRecordRepository();
-  for (const original of originals) {
-    expect(await reopened.get(original.id)).toEqual(original);
-  }
   for (const mutation of mutations) {
     expect(await reopened.get(mutation.id)).toEqual(
       originals.find(original => original.id === mutation.id),
