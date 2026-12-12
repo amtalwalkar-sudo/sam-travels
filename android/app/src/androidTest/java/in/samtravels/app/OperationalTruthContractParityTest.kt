@@ -64,7 +64,8 @@ class OperationalTruthContractParityTest {
             val row = rows.getJSONObject(index)
             val startedAt = row.getString("shiftStartedAt")
             assertEquals(row.getString("id"), row.getString("expectedBoundary"),
-                OperationalBoundaryPolicy.nextBoundaryAt(startedAt).toString())
+                java.time.format.DateTimeFormatterBuilder().appendInstant(3).toFormatter()
+                    .format(OperationalBoundaryPolicy.nextBoundaryAt(startedAt)))
             assertEquals(row.getString("id"), row.getBoolean("expectedPending"),
                 OperationalBoundaryPolicy.isPending(startedAt, java.time.Instant.parse(row.getString("now"))))
             assertEquals(row.getString("id"), row.getString("expectedOperationalDate"),
