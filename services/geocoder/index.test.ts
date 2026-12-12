@@ -61,10 +61,18 @@ describe("Geoapify reverse-geocoding proxy", () => {
     expect(result.status).toBe(429);
   });
 
+  it("classifies upstream authentication failure as provider configuration without leaking secrets", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("secret-bearing upstream body", { status: 403 })));
+    const result = await worker.fetch(request({ latitude: 1, longitude: 2 }), environment());
+    expect(result.status).toBe(503);
+    await expect(result.json()).resolves.toEqual({ error: "provider_configuration" });
+    expect(await result.text()).not.toContain("test-only-key");
+  });
+
   it("does not disclose upstream errors or the API key", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("secret-bearing upstream body", { status: 403 })));
     const result = await worker.fetch(request({ latitude: 1, longitude: 2 }), environment());
-    expect(result.status).toBe(502);
+    expect(result.status).toBe(503);
     const body = await result.text();
     expect(body).not.toContain("test-only-key");
     expect(body).not.toContain("secret-bearing");
