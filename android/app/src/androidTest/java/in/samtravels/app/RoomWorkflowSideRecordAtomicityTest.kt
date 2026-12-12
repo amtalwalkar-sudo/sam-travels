@@ -305,13 +305,13 @@ class RoomWorkflowSideRecordAtomicityTest {
         val boundaries = listOf(
             FailureBoundary(
                 "obligation",
-                "CREATE TRIGGER fail_completed_financial_obligation BEFORE UPDATE ON records " +
+                "CREATE TRIGGER fail_completed_financial_obligation BEFORE INSERT ON records " +
                     "WHEN NEW.id = 'work:trip-financial-obligation:completed-financial-atomic-trip' " +
                     "BEGIN SELECT RAISE(ABORT, 'injected_completed_financial_obligation_failure'); END",
             ),
             FailureBoundary(
                 "draft",
-                "CREATE TRIGGER fail_completed_financial_draft BEFORE UPDATE ON records " +
+                "CREATE TRIGGER fail_completed_financial_draft BEFORE INSERT ON records " +
                     "WHEN NEW.id = '__sam_travels_form_working_copy__:work.trip-completed-financials:completed-financial-atomic-trip' " +
                     "BEGIN SELECT RAISE(ABORT, 'injected_completed_financial_draft_failure'); END",
             ),
