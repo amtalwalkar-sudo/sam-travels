@@ -403,9 +403,23 @@ The normative details are now recorded in Breakeven Contract Addendum L, the Bus
 
 - PR #116 (Fuel historical maturation and automatic backfill) was merged on 2026-12-07. Its final head `ecfecff777976fe739cba70587102d7b018bd3e7` passed all six required CI jobs in run #47582143758. Automated Phase 2 Fuel historical maturation/backfill acceptance is complete; physical phone/OEM acceptance remains a separate deferred gate.
 - PR #117 (Operating and Full-Cost Breakeven composition) was merged on 2026-12-07. Its final head `dcaccf1869be291da523bd6ba2743deda666c2f0` passed all six required CI jobs in run #47600180096. Its dual-output implementation evidence is retained; the new C-01/C-02/C-03 defects are separate and are not closed by that earlier CI.
-- PR #115 is also merged. PRs #129, #130, #133, #134 and #138 remain open/draft/unmerged. PRs #135, #136 and #137 remain open/unmerged as superseded validation checkpoints for traceability. No merge or draft-status change is authorized by this addendum.
+- PR #115 is also merged. PRs #129, #130, #133, #134 and #138 remain open/draft/unmerged. PR #135 remains open/draft/unmerged for traceability; its two unique contributions are preserved on successor branch `fix/preserve-full-cost-manual-recovery-acceptance` from PR #138 head `0f7d033322461fdce7b30b340bf82dac512434f5`. PRs #136 and #137 are closed. No merge or closure is authorized by this addendum. No merge or draft-status change is authorized by this addendum.
 - The current main baseline for this documentation reconciliation is `5674c45268c9034af26b94adf8fdb660235a86b2`. The earlier Phase 3 records that say PR #116/#117 remain draft/unmerged are historical and superseded by the actual GitHub merge metadata above.
 
 ### Verification boundary
 
 This addendum records owner decisions, implementation disposition and the remaining acceptance boundary. PRs #129 and #134 must pass all six required CI gates on their exact final documentation heads; their current recorded runs do not yet satisfy that requirement. PR #138's exact implementation head `33d93c92c1dd42eeadf4bd64d0604e4730625480` passed all six required gates in run #8562. The run includes the rendered Performance/Passbook acceptance, Android Room workflow and calculation parity checks, production geocoder verification, cross-platform encrypted backup/restore and integrated regression. The automated acceptance evidence is now recorded; independent review of the production paths and evidence remains open for C-01/C-02/C-03. Physical-device/OEM acceptance remains separate.
+
+
+## 2026-12-12 — Preservation of unique PR #135 acceptance evidence
+
+PR #135 contains two unique contributions that are absent from the later PR #138 tree. They are preserved without importing PR #135's divergent implementation history:
+
+- `tests/full-cost-manual-recovery.test.ts` restores a calculation-level regression proving that a legacy manual pre-business cost with an unreviewed effective date withholds both Operating and Full-Cost outputs and carries the explicit review-required reason. The redundant success-path case already exists in `tests/full-cost-breakeven.test.ts`; this successor retains the unique review-required regression only.
+- `scripts/admin-production-failure-acceptance.mjs` restores IndexedDB form-working-copy inspection and richer failure diagnostics when the injected authoritative Admin persistence failure does not surface in the rendered status. The existing authoritative-record and visible-form-value assertions remain intact.
+
+**Implementation status:** implemented on `fix/preserve-full-cost-manual-recovery-acceptance`, based directly on PR #138 head `0f7d033322461fdce7b30b340bf82dac512434f5`. The test and diagnostic helper are restored as focused changes; no PR #138 production implementation is replaced.
+
+**Verification status:** not yet verified. Run the focused Full-Cost manual recovery test and Admin production failure browser acceptance, then all six required CI gates on the final successor head. The current C-01/C-02/C-03 independent production-path review remains open; this preservation does not close it.
+
+**Protection:** PR #135 remains open/draft/unmerged. PR #138 remains open/draft/unmerged. PR #139 and PR #141 remain open/draft/unmerged. Phase 4B Group 2 remains open. No PR merge, PR closure, or group/phase closure is authorized.
