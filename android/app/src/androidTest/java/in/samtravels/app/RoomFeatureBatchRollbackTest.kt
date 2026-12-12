@@ -46,7 +46,7 @@ class RoomFeatureBatchRollbackTest {
                         .put("schemaVersion", 1)
                         .put("createdAt", now)
                         .put("updatedAt", now)
-                        .put("source", "android-test")
+                        .put("source", "android")
                         .put("revision", 1)
                         .put("data", JSONObject().put("schemaVersion", 1).put("ordinal", index + 1)),
                 )
