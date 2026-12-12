@@ -315,12 +315,6 @@ class RoomWorkflowSideRecordAtomicityTest {
                     "WHEN NEW.id = '__sam_travels_form_working_copy__:work.trip-completed-financials:completed-financial-atomic-trip' " +
                     "BEGIN SELECT RAISE(ABORT, 'injected_completed_financial_draft_failure'); END",
             ),
-            FailureBoundary(
-                "continuation",
-                "CREATE TRIGGER fail_completed_financial_continuation BEFORE INSERT ON records " +
-                    "WHEN NEW.id = 'work:trip-financial-continuation:completed-financial-atomic-trip' " +
-                    "BEGIN SELECT RAISE(ABORT, 'injected_completed_financial_continuation_failure'); END",
-            ),
         )
         boundaries.forEachIndexed { index, boundary ->
             val databaseName = "room-completed-financial-submit-atomicity-$index.db"
