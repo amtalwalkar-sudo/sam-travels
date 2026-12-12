@@ -188,3 +188,29 @@ The shared `tests/fixtures/driver-workflow-parity-v1.json::commandTransitionCase
 - `DriverWorkflowCrossSurfaceEventParityTest.pwaCommittedTripCreationRefreshesOverlayAndOverlayRideStartRefreshesPwa` additionally exercises an actual PWA-originated trip-create and native-overlay ride-start against the same Room projection and checks the rendered state/revision.
 - The map is now explicit, but it is not full commit parity for every row. In particular legacy `trip_end`/`ride_cancel` and all per-command negative/stale/interruption outcomes still need direct production commit comparisons. Keep Group 8 open.
 - Fixture commit: `1ecc9595fe83df5f9442e755f93e53b50b70f88a`; PWA test commit: `9fdd2a696e97b4d1f9d5d9bacacfba5ffb6c640d`; Room test commit: `34ba427399e762e1c94a580f0593aba1d116a35a`.
+
+
+## Operational-date clock-change and recovery evidence — candidate afdcc15c (six gates passed; documentation-head rerun required)
+
+- Shared fixture: `tests/fixtures/operational-truth-v1.json::clockChangeCases` defines the before-boundary, forward wall-clock jump across 04:00, backward correction before the boundary, and forward crossing again.
+- PWA: `tests/operational-truth-contract.test.ts` — `keeps the same 04:00 boundary identity across forward and backward wall-clock corrections`. It verifies the pending indicator and operational date follow the wall clock while the deterministic boundary identity remains stable.
+- Room: `OperationalTruthContractParityTest.clockCorrectionsKeepOneDeterministicBoundaryWithoutAutoRotation` consumes the same fixture and asserts the same boundary identity/date behavior.
+- PWA downtime/resume: `tests/operational-boundary-resume.test.ts` — `retains the old shift across downtime, then commits one confirmed rotation after reopen`.
+- Room recovery: `OperationalBoundaryRotationRecoveryTest.confirmedRotationAfterDowntimeSurvivesRoomReopenAndRecordedReplayExactlyOnce` closes/reopens the persistent database, confirms the pending rotation, and verifies replay does not duplicate revision/event/outbox/daily projection.
+- Existing complementary production-path evidence: `DriverWorkflowV2Test.defersFourAmRotationDuringActiveTripAndCommitsItOnceAfterTripCloses` and `DriverWorkflowParityInterruptionTest.operationalDayBoundarySurvivesRoomReopenAndUsesFourAmIndiaCutover`.
+- Semantics are deliberately explicit: no automatic shift rotation occurs at startup or merely because the clock crosses 04:00; rotation requires confirmation with odometer evidence. A backward wall-clock correction moves the pending indicator back before the boundary, but does not change the deterministic boundary identity or mutate workflow state.
+- Group 6's software clock/boundary and downtime-confirmation subgap is now covered by these named tests. Physical-device/OEM clock changes and live operational behavior remain manual acceptance; this does not close unrelated groups or all of Batch 2.
+
+## Legacy-command and invalid-transition parity evidence — candidate afdcc15c (six gates passed; documentation-head rerun required)
+
+- Shared fixture: `tests/fixtures/driver-workflow-parity-v1.json::legacyCommandCases` and `invalidTransitionCases`.
+- PWA production repository: `tests/driver-workflow-legacy-parity.test.ts` — `commits both legacy terminal aliases with the same state and revision sequence as Room`; `rejects every shared invalid transition before writing intents or events`.
+- Room production store: `DriverWorkflowLegacyParityTest.legacyTripStartEndAndRideCancelCommitSameStateAndRevisionSequencesAsPwa`; `invalidLegacyAndV2TransitionsAreRejectedWithoutPersistingIntentsOrEvents`.
+- PWA production implementation: `packages/storage-browser/src/driver-workflow.ts`, `DexieDriverWorkflowRepository.queueIntent`, now validates `transitionTarget` before persistence, after more specific rotation, odometer and financial validations so established error precedence is preserved. Android `DriverWorkflowStore.queue` already enforced the equivalent pre-persistence transition guard.
+- This closes the specifically identified legacy terminal-alias and shared invalid-transition parity subgap. Group 8 remains partial: this is not a claim that every valid command, stale/retry/interruption path, and every same-commit outcome has a complete cross-runtime revision matrix.
+
+## Exact-head CI evidence for candidate afdcc15c
+
+- Candidate code head: `afdcc15c5433f077e15b8fc679e9565bc66fe810`.
+- [Workflow run #48934854135](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/48934854135) completed successfully on that candidate; all six required gates passed: Web, Architecture, Android, Production geocoder verification, Cross-platform encrypted backup restore, and Integrated regression.
+- This run validates the code candidate before the tracking-document update. The documentation commit creates a new head; all six gates must be rerun on that exact documentation-inclusive head. PR #139 remains draft/open/unmerged. Physical-device/OEM and live Dropbox checks remain manual.
