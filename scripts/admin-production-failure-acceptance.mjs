@@ -18,6 +18,24 @@ async function readAuthoritativeRecords(page) {
   });
 }
 
+async function readFormWorkingCopies(page) {
+  return page.evaluate(async () => {
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const rows = await new Promise((resolve, reject) => {
+      const read = db.transaction("records", "readonly").objectStore("records").getAll();
+      read.onsuccess = () => resolve(read.result);
+      read.onerror = () => reject(read.error);
+    });
+    db.close();
+    return rows.filter(row => row.id.startsWith("__sam_travels_form_working_copy__:"))
+      .map(row => row.data);
+  });
+}
+
 async function readVisibleAdminFormValues(page) {
   return page.evaluate(() => Array.from(document.querySelectorAll(
     "form input, form select, form textarea",
@@ -72,9 +90,20 @@ export async function exerciseAdminRecordCommitFailure(page, submit, successAsse
   await assertVisibleControlsAccessible(page, actionName + " form before submit");
   await installNextAdminRecordCommitFailure(page);
   await submit();
-  await page.getByRole("status").filter({
-    hasText: "injected_admin_record_commit_failure",
-  }).last().waitFor({ state: "visible", timeout: 15000 });
+  try {
+    await page.getByRole("status").filter({
+      hasText: "injected_admin_record_commit_failure",
+    }).last().waitFor({ state: "visible", timeout: 15000 });
+  } catch (error) {
+    const statusTexts = await page.getByRole("status").allTextContents();
+    const injected = await page.evaluate(() => window.__adminRecordCommitFailureWasInjected?.());
+    const values = await readVisibleAdminFormValues(page);
+    const workingCopies = await readFormWorkingCopies(page);
+    throw new Error(actionName + " commit-failure injection did not surface; injected=" +
+      JSON.stringify(injected) + "; statuses=" + JSON.stringify(statusTexts) +
+      "; formValues=" + JSON.stringify(values) + "; workingCopies=" + JSON.stringify(workingCopies) +
+      "; cause=" + String(error));
+  }
   assert.equal(await page.evaluate(() => window.__adminRecordCommitFailureWasInjected?.()), true,
     actionName + " must reach the authoritative records persistence boundary");
   assert.deepEqual(await readAuthoritativeRecords(page), before,
