@@ -28,6 +28,13 @@
     {"id":"year-rollover-exactly-0400","instant":"2026-12-31T22:30:00.000Z","expected":"2027-01-01"},
     {"id":"equivalent-offset-instant","instant":"2026-11-09T04:00:00+05:30","expected":"2026-11-09"}
   ],
+  "operationalBoundaryCases": [
+    {"id":"before-local-0400","shiftStartedAt":"2026-11-08T22:29:59.999Z","expected":"2026-11-08T22:30:00Z"},
+    {"id":"at-local-0400","shiftStartedAt":"2026-11-08T22:30:00Z","expected":"2026-11-09T22:30:00Z"},
+    {"id":"after-local-0400","shiftStartedAt":"2026-11-08T22:30:00.001Z","expected":"2026-11-09T22:30:00Z"},
+    {"id":"utc-date-rollover","shiftStartedAt":"2026-12-31T19:00:00Z","expected":"2026-12-31T22:30:00Z"},
+    {"id":"year-rollover-at-boundary","shiftStartedAt":"2026-12-31T22:30:00Z","expected":"2027-01-01T22:30:00Z"}
+  ],
   "syncConflictCases": [
     {"id":"same-event-same-payload","existingIdentity":"event","samePayload":true,"expected":"idempotent_replay"},
     {"id":"same-event-different-payload","existingIdentity":"event","samePayload":false,"expected":"identity_conflict"},
