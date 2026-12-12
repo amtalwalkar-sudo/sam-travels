@@ -32,6 +32,17 @@ internal object TimelineEnrichmentScheduler {
 
 internal class TimelineGeocodingFailure(val category: String, val retryable: Boolean) : Exception(category)
 
+internal fun classifyTimelineGeocodingFailure(body: String): TimelineGeocodingFailure {
+    val category = runCatching { JSONObject(body).optString("error") }.getOrDefault("")
+    return when (category) {
+        "provider_configuration", "service_not_configured", "origin_not_allowed", "client_identity_unavailable" ->
+            TimelineGeocodingFailure("authentication_or_configuration", false)
+        "provider_rejected_request", "invalid_coordinates", "not_found" ->
+            TimelineGeocodingFailure("provider_rejected_request", false)
+        else -> TimelineGeocodingFailure("provider_unavailable", true)
+    }
+}
+
 /**
  * Background worker owns only derived Timeline enrichment records. It never reads or updates
  * driver event rows. WorkManager's CONNECTED constraint owns network availability.
@@ -130,13 +141,7 @@ class TimelineEnrichmentWorker(context: Context, parameters: WorkerParameters) :
             val bodyStream = if (status in 200..299) connection.inputStream else connection.errorStream
             val body = bodyStream?.bufferedReader()?.use { it.readText() }.orEmpty()
             if (status !in 200..299) {
-                val category = runCatching { JSONObject(body).optString("error") }.getOrDefault("")
-                val failure = when (category) {
-                    "provider_configuration", "service_not_configured" -> TimelineGeocodingFailure("authentication_or_configuration", false)
-                    "provider_rejected_request" -> TimelineGeocodingFailure("provider_rejected_request", false)
-                    else -> TimelineGeocodingFailure("provider_unavailable", true)
-                }
-                throw failure
+                throw classifyTimelineGeocodingFailure(body)
             }
             JSONObject(body).optString("label").takeIf { it.isNotBlank() }
         } finally {
