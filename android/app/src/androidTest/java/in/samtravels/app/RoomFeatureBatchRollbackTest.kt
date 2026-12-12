@@ -35,7 +35,7 @@ class RoomFeatureBatchRollbackTest {
         var db = builder.build()
         val now = java.time.Instant.now().toString()
         val failingId = ids.last()
-        val triggerName = "fail_feature_batch_$label"
+        val triggerName = "fail_feature_batch_${label.replace('-', '_')}"
         try {
             val records = JSONArray()
             val expectedRevisions = JSONObject()
@@ -61,7 +61,13 @@ class RoomFeatureBatchRollbackTest {
             val failure = runCatching {
                 commitFeatureUpgradeBatch(db, records, JSONArray(), expectedRevisions)
             }.exceptionOrNull()
-            assertTrue("the injected $label write must fail", failure != null)
+            assertTrue(
+                "the injected $label write must be the failure",
+                failure?.let { error ->
+                    generateSequence(error) { it.cause }
+                        .any { it.message?.contains("injected_feature_batch_write_failure") == true }
+                } == true,
+            )
 
             db.openHelper.writableDatabase.execSQL("DROP TRIGGER $triggerName")
             ids.forEach { id ->
