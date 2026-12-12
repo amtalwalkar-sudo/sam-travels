@@ -21,12 +21,14 @@ class DriverWorkflowNativeGpsBridgeAcceptanceTest {
         @Volatile var listener: LocationListener? = null
         @Volatile var requests = 0
         @Volatile var removals = 0
+        @Volatile var throwAfterRegister = false
 
         override fun bestProvider(): String = "gps"
         override fun requestLocationUpdates(provider: String, listener: LocationListener, looper: Looper) {
             assertEquals(Looper.getMainLooper(), looper)
             requests += 1
             this.listener = listener
+            if (throwAfterRegister) error("injected_request_setup_failure")
         }
         override fun removeUpdates(listener: LocationListener) {
             if (this.listener === listener) this.listener = null
@@ -95,6 +97,29 @@ class DriverWorkflowNativeGpsBridgeAcceptanceTest {
             assertEquals("Every request releases its native listener", 6, source.removals)
             assertEquals("Six unique native coordinates", 6, fixes.map { it.getDouble("latitude") }.toSet().size)
             assertEquals("Six unique native fix timestamps", 6, fixes.map { it.getString("fixAt") }.toSet().size)
+
+            // Exercise the partial-acquisition failure path: the provider registers
+            // its listener and then throws. Production must unregister it and release
+            // the request rather than leaking a native GPS subscription.
+            source.throwAfterRegister = true
+            val beforeFailedRequests = source.requests
+            val beforeFailedRemovals = source.removals
+            evaluate(activity, """
+                (() => {
+                  window.__nativeGpsFailure = null;
+                  window.Capacitor?.Plugins?.DriverWorkflow?.captureLocation({
+                    transitionAt: '${Instant.now()}'
+                  }).then(value => { window.__nativeGpsFailure = { value }; })
+                    .catch(error => { window.__nativeGpsFailure = { error: String(error) }; });
+                })()
+            """.trimIndent())
+            assertTrue("Failed native GPS setup is surfaced to the WebView", await(
+                activity, "window.__nativeGpsFailure?.error !== undefined", 10_000,
+            ))
+            assertTrue("Failed setup releases the partially registered listener", waitUntil {
+                source.requests == beforeFailedRequests + 1 &&
+                    source.removals == beforeFailedRemovals + 1 && source.listener == null
+            })
         } finally {
             DriverLocationSourceFactory.overrideForTests = null
             instrumentation.runOnMainSync { activity.finish() }
