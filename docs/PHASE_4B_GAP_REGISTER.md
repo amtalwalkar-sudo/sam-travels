@@ -214,3 +214,11 @@ The shared `tests/fixtures/driver-workflow-parity-v1.json::commandTransitionCase
 - Candidate code head: `afdcc15c5433f077e15b8fc679e9565bc66fe810`.
 - [Workflow run #48934854135](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/48934854135) completed successfully on that candidate; all six required gates passed: Web, Architecture, Android, Production geocoder verification, Cross-platform encrypted backup restore, and Integrated regression.
 - This run validates the code candidate before the tracking-document update. The documentation commit creates a new head; all six gates must be rerun on that exact documentation-inclusive head. PR #139 remains draft/open/unmerged. Physical-device/OEM and live Dropbox checks remain manual.
+
+
+## Documentation-inclusive exact-head closeout — 2026-12-12
+
+- Frozen PR #139 head: `6a623daa23c7dbb202535ba76f303d3cc39f8005` on `feature/phase4b-batch2-recovery-parity`.
+- [Workflow run #48936117207](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/48936117207) completed successfully on that exact head. All six required gates passed: Web, Architecture, Android, Production geocoder verification, Cross-platform encrypted backup restore, and Integrated regression gate.
+- This verifies the frozen documentation-inclusive head and the specifically recorded Group 6 clock-change/downtime-confirmation and Group 8 legacy-alias/invalid-transition subgaps. It does not close all Batch 2 Groups 1–8 or Phase 4B.
+- PR #139 remains open, draft and unmerged. No merge or draft-status change is authorized. Physical-device/OEM and live Dropbox/owner-run restore remain manual acceptance items.
