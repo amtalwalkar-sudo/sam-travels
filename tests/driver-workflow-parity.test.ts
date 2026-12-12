@@ -27,7 +27,7 @@ describe("shared driver workflow parity and interruption contract", () => {
 
   it("matches every supported command transition in the shared PWA/native parity fixture", () => {
     for (const row of parity.commandTransitionCases) {
-      expect(transitionTarget(row.from, row.eventType), row.id).toBe(row.to);
+      expect(transitionTarget(row.from as Parameters<typeof transitionTarget>[0], row.eventType as Parameters<typeof transitionTarget>[1]), row.id).toBe(row.to);
     }
   });
 
