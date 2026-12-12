@@ -260,3 +260,13 @@ This addendum supersedes the earlier Group 6 and Group 8 statements above only f
 - [Workflow run #48936117207](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/48936117207) passed all six required gates on that exact SHA: Web, Architecture, Android, Production geocoder verification, Cross-platform encrypted backup restore, and Integrated regression gate.
 - This is the verified exact-head CI closeout for this candidate. It validates the named software evidence recorded above, not blanket closure of Batch 2, all 16 Phase 4B groups, or the separately documented manual acceptance activities.
 - PR #139 is confirmed open/draft/unmerged. Keep it that way unless the owner explicitly authorizes a status change or merge.
+
+
+## Documentation-inclusive exact-head CI reconciliation — 2026-12-12
+
+- PR #139 head tested: `748a74b062907a1a6d576c0f99724ab340df7ca1` on `feature/phase4b-batch2-recovery-parity`.
+- [Workflow run #48938738563](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/48938738563) completed successfully on that exact SHA. All six required jobs passed: Architecture, Web, Android, Production geocoder verification, Cross-platform encrypted backup restore, and Integrated regression.
+- The earlier #48936117207 record remains historical evidence for its own exact SHA; it does not validate the newer tested SHA.
+- This confirms the named software evidence on the tested head only. It does not close all Batch 2 Groups 1–8, all Phase 4B groups, or the separately documented manual acceptance activities. Physical-device/OEM and live Dropbox/owner-run restore remain manual.
+- PR #139 was rechecked as open, draft, and unmerged. No merge or draft-status change is authorized.
+- This documentation reconciliation is committed after the tested head. The resulting documentation-inclusive head requires its own six-gate run before it can be described as final-head validated.
