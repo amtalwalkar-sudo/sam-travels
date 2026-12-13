@@ -90,6 +90,17 @@ describe("stale driver-command rejection parity across PWA and Room", () => {
         currentState: row.from,
         relatedEventIds: [],
       });
+
+      await browserDatabase.close();
+      await browserDatabase.open();
+      expect(await repository.getSnapshot()).toEqual(currentState);
+      expect(await repository.listPending()).toHaveLength(0);
+      expect(await repository.listEvents()).toHaveLength(0);
+      expect(await browserDatabase.driverOutbox.count()).toBe(0);
+      const reopenedConflicts = (await browserDatabase.records.toArray())
+        .filter(record => record.id.startsWith("operational-conflict:stale_revision:"));
+      expect(reopenedConflicts, row.id).toHaveLength(1);
+      expect(reopenedConflicts[0].data).toEqual(conflicts[0].data);
     }
   });
 });
