@@ -489,3 +489,10 @@ The V2 retry parity evidence now includes a failed second attempt, not only reco
 
 Exact code head `63fedc8730aac410c6114745dacc7edf2bfa167a` passed all six required CI gates in [run #49149591130](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/49149591130). This is a bounded Group 8 subgap result, not Group 8 or Group 2 closure. Broader retry/interruption parity, all-transition coverage and the remaining Phase 4B acceptance requirements remain open.
 
+
+
+## Group 8 — PWA V2 startup-resume parity after IndexedDB restart (2026-12-14)
+
+`tests/driver-workflow-v2-retry-parity.test.ts` now queues each of the five core V2 commands (`shift_start`, `trip_create`, `start_ride`, `end_ride`, `shift_end`) as a pending-location intent, closes/reopens IndexedDB, creates a fresh `DriverWorkflowService`, and invokes `resumePendingBackground`. Each recovered intent must become `recorded` with exactly one next-revision event and one matching undelivered outbox entry. The test verifies no event/outbox partial write before recovery and finishes with idle state, revision 5, five events and five outbox entries.
+
+This is PWA startup/service-instance recovery evidence only. It is not Android OS process-restart/reboot proof, and does not imply broader native overlay or all-command interruption parity. Exact code head `fea7932aa6e86761fa71cc65b132a19a1cb4fa51` passed all six required gates in [workflow run #49154672933](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/49154672933). Group 8, Group 2, Batch 2 and Phase 4B remain open; PR #148 remains open/draft/unmerged and protected PRs #139 and #141 remain open/draft/unmerged and untouched.
