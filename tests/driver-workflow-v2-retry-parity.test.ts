@@ -227,7 +227,7 @@ describe("V2 durable needs-attention retry parity", () => {
       eventId: command.eventId, revision: 8, delivered: false,
       integrationId: "logbook.work-driver-events.v1", eventName: "work.driver-event-committed",
     });
-    const dailyId = "work:daily-business-km:" + encodeURIComponent("feature:vehicle:MH01ZZ3456") + ":" + new Date(Date.parse(shiftStartedAt) + 330 * 60_000).toISOString().slice(0, 10);
+    const dailyId = "work:daily-business-km:" + encodeURIComponent("feature:vehicle:MH01ZZ3456") + ":" + new Date(Date.parse(shiftStartedAt) + 330 * 60_000 - 4 * 60 * 60_000).toISOString().slice(0, 10);
     const daily = await browserDatabase.records.get(dailyId);
     expect(daily?.data).toMatchObject({
       kind: "daily_business_kilometres", vehicleId: "feature:vehicle:MH01ZZ3456",
