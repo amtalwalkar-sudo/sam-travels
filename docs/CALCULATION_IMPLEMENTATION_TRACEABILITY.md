@@ -435,3 +435,6 @@ PR #135 contains several unique acceptance and fail-closed behavior contribution
 - Replay verification now checks the correction envelope's persisted business date; correction creation writes that same effective date into the envelope, so valid idempotent replay succeeds while tampering is rejected.
 
 **Verification:** implementation and regression updates are committed; exact-head six-gate CI and focused Admin browser acceptance remain pending on the final successor SHA.
+
+- The legacy allocation-read fallback now carries `manualFailure` from the combined report into Full-Cost source completeness; `tests/full-cost-breakeven-allocation-read.test.ts` protects that propagation when `getCombinedReport` is not available.
+- The selected-period Driver Target is labelled as a period target, not a “prorated monthly target”; the browser acceptance assertion was updated to protect the clearer wording. The underlying startup-only proration and full later-month obligation remain unchanged.
