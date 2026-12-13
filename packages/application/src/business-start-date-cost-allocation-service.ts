@@ -153,7 +153,7 @@ export class BusinessStartDateCostAllocationService {
     const repositorySnapshotBefore = await this.snapshotBoundary?.capture();
     const [allRead, manualRead] = await Promise.allSettled([
       this.getReportForSources("all", false),
-      this.manualPreBusinessCosts ? this.manualPreBusinessCosts.listEntries() : Promise.resolve([] as readonly PreBusinessRecoverySourceV1[]),
+      this.manualPreBusinessCosts ? this.manualPreBusinessCosts.listEntries() : Promise.reject(new Error("business_start_date_manual_cost_source_unavailable")),
     ]);
     let baseline: BusinessStartDateCostAllocationReportV1 | undefined;
     let sources: Array<BusinessStartDateCostAllocationReportV1["result"]["sources"][number]> = [];
