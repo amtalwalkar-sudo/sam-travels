@@ -438,3 +438,21 @@ PR #135 contains several unique acceptance and fail-closed behavior contribution
 
 - The legacy allocation-read fallback now carries `manualFailure` from the combined report into Full-Cost source completeness; `tests/full-cost-breakeven-allocation-read.test.ts` protects that propagation when `getCombinedReport` is not available.
 - The selected-period Driver Target is labelled as a period target, not a “prorated monthly target”; the browser acceptance assertion was updated to protect the clearer wording. The underlying startup-only proration and full later-month obligation remain unchanged.
+
+
+## 2026-12-13 — PR #146 exact-head verification update
+
+This entry supersedes the pending-verification statements in the 2026-12-12 PR #135 preservation addendum above. PR #146 head `00c149ce243b84486fd60701b75283c685ee4bd6` passed all six required CI gates in workflow run [#49065309097](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/49065309097):
+
+| Required gate | Result |
+|---|---|
+| `web` | Passed |
+| `architecture` | Passed |
+| `android` | Passed |
+| Production geocoder verification | Passed |
+| Cross-platform encrypted backup restore | Passed |
+| Integrated regression gate | Passed |
+
+The Web job log confirms that `tests/full-cost-manual-recovery.test.ts` passed (1 test). The same job completed the rendered Admin persistence-failure acceptance for all listed Admin sections, including Pre-business cost, with unchanged read-back and successful retry. The rendered Performance calculations/dashboard end-to-end acceptance also passed. These are automated CI/rendered-browser results; they do not close the separate independent C-01/C-02/C-03 production-path review or physical-device/OEM acceptance.
+
+**Verification status:** the PR #146 preservation slice is automated-verified on the exact head above. The focused Full-Cost manual-recovery regression and Admin production-failure browser acceptance are no longer pending. Independent review remains open. PR #146 remains open, draft and unmerged; PR #135 and #138 remain open, draft and unmerged; PR #139 and #141 remain protected and untouched; Phase 4B Group 2 remains open. No merge, PR closure, or group/phase closure is authorized.
