@@ -441,3 +441,11 @@ Current PR #148 head `f7b7502dbe5e8ea099d4780b5373588fbd021cd2` passed all six r
 - Exact code head `15e02b05d71e109efbc1696f1906691c76ddb219` passed all six required gates in [workflow run #49110341684](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/49110341684): Architecture, Web/rendered PWA, Android/Room, Cross-platform encrypted backup restore, Production geocoder verification, and Integrated regression.
 
 This closes the identified stale-revision rejection/conflict-record parity gap only. Retry/interruption parity across every command and broader Group 8 acceptance remain open. Group 2, Batch 2 and Phase 4B remain open; PR #148 remains draft/unmerged and PRs #139 and #141 remain protected and untouched.
+
+
+## Group 8 — durable stale-conflict reopen parity (implemented; exact-head CI passed)
+
+- Extended the PWA/Dexie stale-revision test to close and reopen the real IndexedDB database, then reassert unchanged workflow snapshot, no pending intents/events/outbox rows, and exactly one unchanged durable stale-revision conflict record.
+- Added Android Room instrumentation test `DriverWorkflowStaleRevisionDurabilityParityTest.allTenStaleRevisionConflictsSurviveRoomCloseAndReopenWithoutPartialWrites`. It exercises all ten shared command-transition cases against a file-backed Room database, closes/reopens between each case, and rechecks conflict durability and absence of partial writes.
+- Exact PR #148 head `58d8fff935455b2ae06166bc1fe1ad02b30efe91` passed all six required gates in [workflow run #49116104813](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/49116104813): Architecture, Web/rendered PWA, Android/Room, Cross-platform encrypted backup restore, Production geocoder verification, and Integrated regression.
+- This closes only the database-reopen durability check for stale-revision conflicts across these ten command cases. Retry/interruption parity, other conflict/recovery paths, broader Group 8 lifecycle acceptance, and Group 2/Batch 2/Phase 4B remain open. PR #148 remains open/draft/unmerged; protected PRs #139 and #141 remain open/draft/unmerged and untouched. No merge or closure is implied.
