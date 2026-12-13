@@ -347,6 +347,7 @@ class DriverWorkflowV2RetryParityTest {
         "trip_create" -> "going_to_pickup"
         "start_ride" -> "trip_active"
         "end_ride" -> "shift_active"
+        "cancel_ride" -> "shift_active"
         "shift_end" -> "idle"
         else -> error("unsupported_test_event:$event")
     }
