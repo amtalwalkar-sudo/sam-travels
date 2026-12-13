@@ -482,3 +482,10 @@ This evidence is limited to the five named V2 commands. V2 `cancel_ride` and `sh
 - Exact code head `dc73000b40a05ed2f66d8ddf820b9765847a74e7` passed all six required gates in [workflow run #49139142822](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/49139142822).
 
 This evidence covers the seven named command types and does not establish retry/interruption parity for every command or every transition combination. Broader Group 8 lifecycle acceptance remains open. Group 2, Batch 2 and Phase 4B remain open; PR #148 remains open/draft/unmerged and protected PRs #139 and #141 remain open/draft/unmerged and untouched. No merge or closure is implied.
+
+## Group 8 — V2 retry failure classification survives reopen (2026-12-14)
+
+The V2 retry parity evidence now includes a failed second attempt, not only recovery from an initial `needs_attention` state. PWA/Dexie forces the real retry GPS-capture callback to fail with `gps_permission_denied`, verifies no partial event/outbox commit, closes/reopens IndexedDB, confirms the intent remains `needs_attention` with the same reason, and then retries successfully. The corresponding Room test verifies the persisted status/reason transition and close/reopen durability through the Room store before a successful completion; it does not claim to invoke the PWA GPS service. The seven covered command types are `shift_start`, `trip_create`, `start_ride`, `end_ride`, `shift_end`, `cancel_ride`, and `shift_rotate`. Cancellation obligation and shift-rotation projection/driver-lock assertions remain in place.
+
+Exact code head `63fedc8730aac410c6114745dacc7edf2bfa167a` passed all six required CI gates in [run #49149591130](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/49149591130). This is a bounded Group 8 subgap result, not Group 8 or Group 2 closure. Broader retry/interruption parity, all-transition coverage and the remaining Phase 4B acceptance requirements remain open.
+
