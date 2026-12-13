@@ -29,7 +29,7 @@ If the repository state differs from a prior report, use the actual current stat
 
 The following rules are mandatory:
 
-1. PR #139 remains open, draft, and unmerged until the project owner explicitly authorizes otherwise. Do not modify PR #139 as part of separate policy or implementation work unless the owner explicitly authorizes that exact change.
+1. PRs #139 and #141 remain open, draft, and unmerged until the project owner explicitly authorizes otherwise. Do not modify either protected PR's branch, commits, files, or metadata as part of separate policy or implementation work unless the owner explicitly authorizes that exact change.
 2. Phase 4B Group 2 remains open until explicit owner authorization to close it.
 3. Do not merge or close any PR, close any group or phase, or declare any group/phase complete without explicit owner authorization.
 4. Do not expand scope, introduce new product behavior, or replace the existing plan without explicit owner authorization.
@@ -252,7 +252,7 @@ For each of the six required gates: actual job name, run/job result, tested SHA,
 
 ### GUARDRAILS
 - Whether scope changed (must remain no unless authorized).
-- PR #139 open/draft/unmerged.
+- PRs #139 and #141 open/draft/unmerged and untouched.
 - Group 2 open.
 - No unauthorized merge, closure, or phase/group completion.
 
