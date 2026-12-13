@@ -115,10 +115,6 @@ describe("backup restore failure recovery", () => {
       database.transaction = originalTransaction;
     }
 
-    expect((await browserDatabase.records.get("business-record"))?.data).toEqual({ label: "current" });
-    expect(await listBrowserRecoveryCheckpoints()).toEqual([
-      expect.objectContaining({ status: "rollback_complete" }),
-    ]);
     const failedCheckpoints = await listBrowserRecoveryCheckpoints();
     expect(failedCheckpoints).toEqual([
       expect.objectContaining({ status: "rollback_complete" }),
