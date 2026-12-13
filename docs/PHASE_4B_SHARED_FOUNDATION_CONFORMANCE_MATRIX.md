@@ -460,3 +460,14 @@ This closes the identified stale-revision rejection/conflict-record parity gap o
 - Exact code head `3c77ea045dfb3c4aee36d2ff9bff18d21ea411c5` passed all six required gates in [run #49121555135](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/49121555135).
 
 This evidence closes only the legacy terminal-alias retry/reopen subgap. It does not prove V2 retry/interruption parity across the other command transitions, full cross-surface lifecycle acceptance, Group 8 completion, or Group 2/Batch 2/Phase 4B completion. PR #148 remains draft/unmerged; PRs #139 and #141 remain protected and untouched.
+
+
+## Expanded evidence — V2 durable needs-attention retry/reopen parity (five core commands)
+
+- PWA/Dexie: `tests/driver-workflow-v2-retry-parity.test.ts::reopens and retries each core V2 lifecycle command without partial commits` verifies a durable `needs_attention` intent survives IndexedDB close/reopen and is retried through `DriverWorkflowService.retry`. It checks no pre-retry event/outbox partial write and then checks the recorded intent, next revision, event and undelivered outbox row.
+- Android/Room: `DriverWorkflowV2RetryParityTest.coreV2CommandsPersistNeedsAttentionAcrossRoomReopenAndRetryWithPwaParity` uses a file-backed Room database, verifies the stored reason/status after reopen, reactivates and completes, then checks matching state/revision/event/outbox outcomes.
+- Covered V2 command sequence: `shift_start`, `trip_create`, `start_ride`, `end_ride`, `shift_end`; both runtimes finish idle at revision 5 with five events and five undelivered outbox rows.
+- The Android assertion was corrected to read the actual Room outbox envelope (fields are top-level, not nested under `data`). This was a test-fixture/assertion correction only; production code and safeguards were unchanged.
+- Exact code head `63c510a7d4bad2a91b9362460802f6ee8454b4d2` passed all six required gates in [run #49128788609](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/49128788609).
+
+This evidence is limited to the five named V2 commands. V2 `cancel_ride` and `shift_rotate` retry/reopen are not covered by this slice. It does not establish retry/interruption parity for every command or broader Group 8 acceptance. Group 2, Batch 2 and Phase 4B remain open; PR #148 remains open/draft/unmerged and protected PRs #139 and #141 remain open/draft/unmerged and untouched. No merge or closure is implied.
