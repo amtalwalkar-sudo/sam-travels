@@ -238,4 +238,72 @@ describe("V2 durable needs-attention retry parity", () => {
     expect(locked?.data).toMatchObject({ driverId: "v2-rotate-retry-driver", lockedShiftId: command.eventId });
   });
 
+
+  it("resumes persisted core V2 commands after an IndexedDB restart", async () => {
+    const base = Date.now() - 5_000;
+    const createdAt = new Date(base - 60_000).toISOString();
+    await browserDatabase.records.bulkPut([
+      { id: "feature:driver-records:driver:v2-startup-driver", schemaVersion: 1, createdAt, updatedAt: createdAt,
+        source: "web", revision: 1, data: { schemaVersion: 1, driverId: "v2-startup-driver", name: "Startup Driver", lifecycleState: "active" } },
+      { id: "feature:driver-records:assignment:v2-startup-driver", schemaVersion: 1, createdAt, updatedAt: createdAt,
+        source: "web", revision: 1, data: { schemaVersion: 1, driverId: "v2-startup-driver", assignments: [
+          { assignmentId: "v2-startup-assignment", vehicleId: "feature:vehicle:MH01ZZ4567", assignedAt: createdAt },
+        ] } },
+      { id: "feature:vehicle:MH01ZZ4567", schemaVersion: 1, createdAt, updatedAt: createdAt,
+        source: "web", revision: 1, data: { schemaVersion: 1, registrationNumber: "MH01ZZ4567", make: "Make",
+          model: "Model", vehicleType: "Sedan", fuelType: "Petrol", yearOfManufacture: 2024, ownership: "Owned", lifecycleState: "active" } },
+    ]);
+
+    let repository = new DexieDriverWorkflowRepository();
+    await new WorkDriverSelectionService(new DexieRecordRepository(), repository).selectDriver("v2-startup-driver");
+    const commands = [
+      { type: "shift_start" as const, id: "v2-startup-shift-start", odometer: { schemaVersion: 1 as const, readingKm: 1000 } },
+      { type: "trip_create" as const, id: "v2-startup-trip-create", odometer: undefined },
+      { type: "start_ride" as const, id: "v2-startup-ride-start", odometer: undefined },
+      { type: "end_ride" as const, id: "v2-startup-ride-end", odometer: undefined },
+      { type: "shift_end" as const, id: "v2-startup-shift-end", odometer: { schemaVersion: 1 as const, readingKm: 1100, businessKm: 100 } },
+    ];
+
+    for (const [index, item] of commands.entries()) {
+      const transitionAt = new Date(base + index * 1_000).toISOString();
+      const before = await repository.getSnapshot();
+      const command = createDriverCommandV2(before, item.type, "pwa", item.id, transitionAt, item.odometer);
+      await repository.queueIntent({ command, status: "pending_location", createdAt: transitionAt, updatedAt: transitionAt });
+      expect(await repository.getIntent(item.id)).toMatchObject({ status: "pending_location" });
+      expect(await repository.listEvents()).toHaveLength(before.revision);
+      expect(await browserDatabase.driverOutbox.count()).toBe(before.revision);
+
+      // A new service instance and reopened IndexedDB model a PWA restart.
+      await browserDatabase.close();
+      await browserDatabase.open();
+      repository = new DexieDriverWorkflowRepository();
+      const resumedService = new DriverWorkflowService(repository, {
+        capture: async (at) => gpsAt(at),
+      });
+      await resumedService.resumePendingBackground(item.id);
+
+      let recovered = await repository.getIntent(item.id);
+      for (let attempt = 0; attempt < 100 && recovered?.status !== "recorded"; attempt += 1) {
+        await new Promise(resolve => setTimeout(resolve, 10));
+        recovered = await repository.getIntent(item.id);
+      }
+      expect(recovered, item.id).toMatchObject({ status: "recorded" });
+      const after = await repository.getSnapshot();
+      expect(after.revision, item.id).toBe(before.revision + 1);
+      expect(await repository.listEvents()).toHaveLength(before.revision + 1);
+      expect((await repository.listEvents()).find(event => event.eventId === item.id)).toMatchObject({
+        revision: before.revision + 1,
+        command: { eventType: item.type },
+      });
+      expect(await browserDatabase.driverOutbox.get("driver-state:" + (before.revision + 1))).toMatchObject({
+        eventId: item.id, revision: before.revision + 1, delivered: false,
+        integrationId: "logbook.work-driver-events.v1", eventName: "work.driver-event-committed",
+      });
+    }
+
+    expect(await repository.getSnapshot()).toMatchObject({ state: "idle", revision: 5 });
+    expect(await repository.listEvents()).toHaveLength(5);
+    expect(await browserDatabase.driverOutbox.count()).toBe(5);
+  });
+
 });
