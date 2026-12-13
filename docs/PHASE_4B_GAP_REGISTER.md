@@ -341,3 +341,15 @@ The browser persistence owner was audited alongside the Room tree. All eight pro
 | `local-diagnostics.ts` | Diagnostic insertion and retention pruning are separate best-effort operations, not part of authoritative business transactions. Failures are intentionally swallowed so diagnostics cannot change business outcomes. | `tests/local-diagnostics.test.ts` covers bounded sanitized retention and successful workflow commits when diagnostic storage is unavailable. No cross-row diagnostic atomicity is claimed. |
 
 **Browser inventory disposition:** all direct Dexie transaction owners in the browser storage package are classified as multi-row business commits, single-row updates, consistent reads, schema upgrades, or best-effort diagnostics. The browser workflow and feature-record tests are distinct evidence from Room instrumentation; neither runtime's evidence is substituted for the other.
+
+
+## Group 2 — Room Timeline reconciliation recovery (consolidated from PR #145)
+
+- `TimelineEnrichmentReconciliationRecoveryTest.eventLocationQueueRecoversPartialBatchAfterRoomReopenAndRetry` injects failure on the second independent derived queue insert, then proves the first record remains durable and replay after Room reopen inserts only the missing record.
+- `TimelineEnrichmentReconciliationRecoveryTest.legacyTimelineRowNormalizationRecoversAfterPartialBatchFailureAndReopen` injects failure during per-record legacy normalization, then proves durable partial progress and exactly-once completion after reopen/retry.
+- These loops have resumable per-record semantics, not all-or-nothing batch atomicity. This evidence does not claim otherwise and does not close Group 2.
+
+## Group 2 — completed-ride financial submission side-record rollback (consolidated from PR #147)
+
+- `RoomWorkflowSideRecordAtomicityTest.completedRideFinancialSubmissionSideRecordFailuresRollbackAcrossRoomReopenAndRetry` extends the existing continuation-insert failure proof with independent failures at the completed-ride obligation update and canonical form working-copy update. Both cases prove the obligation remains pending, the saved draft remains in progress, and no continuation is committed after Room reopen; retry commits all three records together.
+- This is distinct from cancellation-fee submission evidence and retains PR #147's unique failure boundaries. Group 2 remains open.
