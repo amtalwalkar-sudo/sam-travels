@@ -3,7 +3,7 @@
 **Latest Batch 2 implementation checkpoint:** PR #120 branch `feature/phase4b-batch2-durability-parity`, stacked on Batch 3 closeout head `7f23642d40ff7cfd1a4d21f264e00e314305a2f5` from PR #119, was merged on 2026-12-07. The merge is a repository-history fact, not proof that every assigned Batch 2 gap is closed.  
 **Batch 2 plan:** [Phase 4B Batch 2 Execution Plan](PHASE_4B_BATCH_2_EXECUTION_PLAN.md).  
 **Prior Batch 3 evidence:** inventory reconciliation `6fade10be9afbbec65331aa04f225d6f07e7f99b`; browser upgrade abort/retry test `3c8b9b21089d6bbbecff13f2a1d374e5ebabd276` (assertion hardening `947f756d2b460f6cce39b6518ba971dd2946d746`).  
-**Status:** Batch 3 is closed. Batch 2 is active; Group 1 is closed as an audit-only item, while Groups 2–8 remain open/partial pending their distinct production-path acceptance evidence. Latest completed PR #148 verification: head `f7b7502dbe5e8ea099d4780b5373588fbd021cd2` passed all six required CI gates in [run #49094751146](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/49094751146). The previous `4437ab8` run remains valid for that earlier checkpoint only. The current exact-head verification includes the cross-runtime Timeline due-batch ordering implementation and its PWA/Room regressions. Batch 4 remains untouched. Phase 4B remains open.
+**Status:** Batch 3 is closed. Batch 2 is active; Group 1 is closed as an audit-only item, while Groups 2–8 remain open/partial pending their distinct production-path acceptance evidence. Latest completed code-head verification: PR #148 head `bde338f995976016a49d22975ddda608a5ef6da0` passed all six required CI gates in [run #49103217498](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/49103217498). This code head includes cross-runtime Timeline due-batch ordering and expanded PWA/Room committed-command parity assertions. A documentation update now records this evidence and requires its own exact-head rerun. Batch 4 remains untouched. Phase 4B remains open.
 **Authority:** [Conformance Matrix](PHASE_4B_SHARED_FOUNDATION_CONFORMANCE_MATRIX.md), [Execution Plan and Scope Guardrails](PHASE_4B_EXECUTION_AND_SCOPE_GUARDRAILS.md), and normative owner contracts.
 
 This register consolidates the currently documented gaps. It is deliberately conservative: an item is not marked closed merely because a related test exists or the latest CI checkpoint is green. Each item must be rechecked against production source and updated with commit/test evidence as it is completed.
@@ -441,3 +441,15 @@ Historical entries below retain their original candidate SHA and contemporaneous
 ## Group 7 — exact-head due-order parity verification update (2026-12-13)
 
 PR #148 documentation-inclusive head `f7b7502dbe5e8ea099d4780b5373588fbd021cd2` passed all six required CI gates in [workflow run #49094751146](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/49094751146). This run validates the PWA and Room due-batch ordering changes and their dedicated regressions on that exact head. The six successful jobs were Architecture, Web/rendered PWA, Android/Room, Cross-platform encrypted backup restore, Production geocoder verification, and Integrated regression. This closes only the identified due-batch ordering divergence; Group 7 remains open for broader retry/replay ordering and offline/resume acceptance. Group 2, Batch 2 and Phase 4B remain open.
+
+
+## Group 8 — per-command committed outcome parity (implemented; code-head CI passed)
+
+The PWA and Room production tests now compare every supported command transition exercised by the existing V2 and legacy scenarios against the shared `commandTransitionCases` fixture. For each command they assert the prior and next business state, workflow version, committed event revision, expected revision increment, and the corresponding undelivered outbox record (ID, event ID, revision, integration ID and event name).
+
+- PWA tests: `tests/driver-workflow-v2.test.ts` and `tests/driver-workflow-legacy-parity.test.ts`.
+- Room tests: `DriverWorkflowV2Test.kt` and `DriverWorkflowLegacyParityTest.kt`. The Android instrumentation setup stages and reads the same shared parity fixture.
+- Code head: `bde338f995976016a49d22975ddda608a5ef6da0`.
+- [Run #49103217498](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/49103217498) passed all six required gates on that exact code head: Architecture, Web/rendered PWA, Android/Room, Cross-platform encrypted backup restore, Production geocoder verification, and Integrated regression.
+
+This closes the identified committed happy-path outcome parity gap only. Stale-revision, retry and interruption parity across every command and broader Group 8 acceptance remain open. Group 2, Batch 2 and Phase 4B remain open. PR #148 remains open/draft/unmerged; PRs #139 and #141 remain protected, open/draft/unmerged and untouched. No merge or closure is implied.
