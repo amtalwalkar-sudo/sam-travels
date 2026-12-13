@@ -507,3 +507,12 @@ This closes only the V2 needs-attention retry/reopen parity subgap for these fiv
 - Exact code head `dc73000b40a05ed2f66d8ddf820b9765847a74e7` passed all six required CI gates in [run #49139142822](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/49139142822): Web/rendered PWA, Architecture, Android/Room instrumentation, Production geocoder verification, Cross-platform encrypted backup restore, and Integrated regression.
 
 This expands V2 durable retry/reopen evidence to these seven named command types only. It does not prove every command/transition combination, every interruption point, or full Group 8 acceptance. Group 2, Batch 2 and Phase 4B remain open. PR #148 remains open/draft/unmerged; PRs #139 and #141 remain protected, open/draft/unmerged and untouched. No merge or closure is implied.
+
+## Expanded evidence — V2 failed-retry reason survives database reopen (2026-12-14)
+
+- PWA/Dexie: the seven-command V2 retry parity scenarios now force the GPS capture callback to fail with `gps_permission_denied` during a retry. The test checks that the intent returns to durable `needs_attention` with that failure reason, that no event/outbox partial commit is created by the failed retry, and that the reason remains after IndexedDB close/reopen before a subsequent successful retry.
+- Android/Room: `DriverWorkflowV2RetryParityTest` exercises the corresponding persisted `needs_attention` status/reason transition through the Room store, closes/reopens the file-backed database, verifies the reason remains, and then completes the retry. This is a Room persistence-transition test; it does not invoke the PWA GPS callback.
+- Covered command types: `shift_start`, `trip_create`, `start_ride`, `end_ride`, `shift_end`, `cancel_ride`, and `shift_rotate`. Existing scenario assertions remain, including cancellation-fee obligation preservation and shift-rotation daily-distance projection/selected-driver lock transfer.
+- Exact code head `63fedc8730aac410c6114745dacc7edf2bfa167a` passed all six required CI gates in [workflow run #49149591130](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/49149591130).
+- This closes only the tested failed-retry reason persistence/reopen subgap for these seven scenarios. It does not prove all retry/interruption combinations, every command transition, or full Group 8 acceptance. Group 2, Batch 2 and Phase 4B remain open; PR #148 remains open/draft/unmerged and PRs #139 and #141 remain protected, open/draft/unmerged and untouched.
+
