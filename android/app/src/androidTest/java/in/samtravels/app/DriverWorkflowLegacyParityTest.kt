@@ -73,10 +73,30 @@ class DriverWorkflowLegacyParityTest {
                 val eventType = commands.getString(commandIndex)
                 val id = row.getString("id") + "-" + eventType
                 DriverWorkflowStore.queue(db, command(id, eventType, state, revision), Instant.parse(transitionAt))
+                val priorState = state
                 val next = DriverWorkflowStore.complete(db, id, gps(), Instant.parse(transitionAt))
+                val expected = (0 until fixture.getJSONArray("commandTransitionCases").length())
+                    .map { fixture.getJSONArray("commandTransitionCases").getJSONObject(it) }
+                    .first { it.getString("eventType") == eventType }
                 state = next.getString("state")
                 revision = next.getInt("revision")
-                assertEquals(row.getString("id") + ":" + eventType, expectedStates.getString(commandIndex), state)
+                assertEquals(row.getString("id") + ":" + eventType, expected.getString("to"), state)
+                assertEquals(expected.getString("from"), priorState)
+                val event = DriverWorkflowStore.listEvents(db).single { it.optString("eventId") == id }
+                val committedCommand = event.getJSONObject("command")
+                assertEquals(expected.getString("from"), committedCommand.getString("expectedPriorState"))
+                assertEquals(expected.getInt("workflowVersion"), committedCommand.optInt("workflowVersion", 1))
+                assertEquals(revision, event.getInt("revision"))
+                assertEquals(committedCommand.getInt("expectedRevision") + 1, revision)
+                val outboxRow = db.records().get("driver-outbox:$revision")
+                    ?: throw AssertionError("missing_driver_outbox:$revision")
+                val outbox = JSONObject(outboxRow.json)
+                assertEquals("driver-state:$revision", outbox.getString("id"))
+                assertEquals(id, outbox.getString("eventId"))
+                assertEquals(revision, outbox.getInt("revision"))
+                assertEquals("logbook.work-driver-events.v1", outbox.getString("integrationId"))
+                assertEquals("work.driver-event-committed", outbox.getString("eventName"))
+                assertTrue(!outbox.getBoolean("delivered"))
             }
             assertEquals(row.getString("id"), row.getInt("expectedRevision"), revision)
             assertEquals(2, db.logBookEvents().list().size)

@@ -74,7 +74,23 @@ describe("legacy workflow commands and invalid-transition PWA/Room parity", () =
         const intent = legacyCommand(eventType, snapshot.state, snapshot.revision, row.id + "-" + eventType);
         await repository.queueIntent(intent);
         snapshot = await repository.completeIntent(intent.command.eventId, gps, at);
-        expect(snapshot.state, row.id + ":" + eventType).toBe(row.expectedStates[index]);
+        const expected = parity.commandTransitionCases.find(item => item.eventType === eventType);
+        expect(expected, eventType).toBeDefined();
+        if (!expected) throw new Error("parity_fixture_command_missing:" + eventType);
+        expect(snapshot.state, row.id + ":" + eventType).toBe(expected.to);
+        const event = (await repository.listEvents()).find(item => item.eventId === intent.command.eventId);
+        expect(event).toBeDefined();
+        if (!event) throw new Error("parity_event_missing:" + intent.command.eventId);
+        expect(event.command.expectedPriorState).toBe(expected.from);
+        expect(event.command.workflowVersion ?? 1).toBe(expected.workflowVersion);
+        expect(event.revision).toBe(snapshot.revision);
+        expect(event.revision).toBe(intent.command.expectedRevision + 1);
+        const outbox = await browserDatabase.driverOutbox.get("driver-state:" + event.revision);
+        expect(outbox).toMatchObject({
+          id: "driver-state:" + event.revision, eventId: intent.command.eventId,
+          revision: event.revision, delivered: false, integrationId: "logbook.work-driver-events.v1",
+          eventName: "work.driver-event-committed",
+        });
       }
       expect(snapshot.revision, row.id).toBe(row.expectedRevision);
       expect(await repository.listEvents()).toHaveLength(2);

@@ -21,6 +21,30 @@ const records=[
 ];
 const gpsAt=(fixAt:string):GpsFix=>({latitude:19.076,longitude:72.8777,horizontalAccuracyM:8,fixAt,provider:"browser-geolocation"});
 
+async function expectCommandParity(
+ repository: DexieDriverWorkflowRepository,
+ eventId: string,
+ snapshot: Awaited<ReturnType<DexieDriverWorkflowRepository["getSnapshot"]>>,
+) {
+ const event=(await repository.listEvents()).find(row=>row.eventId===eventId);
+ expect(event, eventId).toBeDefined();
+ if(!event) throw new Error("parity_event_missing:"+eventId);
+ const expected=parity.commandTransitionCases.find(row=>row.eventType===event.command.eventType);
+ expect(expected, event.command.eventType).toBeDefined();
+ if(!expected) throw new Error("parity_fixture_command_missing:"+event.command.eventType);
+ expect(snapshot.state).toBe(expected.to);
+ expect(event.command.expectedPriorState).toBe(expected.from);
+ expect(event.command.workflowVersion??1).toBe(expected.workflowVersion);
+ expect(event.revision).toBe(snapshot.revision);
+ expect(event.revision).toBe(event.command.expectedRevision+1);
+ const outbox=await browserDatabase.driverOutbox.get("driver-state:"+event.revision);
+ expect(outbox).toMatchObject({
+  id:"driver-state:"+event.revision,eventId,revision:event.revision,delivered:false,
+  integrationId:"logbook.work-driver-events.v1",eventName:"work.driver-event-committed",
+ });
+}
+
+
 describe("version 2 Work trip lifecycle",()=>{
  it("applies the Asia/Kolkata 04:00 operational date boundary exactly",()=>{
   expect(operationalDateAt("2026-11-08T22:29:59.000Z")).toBe("2026-11-08");
@@ -78,7 +102,9 @@ describe("version 2 Work trip lifecycle",()=>{
    const snapshot=await repository.getSnapshot();
    const command=createDriverCommandV2(snapshot,type,"pwa",id,transitionAt,odometer,rotation);
    await repository.queueIntent({command,status:"pending_location",createdAt:transitionAt,updatedAt:transitionAt});
-   return repository.completeIntent(id,gpsAt(transitionAt),new Date(Date.parse(transitionAt)+1_000).toISOString());
+   const committed=await repository.completeIntent(id,gpsAt(transitionAt),new Date(Date.parse(transitionAt)+1_000).toISOString());
+   await expectCommandParity(repository,id,committed);
+   return committed;
   };
   await send("shift_start","boundary-shift-start",startedAt,{schemaVersion:1,readingKm:45_000});
   await send("trip_create","boundary-trip-create",at(-60));
@@ -123,6 +149,7 @@ describe("version 2 Work trip lifecycle",()=>{
    const command=createDriverCommandV2(snapshot,type,"pwa",id,fixAt,odometer);
    const result=await service.dispatch(command);
    expect(result.status).toBe("recorded");
+   await expectCommandParity(repository,id,result.snapshot);
    return result.snapshot;
   };
   await send("shift_start","shift-v2",0,45000);
