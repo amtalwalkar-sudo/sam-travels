@@ -357,3 +357,15 @@ Key evidence distinctions:
 The browser owner inventory is maintained alongside the Room inventory in the Gap Register. It covers Dexie feature-record CAS batches, feature extension migration/publication, driver workflow queue/completion, backup snapshot/restore, schema upgrades, and the single-row/best-effort paths. Browser automated evidence remains explicitly distinct from Room instrumentation evidence; no cross-runtime substitution is claimed.
 
 **Disposition:** both persistence-adapter source inventories are complete. Group 2 remains open pending exact-head Android instrumentation, all six required CI gates, and the broader acceptance requirements.
+
+
+## Group 2 — consolidated Timeline and completed-ride financial recovery evidence
+
+| Production owner | Failure boundary | Recovery proof | Source contribution |
+|---|---|---|---|
+| `TimelineEnrichmentStore.enqueueDriverEventLocations` | Second ordered derived queue insert | Durable first row; Room reopen; replay inserts only the missing row without revising the first | PR #145 |
+| `TimelineEnrichmentStore.normalizeLegacyNetworkDisabledRows` | Second ordered legacy-row rewrite | Durable per-record progress; Room reopen; replay normalizes the remaining row exactly once | PR #145 |
+| `DriverTripFinancialStore.submit` | Completed-ride obligation update | Obligation/draft/continuation remain unchanged across reopen; retry commits together | PR #147 |
+| `DriverTripFinancialStore.submit` | Canonical form working-copy update | Obligation/draft/continuation remain unchanged across reopen; retry commits together | PR #147 |
+
+Timeline reconciliation is intentionally resumable per record, not an all-or-nothing batch. These targeted proofs preserve independent failure boundaries; Group 2 remains open.
