@@ -101,10 +101,12 @@ class DriverWorkflowV2RetryParityTest {
                 assertEquals(event, eventRow.getJSONObject("command").getString("eventType"))
                 val outbox = durable.records().get("driver-outbox:${index + 1}")
                 assertNotNull(outbox)
-                val outboxData = JSONObject(outbox!!.json).getJSONObject("data")
+                val outboxData = JSONObject(outbox!!.json)
                 assertEquals(id, outboxData.getString("eventId"))
                 assertEquals(index + 1, outboxData.getInt("revision"))
+                assertEquals("logbook.work-driver-events.v1", outboxData.getString("integrationId"))
                 assertEquals("work.driver-event-committed", outboxData.getString("eventName"))
+                assertTrue(!outboxData.getBoolean("delivered"))
                 val recorded = DriverWorkflowStore.listIntents(durable).single {
                     it.getJSONObject("command").getString("eventId") == id
                 }
