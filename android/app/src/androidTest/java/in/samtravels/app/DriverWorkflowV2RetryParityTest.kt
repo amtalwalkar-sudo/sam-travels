@@ -1,5 +1,4 @@
 package `in`.samtravels.app
-
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -11,7 +10,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-
 @RunWith(AndroidJUnit4::class)
 class DriverWorkflowV2RetryParityTest {
     @Test fun coreV2CommandsPersistNeedsAttentionAcrossRoomReopenAndRetryWithPwaParity() {
@@ -22,7 +20,6 @@ class DriverWorkflowV2RetryParityTest {
         var durable = builder.build()
         val base = java.time.Instant.now().minusSeconds(10)
         val created = base.minusSeconds(60).toString()
-
         fun putRecord(id: String, data: JSONObject) {
             val envelope = JSONObject().put("id", id).put("schemaVersion", 1)
                 .put("createdAt", created).put("updatedAt", created).put("source", "android")
@@ -40,7 +37,6 @@ class DriverWorkflowV2RetryParityTest {
             }
             return value
         }
-
         try {
             putRecord("work:selected-driver", JSONObject().put("schemaVersion", 1).put("driverId", "v2-retry-driver"))
             putRecord("identity:driver-person-link:v2-retry-driver",
@@ -61,7 +57,6 @@ class DriverWorkflowV2RetryParityTest {
                     .put("make", "Make").put("model", "Model").put("vehicleType", "Sedan")
                     .put("fuelType", "Petrol").put("yearOfManufacture", 2024)
                     .put("ownership", "Owned").put("lifecycleState", "active"))
-
             val cases = listOf(
                 Triple("v2-retry-shift-start", "shift_start", "idle"),
                 Triple("v2-retry-trip-create", "trip_create", "shift_active"),
@@ -78,7 +73,6 @@ class DriverWorkflowV2RetryParityTest {
                 assertEquals(index, before.getInt("revision"))
                 assertTrue(DriverWorkflowStore.listEvents(durable).none { it.optString("eventId") == id })
                 assertTrue(durable.records().list().none { it.id == "driver-outbox:${index + 1}" })
-
                 durable.close()
                 durable = builder.build()
                 val persisted = DriverWorkflowStore.listIntents(durable).single {
@@ -129,7 +123,6 @@ class DriverWorkflowV2RetryParityTest {
                 }
                 assertEquals("recorded", recorded.getString("status"))
             }
-
             assertEquals("idle", DriverWorkflowStore.snapshot(durable).getString("state"))
             assertEquals(5, DriverWorkflowStore.snapshot(durable).getInt("revision"))
             assertEquals(5, DriverWorkflowStore.listEvents(durable).size)
@@ -139,8 +132,6 @@ class DriverWorkflowV2RetryParityTest {
             context.deleteDatabase(databaseName)
         }
     }
-
-
     @Test fun v2CancelRideNeedsAttentionSurvivesRoomReopenAndRetriesItsFinancialObligation() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val databaseName = "driver-workflow-v2-cancel-retry.db"
@@ -151,7 +142,6 @@ class DriverWorkflowV2RetryParityTest {
         val created = base.minusSeconds(60).toString()
         val driverId = "v2-cancel-retry-driver"
         val personId = "v2-cancel-retry-person"
-
         fun putRecord(id: String, data: JSONObject) {
             val envelope = JSONObject().put("id", id).put("schemaVersion", 1)
                 .put("createdAt", created).put("updatedAt", created).put("source", "android")
@@ -166,7 +156,6 @@ class DriverWorkflowV2RetryParityTest {
             if (event == "shift_start") value.put("odometer", JSONObject().put("schemaVersion", 1).put("readingKm", 2000))
             return value
         }
-
         try {
             putRecord("work:selected-driver", JSONObject().put("schemaVersion", 1).put("driverId", driverId))
             putRecord("identity:driver-person-link:$driverId",
@@ -187,7 +176,6 @@ class DriverWorkflowV2RetryParityTest {
                     .put("make", "Make").put("model", "Model").put("vehicleType", "Sedan")
                     .put("fuelType", "Petrol").put("yearOfManufacture", 2024)
                     .put("ownership", "Owned").put("lifecycleState", "active"))
-
             val cases = listOf(
                 Triple("v2-cancel-retry-shift-start", "shift_start", "idle"),
                 Triple("v2-cancel-retry-trip-create", "trip_create", "shift_active"),
@@ -201,7 +189,6 @@ class DriverWorkflowV2RetryParityTest {
                 assertEquals(index, DriverWorkflowStore.snapshot(durable).getInt("revision"))
                 assertTrue(DriverWorkflowStore.listEvents(durable).none { it.optString("eventId") == id })
                 assertTrue(durable.records().list().none { it.id == "driver-outbox:${index + 1}" })
-
                 durable.close()
                 durable = builder.build()
                 val persisted = DriverWorkflowStore.listIntents(durable).single {
@@ -234,7 +221,6 @@ class DriverWorkflowV2RetryParityTest {
                 }
                 assertEquals("recorded", recorded.getString("status"))
             }
-
             assertEquals("shift_active", DriverWorkflowStore.snapshot(durable).getString("state"))
             assertEquals(3, DriverWorkflowStore.snapshot(durable).getInt("revision"))
             val obligation = JSONObject(durable.records().get("work:trip-financial-obligation:v2-cancel-retry-trip-create")!!.json)
@@ -250,7 +236,6 @@ class DriverWorkflowV2RetryParityTest {
             context.deleteDatabase(databaseName)
         }
     }
-
     @Test fun v2ShiftRotationNeedsAttentionSurvivesRoomReopenAndRetriesProjectionAndDriverLock() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val databaseName = "driver-workflow-v2-rotation-retry.db"
@@ -271,14 +256,12 @@ class DriverWorkflowV2RetryParityTest {
         val shiftContext = JSONObject().put("schemaVersion", 1).put("driverId", driverId)
             .put("assignmentId", "v2-rotate-retry-assignment").put("vehicleId", vehicleId)
             .put("selectionRevision", 1).put("driverRevision", 1).put("vehicleRevision", 1).put("assignmentRevision", 1)
-
         fun putRecord(id: String, data: JSONObject) {
             val envelope = JSONObject().put("id", id).put("schemaVersion", 1)
                 .put("createdAt", created).put("updatedAt", created).put("source", "android")
                 .put("revision", 1).put("data", data)
             durable.records().put(StoredRecord(id, envelope.toString(), 1, created))
         }
-
         try {
             DriverWorkflowIdentityTestFixtures.seed(durable, driverId, personId)
             putRecord("work:selected-driver", JSONObject().put("schemaVersion", 1)
@@ -309,12 +292,10 @@ class DriverWorkflowV2RetryParityTest {
                 .put("expectedPriorState", "shift_active").put("expectedRevision", 7).put("idempotencyKey", id)
                 .put("odometer", JSONObject().put("schemaVersion", 1).put("readingKm", 1100).put("businessKm", 100))
                 .put("rotation", rotation)
-
             DriverWorkflowStore.queue(durable, command, transitionAt)
             DriverWorkflowStore.markNeedsAttention(durable, id, "location_unavailable")
             assertEquals(0, DriverWorkflowStore.listEvents(durable).size)
             assertTrue(durable.records().list().none { it.id == "driver-outbox:8" })
-
             durable.close()
             durable = builder.build()
             val persisted = DriverWorkflowStore.listIntents(durable).single {
@@ -367,7 +348,6 @@ class DriverWorkflowV2RetryParityTest {
             context.deleteDatabase(databaseName)
         }
     }
-
     private fun priorStateFor(event: String): String = when (event) {
         "shift_start" -> "shift_active"
         "trip_create" -> "going_to_pickup"
