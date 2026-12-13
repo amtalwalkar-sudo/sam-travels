@@ -77,6 +77,10 @@ function createService(options: { settlement?: boolean; overlap?: boolean; recor
   );
 }
 describe("BusinessStartDateCostAllocationService", () => {
+  it("reports the manual recovery source as unavailable when it is not configured", async () => {
+    const report = await createService().getCombinedReport();
+    expect(report.manualFailure).toBe("business_start_date_manual_cost_source_unavailable");
+  });
   it("reads EMI allocation without touching Compliance records or correction chains", async () => {
     let complianceReads = 0;
     const report = await createService({
