@@ -90,15 +90,6 @@ class DriverWorkflowV2RetryParityTest {
                 assertEquals("needs_attention", retryFailure.getString("status"))
                 assertEquals("gps_permission_denied", retryFailure.getString("reason"))
                 DriverWorkflowStore.reactivate(durable, id)
-                DriverWorkflowStore.markNeedsAttention(durable, id, "gps_permission_denied")
-                durable.close()
-                durable = builder.build()
-                val retryFailure = DriverWorkflowStore.listIntents(durable).single {
-                    it.getJSONObject("command").getString("eventId") == id
-                }
-                assertEquals("needs_attention", retryFailure.getString("status"))
-                assertEquals("gps_permission_denied", retryFailure.getString("reason"))
-                DriverWorkflowStore.reactivate(durable, id)
                 val committed = DriverWorkflowStore.complete(
                     durable, id,
                     JSONObject().put("latitude", 19.076).put("longitude", 72.8777)
