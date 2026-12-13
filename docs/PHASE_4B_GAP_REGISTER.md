@@ -463,3 +463,14 @@ This closes the identified committed happy-path outcome parity gap only. Stale-r
 - Code head: `15e02b05d71e109efbc1696f1906691c76ddb219`. [Workflow run #49110341684](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/49110341684) completed successfully on this exact head. All six gates passed: Architecture, Web/rendered PWA, Android/Room, Cross-platform encrypted backup restore, Production geocoder verification, and Integrated regression. Android also completed the full Gradle build, focused GPS lifecycle contract test, and required Room/workflow/backup reliability instrumentation step.
 
 This supersedes the earlier statement that stale-revision parity across the ten supported commands remained untested. It closes only the stale-revision rejection/conflict-record parity gap described above. Retry/interruption parity across all commands, broader cross-surface lifecycle acceptance, and Group 8 as a whole remain open. Group 2, Batch 2 and Phase 4B remain open. PR #148 remains open/draft/unmerged; PRs #139 and #141 remain protected, open/draft/unmerged and untouched. No merge or closure is implied.
+
+
+## Group 8 — durable stale-conflict reopen parity (implemented; exact-head CI passed)
+
+The stale-revision rejection tests now verify persistence across database close/reopen, not merely an in-process conflict write:
+- PWA/Dexie closes and reopens IndexedDB, then verifies the workflow snapshot is unchanged, no pending intents/events/outbox rows exist, and the single stale-revision conflict record is unchanged.
+- Android Room uses a file-backed database and exercises all ten shared command cases; after each stale rejection it closes/reopens Room and verifies the same durable conflict and no partial writes.
+- Android test: `DriverWorkflowStaleRevisionDurabilityParityTest.allTenStaleRevisionConflictsSurviveRoomCloseAndReopenWithoutPartialWrites`.
+- Exact PR #148 head `58d8fff935455b2ae06166bc1fe1ad02b30efe91` passed all six gates in [run #49116104813](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/49116104813): Architecture, Web/rendered PWA, Android/Room, Cross-platform encrypted backup restore, Production geocoder verification, and Integrated regression.
+
+This closes only stale-conflict database-reopen durability for the ten supported command cases. Retry/interruption parity, other conflict/recovery paths, broader Group 8 acceptance, Group 2, Batch 2 and Phase 4B remain open. PR #148 remains open/draft/unmerged; PRs #139 and #141 remain protected, open/draft/unmerged and untouched. No merge or closure is implied.
