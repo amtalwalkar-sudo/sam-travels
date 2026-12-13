@@ -37,7 +37,7 @@ function canonicalDailyRows(
     });
     refs.set(sourceRef.sourceId + "@" + sourceRef.revision + "@" + (sourceRef.scheduleVersion ?? ""), sourceRef);
     for (const ref of [...(row.sourceRefs ?? []), ...correctionRefs]) {
-      refs.set(ref.sourceId + "@" + ref.revision + "@" + (ref.scheduleVersion ?? ""), Object.freeze({ ...ref }));
+      refs.set(ref.sourceId + "@" + ref.revision, Object.freeze({ ...ref }));
     }
     return [Object.freeze({
       date: row.date, kind, amountPaise: row.amountPaise, verified: true,
