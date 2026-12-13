@@ -58,6 +58,17 @@ describe("V2 durable needs-attention retry parity", () => {
       await browserDatabase.open();
       repository = new DexieDriverWorkflowRepository();
       expect(await repository.getIntent(item.id)).toMatchObject({ status: "needs_attention", reason: "location_unavailable" });
+      const failedRetry = await new DriverWorkflowService(repository, {
+        capture: async () => { throw new Error("gps_permission_denied"); },
+      }).retry(item.id);
+      expect(failedRetry).toMatchObject({ status: "needs_attention", reason: "gps_permission_denied" });
+      expect(await repository.getIntent(item.id)).toMatchObject({ status: "needs_attention", reason: "gps_permission_denied" });
+      expect(await repository.listEvents()).toHaveLength(before.revision);
+      expect(await browserDatabase.driverOutbox.count()).toBe(before.revision);
+      await browserDatabase.close();
+      await browserDatabase.open();
+      repository = new DexieDriverWorkflowRepository();
+      expect(await repository.getIntent(item.id)).toMatchObject({ status: "needs_attention", reason: "gps_permission_denied" });
       const service = new DriverWorkflowService(repository, { capture: async (at) => gpsAt(at) });
       const retried = await service.retry(item.id);
       expect(retried.status, item.id).toBe("recorded");
@@ -109,6 +120,17 @@ describe("V2 durable needs-attention retry parity", () => {
       await browserDatabase.open();
       repository = new DexieDriverWorkflowRepository();
       expect(await repository.getIntent(command.eventId)).toMatchObject({ status: "needs_attention", reason: "location_unavailable" });
+      const failedRetry = await new DriverWorkflowService(repository, {
+        capture: async () => { throw new Error("gps_permission_denied"); },
+      }).retry(command.eventId);
+      expect(failedRetry).toMatchObject({ status: "needs_attention", reason: "gps_permission_denied" });
+      expect(await repository.getIntent(command.eventId)).toMatchObject({ status: "needs_attention", reason: "gps_permission_denied" });
+      expect(await repository.listEvents()).toHaveLength(before.revision);
+      expect(await browserDatabase.driverOutbox.count()).toBe(before.revision);
+      await browserDatabase.close();
+      await browserDatabase.open();
+      repository = new DexieDriverWorkflowRepository();
+      expect(await repository.getIntent(command.eventId)).toMatchObject({ status: "needs_attention", reason: "gps_permission_denied" });
       const service = new DriverWorkflowService(repository, { capture: async (fixAt) => gpsAt(fixAt) });
       const retried = await service.retry(command.eventId);
       expect(retried.status, type).toBe("recorded");
@@ -180,6 +202,17 @@ describe("V2 durable needs-attention retry parity", () => {
     await browserDatabase.open();
     repository = new DexieDriverWorkflowRepository();
     expect(await repository.getIntent(command.eventId)).toMatchObject({ status: "needs_attention", reason: "location_unavailable" });
+    const failedRetry = await new DriverWorkflowService(repository, {
+      capture: async () => { throw new Error("gps_permission_denied"); },
+    }).retry(command.eventId);
+    expect(failedRetry).toMatchObject({ status: "needs_attention", reason: "gps_permission_denied" });
+    expect(await repository.getIntent(command.eventId)).toMatchObject({ status: "needs_attention", reason: "gps_permission_denied" });
+    expect(await repository.listEvents()).toHaveLength(0);
+    expect(await browserDatabase.driverOutbox.count()).toBe(0);
+    await browserDatabase.close();
+    await browserDatabase.open();
+    repository = new DexieDriverWorkflowRepository();
+    expect(await repository.getIntent(command.eventId)).toMatchObject({ status: "needs_attention", reason: "gps_permission_denied" });
     const service = new DriverWorkflowService(repository, { capture: async (fixAt) => gpsAt(fixAt) });
     const retried = await service.retry(command.eventId);
     expect(retried.status).toBe("recorded");
