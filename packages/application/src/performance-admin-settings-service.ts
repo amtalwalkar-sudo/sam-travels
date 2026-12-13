@@ -272,7 +272,7 @@ implements PerformanceDriverTargetReadModel {
       if (replay) return replay as RecordEnvelope<PerformancePreBusinessCostDateAssignmentRecordV1>;
     }
     try {
-      return await this.records.create({ id, data, source: input.source, operation: input.operation, now: input.now }) as RecordEnvelope<PerformancePreBusinessCostDateAssignmentRecordV1>;
+      return await this.records.create({ id, data, source: input.source, businessDate: input.afterBusinessDate, operation: input.operation, now: input.now }) as RecordEnvelope<PerformancePreBusinessCostDateAssignmentRecordV1>;
     } catch (error) {
       const committed = await this.records.get(id);
       if (committed?.data.kind === "pre_business_cost_date_assignment" &&
