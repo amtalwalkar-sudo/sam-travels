@@ -430,3 +430,14 @@ Current PR #148 head `f7b7502dbe5e8ea099d4780b5373588fbd021cd2` passed all six r
 - Code commit: `bde338f995976016a49d22975ddda608a5ef6da0`. [Workflow run #49103217498](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/49103217498) completed successfully on that exact code head: Architecture, Web/rendered PWA, Android/Room, Cross-platform encrypted backup restore, Production geocoder verification, and Integrated regression.
 - Android completed `gradle assembleDebug assembleDebugAndroidTest testDebugUnitTest assembleRelease`, the focused GPS lifecycle contract test, and the required Room/workflow/backup reliability instrumentation step successfully.
 - This closes the identified committed happy-path outcome parity gap only. Stale-revision, retry and interruption parity across every command, broader cross-surface lifecycle acceptance, and Group 8 as a whole remain open. Group 2, Batch 2 and Phase 4B remain open. PR #148 remains draft/unmerged; PRs #139 and #141 remain protected, open/draft/unmerged and untouched. No merge or closure is implied.
+
+
+## Group 8 — stale-revision rejection parity (implemented; exact-head CI passed)
+
+- Added PWA/Dexie and Android/Room production-path tests for all ten supported command transition cases in the shared parity fixture.
+- Each test attempts to commit a command with expected revision 0 while the durable state is at revision 1. Both runtimes assert the same stale-revision rejection and durable conflict decision, with unchanged workflow state/revision and no partial intent, event, or outbox writes.
+- The conflict record is checked for command/event identity, command type, expected revision/prior state, and actual current revision/state.
+- PWA: `tests/driver-workflow-stale-revision-parity.test.ts`; Room: `DriverWorkflowStaleRevisionParityTest`.
+- Exact code head `15e02b05d71e109efbc1696f1906691c76ddb219` passed all six required gates in [workflow run #49110341684](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/49110341684): Architecture, Web/rendered PWA, Android/Room, Cross-platform encrypted backup restore, Production geocoder verification, and Integrated regression.
+
+This closes the identified stale-revision rejection/conflict-record parity gap only. Retry/interruption parity across every command and broader Group 8 acceptance remain open. Group 2, Batch 2 and Phase 4B remain open; PR #148 remains draft/unmerged and PRs #139 and #141 remain protected and untouched.
