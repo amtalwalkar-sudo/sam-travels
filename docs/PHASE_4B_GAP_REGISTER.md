@@ -516,3 +516,13 @@ This expands V2 durable retry/reopen evidence to these seven named command types
 - Exact code head `63fedc8730aac410c6114745dacc7edf2bfa167a` passed all six required CI gates in [workflow run #49149591130](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/49149591130).
 - This closes only the tested failed-retry reason persistence/reopen subgap for these seven scenarios. It does not prove all retry/interruption combinations, every command transition, or full Group 8 acceptance. Group 2, Batch 2 and Phase 4B remain open; PR #148 remains open/draft/unmerged and PRs #139 and #141 remain protected, open/draft/unmerged and untouched.
 
+
+
+## Group 8 — PWA startup resume after IndexedDB restart (2026-12-14)
+
+- `tests/driver-workflow-v2-retry-parity.test.ts` adds a production-service recovery regression for the five core V2 lifecycle commands: `shift_start`, `trip_create`, `start_ride`, `end_ride`, and `shift_end`.
+- Each command is queued as `pending_location`, then IndexedDB is closed and reopened and a new `DriverWorkflowService` instance calls `resumePendingBackground`. The test waits for the persisted intent to become `recorded` and verifies exactly one next-revision event and one matching undelivered outbox entry, with no pre-recovery event/outbox write. The five-command sequence finishes idle at revision 5 with five events and five outbox entries.
+- This is PWA service-instance plus IndexedDB restart coverage. It is not Android OS process-death/reboot evidence and does not expand the Android full-device reboot test's command coverage.
+- Exact code head `fea7932aa6e86761fa71cc65b132a19a1cb4fa51` passed all six required CI gates in [workflow run #49154672933](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/49154672933): Architecture, Web/rendered PWA, Android/Room, Production geocoder verification, Cross-platform encrypted backup restore, and Integrated regression.
+
+This closes only the named PWA startup-resume subgap for these five commands. Native overlay startup recovery across the remaining V2 command paths, Android OS-reboot command breadth, other interruption points, and broader Group 8 acceptance remain open. Group 2, Batch 2 and Phase 4B remain open; PR #148 remains open/draft/unmerged and PRs #139 and #141 remain protected, open/draft/unmerged and untouched. No merge or closure is implied.
