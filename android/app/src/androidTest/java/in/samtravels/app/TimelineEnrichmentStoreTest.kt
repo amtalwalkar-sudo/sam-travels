@@ -283,6 +283,40 @@ class TimelineEnrichmentStoreTest {
             database.close()
         }
     }
+    @Test fun dueWorkUsesOldestCreatedAtAndStableIdTieBreakBeforeBatchLimit() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val database = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java)
+            .allowMainThreadQueries().build()
+        try {
+            val store = TimelineEnrichmentStore(database)
+            val rows = listOf(
+                Triple("z-late", "2026-11-08T03:05:00.000Z", "2026-11-08T03:00:00.000Z"),
+                Triple("m-middle", "2026-11-08T03:03:00.000Z", "2026-11-08T03:00:00.000Z"),
+                Triple("b-tie", "2026-11-08T03:02:00.000Z", "2026-11-08T03:00:00.000Z"),
+                Triple("a-tie", "2026-11-08T03:02:00.000Z", "2026-11-08T03:00:00.000Z"),
+                Triple("c-early", "2026-11-08T03:01:00.000Z", "2026-11-08T03:00:00.000Z"),
+                Triple("d-last", "2026-11-08T03:06:00.000Z", "2026-11-08T03:00:00.000Z"),
+            )
+            for ((id, createdAt, _) in rows) {
+                store.putRecord(envelope("timeline-enrichment:" + id, JSONObject()
+                    .put("eventId", id).put("latitude", 19.076).put("longitude", 72.8777)
+                    .put("createdAt", createdAt).put("status", "pending")
+                    .put("provider", "geoapify").put("attempts", 0)))
+            }
+            val (firstBatch, hasMore) = store.dueEnrichmentRows(
+                Instant.parse("2026-11-08T03:10:00.000Z").toEpochMilli(), 5,
+            )
+            assertEquals(
+                listOf("timeline-enrichment:c-early", "timeline-enrichment:a-tie",
+                    "timeline-enrichment:b-tie", "timeline-enrichment:m-middle", "timeline-enrichment:z-late"),
+                firstBatch.map { it.id },
+            )
+            assertTrue(hasMore)
+        } finally {
+            database.close()
+        }
+    }
+
     @Test fun reusesOnlyFreshResolvedCoordinateCacheEntries() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val database = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java)

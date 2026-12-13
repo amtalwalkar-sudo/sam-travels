@@ -124,17 +124,28 @@ internal class TimelineEnrichmentStore(private val database: LocalDatabase) {
     }
 
     fun dueEnrichmentRows(nowMs: Long, limit: Int): Pair<List<StoredRecord>, Boolean> {
-        val due = listRecords().filter { row ->
-            if (!row.id.startsWith(RECORD_PREFIX)) return@filter false
+        val due = listRecords().mapNotNull { row ->
+            if (!row.id.startsWith(RECORD_PREFIX)) return@mapNotNull null
             runCatching {
-                val data = JSONObject(row.json).getJSONObject("data")
+                val envelope = JSONObject(row.json)
+                val data = envelope.getJSONObject("data")
                 val status = data.optString("status")
-                status == "pending" ||
+                val eligible = status == "pending" ||
                     (status == "retry_wait" && (data.optString("nextAttemptAt").isBlank() ||
                         Instant.parse(data.getString("nextAttemptAt")).toEpochMilli() <= nowMs))
-            }.getOrDefault(false)
-        }
-        return due.take(limit) to (due.size > limit)
+                if (!eligible) return@mapNotNull null
+                Triple(
+                    row,
+                    data.optString("createdAt", envelope.optString("createdAt")),
+                    envelope.optString("createdAt"),
+                )
+            }.getOrNull()
+        }.sortedWith(
+            compareBy<Triple<StoredRecord, String, String>> { it.second }
+                .thenBy { it.third }
+                .thenBy { it.first.id },
+        ).map { it.first }
+        return due.take(limit.coerceAtLeast(1)) to (due.size > limit.coerceAtLeast(1))
     }
 
     /** Delay until the next eligible batch; null means the durable queue is idle. */
