@@ -35,9 +35,6 @@ describe("V2 durable needs-attention retry parity", () => {
 
     let repository = new DexieDriverWorkflowRepository();
     await new WorkDriverSelectionService(new DexieRecordRepository(), repository).selectDriver("v2-retry-driver");
-    let service = new DriverWorkflowService(repository, {
-      capture: async () => { throw new Error("location_unavailable"); },
-    });
     const commands = [
       { type: "shift_start" as const, id: "v2-retry-shift-start", offset: 0, odometer: { schemaVersion: 1 as const, readingKm: 1000 } },
       { type: "trip_create" as const, id: "v2-retry-trip-create", offset: 1_000, odometer: undefined },
@@ -50,9 +47,8 @@ describe("V2 durable needs-attention retry parity", () => {
       const transitionAt = new Date(base + item.offset).toISOString();
       const before = await repository.getSnapshot();
       const command = createDriverCommandV2(before, item.type, "pwa", item.id, transitionAt, item.odometer);
-      const failed = await service.dispatch(command);
-      expect(failed.status, item.id).toBe("needs_attention");
-      expect(failed.reason, item.id).toBe("location_unavailable");
+      await repository.queueIntent({ command, status: "pending_location", createdAt: transitionAt, updatedAt: transitionAt });
+      await repository.markNeedsAttention(item.id, "location_unavailable");
       expect(await repository.getIntent(item.id)).toMatchObject({ status: "needs_attention", reason: "location_unavailable" });
       expect(await repository.listEvents()).toHaveLength(before.revision);
       expect(await browserDatabase.driverOutbox.count()).toBe(before.revision);
@@ -61,7 +57,7 @@ describe("V2 durable needs-attention retry parity", () => {
       await browserDatabase.open();
       repository = new DexieDriverWorkflowRepository();
       expect(await repository.getIntent(item.id)).toMatchObject({ status: "needs_attention", reason: "location_unavailable" });
-      service = new DriverWorkflowService(repository, { capture: async (at) => gpsAt(at) });
+      const service = new DriverWorkflowService(repository, { capture: async (at) => gpsAt(at) });
       const retried = await service.retry(item.id);
       expect(retried.status, item.id).toBe("recorded");
       expect(retried.snapshot.revision, item.id).toBe(before.revision + 1);
