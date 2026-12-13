@@ -86,7 +86,24 @@ class DriverWorkflowV2RetryParityTest {
                 }
                 assertEquals("needs_attention", persisted.getString("status"))
                 assertEquals("location_unavailable", persisted.getString("reason"))
-
+                DriverWorkflowStore.reactivate(durable, id)
+                DriverWorkflowStore.markNeedsAttention(durable, id, "gps_permission_denied")
+                durable.close()
+                durable = builder.build()
+                val retriedAfterFailure = DriverWorkflowStore.listIntents(durable).single {
+                    it.getJSONObject("command").getString("eventId") == id
+                }
+                assertEquals("needs_attention", retriedAfterFailure.getString("status"))
+                assertEquals("gps_permission_denied", retriedAfterFailure.getString("reason"))
+                DriverWorkflowStore.reactivate(durable, id)
+                DriverWorkflowStore.markNeedsAttention(durable, id, "gps_permission_denied")
+                durable.close()
+                durable = builder.build()
+                val retriedAfterFailure = DriverWorkflowStore.listIntents(durable).single {
+                    it.getJSONObject("command").getString("eventId") == id
+                }
+                assertEquals("needs_attention", retriedAfterFailure.getString("status"))
+                assertEquals("gps_permission_denied", retriedAfterFailure.getString("reason"))
                 DriverWorkflowStore.reactivate(durable, id)
                 val committed = DriverWorkflowStore.complete(
                     durable, id,
@@ -305,6 +322,15 @@ class DriverWorkflowV2RetryParityTest {
             }
             assertEquals("needs_attention", persisted.getString("status"))
             assertEquals("location_unavailable", persisted.getString("reason"))
+            DriverWorkflowStore.reactivate(durable, id)
+            DriverWorkflowStore.markNeedsAttention(durable, id, "gps_permission_denied")
+            durable.close()
+            durable = builder.build()
+            val retriedAfterFailure = DriverWorkflowStore.listIntents(durable).single {
+                it.getJSONObject("command").getString("eventId") == id
+            }
+            assertEquals("needs_attention", retriedAfterFailure.getString("status"))
+            assertEquals("gps_permission_denied", retriedAfterFailure.getString("reason"))
             DriverWorkflowStore.reactivate(durable, id)
             val committed = DriverWorkflowStore.complete(
                 durable, id,
