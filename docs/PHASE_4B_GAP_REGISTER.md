@@ -353,3 +353,12 @@ The browser persistence owner was audited alongside the Room tree. All eight pro
 
 - `RoomWorkflowSideRecordAtomicityTest.completedRideFinancialSubmissionSideRecordFailuresRollbackAcrossRoomReopenAndRetry` extends the existing continuation-insert failure proof with independent failures at the completed-ride obligation update and canonical form working-copy update. Both cases prove the obligation remains pending, the saved draft remains in progress, and no continuation is committed after Room reopen; retry commits all three records together.
 - This is distinct from cancellation-fee submission evidence and retains PR #147's unique failure boundaries. Group 2 remains open.
+
+
+## Group 2 — consolidated exact-head verification update (2026-12-13)
+
+The consolidated PR #148 head `7f9c4cd59ebe8b2c1693be2cc1ccc5ab1b2a1e15` completed Android instrumentation and all six required CI gates successfully in [workflow run #49064831381](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/49064831381). The run is tied to this exact SHA; it supersedes the earlier pending-verification statements above for the consolidated candidate only.
+
+The verified consolidated head includes the Room feature-event/chain-head rollback cases, feature-record operation-receipt create/update rollback and retry, workflow side-record failure/reopen/retry cases, both financial submission rollback cases, shift-rotation rollback/retry, and the Timeline partial-progress/reconciliation recovery cases. The full Room and browser transaction-owner inventories remain recorded above, with independent per-record Timeline recovery explicitly distinguished from all-or-nothing atomicity.
+
+**Current disposition:** the transaction-owner inventory and the named consolidated test evidence are recorded, and exact-head Android/six-gate verification passed. Group 2 remains open; this evidence does not authorize Group 2 or Batch 2 closure, does not replace any separately owned browser–Room parity or live Dropbox acceptance, and does not establish software readiness. PR #148 remains draft/unmerged; PRs #139 and #141 remain protected and untouched.
