@@ -401,3 +401,15 @@ The consolidated Android evidence on this head includes:
 The browser regressions on this same head also prove IndexedDB rollback after close/reopen and successful retry for feature-upgrade publication and interrupted restore. The Web job completed the rendered PWA journeys; Android instrumentation completed in the Android job.
 
 **Disposition:** this is exact-head automated verification, not Group 2 closure. Group 2 and Batch 2 remain open pending the complete owning acceptance review and any remaining cross-group requirements. Mocked Dropbox calls do not prove live Dropbox authorization, account upload, remote discovery/download, or restore; those remain mandatory software acceptance. Physical-device/OEM checks remain separate. PR #148 remains draft/unmerged; PRs #139 and #141 remain protected, open/draft/unmerged and untouched. No merge or closure is implied.
+
+
+## Group 2 — live Android Dropbox account acceptance (2026-12-13)
+
+**Owner-performed live integration evidence (Android APK):**
+- Real Dropbox OAuth connection returned to the app and displayed `CONNECTED`.
+- Manual encrypted backup uploaded to the account; remote history listed the uploaded `.stbackup` file.
+- The selected remote backup was restored on the same device using the saved local recovery key.
+- The app created a recovery checkpoint and exposed `restored unverified`; the owner inspected and confirmed the restored business records.
+- The owner verified/discarded the checkpoint; refresh showed no pending recovery checkpoints.
+
+**Verification classification:** live same-device Dropbox connection, encrypted upload, remote discovery, restore, and checkpoint lifecycle demonstrated. The selected artifact was retrieved as part of restore; a separate standalone download action was not shown. Cross-device portable-key restore, background scheduler/Doze/offline/reboot behavior, and deployed PWA OAuth/credential persistence remain unverified. This evidence does not close Group 2 or Batch 2. PR #148 remains draft/unmerged; protected PRs #139 and #141 remain untouched.

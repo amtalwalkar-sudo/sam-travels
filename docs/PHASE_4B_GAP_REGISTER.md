@@ -397,3 +397,16 @@ The consolidated Android evidence on this head includes:
 The browser regressions on this same head also prove IndexedDB rollback after close/reopen and successful retry for feature-upgrade publication and interrupted restore. The Web job completed the rendered PWA journeys; Android instrumentation completed in the Android job.
 
 **Disposition:** this is exact-head automated verification, not Group 2 closure. Group 2 and Batch 2 remain open pending the complete owning acceptance review and any remaining cross-group requirements. Mocked Dropbox calls do not prove live Dropbox authorization, account upload, remote discovery/download, or restore; those remain mandatory software acceptance. Physical-device/OEM checks remain separate. PR #148 remains draft/unmerged; PRs #139 and #141 remain protected, open/draft/unmerged and untouched. No merge or closure is implied.
+
+
+## Group 2 — live Android Dropbox account acceptance (2026-12-13)
+
+Owner-performed acceptance through the installed Sam Travels Android APK using a real Dropbox account:
+- OAuth connection completed; Backup settings displayed `CONNECTED`.
+- Manual backup uploaded successfully. Dropbox history displayed one remote `.stbackup` artifact, and the app reported encrypted upload success with the recovery key retained in Android secure storage.
+- The uploaded artifact was selected from remote history and restored on the same device using its locally retained recovery key.
+- Restore created a local checkpoint and entered `restored unverified`.
+- The owner inspected the restored business workspace and confirmed the records were present and correct.
+- The owner verified the restore and discarded the checkpoint. A subsequent checkpoint refresh displayed `No pending recovery checkpoints`; Dropbox remained connected and the remote backup remained listed.
+
+**Evidence boundary:** this verifies the live same-device account path through connection, encrypted upload, remote history discovery, restore, owner inspection, and checkpoint clearance. The restore path necessarily retrieves the selected remote artifact; no separate standalone download action was demonstrated. This does not prove cross-device recovery using the exported key, Android scheduled/background execution under Doze/offline/reboot conditions, or the PWA's deployed-origin OAuth and credential persistence. Physical-device/OEM scenarios remain distinct from software acceptance and must be completed at the appropriate readiness stage. Group 2 remains open pending the complete cross-runtime and owning acceptance review; no closure or merge is implied.
