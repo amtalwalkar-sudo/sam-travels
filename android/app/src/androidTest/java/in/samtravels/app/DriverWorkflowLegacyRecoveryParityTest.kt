@@ -15,8 +15,6 @@ import java.time.Instant
 
 @RunWith(AndroidJUnit4::class)
 class DriverWorkflowLegacyRecoveryParityTest {
-    private val transitionBase = Instant.now()
-
     private fun seed(db: LocalDatabase, state: String, at: String) {
         DriverWorkflowIdentityTestFixtures.seedOperatingPair(
             db, "legacy-driver", "legacy-person", "MH01LP1234", "legacy-assignment", at,
@@ -52,6 +50,7 @@ class DriverWorkflowLegacyRecoveryParityTest {
         val fixture = JSONObject(InstrumentationRegistry.getInstrumentation().context.assets
             .open("driver-workflow-parity-v1.json").bufferedReader().use { it.readText() })
         val cases = fixture.getJSONArray("legacyCommandCases")
+        val transitionBase = Instant.now()
 
         for (caseIndex in 0 until cases.length()) {
             val row = cases.getJSONObject(caseIndex)
@@ -73,7 +72,7 @@ class DriverWorkflowLegacyRecoveryParityTest {
                     val id = row.getString("id") + "-retry-" + eventType
                     val transitionAt = transitionBase.plusMillis(commandIndex.toLong() * 250L).toString()
                     DriverWorkflowStore.queue(
-                        db, command(id, eventType, state, revision, transitionAt), Instant.parse(transitionAt),
+                        db, command(id, eventType, state, revision, transitionAt), Instant.now(),
                     )
                     DriverWorkflowStore.markNeedsAttention(db, id, "location_unavailable")
                     db.close()
