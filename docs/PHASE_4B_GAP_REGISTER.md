@@ -485,3 +485,14 @@ This closes only stale-conflict database-reopen durability for the ten supported
 - Corrected code head: `3c77ea045dfb3c4aee36d2ff9bff18d21ea411c5`. [Workflow run #49121555135](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/49121555135) passed all six required gates on this exact head: Architecture, Web/rendered PWA, Android/Room, Cross-platform encrypted backup restore, Production geocoder verification, and Integrated regression.
 
 This closes only the identified legacy terminal-alias needs-attention retry/reopen parity case. Retry/interruption parity for V2 command paths, broader cross-surface lifecycle acceptance, Group 8, Group 2, Batch 2 and Phase 4B remain open. PR #148 remains open/draft/unmerged; PRs #139 and #141 remain protected, open/draft/unmerged and untouched. No merge or closure is implied.
+
+
+## Group 8 — V2 durable needs-attention retry/reopen parity (five core lifecycle commands)
+
+- PWA/Dexie: `tests/driver-workflow-v2-retry-parity.test.ts::reopens and retries each core V2 lifecycle command without partial commits` queues a V2 intent, marks it `needs_attention` with `location_unavailable`, confirms no event/outbox partial commit, closes and reopens IndexedDB, and retries through `DriverWorkflowService.retry`.
+- Android/Room: `DriverWorkflowV2RetryParityTest.coreV2CommandsPersistNeedsAttentionAcrossRoomReopenAndRetryWithPwaParity` performs the corresponding file-backed Room sequence, checks the persisted reason/status after reopen, reactivates and completes the intent, and verifies the resulting snapshot, revision, event and undelivered outbox record.
+- The matching five V2 command paths are `shift_start`, `trip_create`, `start_ride`, `end_ride`, and `shift_end`. Both sides assert the final idle state at revision 5 with five committed events and five outbox rows.
+- The Android test exposed a test assertion that incorrectly expected outbox fields under a nested `data` object. The persisted Room outbox envelope stores those fields directly; the test was corrected to assert the actual envelope. No production code or test safeguards were weakened.
+- Code head `63c510a7d4bad2a91b9362460802f6ee8454b4d2` passed all six required CI gates in [run #49128788609](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/49128788609): Architecture, Web/rendered PWA, Android/Room, Cross-platform encrypted backup restore, Production geocoder verification, and Integrated regression.
+
+This closes only the V2 needs-attention retry/reopen parity subgap for these five commands. V2 `cancel_ride` and `shift_rotate` are not covered by this retry/reopen slice; retry/interruption parity for every command, broader Group 8 lifecycle acceptance, Group 2, Batch 2 and Phase 4B remain open. PR #148 remains open/draft/unmerged; PRs #139 and #141 remain protected, open/draft/unmerged and untouched. No merge or closure is implied.
