@@ -362,3 +362,13 @@ The consolidated PR #148 head `7f9c4cd59ebe8b2c1693be2cc1ccc5ab1b2a1e15` complet
 The verified consolidated head includes the Room feature-event/chain-head rollback cases, feature-record operation-receipt create/update rollback and retry, workflow side-record failure/reopen/retry cases, both financial submission rollback cases, shift-rotation rollback/retry, and the Timeline partial-progress/reconciliation recovery cases. The full Room and browser transaction-owner inventories remain recorded above, with independent per-record Timeline recovery explicitly distinguished from all-or-nothing atomicity.
 
 **Current disposition:** the transaction-owner inventory and the named consolidated test evidence are recorded, and exact-head Android/six-gate verification passed. Group 2 remains open; this evidence does not authorize Group 2 or Batch 2 closure, does not replace any separately owned browser–Room parity or live Dropbox acceptance, and does not establish software readiness. PR #148 remains draft/unmerged; PRs #139 and #141 remain protected and untouched.
+
+
+## Group 2 — browser rollback durability after reopen and retry (2026-12-13)
+
+Two additional production-Dexie regressions close the identified browser-side recovery evidence gaps:
+
+- `tests/feature-extension-upgrade-coordinator.test.ts::rolls back real IndexedDB migration writes when installed-version publication fails, then reopens and retries` injects failure specifically at the real installed-extension metadata write after the migration record has been written. It proves both rows remain absent after closing and reopening IndexedDB, then retries the same upgrade and proves the migration row and installed-version metadata commit together. This complements the existing real-adapter migration-handler failure case and the mock transaction publication-failure case; it does not substitute the mock for production-path evidence.
+- `tests/backup-restore-failure-recovery.test.ts::rolls back to the pre-restore snapshot when a table write is interrupted` now closes and reopens IndexedDB after the injected restore failure, verifies the original business record and durable `rollback_complete` checkpoint remain, then retries the same snapshot and verifies the restored record plus the new `restored_unverified` checkpoint.
+
+These tests exercise the production Dexie adapter/restore coordinator and explicitly prove post-reopen persistence and successful retry. They do not change production behavior. Exact-head CI for the implementation and documentation update is pending. Group 2 remains open for the other registered acceptance gaps, including live Dropbox account OAuth/upload/discovery/download/restore and the remaining cross-group evidence; no PR merge or group closure is implied.

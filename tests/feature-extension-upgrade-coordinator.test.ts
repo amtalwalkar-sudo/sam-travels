@@ -190,6 +190,72 @@ describe("application feature extension upgrade coordinator", () => {
       expect(await browserDatabase.records.get(protectedId)).toMatchObject({ revision: 1, data: { retained: true } });
     });
 
+    it("rolls back real IndexedDB migration writes when installed-version publication fails, then reopens and retries", async () => {
+      const installedId = "installed-extension:persistent-addon.core";
+      const migrationId = "feature:persistent-addon:publish-failure";
+      const records = browserDatabase.records as unknown as { put: (...args: any[]) => Promise<unknown> };
+      const originalPut = records.put;
+      let publicationFailureInjected = false;
+      records.put = async (...args: any[]) => {
+        if ((args[0] as { id?: string } | undefined)?.id === installedId) {
+          publicationFailureInjected = true;
+          throw new Error("injected_indexeddb_extension_publish_failure");
+        }
+        return originalPut.apply(browserDatabase.records, args);
+      };
+      try {
+        await expect(new FeatureExtensionUpgradeCoordinator().apply({
+          previous, next, nextRuntimeDefinitions: runtimeDefinitions, currentSchemaVersion: 1,
+          handlers: {
+            "persistent-addon-v1-v2": async context => {
+              await context.records.put({
+                id: migrationId,
+                schemaVersion: 1,
+                createdAt: "2026-11-06T00:00:00.000Z",
+                updatedAt: "2026-11-06T00:00:00.000Z",
+                source: "web",
+                revision: 1,
+                data: { migratedTo: 2 },
+              });
+            },
+          },
+          transaction: new DexieFeatureExtensionUpgradeTransaction("persistent-addon"),
+        })).rejects.toThrow("injected_indexeddb_extension_publish_failure");
+      } finally {
+        records.put = originalPut;
+      }
+
+      expect(publicationFailureInjected).toBe(true);
+      await browserDatabase.close();
+      await browserDatabase.open();
+      expect(await browserDatabase.records.get(migrationId)).toBeUndefined();
+      expect(await browserDatabase.records.get(installedId)).toBeUndefined();
+
+      const version = await new FeatureExtensionUpgradeCoordinator().apply({
+        previous, next, nextRuntimeDefinitions: runtimeDefinitions, currentSchemaVersion: 1,
+        handlers: {
+          "persistent-addon-v1-v2": async context => {
+            await context.records.put({
+              id: migrationId,
+              schemaVersion: 1,
+              createdAt: "2026-11-06T00:00:00.000Z",
+              updatedAt: "2026-11-06T00:00:00.000Z",
+              source: "web",
+              revision: 1,
+              data: { migratedTo: 2 },
+            });
+          },
+        },
+        transaction: new DexieFeatureExtensionUpgradeTransaction("persistent-addon"),
+      });
+      expect(version).toBe(2);
+      expect((await browserDatabase.records.get(migrationId))?.data).toEqual({ migratedTo: 2 });
+      expect((await browserDatabase.records.get(installedId))?.data).toMatchObject({
+        extension: { id: "persistent-addon.core", version: 2, featureId: "persistent-addon" },
+        feature: { id: "persistent-addon", persistence: { schemaVersion: 2 } },
+      });
+    });
+
     it("rolls back actual IndexedDB migration writes when a handler fails", async () => {
       await expect(new FeatureExtensionUpgradeCoordinator().apply({
         previous, next, nextRuntimeDefinitions: runtimeDefinitions, currentSchemaVersion: 1,

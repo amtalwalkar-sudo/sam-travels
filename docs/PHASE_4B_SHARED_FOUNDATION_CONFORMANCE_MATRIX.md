@@ -378,3 +378,10 @@ The consolidated PR #148 head `7f9c4cd59ebe8b2c1693be2cc1ccc5ab1b2a1e15` complet
 The verified head includes the Room feature-event/chain-head and operation-receipt rollback cases; workflow side-record and shift-rotation rollback/retry cases; completed-ride and cancellation-fee submission rollback; and the Timeline partial-progress/reopen/retry evidence. The source inventory is complete, and the evidence continues to distinguish independent per-record reconciliation from all-or-nothing transaction atomicity.
 
 **Disposition:** exact-head Android and six-gate verification for this consolidated candidate passed. Group 2 and Batch 2 remain open pending the full owning acceptance review and explicit owner authorization; this result does not close either, prove separately owned live Dropbox acceptance, or imply software readiness. PR #148 remains draft/unmerged; protected PRs #139 and #141 remain open/draft/unmerged and untouched.
+
+
+## Group 2 — browser Dexie reopen/retry evidence addendum (2026-12-13)
+
+- **Feature upgrade publication failure:** `tests/feature-extension-upgrade-coordinator.test.ts::rolls back real IndexedDB migration writes when installed-version publication fails, then reopens and retries` injects the failure at the production adapter's installed-version metadata write after the migration record write. Both rows are absent after database close/reopen; the same upgrade then succeeds and both rows are present.
+- **Backup restore interruption:** `tests/backup-restore-failure-recovery.test.ts::rolls back to the pre-restore snapshot when a table write is interrupted` now verifies the pre-restore record and durable `rollback_complete` checkpoint after database close/reopen, then retries the same snapshot and verifies the restored data and `restored_unverified` checkpoint.
+- Both are browser/Dexie production-path automated regressions. They supplement, rather than replace, the Room reopen/retry evidence. Exact-head six-gate CI for this updated candidate is pending; Group 2 remains open.

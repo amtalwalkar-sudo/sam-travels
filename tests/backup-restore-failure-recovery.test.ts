@@ -119,6 +119,27 @@ describe("backup restore failure recovery", () => {
     expect(await listBrowserRecoveryCheckpoints()).toEqual([
       expect.objectContaining({ status: "rollback_complete" }),
     ]);
+    const failedCheckpoints = await listBrowserRecoveryCheckpoints();
+    expect(failedCheckpoints).toEqual([
+      expect.objectContaining({ status: "rollback_complete" }),
+    ]);
+    const rollbackCheckpointId = failedCheckpoints[0].id;
+
+    await browserDatabase.close();
+    await browserDatabase.open();
+    expect((await browserDatabase.records.get("business-record"))?.data).toEqual({ label: "current" });
+    expect(await listBrowserRecoveryCheckpoints()).toEqual([
+      expect.objectContaining({ id: rollbackCheckpointId, status: "rollback_complete" }),
+    ]);
+
+    const retry = await restoreBrowserSnapshot({
+      data: source.data, manifest: source.manifest, confirmed: true,
+    });
+    expect((await browserDatabase.records.get("business-record"))?.data).toEqual({ label: "backup" });
+    expect(await listBrowserRecoveryCheckpoints()).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: rollbackCheckpointId, status: "rollback_complete" }),
+      expect.objectContaining({ id: retry.checkpointId, status: "restored_unverified" }),
+    ]));
   });
 
   it("preserves conflict evidence and the authoritative winner without promoting the rejected command", async () => {
