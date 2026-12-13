@@ -246,6 +246,8 @@ The following six gates are the remaining integrated proof obligations for the s
 
 ## Audit and implementation status
 
+> **Status note:** The observations below are a time-bound snapshot from when this contract was prepared. They are not assertions about the current main branch. Before treating any item as an open gap or completed capability, revalidate it against the current repository source, tests and exact-commit CI evidence. The repository-wide gap register and permanent-architecture progress record retain their own named historical baselines; neither should be treated as a substitute for a fresh audit.
+
 At the time this contract was prepared:
 - Data ownership, transaction boundaries, durable driver intents, replay/idempotency, versioned Room migration, Android platform boundaries, and V1/V2 backup compatibility are already documented and have implementation/tests in the current foundation.
 - Shift/trip transitions, trip-history projection, backup/restore safety, and pending native driver actions have existing implementation and automated coverage.
@@ -257,8 +259,9 @@ At the time this contract was prepared:
 
 ## Change and verification policy
 
-- Audit existing contracts and code before each architecture change; preserve complete existing rules and avoid parallel/contradictory documents.
-- Update only the owning contract and its references. Keep implementation changes narrow and behavior-preserving.
-- Add tests with each enforceable rule or state-machine behavior.
+- Audit existing contracts and current code before every architecture-affecting change, including new features, enhancements, bug fixes, platform adapters, calculations, presentation changes, and refactors. Decoupling is an ongoing requirement, not a one-time migration.
+- Every changed capability inherits this foundation through the [Feature Module Contract](FEATURE_MODULE_CONTRACT.md) and [Shared Foundation Enforcement Contract](SHARED_FOUNDATION_ENFORCEMENT_CONTRACT.md). Review affected boundaries before implementation; do not introduce a new dependency or alternate authority outside an approved contract.
+- Update only the owning contract and its necessary references. Keep implementation changes narrow and behavior-preserving; do not create parallel or contradictory documents.
+- Add focused positive and negative tests for each newly enforced boundary or changed state-machine behavior, reusing existing test infrastructure.
 - Run architecture checks, all web/unit tests, production build, Android build/unit/instrumentation tests, migration and backup compatibility tests before merge.
 - Report automated CI results separately from physical-device acceptance and real Dropbox account acceptance. Those are not implied by emulator or static checks.
