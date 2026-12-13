@@ -40,9 +40,9 @@ describe("V2 durable needs-attention retry parity", () => {
     });
     const commands = [
       { type: "shift_start" as const, id: "v2-retry-shift-start", offset: 0, odometer: { schemaVersion: 1 as const, readingKm: 1000 } },
-      { type: "trip_create" as const, id: "v2-retry-trip-create", offset: 1_000 },
-      { type: "start_ride" as const, id: "v2-retry-ride-start", offset: 2_000 },
-      { type: "end_ride" as const, id: "v2-retry-ride-end", offset: 3_000 },
+      { type: "trip_create" as const, id: "v2-retry-trip-create", offset: 1_000, odometer: undefined },
+      { type: "start_ride" as const, id: "v2-retry-ride-start", offset: 2_000, odometer: undefined },
+      { type: "end_ride" as const, id: "v2-retry-ride-end", offset: 3_000, odometer: undefined },
       { type: "shift_end" as const, id: "v2-retry-shift-end", offset: 4_000, odometer: { schemaVersion: 1 as const, readingKm: 1100, businessKm: 100 } },
     ];
 
