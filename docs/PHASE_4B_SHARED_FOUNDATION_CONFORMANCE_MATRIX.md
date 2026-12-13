@@ -369,3 +369,12 @@ The browser owner inventory is maintained alongside the Room inventory in the Ga
 | `DriverTripFinancialStore.submit` | Canonical form working-copy update | Obligation/draft/continuation remain unchanged across reopen; retry commits together | PR #147 |
 
 Timeline reconciliation is intentionally resumable per record, not an all-or-nothing batch. These targeted proofs preserve independent failure boundaries; Group 2 remains open.
+
+
+## Group 2 — consolidated exact-head verification update (2026-12-13)
+
+The consolidated PR #148 head `7f9c4cd59ebe8b2c1693be2cc1ccc5ab1b2a1e15` completed Android instrumentation and all six required CI gates successfully in [workflow run #49064831381](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/49064831381). This exact-head result supersedes the earlier pending-verification wording above for the consolidated candidate only.
+
+The verified head includes the Room feature-event/chain-head and operation-receipt rollback cases; workflow side-record and shift-rotation rollback/retry cases; completed-ride and cancellation-fee submission rollback; and the Timeline partial-progress/reopen/retry evidence. The source inventory is complete, and the evidence continues to distinguish independent per-record reconciliation from all-or-nothing transaction atomicity.
+
+**Disposition:** exact-head Android and six-gate verification for this consolidated candidate passed. Group 2 and Batch 2 remain open pending the full owning acceptance review and explicit owner authorization; this result does not close either, prove separately owned live Dropbox acceptance, or imply software readiness. PR #148 remains draft/unmerged; protected PRs #139 and #141 remain open/draft/unmerged and untouched.
