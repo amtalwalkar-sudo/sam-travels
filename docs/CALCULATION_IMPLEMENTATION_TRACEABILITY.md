@@ -425,3 +425,13 @@ PR #135 contains several unique acceptance and fail-closed behavior contribution
 **Verification status:** not yet verified. Run the focused Full-Cost manual recovery test and Admin production failure browser acceptance, then all six required CI gates on the final successor head. The current C-01/C-02/C-03 independent production-path review remains open; this preservation does not close it.
 
 **Protection:** PR #135 remains open/draft/unmerged. PR #138 remains open/draft/unmerged. PR #139 and PR #141 remain open/draft/unmerged. Phase 4B Group 2 remains open. No PR merge, PR closure, or group/phase closure is authorized.
+
+
+### Additional content-level preservation from PR #135
+
+- The manual pre-business source is a required member of the canonical combined recovery read. A missing constructor dependency now rejects with `business_start_date_manual_cost_source_unavailable`, is carried as `manualFailure`, and is surfaced as unavailable by the Full-Cost completeness adapter rather than silently substituting an empty manual-cost list. `tests/business-start-date-cost-allocation-service.test.ts` covers the missing-source case.
+- `PerformanceOperatingCostKindV1` excludes `pre-business-manual-recovery` at the type boundary, matching the runtime allowlist and keeping manual recovery on its separate canonical recovery path rather than admitting it as an ordinary operating cost.
+- The later #138 combined-report fallback, revision-aware source-ref behavior, and manual-recovery reference filtering are retained where they are more complete than the earlier #135 implementation. The old #135 all-source deduplication is not copied because collapsing distinct revisions could hide a conflict.
+- Replay verification now checks the correction envelope's persisted business date; correction creation writes that same effective date into the envelope, so valid idempotent replay succeeds while tampering is rejected.
+
+**Verification:** implementation and regression updates are committed; exact-head six-gate CI and focused Admin browser acceptance remain pending on the final successor SHA.
