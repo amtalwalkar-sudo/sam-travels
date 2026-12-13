@@ -471,3 +471,14 @@ This evidence closes only the legacy terminal-alias retry/reopen subgap. It does
 - Exact code head `63c510a7d4bad2a91b9362460802f6ee8454b4d2` passed all six required gates in [run #49128788609](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/49128788609).
 
 This evidence is limited to the five named V2 commands. V2 `cancel_ride` and `shift_rotate` retry/reopen are not covered by this slice. It does not establish retry/interruption parity for every command or broader Group 8 acceptance. Group 2, Batch 2 and Phase 4B remain open; PR #148 remains open/draft/unmerged and protected PRs #139 and #141 remain open/draft/unmerged and untouched. No merge or closure is implied.
+
+
+## Expanded evidence — V2 durable needs-attention retry/reopen parity (seven command types)
+
+- PWA/Dexie: `tests/driver-workflow-v2-retry-parity.test.ts` exercises the five core V2 lifecycle commands plus `cancel_ride` and `shift_rotate`. It persists each intent as `needs_attention`, closes/reopens IndexedDB, retries through `DriverWorkflowService.retry`, and checks the resulting committed state/revision/event/outbox and scenario-specific effects.
+- Android/Room: `DriverWorkflowV2RetryParityTest` performs corresponding file-backed Room recovery/retry sequences and verifies durable status/reason after reopen, final state/revision, committed event and undelivered outbox.
+- Covered command types: `shift_start`, `trip_create`, `start_ride`, `end_ride`, `shift_end`, `cancel_ride`, and `shift_rotate`. The cancellation-fee obligation survives the cancellation retry; shift rotation verifies daily-distance projection and selected-driver lock transfer.
+- The initial Android run found a missing `cancel_ride` expected-state mapping in the test helper. Adding the expected `shift_active` result corrected the fixture; production behavior and test safeguards were unchanged.
+- Exact code head `dc73000b40a05ed2f66d8ddf820b9765847a74e7` passed all six required gates in [workflow run #49139142822](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/49139142822).
+
+This evidence covers the seven named command types and does not establish retry/interruption parity for every command or every transition combination. Broader Group 8 lifecycle acceptance remains open. Group 2, Batch 2 and Phase 4B remain open; PR #148 remains open/draft/unmerged and protected PRs #139 and #141 remain open/draft/unmerged and untouched. No merge or closure is implied.
