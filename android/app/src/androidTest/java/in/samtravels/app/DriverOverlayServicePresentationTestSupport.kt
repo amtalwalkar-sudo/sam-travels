@@ -33,7 +33,6 @@ abstract class DriverOverlayServicePresentationTestSupport {
             .getRunningServices(100).any {
                 it.service.className == DriverOverlayService::class.java.name
             }
-
     protected fun swipeAt(ui: UiAutomation, fromX: Int, fromY: Int, toX: Int, toY: Int) {
         val downTime = SystemClock.uptimeMillis()
         val events = mutableListOf(
@@ -62,7 +61,6 @@ abstract class DriverOverlayServicePresentationTestSupport {
             events.forEach(MotionEvent::recycle)
         }
     }
-
     protected fun cancelSwipeAt(ui: UiAutomation, fromX: Int, fromY: Int, toX: Int, toY: Int) {
         val downTime = SystemClock.uptimeMillis()
         val events = listOf(
@@ -79,7 +77,6 @@ abstract class DriverOverlayServicePresentationTestSupport {
             events.forEach(MotionEvent::recycle)
         }
     }
-
     protected fun tapAt(ui: UiAutomation, x: Int, y: Int) {
         val downTime = SystemClock.uptimeMillis()
         val down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, x.toFloat(), y.toFloat(), 0).apply {
@@ -333,20 +330,16 @@ abstract class DriverOverlayServicePresentationTestSupport {
             // Window focus can precede Android's RESUMED lifecycle state during a cold
             // Activity launch. A location foreground service is subject to Android 14's
             // while-in-use eligibility check, so wait for both signals before requesting it.
-            var hostActivityHasWindowFocus = false
-            var hostActivityIsResumed = false
+            var hostActivityReady = false
             assertTrue("Host activity must be resumed and foregrounded before location FGS startup",
                 waitUntil(10_000) {
-                    // ActivityLifecycleMonitorRegistry is main-thread confined.
-                    // Read both Activity/window lifecycle signals on the UI thread,
-                    // then evaluate the captured values on the instrumentation thread.
+                    // The lifecycle registry is main-thread confined.
                     instrumentation.runOnMainSync {
-                        hostActivityHasWindowFocus = startedActivity.hasWindowFocus()
-                        hostActivityIsResumed =
+                        hostActivityReady = startedActivity.hasWindowFocus() &&
                             ActivityLifecycleMonitorRegistry.getInstance()
                                 .getLifecycleStageOf(startedActivity) == Stage.RESUMED
                     }
-                    hostActivityHasWindowFocus && hostActivityIsResumed
+                    hostActivityReady
                 })
             instrumentation.runOnMainSync {
                 val intent = Intent(startedActivity, DriverOverlayService::class.java)
