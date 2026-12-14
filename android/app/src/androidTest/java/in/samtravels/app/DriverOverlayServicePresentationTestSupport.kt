@@ -247,7 +247,6 @@ abstract class DriverOverlayServicePresentationTestSupport {
         clickText(ui, label)
     }
 
-
     protected fun restartOverlayService(app: Context) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {
@@ -336,11 +335,7 @@ abstract class DriverOverlayServicePresentationTestSupport {
             activity = startedActivity
             // Return through Android's launcher; startActivitySync alone can leave the test task focused.
             shell(ui, "input keyevent KEYCODE_HOME && am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${app.packageName}/.MainActivity")
-            val activityFocused = waitUntil(10_000) {
-                startedActivity.hasWindowFocus() &&
-                    shell(ui, "dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | tail -n 4")
-                        .contains(app.packageName)
-            }
+            val activityFocused = waitUntil(10_000) { startedActivity.hasWindowFocus() && shell(ui, "dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | tail -n 4").contains(app.packageName) }
             assertTrue("MainActivity must be focused and top-resumed before location FGS startup; focus=${shell(ui, "dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | tail -n 4")}",
                 activityFocused)
             // The Activity, not instrumentation, starts the location service.
