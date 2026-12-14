@@ -26,7 +26,7 @@ class DriverOverlayServiceShiftStartRecoveryPresentationTest : DriverOverlayServ
                 val command = JSONObject()
                     .put("schemaVersion", 1).put("workflowVersion", 2)
                     .put("commandId", commandId).put("eventId", commandId)
-                    .put("eventType", "shift_start").put("originSurface", "native_overlay")
+                    .put("eventType", "shift_start").put("originSurface", "pwa")
                     .put("transitionAt", java.time.Instant.now().minusSeconds(120).toString())
                     .put("expectedPriorState", "idle").put("expectedRevision", 0)
                     .put("idempotencyKey", commandId)
@@ -49,8 +49,8 @@ class DriverOverlayServiceShiftStartRecoveryPresentationTest : DriverOverlayServ
         ) { ui, db ->
             assertTrue("Expired idle shift_start must remain visible for driver attention",
                 waitUntil {
-                    findNode(ui) {
-                        it.text?.toString()?.contains("gps_recovery_window_expired") == true
+                    findOverlayNode(ui) {
+                        it.text?.toString()?.contains("GPS evidence window expired") == true
                     } != null
                 })
             assertTrue("Idle overlay service must still process its pending native shift_start intent", waitUntil {
