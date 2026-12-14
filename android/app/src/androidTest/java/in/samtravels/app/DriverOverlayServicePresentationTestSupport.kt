@@ -335,7 +335,7 @@ abstract class DriverOverlayServicePresentationTestSupport {
                 startedActivity.isForegroundEligibleForLocationService()
             }
             assertTrue(
-                "MainActivity must be resumed, top-resumed, and window-focused before location FGS startup",
+                "MainActivity must be resumed and visible before location FGS startup",
                 activityForegroundEligible,
             )
             // The Activity, not instrumentation, starts the location service.
