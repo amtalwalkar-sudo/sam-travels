@@ -92,8 +92,7 @@ internal class DriverOverlayPresentation(
         }
         val header = TextView(context).apply {
             text = "Sam Travels · Driver"
-            contentDescription = "Sam Travels driver controls"
-            textSize = visual.headingSp
+            contentDescription = "Sam Travels driver controls"; textSize = visual.headingSp
             setTextColor(visual.textStrong)
         }
         status = header
