@@ -115,7 +115,7 @@ class DriverOverlayService:Service(){
       android.util.Log.i("DriverOverlayService", "startup_recovery_attention_required reason=${recovery.reason}")
       main.post{
        startupPendingRecoverySettled=true
-       refresh(recoveryAttentionMessage(recovery.reason))
+       refresh(DriverOverlayRecoveryPresentation.attentionMessage(recovery.reason))
       }
      }
      is DriverWorkflowEngine.Recovery.LocationRequired -> {
@@ -142,11 +142,6 @@ class DriverOverlayService:Service(){
     }
    }
   }
- }
- private fun recoveryAttentionMessage(reason:String):String = when(reason){
-  "gps_recovery_window_expired" -> "Action retained · GPS evidence window expired; review required"
-  "permission_denied" -> "Action retained · location permission required"
-  else -> "Action retained · "+reason.replace("_"," ")+"; review required"
  }
  private fun openBoundaryConfirmation() {
   val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return
