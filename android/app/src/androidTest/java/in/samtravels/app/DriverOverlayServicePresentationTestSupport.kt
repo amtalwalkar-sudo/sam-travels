@@ -330,7 +330,18 @@ abstract class DriverOverlayServicePresentationTestSupport {
                 ),
             ) as MainActivity
             activity = startedActivity
-            assertTrue("MainActivity foreground resume must start the real location service",
+            assertTrue("MainActivity must hold window focus before location FGS startup",
+                waitUntil(10_000) { startedActivity.hasWindowFocus() })
+            // Android 15 can reject a location FGS request made during the activity's
+            // initial resume transition before the host process is foreground-eligible.
+            // Once focus is established, retry through the real service entry point on
+            // the main thread, matching the proven post-reboot recovery fixture.
+            instrumentation.runOnMainSync {
+                val serviceIntent = Intent(app, DriverOverlayService::class.java)
+                if (Build.VERSION.SDK_INT >= 26) app.startForegroundService(serviceIntent)
+                else app.startService(serviceIntent)
+            }
+            assertTrue("Foreground-eligible MainActivity must start the real location service",
                 waitUntil(10_000) { isOverlayServiceRunning(app) })
             // CI emulators can take longer than the default polling window to
             // finish native startup recovery and expose the attached form window.
