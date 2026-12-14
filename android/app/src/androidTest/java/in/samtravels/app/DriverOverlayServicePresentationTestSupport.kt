@@ -93,7 +93,6 @@ abstract class DriverOverlayServicePresentationTestSupport {
             up.recycle()
         }
     }
-
     protected fun shell(ui: UiAutomation, command: String): String =
         ParcelFileDescriptor.AutoCloseInputStream(ui.executeShellCommand(command)).bufferedReader().use { it.readText() }
 
@@ -106,7 +105,6 @@ abstract class DriverOverlayServicePresentationTestSupport {
         if (instance == null) return true
         return shell(ui, "logcat -d -s DriverOverlayService:I | grep 'service_destroyed instance=$instance'").isNotBlank()
     }
-
 
     protected fun allNodes(ui: UiAutomation): List<AccessibilityNodeInfo> {
         val result = mutableListOf<AccessibilityNodeInfo>()
@@ -331,13 +329,15 @@ abstract class DriverOverlayServicePresentationTestSupport {
             // Activity launch. A location foreground service is subject to Android 14's
             // while-in-use eligibility check, so wait for both signals before requesting it.
             var hostActivityReady = false
-            assertTrue("Host activity must be resumed and foregrounded before location FGS startup",
+            assertTrue("Host process and activity must be foreground-eligible before location FGS startup",
                 waitUntil(10_000) {
-                    // The lifecycle registry is main-thread confined.
                     instrumentation.runOnMainSync {
+                        val process = ActivityManager.RunningAppProcessInfo()
+                        ActivityManager.getMyMemoryState(process)
                         hostActivityReady = startedActivity.hasWindowFocus() &&
                             ActivityLifecycleMonitorRegistry.getInstance()
-                                .getLifecycleStageOf(startedActivity) == Stage.RESUMED
+                                .getLifecycleStageOf(startedActivity) == Stage.RESUMED &&
+                            process.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE
                     }
                     hostActivityReady
                 })
