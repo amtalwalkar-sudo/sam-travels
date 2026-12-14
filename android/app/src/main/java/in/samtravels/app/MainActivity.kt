@@ -63,15 +63,13 @@ class MainActivity : BridgeActivity() {
     }
 
     private fun scheduleForegroundOverlayResume() {
-        if (!activityResumed || !activityTopResumed || !hasWindowFocus()) return
-        // Android 14/15 validates while-in-use location permission when the service
-        // enters foreground. Require the actual top-resumed Activity state, not
-        // window focus alone, and let the transition settle before starting it.
-        window.decorView.postDelayed({
-            if (activityResumed && activityTopResumed && hasWindowFocus()) {
-                resumeEnabledOverlayFromForeground()
-            }
-        }, 500L)
+        // Start synchronously from the Activity callback that establishes the
+        // foreground eligibility required by Android's while-in-use location rule.
+        // Deferring this work can let the Activity leave that eligible state before
+        // DriverOverlayService calls startForeground().
+        if (activityResumed && activityTopResumed && hasWindowFocus()) {
+            resumeEnabledOverlayFromForeground()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
