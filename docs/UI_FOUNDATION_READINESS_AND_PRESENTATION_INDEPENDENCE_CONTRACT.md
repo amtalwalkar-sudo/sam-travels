@@ -8,7 +8,7 @@
 
 This contract is intentionally recorded ahead of the work so that a future ChatGPT session can resume it without interrupting the current architecture effort.
 
-**Do not execute this contract immediately. Do not start a parallel UI workstream while architecture gaps remain open.**
+**Do not begin UI implementation while architecture gaps remain open.** A narrowly scoped, documentation-only preparation activity is permitted when separately authorized: preserve this contract, review existing UI audit/documentation, and prepare a source-grounded file-ownership/dependency map. This preparation does not activate the UI workstream and must not change production source, tests, runtime contracts, workflows, or application behaviour.
 
 The order is:
 
@@ -19,9 +19,9 @@ The order is:
 5. Prove the UI-foundation exit criteria in this contract.
 6. Only then begin visual polishing, screen rearrangement or presentation redesign.
 
-This document is a future-work contract, not an instruction to start now. Its existence does not authorize implementation, scope expansion, PR creation, merging, or changes to the active architecture plan. Obtain explicit user authorization before beginning the UI work when the architecture closeout is complete.
+This document remains a deferred implementation contract. Its existence does not authorize UI implementation, scope expansion, merging, or changes to the active architecture plan. A separately authorized preparation-only documentation PR is allowed under the narrow exception above. Obtain explicit user authorization before beginning UI implementation after architecture closeout.
 
-If a future session encounters this contract while architecture work is still active, it must acknowledge the deferred status and continue the authorized architecture work. It must not begin UI implementation.
+If a future session encounters this contract while architecture work is still active, it must acknowledge the deferred implementation status and continue the authorized architecture work. It may consult or update preparation documentation only when separately authorized; it must not begin UI implementation.
 
 ## 2. Desired outcome
 
