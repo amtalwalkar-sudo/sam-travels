@@ -165,6 +165,10 @@ class DriverOverlayProcessRestartTest {
                 .getString("status"))
             assertEquals(marker.getJSONArray("preparedEvents").toString(),
                 JSONArray(DriverWorkflowStore.listEvents(db).map { it.toString() }).toString())
+            assertEquals("Outbox rows must persist across reboot before app startup",
+                marker.getJSONObject("preparedOutbox").toString(),
+                JSONObject(db.records().list().filter { it.id.startsWith("driver-outbox:") }
+                    .associate { it.id to it.json }).toString())
 
             // Android 14+ permits a location foreground service only while the app
             // is in an eligible foreground state. The reboot leaves the app force-stopped,
@@ -174,6 +178,18 @@ class DriverOverlayProcessRestartTest {
             )
             assertTrue("Host activity must be foregrounded before location FGS startup",
                 waitUntil(5_000) { hostActivity.hasWindowFocus() })
+            // MainActivity's WebView may replay the durable shift-start outbox event.
+            // Let that independent app-startup work settle before taking the baseline
+            // used to prove that the overlay service itself adds no outbox side effects.
+            val hostStartupOutboxSettled = waitUntil(15_000) {
+                val rows = db.records().list().filter { it.id.startsWith("driver-outbox:") }
+                rows.isNotEmpty() && rows.all { JSONObject(it.json).optBoolean("delivered", false) }
+            }
+            assertTrue("Host app startup must settle the pre-existing outbox replay before service recovery",
+                hostStartupOutboxSettled)
+            val outboxBeforeService = JSONObject(db.records().list()
+                .filter { it.id.startsWith("driver-outbox:") }
+                .associate { it.id to it.json })
             instrumentation.runOnMainSync {
                 val serviceIntent = Intent(app, DriverOverlayService::class.java)
                 if (Build.VERSION.SDK_INT >= 26) app.startForegroundService(serviceIntent)
@@ -210,7 +226,7 @@ class DriverOverlayProcessRestartTest {
                 marker.getJSONArray("preparedEvents").toString(),
                 JSONArray(DriverWorkflowStore.listEvents(db).map { it.toString() }).toString())
             assertEquals("Expired recovery must not write outbox rows",
-                marker.getJSONObject("preparedOutbox").toString(),
+                outboxBeforeService.toString(),
                 JSONObject(db.records().list().filter { it.id.startsWith("driver-outbox:") }
                     .associate { it.id to it.json }).toString())
             assertEquals("Expired recovery must not create financial obligations",
