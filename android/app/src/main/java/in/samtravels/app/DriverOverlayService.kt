@@ -84,7 +84,9 @@ class DriverOverlayService:Service(){
      main.removeCallbacks(roomRefreshPulse)
      main.postDelayed(roomRefreshPulse,1_000L)
     }
-    val active=DriverWorkflowStore.snapshot(db).optString("state")!="idle"; main.post{if(active){presentation.showPanel();recoverPendingAfterServiceStart();recoverPendingFinancialContinuation()}else stopSelf()}
+    val active=DriverWorkflowStore.snapshot(db).optString("state")!="idle"
+    val pendingNativeOverlayIntent=DriverWorkflowStore.firstPendingLocation(db,"native_overlay")!=null
+    main.post{if(active||pendingNativeOverlayIntent){presentation.showPanel();recoverPendingAfterServiceStart();recoverPendingFinancialContinuation()}else stopSelf()}
    }catch(error:Exception){
     android.util.Log.e("DriverOverlayService","Repository startup failed",error)
     startupRecoveryReady=false
