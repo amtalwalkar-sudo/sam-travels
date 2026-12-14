@@ -59,7 +59,7 @@ internal class DriverWorkflowEngine(private val db: LocalDatabase) {
                 return Recovery.AttentionRequired(JSONObject(intent.toString()), reason)
             }
         }
-        if (!DriverRecoveryPolicy.isWithinGpsWindow(command.getString("transitionAt"))) {
+        if (!isRecoveryWindowOpen(command.getString("transitionAt"))) {
             DriverWorkflowStore.markNeedsAttention(db, eventId, "gps_recovery_window_expired")
             val retained = DriverWorkflowStore.listIntents(db).first {
                 it.optJSONObject("command")?.optString("eventId") == eventId
@@ -103,6 +103,18 @@ internal class DriverWorkflowEngine(private val db: LocalDatabase) {
             .put("workflowVersion", 2)
         return queueCommand(command)
     }
+
+    /** Shared GPS acquisition deadline derived from the original gesture timestamp. */
+    fun remainingLocationWindowMillis(transitionAt: String, now: Instant = Instant.now()): Long =
+        DriverRecoveryPolicy.remainingGpsWindowMillis(transitionAt, now)
+
+    /** Shared evidence gate used by every presentation host before committing a command. */
+    fun acceptsLocationEvidence(gps: JSONObject, transitionAt: String, now: Instant = Instant.now()): Boolean =
+        DriverTransitionPolicy.isAcceptableGpsEvidence(gps, transitionAt, now)
+
+    /** Recovery and live capture use the same original-event evidence window. */
+    fun isRecoveryWindowOpen(transitionAt: String, now: Instant = Instant.now()): Boolean =
+        DriverRecoveryPolicy.isWithinGpsWindow(transitionAt, now)
 
     /** Returns only after DriverWorkflowStore's Room transaction commits. */
     fun complete(eventId: String, gps: JSONObject): JSONObject {
