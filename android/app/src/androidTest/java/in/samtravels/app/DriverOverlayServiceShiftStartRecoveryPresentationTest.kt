@@ -66,9 +66,12 @@ class DriverOverlayServiceShiftStartRecoveryPresentationTest : DriverOverlayServ
                     it.text?.toString()?.contains("GPS evidence window expired") == true
                 } != null
             }
+            val presentationDiagnostics = if (attentionVisible) "" else
+                " serviceLogs=" + shell(ui, "logcat -d -s DriverOverlayService:I DriverOverlayService:E").takeLast(9000) +
+                    " nodes=" + describeNodes(ui)
             assertTrue(
                 "Expired idle shift_start must remain visible for driver attention; " +
-                    "persistedIntent=$persistedIntent",
+                    "persistedIntent=$persistedIntent$presentationDiagnostics",
                 attentionVisible,
             )
             val intent = JSONObject(db.records().get("driver-intent:$commandId")!!.json)
