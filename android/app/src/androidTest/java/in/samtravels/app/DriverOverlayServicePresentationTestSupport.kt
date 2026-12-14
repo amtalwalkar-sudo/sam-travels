@@ -334,26 +334,16 @@ abstract class DriverOverlayServicePresentationTestSupport {
                 Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             ) as MainActivity
             activity = startedActivity
-            // Instrumentation's startActivitySync() can leave its own task/window
-            // ahead of the target app on Android 14/15. Recreate a real launcher
-            // return through ActivityTaskManager so MainActivity receives the same
-            // foreground transition as a user reopening Sam Travels.
-            shell(ui, "input keyevent KEYCODE_HOME")
-            shell(ui, "am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${app.packageName}/.MainActivity")
+            // Return through Android's launcher; startActivitySync alone can leave the test task focused.
+            shell(ui, "input keyevent KEYCODE_HOME && am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${app.packageName}/.MainActivity")
             val activityFocused = waitUntil(10_000) {
                 startedActivity.hasWindowFocus() &&
                     shell(ui, "dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | tail -n 4")
                         .contains(app.packageName)
             }
-            if (!activityFocused) {
-                val focus = shell(ui, "dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | tail -n 4")
-                val resumed = shell(ui, "dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | tail -n 4")
-                assertTrue("MainActivity must be the focused, top-resumed app before location FGS startup; focus=$focus resumed=$resumed",
-                    activityFocused)
-            }
-            // The fixture represents the real boot-deferred state. MainActivity must
-            // resume the enabled overlay from its own foreground lifecycle callback.
-            // Do not start the location FGS from the instrumentation process.
+            assertTrue("MainActivity must be focused and top-resumed before location FGS startup; focus=${shell(ui, "dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | tail -n 4")}",
+                activityFocused)
+            // The Activity, not instrumentation, starts the location service.
             assertTrue("Production foreground-resume callback must start the real location service",
                 waitUntil(10_000) { isOverlayServiceRunning(app) })
             assertTrue("Deferred recovery must clear only after the service enters foreground",
