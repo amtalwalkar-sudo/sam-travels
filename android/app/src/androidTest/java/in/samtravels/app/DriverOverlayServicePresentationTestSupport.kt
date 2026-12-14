@@ -95,13 +95,13 @@ abstract class DriverOverlayServicePresentationTestSupport {
         ParcelFileDescriptor.AutoCloseInputStream(ui.executeShellCommand(command)).bufferedReader().use { it.readText() }
 
     private fun latestOverlayServiceInstance(ui: UiAutomation): String? {
-        val logs = shell(ui, "logcat -d -s DriverOverlayService:I | grep 'service_created' | tail -n 1")
-        return Regex("instance=([0-9]+)").find(logs)?.groupValues?.get(1)
+        val logs = shell(ui, "logcat -d -s DriverOverlayService:I")
+        return Regex("instance=([0-9]+)").find(logs.lineSequence().lastOrNull { "service_created" in it }.orEmpty())?.groupValues?.get(1)
     }
 
     private fun overlayServiceDestroyed(ui: UiAutomation, instance: String?): Boolean {
         if (instance == null) return true
-        return shell(ui, "logcat -d -s DriverOverlayService:I | grep 'service_destroyed instance=$instance'").isNotBlank()
+        return shell(ui, "logcat -d -s DriverOverlayService:I").lineSequence().any { "service_destroyed instance=$instance" in it }
     }
 
     protected fun allNodes(ui: UiAutomation): List<AccessibilityNodeInfo> {
@@ -334,10 +334,19 @@ abstract class DriverOverlayServicePresentationTestSupport {
             ) as MainActivity
             activity = startedActivity
             // Return through Android's launcher; startActivitySync alone can leave the test task focused.
-            shell(ui, "input keyevent KEYCODE_HOME && am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${app.packageName}/.MainActivity")
-            val activityFocused = waitUntil(10_000) { startedActivity.hasWindowFocus() && shell(ui, "dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | tail -n 4").contains(app.packageName) }
-            assertTrue("MainActivity must be focused and top-resumed before location FGS startup; focus=${shell(ui, "dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | tail -n 4")}",
-                activityFocused)
+            // UiAutomation executes one command directly; it does not interpret shell operators.
+            shell(ui, "input keyevent KEYCODE_HOME")
+            SystemClock.sleep(500)
+            shell(ui, "am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${app.packageName}/.MainActivity")
+            val activityFocused = waitUntil(10_000) {
+                val resumed = shell(ui, "dumpsys activity activities").lineSequence()
+                    .filter { "topResumedActivity" in it || "mResumedActivity" in it }
+                    .any { app.packageName in it }
+                startedActivity.hasWindowFocus() && resumed
+            }
+            val focus = shell(ui, "dumpsys window windows").lineSequence()
+                .filter { "mCurrentFocus" in it || "mFocusedApp" in it }.takeLast(4).joinToString()
+            assertTrue("MainActivity must be focused and top-resumed before location FGS startup; focus=$focus", activityFocused)
             // The Activity, not instrumentation, starts the location service.
             assertTrue("Production foreground-resume callback must start the real location service",
                 waitUntil(10_000) { isOverlayServiceRunning(app) })
