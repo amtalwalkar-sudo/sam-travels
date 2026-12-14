@@ -43,7 +43,7 @@ class DriverWorkflowSideRecordAtomicFailureTest {
         val sideRecordId = when (eventType) {
             "end_ride", "cancel_ride" -> "work:trip-financial-obligation:$tripId"
             "shift_end" -> "work:daily-business-km:" + URLEncoder.encode(vehicleId, "UTF-8") +
-                ":" + DriverWorkflowStore.operationalDateAt(now)
+                ":" + DriverWorkflowStore.operationalDateAt(at.minusSeconds(3600).toString())
             else -> error("unsupported_test_event")
         }
         val triggerName = "fail_side_record_$eventType"
