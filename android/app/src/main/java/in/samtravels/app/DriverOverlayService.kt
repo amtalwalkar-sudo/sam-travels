@@ -191,7 +191,7 @@ class DriverOverlayService:Service(){
     ?.optJSONObject("command")?.optString("transitionAt")?.takeIf{it.isNotBlank()}
   }.getOrNull()
   main.post{
-   if(state=="idle"){main.post{presentation.removePanel();stopSelf()};return@post}
+   if(state=="idle"&&!pending&&!expiredPending){main.post{presentation.removePanel();stopSelf()};return@post}
 
    val canSwipe=startupPendingRecoverySettled&&!pending&&!financialPending&&
     activeLocationEventId==null&&!transitionInFlight&&

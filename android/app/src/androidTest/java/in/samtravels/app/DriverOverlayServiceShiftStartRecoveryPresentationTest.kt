@@ -46,7 +46,13 @@ class DriverOverlayServiceShiftStartRecoveryPresentationTest : DriverOverlayServ
                 selectedDriverBefore = db.records().get("work:selected-driver")!!.json
             },
             expectedFormLabel = null,
-        ) { _, db ->
+        ) { ui, db ->
+            assertTrue("Expired idle shift_start must remain visible for driver attention",
+                waitUntil {
+                    findOverlayNode(ui) {
+                        it.text?.toString()?.contains("gps_recovery_window_expired") == true
+                    } != null
+                })
             assertTrue("Idle overlay service must still process its pending native shift_start intent", waitUntil {
                 val row = db.records().get("driver-intent:$commandId") ?: return@waitUntil false
                 val intent = JSONObject(row.json)

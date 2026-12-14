@@ -299,7 +299,9 @@ internal class DriverOverlayPresentation(
         completedFinancialForms: List<org.json.JSONObject>,
         message: String?,
     ) {
-        if (state == "idle") {
+        // A native command can remain pending or require attention while the
+        // workflow itself is idle. Keep the overlay alive until recovery settles.
+        if (state == "idle" && !pending && !expiredPending) {
             removePanel()
             return
         }
