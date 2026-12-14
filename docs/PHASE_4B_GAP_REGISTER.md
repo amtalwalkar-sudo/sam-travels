@@ -526,3 +526,14 @@ This expands V2 durable retry/reopen evidence to these seven named command types
 - Exact code head `fea7932aa6e86761fa71cc65b132a19a1cb4fa51` passed all six required CI gates in [workflow run #49154672933](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/49154672933): Architecture, Web/rendered PWA, Android/Room, Production geocoder verification, Cross-platform encrypted backup restore, and Integrated regression.
 
 This closes only the named PWA startup-resume subgap for these five commands. Native overlay startup recovery across the remaining V2 command paths, Android OS-reboot command breadth, other interruption points, and broader Group 8 acceptance remain open. Group 2, Batch 2 and Phase 4B remain open; PR #148 remains open/draft/unmerged and PRs #139 and #141 remain protected, open/draft/unmerged and untouched. No merge or closure is implied.
+
+
+## Group 8 — native overlay startup recovery for expired shift commands (2026-12-14)
+
+- Android instrumentation adds `overlayStartupRecoveryRetainsExpiredShiftEndIntentWithoutPartialWrites` and `overlayStartupRecoveryRetainsExpiredShiftRotateIntentWithoutPartialWrites` in `android/app/src/androidTest/java/in/samtravels/app/DriverOverlayServiceRecoveryPresentationTest.kt`.
+- Both tests seed a real active shift, queue the corresponding native-overlay command with an expired GPS recovery window, restart the actual overlay service, and verify the original intent remains available as `needs_attention` with `gps_recovery_window_expired`.
+- The tests assert no partial mutation to the workflow snapshot/revision, event history, outbox, daily business-kilometre projection, or selected-driver lock.
+- This proves Android native overlay service-restart behavior for these two expired command paths. It is not Android OS reboot/process-death coverage and does not establish all-command native recovery parity.
+- Code head `1038221b7c1743747dc2b4f9bc363a27a8a8ec0a` passed all six required gates in [workflow run #49221908399](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/49221908399): Architecture, Web/rendered PWA, Android/Room instrumentation, Production geocoder verification, Cross-platform encrypted backup restore, and Integrated regression. The Android gate completed the required Room/workflow/backup reliability suite and published the Android-produced populated semantic backup artifact; the cross-platform gate downloaded and restored that artifact successfully.
+
+This closes only the named native overlay service-restart subgap for expired `shift_end` and `shift_rotate` intents. Other native command paths, OS reboot/process-death coverage, broader interruption combinations, and full Group 8 acceptance remain open. Group 2, Batch 2 and Phase 4B remain open; PR #148 remains open/draft/unmerged and protected PRs #139 and #141 remain open/draft/unmerged and untouched. No merge or closure is implied.
