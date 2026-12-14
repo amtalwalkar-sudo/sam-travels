@@ -319,22 +319,19 @@ abstract class DriverOverlayServicePresentationTestSupport {
             db.records().put(StoredRecord("driver-state", JSONObject().put("value", active).toString(), 1, now))
             prepare(db, now)
             NativeStartupRecovery.invalidate(db)
-            // MainActivity is singleTask and may already be resumed from an earlier
-            // instrumentation case. A HOME key alone is not a reliable task reset on
-            // every emulator image; clear the existing task so this launch must create
-            // and resume a fresh foreground activity through the production lifecycle.
-            shell(ui, "input keyevent KEYCODE_HOME")
+            // Bring the host activity to the foreground using the same task-preserving
+            // launch used by the proven post-reboot recovery fixture. Clearing the task
+            // or sending HOME from an instrumentation test can leave the newly returned
+            // Activity without window focus on Android 14/15 emulator images.
             val startedActivity = instrumentation.startActivitySync(
-                Intent(app, MainActivity::class.java).addFlags(
-                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK,
-                ),
+                Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             ) as MainActivity
             activity = startedActivity
             assertTrue("MainActivity must hold window focus before location FGS startup",
                 waitUntil(10_000) { startedActivity.hasWindowFocus() })
             // Android 15 can reject a location FGS request made during the activity's
             // initial resume transition before the host process is foreground-eligible.
-            // Once focus is established, retry through the real service entry point on
+            // Once focus is established, start through the real service entry point on
             // the main thread, matching the proven post-reboot recovery fixture.
             instrumentation.runOnMainSync {
                 val serviceIntent = Intent(app, DriverOverlayService::class.java)
