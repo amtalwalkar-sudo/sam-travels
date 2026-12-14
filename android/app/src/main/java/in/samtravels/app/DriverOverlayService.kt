@@ -44,8 +44,7 @@ class DriverOverlayService:Service(){
 
  private var swipeDispatchInFlight=false
 
- private var activeLocationListener:LocationListener?=null; private var activeLocationTimeout:Runnable?=null
- @Volatile private var serviceDestroyed=false; private var gpsWakeLock:PowerManager.WakeLock?=null; private var databaseObserver:androidx.room.InvalidationTracker.Observer?=null
+ @Volatile private var serviceDestroyed=false; private var databaseObserver:androidx.room.InvalidationTracker.Observer?=null
  @Volatile private var startupRecoveryReady=false; @Volatile private var startupRecoveryFailed=false
  @Volatile private var pendingIntentRecoveryChecked=false
 
@@ -66,6 +65,9 @@ class DriverOverlayService:Service(){
  private var databaseNameForService:String?=null; private lateinit var locationSource:DriverLocationSource
  private val db by lazy{DriverOverlayDatabaseFactory.open(applicationContext,databaseNameForService)}
  private val workflow by lazy{DriverWorkflowEngine(db)}
+ private val gpsCoordinator by lazy{DriverGpsAcquisitionCoordinator(workflow,locationSource,main){timeout->
+  (getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"SamTravels:DriverGps")
+ }}
  override fun onCreate(){
   super.onCreate(); databaseNameForService=DriverOverlayDatabaseFactory.databaseNameOverrideForTests; locationSource=DriverLocationSourceFactory.create(this); if(databaseNameForService==null)TimelineEnrichmentScheduler.schedule(this)
   android.util.Log.i("DriverOverlayService", "service_created instance=${System.identityHashCode(this)} source=${System.identityHashCode(locationSource)} isolatedDatabaseOverridePresent=${databaseNameForService != null} testLocationSource=${DriverLocationSourceFactory.overrideForTests != null}")
@@ -295,53 +297,33 @@ class DriverOverlayService:Service(){
   acquireLocationOnMain(id,command,intent)
  }
  private fun acquireLocationOnMain(id:String,command:JSONObject,intent:JSONObject){
-  check(Looper.myLooper()==Looper.getMainLooper()){ "location_request_must_run_on_main_thread" };android.util.Log.i("DriverOverlayService", "gps_acquire_attempt instance=${System.identityHashCode(this)} source=${System.identityHashCode(locationSource)} eventType=${command.optString("eventType")} active=${activeLocationEventId != null} previouslyRequested=${locationRequestEventIds.contains(id)} transitionInFlight=$transitionInFlight startupRecoverySettled=$startupPendingRecoverySettled")
+  check(Looper.myLooper()==Looper.getMainLooper()){ "location_request_must_run_on_main_thread" }
+  android.util.Log.i("DriverOverlayService", "gps_acquire_attempt instance=${System.identityHashCode(this)} source=${System.identityHashCode(locationSource)} eventType=${command.optString("eventType")} active=${activeLocationEventId != null} previouslyRequested=${locationRequestEventIds.contains(id)} transitionInFlight=$transitionInFlight startupRecoverySettled=$startupPendingRecoverySettled")
   try{
-   if(locationRequestEventIds.contains(id)){
-    android.util.Log.i("DriverOverlayService", "gps_request_duplicate_suppressed")
-    return
+   if(locationRequestEventIds.contains(id))return
+   if(activeLocationEventId!=null){
+    if(activeLocationEventId==id)return
+    markAttention(id,intent,"another_location_request_active");return
    }
-   if(activeLocationEventId!=null){if(activeLocationEventId==id)return;markAttention(id,intent,"another_location_request_active");return}
-   if(checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED&&checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED){markAttention(id,intent,"permission_denied");return}
-   val transitionAt=command.optString("transitionAt")
-   val remainingMs=workflow.remainingLocationWindowMillis(transitionAt)
-   if(remainingMs<=0L){markAttention(id,intent,"gps_recovery_window_expired");return}
-   val provider=locationSource.bestProvider()
-   if(provider==null){markAttention(id,intent,"location_unavailable");return}
+   if(checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED&&
+      checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+    markAttention(id,intent,"permission_denied");return
+   }
    locationRequestEventIds.add(id)
    activeLocationEventId=id
-   val powerManager=getSystemService(Context.POWER_SERVICE) as PowerManager
-   gpsWakeLock=powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"SamTravels:DriverGps").apply{setReferenceCounted(false);acquire(remainingMs.coerceAtMost(30_000L))}
-   var finished=false
-   lateinit var listener:LocationListener
-   lateinit var timeout:Runnable
-   fun finish(location:Location?=null,reason:String="location_timeout"){
-    check(Looper.myLooper()==Looper.getMainLooper()){ "location_finish_must_run_on_main_thread" }
-    if(finished)return
-    finished=true
-    main.removeCallbacks(timeout)
-    try{locationSource.removeUpdates(listener)}catch(_:Exception){}
-    activeLocationEventId=null;activeLocationListener=null;activeLocationTimeout=null
-    releaseGpsWakeLock()
-    if(location!=null)complete(id,command,intent,location)else{
-     locationRequestEventIds.remove(id)
-     markAttention(id,intent,reason)
-    }
-   }
-   timeout=Runnable{finish(reason="location_timeout")}
-   listener=LocationListener{location:Location->
-    if(!finished){
-     val gps=JSONObject().put("latitude",location.latitude).put("longitude",location.longitude)
-      .put("horizontalAccuracyM",location.accuracy.toDouble())
-      .put("fixAt",java.time.Instant.ofEpochMilli(location.time).toString()).put("provider",location.provider?:"android")
-     val valid=workflow.acceptsLocationEvidence(gps,transitionAt)
-     if(valid)finish(location=location)
-    }
-   }
-   activeLocationListener=listener;activeLocationTimeout=timeout
-   locationSource.requestLocationUpdates(provider,listener,Looper.getMainLooper());android.util.Log.i("DriverOverlayService", "gps_request_started instance=${System.identityHashCode(this)} eventType=${command.optString("eventType")}")
-   main.postDelayed(timeout,remainingMs)
-  }catch(e:Exception){locationRequestEventIds.remove(id);activeLocationEventId=null;activeLocationListener=null;activeLocationTimeout=null;releaseGpsWakeLock();markAttention(id,intent,"location_unavailable")}
+   gpsCoordinator.acquire(id,command.optString("transitionAt"),{location->
+    activeLocationEventId=null
+    complete(id,command,intent,location)
+   },{reason->
+    activeLocationEventId=null
+    locationRequestEventIds.remove(id)
+    markAttention(id,intent,reason)
+   })
+  }catch(error:Exception){
+   activeLocationEventId=null
+   locationRequestEventIds.remove(id)
+   markAttention(id,intent,"location_unavailable")
+  }
  }
  private fun elapsedInterval():String{
   val start=intervalStartedAt?.let{runCatching{java.time.Instant.parse(it).toEpochMilli()}.getOrNull()}?:return "00:00:00"
@@ -384,11 +366,9 @@ class DriverOverlayService:Service(){
   check(Looper.myLooper()==Looper.getMainLooper()){ "service_destroy_must_run_on_main_thread" }
   serviceDestroyed=true;android.util.Log.i("DriverOverlayService", "service_destroyed instance=${System.identityHashCode(this)} source=${System.identityHashCode(locationSource)}")
   main.removeCallbacks(roomRefreshPulse)
-  activeLocationTimeout?.let{main.removeCallbacks(it)}
-  activeLocationListener?.let{try{locationSource.removeUpdates(it)}catch(_:Exception){}}
-  activeLocationEventId=null;activeLocationListener=null;activeLocationTimeout=null
+  gpsCoordinator.releaseAll()
+  activeLocationEventId=null
   locationRequestEventIds.clear()
-  releaseGpsWakeLock()
   databaseObserver?.let{db.invalidationTracker.removeObserver(it)};databaseObserver=null
   presentation.removePanel();executor.shutdown()
   if(Build.VERSION.SDK_INT>=24)stopForeground(STOP_FOREGROUND_REMOVE)else stopForeground(true)
