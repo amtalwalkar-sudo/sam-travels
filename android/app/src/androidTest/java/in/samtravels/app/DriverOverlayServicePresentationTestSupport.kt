@@ -303,7 +303,7 @@ abstract class DriverOverlayServicePresentationTestSupport {
         // Exercise the production foreground-resume path after Android reports that
         // the host Activity has acquired window focus and is eligible for a location FGS.
         overlayPreferences.edit().putBoolean("overlay_enabled", true)
-            .putBoolean("overlay_activation_pending", false).putBoolean("boot_resume_deferred", false).commit()
+            .putBoolean("overlay_activation_pending", false).putBoolean("boot_resume_deferred", true).commit()
         app.deleteDatabase(isolatedDatabaseName)
         val db = Room.databaseBuilder(app, LocalDatabase::class.java, isolatedDatabaseName)
             .addMigrations(LocalDatabase.MIGRATION_1_2, LocalDatabase.MIGRATION_2_3)
@@ -336,15 +336,11 @@ abstract class DriverOverlayServicePresentationTestSupport {
             activity = startedActivity
             assertTrue("MainActivity must hold window focus before location FGS startup",
                 waitUntil(10_000) { startedActivity.hasWindowFocus() })
-            // Start from the foreground-focused host after its transition has settled.
-            // This is the same service entry point used by the boot-resume path, but
-            // avoids racing the Activity's asynchronous deferred-resume callback.
-            instrumentation.runOnMainSync {
-                val serviceIntent = Intent(app, DriverOverlayService::class.java)
-                if (Build.VERSION.SDK_INT >= 26) app.startForegroundService(serviceIntent)
-                else app.startService(serviceIntent)
-            }
-            assertTrue("Foreground-focused MainActivity must start the real location service",
+            // The fixture represents the real boot-deferred state. MainActivity must
+            // resume the enabled overlay from its own foreground window-focus callback.
+            // Do not start the location FGS from the instrumentation process: that
+            // process is not the foreground app and Android 15 correctly rejects it.
+            assertTrue("Production foreground-resume callback must start the real location service",
                 waitUntil(10_000) { isOverlayServiceRunning(app) })
             // CI emulators can take longer than the default polling window to
             // finish native startup recovery and expose the attached form window.
