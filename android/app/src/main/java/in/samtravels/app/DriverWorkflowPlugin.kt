@@ -36,6 +36,9 @@ class DriverWorkflowPlugin:Plugin(){
  }
  private val db by lazy{DriverOverlayDatabaseFactory.open(context)}
  private val workflow by lazy{DriverWorkflowEngine(db)}
+ private val gpsCoordinator by lazy{DriverGpsAcquisitionCoordinator(workflow,DriverLocationSourceFactory.create(context),main){timeout->
+  (context.getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"SamTravels:PwaEventGps")
+ }}
  @Volatile private var recordObserver:androidx.room.InvalidationTracker.Observer?=null
  override fun load(){
   super.load()
@@ -59,6 +62,7 @@ class DriverWorkflowPlugin:Plugin(){
  }
  override fun handleOnDestroy(){
   destroyed=true
+  main.post { runCatching { gpsCoordinator.releaseAll() } }
   recordObserver?.let{runCatching{db.invalidationTracker.removeObserver(it)}}
   recordObserver=null
   executor.shutdown()
@@ -109,53 +113,22 @@ class DriverWorkflowPlugin:Plugin(){
   else requestReliableFix(call,transitionAt)
  }
  private fun requestReliableFix(call:PluginCall,transitionAtValue:String){
+  val requestId=java.util.UUID.randomUUID().toString()
   try{
-   val remainingMs=workflow.remainingLocationWindowMillis(transitionAtValue)
-   if(remainingMs<=0L){call.reject("Original GPS evidence window expired; intent remains pending","GPS_WINDOW_EXPIRED");return}
-   val locationSource=DriverLocationSourceFactory.create(context)
-   val provider=locationSource.bestProvider()?:run{call.reject("No enabled location provider","LOCATION_UNAVAILABLE");return}
-   val wakeLock=(context.getSystemService(Context.POWER_SERVICE) as PowerManager)
-    .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"SamTravels:PwaEventGps").apply{setReferenceCounted(false);acquire(remainingMs.coerceAtMost(30_000L))}
-   fun releaseWakeLock(){if(wakeLock.isHeld)try{wakeLock.release()}catch(_:Exception){}}
-   var finished=false
-   lateinit var listener:LocationListener
-   lateinit var timeout:Runnable
-   fun finish(error:String?=null,location:Location?=null){
-    if(finished)return
-    finished=true
-    main.removeCallbacks(timeout)
-    try{locationSource.removeUpdates(listener)}catch(_:Exception){}
-    releaseWakeLock()
-    if(location!=null){
-     val out=JSObject();out.put("latitude",location.latitude);out.put("longitude",location.longitude)
-     out.put("horizontalAccuracyM",location.accuracy.toDouble());out.put("fixAt",java.time.Instant.ofEpochMilli(location.time).toString())
-     out.put("provider",location.provider?:"android");call.resolve(out)
-    }else call.reject(error?:"Location request timed out; intent remains pending",if(error=="gps_recovery_window_expired")"GPS_WINDOW_EXPIRED" else "LOCATION_TIMEOUT")
-   }
-   timeout=Runnable{finish("Location request timed out; intent remains pending")}
-   listener=LocationListener{location:Location->
-    if(!finished){
-     val candidate=JSONObject().put("latitude",location.latitude).put("longitude",location.longitude)
-      .put("horizontalAccuracyM",location.accuracy.toDouble())
-      .put("fixAt",java.time.Instant.ofEpochMilli(location.time).toString())
-      .put("provider",location.provider?:"android")
-     if(workflow.acceptsLocationEvidence(candidate,transitionAtValue))finish(location=location)
-    }
-   }
-   try{
-    locationSource.requestLocationUpdates(provider,listener,Looper.getMainLooper())
-    main.postDelayed(timeout,remainingMs)
-   }catch(error:Exception){
-    // A provider can register the listener and still throw while completing
-    // request setup. Always unregister it on this partial-acquisition path.
-    finished=true
-    try{locationSource.removeUpdates(listener)}catch(_:Exception){}
-    main.removeCallbacks(timeout)
-    releaseWakeLock()
-    throw error
-   }
-  }catch(e:SecurityException){call.reject("Location permission unavailable","PERMISSION_DENIED",e)}
-   catch(e:Exception){call.reject("Unable to acquire event location","LOCATION_UNAVAILABLE",e)}
+   gpsCoordinator.acquire(requestId,transitionAtValue,{location->
+    val out=JSObject()
+    out.put("latitude",location.latitude);out.put("longitude",location.longitude)
+    out.put("horizontalAccuracyM",location.accuracy.toDouble())
+    out.put("fixAt",java.time.Instant.ofEpochMilli(location.time).toString())
+    out.put("provider",location.provider?:"android")
+    call.resolve(out)
+   },{reason->
+    if(reason=="gps_recovery_window_expired")
+     call.reject("Original GPS evidence window expired; intent remains pending","GPS_WINDOW_EXPIRED")
+    else call.reject("Unable to acquire event location","LOCATION_UNAVAILABLE")
+   })
+  }catch(error:SecurityException){call.reject("Location permission unavailable","PERMISSION_DENIED",error)}
+   catch(error:Exception){call.reject("Unable to acquire event location","LOCATION_UNAVAILABLE",error)}
  }
  private fun reconcileOverlayForCommittedState(eventType:String, committed:JSONObject){
   val preferences=context.getSharedPreferences("sam_travels_driver_overlay",Context.MODE_PRIVATE)
