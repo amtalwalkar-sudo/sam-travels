@@ -318,16 +318,26 @@ abstract class DriverOverlayServicePresentationTestSupport {
             db.records().put(StoredRecord("driver-state", JSONObject().put("value", active).toString(), 1, now))
             prepare(db, now)
             NativeStartupRecovery.invalidate(db)
-            // Match the proven reboot-recovery fixture: start the host Activity directly
-            // and wait for this exact Activity instance to acquire window focus. The extra
-            // HOME/launcher round-trip can replace the resumed instance, while the
-            // dumpsys window parser is not a reliable focus oracle on the CI emulator.
+            // The app declares MainActivity as singleTask. Clear any stale task instance
+            // left by earlier instrumentation cases, then use the same direct
+            // startActivitySync + exact-instance focus wait as reboot recovery.
+            // The production callback also requires Android's top-resumed lifecycle
+            // callback; assert that same authoritative Activity state rather than
+            // parsing emulator-specific dumpsys output.
+            shell(ui, "logcat -c")
             val startedActivity = instrumentation.startActivitySync(
-                Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                Intent(app, MainActivity::class.java).addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK,
+                ),
             ) as MainActivity
             activity = startedActivity
-            val activityFocused = waitUntil(5_000) { startedActivity.hasWindowFocus() }
-            assertTrue("MainActivity must acquire window focus before location FGS startup", activityFocused)
+            val activityForegroundEligible = waitUntil(10_000) {
+                startedActivity.isForegroundEligibleForLocationService()
+            }
+            assertTrue(
+                "MainActivity must be resumed, top-resumed, and window-focused before location FGS startup",
+                activityForegroundEligible,
+            )
             // The Activity, not instrumentation, starts the location service.
             assertTrue("Production foreground-resume callback must start the real location service",
                 waitUntil(10_000) { isOverlayServiceRunning(app) })
