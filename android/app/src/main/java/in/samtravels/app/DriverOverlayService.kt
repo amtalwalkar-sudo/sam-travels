@@ -304,7 +304,7 @@ class DriverOverlayService:Service(){
    if(activeLocationEventId!=null){if(activeLocationEventId==id)return;markAttention(id,intent,"another_location_request_active");return}
    if(checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED&&checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED){markAttention(id,intent,"permission_denied");return}
    val transitionAt=command.optString("transitionAt")
-   val remainingMs=DriverRecoveryPolicy.remainingGpsWindowMillis(transitionAt)
+   val remainingMs=workflow.remainingLocationWindowMillis(transitionAt)
    if(remainingMs<=0L){markAttention(id,intent,"gps_recovery_window_expired");return}
    val provider=locationSource.bestProvider()
    if(provider==null){markAttention(id,intent,"location_unavailable");return}
@@ -334,7 +334,7 @@ class DriverOverlayService:Service(){
      val gps=JSONObject().put("latitude",location.latitude).put("longitude",location.longitude)
       .put("horizontalAccuracyM",location.accuracy.toDouble())
       .put("fixAt",java.time.Instant.ofEpochMilli(location.time).toString()).put("provider",location.provider?:"android")
-     val valid=DriverTransitionPolicy.isAcceptableGpsEvidence(gps,transitionAt)
+     val valid=workflow.acceptsLocationEvidence(gps,transitionAt)
      if(valid)finish(location=location)
     }
    }
@@ -353,7 +353,7 @@ class DriverOverlayService:Service(){
   if(Looper.myLooper()==Looper.getMainLooper())locationRequestEventIds.remove(id)
   else main.post{locationRequestEventIds.remove(id)}
   val transitionAt=intent.optJSONObject("command")?.optString("transitionAt").orEmpty()
-  val effectiveReason=if(!DriverRecoveryPolicy.isWithinGpsWindow(transitionAt))"gps_recovery_window_expired" else reason
+  val effectiveReason=if(!workflow.isRecoveryWindowOpen(transitionAt))"gps_recovery_window_expired" else reason
   executor.execute{
    try{
     NativeStartupRecovery.ensure(db)
