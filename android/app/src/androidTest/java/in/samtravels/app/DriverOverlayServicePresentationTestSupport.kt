@@ -328,6 +328,8 @@ abstract class DriverOverlayServicePresentationTestSupport {
                 Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             ) as MainActivity
             activity = startedActivity
+            assertTrue("Host activity must be foregrounded before location FGS startup",
+                waitUntil(5_000) { startedActivity.hasWindowFocus() })
             instrumentation.runOnMainSync {
                 val intent = Intent(startedActivity, DriverOverlayService::class.java)
                 if (Build.VERSION.SDK_INT >= 26) startedActivity.startForegroundService(intent) else startedActivity.startService(intent)
