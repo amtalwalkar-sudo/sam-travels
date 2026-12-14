@@ -190,8 +190,16 @@ class DriverOverlayService:Service(){
     ?.optJSONObject("command")?.optString("transitionAt")?.takeIf{it.isNotBlank()}
   }.getOrNull()
   main.post{
-   if(state=="idle"&&!pending&&!expiredPending){main.post{presentation.removePanel();stopSelf()};return@post}
+   if(state=="idle"&&!pending&&!expiredPending){
+    // showPanel() requests an initial refresh before startup recovery runs.
+    // Do not tear down an idle overlay while a durable command is still being
+    // classified: an expired PWA shift_start is only marked needs_attention
+    // by prepareRecovery(), which runs immediately after panel attachment.
+    if(!startupPendingRecoverySettled&&message==null)return@post
+    if(startupPendingRecoverySettled){presentation.removePanel();stopSelf();return@post}
+   }
 
+   val retainForRecoveryMessage=state=="idle"&&!startupPendingRecoverySettled&&message!=null
    val canSwipe=startupPendingRecoverySettled&&!pending&&!financialPending&&
     activeLocationEventId==null&&!transitionInFlight&&
     swipePresentation.action(state)!=null&&!boundaryPending&&(state!="shift_active"||s.has("shiftContext"))
@@ -199,7 +207,7 @@ class DriverOverlayService:Service(){
     "swipe_readiness pending=$pending financialPending=$financialPending activeLocationRequest=${activeLocationEventId != null} shiftContext=${s.has("shiftContext")} actionPresent=${swipePresentation.action(state) != null} recoveryReady=$startupRecoveryReady")
    presentation.updateTimer(elapsedInterval())
    presentation.render(
-    state,s.optInt("revision"),pending,expiredPending,financialPending,boundaryPending,boundaryAt,canSwipe,
+    state,s.optInt("revision"),pending,expiredPending||retainForRecoveryMessage,financialPending,boundaryPending,boundaryAt,canSwipe,
     feeTripId,feePaise,financialPending&&feePaise!=null&&!pending&&activeLocationEventId==null,
     completedFinancialForms,message,
    )
