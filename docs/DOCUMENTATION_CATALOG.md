@@ -82,6 +82,8 @@
 | Document | Primary role |
 |---|---|
 | [UI/UX Shell Foundation Contract](UI_UX_SHELL_FOUNDATION_CONTRACT.md) | Replaceable shell, screens and presentation boundaries |
+| [UI Foundation Readiness and Presentation Independence Contract](UI_FOUNDATION_READINESS_AND_PRESENTATION_INDEPENDENCE_CONTRACT.md) | Deferred UI-foundation exit criteria; not an instruction to begin implementation before architecture closeout |
+| [UI Foundation Preparation and File-Ownership Map](UI_FOUNDATION_PREPARATION_AND_FILE_OWNERSHIP_MAP.md) | Preparation-only audit review, file ownership and dependency map for later activation |
 | [Form Architecture and Behaviour Contract](FORM_ARCHITECTURE_AND_BEHAVIOUR_CONTRACT.md) | Shared form mechanics; feature contracts own business validation |
 | [Admin Presentation Replacement Contract](ADMIN_PRESENTATION_REPLACEMENT_CONTRACT.md) | Replaceable Admin sections, forms and presentation |
 | [Driver Overlay Contract](DRIVER_OVERLAY_CONTRACT.md) | Native overlay interaction and lifecycle |
