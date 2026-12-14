@@ -220,7 +220,7 @@ class DriverOverlayService:Service(){
      DriverWorkflowEngine.Recovery.None ->
       main.post{refresh("No pending action to recover")}
      is DriverWorkflowEngine.Recovery.AttentionRequired ->
-      main.post{refresh("Action retained · GPS evidence window expired; review required")}
+      main.post{refresh(DriverOverlayRecoveryPresentation.attentionMessage(recovery.reason))}
      is DriverWorkflowEngine.Recovery.LocationRequired -> {
       val resumed=recovery.intent
       val command=resumed.optJSONObject("command")?:error("pending_command_missing")
