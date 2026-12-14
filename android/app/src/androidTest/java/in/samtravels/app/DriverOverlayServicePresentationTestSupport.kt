@@ -16,8 +16,6 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
-import androidx.test.runner.lifecycle.Stage
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -295,9 +293,9 @@ abstract class DriverOverlayServicePresentationTestSupport {
         assertTrue("Previous overlay service must finish teardown before fixture setup", waitUntil(10_000) {
             !isOverlayServiceRunning(app) && overlayServiceDestroyed(ui, previousServiceInstance)
         })
-        // Prevent MainActivity.onResume from racing the explicit fixture start
-        // with a persisted production auto-resume preference from an earlier test.
-        overlayPreferences.edit().putBoolean("overlay_enabled", false)
+        // Exercise the production foreground-resume path; the activity itself starts
+        // the location FGS from onResume while Android grants while-in-use eligibility.
+        overlayPreferences.edit().putBoolean("overlay_enabled", true)
             .putBoolean("overlay_activation_pending", false).putBoolean("boot_resume_deferred", false).commit()
         app.deleteDatabase(isolatedDatabaseName)
         val db = Room.databaseBuilder(app, LocalDatabase::class.java, isolatedDatabaseName)
@@ -325,26 +323,8 @@ abstract class DriverOverlayServicePresentationTestSupport {
                 Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             ) as MainActivity
             activity = startedActivity
-            // Window focus can precede Android's RESUMED lifecycle state during a cold
-            // Activity launch. A location foreground service is subject to Android 14's
-            // while-in-use eligibility check, so wait for both signals before requesting it.
-            var hostActivityReady = false
-            assertTrue("Host process and activity must be foreground-eligible before location FGS startup",
-                waitUntil(10_000) {
-                    instrumentation.runOnMainSync {
-                        val process = ActivityManager.RunningAppProcessInfo()
-                        ActivityManager.getMyMemoryState(process)
-                        hostActivityReady = startedActivity.hasWindowFocus() &&
-                            ActivityLifecycleMonitorRegistry.getInstance()
-                                .getLifecycleStageOf(startedActivity) == Stage.RESUMED &&
-                            process.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE
-                    }
-                    hostActivityReady
-                })
-            instrumentation.runOnMainSync {
-                val intent = Intent(startedActivity, DriverOverlayService::class.java)
-                if (Build.VERSION.SDK_INT >= 26) startedActivity.startForegroundService(intent) else startedActivity.startService(intent)
-            }
+            assertTrue("MainActivity foreground resume must start the real location service",
+                waitUntil(10_000) { isOverlayServiceRunning(app) })
             // CI emulators can take longer than the default polling window to
             // finish native startup recovery and expose the attached form window.
             val attached = waitUntil(20_000) {
