@@ -35,6 +35,7 @@ class DriverWorkflowPlugin:Plugin(){
   try{executor.execute(task)}catch(_:RejectedExecutionException){}
  }
  private val db by lazy{DriverOverlayDatabaseFactory.open(context)}
+ private val workflow by lazy{DriverWorkflowEngine(db)}
  @Volatile private var recordObserver:androidx.room.InvalidationTracker.Observer?=null
  override fun load(){
   super.load()
@@ -66,7 +67,7 @@ class DriverWorkflowPlugin:Plugin(){
  }
  private fun hasLocationPermission()=context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED||context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED
  private fun ensureStartupRecovery(){NativeStartupRecovery.ensure(db)}
- private fun state():JSONObject{ensureStartupRecovery();return DriverWorkflowStore.snapshot(db)}
+ private fun state():JSONObject=workflow.snapshot()
  @PluginMethod fun enableOverlay(call:PluginCall){
   if(!hasLocationPermission()){requestPermissionForAlias("location",call,"overlayLocationPermissionCallback");return}
   startOverlay(call)
@@ -91,7 +92,7 @@ class DriverWorkflowPlugin:Plugin(){
  @PluginMethod fun queueIntent(call:PluginCall){
   val command=call.getObject("command");if(command==null){call.reject("Command required");return}
   val continuationId=call.getString("continuationId")
-  execute(call) {try{ensureStartupRecovery();val intent=DriverWorkflowStore.queue(db,command,continuationId=continuationId);val out=JSObject();out.put("intent",intent);call.resolve(out)}
+  execute(call) {try{ensureStartupRecovery();val intent=workflow.queueCommand(command,continuationId=continuationId);val out=JSObject();out.put("intent",intent);call.resolve(out)}
    catch(e:Exception){LocalDiagnostics.record(context,"workflow","queue_intent","workflow","operation_failed");call.reject("Driver intent enqueue failed: "+(e.message?:"unknown failure"),"INTENT_ENQUEUE_FAILED",e)}}
  }
  @PluginMethod fun listPending(call:PluginCall){execute(call) {try{ensureStartupRecovery();val arr=JSONArray();DriverWorkflowStore.listPending(db).forEach{arr.put(it)};val out=JSObject();out.put("intents",arr);call.resolve(out)}catch(e:Exception){call.reject("Pending intent read failed",e)}}}
@@ -190,7 +191,7 @@ class DriverWorkflowPlugin:Plugin(){
   if(eventId.isNullOrBlank()||gps==null){call.reject("Event id and GPS evidence required");return}
   execute(call) {try{
    ensureStartupRecovery()
-   val committed=DriverWorkflowStore.complete(db,eventId,gps)
+   val committed=workflow.complete(eventId,gps)
    val eventType=DriverWorkflowStore.eventTypeForIntent(db,eventId)
    reconcileOverlayForCommittedState(eventType,committed)
    val out=JSObject();out.put("snapshot",committed);call.resolve(out)
@@ -199,7 +200,7 @@ class DriverWorkflowPlugin:Plugin(){
  }
  @PluginMethod fun retryIntent(call:PluginCall){
   val id=call.getString("eventId");if(id.isNullOrBlank()){call.reject("Event id required");return}
-  execute(call) {try{ensureStartupRecovery();val intent=DriverWorkflowStore.reactivate(db,id);val out=JSObject();out.put("intent",intent);call.resolve(out)}
+  execute(call) {try{ensureStartupRecovery();val intent=workflow.retry(id);val out=JSObject();out.put("intent",intent);call.resolve(out)}
    catch(e:Exception){LocalDiagnostics.record(context,"recovery","retry_intent","recovery","retry_failed");call.reject("Unable to resume pending intent: "+(e.message?:"unknown failure"),"INTENT_RECOVERY_FAILED",e)}}
  }
  @PluginMethod fun listEvents(call:PluginCall){execute(call) {try{ensureStartupRecovery();val arr=JSONArray();DriverWorkflowStore.listEvents(db).forEach{arr.put(it)};val out=JSObject();out.put("events",arr);call.resolve(out)}catch(e:Exception){call.reject("Driver event history read failed",e)}}}
@@ -212,7 +213,7 @@ class DriverWorkflowPlugin:Plugin(){
  @PluginMethod fun markNeedsAttention(call:PluginCall){
   val id=call.getString("eventId");val reason=call.getString("reason")?:"location_unavailable"
   if(id.isNullOrBlank()){call.reject("Event id required");return}
-  execute(call) {try{ensureStartupRecovery();DriverWorkflowStore.markNeedsAttention(db,id,reason);call.resolve()}
+  execute(call) {try{ensureStartupRecovery();workflow.markNeedsAttention(id,reason);call.resolve()}
    catch(e:Exception){call.reject("Unable to preserve pending intent",e)}}
  }
 
