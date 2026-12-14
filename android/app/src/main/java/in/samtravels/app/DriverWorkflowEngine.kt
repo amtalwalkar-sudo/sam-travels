@@ -40,7 +40,7 @@ internal class DriverWorkflowEngine(private val db: LocalDatabase) {
      * originally created it. This is deliberately separate from queueCommand:
      * recovery does not grant the overlay authority to originate shift commands.
      */
-    fun prepareRecovery(originSurface: String? = null): Recovery {
+    fun prepareRecovery(originSurface: String? = null, retryAttention: Boolean = false): Recovery {
         NativeStartupRecovery.ensure(db)
         val eligible = DriverWorkflowStore.listPending(db).filter { intent ->
             originSurface == null ||
@@ -53,9 +53,11 @@ internal class DriverWorkflowEngine(private val db: LocalDatabase) {
         val eventId = command.optString("eventId")
         require(eventId.isNotBlank()) { "pending_command_identity_missing" }
 
-        if (intent.optString("status") == "needs_attention" &&
-            intent.optString("reason") == "gps_recovery_window_expired") {
-            return Recovery.AttentionRequired(JSONObject(intent.toString()), "gps_recovery_window_expired")
+        if (intent.optString("status") == "needs_attention") {
+            val reason = intent.optString("reason").ifBlank { "recovery_requires_attention" }
+            if (reason == "gps_recovery_window_expired" || !retryAttention) {
+                return Recovery.AttentionRequired(JSONObject(intent.toString()), reason)
+            }
         }
         if (!DriverRecoveryPolicy.isWithinGpsWindow(command.getString("transitionAt"))) {
             DriverWorkflowStore.markNeedsAttention(db, eventId, "gps_recovery_window_expired")
