@@ -1,0 +1,171 @@
+# Driver Overlay Shared Workflow Architecture Refactoring
+
+## Status and dependency
+
+This is a stacked architecture initiative based on PR #148's current head
+`3615ff77ff89fadf8a8f353b8311d290add86e63`. PR #148 remains open, draft,
+and unmerged. This branch does not replace or modify PR #148. Its base is the
+PR #148 head branch until that dependency is integrated. Keep this PR draft
+and unmerged. PRs #116 and #117 are out of scope.
+
+The initial audit is read-only. Findings below distinguish confirmed source
+facts from unresolved hypotheses. Production changes begin only after the
+responsibility and persistence boundaries are mapped sufficiently to preserve
+the existing Room transaction contract.
+
+## Confirmed repository state
+
+- PR #148 head: `3615ff77ff89fadf8a8f353b8311d290add86e63`.
+- Workflow run #49386819313 failed on that head.
+- Architecture and Web passed; Android and Integrated regression failed;
+  Production geocoder and Cross-platform backup restore were skipped.
+- Android instrumentation ran 265 tests and reported two failures:
+  - `DriverOverlayServicePresentationTest.attachedCancellationFeeFormRetainsValueAfterMinimizeAndRestore`
+  - `DriverOverlayServiceShiftStartRecoveryPresentationTest.overlayStartupRecoveryRetainsExpiredShiftStartIntentForAttentionWithoutPartialWrites`
+
+## Failure evidence
+
+### MainActivity foreground eligibility assertion
+
+The cancellation-fee presentation test fails in
+`DriverOverlayServicePresentationTestSupport.withAttachedOverlay` at the
+precondition:
+
+`MainActivity must be resumed, top-resumed, and window-focused before location FGS startup`.
+
+The helper starts MainActivity and waits for
+`isForegroundEligibleForLocationService()`. This assertion fails before the
+next assertion that checks whether the production foreground-resume callback
+started DriverOverlayService. Therefore this run does **not** establish that
+the production callback itself failed. The lifecycle test fixture has not yet
+proven the Activity reached the Android foreground eligibility state.
+
+Production MainActivity currently tracks resumed, top-resumed, and window
+focus independently and starts the deferred overlay only when all three
+conditions hold. This is a platform eligibility constraint, not permission to
+bypass Android's location foreground-service rules.
+
+### Expired shift-start presentation assertion
+
+The shift-start recovery test seeds an idle workflow and queues an expired
+`shift_start` intent. It separately asserts durable `needs_attention`
+status, the exact `gps_recovery_window_expired` reason, unchanged workflow
+snapshot/events/outbox/financial obligations, and preserved selected driver.
+
+The first UI assertion currently searches the rendered accessibility tree for
+the internal token `gps_recovery_window_expired`. The production
+`DriverOverlayPresentation.render` intentionally renders human-readable
+status text (for example, "previous GPS action expired") rather than exposing
+the persistence reason token. This is a test/contract mismatch to resolve by
+asserting the visible attention state separately from the durable machine
+reason; it must not remove or relax the durable no-partial-write assertions.
+
+These are two distinct failure paths. No common cause is assumed.
+
+## Responsibility audit — confirmed source findings
+
+| Component | Current responsibilities observed | Target responsibility |
+|---|---|---|
+| `DriverWorkflowStore.kt` | Transactional command validation, queueing, stale/idempotent conflict handling, transition execution, state/event/outbox persistence, retry and intent status | Shared workflow engine persistence adapter; retain as transaction authority while moving orchestration behind application use cases |
+| `DriverWorkflowPlugin.kt` | Capacitor bridge, executor/lifecycle, Room opening, startup recovery, location permission and GPS acquisition, command queue/complete/retry, overlay start/stop and state notifications | Main/PWA presentation adapter only; delegate commands and recovery to shared application engine |
+| `DriverOverlayService.kt` | Foreground-service lifecycle, WindowManager host, Room opening/observer, startup recovery, workflow command construction/queue/complete, GPS acquisition, retries, financial continuation refresh, scheduling | Disposable platform/presentation host; delegate workflow/GPS/recovery/financial operations to shared engine |
+| `DriverOverlayPresentation.kt` | Native WindowManager view tree and user interaction; receives database/executor and financial panels | Pure presentation adapter; no database or persistence dependency |
+| `DriverTripFinancialPanel.kt` | Input rendering plus draft persistence, validation, and financial submission through stores | Form presentation only; call shared financial application use cases |
+| `DriverCancellationFeePanel.kt` | Input rendering plus draft persistence, validation, and fee submission through stores | Form presentation only; call shared financial application use cases |
+| `MainActivity.kt` | Capacitor plugin registration and foreground lifecycle gate for deferred overlay startup | Main presentation host; lifecycle may request a platform-eligible service start but must not own workflow state |
+| `NativeStartupRecovery.kt` | Process-wide startup gate keyed by Room database path; delegates pending backup recovery | Shared durable-startup recovery gate; workflow intent recovery must be explicit and idempotent alongside backup recovery |
+| `DriverOverlayProcessRestartTest.kt` | Real Room process/OS reboot fixture for native overlay pending-command recovery | Preserve as production-path lifecycle acceptance, with additional main-client reconstruction coverage |
+
+## Architecture map and implementation sequence
+
+### Slice A — Shared application engine (first production slice)
+
+1. Introduce an application-layer workflow engine interface with explicit
+   command, snapshot, pending-intent, retry, recovery, and committed-result
+   operations.
+2. Move command orchestration and GPS acquisition coordination behind
+   application use cases. Keep Android location APIs behind an injected
+   platform location port; do not make a UI Activity the engine's dependency.
+3. Make DriverWorkflowPlugin and DriverOverlayService adapters to the same
+   engine instance/configuration and the same authoritative Room database.
+4. Preserve DriverWorkflowStore's Room transaction boundaries, revision
+   checks, idempotency, event/outbox writes, financial obligations, and
+   existing command-origin authorization. Recovery of an existing PWA
+   shift-start intent remains allowed; the overlay must not gain authority to
+   originate a new shift-start command.
+
+### Slice B — Trip lifecycle and durable result
+
+1. Route overlay and Main/PWA trip commands through the same use cases.
+2. Persist command intent before location acquisition.
+3. Commit state/event/outbox atomically before reporting success.
+4. Add the mandatory trip start -> kill overlay process -> open Main ->
+   reconstruct same trip -> restart overlay -> reconstruct same trip ->
+   complete/cancel scenario, asserting no duplicate financial writes.
+
+### Slice C — Recovery and service lifecycle
+
+1. Recover pending work from Room on process/service startup.
+2. Keep UI availability distinct from workflow state, including idle state
+   with pending attention.
+3. Make service stop/restart and Activity recreation non-authoritative.
+4. Preserve Android foreground-service eligibility and while-in-use location
+   restrictions; no background-start bypasses.
+
+### Slice D — Forms and financial operations
+
+1. Move validation, draft mutation, and financial submission out of panels.
+2. Panels render durable working copies and dispatch use cases.
+3. Preserve existing cancellation fee, fare/toll/parking, and continuation
+   transaction/retry semantics.
+
+### Slice E — Cross-runtime acceptance
+
+1. Verify Room and Dexie/browser implementations preserve the same command
+   semantics and durable outcomes.
+2. Verify backup/restore and reconciliation.
+3. Run the six required CI gates on the exact final head and re-check the head
+   after completion.
+
+## Immediate file-level implementation targets
+
+- Add: application-layer workflow engine contracts/use cases and Android
+  platform location adapter.
+- Refactor: `DriverWorkflowPlugin.kt` and `DriverOverlayService.kt` to
+  consume the same application engine.
+- Refactor: `DriverOverlayPresentation.kt`,
+  `DriverTripFinancialPanel.kt`, and `DriverCancellationFeePanel.kt` to
+  remove direct persistence and business submission dependencies.
+- Preserve and extend: `DriverWorkflowStore.kt`, Room repositories,
+  `NativeStartupRecovery.kt`, process restart and overlay presentation tests.
+- Verify the concrete Room database factory and all callers before introducing
+  any shared instance or lifecycle ownership change. Do not add a second DB.
+
+## Acceptance invariants
+
+- Shift start/end remain PWA-owned; overlay trip operations remain governed
+  by the existing command authorization contract.
+- Recovery of an already-created pending shift-start command is not new
+  shift-start authorization.
+- Durable work survives overlay destruction, process death, app restart, and
+  Activity recreation.
+- A UI disappearing never cancels or rolls back committed workflow work.
+- A command is reported successful only after its durable transaction commits.
+- Duplicate replay cannot duplicate transitions, events, outbox entries, or
+  financial writes.
+- The expired shift-start recovery test retains its exact durable-state,
+  event, outbox, obligation, and selected-driver assertions.
+- No CI gate is called green unless all six gates pass on the exact final SHA.
+
+## Current status
+
+- [x] Repository and PR #148 current head rechecked.
+- [x] Current failing workflow and exact Android assertions inspected.
+- [x] Initial production responsibility map recorded.
+- [ ] Complete Room factory/database-selection and all caller audit.
+- [ ] Complete shared-engine dependency and API inventory.
+- [ ] Implement shared application engine vertical slice.
+- [ ] Implement overlay/main trip lifecycle parity.
+- [ ] Implement process-death and recovery independence.
+- [ ] Move form and financial operations behind application use cases.
+- [ ] Run all six required CI gates on exact final head.
