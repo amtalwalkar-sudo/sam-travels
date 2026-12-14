@@ -90,7 +90,7 @@ class DriverOverlayProcessRestartTest {
             val shiftAt = java.time.Instant.now().minusSeconds(5).toString()
             val shiftCommand = JSONObject().put("schemaVersion", 1).put("workflowVersion", 2)
                 .put("commandId", "overlay-reboot-active-shift").put("eventId", "overlay-reboot-active-shift")
-                .put("eventType", "shift_start").put("originSurface", "native_overlay")
+                .put("eventType", "shift_start").put("originSurface", "pwa")
                 .put("transitionAt", shiftAt).put("expectedPriorState", "idle")
                 .put("expectedRevision", 0).put("idempotencyKey", "overlay-reboot-active-shift")
                 .put("odometer", JSONObject().put("schemaVersion", 1).put("readingKm", 52000))
@@ -222,6 +222,8 @@ class DriverOverlayProcessRestartTest {
             assertEquals("gps_recovery_window_expired", intent.getString("reason"))
             assertEquals("Expired recovery must not alter the active shift",
                 marker.getString("preparedSnapshot"), DriverWorkflowStore.snapshot(db).toString())
+            assertEquals("Main/PWA application client must reconstruct the same durable post-recovery snapshot",
+                marker.getString("preparedSnapshot"), DriverWorkflowEngine(db).snapshot().toString())
             assertEquals("Expired recovery must not append an event",
                 marker.getJSONArray("preparedEvents").toString(),
                 JSONArray(DriverWorkflowStore.listEvents(db).map { it.toString() }).toString())
