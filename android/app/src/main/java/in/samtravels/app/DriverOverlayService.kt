@@ -330,7 +330,6 @@ class DriverOverlayService:Service(){
   val seconds=((System.currentTimeMillis()-start)/1000).coerceAtLeast(0)
   return "%02d:%02d:%02d".format(seconds/3600,(seconds%3600)/60,seconds%60)
  }
- private fun releaseGpsWakeLock(){val lock=gpsWakeLock;gpsWakeLock=null;if(lock?.isHeld==true)try{lock.release()}catch(_:Exception){}}
  private fun markAttention(id:String,intent:JSONObject,reason:String){
   if(Looper.myLooper()==Looper.getMainLooper())locationRequestEventIds.remove(id)
   else main.post{locationRequestEventIds.remove(id)}
