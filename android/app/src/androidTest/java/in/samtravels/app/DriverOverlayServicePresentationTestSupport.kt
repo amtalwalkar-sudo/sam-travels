@@ -318,28 +318,16 @@ abstract class DriverOverlayServicePresentationTestSupport {
             db.records().put(StoredRecord("driver-state", JSONObject().put("value", active).toString(), 1, now))
             prepare(db, now)
             NativeStartupRecovery.invalidate(db)
-            // Bring the host activity to the foreground using the same task-preserving
-            // launch used by the proven post-reboot recovery fixture. Clearing the task
-            // or sending HOME from an instrumentation test can leave the newly returned
-            // Activity without window focus on Android 14/15 emulator images.
+            // Match the proven reboot-recovery fixture: start the host Activity directly
+            // and wait for this exact Activity instance to acquire window focus. The extra
+            // HOME/launcher round-trip can replace the resumed instance, while the
+            // dumpsys window parser is not a reliable focus oracle on the CI emulator.
             val startedActivity = instrumentation.startActivitySync(
                 Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             ) as MainActivity
             activity = startedActivity
-            // Return through Android's launcher; startActivitySync alone can leave the test task focused.
-            // UiAutomation executes one command directly; it does not interpret shell operators.
-            shell(ui, "input keyevent KEYCODE_HOME")
-            SystemClock.sleep(500)
-            shell(ui, "am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${app.packageName}/.MainActivity")
-            val activityFocused = waitUntil(10_000) {
-                val resumed = shell(ui, "dumpsys activity activities").lineSequence()
-                    .filter { "topResumedActivity" in it || "mResumedActivity" in it }
-                    .any { app.packageName in it }
-                startedActivity.hasWindowFocus() && resumed
-            }
-            val focus = shell(ui, "dumpsys window windows").lineSequence()
-                .filter { "mCurrentFocus" in it || "mFocusedApp" in it }.toList().takeLast(4).joinToString()
-            assertTrue("MainActivity must be focused and top-resumed before location FGS startup; focus=$focus", activityFocused)
+            val activityFocused = waitUntil(5_000) { startedActivity.hasWindowFocus() }
+            assertTrue("MainActivity must acquire window focus before location FGS startup", activityFocused)
             // The Activity, not instrumentation, starts the location service.
             assertTrue("Production foreground-resume callback must start the real location service",
                 waitUntil(10_000) { isOverlayServiceRunning(app) })
