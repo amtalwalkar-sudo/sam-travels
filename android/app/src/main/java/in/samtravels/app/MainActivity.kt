@@ -9,7 +9,6 @@ import com.getcapacitor.BridgeActivity
 
 class MainActivity : BridgeActivity() {
     private var activityResumed = false
-    private var activityTopResumed = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
 
     override fun onCreate(savedInstanceState: Bundle?) {
         NativeBusinessSettingsBackup.ensureRegistered()
@@ -41,20 +40,12 @@ class MainActivity : BridgeActivity() {
     override fun onResume() {
         super.onResume()
         activityResumed = true
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) activityTopResumed = true
         scheduleForegroundOverlayResume()
     }
 
     override fun onPause() {
         activityResumed = false
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) activityTopResumed = false
         super.onPause()
-    }
-
-    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
-        super.onTopResumedActivityChanged(isTopResumedActivity)
-        activityTopResumed = isTopResumedActivity
-        if (isTopResumedActivity) scheduleForegroundOverlayResume()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -62,13 +53,12 @@ class MainActivity : BridgeActivity() {
         if (hasFocus) scheduleForegroundOverlayResume()
     }
 
-    /** The same lifecycle evidence used by the production resume callback and instrumentation. */
-    internal fun isForegroundEligibleForLocationService(): Boolean =
-        activityResumed && activityTopResumed && hasWindowFocus()
+    /** Android requires a visible Activity for a while-in-use location FGS start; window focus/top-resumed are not required. */
+    internal fun isForegroundEligibleForLocationService(): Boolean = activityResumed
 
     private fun scheduleForegroundOverlayResume() {
         // Start synchronously from the Activity callback that establishes the
-        // foreground eligibility required by Android's while-in-use location rule.
+        // visible-Activity eligibility required by Android's while-in-use location rule.
         // Deferring this work can let the Activity leave that eligible state before
         // DriverOverlayService calls startForeground().
         if (isForegroundEligibleForLocationService()) {
