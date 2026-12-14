@@ -143,11 +143,7 @@ class DriverOverlayService:Service(){
    }
   }
  }
- private fun openBoundaryConfirmation() {
-  val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return
-  launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-  runCatching { startActivity(launch) }
- }
+ private fun openBoundaryConfirmation() = DriverOverlayServiceActions.openBoundaryConfirmation(this)
 
  private fun recoverPendingFinancialContinuation(){
   // Saving Fare/Cancellation Fee returns to shift_active. The driver must
