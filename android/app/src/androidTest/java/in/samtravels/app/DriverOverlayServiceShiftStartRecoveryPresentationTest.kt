@@ -47,18 +47,30 @@ class DriverOverlayServiceShiftStartRecoveryPresentationTest : DriverOverlayServ
             },
             expectedFormLabel = null,
         ) { ui, db ->
-            assertTrue("Expired idle shift_start must remain visible for driver attention",
-                waitUntil {
-                    findOverlayNode(ui) {
-                        it.text?.toString()?.contains("GPS evidence window expired") == true
-                    } != null
-                })
-            assertTrue("Idle overlay service must still process its pending native shift_start intent", waitUntil {
+            val attentionPersisted = waitUntil {
                 val row = db.records().get("driver-intent:$commandId") ?: return@waitUntil false
                 val intent = JSONObject(row.json)
                 intent.optString("status") == "needs_attention" &&
                     intent.optString("reason") == "gps_recovery_window_expired"
-            })
+            }
+            val persistedIntent = db.records().get("driver-intent:$commandId")?.json ?: "missing"
+            val serviceLogs = if (attentionPersisted) "" else
+                shell(ui, "logcat -d -s DriverOverlayService:I DriverOverlayService:E").takeLast(7000)
+            assertTrue(
+                "Overlay startup must classify the previously authorised PWA shift_start; " +
+                    "persistedIntent=$persistedIntent serviceLogs=$serviceLogs",
+                attentionPersisted,
+            )
+            val attentionVisible = waitUntil {
+                findOverlayNode(ui) {
+                    it.text?.toString()?.contains("GPS evidence window expired") == true
+                } != null
+            }
+            assertTrue(
+                "Expired idle shift_start must remain visible for driver attention; " +
+                    "persistedIntent=$persistedIntent",
+                attentionVisible,
+            )
             val intent = JSONObject(db.records().get("driver-intent:$commandId")!!.json)
             assertEquals(commandId, intent.getJSONObject("command").getString("eventId"))
             assertEquals("shift_start", intent.getJSONObject("command").getString("eventType"))
