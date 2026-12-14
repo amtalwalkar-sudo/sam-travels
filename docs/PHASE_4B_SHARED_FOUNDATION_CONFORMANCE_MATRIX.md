@@ -496,3 +496,18 @@ Exact code head `63fedc8730aac410c6114745dacc7edf2bfa167a` passed all six requir
 `tests/driver-workflow-v2-retry-parity.test.ts` now queues each of the five core V2 commands (`shift_start`, `trip_create`, `start_ride`, `end_ride`, `shift_end`) as a pending-location intent, closes/reopens IndexedDB, creates a fresh `DriverWorkflowService`, and invokes `resumePendingBackground`. Each recovered intent must become `recorded` with exactly one next-revision event and one matching undelivered outbox entry. The test verifies no event/outbox partial write before recovery and finishes with idle state, revision 5, five events and five outbox entries.
 
 This is PWA startup/service-instance recovery evidence only. It is not Android OS process-restart/reboot proof, and does not imply broader native overlay or all-command interruption parity. Exact code head `fea7932aa6e86761fa71cc65b132a19a1cb4fa51` passed all six required gates in [workflow run #49154672933](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/49154672933). Group 8, Group 2, Batch 2 and Phase 4B remain open; PR #148 remains open/draft/unmerged and protected PRs #139 and #141 remain open/draft/unmerged and untouched.
+
+
+## Group 8 — native overlay expired shift-command startup recovery (2026-12-14)
+
+The Android native overlay service-restart instrumentation now covers expired GPS recovery for `shift_end` and `shift_rotate`:
+- `DriverOverlayServiceRecoveryPresentationTest.overlayStartupRecoveryRetainsExpiredShiftEndIntentWithoutPartialWrites`
+- `DriverOverlayServiceRecoveryPresentationTest.overlayStartupRecoveryRetainsExpiredShiftRotateIntentWithoutPartialWrites`
+
+Each case seeds a real active shift and matching selected-driver lock, queues an expired native-overlay command, restarts the overlay service, and checks that the original command is retained as `needs_attention` with `gps_recovery_window_expired`. It also checks that workflow state/revision, events, outbox, daily business-kilometre projection, and selected-driver lock are unchanged. No production behavior changed in this slice.
+
+This is actual Android overlay service-restart coverage, not an Android OS reboot/process-death test. It is limited to the two named expired shift-command paths; it does not establish native startup recovery for every command or interruption combination.
+
+Exact code head `1038221b7c1743747dc2b4f9bc363a27a8a8ec0a` passed all six required gates in [workflow run #49221908399](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/49221908399): Architecture, Web/rendered PWA, Android/Room instrumentation, Production geocoder verification, Cross-platform encrypted backup restore, and Integrated regression. The Android job completed the required Room/workflow/backup reliability gate and published its populated semantic backup artifact; the cross-platform restore job downloaded and successfully tested that artifact.
+
+This is code-head CI evidence only. The acceptance documentation is being updated in the next commit, which requires a fresh six-gate run on the resulting documentation-inclusive exact head. Group 8, Group 2, Batch 2 and Phase 4B remain open. PR #148 remains draft/unmerged; protected PRs #139 and #141 remain untouched.
