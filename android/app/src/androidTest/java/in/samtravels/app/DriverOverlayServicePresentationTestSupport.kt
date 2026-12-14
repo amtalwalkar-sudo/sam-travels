@@ -189,7 +189,6 @@ abstract class DriverOverlayServicePresentationTestSupport {
         viewport.getBoundsInScreen(viewportBounds)
         return viewportBounds.contains(targetBounds.centerX(), targetBounds.centerY())
     }
-
     protected fun scrollToNode(ui: UiAutomation, predicate: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
         repeat(16) {
             val nodes = allNodes(ui)
@@ -205,7 +204,6 @@ abstract class DriverOverlayServicePresentationTestSupport {
         }
         return findNode(ui, predicate)
     }
-
     protected fun clickText(ui: UiAutomation, text: String) {
         assertTrue("Overlay control '$text' must respond to click; hierarchy=${describeNodes(ui)}", waitUntil {
             val target = scrollToNode(ui) {
@@ -214,7 +212,6 @@ abstract class DriverOverlayServicePresentationTestSupport {
             target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
         })
     }
-
     protected fun setText(ui: UiAutomation, description: String, value: String) {
         assertTrue("Overlay input '$description' must accept text", waitUntil {
             val node = scrollToNode(ui) {
@@ -225,14 +222,12 @@ abstract class DriverOverlayServicePresentationTestSupport {
             })
         })
     }
-
     protected fun spinners(ui: UiAutomation): List<AccessibilityNodeInfo> =
         allNodes(ui).filter { it.className?.toString() == "android.widget.Spinner" }.distinctBy { node ->
             val bounds = android.graphics.Rect()
             node.getBoundsInScreen(bounds)
             bounds.flattenToString()
         }
-
     protected fun choosePayer(ui: UiAutomation, index: Int, label: String) {
         assertTrue("Payer spinner $index must be attached", waitUntil {
             val spinner = spinners(ui).getOrNull(index) ?: return@waitUntil false
@@ -246,7 +241,6 @@ abstract class DriverOverlayServicePresentationTestSupport {
         })
         clickText(ui, label)
     }
-
     protected fun restartOverlayService(app: Context) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {
@@ -263,7 +257,6 @@ abstract class DriverOverlayServicePresentationTestSupport {
             isOverlayServiceRunning(app)
         })
     }
-
     protected fun withAttachedOverlay(
         tripId: String,
         prepare: (LocalDatabase, String) -> Unit,
