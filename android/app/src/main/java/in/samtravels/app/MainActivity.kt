@@ -41,9 +41,11 @@ class MainActivity : BridgeActivity() {
             // A resumed Activity can still be in Android's transition window where
             // a location foreground-service start is rejected. Post until the
             // Activity has actually acquired window focus before resuming the overlay.
-            window.decorView.post {
+            // Boot-deferred location services must start only after the Activity is
+            // fully resumed and has held focus beyond the transition frame.
+            window.decorView.postDelayed({
                 if (hasWindowFocus()) resumeEnabledOverlayFromForeground()
-            }
+            }, 500L)
         }
     }
 
@@ -60,7 +62,9 @@ class MainActivity : BridgeActivity() {
      */
     private fun resumeEnabledOverlayFromForeground() {
         val preferences = getSharedPreferences("sam_travels_driver_overlay", MODE_PRIVATE)
-        if (!preferences.getBoolean("overlay_enabled", false) || !android.provider.Settings.canDrawOverlays(this)) return
+        if (!preferences.getBoolean("overlay_enabled", false) ||
+            !preferences.getBoolean("boot_resume_deferred", false) ||
+            !android.provider.Settings.canDrawOverlays(this)) return
         val hasLocation = checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
             checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
         if (!hasLocation) return

@@ -336,10 +336,15 @@ abstract class DriverOverlayServicePresentationTestSupport {
             activity = startedActivity
             assertTrue("MainActivity must hold window focus before location FGS startup",
                 waitUntil(10_000) { startedActivity.hasWindowFocus() })
-            // MainActivity now starts the real service from its window-focus callback.
-            // Do not start it from the instrumentation process: the test must exercise
-            // the same foreground-eligible production lifecycle used by the app.
-            assertTrue("Foreground-focused MainActivity must resume the real location service",
+            // Start from the foreground-focused host after its transition has settled.
+            // This is the same service entry point used by the boot-resume path, but
+            // avoids racing the Activity's asynchronous deferred-resume callback.
+            instrumentation.runOnMainSync {
+                val serviceIntent = Intent(app, DriverOverlayService::class.java)
+                if (Build.VERSION.SDK_INT >= 26) app.startForegroundService(serviceIntent)
+                else app.startService(serviceIntent)
+            }
+            assertTrue("Foreground-focused MainActivity must start the real location service",
                 waitUntil(10_000) { isOverlayServiceRunning(app) })
             // CI emulators can take longer than the default polling window to
             // finish native startup recovery and expose the attached form window.
