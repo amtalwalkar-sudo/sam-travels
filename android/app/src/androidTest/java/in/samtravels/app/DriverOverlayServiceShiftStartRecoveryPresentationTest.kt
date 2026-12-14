@@ -49,7 +49,7 @@ class DriverOverlayServiceShiftStartRecoveryPresentationTest : DriverOverlayServ
         ) { ui, db ->
             assertTrue("Expired idle shift_start must remain visible for driver attention",
                 waitUntil {
-                    findOverlayNode(ui) {
+                    findNode(ui) {
                         it.text?.toString()?.contains("gps_recovery_window_expired") == true
                     } != null
                 })
