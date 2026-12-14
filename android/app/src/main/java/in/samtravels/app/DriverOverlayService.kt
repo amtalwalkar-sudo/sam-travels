@@ -161,6 +161,7 @@ class DriverOverlayService:Service(){
   val intents=DriverWorkflowStore.listIntents(db)
   val pending=workflow.hasRecoverableLocation()
   val expiredPending=intents.any{it.optString("reason")=="gps_recovery_window_expired"}
+  val recoverySettledForSnapshot=startupPendingRecoverySettled
   val feeData=DriverCancellationFeeStore.pendingObligation(db)?.optJSONObject("data")
   val feeTripId=feeData?.optString("tripId")?.takeIf{!it.isNullOrBlank()}
   val feeDraft=feeTripId?.let{DriverCancellationFeeStore.ensureCancellationFeeDraft(db,it)}
@@ -187,15 +188,12 @@ class DriverOverlayService:Service(){
   }.getOrNull()
   main.post{
    if(state=="idle"&&!pending&&!expiredPending){
-    // showPanel() requests an initial refresh before startup recovery runs.
-    // Do not tear down an idle overlay while a durable command is still being
-    // classified: an expired PWA shift_start is only marked needs_attention
-    // by prepareRecovery(), which runs immediately after panel attachment.
-    if(!startupPendingRecoverySettled&&message==null)return@post
-    if(startupPendingRecoverySettled){presentation.removePanel();stopSelf();return@post}
+    // Ignore stale idle snapshots read before startup recovery settled.
+    if(!recoverySettledForSnapshot)return@post
+    presentation.removePanel();stopSelf();return@post
    }
 
-   val retainForRecoveryMessage=state=="idle"&&!startupPendingRecoverySettled&&message!=null
+   val retainForRecoveryMessage=state=="idle"&&!recoverySettledForSnapshot&&message!=null
    val canSwipe=startupPendingRecoverySettled&&!pending&&!financialPending&&
     activeLocationEventId==null&&!transitionInFlight&&
     swipePresentation.action(state)!=null&&!boundaryPending&&(state!="shift_active"||s.has("shiftContext"))
