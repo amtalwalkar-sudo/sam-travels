@@ -284,6 +284,13 @@ abstract class DriverOverlayServicePresentationTestSupport {
         shell(ui, "appops set ${app.packageName} SYSTEM_ALERT_WINDOW allow")
         shell(ui, "pm grant ${app.packageName} android.permission.ACCESS_FINE_LOCATION")
         shell(ui, "pm grant ${app.packageName} android.permission.ACCESS_COARSE_LOCATION")
+        assertTrue(
+            "Overlay fixture requires a granted foreground location permission",
+            app.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED ||
+                app.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED,
+        )
         val overlayPreferences = app.getSharedPreferences("sam_travels_driver_overlay", Context.MODE_PRIVATE)
         val previousOverlayEnabled = overlayPreferences.getBoolean("overlay_enabled", false)
         val previousActivationPending = overlayPreferences.getBoolean("overlay_activation_pending", false)
@@ -293,8 +300,8 @@ abstract class DriverOverlayServicePresentationTestSupport {
         assertTrue("Previous overlay service must finish teardown before fixture setup", waitUntil(10_000) {
             !isOverlayServiceRunning(app) && overlayServiceDestroyed(ui, previousServiceInstance)
         })
-        // Exercise the production foreground-resume path; the activity itself starts
-        // the location FGS from onResume while Android grants while-in-use eligibility.
+        // Exercise the production foreground-resume path after Android reports that
+        // the host Activity has acquired window focus and is eligible for a location FGS.
         overlayPreferences.edit().putBoolean("overlay_enabled", true)
             .putBoolean("overlay_activation_pending", false).putBoolean("boot_resume_deferred", false).commit()
         app.deleteDatabase(isolatedDatabaseName)
@@ -329,16 +336,10 @@ abstract class DriverOverlayServicePresentationTestSupport {
             activity = startedActivity
             assertTrue("MainActivity must hold window focus before location FGS startup",
                 waitUntil(10_000) { startedActivity.hasWindowFocus() })
-            // Android 15 can reject a location FGS request made during the activity's
-            // initial resume transition before the host process is foreground-eligible.
-            // Once focus is established, start through the real service entry point on
-            // the main thread, matching the proven post-reboot recovery fixture.
-            instrumentation.runOnMainSync {
-                val serviceIntent = Intent(app, DriverOverlayService::class.java)
-                if (Build.VERSION.SDK_INT >= 26) app.startForegroundService(serviceIntent)
-                else app.startService(serviceIntent)
-            }
-            assertTrue("Foreground-eligible MainActivity must start the real location service",
+            // MainActivity now starts the real service from its window-focus callback.
+            // Do not start it from the instrumentation process: the test must exercise
+            // the same foreground-eligible production lifecycle used by the app.
+            assertTrue("Foreground-focused MainActivity must resume the real location service",
                 waitUntil(10_000) { isOverlayServiceRunning(app) })
             // CI emulators can take longer than the default polling window to
             // finish native startup recovery and expose the attached form window.
