@@ -120,7 +120,7 @@ internal class DriverGpsAcquisitionCoordinator(
             }
         }
         timeout = Runnable { request.fail("location_timeout") }
-        request = Request(listener, timeout, wakeLock)
+        request = Request(listener, timeout, wakeLock) { requests.remove(requestId) }
         request.bindCallbacks(onLocation, onFailure)
         requests[requestId] = request
 
