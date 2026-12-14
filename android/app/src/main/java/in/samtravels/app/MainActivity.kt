@@ -35,9 +35,16 @@ class MainActivity : BridgeActivity() {
         TimelineEnrichmentScheduler.schedule(this)
     }
 
-    override fun onResume() {
-        super.onResume()
-        resumeEnabledOverlayFromForeground()
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            // A resumed Activity can still be in Android's transition window where
+            // a location foreground-service start is rejected. Post until the
+            // Activity has actually acquired window focus before resuming the overlay.
+            window.decorView.post {
+                if (hasWindowFocus()) resumeEnabledOverlayFromForeground()
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
