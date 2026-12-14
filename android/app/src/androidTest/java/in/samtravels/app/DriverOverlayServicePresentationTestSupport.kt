@@ -333,11 +333,20 @@ abstract class DriverOverlayServicePresentationTestSupport {
             // Window focus can precede Android's RESUMED lifecycle state during a cold
             // Activity launch. A location foreground service is subject to Android 14's
             // while-in-use eligibility check, so wait for both signals before requesting it.
+            var hostActivityHasWindowFocus = false
+            var hostActivityIsResumed = false
             assertTrue("Host activity must be resumed and foregrounded before location FGS startup",
                 waitUntil(10_000) {
-                    startedActivity.hasWindowFocus() &&
-                        ActivityLifecycleMonitorRegistry.getInstance()
-                            .getLifecycleStageOf(startedActivity) == Stage.RESUMED
+                    // ActivityLifecycleMonitorRegistry is main-thread confined.
+                    // Read both Activity/window lifecycle signals on the UI thread,
+                    // then evaluate the captured values on the instrumentation thread.
+                    instrumentation.runOnMainSync {
+                        hostActivityHasWindowFocus = startedActivity.hasWindowFocus()
+                        hostActivityIsResumed =
+                            ActivityLifecycleMonitorRegistry.getInstance()
+                                .getLifecycleStageOf(startedActivity) == Stage.RESUMED
+                    }
+                    hostActivityHasWindowFocus && hostActivityIsResumed
                 })
             instrumentation.runOnMainSync {
                 val intent = Intent(startedActivity, DriverOverlayService::class.java)
