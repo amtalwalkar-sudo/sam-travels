@@ -129,12 +129,11 @@ abstract class DriverOverlayServicePresentationTestSupport {
                 for (index in 0 until node.childCount) visit(node.getChild(index))
             }
             visit(window.root)
-            // The overlay header is a live status field and is replaced with
-            // "Sam Travels · <workflow state> · r<revision>" after the first
-            // render. Identify the native window by its stable minimize control
-            // plus the status-header prefix, not the transient initial header text.
+            // The header is also the live recovery/status field, so its visible
+            // text is intentionally mutable. Use its stable accessibility identity
+            // plus the native-only minimize control to identify this WindowManager window.
             val hasOverlayHeader = nodes.any {
-                it.text?.toString()?.startsWith("Sam Travels · ") == true
+                it.contentDescription?.toString() == "Sam Travels driver controls"
             }
             val hasMinimizeControl = nodes.any {
                 it.contentDescription?.toString() == "Minimize controls" ||
@@ -349,7 +348,9 @@ abstract class DriverOverlayServicePresentationTestSupport {
             // finish native startup recovery and expose the attached form window.
             val attached = waitUntil(20_000) {
                 if (expectedFormLabel == null) {
-                    findNode(ui) { it.text?.toString()?.startsWith("Sam Travels ·") == true } != null
+                    findOverlayNode(ui) {
+                        it.contentDescription?.toString() == "Sam Travels driver controls"
+                    } != null
                 } else {
                     findNode(ui) { it.text?.toString()?.contains(expectedFormLabel) == true } != null
                 }
