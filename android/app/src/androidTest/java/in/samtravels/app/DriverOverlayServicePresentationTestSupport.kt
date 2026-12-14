@@ -320,11 +320,14 @@ abstract class DriverOverlayServicePresentationTestSupport {
             prepare(db, now)
             NativeStartupRecovery.invalidate(db)
             // MainActivity is singleTask and may already be resumed from an earlier
-            // instrumentation case. Launching it again in that state does not invoke
-            // onResume, so first create a real background-to-foreground transition.
+            // instrumentation case. A HOME key alone is not a reliable task reset on
+            // every emulator image; clear the existing task so this launch must create
+            // and resume a fresh foreground activity through the production lifecycle.
             shell(ui, "input keyevent KEYCODE_HOME")
             val startedActivity = instrumentation.startActivitySync(
-                Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                Intent(app, MainActivity::class.java).addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK,
+                ),
             ) as MainActivity
             activity = startedActivity
             assertTrue("MainActivity foreground resume must start the real location service",
