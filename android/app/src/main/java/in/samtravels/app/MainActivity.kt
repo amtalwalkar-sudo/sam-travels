@@ -8,6 +8,9 @@ import android.os.Bundle
 import com.getcapacitor.BridgeActivity
 
 class MainActivity : BridgeActivity() {
+    private var activityResumed = false
+    private var activityTopResumed = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
+
     override fun onCreate(savedInstanceState: Bundle?) {
         NativeBusinessSettingsBackup.ensureRegistered()
         NativeVehicleBackup.ensureRegistered()
@@ -35,18 +38,40 @@ class MainActivity : BridgeActivity() {
         TimelineEnrichmentScheduler.schedule(this)
     }
 
+    override fun onResume() {
+        super.onResume()
+        activityResumed = true
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) activityTopResumed = true
+        scheduleForegroundOverlayResume()
+    }
+
+    override fun onPause() {
+        activityResumed = false
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) activityTopResumed = false
+        super.onPause()
+    }
+
+    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        activityTopResumed = isTopResumedActivity
+        if (isTopResumedActivity) scheduleForegroundOverlayResume()
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) {
-            // A resumed Activity can still be in Android's transition window where
-            // a location foreground-service start is rejected. Post until the
-            // Activity has actually acquired window focus before resuming the overlay.
-            // Boot-deferred location services must start only after the Activity is
-            // fully resumed and has held focus beyond the transition frame.
-            window.decorView.postDelayed({
-                if (hasWindowFocus()) resumeEnabledOverlayFromForeground()
-            }, 500L)
-        }
+        if (hasFocus) scheduleForegroundOverlayResume()
+    }
+
+    private fun scheduleForegroundOverlayResume() {
+        if (!activityResumed || !activityTopResumed || !hasWindowFocus()) return
+        // Android 14/15 validates while-in-use location permission when the service
+        // enters foreground. Require the actual top-resumed Activity state, not
+        // window focus alone, and let the transition settle before starting it.
+        window.decorView.postDelayed({
+            if (activityResumed && activityTopResumed && hasWindowFocus()) {
+                resumeEnabledOverlayFromForeground()
+            }
+        }, 500L)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -62,7 +87,8 @@ class MainActivity : BridgeActivity() {
      */
     private fun resumeEnabledOverlayFromForeground() {
         val preferences = getSharedPreferences("sam_travels_driver_overlay", MODE_PRIVATE)
-        if (!preferences.getBoolean("overlay_enabled", false) ||
+        if (!activityResumed || !activityTopResumed || !hasWindowFocus() ||
+            !preferences.getBoolean("overlay_enabled", false) ||
             !preferences.getBoolean("boot_resume_deferred", false) ||
             !android.provider.Settings.canDrawOverlays(this)) return
         val hasLocation = checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
