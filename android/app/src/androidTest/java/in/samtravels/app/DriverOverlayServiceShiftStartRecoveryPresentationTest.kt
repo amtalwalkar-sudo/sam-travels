@@ -66,6 +66,20 @@ class DriverOverlayServiceShiftStartRecoveryPresentationTest : DriverOverlayServ
             assertEquals("gps_recovery_window_expired", intent.getString("reason"))
             assertEquals("Expired shift_start recovery must leave the workflow idle",
                 snapshotBefore, DriverWorkflowStore.snapshot(db).toString())
+            // Main/PWA and overlay are independent clients of the same durable
+            // engine. A fresh application client must reconstruct the identical
+            // state after overlay startup has classified the expired PWA command.
+            assertEquals("Main application engine must reconstruct the same durable workflow snapshot",
+                snapshotBefore, DriverWorkflowEngine(db).snapshot().toString())
+            assertTrue("Expired command must remain an attention item, not become a new transition",
+                DriverWorkflowEngine(db).prepareRecovery() is DriverWorkflowEngine.Recovery.AttentionRequired)
+            val forbiddenOverlayShiftStart = JSONObject()
+                .put("eventType", "shift_start")
+                .put("originSurface", "native_overlay")
+            assertEquals("Overlay must not gain authority to originate shift start",
+                "shift_command_requires_pwa_origin",
+                runCatching { DriverWorkflowEngine(db).queueCommand(forbiddenOverlayShiftStart) }
+                    .exceptionOrNull()?.message)
             assertEquals("Expired shift_start recovery must not append an event",
                 eventsBefore, DriverWorkflowStore.listEvents(db).map { it.toString() })
             assertEquals("Expired shift_start recovery must not write outbox rows",
