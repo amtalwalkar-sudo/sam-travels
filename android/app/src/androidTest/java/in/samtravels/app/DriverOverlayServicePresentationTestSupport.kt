@@ -319,6 +319,10 @@ abstract class DriverOverlayServicePresentationTestSupport {
             db.records().put(StoredRecord("driver-state", JSONObject().put("value", active).toString(), 1, now))
             prepare(db, now)
             NativeStartupRecovery.invalidate(db)
+            // MainActivity is singleTask and may already be resumed from an earlier
+            // instrumentation case. Launching it again in that state does not invoke
+            // onResume, so first create a real background-to-foreground transition.
+            shell(ui, "input keyevent KEYCODE_HOME")
             val startedActivity = instrumentation.startActivitySync(
                 Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             ) as MainActivity
