@@ -95,9 +95,11 @@ class MainActivity : BridgeActivity() {
         try {
             val service = Intent(this, DriverOverlayService::class.java)
             if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(service) else startService(service)
-            preferences.edit().putBoolean("boot_resume_deferred", false).commit()
+            // The service clears the deferred marker only after startForeground()
+            // succeeds. startForegroundService() returning does not prove that the
+            // asynchronous service startup passed Android's while-in-use checks.
         } catch (_: Exception) {
-            preferences.edit().putBoolean("boot_resume_deferred", true).commit()
+            // Keep the deferred marker: the user can retry by reopening the app.
         }
     }
 
