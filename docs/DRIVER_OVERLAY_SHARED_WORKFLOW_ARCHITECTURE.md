@@ -169,3 +169,56 @@ These are two distinct failure paths. No common cause is assumed.
 - [ ] Implement process-death and recovery independence.
 - [ ] Move form and financial operations behind application use cases.
 - [ ] Run all six required CI gates on exact final head.
+
+
+## Corrected dependency and integration strategy
+
+PR #151 is not an unrelated future improvement. It is a stacked corrective implementation
+whose base is PR #148's exact head. The failing Android recovery tests from PR #148 are
+early acceptance tests for the new engine. The architecture correction will be validated
+on the combined PR #148 + PR #151 tree before the architecture PR is considered complete.
+
+After the corrected vertical slice passes targeted Android acceptance, integrate the
+reviewed architecture branch into PR #148's head using a normal non-force-forwarding
+merge commit (not a PR merge). Keep both PRs open and draft. Then run the six required
+gates on PR #148's exact new head. This makes the fix part of PR #148's actual CI path
+while retaining PR #151 as a separately reviewable record of the architectural work.
+Do not force-push, close, or merge either PR.
+
+## Implementation checkpoint — shared engine vertical slice
+
+The first production slice is now committed on the PR #151 branch:
+
+- Added `DriverWorkflowEngine.kt`, a concrete application boundary (not an interface-only
+  scaffold) for durable snapshots, command authorization/creation, pending-command
+  recovery preparation, retry, attention classification, and committed completion.
+- Routed `DriverOverlayService` command creation, recovery preparation, attention writes,
+  and completion through this engine.
+- Routed `DriverWorkflowPlugin` snapshot, command enqueue, retry, attention, and completion
+  through the same engine.
+- Overlay recovery now considers all already-authorised pending commands, including
+  PWA-originated shift-start commands. This does not grant the overlay permission to
+  originate shift commands.
+- The engine explicitly rejects new overlay-originated `shift_start`, `shift_end`, and
+  `shift_rotate` commands. New shift commands remain PWA-owned.
+- The expired shift-start instrumentation scenario now seeds a PWA-originated command,
+  asserts the human-readable overlay attention message, and retains the exact durable
+  reason and no-partial-write assertions. It also verifies that a fresh application-engine
+  client reconstructs the identical durable snapshot.
+- MainActivity's location-service start gate now uses resumed/visible Activity lifecycle
+  evidence rather than additionally requiring top-resumed and window focus. Android's
+  location FGS restriction is based on a visible Activity (or a permitted exemption);
+  this does not allow background starts and does not weaken location permission checks.
+
+### Remaining immediate validation
+
+- [ ] Compile and run targeted Android tests for the engine and overlay recovery.
+- [ ] Verify cancellation-form presentation startup on the Android emulator.
+- [ ] Verify actual process death/restart reconstructs same trip state in both clients.
+- [ ] Run all six CI gates on the combined architecture head.
+- [ ] Integrate the reviewed branch into PR #148 with a non-force merge commit and rerun
+  the six gates on PR #148's exact final head.
+
+This slice is an initial structural correction, not a completed architecture refactor.
+The Android foreground-service restriction, Room transaction/idempotency invariants,
+PWA/browser parity, financial panels, and backup/restore remain acceptance obligations.
