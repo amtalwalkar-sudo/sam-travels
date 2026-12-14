@@ -59,8 +59,9 @@ internal class DriverWorkflowEngine(private val db: LocalDatabase) {
         }
         if (!DriverRecoveryPolicy.isWithinGpsWindow(command.getString("transitionAt"))) {
             DriverWorkflowStore.markNeedsAttention(db, eventId, "gps_recovery_window_expired")
-            val retained = DriverWorkflowStore.listIntents(db).first { it.optString("command").isNotBlank() &&
-                it.optJSONObject("command")?.optString("eventId") == eventId }
+            val retained = DriverWorkflowStore.listIntents(db).first {
+                it.optJSONObject("command")?.optString("eventId") == eventId
+            }
             return Recovery.AttentionRequired(retained, "gps_recovery_window_expired")
         }
 
