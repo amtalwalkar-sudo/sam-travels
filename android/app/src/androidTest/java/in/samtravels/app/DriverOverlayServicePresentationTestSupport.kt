@@ -338,7 +338,7 @@ abstract class DriverOverlayServicePresentationTestSupport {
                 startedActivity.hasWindowFocus() && resumed
             }
             val focus = shell(ui, "dumpsys window windows").lineSequence()
-                .filter { "mCurrentFocus" in it || "mFocusedApp" in it }.takeLast(4).joinToString()
+                .filter { "mCurrentFocus" in it || "mFocusedApp" in it }.toList().takeLast(4).joinToString()
             assertTrue("MainActivity must be focused and top-resumed before location FGS startup; focus=$focus", activityFocused)
             // The Activity, not instrumentation, starts the location service.
             assertTrue("Production foreground-resume callback must start the real location service",
