@@ -62,12 +62,16 @@ class MainActivity : BridgeActivity() {
         if (hasFocus) scheduleForegroundOverlayResume()
     }
 
+    /** The same lifecycle evidence used by the production resume callback and instrumentation. */
+    internal fun isForegroundEligibleForLocationService(): Boolean =
+        activityResumed && activityTopResumed && hasWindowFocus()
+
     private fun scheduleForegroundOverlayResume() {
         // Start synchronously from the Activity callback that establishes the
         // foreground eligibility required by Android's while-in-use location rule.
         // Deferring this work can let the Activity leave that eligible state before
         // DriverOverlayService calls startForeground().
-        if (activityResumed && activityTopResumed && hasWindowFocus()) {
+        if (isForegroundEligibleForLocationService()) {
             resumeEnabledOverlayFromForeground()
         }
     }
@@ -85,7 +89,7 @@ class MainActivity : BridgeActivity() {
      */
     private fun resumeEnabledOverlayFromForeground() {
         val preferences = getSharedPreferences("sam_travels_driver_overlay", MODE_PRIVATE)
-        if (!activityResumed || !activityTopResumed || !hasWindowFocus() ||
+        if (!isForegroundEligibleForLocationService() ||
             !preferences.getBoolean("overlay_enabled", false) ||
             !preferences.getBoolean("boot_resume_deferred", false) ||
             !android.provider.Settings.canDrawOverlays(this)) return
