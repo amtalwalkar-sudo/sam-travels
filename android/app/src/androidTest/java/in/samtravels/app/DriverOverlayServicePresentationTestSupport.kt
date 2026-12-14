@@ -16,6 +16,8 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -328,8 +330,15 @@ abstract class DriverOverlayServicePresentationTestSupport {
                 Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             ) as MainActivity
             activity = startedActivity
-            assertTrue("Host activity must be foregrounded before location FGS startup",
-                waitUntil(5_000) { startedActivity.hasWindowFocus() })
+            // Window focus can precede Android's RESUMED lifecycle state during a cold
+            // Activity launch. A location foreground service is subject to Android 14's
+            // while-in-use eligibility check, so wait for both signals before requesting it.
+            assertTrue("Host activity must be resumed and foregrounded before location FGS startup",
+                waitUntil(10_000) {
+                    startedActivity.hasWindowFocus() &&
+                        ActivityLifecycleMonitorRegistry.getInstance()
+                            .getLifecycleStageOf(startedActivity) == Stage.RESUMED
+                })
             instrumentation.runOnMainSync {
                 val intent = Intent(startedActivity, DriverOverlayService::class.java)
                 if (Build.VERSION.SDK_INT >= 26) startedActivity.startForegroundService(intent) else startedActivity.startService(intent)
