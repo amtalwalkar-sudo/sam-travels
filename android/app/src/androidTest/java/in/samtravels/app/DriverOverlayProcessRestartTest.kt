@@ -166,6 +166,14 @@ class DriverOverlayProcessRestartTest {
             assertEquals(marker.getJSONArray("preparedEvents").toString(),
                 JSONArray(DriverWorkflowStore.listEvents(db).map { it.toString() }).toString())
 
+            // Android 14+ permits a location foreground service only while the app
+            // is in an eligible foreground state. The reboot leaves the app force-stopped,
+            // so bring the real host activity to the foreground before starting the service.
+            val hostActivity = instrumentation.startActivitySync(
+                Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            assertTrue("Host activity must be foregrounded before location FGS startup",
+                waitUntil(5_000) { hostActivity.hasWindowFocus() })
             instrumentation.runOnMainSync {
                 val serviceIntent = Intent(app, DriverOverlayService::class.java)
                 if (Build.VERSION.SDK_INT >= 26) app.startForegroundService(serviceIntent)
