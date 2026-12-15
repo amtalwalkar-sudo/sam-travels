@@ -241,3 +241,33 @@ This closes the remaining direct workflow-store read bypasses found in the nativ
 service and Capacitor plugin. It does not yet complete the broader financial
 application-use-case extraction, browser/Dexie parity, or the full OS process-death
 trip scenario. Those remain separate acceptance items.
+
+
+## Implementation checkpoint — active trip across Android OS restart
+
+The dedicated process-restart instrumentation fixture now exercises the in-progress
+trip lifecycle rather than only a pending trip-create command:
+
+- The PWA-originated shift start is committed first; the overlay then creates a trip
+  and starts the ride through `DriverWorkflowEngine`.
+- Before the CI reboot boundary, the fixture persists the active-trip snapshot,
+  generated trip identity, committed events, outbox rows, and financial-obligation
+  baseline in the same durable Room database.
+- CI force-stops both the app and instrumentation packages and reboots the Android
+  emulator between the preparation and recovery invocations. The recovery phase
+  verifies the boot counter and process ID changed, then reopens the same Room path.
+- Fresh Main/PWA and overlay engine clients must reconstruct the exact same active
+  trip snapshot. Startup recovery must leave the snapshot, events, outbox, and
+  financial-obligation baseline unchanged.
+- The restarted overlay engine completes that same trip. A fresh Main/PWA engine
+  replays the completion and must observe the committed result without duplicating
+  the event, outbox row, or financial obligation.
+
+The existing native-overlay expired-command reboot scenario remains a separate
+fixture and continues to validate that expired work is retained for attention
+without partial workflow writes. The two tests therefore cover distinct restart
+contracts: preservation and completion of an active trip, and safe recovery of an
+expired pending native-overlay command.
+
+This is an emulator-backed OS-reboot acceptance test; it is not a physical-device
+test. Physical phone verification remains deferred to the final validation stage.
