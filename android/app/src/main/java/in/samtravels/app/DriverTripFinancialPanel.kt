@@ -16,7 +16,7 @@ import java.util.concurrent.Executor
 
 /** Native presentation adapter for the shared work.trip-completed-financials v1 definition. */
 class DriverTripFinancialPanel(
- private val context:Context, private val db:LocalDatabase, private val executor:Executor,
+ private val context:Context, private val workflow:DriverWorkflowEngine, private val executor:Executor,
  private val main:Handler, private val onRefresh:(String)->Unit,
 ) {
  private val visual=DriverPresentationContract.fromAssets(context)
@@ -137,7 +137,7 @@ class DriverTripFinancialPanel(
   }
   private fun persistDraft(){
    val current=values()
-   executor.execute{runCatching{DriverTripFinancialStore.updateDraft(db,tripId,current)}}
+   executor.execute{runCatching{workflow.updateTripFinancialDraft(tripId,current)}}
    refreshSubmitState()
   }
   private fun submit(){
@@ -146,7 +146,7 @@ class DriverTripFinancialPanel(
    executor.execute{
     try{
      DriverTripFinancialStore.updateDraft(db,tripId,current)
-     DriverTripFinancialStore.submit(db,tripId,current)
+     workflow.submitTripFinancials(tripId,current)
      main.post{onRefresh("Fare and trip financials submitted")}
     }catch(error:Exception){main.post{onRefresh("Trip financials not submitted · "+(error.message?:"retry"))}}
    }
