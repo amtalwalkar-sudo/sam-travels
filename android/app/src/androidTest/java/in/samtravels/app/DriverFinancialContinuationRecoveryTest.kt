@@ -18,11 +18,12 @@ import java.time.Instant
 class DriverFinancialContinuationRecoveryTest {
     private lateinit var db: LocalDatabase
     private lateinit var engine: DriverWorkflowEngine
+    private val databaseName = "driver-financial-continuation-recovery.db"
 
     @Before fun setUp() {
-        db = Room.inMemoryDatabaseBuilder(
-            ApplicationProvider.getApplicationContext<Context>(), LocalDatabase::class.java,
-        ).allowMainThreadQueries().build()
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.deleteDatabase(databaseName)
+        db = openDatabase()
         DriverWorkflowIdentityTestFixtures.seedOperatingPair(
             db, "continuation-driver", "continuation-person", "CONT123", "continuation-assignment",
         )
@@ -30,7 +31,11 @@ class DriverFinancialContinuationRecoveryTest {
         startShift()
     }
 
-    @After fun tearDown() = db.close()
+    @After fun tearDown() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        db.close()
+        context.deleteDatabase(databaseName)
+    }
 
     @Test fun pendingContinuationSurvivesRecoveryWithoutCreatingOrQueueingATrip() {
         val continuationId = seedContinuation("source-pending-trip", "pending", null)
@@ -72,6 +77,8 @@ class DriverFinancialContinuationRecoveryTest {
         val outboxBefore = db.records().list().filter { it.id.startsWith("driver-outbox:") }
             .associate { it.id to it.json }
 
+        db.close()
+        db = openDatabase()
         engine = DriverWorkflowEngine(db)
         engine.reconcileFinancialContinuations()
         val completed = JSONObject(db.records().get(continuationId)!!.json)
@@ -107,6 +114,12 @@ class DriverFinancialContinuationRecoveryTest {
         assertEquals(before, db.records().get(continuationId)!!.json)
         assertEquals("recorded", JSONObject(db.records().get("driver-intent:$eventId")!!.json).getString("status"))
     }
+
+    private fun openDatabase(): LocalDatabase =
+        Room.databaseBuilder(
+            ApplicationProvider.getApplicationContext<Context>(), LocalDatabase::class.java, databaseName,
+        ).addMigrations(LocalDatabase.MIGRATION_1_2, LocalDatabase.MIGRATION_2_3)
+            .allowMainThreadQueries().build()
 
     private fun startShift() {
         val at = Instant.now().minusSeconds(10).toString()
