@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateA
 import { parseTripFinancialRupeesToPaise, type CancellationFeeObligation } from "../../../../packages/application/src/trip-financial-service";
 import type { TripFinancialFormRuntimeV1 } from "../../../../packages/application/src/trip-financial-form-runtime";
 import { TRIP_FINANCIAL_CONTINUATION_CREATED_EVENT } from "../../../../packages/application/src/trip-financial-continuation-recovery";
+import { enqueueSerialWork } from "../../../../packages/application/src/serial-work-queue";
 
 export function useCancellationFeeWorkspace(
   tripFinancialForms: TripFinancialFormRuntimeV1,
@@ -52,12 +53,9 @@ export function useCancellationFeeWorkspace(
 
   async function updateCancellationFeeDraft(tripId: string, value: string) {
     setCancellationFeeDrafts(current => ({...current,[tripId]:value}));
-    const previous = draftQueue.current.get(tripId) ?? Promise.resolve();
-    const next = previous.then(async () => {
+    await enqueueSerialWork(draftQueue.current, tripId, async () => {
       await tripFinancialForms.updateCancellationFeeDraft(tripId, parseTripFinancialRupeesToPaise(value) ?? "");
     });
-    draftQueue.current.set(tripId, next);
-    await next;
   }
 
   async function submitCancellationFee(tripId: string) {
