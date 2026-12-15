@@ -203,6 +203,26 @@ class KotlinArchitectureBoundaryTest {
             pluginDestroy.indexOf("gpsCoordinator.releaseAll()") in 0 until pluginDestroy.indexOf("executor.shutdown()"))
         assertTrue("Plugin database must remain open until GPS request cleanup completes",
             pluginDestroy.indexOf("gpsCoordinator.releaseAll()") in 0 until pluginDestroy.indexOf("db.close()"))
+        assertTrue("Plugin destruction must close the acquisition gate before releasing requests",
+            pluginDestroy.indexOf("destroyed=true") in 0 until pluginDestroy.indexOf("gpsCoordinator.releaseAll()"))
+        assertTrue("Plugin destruction must shut down queued background work before closing Room",
+            pluginDestroy.indexOf("executor.shutdown()") in 0 until pluginDestroy.indexOf("db.close()"))
+
+        val execute = plugin.substringAfter("private fun execute(call:PluginCall, task:()->Unit){")
+            .substringBefore("private fun executeBackground")
+        assertTrue("Bridge work must reject calls after plugin destruction",
+            execute.indexOf("if(destroyed||executor.isShutdown)") in 0 until execute.indexOf("executor.execute(task)"))
+        val executeBackground = plugin.substringAfter("private fun executeBackground(task:()->Unit){")
+            .substringBefore("private val db by lazy")
+        assertTrue("Background notifications must stop after plugin destruction",
+            executeBackground.indexOf("if(destroyed||executor.isShutdown)return") in 0 until executeBackground.indexOf("executor.execute(task)"))
+
+        val requestReliableFix = plugin.substringAfter("private fun requestReliableFix(")
+            .substringBefore("private fun reconcileOverlayForCommittedState")
+        assertTrue("Queued main-thread GPS acquisition must check destruction before touching the lazy coordinator",
+            requestReliableFix.indexOf("if(destroyed){") in 0 until requestReliableFix.indexOf("gpsCoordinator.acquire("))
+        assertTrue("Queued GPS acquisition must reject after plugin destruction",
+            requestReliableFix.contains("PLUGIN_DESTROYED"))
 
         val locationSource = File(root, "android/app/src/main/java/in/samtravels/app/DriverOverlayRuntimeFactories.kt").readText()
         assertTrue("The platform adapter must forward the supplied main looper to LocationManager", locationSource.contains(
