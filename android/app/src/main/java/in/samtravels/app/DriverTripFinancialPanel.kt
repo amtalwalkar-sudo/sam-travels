@@ -160,7 +160,7 @@ internal class DriverTripFinancialPanel(
     try{
      workflow.submitTripFinancialForm(tripId,current,workingCopyRevision)
      main.post{status.text="Trip financials submitted";status.setTextColor(visual.state("pending").text);onRefresh("Fare and trip financials submitted")}
-    }catch(error:Exception){main.post{submissionInFlight=false;setFormEnabled(true);status.text="Not submitted · "+(error.message?:"retry");status.setTextColor(visual.state("error").text);refreshSubmitState();onRefresh("Trip financials not submitted · "+(error.message?:"retry"))}}
+    }catch(error:Exception){main.post{submissionInFlight=false;hasLocalEdits=false;setFormEnabled(true);status.text="Not submitted · "+(error.message?:"retry");status.setTextColor(visual.state("error").text);refreshSubmitState();onRefresh("Trip financials not submitted · "+(error.message?:"retry"))}}
    }
   }
   private fun setFormEnabled(enabled:Boolean){
