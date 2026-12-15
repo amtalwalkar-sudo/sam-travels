@@ -35,7 +35,7 @@ class DriverWorkflowEnginePendingFormRecoveryTest {
             .put("submission", JSONObject().put("action", "submit").put("payloadFingerprint", fingerprint)
                 .put("submittedAt", now).put("values", values))
             .put("updatedAt", now)
-        envelope.put("revision", row.revision + 1).put("updatedAt", now).put("data", copy)
+        envelope.put("revision", envelope.optInt("revision") + 1).put("updatedAt", now).put("data", copy)
         db.records().put(StoredRecord(copyId, envelope.toString(), row.schemaVersion, now))
 
         val submitted = workflow.submitTripFinancialForm(tripId, JSONObject().put("farePaise", 1250L), 0)
@@ -76,7 +76,7 @@ class DriverWorkflowEnginePendingFormRecoveryTest {
             .put("submission", JSONObject().put("action", "submit").put("payloadFingerprint", fingerprint)
                 .put("submittedAt", now).put("values", values))
             .put("updatedAt", now)
-        envelope.put("revision", row.revision + 1).put("updatedAt", now).put("data", copy)
+        envelope.put("revision", envelope.optInt("revision") + 1).put("updatedAt", now).put("data", copy)
         db.records().put(StoredRecord(copyId, envelope.toString(), row.schemaVersion, now))
 
         val submitted = workflow.submitCancellationFeeForm(tripId, 987L, 0)
@@ -111,7 +111,7 @@ class DriverWorkflowEnginePendingFormRecoveryTest {
             .put("submission", JSONObject().put("action", "submit").put("payloadFingerprint", fingerprint)
                 .put("submittedAt", now).put("values", submittedValues))
             .put("updatedAt", now)
-        envelope.put("revision", row.revision + 1).put("updatedAt", now).put("data", copy)
+        envelope.put("revision", envelope.optInt("revision") + 1).put("updatedAt", now).put("data", copy)
         db.records().put(StoredRecord(copyId, envelope.toString(), row.schemaVersion, now))
 
         val failure = runCatching {
