@@ -108,6 +108,19 @@ internal class DriverWorkflowEngine(private val db: LocalDatabase) {
     /** Creates and durably queues a permitted overlay trip command from current committed state. */
     fun queueOverlayTripTransition(eventType: String): JSONObject {
         require(eventType in TRIP_EVENTS) { "overlay_may_only_originate_trip_commands" }
+        NativeStartupRecovery.ensure(db)
+        if (eventType == "trip_create") {
+            val outstandingContinuations = DriverFinancialContinuationStore.list(db)
+                .filter { it.optJSONObject("data")?.optString("status") != "completed" }
+            if (outstandingContinuations.isNotEmpty()) {
+                // This method is reached only from an explicit overlay gesture.
+                // The store binds the trip_create to the submitted obligation,
+                // preserves an in-flight event ID for retry, and records the
+                // attempt before GPS acquisition begins.
+                return DriverFinancialContinuationStore.prepareNextAttempt(db)
+                    ?: error("trip_financial_continuation_not_ready")
+            }
+        }
         val current = snapshot()
         val id = UUID.randomUUID().toString()
         val command = JSONObject()
