@@ -407,3 +407,26 @@ themselves.
 This closes the panel-owned submission orchestration gap for the native
 financial forms. Draft autosave/recovery presentation, rendered UI failure
 paths, and browser/Dexie parity still require their own acceptance coverage.
+
+
+## Implementation checkpoint — financial drafts survive overlay host restart
+
+Added rendered Android acceptance coverage for the two outstanding financial
+working-copy recovery paths:
+
+- The completed-trip test enters fare, toll, parking, and both payer selections
+  through the real attached overlay, waits until the complete working copy is
+  durable in Room, stops and recreates the foreground service, then verifies
+  the fresh presentation reconstructs every value and payer from that same
+  Room database.
+- The cancellation-fee test performs the same service teardown/recreation
+  boundary and verifies the saved fee and in-progress draft are restored.
+- Both tests assert the durable working-copy contents before teardown and
+  after recovery. They do not treat an in-memory form surviving minimization
+  as proof of durable recovery.
+
+This is a test-only acceptance slice; it does not change persistence or
+workflow semantics. Targeted Android instrumentation and all six CI gates
+must pass on the resulting exact head before this checkpoint is considered
+validated. The remaining financial gaps include rendered persistence-failure
+and retry behavior plus Room/Dexie parity for draft lifecycle and validation.
