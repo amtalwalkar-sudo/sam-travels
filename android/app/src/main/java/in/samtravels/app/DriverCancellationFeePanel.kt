@@ -29,6 +29,9 @@ internal class DriverCancellationFeePanel(
     private var label:TextView?=null
     private var input:EditText?=null
     private var saveButton:Button?=null
+    private var status:TextView?=null
+    private var draftRevision=0
+    private var submissionInFlight=false
     private var hasLocalEdits=false
     private var suppressChanges=false
 
@@ -56,7 +59,7 @@ internal class DriverCancellationFeePanel(
                     val currentTrip=tripId?:return
                     val paise=parsePaise(s?.toString().orEmpty())
                     saveButton?.isEnabled=paise!=null
-                    executor.execute { runCatching { workflow.updateCancellationFeeDraft(currentTrip,paise) } }
+                    persistDraft(currentTrip,paise)
                 }
             })
         }
@@ -66,6 +69,8 @@ internal class DriverCancellationFeePanel(
             setOnClickListener { submit() }
         }
         root.addView(saveButton)
+        status=TextView(context).apply { textSize=visual.labelSp;setTextColor(visual.state("pending").text);visibility=View.GONE }
+        root.addView(status)
     }
 
     fun render(
@@ -77,6 +82,7 @@ internal class DriverCancellationFeePanel(
         label?.setTextColor(visual.state("pending").text)
         tripId=currentTripId
         label?.visibility=if(visible)View.VISIBLE else View.GONE
+        status?.visibility=if(visible)View.VISIBLE else View.GONE
         input?.visibility=if(visible)View.VISIBLE else View.GONE
         saveButton?.visibility=if(visible)View.VISIBLE else View.GONE
         val text=feePaise?.let{BigDecimal.valueOf(it,2).setScale(2).toPlainString()}.orEmpty()
@@ -96,18 +102,36 @@ internal class DriverCancellationFeePanel(
 
     private fun parsePaise(value:String):Long? = workflow.parseCancellationFeeToPaise(value)
 
+    private fun persistDraft(currentTrip:String,fee:Long?) {
+        val revision=++draftRevision
+        status?.text="Saving draft…"
+        status?.setTextColor(visual.state("pending").text)
+        executor.execute {
+            val failure=runCatching { workflow.updateCancellationFeeDraft(currentTrip,fee) }.exceptionOrNull()
+            main.post {
+                if(revision!=draftRevision || submissionInFlight || tripId!=currentTrip)return@post
+                status?.text=if(failure==null) "Draft saved" else "Draft not saved · "+(failure.message?:"retry")
+                status?.setTextColor(visual.state(if(failure==null)"pending" else "error").text)
+            }
+        }
+    }
+
     private fun submit() {
+        if(submissionInFlight)return
         val currentTrip=tripId?:return
         val fee=parsePaise(input?.text?.toString().orEmpty())
         if(fee==null) { label?.text="Enter a valid fee; ₹0 is allowed";label?.setTextColor(visual.state("error").text);return }
+        submissionInFlight=true
+        input?.isEnabled=false
         saveButton?.isEnabled=false
+        status?.text="Submitting…"
         executor.execute {
             try {
                 workflow.updateCancellationFeeDraft(currentTrip,fee)
                 workflow.submitCancellationFee(currentTrip,fee)
-                main.post { hasLocalEdits=false;onRefresh("Cancellation fee saved") }
+                main.post { hasLocalEdits=false;status?.text="Cancellation fee submitted";submissionInFlight=false;onRefresh("Cancellation fee saved") }
             } catch(error:Exception) {
-                main.post { onRefresh("Cancellation fee not saved · "+(error.message?:"retry")) }
+                main.post { submissionInFlight=false;input?.isEnabled=true;saveButton?.isEnabled=parsePaise(input?.text?.toString().orEmpty())!=null;status?.text="Not submitted · "+(error.message?:"retry");status?.setTextColor(visual.state("error").text);onRefresh("Cancellation fee not saved · "+(error.message?:"retry")) }
             }
         }
     }
