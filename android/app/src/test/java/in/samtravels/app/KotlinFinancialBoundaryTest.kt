@@ -35,12 +35,12 @@ class KotlinFinancialBoundaryTest {
         }
         assertTrue("Trip financial draft writes must be exposed by the shared engine",
             engine.contains("fun updateTripFinancialDraft(") && tripPanel.contains("workflow.updateTripFinancialDraft("))
-        assertTrue("Trip financial submission must be exposed by the shared engine",
-            engine.contains("fun submitTripFinancials(") && tripPanel.contains("workflow.submitTripFinancials("))
+        assertTrue("Trip financial submission must be exposed by the shared engine as one use case",
+            engine.contains("fun submitTripFinancialForm(") && tripPanel.contains("workflow.submitTripFinancialForm("))
         assertTrue("Cancellation fee draft writes must be exposed by the shared engine",
             engine.contains("fun updateCancellationFeeDraft(") && cancellationPanel.contains("workflow.updateCancellationFeeDraft("))
-        assertTrue("Cancellation fee submission must be exposed by the shared engine",
-            engine.contains("fun submitCancellationFee(") && cancellationPanel.contains("workflow.submitCancellationFee("))
+        assertTrue("Cancellation fee submission must be exposed by the shared engine as one use case",
+            engine.contains("fun submitCancellationFeeForm(") && cancellationPanel.contains("workflow.submitCancellationFeeForm("))
 
         val service = File(root, "android/app/src/main/java/in/samtravels/app/DriverOverlayService.kt").readText()
         assertTrue("Overlay service must not read cancellation-fee stores directly",
