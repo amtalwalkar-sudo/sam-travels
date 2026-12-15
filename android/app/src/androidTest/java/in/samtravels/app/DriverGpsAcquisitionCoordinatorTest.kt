@@ -246,6 +246,6 @@ class DriverGpsAcquisitionCoordinatorTest {
         }
 
     private fun onMain(block: () -> Unit) {
-        instrumentation.runOnMainSync(block)
+        instrumentation.runOnMainSync { block() }
     }
 }
