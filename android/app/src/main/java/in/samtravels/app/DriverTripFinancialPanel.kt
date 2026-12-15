@@ -117,7 +117,12 @@ internal class DriverTripFinancialPanel(
    parse(parking.text.toString())?.let{result.put("parkingPaise",it);payer(parkingPayer)?.let{p->result.put("parkingPayer",p)}}
    return result
   }
-  private fun canSubmit():Boolean = workflow.canSubmitTripFinancials(tripId, values())
+  private fun canSubmit():Boolean {
+   if(parse(fare.text.toString())==null)return false
+   if(toll.text.isNotEmpty()&&(parse(toll.text.toString())==null||payer(tollPayer)==null))return false
+   if(parking.text.isNotEmpty()&&(parse(parking.text.toString())==null||payer(parkingPayer)==null))return false
+   return workflow.canSubmitTripFinancials(tripId, values())
+  }
   private fun refreshSubmitState(){
    // Render and text edits must immediately reflect validation. Spinner
    // callbacks can also arrive after setSelection/layout, so reconcile once
