@@ -196,8 +196,9 @@ object DriverCancellationFeeStore {
         return result?:error("form_working_copy_unavailable")
     }
 
-    fun updateCompletedTripFinancialDraft(db:LocalDatabase,tripId:String,values:JSONObject) {
+    fun updateCompletedTripFinancialDraft(db:LocalDatabase,tripId:String,values:JSONObject,expectedRevision:Int?=null):Int {
         TripFinancialRules.validateCompletedFinancialValues(values,tripId,true,false)
+        var savedRevision=-1
         db.runInTransaction {
             val id="__sam_travels_form_working_copy__:work.trip-completed-financials:$tripId"
             val row=db.records().get(id)?:error("form_working_copy_missing")
@@ -205,11 +206,14 @@ object DriverCancellationFeeStore {
             val copy=envelope.optJSONObject("data")?:error("form_working_copy_invalid")
             require(copy.optString("formId")=="work.trip-completed-financials"&&copy.optString("instanceId")==tripId&&
                 copy.optString("status")=="in_progress") { "form_working_copy_invalid" }
+            if(expectedRevision!=null) require(copy.optInt("revision",-1)==expectedRevision) { "form_copy_revision_conflict" }
             val now=Instant.now().toString()
             copy.put("revision",copy.optInt("revision")+1).put("values",JSONObject(values.toString()).put("tripId",tripId)).put("updatedAt",now)
             envelope.put("revision",envelope.optInt("revision")+1).put("updatedAt",now).put("data",copy)
             db.records().put(StoredRecord(id,envelope.toString(),row.schemaVersion,now))
+            savedRevision=copy.optInt("revision")
         }
+        return savedRevision
     }
 
     fun submitCompletedTripFinancials(db:LocalDatabase,tripId:String,values:JSONObject):JSONObject {
