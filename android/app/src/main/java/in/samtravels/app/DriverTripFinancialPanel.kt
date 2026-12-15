@@ -109,12 +109,7 @@ internal class DriverTripFinancialPanel(
   private fun selectPayer(spinner:Spinner,value:String){spinner.setSelection(when(value){"driver"->1;"customer"->2;else->0})}
   private fun setText(input:EditText,value:String){if(!input.hasFocus()&&input.text.toString()!=value)input.setText(value)}
   private fun format(values:JSONObject,key:String):String=if(values.has(key))BigDecimal.valueOf(values.optLong(key),2).setScale(2).toPlainString()else ""
-  private fun parse(value:String):Long?{
-   val parts=value.split(".")
-   if(value.isEmpty()||parts.size>2||parts[0].isEmpty()||!parts[0].all{it in '0'..'9'}||
-      (parts.size==2&&(parts[1].length>2||!parts[1].all{it in '0'..'9'})))return null
-   return runCatching{BigDecimal(value).movePointRight(2).longValueExact()}.getOrNull()?.takeIf{it>=0L}
-  }
+  private fun parse(value:String):Long? = workflow.parseFinancialAmountToPaise(value)
   private fun payer(spinner:Spinner):String?=when(spinner.selectedItemPosition){1->"driver";2->"customer";else->null}
   private fun values():JSONObject{
    val result=JSONObject();parse(fare.text.toString())?.let{result.put("farePaise",it)}
@@ -122,12 +117,7 @@ internal class DriverTripFinancialPanel(
    parse(parking.text.toString())?.let{result.put("parkingPaise",it);payer(parkingPayer)?.let{p->result.put("parkingPayer",p)}}
    return result
   }
-  private fun canSubmit():Boolean{
-   if(parse(fare.text.toString())==null)return false
-   if(toll.text.isNotEmpty()&&(parse(toll.text.toString())==null||payer(tollPayer)==null))return false
-   if(parking.text.isNotEmpty()&&(parse(parking.text.toString())==null||payer(parkingPayer)==null))return false
-   return true
-  }
+  private fun canSubmit():Boolean = workflow.canSubmitTripFinancials(tripId, values())
   private fun refreshSubmitState(){
    // Render and text edits must immediately reflect validation. Spinner
    // callbacks can also arrive after setSelection/layout, so reconcile once
