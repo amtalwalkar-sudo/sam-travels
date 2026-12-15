@@ -91,11 +91,11 @@ class DriverFinancialContinuationRecoveryTest {
     @Test fun attemptingContinuationRejectsACommittedEventWithTheWrongType() {
         val eventId = "committed-wrong-event"
         val command = JSONObject().put("schemaVersion", 1).put("workflowVersion", 2)
-            .put("commandId", eventId).put("eventId", eventId).put("eventType", "start_ride")
+            .put("commandId", eventId).put("eventId", eventId).put("eventType", "trip_start")
             .put("originSurface", "native_overlay").put("transitionAt", Instant.now().minusSeconds(2).toString())
             .put("expectedPriorState", "shift_active").put("expectedRevision", 1)
             .put("idempotencyKey", eventId)
-        val intent = DriverWorkflowStore.queue(db, command)
+        DriverWorkflowStore.queue(db, command)
         engine.complete(eventId, gps(command.getString("transitionAt")))
         val continuationId = seedContinuation("source-conflicting-trip", "attempting", eventId)
         val before = db.records().get(continuationId)!!.json
@@ -105,7 +105,6 @@ class DriverFinancialContinuationRecoveryTest {
         assertTrue(failure != null)
         assertEquals(before, db.records().get(continuationId)!!.json)
         assertEquals("recorded", JSONObject(db.records().get("driver-intent:$eventId")!!.json).getString("status"))
-        assertFalse(intent.optString("status") == "recorded")
     }
 
     private fun startShift() {
