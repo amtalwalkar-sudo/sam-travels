@@ -219,6 +219,20 @@ internal class DriverWorkflowEngine(private val db: LocalDatabase) {
         return DriverTripFinancialStore.submit(db, tripId, values)
     }
 
+    /**
+     * Complete the native form submission through one application use case.
+     * The draft write intentionally precedes the store's atomic submit transaction:
+     * if submission is rejected, the driver's latest valid working copy remains recoverable.
+     */
+    fun submitTripFinancialForm(
+        tripId: String,
+        values: JSONObject,
+        expectedDraftRevision: Int? = null,
+    ): JSONObject {
+        updateTripFinancialDraft(tripId, values, expectedDraftRevision)
+        return submitTripFinancials(tripId, values)
+    }
+
     fun updateCancellationFeeDraft(tripId: String, feePaise: Long?, expectedRevision: Int? = null): Int {
         NativeStartupRecovery.ensure(db)
         require(feePaise == null || TripFinancialRules.isValidPaise(feePaise)) {
@@ -231,6 +245,16 @@ internal class DriverWorkflowEngine(private val db: LocalDatabase) {
         NativeStartupRecovery.ensure(db)
         TripFinancialRules.validateCancellationFee(feePaise)
         return DriverCancellationFeeStore.submitCancellationFee(db, tripId, feePaise)
+    }
+
+    /** Save the current cancellation-fee value and submit it through the application boundary. */
+    fun submitCancellationFeeForm(
+        tripId: String,
+        feePaise: Long,
+        expectedDraftRevision: Int? = null,
+    ): JSONObject {
+        updateCancellationFeeDraft(tripId, feePaise, expectedDraftRevision)
+        return submitCancellationFee(tripId, feePaise)
     }
 
     companion object {
