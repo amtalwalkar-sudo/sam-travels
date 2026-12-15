@@ -84,7 +84,8 @@ internal object DriverFinancialContinuationStore {
                     require(attemptId.isNotBlank() && attemptId == completedId &&
                         runCatching { Instant.parse(data.getString("attemptTransitionAt")) }.isSuccess &&
                         runCatching { Instant.parse(data.getString("completedAt")) }.isSuccess &&
-                        committed?.optJSONObject("command")?.optString("eventType") == "trip_create" &&
+                        committed != null &&
+                        committed.optJSONObject("command")?.optString("eventType") == "trip_create" &&
                         committed.optJSONObject("command")?.optInt("workflowVersion", 1) == 2) {
                         "trip_financial_continuation_completion_invalid"
                     }
