@@ -37,7 +37,7 @@ class DriverWorkflowEngineFinancialUseCaseTest {
         ))
     }
 
-    @Test fun tripFinancialUseCaseValidatesThenCommitsThroughExistingAtomicStore() {
+    @Test fun tripFinancialDraftRecoversAcrossFreshEngineAndSubmissionReplayIsIdempotent() {
         val now = java.time.Instant.now().toString()
         DriverWorkflowIdentityTestFixtures.seed(db, "engine-financial-driver")
         DriverTripFinancialStore.createPendingObligation(db, "engine-financial-trip", "engine-end-event", now, null)
@@ -50,16 +50,34 @@ class DriverWorkflowEngineFinancialUseCaseTest {
         }.isSuccess)
         val values = JSONObject().put("farePaise", 0L).put("tollPaise", 250L).put("tollPayer", "customer")
         workflow.updateTripFinancialDraft("engine-financial-trip", values)
+
+        // A newly constructed application client must recover the durable form working copy.
+        val recovered = DriverWorkflowEngine(db).ensureTripFinancialDraft("engine-financial-trip")
+        assertEquals("in_progress", recovered.getString("status"))
+        assertEquals(0L, recovered.getJSONObject("values").getLong("farePaise"))
+        assertEquals(250L, recovered.getJSONObject("values").getLong("tollPaise"))
+        assertEquals("customer", recovered.getJSONObject("values").getString("tollPayer"))
+
         val submitted = workflow.submitTripFinancials("engine-financial-trip", values)
         assertEquals("submitted", submitted.getJSONObject("data").getString("status"))
         assertEquals(0L, submitted.getJSONObject("data").getLong("farePaise"))
         assertEquals(250L, submitted.getJSONObject("data").getLong("tollPaise"))
-        assertEquals("pending", JSONObject(
-            db.records().get("work:trip-financial-continuation:engine-financial-trip")!!.json,
-        ).getJSONObject("data").getString("status"))
+        val continuationId = "work:trip-financial-continuation:engine-financial-trip"
+        val continuationBefore = JSONObject(db.records().get(continuationId)!!.json)
+        val submittedAt = submitted.getJSONObject("data").getString("submittedAt")
+        val revision = submitted.getInt("revision")
+
+        val replayed = DriverWorkflowEngine(db).submitTripFinancials("engine-financial-trip", values)
+        val continuationAfter = JSONObject(db.records().get(continuationId)!!.json)
+        assertEquals(submittedAt, replayed.getJSONObject("data").getString("submittedAt"))
+        assertEquals(revision, replayed.getInt("revision"))
+        assertEquals(continuationBefore.getInt("revision"), continuationAfter.getInt("revision"))
+        assertFalse(runCatching {
+            workflow.updateTripFinancialDraft("engine-financial-trip", values)
+        }.isSuccess)
     }
 
-    @Test fun cancellationFeeUseCaseRejectsInvalidAmountsAndAllowsZero() {
+    @Test fun cancellationFeeDraftRecoversAndSubmissionReplayDoesNotDuplicateContinuation() {
         val now = java.time.Instant.now().toString()
         DriverWorkflowIdentityTestFixtures.seed(db, "engine-fee-driver")
         DriverCancellationFeeStore.createPendingObligation(
@@ -71,8 +89,26 @@ class DriverWorkflowEngineFinancialUseCaseTest {
         workflow.ensureCancellationFeeDraft("engine-fee-trip")
         assertFalse(runCatching { workflow.updateCancellationFeeDraft("engine-fee-trip", -1L) }.isSuccess)
         workflow.updateCancellationFeeDraft("engine-fee-trip", 0L)
+
+        val recovered = DriverWorkflowEngine(db).ensureCancellationFeeDraft("engine-fee-trip")
+        assertEquals("in_progress", recovered.getString("status"))
+        assertEquals(0L, recovered.getJSONObject("values").getLong("cancellationFeePaise"))
+
         val submitted = workflow.submitCancellationFee("engine-fee-trip", 0L)
         assertEquals("submitted", submitted.getJSONObject("data").getString("status"))
         assertEquals(0L, submitted.getJSONObject("data").getLong("feePaise"))
+        val continuationId = "work:trip-financial-continuation:engine-fee-trip"
+        val continuationBefore = JSONObject(db.records().get(continuationId)!!.json)
+        val submittedAt = submitted.getJSONObject("data").getString("submittedAt")
+        val revision = submitted.getInt("revision")
+
+        val replayed = DriverWorkflowEngine(db).submitCancellationFee("engine-fee-trip", 0L)
+        val continuationAfter = JSONObject(db.records().get(continuationId)!!.json)
+        assertEquals(submittedAt, replayed.getJSONObject("data").getString("submittedAt"))
+        assertEquals(revision, replayed.getInt("revision"))
+        assertEquals(continuationBefore.getInt("revision"), continuationAfter.getInt("revision"))
+        assertFalse(runCatching {
+            workflow.updateCancellationFeeDraft("engine-fee-trip", 0L)
+        }.isSuccess)
     }
 }
