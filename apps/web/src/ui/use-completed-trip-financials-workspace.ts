@@ -1,16 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { calculateTripFinancialSummary, type CompletedTripFinancialObligation } from "../../../../packages/application/src/trip-financial-service";
+import { calculateTripFinancialSummary, parseTripFinancialRupeesToPaise, type CompletedTripFinancialObligation } from "../../../../packages/application/src/trip-financial-service";
 import type { TripFinancialFormRuntimeV1 } from "../../../../packages/application/src/trip-financial-form-runtime";
 import { TRIP_FINANCIAL_CONTINUATION_CREATED_EVENT } from "../../../../packages/application/src/trip-financial-continuation-recovery";
 
 type Draft = { fare:string; toll:string; tollPayer:string; parking:string; parkingPayer:string };
 const emptyDraft=():Draft=>({fare:"",toll:"",tollPayer:"",parking:"",parkingPayer:""});
-function parsePaise(value:string):number|null {
-  const parts=value.split(".");
-  if(value===""||parts.length>2||!/^[0-9]+$/.test(parts[0])||(parts[1]!==undefined&&(parts[1].length>2||!/^[0-9]*$/.test(parts[1]))))return null;
-  const amount=Number(parts[0])*100+Number((parts[1]??"").padEnd(2,"0"));
-  return Number.isSafeInteger(amount)&&amount>=0?amount:null;
-}
 function formatPaise(value:unknown):string {
   return typeof value==="number"&&Number.isSafeInteger(value)&&value>=0?(value/100).toFixed(2):"";
 }
@@ -57,7 +51,7 @@ export function useCompletedTripFinancialsWorkspace(
 
   async function updateCompletedTripFinancialDraft(tripId:string,field:"fare"|"toll"|"tollPayer"|"parking"|"parkingPayer",raw:string){
     setCompletedTripFinancialDrafts(current=>({...current,[tripId]:{...(current[tripId]??emptyDraft()),[field]:raw}}));
-    const value=field==="fare"||field==="toll"||field==="parking"?(raw===""?undefined:parsePaise(raw)):(raw===""?undefined:raw);
+    const value=field==="fare"||field==="toll"||field==="parking"?(raw===""?undefined:parseTripFinancialRupeesToPaise(raw)):(raw===""?undefined:raw);
     if(raw!==""&&value===null)return;
     const fieldId=field==="fare"?"farePaise":field==="toll"?"tollPaise":field==="tollPayer"?"tollPayer":field==="parking"?"parkingPaise":"parkingPayer";
     const previous=queues.current.get(tripId)??Promise.resolve();
@@ -70,9 +64,9 @@ export function useCompletedTripFinancialsWorkspace(
   async function submitCompletedTripFinancials(tripId:string){
     if(completedTripFinancialBusy)return;
     const draft=completedTripFinancialDrafts[tripId]??emptyDraft();
-    const fare=parsePaise(draft.fare);
+    const fare=parseTripFinancialRupeesToPaise(draft.fare);
     if(fare===null){setDriverMessage("Enter a valid Fare; ₹0 is allowed");return;}
-    const toll=draft.toll===""?undefined:parsePaise(draft.toll),parking=draft.parking===""?undefined:parsePaise(draft.parking);
+    const toll=draft.toll===""?undefined:parseTripFinancialRupeesToPaise(draft.toll),parking=draft.parking===""?undefined:parseTripFinancialRupeesToPaise(draft.parking);
     if(draft.toll!==""&&toll===null){setDriverMessage("Enter Toll with up to two decimal places");return;}
     if(draft.parking!==""&&parking===null){setDriverMessage("Enter Parking with up to two decimal places");return;}
     const tollPaise=toll??undefined,parkingPaise=parking??undefined;
@@ -89,8 +83,8 @@ export function useCompletedTripFinancialsWorkspace(
   const summaries=useMemo(()=>{
     const result:Record<string,{customerChargePaise:number;driverExpensesPaise:number;netTripEarningsBeforeFuelPaise:number}>={};
     for(const [tripId,draft] of Object.entries(completedTripFinancialDrafts)){
-      const fare=parsePaise(draft.fare);if(fare===null)continue;
-      const toll=draft.toll===""?undefined:parsePaise(draft.toll),parking=draft.parking===""?undefined:parsePaise(draft.parking);
+      const fare=parseTripFinancialRupeesToPaise(draft.fare);if(fare===null)continue;
+      const toll=draft.toll===""?undefined:parseTripFinancialRupeesToPaise(draft.toll),parking=draft.parking===""?undefined:parseTripFinancialRupeesToPaise(draft.parking);
       if((draft.toll!==""&&toll===null)||(draft.parking!==""&&parking===null))continue;
       const tollPaise=toll??undefined,parkingPaise=parking??undefined;
       if(tollPaise!==undefined&&!["driver","customer"].includes(draft.tollPayer))continue;
