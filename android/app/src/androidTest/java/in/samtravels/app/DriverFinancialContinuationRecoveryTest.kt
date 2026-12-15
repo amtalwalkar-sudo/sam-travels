@@ -91,10 +91,11 @@ class DriverFinancialContinuationRecoveryTest {
     @Test fun attemptingContinuationRejectsACommittedEventWithTheWrongType() {
         val eventId = "committed-wrong-event"
         val command = JSONObject().put("schemaVersion", 1).put("workflowVersion", 2)
-            .put("commandId", eventId).put("eventId", eventId).put("eventType", "trip_start")
-            .put("originSurface", "native_overlay").put("transitionAt", Instant.now().minusSeconds(2).toString())
+            .put("commandId", eventId).put("eventId", eventId).put("eventType", "shift_end")
+            .put("originSurface", "pwa").put("transitionAt", Instant.now().minusSeconds(2).toString())
             .put("expectedPriorState", "shift_active").put("expectedRevision", 1)
             .put("idempotencyKey", eventId)
+            .put("odometer", JSONObject().put("schemaVersion", 1).put("readingKm", 50010).put("businessKm", 10))
         DriverWorkflowStore.queue(db, command)
         engine.complete(eventId, gps(command.getString("transitionAt")))
         val continuationId = seedContinuation("source-conflicting-trip", "attempting", eventId)
