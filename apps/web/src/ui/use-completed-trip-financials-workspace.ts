@@ -58,10 +58,21 @@ export function useCompletedTripFinancialsWorkspace(
     const value=field==="fare"||field==="toll"||field==="parking"?(raw===""?undefined:parseTripFinancialRupeesToPaise(raw)):(raw===""?undefined:raw);
     if(raw!==""&&value===null)return;
     const fieldId=field==="fare"?"farePaise":field==="toll"?"tollPaise":field==="tollPayer"?"tollPayer":field==="parking"?"parkingPaise":"parkingPayer";
-    await enqueueSerialWork(queues.current,tripId,async()=>{
-      const revision=await tripFinancialForms.updateCompletedTripFinancialDraft(tripId,fieldId,value,draftRevisions.current.get(tripId)??0);
-      draftRevisions.current.set(tripId,revision);
-    });
+    try {
+      await enqueueSerialWork(queues.current,tripId,async()=>{
+        const revision=await tripFinancialForms.updateCompletedTripFinancialDraft(tripId,fieldId,value,draftRevisions.current.get(tripId)??0);
+        draftRevisions.current.set(tripId,revision);
+      });
+    } catch (cause) {
+      if (cause instanceof Error && cause.message === "form_copy_revision_conflict") {
+        await refresh().catch(() => undefined);
+        setDriverMessage("Draft changed in the other app; the latest saved version has been restored.");
+      } else {
+        setDriverMessage(cause instanceof Error
+          ? "Draft not saved · " + cause.message + ". Your edit is still on screen; edit again to retry."
+          : "Draft not saved. Your edit is still on screen; edit again to retry.");
+      }
+    }
   }
 
   async function submitCompletedTripFinancials(tripId:string){
