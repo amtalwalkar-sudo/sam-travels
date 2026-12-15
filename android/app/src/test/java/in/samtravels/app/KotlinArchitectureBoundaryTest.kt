@@ -156,31 +156,43 @@ class KotlinArchitectureBoundaryTest {
     @Test
     fun overlayLocationRequestLifecycleIsConfinedToMainThread() {
         val root = findRepositoryRoot()
-        val source = File(root, "android/app/src/main/java/in/samtravels/app/DriverOverlayService.kt").readText()
-        assertTrue("Background callers must marshal location acquisition to main", source.contains(
+        val service = File(root, "android/app/src/main/java/in/samtravels/app/DriverOverlayService.kt").readText()
+        assertTrue("Background callers must marshal location acquisition to main", service.contains(
             "if(Looper.myLooper()!=Looper.getMainLooper()){"
         ))
-        assertTrue("Posted acquisition must not run after service destruction", source.contains(
+        assertTrue("Posted acquisition must not run after service destruction", service.contains(
             "main.post{if(!serviceDestroyed)acquireLocationOnMain(id,command,intent)}"
         ))
-        assertTrue("The service must request platform location through its main-thread boundary", source.contains(
-            "locationSource.requestLocationUpdates(provider,listener,Looper.getMainLooper())"
+        assertTrue("Service teardown must be main-thread-owned", service.contains(
+            "service_destroy_must_run_on_main_thread"
         ))
+        assertTrue("Database completion must remain delegated to the executor", service.contains(
+            "private fun complete(id:String,command:JSONObject,intent:JSONObject,location:Location){\\n  executor.execute"
+        ))
+
+        val coordinator = File(root, "android/app/src/main/java/in/samtravels/app/DriverGpsAcquisitionCoordinator.kt").readText()
+        assertTrue("Shared coordinator must register platform updates on the main looper", coordinator.contains(
+            "source.requestLocationUpdates(provider, listener, Looper.getMainLooper())"
+        ))
+        assertTrue("Shared coordinator must unregister the active listener", coordinator.contains(
+            "source.removeUpdates(listener)"
+        ))
+        assertTrue("Location completion must remain on main", coordinator.contains(
+            "location_finish_must_run_on_main_thread"
+        ))
+        assertTrue("Coordinator must remove its timeout during cleanup", coordinator.contains(
+            "main.removeCallbacks(timeout)"
+        ))
+        assertTrue("Coordinator must release the GPS wake lock during cleanup", coordinator.contains(
+            "wakeLock.release()"
+        ))
+        assertTrue("Completed requests must retire from the shared request registry", coordinator.contains(
+            "onFinished()"
+        ))
+
         val locationSource = File(root, "android/app/src/main/java/in/samtravels/app/DriverOverlayRuntimeFactories.kt").readText()
         assertTrue("The platform adapter must forward the supplied main looper to LocationManager", locationSource.contains(
             "manager.requestLocationUpdates(provider, 0L, 0f, listener, looper)"
-        ))
-        assertTrue("Service completion must unregister the active location listener", source.contains(
-            "locationSource.removeUpdates(listener)"
-        ))
-        assertTrue("Location completion must remain on main", source.contains(
-            "location_finish_must_run_on_main_thread"
-        ))
-        assertTrue("Service teardown must be main-thread-owned", source.contains(
-            "service_destroy_must_run_on_main_thread"
-        ))
-        assertTrue("Database completion must remain delegated to the executor", source.contains(
-            "private fun complete(id:String,command:JSONObject,intent:JSONObject,location:Location){\n  executor.execute"
         ))
     }
 
