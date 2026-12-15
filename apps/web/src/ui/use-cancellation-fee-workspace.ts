@@ -55,10 +55,25 @@ export function useCancellationFeeWorkspace(
 
   async function updateCancellationFeeDraft(tripId: string, value: string) {
     setCancellationFeeDrafts(current => ({...current,[tripId]:value}));
-    await enqueueSerialWork(draftQueue.current, tripId, async () => {
-      const revision = await tripFinancialForms.updateCancellationFeeDraft(tripId, parseTripFinancialRupeesToPaise(value) ?? "", draftRevisions.current.get(tripId) ?? 0);
-      draftRevisions.current.set(tripId, revision);
-    });
+    const amount = value === "" ? "" : parseTripFinancialRupeesToPaise(value);
+    if (value !== "" && amount === null) return;
+    try {
+      await enqueueSerialWork(draftQueue.current, tripId, async () => {
+        const revision = await tripFinancialForms.updateCancellationFeeDraft(
+          tripId, amount, draftRevisions.current.get(tripId) ?? 0,
+        );
+        draftRevisions.current.set(tripId, revision);
+      });
+    } catch (cause) {
+      if (cause instanceof Error && cause.message === "form_copy_revision_conflict") {
+        await refresh().catch(() => undefined);
+        setDriverMessage("Draft changed in the other app; the latest saved version has been restored.");
+      } else {
+        setDriverMessage(cause instanceof Error
+          ? "Draft not saved · " + cause.message + ". Your edit is still on screen; edit again to retry."
+          : "Draft not saved. Your edit is still on screen; edit again to retry.");
+      }
+    }
   }
 
   async function submitCancellationFee(tripId: string) {
