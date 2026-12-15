@@ -26,6 +26,7 @@ export function useCompletedTripFinancialsWorkspace(
   const [loadedKey,setLoadedKey]=useState<number|undefined>(undefined);
   const [refreshing,setRefreshing]=useState(false);
   const queues=useRef(new Map<string,Promise<void>>());
+  const draftRevisions=useRef(new Map<string,number>());
     const refresh=useCallback(async()=>{
     setLoadedKey(undefined);
     setRefreshing(true);
@@ -34,7 +35,9 @@ export function useCompletedTripFinancialsWorkspace(
     const drafts:Record<string,Draft>={};
     for(const row of obligations){
       const tripId=row.data.tripId;
-      drafts[tripId]=fromValues(await tripFinancialForms.openCompletedTripFinancialDraft(tripId) as Record<string,unknown>);
+      const copy=await tripFinancialForms.openCompletedTripFinancialDraftCopy(tripId);
+      draftRevisions.current.set(tripId,copy.revision);
+      drafts[tripId]=fromValues(copy.values as Record<string,unknown>);
     }
     setPendingCompletedTripFinancials(obligations.map(row=>({id:row.id,data:row.data})));
     setCompletedTripFinancialDrafts(drafts);
@@ -56,7 +59,8 @@ export function useCompletedTripFinancialsWorkspace(
     if(raw!==""&&value===null)return;
     const fieldId=field==="fare"?"farePaise":field==="toll"?"tollPaise":field==="tollPayer"?"tollPayer":field==="parking"?"parkingPaise":"parkingPayer";
     await enqueueSerialWork(queues.current,tripId,async()=>{
-      await tripFinancialForms.updateCompletedTripFinancialDraft(tripId,fieldId,value);
+      const revision=await tripFinancialForms.updateCompletedTripFinancialDraft(tripId,fieldId,value,draftRevisions.current.get(tripId)??0);
+      draftRevisions.current.set(tripId,revision);
     });
   }
 
@@ -72,7 +76,7 @@ export function useCompletedTripFinancialsWorkspace(
     setCompletedTripFinancialBusy(true);setDriverMessage("Submitting trip financials…");
     try{
       await queues.current.get(tripId);
-      await tripFinancialForms.submitCompletedTripFinancialDraft(tripId,{farePaise:fare,tollPaise,tollPayer:tollPaise===undefined?undefined:draft.tollPayer as "driver"|"customer"|undefined,parkingPaise,parkingPayer:parkingPaise===undefined?undefined:draft.parkingPayer as "driver"|"customer"|undefined});
+      await tripFinancialForms.submitCompletedTripFinancialDraft(tripId,{farePaise:fare,tollPaise,tollPayer:tollPaise===undefined?undefined:draft.tollPayer as "driver"|"customer"|undefined,parkingPaise,parkingPayer:parkingPaise===undefined?undefined:draft.parkingPayer as "driver"|"customer"|undefined},draftRevisions.current.get(tripId)??0);
       window.dispatchEvent(new Event(TRIP_FINANCIAL_CONTINUATION_CREATED_EVENT));
       await refresh();setDriverMessage("Fare and trip financials submitted");
     }catch(cause){setDriverMessage(cause instanceof Error?cause.message:"Trip financials not submitted");}
