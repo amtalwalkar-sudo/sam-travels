@@ -222,3 +222,22 @@ The first production slice is now committed on the PR #151 branch:
 This slice is an initial structural correction, not a completed architecture refactor.
 The Android foreground-service restriction, Room transaction/idempotency invariants,
 PWA/browser parity, financial panels, and backup/restore remain acceptance obligations.
+
+## Implementation checkpoint — shared workflow read boundary
+
+The native presentation adapters no longer read workflow intents or event history
+directly from `DriverWorkflowStore`.
+
+- Added validated read-model methods to `DriverWorkflowEngine` for pending intents,
+  all intents, committed events, and event-type lookup by event ID.
+- Routed `DriverOverlayService` pending-intent diagnostics, attention rendering,
+  and elapsed-time event lookup through the engine.
+- Routed `DriverWorkflowPlugin` pending-intent and event-history bridge methods,
+  plus committed event-type lookup, through the same engine.
+- Added `DriverWorkflowReadBoundaryTest` to prevent either adapter from bypassing
+  the engine for workflow reads and to assert that the engine owns the gateway.
+
+This closes the remaining direct workflow-store read bypasses found in the native
+service and Capacitor plugin. It does not yet complete the broader financial
+application-use-case extraction, browser/Dexie parity, or the full OS process-death
+trip scenario. Those remain separate acceptance items.
