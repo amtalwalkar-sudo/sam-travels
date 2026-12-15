@@ -242,6 +242,37 @@ class DriverGpsAcquisitionCoordinatorTest {
         assertTrue(wakeLocks.none { it.isHeld })
     }
 
+    @Test fun hostTeardownReleasesEveryConcurrentRequestAndIgnoresLateFixes() {
+        val transitionAt = Instant.now()
+        val callbacks = AtomicInteger()
+        onMain {
+            assertNotNull(coordinator.acquire(
+                "plugin-destroyed-a",
+                transitionAt.toString(),
+                { callbacks.incrementAndGet() },
+                { callbacks.incrementAndGet() },
+            ))
+            assertNotNull(coordinator.acquire(
+                "plugin-destroyed-b",
+                transitionAt.toString(),
+                { callbacks.incrementAndGet() },
+                { callbacks.incrementAndGet() },
+            ))
+            assertEquals(2, source.active.size)
+
+            // Mirrors the plugin's synchronous handleOnDestroy cleanup.
+            coordinator.releaseAll()
+            coordinator.releaseAll()
+            source.deliver(0, location(transitionAt, accuracyM = 8f))
+            source.deliver(1, location(transitionAt, accuracyM = 8f))
+        }
+
+        assertEquals("Every active plugin request must be unregistered", 2, source.removalCount)
+        assertTrue(source.active.isEmpty())
+        assertEquals("Late provider callbacks must not reach a destroyed plugin", 0, callbacks.get())
+        assertTrue("Every plugin request wake lock must be released", wakeLocks.none { it.isHeld })
+    }
+
     @Test fun repeatedHostLifecycleCanReacquireSameEventWithoutLeakingResources() {
         val transitionAt = Instant.now()
         val successCount = AtomicInteger()
