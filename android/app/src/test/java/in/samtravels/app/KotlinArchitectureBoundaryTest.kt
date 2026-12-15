@@ -195,7 +195,7 @@ class KotlinArchitectureBoundaryTest {
             "plugin_destroy_must_run_on_main_thread"
         ))
         assertTrue("Plugin must not initialize an unused GPS coordinator during teardown", plugin.contains(
-            "if(::gpsCoordinator.isInitialized)runCatching{gpsCoordinator.releaseAll()}"
+            "if(gpsCoordinatorDelegate.isInitialized())runCatching{gpsCoordinator.releaseAll()}"
         ))
         val pluginDestroy = plugin.substringAfter("override fun handleOnDestroy(){")
             .substringBefore("super.handleOnDestroy()")
