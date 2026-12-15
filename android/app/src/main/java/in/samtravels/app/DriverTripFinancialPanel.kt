@@ -15,7 +15,7 @@ import java.math.BigDecimal
 import java.util.concurrent.Executor
 
 /** Native presentation adapter for the shared work.trip-completed-financials v1 definition. */
-class DriverTripFinancialPanel(
+internal class DriverTripFinancialPanel(
  private val context:Context, private val workflow:DriverWorkflowEngine, private val executor:Executor,
  private val main:Handler, private val onRefresh:(String)->Unit,
 ) {
