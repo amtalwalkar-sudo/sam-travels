@@ -111,4 +111,51 @@ class DriverWorkflowEngineFinancialUseCaseTest {
             workflow.updateCancellationFeeDraft("engine-fee-trip", 0L)
         }.isSuccess)
     }
+
+    @Test fun nativeTripFinancialDraftRejectsAStalePwaRevisionWithoutOverwritingNewerValues() {
+        val now = java.time.Instant.now().toString()
+        DriverWorkflowIdentityTestFixtures.seed(db, "engine-trip-revision-driver")
+        DriverTripFinancialStore.createPendingObligation(db, "engine-trip-revision", "engine-trip-revision-event", now, null)
+        val initial = workflow.ensureTripFinancialDraft("engine-trip-revision")
+        assertEquals(0, initial.getInt("revision"))
+
+        val latestValues = JSONObject().put("farePaise", 1200L).put("tollPaise", 300L).put("tollPayer", "driver")
+        assertEquals(1, workflow.updateTripFinancialDraft("engine-trip-revision", latestValues, initial.getInt("revision")))
+
+        val staleValues = JSONObject().put("farePaise", 500L)
+        val staleWrite = runCatching {
+            workflow.updateTripFinancialDraft("engine-trip-revision", staleValues, initial.getInt("revision"))
+        }
+        assertFalse("A stale Android panel must not overwrite a newer PWA draft", staleWrite.isSuccess)
+
+        val recovered = DriverWorkflowEngine(db).ensureTripFinancialDraft("engine-trip-revision")
+        assertEquals(1, recovered.getInt("revision"))
+        assertEquals(1200L, recovered.getJSONObject("values").getLong("farePaise"))
+        assertEquals(300L, recovered.getJSONObject("values").getLong("tollPaise"))
+        assertEquals("driver", recovered.getJSONObject("values").getString("tollPayer"))
+    }
+
+    @Test fun nativeCancellationFeeDraftRejectsAStalePwaRevisionWithoutOverwritingNewerValue() {
+        val now = java.time.Instant.now().toString()
+        DriverWorkflowIdentityTestFixtures.seed(db, "engine-fee-revision-driver")
+        DriverCancellationFeeStore.createPendingObligation(
+            db, "engine-fee-revision", "engine-fee-revision-event", now,
+            JSONObject().put("shiftId", "engine-fee-revision-shift").put("driverId", "engine-fee-revision-driver")
+                .put("assignmentId", "engine-fee-revision-assignment").put("vehicleId", "feature:vehicle:engine-fee-revision")
+                .put("operationalDate", "2026-12-15"),
+        )
+        val initial = workflow.ensureCancellationFeeDraft("engine-fee-revision")
+        assertEquals(0, initial.getInt("revision"))
+        assertEquals(1, workflow.updateCancellationFeeDraft("engine-fee-revision", 1234L, initial.getInt("revision")))
+
+        val staleWrite = runCatching {
+            workflow.updateCancellationFeeDraft("engine-fee-revision", 500L, initial.getInt("revision"))
+        }
+        assertFalse("A stale Android panel must not overwrite a newer PWA cancellation fee", staleWrite.isSuccess)
+
+        val recovered = DriverWorkflowEngine(db).ensureCancellationFeeDraft("engine-fee-revision")
+        assertEquals(1, recovered.getInt("revision"))
+        assertEquals(1234L, recovered.getJSONObject("values").getLong("cancellationFeePaise"))
+    }
+
 }
