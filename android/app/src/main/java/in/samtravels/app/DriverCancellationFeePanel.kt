@@ -30,7 +30,8 @@ internal class DriverCancellationFeePanel(
     private var input:EditText?=null
     private var saveButton:Button?=null
     private var status:TextView?=null
-    private var draftRevision=0
+    private var draftGeneration=0
+    @Volatile private var workingCopyRevision=0
     private var submissionInFlight=false
     private var hasLocalEdits=false
     private var suppressChanges=false
@@ -74,10 +75,11 @@ internal class DriverCancellationFeePanel(
     }
 
     fun render(
-        currentTripId:String?,feePaise:Long?,visible:Boolean,canSubmit:Boolean,
+        currentTripId:String?,feePaise:Long?,copyRevision:Int,visible:Boolean,canSubmit:Boolean,
         window:WindowManager,panel:View?,params:WindowManager.LayoutParams?,
     ) {
         if(tripId!=currentTripId)hasLocalEdits=false
+        if(!hasLocalEdits)workingCopyRevision=copyRevision
         label?.text="Cancellation fee required"
         label?.setTextColor(visual.state("pending").text)
         tripId=currentTripId
@@ -103,13 +105,16 @@ internal class DriverCancellationFeePanel(
     private fun parsePaise(value:String):Long? = workflow.parseCancellationFeeToPaise(value)
 
     private fun persistDraft(currentTrip:String,fee:Long?) {
-        val revision=++draftRevision
+        val revision=++draftGeneration
         status?.text="Saving draft…"
         status?.setTextColor(visual.state("pending").text)
         executor.execute {
-            val failure=runCatching { workflow.updateCancellationFeeDraft(currentTrip,fee) }.exceptionOrNull()
+            val result=runCatching { workflow.updateCancellationFeeDraft(currentTrip,fee,workingCopyRevision) }
+            val failure=result.exceptionOrNull()
+            if(failure==null)workingCopyRevision=result.getOrThrow()
             main.post {
-                if(revision!=draftRevision || submissionInFlight || tripId!=currentTrip)return@post
+                if(revision!=draftGeneration || submissionInFlight || tripId!=currentTrip)return@post
+                if(failure?.message=="form_copy_revision_conflict"){hasLocalEdits=false;onRefresh("Draft changed in the app; restoring the latest saved version")}
                 status?.text=if(failure==null) "Draft saved" else "Draft not saved · "+(failure.message?:"retry")
                 status?.setTextColor(visual.state(if(failure==null)"pending" else "error").text)
             }
@@ -127,7 +132,7 @@ internal class DriverCancellationFeePanel(
         status?.text="Submitting…"
         executor.execute {
             try {
-                workflow.updateCancellationFeeDraft(currentTrip,fee)
+                workingCopyRevision=workflow.updateCancellationFeeDraft(currentTrip,fee,workingCopyRevision)
                 workflow.submitCancellationFee(currentTrip,fee)
                 main.post { hasLocalEdits=false;status?.text="Cancellation fee submitted";submissionInFlight=false;onRefresh("Cancellation fee saved") }
             } catch(error:Exception) {
