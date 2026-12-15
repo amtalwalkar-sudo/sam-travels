@@ -132,6 +132,27 @@ internal class DriverWorkflowEngine(private val db: LocalDatabase) {
         DriverWorkflowStore.markNeedsAttention(db, eventId, reason)
     }
 
+    /** Read durable obligations and initialize form working copies through the application boundary. */
+    fun pendingCancellationFeeObligation(): JSONObject? {
+        NativeStartupRecovery.ensure(db)
+        return DriverCancellationFeeStore.pendingObligation(db)
+    }
+
+    fun ensureCancellationFeeDraft(tripId: String): JSONObject {
+        NativeStartupRecovery.ensure(db)
+        return DriverCancellationFeeStore.ensureCancellationFeeDraft(db, tripId)
+    }
+
+    fun pendingTripFinancialObligations(): List<JSONObject> {
+        NativeStartupRecovery.ensure(db)
+        return DriverTripFinancialStore.pendingObligations(db)
+    }
+
+    fun ensureTripFinancialDraft(tripId: String): JSONObject {
+        NativeStartupRecovery.ensure(db)
+        return DriverTripFinancialStore.ensureDraft(db, tripId)
+    }
+
     /** Durable trip-financial form operations; panels never access Room or stores. */
     fun updateTripFinancialDraft(tripId: String, values: JSONObject) {
         NativeStartupRecovery.ensure(db)
