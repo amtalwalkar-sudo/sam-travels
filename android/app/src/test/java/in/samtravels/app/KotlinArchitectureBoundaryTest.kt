@@ -166,8 +166,9 @@ class KotlinArchitectureBoundaryTest {
         assertTrue("Service teardown must be main-thread-owned", service.contains(
             "service_destroy_must_run_on_main_thread"
         ))
-        assertTrue("Database completion must remain delegated to the executor", service.contains(
-            "private fun complete(id:String,command:JSONObject,intent:JSONObject,location:Location){\\n  executor.execute"
+        val compactService = service.replace(Regex("\\s+"), "")
+        assertTrue("Database completion must remain delegated to the executor", compactService.contains(
+            "private fun complete(id:String,command:JSONObject,intent:JSONObject,location:Location){executor.execute"
         ))
 
         val coordinator = File(root, "android/app/src/main/java/in/samtravels/app/DriverGpsAcquisitionCoordinator.kt").readText()
