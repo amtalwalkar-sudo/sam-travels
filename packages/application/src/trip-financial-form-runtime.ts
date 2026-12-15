@@ -65,7 +65,12 @@ export function createTripFinancialFormRuntimeV1(
   async function submitCancellationFeeDraft(tripId: string, amountPaise: number, expectedRevision?: number): Promise<unknown> {
     let copy = await openCopy(TRIP_CANCELLATION_FEE_FORM_V1, tripId);
     if (copy.status === "pending") {
-      if (expectedRevision !== undefined && expectedRevision !== copy.revision && expectedRevision !== copy.revision - 1) {
+      // Once an immutable pending intent exists, an older caller revision may
+      // replay it safely only when the exact submitted payload still matches.
+      // This covers retries after the service advanced multiple fields before
+      // the durable intent was written; edits remain strict-revision guarded.
+      if (expectedRevision !== undefined && (!Number.isSafeInteger(expectedRevision) ||
+          expectedRevision < 0 || expectedRevision > copy.revision)) {
         throw new Error("form_copy_revision_conflict");
       }
       if (copy.submission?.values.cancellationFeePaise !== amountPaise) {
@@ -104,7 +109,12 @@ export function createTripFinancialFormRuntimeV1(
   async function submitCompletedTripFinancialDraft(tripId: string, values: CompletedTripFinancialValues, expectedRevision?: number): Promise<unknown> {
     let copy = await openCopy(TRIP_COMPLETED_FINANCIALS_FORM_V1, tripId);
     if (copy.status === "pending") {
-      if (expectedRevision !== undefined && expectedRevision !== copy.revision && expectedRevision !== copy.revision - 1) {
+      // A pending submission is immutable. Permit a retry from an older UI
+      // revision only when it exactly identifies this already-persisted payload.
+      // Any new payload is rejected below, and non-pending writes still require
+      // exact revision equality.
+      if (expectedRevision !== undefined && (!Number.isSafeInteger(expectedRevision) ||
+          expectedRevision < 0 || expectedRevision > copy.revision)) {
         throw new Error("form_copy_revision_conflict");
       }
       if (Object.entries(values).some(([field, value]) => copy.submission?.values[field] !== value)) {
