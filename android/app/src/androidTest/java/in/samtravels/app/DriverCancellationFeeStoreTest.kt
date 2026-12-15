@@ -154,7 +154,8 @@ class DriverCancellationFeeStoreTest {
         DriverTripFinancialStore.updateDraft(db,"continuation-source-trip",values)
         DriverTripFinancialStore.submit(db,"continuation-source-trip",values)
         val continuationId="work:trip-financial-continuation:continuation-source-trip"
-        val prepared=DriverFinancialContinuationStore.prepareNextAttempt(db)!!
+        val engine=DriverWorkflowEngine(db)
+        val prepared=engine.queueOverlayTripTransition("trip_create")
         val command=prepared.getJSONObject("command")
         val intent=prepared.getJSONObject("intent")
         val eventId=command.getString("eventId")
@@ -163,19 +164,20 @@ class DriverCancellationFeeStoreTest {
         assertEquals("pending_location",intent.getString("status"))
         assertEquals("attempting",JSONObject(db.records().get(continuationId)!!.json)
             .getJSONObject("data").getString("status"))
-        val resumed=DriverFinancialContinuationStore.prepareNextAttempt(db)!!
-        assertEquals(eventId,resumed.getJSONObject("command").getString("eventId"))
+        val resumed=engine.queueOverlayTripTransition("trip_create")
+        assertEquals("Explicit retry must retain the same continuation attempt",eventId,
+            resumed.getJSONObject("command").getString("eventId"))
         assertEquals(1,DriverWorkflowStore.listIntents(db).count{it.optJSONObject("command")?.optString("eventId")==eventId})
         val gps=JSONObject().put("latitude",19.076).put("longitude",72.8777)
             .put("horizontalAccuracyM",8.0).put("fixAt",transitionAt).put("provider","continuation-room-test")
-        val committed=DriverWorkflowStore.complete(db,eventId,gps,java.time.Instant.parse(transitionAt).plusSeconds(1))
+        val committed=engine.complete(eventId,gps)
         assertEquals("going_to_pickup",committed.getString("state"))
         assertEquals(eventId,committed.getString("activeTripId"))
         val acknowledged=JSONObject(db.records().get(continuationId)!!.json).getJSONObject("data")
         assertEquals("completed",acknowledged.getString("status"))
         assertEquals(eventId,acknowledged.getString("completedEventId"))
         assertEquals(1,DriverWorkflowStore.listEvents(db).count{it.optString("eventId")==eventId})
-        val replay=DriverWorkflowStore.complete(db,eventId,gps,java.time.Instant.parse(transitionAt).plusSeconds(2))
+        val replay=engine.complete(eventId,gps)
         assertEquals("going_to_pickup",replay.getString("state"))
         assertEquals(1,DriverWorkflowStore.listEvents(db).count{it.optString("eventId")==eventId})
     }
