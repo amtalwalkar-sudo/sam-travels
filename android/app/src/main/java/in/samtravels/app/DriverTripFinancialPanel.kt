@@ -158,8 +158,7 @@ internal class DriverTripFinancialPanel(
    val current=values();submissionInFlight=true;setFormEnabled(false);status.text="Submitting…";submit.isEnabled=false
    executor.execute{
     try{
-     workingCopyRevision=workflow.updateTripFinancialDraft(tripId,current,workingCopyRevision)
-     workflow.submitTripFinancials(tripId,current)
+     workflow.submitTripFinancialForm(tripId,current,workingCopyRevision)
      main.post{status.text="Trip financials submitted";status.setTextColor(visual.state("pending").text);onRefresh("Fare and trip financials submitted")}
     }catch(error:Exception){main.post{submissionInFlight=false;setFormEnabled(true);status.text="Not submitted · "+(error.message?:"retry");status.setTextColor(visual.state("error").text);refreshSubmitState();onRefresh("Trip financials not submitted · "+(error.message?:"retry"))}}
    }
