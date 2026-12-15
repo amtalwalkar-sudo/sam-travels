@@ -26,6 +26,7 @@ internal class DriverGpsAcquisitionCoordinator(
         private val listener: LocationListener,
         private val timeout: Runnable,
         private val wakeLock: PowerManager.WakeLock,
+        private val onFinished: () -> Unit,
     ) {
         private var finished = false
 
@@ -46,6 +47,7 @@ internal class DriverGpsAcquisitionCoordinator(
             main.removeCallbacks(timeout)
             runCatching { source.removeUpdates(listener) }
             if (wakeLock.isHeld) runCatching { wakeLock.release() }
+            onFinished()
             if (notify) {
                 if (location != null) onLocation(location)
                 else onFailure(failure)
