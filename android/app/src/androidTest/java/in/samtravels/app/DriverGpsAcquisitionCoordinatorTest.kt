@@ -164,8 +164,8 @@ class DriverGpsAcquisitionCoordinatorTest {
         onMain { coordinator.release("event-a") }
         assertEquals("Releasing one event must not cancel another", 1, source.active.size)
         assertEquals(1, source.removalCount)
-        assertTrue(wakeLocks[0].isHeld)
-        assertFalse(wakeLocks[1].isHeld)
+        assertFalse("Released event A must release its own wake lock", wakeLocks[0].isHeld)
+        assertTrue("Independent event B must retain its wake lock", wakeLocks[1].isHeld)
 
         onMain { coordinator.releaseAll() }
         assertTrue(source.active.isEmpty())
