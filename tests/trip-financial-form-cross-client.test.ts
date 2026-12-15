@@ -132,7 +132,7 @@ describe("PWA and Android trip-financial working-copy interoperability", () => {
       .rejects.toThrow("simulated_working_copy_ack_interruption");
 
     const pendingCopy = await pwa.openCompletedTripFinancialDraftCopy(tripId);
-    expect(pendingCopy.revision).toBe(opened.revision + 1);
+    expect(pendingCopy.revision).toBe(opened.revision + Object.keys(values).length + 1);
     expect(pendingCopy.values).toMatchObject(values);
     expect((await records.get<CompletedTripFinancialObligation>("work:trip-financial-obligation:" + tripId)))
       .toMatchObject({ revision: 2, data: { status: "submitted", operationId: expect.any(String), ...values } });
@@ -165,13 +165,15 @@ describe("PWA and Android trip-financial working-copy interoperability", () => {
     await expect(pwa.submitCancellationFeeDraft(tripId, 4200, opened.revision))
       .rejects.toThrow("simulated_working_copy_ack_interruption");
 
+    const pendingCopy = await pwa.openCancellationFeeDraftCopy(tripId);
+    expect(pendingCopy.revision).toBe(opened.revision + 2); // fee field update + durable pending intent
     expect((await records.get("work:trip-financial-obligation:" + tripId)))
       .toMatchObject({ revision: 2, data: { status: "submitted", feePaise: 4200, operationId: expect.any(String) } });
     const restartedPwa = createTripFinancialFormRuntimeV1(records, "web");
     const replay = await restartedPwa.submitCancellationFeeDraft(tripId, 4200, opened.revision);
     expect(replay).toMatchObject({ revision: 2, data: { status: "submitted", feePaise: 4200 } });
     const completedCopy = await restartedPwa.openCancellationFeeDraftCopy(tripId);
-    expect(completedCopy.revision).toBe(opened.revision + 2);
+    expect(completedCopy.revision).toBe(pendingCopy.revision + 1);
     expect((await records.list()).filter(row => row.id.startsWith("work:trip-financial-continuation:"))).toHaveLength(1);
   });
 
