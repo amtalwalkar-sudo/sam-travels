@@ -66,13 +66,16 @@ internal class DriverTripFinancialPanel(
   private var hasLocalEdits=false
   // A periodic Room refresh must not collapse an optional section the driver opened.
   private var optionalVisibilityTouched=false
+  private var draftRevision=0
+  private var submissionInFlight=false
+  private val status=TextView(context).apply{textSize=visual.labelSp;setTextColor(visual.state("pending").text)}
 
   init {
    root.addView(title);root.addView(fare,LinearLayout.LayoutParams(-1,dp(visual.fieldHeight)))
    root.addView(optionalToggle);root.addView(optional)
    optional.addView(toll,LinearLayout.LayoutParams(-1,dp(48)));optional.addView(tollPayer)
    optional.addView(parking,LinearLayout.LayoutParams(-1,dp(48)));optional.addView(parkingPayer)
-   root.addView(submit)
+   root.addView(submit);root.addView(status)
    optionalToggle.setOnClickListener{optionalVisibilityTouched=true;optional.visibility=if(optional.visibility==View.VISIBLE)View.GONE else View.VISIBLE}
    listOf(fare,toll,parking).forEach{it.addTextChangedListener(object:TextWatcher{
     override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
@@ -131,20 +134,34 @@ internal class DriverTripFinancialPanel(
    submit.post{submit.isEnabled=canSubmit()}
   }
   private fun persistDraft(){
-   val current=values()
-   executor.execute{runCatching{workflow.updateTripFinancialDraft(tripId,current)}}
+   if(submissionInFlight)return
+   val current=values();val revision=++draftRevision
+   status.text="Saving draft…";status.setTextColor(visual.state("pending").text)
+   executor.execute{
+    val failure=runCatching{workflow.updateTripFinancialDraft(tripId,current)}.exceptionOrNull()
+    main.post{
+     if(revision!=draftRevision||submissionInFlight)return@post
+     status.text=if(failure==null)"Draft saved" else "Draft not saved · "+(failure.message?:"retry")
+     status.setTextColor(visual.state(if(failure==null)"pending" else "error").text)
+    }
+   }
    refreshSubmitState()
   }
   private fun submit(){
+   if(submissionInFlight)return
    if(!canSubmit()){onRefresh("Enter Fare and select a payer for each Toll/Parking amount");return}
-   val current=values();submit.isEnabled=false
+   val current=values();submissionInFlight=true;setFormEnabled(false);status.text="Submitting…";submit.isEnabled=false
    executor.execute{
     try{
      workflow.updateTripFinancialDraft(tripId,current)
      workflow.submitTripFinancials(tripId,current)
-     main.post{onRefresh("Fare and trip financials submitted")}
-    }catch(error:Exception){main.post{onRefresh("Trip financials not submitted · "+(error.message?:"retry"))}}
+     main.post{status.text="Trip financials submitted";status.setTextColor(visual.state("pending").text);onRefresh("Fare and trip financials submitted")}
+    }catch(error:Exception){main.post{submissionInFlight=false;setFormEnabled(true);status.text="Not submitted · "+(error.message?:"retry");status.setTextColor(visual.state("error").text);refreshSubmitState();onRefresh("Trip financials not submitted · "+(error.message?:"retry"))}}
    }
+  }
+  private fun setFormEnabled(enabled:Boolean){
+   fare.isEnabled=enabled;toll.isEnabled=enabled;parking.isEnabled=enabled
+   tollPayer.isEnabled=enabled;parkingPayer.isEnabled=enabled;optionalToggle.isEnabled=enabled
   }
   private fun dp(value:Int)=(value*context.resources.displayMetrics.density).toInt()
  }
