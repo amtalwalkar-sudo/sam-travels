@@ -271,3 +271,32 @@ expired pending native-overlay command.
 
 This is an emulator-backed OS-reboot acceptance test; it is not a physical-device
 test. Physical phone verification remains deferred to the final validation stage.
+
+
+## Implementation checkpoint — financial form application use cases
+
+The native financial panels now delegate amount conversion and submission-rule
+decisions to the shared application engine rather than implementing financial
+rules locally.
+
+- Added one pure rupee-to-paise parser to `TripFinancialRules`, including
+  non-negative values, at most two decimal places, exact paise conversion, and
+  the shared safe-integer ceiling.
+- Added engine use cases for trip-financial amount parsing, cancellation-fee
+  parsing, and completed-trip submission validation.
+- Engine draft and submit operations now apply the shared financial rules before
+  delegating to the Room stores. The stores retain their own invariant checks
+  at the persistence boundary; transactional obligation, draft, continuation,
+  identity/provenance, and idempotent replay behavior remain intact.
+- Trip and cancellation-fee panels no longer parse currency or reference
+  `TripFinancialRules`; they call the engine. Panels retain only field-level
+  incomplete-input gating and display formatting.
+- Added pure rule tests for zero, decimal precision, malformed/negative/unsafe
+  amounts, fare requirement, optional payer pairing, and cancellation-fee bounds.
+- Extended the architecture boundary test to fail if presentation panels
+  reintroduce local financial parsing/validation or bypass the engine use cases.
+
+The existing Room transaction and cross-client persistence acceptance tests
+remain the authority for atomic writes and stale-draft protection. This
+checkpoint does not claim browser/Dexie financial-rule parity or complete
+financial form lifecycle extraction; those remain separate follow-up coverage.
