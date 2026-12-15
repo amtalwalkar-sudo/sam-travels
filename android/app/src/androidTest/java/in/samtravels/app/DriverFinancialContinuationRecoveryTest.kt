@@ -52,6 +52,44 @@ class DriverFinancialContinuationRecoveryTest {
         assertEquals(1, row.getInt("revision"))
     }
 
+    @Test fun explicitNextTripRetryAfterRoomRestartReusesThePersistedContinuationAttempt() {
+        val continuationId = seedContinuation("source-restarted-explicit-retry", "pending", null)
+
+        val firstAttempt = engine.queueOverlayTripTransition("trip_create")
+        val firstCommand = firstAttempt.getJSONObject("command")
+        val eventId = firstCommand.getString("eventId")
+        assertEquals("pending_location", firstAttempt.getJSONObject("intent").getString("status"))
+        val attempting = JSONObject(db.records().get(continuationId)!!.json)
+        assertEquals("attempting", attempting.getJSONObject("data").getString("status"))
+        assertEquals(eventId, attempting.getJSONObject("data").getString("attemptEventId"))
+
+        val eventsBeforeRestart = engine.events().map { it.toString() }
+        val intentsBeforeRestart = engine.intents().map { it.toString() }
+        db.close()
+        db = openDatabase()
+        engine = DriverWorkflowEngine(db)
+
+        engine.reconcileFinancialContinuations()
+        assertEquals("Recovery must not auto-create or commit a next trip",
+            eventsBeforeRestart, engine.events().map { it.toString() })
+        assertEquals("Recovery must retain the original pending GPS intent",
+            intentsBeforeRestart, engine.intents().map { it.toString() })
+        assertEquals("attempting", JSONObject(db.records().get(continuationId)!!.json)
+            .getJSONObject("data").getString("status"))
+
+        val explicitRetry = engine.queueOverlayTripTransition("trip_create")
+        assertEquals("The explicit retry must reuse the original event ID",
+            eventId, explicitRetry.getJSONObject("command").getString("eventId"))
+        assertEquals("Only one durable intent may exist for the attempt", 1,
+            engine.intents().count { it.optJSONObject("command")?.optString("eventId") == eventId })
+
+        engine.complete(eventId, gps(firstCommand.getString("transitionAt")))
+        val completed = JSONObject(db.records().get(continuationId)!!.json).getJSONObject("data")
+        assertEquals("completed", completed.getString("status"))
+        assertEquals(eventId, completed.getString("completedEventId"))
+        assertEquals(1, engine.events().count { it.optString("eventId") == eventId })
+    }
+
     @Test fun uncommittedAttemptRemainsAttemptingAndIsNeverAutomaticallyResumed() {
         val attemptId = "not-yet-committed-trip-create"
         val continuationId = seedContinuation("source-uncommitted-trip", "attempting", attemptId)
