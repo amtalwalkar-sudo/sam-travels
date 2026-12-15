@@ -169,15 +169,15 @@ class DriverOverlayService:Service(){
    ?.optString("reason")?.let{DriverOverlayRecoveryPresentation.attentionMessage(it)}
   val presentationMessage=message?:persistedAttentionMessage
   val recoverySettledForSnapshot=startupPendingRecoverySettled
-  val feeData=DriverCancellationFeeStore.pendingObligation(db)?.optJSONObject("data")
+  val feeData=workflow.pendingCancellationFeeObligation()?.optJSONObject("data")
   val feeTripId=feeData?.optString("tripId")?.takeIf{!it.isNullOrBlank()}
-  val feeDraft=feeTripId?.let{DriverCancellationFeeStore.ensureCancellationFeeDraft(db,it)}
+  val feeDraft=feeTripId?.let{workflow.ensureCancellationFeeDraft(it)}
   val feePaise=feeDraft?.optJSONObject("values")?.let{values->
    if(values.has("cancellationFeePaise"))values.optLong("cancellationFeePaise",-1L).takeIf{it>=0L} else null
   }
-  val completedFinancialForms=DriverTripFinancialStore.pendingObligations(db).mapNotNull{obligation->
+  val completedFinancialForms=workflow.pendingTripFinancialObligations().mapNotNull{obligation->
    val tripId=obligation.optJSONObject("data")?.optString("tripId")?.takeIf{it.isNotBlank()}?:return@mapNotNull null
-   JSONObject().put("obligation",obligation).put("draft",DriverTripFinancialStore.ensureDraft(db,tripId))
+   JSONObject().put("obligation",obligation).put("draft",workflow.ensureTripFinancialDraft(tripId))
   }
   val financialPending=feeTripId!=null
   val state=s.optString("state")
