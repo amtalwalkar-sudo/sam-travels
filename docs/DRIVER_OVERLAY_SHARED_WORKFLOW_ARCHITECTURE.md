@@ -300,3 +300,83 @@ The existing Room transaction and cross-client persistence acceptance tests
 remain the authority for atomic writes and stale-draft protection. This
 checkpoint does not claim browser/Dexie financial-rule parity or complete
 financial form lifecycle extraction; those remain separate follow-up coverage.
+
+## Project guardrail — finish the Android native overlay before moving on
+
+This is the controlling scope and sequencing rule for the implementation:
+
+**The Android native overlay refactoring is the active task. Do not start an
+unrelated driver-app phase, release project, or subsequent roadmap phase until
+the overlay's end-to-end acceptance criteria below are complete and verified.**
+A green CI run for an individual slice is not evidence that the overlay as a
+whole is complete.
+
+Implementation may proceed in large, coherent slices, but every slice must
+directly close an Android overlay acceptance gap or provide a required shared
+engine dependency. Do not describe the overlay as complete based only on the
+shared engine foundation or a subset of passing tests.
+
+### Required closeout sequence
+
+1. **Finish financial application use cases.** Move all remaining financial
+   form lifecycle behavior—draft creation/update/recovery, field and business
+   validation, submission, cancellation-fee handling, continuation, retry,
+   and idempotent replay—behind the shared application engine. Presentation
+   panels may manage input display and transient field interaction only.
+2. **Prove shared-client parity.** Verify Android overlay and Main/PWA clients
+   use the same business rules and command semantics. Verify Room and browser/
+   Dexie persistence produce equivalent durable outcomes, including recovery,
+   reconciliation, and backup/restore.
+3. **Close native overlay workflow acceptance.** Exercise trip creation,
+   ride start/end, cancellation, GPS acquisition and failure/timeout paths,
+   pending-command recovery, service stop/restart, process death, and UI
+   recreation. Assert command authorization, durable state, event/outbox
+   consistency, financial obligations, and idempotency.
+4. **Resolve the PR #148 dependency.** Validate the architecture correction
+   against the combined tree and the outstanding PR #148 acceptance failures.
+   Preserve both PRs as draft/unmerged unless the user explicitly authorizes
+   a change. Do not force-push or rewrite history.
+5. **Run final CI on the exact final head.** All six required CI gates must
+   complete successfully on the same final PR head SHA. Re-check the PR head
+   after the run; any newer commit invalidates that completion claim.
+6. **Complete device and release verification.** Run the agreed physical
+   Android device checks, then verify release build, installation, overlay
+   availability, foreground-service behavior, and the critical workflows.
+
+### Definition of done — Android native overlay
+
+The overlay may be reported complete only when all of the following are true:
+
+- Every overlay business operation delegates to the shared application
+  engine; no presentation client independently implements workflow or
+  financial business rules.
+- Main/PWA and Android overlay preserve the ownership rules: PWA owns new
+  shift start/end; overlay handles authorized trip operations; recovering an
+  already-created PWA shift-start command does not grant the overlay authority
+  to create one.
+- All financial form lifecycle and durable transaction/retry paths are
+  covered by application-use-case and rendered-client acceptance tests.
+- Room/browser parity, process-death recovery, backup/restore, event/outbox
+  consistency, and duplicate replay are verified.
+- Android service, GPS, permission, foreground-service, and lifecycle behavior
+  pass the required emulator and physical-device checks without bypassing
+  platform restrictions.
+- All six required CI gates pass on the exact final head SHA, and release
+  build/install verification succeeds.
+- PR #148 integration and its required acceptance checks are resolved, while
+  draft/unmerged PR constraints remain respected.
+
+Until every criterion is checked with evidence, status must remain
+**in progress — Android native overlay not complete**. Report completed items,
+remaining items, test evidence, CI head SHA, and blockers honestly at each
+checkpoint. Do not invent a completion percentage or schedule estimate without
+an audited task breakdown.
+
+### Work sequencing rule
+
+After each coherent implementation slice: inspect the actual diff, run the
+targeted tests, fix root causes without weakening assertions, and report the
+result. Continue with the next largest overlay-specific slice. Do not switch
+scope merely because one slice or one CI run is green. Physical-device testing
+remains a required final gate, not a reason to claim completion early.
+
