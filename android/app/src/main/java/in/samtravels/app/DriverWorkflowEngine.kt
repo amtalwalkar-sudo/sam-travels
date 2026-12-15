@@ -132,6 +132,27 @@ internal class DriverWorkflowEngine(private val db: LocalDatabase) {
         DriverWorkflowStore.markNeedsAttention(db, eventId, reason)
     }
 
+    /** Durable trip-financial form operations; panels never access Room or stores. */
+    fun updateTripFinancialDraft(tripId: String, values: JSONObject) {
+        NativeStartupRecovery.ensure(db)
+        DriverTripFinancialStore.updateDraft(db, tripId, values)
+    }
+
+    fun submitTripFinancials(tripId: String, values: JSONObject): JSONObject {
+        NativeStartupRecovery.ensure(db)
+        return DriverTripFinancialStore.submit(db, tripId, values)
+    }
+
+    fun updateCancellationFeeDraft(tripId: String, feePaise: Long?) {
+        NativeStartupRecovery.ensure(db)
+        DriverCancellationFeeStore.updateCancellationFeeDraft(db, tripId, feePaise)
+    }
+
+    fun submitCancellationFee(tripId: String, feePaise: Long): JSONObject {
+        NativeStartupRecovery.ensure(db)
+        return DriverCancellationFeeStore.submitCancellationFee(db, tripId, feePaise)
+    }
+
     companion object {
         private val SHIFT_EVENTS = setOf("shift_start", "shift_end", "shift_rotate")
         private val TRIP_EVENTS = setOf(
