@@ -163,6 +163,11 @@ class DriverOverlayService:Service(){
   val intents=DriverWorkflowStore.listIntents(db)
   val pending=workflow.hasRecoverableLocation()
   val expiredPending=intents.any{it.optString("reason")=="gps_recovery_window_expired"}
+  // The periodic Room refresh has no transient message. Reconstruct durable
+  // attention copy from the intent so it cannot be replaced by generic idle text.
+  val persistedAttentionMessage=intents.firstOrNull{it.optString("status")=="needs_attention"&&it.optString("reason").isNotBlank()}
+   ?.optString("reason")?.let{DriverOverlayRecoveryPresentation.attentionMessage(it)}
+  val presentationMessage=message?:persistedAttentionMessage
   val recoverySettledForSnapshot=startupPendingRecoverySettled
   val feeData=DriverCancellationFeeStore.pendingObligation(db)?.optJSONObject("data")
   val feeTripId=feeData?.optString("tripId")?.takeIf{!it.isNullOrBlank()}
@@ -205,7 +210,7 @@ class DriverOverlayService:Service(){
    presentation.render(
     state,s.optInt("revision"),pending,expiredPending||retainForRecoveryMessage,financialPending,boundaryPending,boundaryAt,canSwipe,
     feeTripId,feePaise,financialPending&&feePaise!=null&&!pending&&activeLocationEventId==null,
-    completedFinancialForms,message,
+    completedFinancialForms,presentationMessage,
    )
   }
  }catch(_:Exception){
