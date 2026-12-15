@@ -36,9 +36,10 @@ class DriverWorkflowPlugin:Plugin(){
  }
  private val db by lazy{DriverOverlayDatabaseFactory.open(context)}
  private val workflow by lazy{DriverWorkflowEngine(db)}
- private val gpsCoordinator by lazy{DriverGpsAcquisitionCoordinator(workflow,DriverLocationSourceFactory.create(context),main){timeout->
+ private val gpsCoordinatorDelegate=lazy{DriverGpsAcquisitionCoordinator(workflow,DriverLocationSourceFactory.create(context),main){timeout->
   (context.getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"SamTravels:PwaEventGps")
  }}
+ private val gpsCoordinator by gpsCoordinatorDelegate
  @Volatile private var recordObserver:androidx.room.InvalidationTracker.Observer?=null
  override fun load(){
   super.load()
@@ -65,7 +66,7 @@ class DriverWorkflowPlugin:Plugin(){
   // Release active requests before closing the plugin's database and executor.
   // Do not initialize the lazy coordinator when no GPS request was started.
   check(Looper.myLooper()==Looper.getMainLooper()){ "plugin_destroy_must_run_on_main_thread" }
-  if(::gpsCoordinator.isInitialized)runCatching{gpsCoordinator.releaseAll()}
+  if(gpsCoordinatorDelegate.isInitialized())runCatching{gpsCoordinator.releaseAll()}
   recordObserver?.let{runCatching{db.invalidationTracker.removeObserver(it)}}
   recordObserver=null
   executor.shutdown()
