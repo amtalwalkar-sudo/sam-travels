@@ -18,7 +18,7 @@ class DriverOverlayService:Service(){
  private val swipePresentation by lazy{DriverSwipePresentationContract.fromAssets(this)}
  private val presentation by lazy {
   DriverOverlayPresentation(
-   this,db,executor,main,swipePresentation,{elapsedInterval()},
+   this,workflow,executor,main,swipePresentation,{elapsedInterval()},
    {message->refresh(message)},
    {runSwipeTransition()},
    {event->runTransition(event)},
