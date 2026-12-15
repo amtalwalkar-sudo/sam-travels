@@ -13,6 +13,37 @@ facts from unresolved hypotheses. Production changes begin only after the
 responsibility and persistence boundaries are mapped sufficiently to preserve
 the existing Room transaction contract.
 
+## Cross-client pending financial form recovery
+
+The shared v1 form contract allows a durable working copy to be
+`in_progress`, `pending`, `saved`, or `submitted`. A PWA submission first
+persists an immutable `pending` intent containing its operation ID, submitted
+timestamp, payload values, and canonical payload fingerprint. The application
+service then commits the financial obligation and continuation atomically;
+the working copy is acknowledged as `submitted` afterward. If the process
+stops between those writes, the PWA replays the same operation and payload.
+
+The native Room adapter previously accepted only `in_progress` and
+`submitted` financial drafts. That meant a PWA-originated pending submission
+could not be resumed through the overlay, despite both clients using the same
+working-copy record format.
+
+The current implementation slice:
+- Allows the native adapter to reopen a pending v1 financial working copy.
+- Verifies the pending action, exact values, submitted timestamp, operation
+  identity, and canonical payload fingerprint before resuming it.
+- Commits the obligation, working-copy acknowledgement, and continuation in
+  the existing Room transaction, preserving the PWA operation ID and
+  submitted timestamp.
+- Rejects a changed payload without modifying the pending copy or obligation.
+- Adds real Room acceptance tests for completed-trip and cancellation-fee
+  pending intents, including replay and payload-conflict coverage.
+
+This does not create a second persistence layer or let presentation code
+submit around the workflow engine. The feature stores remain the Room
+transaction boundary. CI must pass on the resulting final head before this
+slice is considered verified.
+
 ## Confirmed repository state
 
 - PR #148 head: `3615ff77ff89fadf8a8f353b8311d290add86e63`.
