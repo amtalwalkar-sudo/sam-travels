@@ -158,4 +158,129 @@ class DriverWorkflowEngineFinancialUseCaseTest {
         assertEquals(1234L, recovered.getJSONObject("values").getLong("cancellationFeePaise"))
     }
 
+
+    @Test fun tripFinancialSubmissionSurvivesRoomCloseAndReopenWithStableIdentityAndSingleContinuation() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val databaseName = "trip-financial-room-recovery.db"
+        app.deleteDatabase(databaseName)
+        var durableDb = openFinancialRecoveryDatabase(app, databaseName)
+        try {
+            val now = java.time.Instant.now().toString()
+            DriverWorkflowIdentityTestFixtures.seed(durableDb, "room-trip-financial-driver")
+            DriverTripFinancialStore.createPendingObligation(
+                durableDb, "room-trip-financial-trip", "room-trip-financial-end-event", now, null,
+            )
+            val firstEngine = DriverWorkflowEngine(durableDb)
+            firstEngine.ensureTripFinancialDraft("room-trip-financial-trip")
+            val values = JSONObject().put("farePaise", 0L).put("tollPaise", 250L).put("tollPayer", "customer")
+            firstEngine.updateTripFinancialDraft("room-trip-financial-trip", values)
+            val submitted = firstEngine.submitTripFinancials("room-trip-financial-trip", values)
+            val copyId = "__sam_travels_form_working_copy__:work.trip-completed-financials:room-trip-financial-trip"
+            val obligationId = "work:trip-financial-obligation:room-trip-financial-trip"
+            val continuationId = "work:trip-financial-continuation:room-trip-financial-trip"
+            val submittedCopyBeforeClose = JSONObject(durableDb.records().get(copyId)!!.json)
+            val obligationBeforeClose = JSONObject(durableDb.records().get(obligationId)!!.json)
+            val continuationBeforeClose = JSONObject(durableDb.records().get(continuationId)!!.json)
+            val operationId = submittedCopyBeforeClose.getJSONObject("data").getString("operationId")
+            assertEquals(operationId, obligationBeforeClose.getJSONObject("data").getString("operationId"))
+            assertEquals("submitted", submittedCopyBeforeClose.getJSONObject("data").getString("status"))
+            assertEquals("submitted", obligationBeforeClose.getJSONObject("data").getString("status"))
+            assertEquals(1, durableDb.records().list().count { it.id.startsWith("work:trip-financial-continuation:") })
+            durableDb.close()
+
+            durableDb = openFinancialRecoveryDatabase(app, databaseName)
+            val recoveredEngine = DriverWorkflowEngine(durableDb)
+            val recoveredCopy = recoveredEngine.ensureTripFinancialDraft("room-trip-financial-trip")
+            assertEquals("submitted", recoveredCopy.getString("status"))
+            assertEquals(operationId, recoveredCopy.getString("operationId"))
+            assertEquals(0L, recoveredCopy.getJSONObject("values").getLong("farePaise"))
+            assertEquals(250L, recoveredCopy.getJSONObject("values").getLong("tollPaise"))
+            assertEquals("customer", recoveredCopy.getJSONObject("values").getString("tollPayer"))
+            assertEquals(submittedCopyBeforeClose.toString(), durableDb.records().get(copyId)!!.json)
+            assertEquals(obligationBeforeClose.toString(), durableDb.records().get(obligationId)!!.json)
+            assertEquals(continuationBeforeClose.toString(), durableDb.records().get(continuationId)!!.json)
+
+            val replayed = recoveredEngine.submitTripFinancials("room-trip-financial-trip", values)
+            assertEquals(submitted.getJSONObject("data").getString("submittedAt"),
+                replayed.getJSONObject("data").getString("submittedAt"))
+            assertEquals(operationId, replayed.getJSONObject("data").getString("operationId"))
+            assertEquals(submittedCopyBeforeClose.toString(), durableDb.records().get(copyId)!!.json)
+            assertEquals(obligationBeforeClose.toString(), durableDb.records().get(obligationId)!!.json)
+            assertEquals(continuationBeforeClose.toString(), durableDb.records().get(continuationId)!!.json)
+            assertEquals(1, durableDb.records().list().count { it.id.startsWith("work:trip-financial-continuation:") })
+            assertFalse(runCatching {
+                recoveredEngine.updateTripFinancialDraft("room-trip-financial-trip", values)
+            }.isSuccess)
+        } finally {
+            if (!durableDb.isOpen) durableDb = openFinancialRecoveryDatabase(app, databaseName)
+            durableDb.close()
+            app.deleteDatabase(databaseName)
+        }
+    }
+
+    @Test fun cancellationFeeSubmissionSurvivesRoomCloseAndReopenWithStableIdentityAndSingleContinuation() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val databaseName = "cancellation-fee-room-recovery.db"
+        app.deleteDatabase(databaseName)
+        var durableDb = openFinancialRecoveryDatabase(app, databaseName)
+        try {
+            val now = java.time.Instant.now().toString()
+            DriverWorkflowIdentityTestFixtures.seed(durableDb, "room-fee-driver")
+            DriverCancellationFeeStore.createPendingObligation(
+                durableDb, "room-fee-trip", "room-fee-cancel-event", now,
+                JSONObject().put("shiftId", "room-fee-shift").put("driverId", "room-fee-driver")
+                    .put("assignmentId", "room-fee-assignment").put("vehicleId", "feature:vehicle:room-fee")
+                    .put("operationalDate", "2026-12-15"),
+            )
+            val firstEngine = DriverWorkflowEngine(durableDb)
+            firstEngine.ensureCancellationFeeDraft("room-fee-trip")
+            firstEngine.updateCancellationFeeDraft("room-fee-trip", 0L)
+            val submitted = firstEngine.submitCancellationFee("room-fee-trip", 0L)
+            val copyId = "__sam_travels_form_working_copy__:work.trip-cancellation-fee:room-fee-trip"
+            val obligationId = "work:trip-financial-obligation:room-fee-trip"
+            val continuationId = "work:trip-financial-continuation:room-fee-trip"
+            val submittedCopyBeforeClose = JSONObject(durableDb.records().get(copyId)!!.json)
+            val obligationBeforeClose = JSONObject(durableDb.records().get(obligationId)!!.json)
+            val continuationBeforeClose = JSONObject(durableDb.records().get(continuationId)!!.json)
+            val operationId = submittedCopyBeforeClose.getJSONObject("data").getString("operationId")
+            assertEquals(operationId, obligationBeforeClose.getJSONObject("data").getString("operationId"))
+            assertEquals("submitted", submittedCopyBeforeClose.getJSONObject("data").getString("status"))
+            assertEquals("submitted", obligationBeforeClose.getJSONObject("data").getString("status"))
+            assertEquals(1, durableDb.records().list().count { it.id.startsWith("work:trip-financial-continuation:") })
+            durableDb.close()
+
+            durableDb = openFinancialRecoveryDatabase(app, databaseName)
+            val recoveredEngine = DriverWorkflowEngine(durableDb)
+            val recoveredCopy = recoveredEngine.ensureCancellationFeeDraft("room-fee-trip")
+            assertEquals("submitted", recoveredCopy.getString("status"))
+            assertEquals(operationId, recoveredCopy.getString("operationId"))
+            assertEquals(0L, recoveredCopy.getJSONObject("values").getLong("cancellationFeePaise"))
+            assertEquals(submittedCopyBeforeClose.toString(), durableDb.records().get(copyId)!!.json)
+            assertEquals(obligationBeforeClose.toString(), durableDb.records().get(obligationId)!!.json)
+            assertEquals(continuationBeforeClose.toString(), durableDb.records().get(continuationId)!!.json)
+
+            val replayed = recoveredEngine.submitCancellationFee("room-fee-trip", 0L)
+            assertEquals(submitted.getJSONObject("data").getString("submittedAt"),
+                replayed.getJSONObject("data").getString("submittedAt"))
+            assertEquals(operationId, replayed.getJSONObject("data").getString("operationId"))
+            assertEquals(submittedCopyBeforeClose.toString(), durableDb.records().get(copyId)!!.json)
+            assertEquals(obligationBeforeClose.toString(), durableDb.records().get(obligationId)!!.json)
+            assertEquals(continuationBeforeClose.toString(), durableDb.records().get(continuationId)!!.json)
+            assertEquals(1, durableDb.records().list().count { it.id.startsWith("work:trip-financial-continuation:") })
+            assertFalse(runCatching {
+                recoveredEngine.updateCancellationFeeDraft("room-fee-trip", 0L)
+            }.isSuccess)
+        } finally {
+            if (!durableDb.isOpen) durableDb = openFinancialRecoveryDatabase(app, databaseName)
+            durableDb.close()
+            app.deleteDatabase(databaseName)
+        }
+    }
+
+    private fun openFinancialRecoveryDatabase(context: Context, name: String): LocalDatabase =
+        Room.databaseBuilder(context, LocalDatabase::class.java, name)
+            .addMigrations(LocalDatabase.MIGRATION_1_2, LocalDatabase.MIGRATION_2_3)
+            .allowMainThreadQueries()
+            .build()
+
 }
