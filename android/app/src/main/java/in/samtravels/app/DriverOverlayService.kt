@@ -209,7 +209,7 @@ class DriverOverlayService:Service(){
    presentation.updateTimer(elapsedInterval())
    presentation.render(
     state,s.optInt("revision"),pending,expiredPending||retainForRecoveryMessage,financialPending,boundaryPending,boundaryAt,canSwipe,
-    feeTripId,feePaise,financialPending&&feePaise!=null&&!pending&&activeLocationEventId==null,
+    feeTripId,feePaise,feeDraft?.optInt("revision")?:0,financialPending&&feePaise!=null&&!pending&&activeLocationEventId==null,
     completedFinancialForms,presentationMessage,
    )
   }
