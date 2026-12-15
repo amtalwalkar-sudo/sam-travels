@@ -188,10 +188,10 @@ internal class DriverWorkflowEngine(private val db: LocalDatabase) {
         }.isSuccess
 
     /** Durable trip-financial form operations; store checks remain as persistence-boundary defence. */
-    fun updateTripFinancialDraft(tripId: String, values: JSONObject) {
+    fun updateTripFinancialDraft(tripId: String, values: JSONObject, expectedRevision: Int? = null): Int {
         NativeStartupRecovery.ensure(db)
         TripFinancialRules.validateCompletedFinancialValues(values, tripId, true, false)
-        DriverTripFinancialStore.updateDraft(db, tripId, values)
+        return DriverTripFinancialStore.updateDraft(db, tripId, values, expectedRevision)
     }
 
     fun submitTripFinancials(tripId: String, values: JSONObject): JSONObject {
@@ -200,12 +200,12 @@ internal class DriverWorkflowEngine(private val db: LocalDatabase) {
         return DriverTripFinancialStore.submit(db, tripId, values)
     }
 
-    fun updateCancellationFeeDraft(tripId: String, feePaise: Long?) {
+    fun updateCancellationFeeDraft(tripId: String, feePaise: Long?, expectedRevision: Int? = null): Int {
         NativeStartupRecovery.ensure(db)
         require(feePaise == null || TripFinancialRules.isValidPaise(feePaise)) {
             "cancellation_fee_must_be_non_negative_integer_paise"
         }
-        DriverCancellationFeeStore.updateCancellationFeeDraft(db, tripId, feePaise)
+        return DriverCancellationFeeStore.updateCancellationFeeDraft(db, tripId, feePaise, expectedRevision)
     }
 
     fun submitCancellationFee(tripId: String, feePaise: Long): JSONObject {
