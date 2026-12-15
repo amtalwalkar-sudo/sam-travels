@@ -217,6 +217,66 @@ class DriverGpsAcquisitionCoordinatorTest {
         assertTrue("Timeout must release the wake lock", wakeLocks.none { it.isHeld })
     }
 
+    @Test fun hostTeardownDuringAcquisitionMakesLateFixInertAndReleasesResources() {
+        val transitionAt = Instant.now()
+        val callbacks = AtomicInteger()
+        onMain {
+            assertNotNull(coordinator.acquire(
+                "host-destroyed",
+                transitionAt.toString(),
+                { callbacks.incrementAndGet() },
+                { callbacks.incrementAndGet() },
+            ))
+            assertEquals(1, source.active.size)
+            coordinator.releaseAll()
+        }
+
+        assertTrue("Host teardown must unregister every listener", source.active.isEmpty())
+        assertEquals(1, source.removalCount)
+        assertTrue("Host teardown must release every wake lock", wakeLocks.none { it.isHeld })
+
+        // A provider callback already queued when the host is destroyed must be harmless.
+        onMain { source.deliver(0, location(transitionAt, accuracyM = 8f)) }
+        assertEquals("Destroyed-host callbacks must not reach the former UI host", 0, callbacks.get())
+        assertTrue(source.active.isEmpty())
+        assertTrue(wakeLocks.none { it.isHeld })
+    }
+
+    @Test fun repeatedHostLifecycleCanReacquireSameEventWithoutLeakingResources() {
+        val transitionAt = Instant.now()
+        val successCount = AtomicInteger()
+        repeat(3) { cycle ->
+            onMain {
+                assertNotNull(coordinator.acquire(
+                    "restartable-event",
+                    transitionAt.toString(),
+                    { successCount.incrementAndGet() },
+                    { error("unexpected_failure_cycle_$cycle:$it") },
+                ))
+            }
+            assertEquals(1, source.active.size)
+            onMain { coordinator.releaseAll() }
+            assertTrue("Each host stop must remove its listener", source.active.isEmpty())
+            assertEquals(cycle + 1, source.removalCount)
+            assertTrue("Each host stop must release its wake lock", wakeLocks.none { it.isHeld })
+        }
+
+        // A fresh host can recover the same durable event ID after prior teardown.
+        onMain {
+            assertNotNull(coordinator.acquire(
+                "restartable-event",
+                transitionAt.toString(),
+                { successCount.incrementAndGet() },
+                { error("unexpected_recovery_failure:$it") },
+            ))
+            source.deliver(3, location(transitionAt, accuracyM = 9f))
+        }
+        assertEquals(1, successCount.get())
+        assertTrue(source.active.isEmpty())
+        assertEquals(4, source.removalCount)
+        assertTrue(wakeLocks.none { it.isHeld })
+    }
+
     @Test fun missingProviderFailsWithoutCreatingListenerOrWakeLock() {
         val failure = AtomicReference<String?>()
         val result = AtomicReference<DriverGpsAcquisitionCoordinator.Request?>()
