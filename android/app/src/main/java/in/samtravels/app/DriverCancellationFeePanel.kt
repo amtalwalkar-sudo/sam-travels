@@ -19,7 +19,7 @@ import java.util.concurrent.Executor
 /** Focused native presentation adapter for the shared cancellation-fee v1 form. */
 class DriverCancellationFeePanel(
     private val context:Context,
-    private val db:LocalDatabase,
+    private val workflow:DriverWorkflowEngine,
     private val executor:Executor,
     private val main:Handler,
     private val onRefresh:(String)->Unit,
@@ -56,7 +56,7 @@ class DriverCancellationFeePanel(
                     val currentTrip=tripId?:return
                     val paise=parsePaise(s?.toString().orEmpty())
                     saveButton?.isEnabled=paise!=null
-                    executor.execute { runCatching { DriverCancellationFeeStore.updateCancellationFeeDraft(db,currentTrip,paise) } }
+                    executor.execute { runCatching { workflow.updateCancellationFeeDraft(currentTrip,paise) } }
                 }
             })
         }
@@ -106,9 +106,8 @@ class DriverCancellationFeePanel(
         saveButton?.isEnabled=false
         executor.execute {
             try {
-                NativeStartupRecovery.ensure(db)
-                DriverCancellationFeeStore.updateCancellationFeeDraft(db,currentTrip,fee)
-                DriverCancellationFeeStore.submitCancellationFee(db,currentTrip,fee)
+                workflow.updateCancellationFeeDraft(currentTrip,fee)
+                workflow.submitCancellationFee(currentTrip,fee)
                 main.post { hasLocalEdits=false;onRefresh("Cancellation fee saved") }
             } catch(error:Exception) {
                 main.post { onRefresh("Cancellation fee not saved · "+(error.message?:"retry")) }
