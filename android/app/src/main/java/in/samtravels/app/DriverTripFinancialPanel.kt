@@ -67,6 +67,7 @@ internal class DriverTripFinancialPanel(
   // A periodic Room refresh must not collapse an optional section the driver opened.
   private var optionalVisibilityTouched=false
   private var draftRevision=0
+  @Volatile private var workingCopyRevision=0
   private var submissionInFlight=false
   private val status=TextView(context).apply{textSize=visual.labelSp;setTextColor(visual.state("pending").text)}
 
@@ -92,6 +93,7 @@ internal class DriverTripFinancialPanel(
   fun render(copy:JSONObject) {
    val values=copy.optJSONObject("values")?:JSONObject()
    if(!hasLocalEdits){
+    workingCopyRevision=copy.optInt("revision",workingCopyRevision)
     suppress=true
     setText(fare,format(values,"farePaise"));setText(toll,format(values,"tollPaise"));setText(parking,format(values,"parkingPaise"))
     selectPayer(tollPayer,values.optString("tollPayer"));selectPayer(parkingPayer,values.optString("parkingPayer"))
@@ -138,9 +140,12 @@ internal class DriverTripFinancialPanel(
    val current=values();val revision=++draftRevision
    status.text="Saving draft…";status.setTextColor(visual.state("pending").text)
    executor.execute{
-    val failure=runCatching{workflow.updateTripFinancialDraft(tripId,current)}.exceptionOrNull()
+    val result=runCatching{workflow.updateTripFinancialDraft(tripId,current,workingCopyRevision)}
+    val failure=result.exceptionOrNull()
+    if(failure==null)workingCopyRevision=result.getOrThrow()
     main.post{
      if(revision!=draftRevision||submissionInFlight)return@post
+     if(failure?.message=="form_copy_revision_conflict"){hasLocalEdits=false;onRefresh("Draft changed in the app; restoring the latest saved version")}
      status.text=if(failure==null)"Draft saved" else "Draft not saved · "+(failure.message?:"retry")
      status.setTextColor(visual.state(if(failure==null)"pending" else "error").text)
     }
@@ -153,7 +158,7 @@ internal class DriverTripFinancialPanel(
    val current=values();submissionInFlight=true;setFormEnabled(false);status.text="Submitting…";submit.isEnabled=false
    executor.execute{
     try{
-     workflow.updateTripFinancialDraft(tripId,current)
+     workingCopyRevision=workflow.updateTripFinancialDraft(tripId,current,workingCopyRevision)
      workflow.submitTripFinancials(tripId,current)
      main.post{status.text="Trip financials submitted";status.setTextColor(visual.state("pending").text);onRefresh("Fare and trip financials submitted")}
     }catch(error:Exception){main.post{submissionInFlight=false;setFormEnabled(true);status.text="Not submitted · "+(error.message?:"retry");status.setTextColor(visual.state("error").text);refreshSubmitState();onRefresh("Trip financials not submitted · "+(error.message?:"retry"))}}
