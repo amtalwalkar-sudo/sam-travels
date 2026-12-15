@@ -62,7 +62,15 @@ class DriverWorkflowPlugin:Plugin(){
  }
  override fun handleOnDestroy(){
   destroyed=true
-  main.post { runCatching { gpsCoordinator.releaseAll() } }
+  // Release active requests before closing the plugin's database and executor.
+  // Do not initialize the lazy coordinator when no GPS request was started.
+  if(::gpsCoordinator.isInitialized){
+   if(Looper.myLooper()==Looper.getMainLooper()){
+    runCatching{gpsCoordinator.releaseAll()}
+   }else{
+    main.post{runCatching{gpsCoordinator.releaseAll()}}
+   }
+  }
   recordObserver?.let{runCatching{db.invalidationTracker.removeObserver(it)}}
   recordObserver=null
   executor.shutdown()
