@@ -148,8 +148,27 @@ class DriverOverlayService:Service(){
  private fun openBoundaryConfirmation() = DriverOverlayServiceActions.openBoundaryConfirmation(this)
 
  private fun recoverPendingFinancialContinuation(){
-  // Saving Fare/Cancellation Fee returns to shift_active. The driver must
-  // explicitly swipe "Going to pickup"; form submission never creates a trip.
+  // Match PWA recovery: reconcile only an already-committed trip_create.
+  // A submitted form never creates or resumes the next trip; that remains an
+  // explicit driver swipe through the shared workflow engine.
+  if(serviceDestroyed||!startupRecoveryReady||financialContinuationRecoveryInFlight)return
+  financialContinuationRecoveryInFlight=true
+  try{
+   executor.execute{
+    var failure:Exception?=null
+    try{workflow.reconcileFinancialContinuations()}catch(error:Exception){
+     failure=error
+     android.util.Log.e("DriverOverlayService","Financial continuation reconciliation failed",error)
+    }
+    main.post{
+     financialContinuationRecoveryInFlight=false
+     if(!serviceDestroyed&&failure!=null)refresh("Financial continuation retained · "+(failure?.message?:"recovery deferred"))
+    }
+   }
+  }catch(error:Exception){
+   financialContinuationRecoveryInFlight=false
+   android.util.Log.e("DriverOverlayService","Unable to schedule financial continuation reconciliation",error)
+  }
  }
 
  private fun refresh(message:String?=null){executor.execute{try{
