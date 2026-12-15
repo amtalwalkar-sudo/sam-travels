@@ -173,24 +173,44 @@ internal class DriverWorkflowEngine(private val db: LocalDatabase) {
         return DriverTripFinancialStore.ensureDraft(db, tripId)
     }
 
-    /** Durable trip-financial form operations; panels never access Room or stores. */
+    /** Shared form input conversion and submission validation; presentation clients never duplicate rules. */
+    fun parseFinancialAmountToPaise(input: String): Long? =
+        TripFinancialRules.parseRupeesToPaise(input)
+
+    fun parseCancellationFeeToPaise(input: String): Long? =
+        parseFinancialAmountToPaise(input)?.takeIf { fee ->
+            runCatching { TripFinancialRules.validateCancellationFee(fee) }.isSuccess
+        }
+
+    fun canSubmitTripFinancials(tripId: String, values: JSONObject): Boolean =
+        runCatching {
+            TripFinancialRules.validateCompletedFinancialValues(values, tripId, false, true)
+        }.isSuccess
+
+    /** Durable trip-financial form operations; store checks remain as persistence-boundary defence. */
     fun updateTripFinancialDraft(tripId: String, values: JSONObject) {
         NativeStartupRecovery.ensure(db)
+        TripFinancialRules.validateCompletedFinancialValues(values, tripId, true, false)
         DriverTripFinancialStore.updateDraft(db, tripId, values)
     }
 
     fun submitTripFinancials(tripId: String, values: JSONObject): JSONObject {
         NativeStartupRecovery.ensure(db)
+        TripFinancialRules.validateCompletedFinancialValues(values, tripId, false, true)
         return DriverTripFinancialStore.submit(db, tripId, values)
     }
 
     fun updateCancellationFeeDraft(tripId: String, feePaise: Long?) {
         NativeStartupRecovery.ensure(db)
+        require(feePaise == null || TripFinancialRules.isValidPaise(feePaise)) {
+            "cancellation_fee_must_be_non_negative_integer_paise"
+        }
         DriverCancellationFeeStore.updateCancellationFeeDraft(db, tripId, feePaise)
     }
 
     fun submitCancellationFee(tripId: String, feePaise: Long): JSONObject {
         NativeStartupRecovery.ensure(db)
+        TripFinancialRules.validateCancellationFee(feePaise)
         return DriverCancellationFeeStore.submitCancellationFee(db, tripId, feePaise)
     }
 
