@@ -211,6 +211,32 @@ class KotlinArchitectureBoundaryTest {
     }
 
     @Test
+    fun financialPanelsDelegateDurableOperationsToSharedWorkflowEngine() {
+        val root = findRepositoryRoot()
+        val presentation = File(root, "android/app/src/main/java/in/samtravels/app/DriverOverlayPresentation.kt").readText()
+        val tripPanel = File(root, "android/app/src/main/java/in/samtravels/app/DriverTripFinancialPanel.kt").readText()
+        val cancellationPanel = File(root, "android/app/src/main/java/in/samtravels/app/DriverCancellationFeePanel.kt").readText()
+        val engine = File(root, "android/app/src/main/java/in/samtravels/app/DriverWorkflowEngine.kt").readText()
+
+        assertTrue("Overlay presentation must depend on the shared workflow engine, not Room",
+            presentation.contains("private val workflow: DriverWorkflowEngine") &&
+                !presentation.contains("private val db: LocalDatabase"))
+        listOf(tripPanel to "trip financials", cancellationPanel to "cancellation fee").forEach { (panel, label) ->
+            assertTrue("$label panel must not own a Room database", !panel.contains("LocalDatabase"))
+            assertTrue("$label panel must not call persistence stores", !panel.contains("DriverTripFinancialStore.") &&
+                !panel.contains("DriverCancellationFeeStore.") && !panel.contains("NativeStartupRecovery.ensure"))
+        }
+        assertTrue("Trip financial draft writes must be exposed by the shared engine",
+            engine.contains("fun updateTripFinancialDraft(") && tripPanel.contains("workflow.updateTripFinancialDraft("))
+        assertTrue("Trip financial submission must be exposed by the shared engine",
+            engine.contains("fun submitTripFinancials(") && tripPanel.contains("workflow.submitTripFinancials("))
+        assertTrue("Cancellation fee draft writes must be exposed by the shared engine",
+            engine.contains("fun updateCancellationFeeDraft(") && cancellationPanel.contains("workflow.updateCancellationFeeDraft("))
+        assertTrue("Cancellation fee submission must be exposed by the shared engine",
+            engine.contains("fun submitCancellationFee(") && cancellationPanel.contains("workflow.submitCancellationFee("))
+    }
+
+    @Test
     fun overlayServiceDelegatesAllWindowAndViewOwnershipToPresentationAdapter() {
         val root = findRepositoryRoot()
         val source = File(root, "android/app/src/main/java/in/samtravels/app/DriverOverlayService.kt").readText()
