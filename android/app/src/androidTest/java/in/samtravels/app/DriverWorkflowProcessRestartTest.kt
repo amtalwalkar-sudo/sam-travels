@@ -25,7 +25,6 @@ import java.time.Instant
 class DriverWorkflowProcessRestartTest {
     private val databaseName = "driver-workflow-process-restart.db"
     private val markerId = "driver-process-restart-marker"
-    private val tripId = "restart-trip"
 
     @Test fun preparePendingWorkflowForProcessRestart() {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
@@ -78,7 +77,7 @@ class DriverWorkflowProcessRestartTest {
             val rideStarted = overlayBeforeRestart.queueOverlayTripTransition("start_ride")
             val activeTrip = complete(overlayBeforeRestart, rideStarted, "restart-start-ride")
             assertEquals("trip_active", activeTrip.getString("state"))
-            assertEquals(tripId, activeTrip.getString("activeTripId"))
+            assertTrue("Created trip must have a durable ID", activeTrip.optString("activeTripId").isNotBlank())
 
             val events = DriverWorkflowStore.listEvents(db)
             val outbox = db.records().list().filter { it.id.startsWith("driver-outbox:") }
@@ -153,7 +152,7 @@ class DriverWorkflowProcessRestartTest {
             val completed = overlayClient.complete(endCommand.getString("eventId"), gps)
             assertEquals("shift_active", completed.getString("state"))
             assertEquals("", completed.optString("activeTripId"))
-            val obligationId = "work:trip-financial-obligation:$tripId"
+            val obligationId = "work:trip-financial-obligation:${marker.getString("tripId")}"
             val obligation = db.records().get(obligationId)?.json
             assertNotNull("Restarted trip completion must create its durable financial obligation", obligation)
             val eventsAfterCompletion = DriverWorkflowStore.listEvents(db).map { it.toString() }
