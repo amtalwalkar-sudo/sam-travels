@@ -103,7 +103,7 @@ class DriverWorkflowPlugin:Plugin(){
   execute(call) {try{ensureStartupRecovery();val intent=workflow.queueCommand(command,continuationId=continuationId);val out=JSObject();out.put("intent",intent);call.resolve(out)}
    catch(e:Exception){LocalDiagnostics.record(context,"workflow","queue_intent","workflow","operation_failed");call.reject("Driver intent enqueue failed: "+(e.message?:"unknown failure"),"INTENT_ENQUEUE_FAILED",e)}}
  }
- @PluginMethod fun listPending(call:PluginCall){execute(call) {try{ensureStartupRecovery();val arr=JSONArray();DriverWorkflowStore.listPending(db).forEach{arr.put(it)};val out=JSObject();out.put("intents",arr);call.resolve(out)}catch(e:Exception){call.reject("Pending intent read failed",e)}}}
+ @PluginMethod fun listPending(call:PluginCall){execute(call) {try{ensureStartupRecovery();val arr=JSONArray();workflow.pendingIntents().forEach{arr.put(it)};val out=JSObject();out.put("intents",arr);call.resolve(out)}catch(e:Exception){call.reject("Pending intent read failed",e)}}}
  @PluginMethod fun captureLocation(call:PluginCall){
   val transitionAt=call.getString("transitionAt")
   if(transitionAt.isNullOrBlank()){call.reject("Original transition timestamp required","INVALID_TRANSITION_TIME");return}
@@ -178,7 +178,7 @@ class DriverWorkflowPlugin:Plugin(){
   execute(call) {try{
    ensureStartupRecovery()
    val committed=workflow.complete(eventId,gps)
-   val eventType=DriverWorkflowStore.eventTypeForIntent(db,eventId)
+   val eventType=workflow.eventTypeForIntent(eventId)
    reconcileOverlayForCommittedState(eventType,committed)
    val out=JSObject();out.put("snapshot",committed);call.resolve(out)
    val eventData=JSObject();eventData.put("snapshot",committed);notifyListeners("driverStateChanged",eventData)
@@ -189,7 +189,7 @@ class DriverWorkflowPlugin:Plugin(){
   execute(call) {try{ensureStartupRecovery();val intent=workflow.retry(id);val out=JSObject();out.put("intent",intent);call.resolve(out)}
    catch(e:Exception){LocalDiagnostics.record(context,"recovery","retry_intent","recovery","retry_failed");call.reject("Unable to resume pending intent: "+(e.message?:"unknown failure"),"INTENT_RECOVERY_FAILED",e)}}
  }
- @PluginMethod fun listEvents(call:PluginCall){execute(call) {try{ensureStartupRecovery();val arr=JSONArray();DriverWorkflowStore.listEvents(db).forEach{arr.put(it)};val out=JSObject();out.put("events",arr);call.resolve(out)}catch(e:Exception){call.reject("Driver event history read failed",e)}}}
+ @PluginMethod fun listEvents(call:PluginCall){execute(call) {try{ensureStartupRecovery();val arr=JSONArray();workflow.events().forEach{arr.put(it)};val out=JSObject();out.put("events",arr);call.resolve(out)}catch(e:Exception){call.reject("Driver event history read failed",e)}}}
  @PluginMethod fun listUndeliveredEvents(call:PluginCall){execute(call) {try{ensureStartupRecovery();val arr=JSONArray();DriverWorkflowOutbox.listUndeliveredEvents(db).forEach{arr.put(it)};val out=JSObject();out.put("events",arr);call.resolve(out)}catch(e:Exception){call.reject("Pending integration event read failed",e)}}}
  @PluginMethod fun markEventDelivered(call:PluginCall){
   val id=call.getString("eventId");if(id.isNullOrBlank()){call.reject("Event id required");return}
