@@ -24,9 +24,29 @@ internal class DriverWorkflowEngine(private val db: LocalDatabase) {
         return DriverWorkflowStore.snapshot(db)
     }
 
-    fun hasPendingRecovery(): Boolean {
+    /** Validated workflow read models; presentation adapters never query the store directly. */
+    fun pendingIntents(): List<JSONObject> {
         NativeStartupRecovery.ensure(db)
-        return DriverWorkflowStore.listPending(db).isNotEmpty()
+        return DriverWorkflowStore.listPending(db)
+    }
+
+    fun intents(): List<JSONObject> {
+        NativeStartupRecovery.ensure(db)
+        return DriverWorkflowStore.listIntents(db)
+    }
+
+    fun events(): List<JSONObject> {
+        NativeStartupRecovery.ensure(db)
+        return DriverWorkflowStore.listEvents(db)
+    }
+
+    fun eventTypeForIntent(eventId: String): String {
+        NativeStartupRecovery.ensure(db)
+        return DriverWorkflowStore.eventTypeForIntent(db, eventId)
+    }
+
+    fun hasPendingRecovery(): Boolean {
+        return pendingIntents().isNotEmpty()
     }
 
     /** Expired attention items are intentionally excluded from location retry readiness. */
