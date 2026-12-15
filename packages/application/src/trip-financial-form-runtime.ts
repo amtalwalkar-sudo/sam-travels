@@ -64,6 +64,15 @@ export function createTripFinancialFormRuntimeV1(
 
   async function submitCancellationFeeDraft(tripId: string, amountPaise: number, expectedRevision?: number): Promise<unknown> {
     let copy = await openCopy(TRIP_CANCELLATION_FEE_FORM_V1, tripId);
+    if (copy.status === "pending") {
+      if (expectedRevision !== undefined && expectedRevision !== copy.revision && expectedRevision !== copy.revision - 1) {
+        throw new Error("form_copy_revision_conflict");
+      }
+      if (copy.submission?.values.cancellationFeePaise !== amountPaise) {
+        throw new Error("form_copy_pending_payload_conflict");
+      }
+      return forms.submit(TRIP_CANCELLATION_FEE_FORM_V1, copy);
+    }
     if (expectedRevision !== undefined && copy.revision !== expectedRevision) throw new Error("form_copy_revision_conflict");
     if (copy.values.cancellationFeePaise !== amountPaise) {
       copy = await forms.update(TRIP_CANCELLATION_FEE_FORM_V1, copy, "cancellationFeePaise", amountPaise);
@@ -94,6 +103,15 @@ export function createTripFinancialFormRuntimeV1(
 
   async function submitCompletedTripFinancialDraft(tripId: string, values: CompletedTripFinancialValues, expectedRevision?: number): Promise<unknown> {
     let copy = await openCopy(TRIP_COMPLETED_FINANCIALS_FORM_V1, tripId);
+    if (copy.status === "pending") {
+      if (expectedRevision !== undefined && expectedRevision !== copy.revision && expectedRevision !== copy.revision - 1) {
+        throw new Error("form_copy_revision_conflict");
+      }
+      if (Object.entries(values).some(([field, value]) => copy.submission?.values[field] !== value)) {
+        throw new Error("form_copy_pending_payload_conflict");
+      }
+      return forms.submit(TRIP_COMPLETED_FINANCIALS_FORM_V1, copy);
+    }
     if (expectedRevision !== undefined && copy.revision !== expectedRevision) throw new Error("form_copy_revision_conflict");
     for (const [field, value] of Object.entries(values)) {
       if (copy.values[field] !== value) {
