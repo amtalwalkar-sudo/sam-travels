@@ -47,18 +47,24 @@ export function createTripFinancialFormRuntimeV1(
     return copy;
   }
 
+  async function openCancellationFeeDraftCopy(tripId: string) {
+    const copy = await openCopy(TRIP_CANCELLATION_FEE_FORM_V1, tripId);
+    return Object.freeze({ values: copy.values, revision: copy.revision });
+  }
+
   async function openCancellationFeeDraft(tripId: string) {
-    const copy = await openCopy(TRIP_CANCELLATION_FEE_FORM_V1, tripId);
-    return copy.values;
+    return (await openCancellationFeeDraftCopy(tripId)).values;
   }
 
-  async function updateCancellationFeeDraft(tripId: string, amountPaise: number | ""): Promise<void> {
+  async function updateCancellationFeeDraft(tripId: string, amountPaise: number | "", expectedRevision?: number): Promise<number> {
     const copy = await openCopy(TRIP_CANCELLATION_FEE_FORM_V1, tripId);
-    await forms.update(TRIP_CANCELLATION_FEE_FORM_V1, copy, "cancellationFeePaise", amountPaise);
+    if (expectedRevision !== undefined && copy.revision !== expectedRevision) throw new Error("form_copy_revision_conflict");
+    return (await forms.update(TRIP_CANCELLATION_FEE_FORM_V1, copy, "cancellationFeePaise", amountPaise)).revision;
   }
 
-  async function submitCancellationFeeDraft(tripId: string, amountPaise: number): Promise<unknown> {
+  async function submitCancellationFeeDraft(tripId: string, amountPaise: number, expectedRevision?: number): Promise<unknown> {
     let copy = await openCopy(TRIP_CANCELLATION_FEE_FORM_V1, tripId);
+    if (expectedRevision !== undefined && copy.revision !== expectedRevision) throw new Error("form_copy_revision_conflict");
     if (copy.values.cancellationFeePaise !== amountPaise) {
       copy = await forms.update(TRIP_CANCELLATION_FEE_FORM_V1, copy, "cancellationFeePaise", amountPaise);
     }
@@ -71,18 +77,24 @@ export function createTripFinancialFormRuntimeV1(
       row.data?.kind === "completed_ride_financials" && row.data.status === "pending");
   }
 
+  async function openCompletedTripFinancialDraftCopy(tripId: string) {
+    const copy = await openCopy(TRIP_COMPLETED_FINANCIALS_FORM_V1, tripId);
+    return Object.freeze({ values: copy.values, revision: copy.revision });
+  }
+
   async function openCompletedTripFinancialDraft(tripId: string) {
-    const copy = await openCopy(TRIP_COMPLETED_FINANCIALS_FORM_V1, tripId);
-    return copy.values;
+    return (await openCompletedTripFinancialDraftCopy(tripId)).values;
   }
 
-  async function updateCompletedTripFinancialDraft(tripId: string, fieldId: string, value: unknown): Promise<void> {
+  async function updateCompletedTripFinancialDraft(tripId: string, fieldId: string, value: unknown, expectedRevision?: number): Promise<number> {
     const copy = await openCopy(TRIP_COMPLETED_FINANCIALS_FORM_V1, tripId);
-    await forms.update(TRIP_COMPLETED_FINANCIALS_FORM_V1, copy, fieldId, value);
+    if (expectedRevision !== undefined && copy.revision !== expectedRevision) throw new Error("form_copy_revision_conflict");
+    return (await forms.update(TRIP_COMPLETED_FINANCIALS_FORM_V1, copy, fieldId, value)).revision;
   }
 
-  async function submitCompletedTripFinancialDraft(tripId: string, values: CompletedTripFinancialValues): Promise<unknown> {
+  async function submitCompletedTripFinancialDraft(tripId: string, values: CompletedTripFinancialValues, expectedRevision?: number): Promise<unknown> {
     let copy = await openCopy(TRIP_COMPLETED_FINANCIALS_FORM_V1, tripId);
+    if (expectedRevision !== undefined && copy.revision !== expectedRevision) throw new Error("form_copy_revision_conflict");
     for (const [field, value] of Object.entries(values)) {
       if (copy.values[field] !== value) {
         copy = await forms.update(TRIP_COMPLETED_FINANCIALS_FORM_V1, copy, field, value);
@@ -98,10 +110,12 @@ export function createTripFinancialFormRuntimeV1(
     listPendingCancellationFees: (): Promise<readonly RecordEnvelope<CancellationFeeObligation>[]> =>
       financials.pendingCancellationFees(),
     openCancellationFeeDraft,
+    openCancellationFeeDraftCopy,
     updateCancellationFeeDraft,
     submitCancellationFeeDraft,
     listPendingCompletedTripFinancials,
     openCompletedTripFinancialDraft,
+    openCompletedTripFinancialDraftCopy,
     updateCompletedTripFinancialDraft,
     submitCompletedTripFinancialDraft,
   });
