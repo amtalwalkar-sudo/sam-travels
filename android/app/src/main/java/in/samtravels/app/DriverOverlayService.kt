@@ -78,7 +78,7 @@ class DriverOverlayService:Service(){
   try{enterForeground();getSharedPreferences("sam_travels_driver_overlay",Context.MODE_PRIVATE).edit().putBoolean("boot_resume_deferred",false).commit()}catch(error:Exception){android.util.Log.e("DriverOverlayService","Foreground startup failed (${error.javaClass.name}): ${error.message}",error);stopSelf();return START_NOT_STICKY}
   executor.execute{
    try{
-    android.util.Log.i("DriverOverlayService", "service_database_opened isolatedPath=${databaseNameForService != null} pendingIntents=${DriverWorkflowStore.listIntents(db).count { it.optString("status") == "pending_location" }}")
+    android.util.Log.i("DriverOverlayService", "service_database_opened isolatedPath=${databaseNameForService != null} pendingIntents=${workflow.pendingIntents().count { it.optString("status") == "pending_location" }}")
     NativeStartupRecovery.ensure(db)
     startupRecoveryReady=true; startupRecoveryFailed=false
     if(databaseObserver==null){
@@ -160,7 +160,7 @@ class DriverOverlayService:Service(){
   }
   startupRecoveryFailed=false
   val s=workflow.snapshot()
-  val intents=DriverWorkflowStore.listIntents(db)
+  val intents=workflow.intents()
   val pending=workflow.hasRecoverableLocation()
   val expiredPending=intents.any{it.optString("reason")=="gps_recovery_window_expired"}
   // The periodic Room refresh has no transient message. Reconstruct durable
@@ -190,7 +190,7 @@ class DriverOverlayService:Service(){
    boundaryAt!=null && OperationalBoundaryPolicy.isPending(s.optString("shiftStartedAt"), java.time.Instant.now()) &&
    !pending && !financialPending && completedFinancialForms.isEmpty()
   intervalStartedAt=if(state=="idle")null else runCatching{
-   DriverWorkflowStore.listEvents(db).firstOrNull{it.optString("eventId")==s.optString("lastEventId")}
+   workflow.events().firstOrNull{it.optString("eventId")==s.optString("lastEventId")}
     ?.optJSONObject("command")?.optString("transitionAt")?.takeIf{it.isNotBlank()}
   }.getOrNull()
   main.post{
