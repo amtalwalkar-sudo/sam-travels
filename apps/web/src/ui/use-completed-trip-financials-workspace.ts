@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type 
 import { calculateTripFinancialSummary, parseTripFinancialRupeesToPaise, type CompletedTripFinancialObligation } from "../../../../packages/application/src/trip-financial-service";
 import type { TripFinancialFormRuntimeV1 } from "../../../../packages/application/src/trip-financial-form-runtime";
 import { TRIP_FINANCIAL_CONTINUATION_CREATED_EVENT } from "../../../../packages/application/src/trip-financial-continuation-recovery";
+import { enqueueSerialWork } from "../../../../packages/application/src/serial-work-queue";
 
 type Draft = { fare:string; toll:string; tollPayer:string; parking:string; parkingPayer:string };
 const emptyDraft=():Draft=>({fare:"",toll:"",tollPayer:"",parking:"",parkingPayer:""});
@@ -54,11 +55,9 @@ export function useCompletedTripFinancialsWorkspace(
     const value=field==="fare"||field==="toll"||field==="parking"?(raw===""?undefined:parseTripFinancialRupeesToPaise(raw)):(raw===""?undefined:raw);
     if(raw!==""&&value===null)return;
     const fieldId=field==="fare"?"farePaise":field==="toll"?"tollPaise":field==="tollPayer"?"tollPayer":field==="parking"?"parkingPaise":"parkingPayer";
-    const previous=queues.current.get(tripId)??Promise.resolve();
-    const next=previous.then(async()=>{
+    await enqueueSerialWork(queues.current,tripId,async()=>{
       await tripFinancialForms.updateCompletedTripFinancialDraft(tripId,fieldId,value);
     });
-    queues.current.set(tripId,next);await next;
   }
 
   async function submitCompletedTripFinancials(tripId:string){
