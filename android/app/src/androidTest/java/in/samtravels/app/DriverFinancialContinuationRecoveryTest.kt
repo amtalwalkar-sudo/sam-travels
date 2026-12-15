@@ -84,7 +84,7 @@ class DriverFinancialContinuationRecoveryTest {
         val completed = JSONObject(db.records().get(continuationId)!!.json)
         assertEquals("completed", completed.getJSONObject("data").getString("status"))
         assertEquals(eventId, completed.getJSONObject("data").getString("completedEventId"))
-        assertEquals(2, completed.getInt("revision"))
+        assertEquals(3, completed.getInt("revision"))
 
         val acknowledgedRaw = db.records().get(continuationId)!!.json
         engine = DriverWorkflowEngine(db)
@@ -164,7 +164,7 @@ class DriverFinancialContinuationRecoveryTest {
         val envelope = JSONObject().put("id", continuationId).put("schemaVersion", 1)
             .put("createdAt", now).put("updatedAt", now).put("source", "android")
             .put("revision", if (attemptEventId == null) 1 else 2).put("data", data)
-        db.records().put(StoredRecord(continuationId, envelope.toString(), 1, now))
+        db.records().put(StoredRecord(continuationId, envelope.toString(), envelope.getInt("revision"), now))
         return continuationId
     }
 
