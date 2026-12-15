@@ -135,7 +135,7 @@ internal class DriverCancellationFeePanel(
                 workflow.submitCancellationFeeForm(currentTrip,fee,workingCopyRevision)
                 main.post { hasLocalEdits=false;status?.text="Cancellation fee submitted";submissionInFlight=false;onRefresh("Cancellation fee saved") }
             } catch(error:Exception) {
-                main.post { submissionInFlight=false;input?.isEnabled=true;saveButton?.isEnabled=parsePaise(input?.text?.toString().orEmpty())!=null;status?.text="Not submitted · "+(error.message?:"retry");status?.setTextColor(visual.state("error").text);onRefresh("Cancellation fee not saved · "+(error.message?:"retry")) }
+                main.post { submissionInFlight=false;hasLocalEdits=false;input?.isEnabled=true;saveButton?.isEnabled=parsePaise(input?.text?.toString().orEmpty())!=null;status?.text="Not submitted · "+(error.message?:"retry");status?.setTextColor(visual.state("error").text);onRefresh("Cancellation fee not saved · "+(error.message?:"retry")) }
             }
         }
     }
