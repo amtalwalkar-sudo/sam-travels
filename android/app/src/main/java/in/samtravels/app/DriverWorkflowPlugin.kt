@@ -114,21 +114,30 @@ class DriverWorkflowPlugin:Plugin(){
  }
  private fun requestReliableFix(call:PluginCall,transitionAtValue:String){
   val requestId=java.util.UUID.randomUUID().toString()
-  try{
-   gpsCoordinator.acquire(requestId,transitionAtValue,{location->
-    val out=JSObject()
-    out.put("latitude",location.latitude);out.put("longitude",location.longitude)
-    out.put("horizontalAccuracyM",location.accuracy.toDouble())
-    out.put("fixAt",java.time.Instant.ofEpochMilli(location.time).toString())
-    out.put("provider",location.provider?:"android")
-    call.resolve(out)
-   },{reason->
-    if(reason=="gps_recovery_window_expired")
-     call.reject("Original GPS evidence window expired; intent remains pending","GPS_WINDOW_EXPIRED")
-    else call.reject("Unable to acquire event location","LOCATION_UNAVAILABLE")
-   })
-  }catch(error:SecurityException){call.reject("Location permission unavailable","PERMISSION_DENIED",error)}
-   catch(error:Exception){call.reject("Unable to acquire event location","LOCATION_UNAVAILABLE",error)}
+  // Capacitor may invoke plugin methods away from the Android main looper.
+  // The shared coordinator owns Android listener lifecycle and must be entered
+  // on main, matching the native overlay adapter's threading contract.
+  main.post {
+   if(destroyed){
+    call.reject("Driver workflow plugin is no longer active","PLUGIN_DESTROYED")
+    return@post
+   }
+   try{
+    gpsCoordinator.acquire(requestId,transitionAtValue,{location->
+     val out=JSObject()
+     out.put("latitude",location.latitude);out.put("longitude",location.longitude)
+     out.put("horizontalAccuracyM",location.accuracy.toDouble())
+     out.put("fixAt",java.time.Instant.ofEpochMilli(location.time).toString())
+     out.put("provider",location.provider?:"android")
+     call.resolve(out)
+    },{reason->
+     if(reason=="gps_recovery_window_expired")
+      call.reject("Original GPS evidence window expired; intent remains pending","GPS_WINDOW_EXPIRED")
+     else call.reject("Unable to acquire event location","LOCATION_UNAVAILABLE")
+    })
+   }catch(error:SecurityException){call.reject("Location permission unavailable","PERMISSION_DENIED",error)}
+    catch(error:Exception){call.reject("Unable to acquire event location","LOCATION_UNAVAILABLE",error)}
+  }
  }
  private fun reconcileOverlayForCommittedState(eventType:String, committed:JSONObject){
   val preferences=context.getSharedPreferences("sam_travels_driver_overlay",Context.MODE_PRIVATE)
