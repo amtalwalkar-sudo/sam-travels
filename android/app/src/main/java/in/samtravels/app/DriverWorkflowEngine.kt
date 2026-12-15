@@ -230,7 +230,7 @@ internal class DriverWorkflowEngine(private val db: LocalDatabase) {
         expectedDraftRevision: Int? = null,
     ): JSONObject {
         val currentDraft = ensureTripFinancialDraft(tripId)
-        if (currentDraft.optString("status") != "submitted") {
+        if (currentDraft.optString("status") == "in_progress") {
             updateTripFinancialDraft(tripId, values, expectedDraftRevision)
         }
         return submitTripFinancials(tripId, values)
@@ -257,7 +257,7 @@ internal class DriverWorkflowEngine(private val db: LocalDatabase) {
         expectedDraftRevision: Int? = null,
     ): JSONObject {
         val currentDraft = ensureCancellationFeeDraft(tripId)
-        if (currentDraft.optString("status") != "submitted") {
+        if (currentDraft.optString("status") == "in_progress") {
             updateCancellationFeeDraft(tripId, feePaise, expectedDraftRevision)
         }
         return submitCancellationFee(tripId, feePaise)
