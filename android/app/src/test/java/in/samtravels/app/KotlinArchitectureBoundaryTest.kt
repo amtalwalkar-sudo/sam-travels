@@ -190,6 +190,20 @@ class KotlinArchitectureBoundaryTest {
             "onFinished()"
         ))
 
+        val plugin = File(root, "android/app/src/main/java/in/samtravels/app/DriverWorkflowPlugin.kt").readText()
+        assertTrue("Plugin destruction must be main-thread-owned", plugin.contains(
+            "plugin_destroy_must_run_on_main_thread"
+        ))
+        assertTrue("Plugin must not initialize an unused GPS coordinator during teardown", plugin.contains(
+            "if(::gpsCoordinator.isInitialized)runCatching{gpsCoordinator.releaseAll()}"
+        ))
+        val pluginDestroy = plugin.substringAfter("override fun handleOnDestroy(){")
+            .substringBefore("super.handleOnDestroy()")
+        assertTrue("Plugin GPS requests must be released synchronously before executor shutdown",
+            pluginDestroy.indexOf("gpsCoordinator.releaseAll()") in 0 until pluginDestroy.indexOf("executor.shutdown()"))
+        assertTrue("Plugin database must remain open until GPS request cleanup completes",
+            pluginDestroy.indexOf("gpsCoordinator.releaseAll()") in 0 until pluginDestroy.indexOf("db.close()"))
+
         val locationSource = File(root, "android/app/src/main/java/in/samtravels/app/DriverOverlayRuntimeFactories.kt").readText()
         assertTrue("The platform adapter must forward the supplied main looper to LocationManager", locationSource.contains(
             "manager.requestLocationUpdates(provider, 0L, 0f, listener, looper)"
