@@ -25,7 +25,7 @@ import java.util.concurrent.Executor
  */
 internal class DriverOverlayPresentation(
     private val context: Context,
-    private val db: LocalDatabase,
+    private val workflow: DriverWorkflowEngine,
     private val executor: Executor,
     private val main: Handler,
     private val swipePresentation: DriverSwipePresentationContract,
@@ -239,10 +239,10 @@ internal class DriverOverlayPresentation(
         cancelButton = cancel
         content.addView(cancel)
 
-        cancellationFeePanel = DriverCancellationFeePanel(context, db, executor, main) { message ->
+        cancellationFeePanel = DriverCancellationFeePanel(context, workflow, executor, main) { message ->
             onRefresh(message)
         }.also { it.attach(content) }
-        tripFinancialPanel = DriverTripFinancialPanel(context, db, executor, main) { message ->
+        tripFinancialPanel = DriverTripFinancialPanel(context, workflow, executor, main) { message ->
             onRefresh(message)
         }.also { it.attach(content) }
         recoveryButton = Button(context).apply {
