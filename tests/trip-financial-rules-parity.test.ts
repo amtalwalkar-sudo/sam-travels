@@ -4,6 +4,7 @@ import {
   validateCancellationFeeSubmission,
   validateCompletedTripFinancialSubmission,
 } from "../packages/application/src/driver-form-definitions";
+import { parseTripFinancialRupeesToPaise } from "../packages/application/src/trip-financial-service";
 
 describe("shared trip financial facts v1 conformance", () => {
   it("validates completed fare, toll and parking values against the shared fixture", () => {
@@ -24,6 +25,16 @@ describe("shared trip financial facts v1 conformance", () => {
         }).length === 0,
         row.id,
       ).toBe(row.valid);
+    }
+  });
+
+  it("uses one canonical rupee parser for both cancellation and completed-trip forms", () => {
+    expect(parseTripFinancialRupeesToPaise("0")).toBe(0);
+    expect(parseTripFinancialRupeesToPaise("12.3")).toBe(1230);
+    expect(parseTripFinancialRupeesToPaise("12.34")).toBe(1234);
+    expect(parseTripFinancialRupeesToPaise("90071992547409.91")).toBe(financial.maxSafeIntegerPaise);
+    for (const value of ["", "-1", "+1", ".50", "1.", "1.234", "1e2", " 1", "90071992547409.92"]) {
+      expect(parseTripFinancialRupeesToPaise(value), value).toBeNull();
     }
   });
 
