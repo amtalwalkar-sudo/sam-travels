@@ -380,3 +380,30 @@ result. Continue with the next largest overlay-specific slice. Do not switch
 scope merely because one slice or one CI run is green. Physical-device testing
 remains a required final gate, not a reason to claim completion early.
 
+
+
+## Implementation checkpoint — native financial submission use cases
+
+The two native financial panels now dispatch submission through complete shared
+application use cases rather than sequencing draft mutation and submission
+themselves.
+
+- Added `submitTripFinancialForm` and `submitCancellationFeeForm` to
+  `DriverWorkflowEngine`. Each validates and persists the current working
+  copy through the engine before invoking the store's existing atomic submit
+  transaction.
+- A rejected submission retains the latest valid draft for recovery; the
+  obligation, submitted-form acknowledgement, and continuation remain atomic
+  inside the existing Room transaction.
+- The trip-financial and cancellation-fee panels now call one application
+  operation per submit action. They retain only input collection, immediate
+  display gating, and status rendering.
+- Added application-use-case tests for both form types, including current
+  value persistence, submitted status, stable replay timestamp, and exactly
+  one continuation.
+- Existing failure-boundary, stale-revision, Room close/reopen, and
+  idempotency tests remain in place.
+
+This closes the panel-owned submission orchestration gap for the native
+financial forms. Draft autosave/recovery presentation, rendered UI failure
+paths, and browser/Dexie parity still require their own acceptance coverage.
