@@ -305,7 +305,7 @@ class DriverOverlayServicePresentationTest : DriverOverlayServicePresentationTes
                     .put("vehicleId", "feature:vehicle:test").put("operationalDate", "2026-12-15"),
             )
             DriverCancellationFeeStore.ensureCancellationFeeDraft(db, tripId)
-        }) { ui, db ->
+        }, expectedFormLabel = "Cancellation fee required") { ui, db ->
             setText(ui, "Required cancellation fee in rupees", "12.34")
             val copyId = "__sam_travels_form_working_copy__:work.trip-cancellation-fee:$tripId"
             assertTrue("Cancellation fee must reach the durable working copy before service teardown", waitUntil {
