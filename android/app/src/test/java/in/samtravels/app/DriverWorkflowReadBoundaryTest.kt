@@ -46,6 +46,15 @@ class DriverWorkflowReadBoundaryTest {
             tripPanel.contains("DriverTripFinancialStore.") || tripPanel.contains("DriverCancellationFeeStore."))
         assertFalse("Cancellation fee panel must use application use cases, not persistence stores",
             cancellationPanel.contains("DriverCancellationFeeStore.") || cancellationPanel.contains("DriverTripFinancialStore."))
+        assertFalse("Trip financial panel must not own financial parsing or validation rules",
+            tripPanel.contains("TripFinancialRules.") || tripPanel.contains("Regex("))
+        assertFalse("Cancellation fee panel must not own financial parsing or validation rules",
+            cancellationPanel.contains("TripFinancialRules.") || cancellationPanel.contains("Regex("))
+        assertTrue("Trip financial input conversion and submission validation must use the engine",
+            tripPanel.contains("workflow.parseFinancialAmountToPaise(value)") &&
+                tripPanel.contains("workflow.canSubmitTripFinancials(tripId, values())"))
+        assertTrue("Cancellation fee input conversion must use the engine",
+            cancellationPanel.contains("workflow.parseCancellationFeeToPaise(value)"))
     }
 
     @Test fun sharedEngineOwnsValidatedWorkflowReadGateway() {
