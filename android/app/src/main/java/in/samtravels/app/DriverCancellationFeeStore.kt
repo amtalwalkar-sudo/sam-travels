@@ -226,7 +226,7 @@ object DriverCancellationFeeStore {
             if(existing!=null) {
                 val copy=JSONObject(existing.json).optJSONObject("data")?:error("form_working_copy_invalid")
                 require(copy.optString("formId")=="work.trip-completed-financials"&&copy.optInt("formVersion",-1)==1&&
-                    copy.optString("instanceId")==tripId&&copy.optString("status") in setOf("in_progress","submitted")) { "form_working_copy_invalid" }
+                    copy.optString("instanceId")==tripId&&copy.optString("status") in setOf("in_progress","pending","submitted")) { "form_working_copy_invalid" }
                 result=copy
             } else {
                 val now=Instant.now().toString()
