@@ -409,6 +409,33 @@ financial forms. Draft autosave/recovery presentation, rendered UI failure
 paths, and browser/Dexie parity still require their own acceptance coverage.
 
 
+## Implementation checkpoint — financial draft write failure and retry
+
+The financial draft lifecycle now has explicit failure/retry evidence on both
+presentation clients:
+
+- PWA autosave failures are caught at the workspace boundary. The current
+  input remains in local UI state; a later edit can retry through the
+  per-trip serial queue. A revision conflict instead reloads the latest
+  authoritative copy and reports that the other client changed it.
+- Cancellation-fee input is validated before persistence. An invalid,
+  non-empty rupee value no longer gets converted to an empty value and
+  overwrite a previously saved draft.
+- Added Room/Dexie shared-working-copy tests for both completed-trip and
+  cancellation-fee forms. They inject one transient working-copy write
+  failure, assert that the durable revision/value did not change, then retry
+  against that revision and verify the latest value is committed.
+- Added rendered Android overlay tests for both forms. SQLite triggers fail
+  the real Room insert at the working-copy boundary; the tests assert the
+  visible failure state and unchanged durable copy, remove the trigger, edit
+  again, and verify the latest value is saved without losing the form input.
+
+This closes the transient autosave failure/retry gap for the current clients.
+It does not yet close the wider shared-client acceptance sequence: Android
+Room and browser Dexie still need broader real-adapter lifecycle parity,
+reconciliation, and backup/restore coverage, followed by combined PR #148
+acceptance and physical-device verification.
+
 ## Implementation checkpoint — financial drafts survive overlay host restart
 
 Added rendered Android acceptance coverage for the two outstanding financial
