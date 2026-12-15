@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { type CancellationFeeObligation } from "../../../../packages/application/src/trip-financial-service";
+import { parseTripFinancialRupeesToPaise, type CancellationFeeObligation } from "../../../../packages/application/src/trip-financial-service";
 import type { TripFinancialFormRuntimeV1 } from "../../../../packages/application/src/trip-financial-form-runtime";
 import { TRIP_FINANCIAL_CONTINUATION_CREATED_EVENT } from "../../../../packages/application/src/trip-financial-continuation-recovery";
 
@@ -50,18 +50,11 @@ export function useCancellationFeeWorkspace(
     };
   }, [refresh]);
 
-  function parseRupeesToPaise(value: string): number | null {
-    if (value === "" || !/^\d+(\.\d{1,2})?$/.test(value)) return null;
-    const [rupees, fraction = ""] = value.split(".");
-    const amount = Number(rupees) * 100 + Number(fraction.padEnd(2, "0"));
-    return Number.isSafeInteger(amount) && amount >= 0 ? amount : null;
-  }
-
   async function updateCancellationFeeDraft(tripId: string, value: string) {
     setCancellationFeeDrafts(current => ({...current,[tripId]:value}));
     const previous = draftQueue.current.get(tripId) ?? Promise.resolve();
     const next = previous.then(async () => {
-      await tripFinancialForms.updateCancellationFeeDraft(tripId, parseRupeesToPaise(value) ?? "");
+      await tripFinancialForms.updateCancellationFeeDraft(tripId, parseTripFinancialRupeesToPaise(value) ?? "");
     });
     draftQueue.current.set(tripId, next);
     await next;
@@ -69,7 +62,7 @@ export function useCancellationFeeWorkspace(
 
   async function submitCancellationFee(tripId: string) {
     if (cancellationFeeBusy) return;
-    const amount = parseRupeesToPaise(cancellationFeeDrafts[tripId] ?? "");
+    const amount = parseTripFinancialRupeesToPaise(cancellationFeeDrafts[tripId] ?? "");
     if (amount === null) {
       setDriverMessage("Enter a valid cancellation fee; ₹0 is allowed");
       return;
