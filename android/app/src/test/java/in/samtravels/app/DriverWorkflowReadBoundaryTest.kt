@@ -35,6 +35,17 @@ class DriverWorkflowReadBoundaryTest {
             plugin.contains("workflow.pendingIntents()") && plugin.contains("workflow.events()"))
         assertTrue("Plugin must resolve committed event type through the shared engine",
             plugin.contains("workflow.eventTypeForIntent(eventId)"))
+
+        val presentation = File(root, "android/app/src/main/java/in/samtravels/app/DriverOverlayPresentation.kt").readText()
+        val tripPanel = File(root, "android/app/src/main/java/in/samtravels/app/DriverTripFinancialPanel.kt").readText()
+        val cancellationPanel = File(root, "android/app/src/main/java/in/samtravels/app/DriverCancellationFeePanel.kt").readText()
+        assertFalse("Overlay presentation must not read workflow persistence directly",
+            presentation.contains("DriverWorkflowStore.") || presentation.contains("DriverTripFinancialStore.") ||
+                presentation.contains("DriverCancellationFeeStore."))
+        assertFalse("Trip financial panel must use application use cases, not persistence stores",
+            tripPanel.contains("DriverTripFinancialStore.") || tripPanel.contains("DriverCancellationFeeStore."))
+        assertFalse("Cancellation fee panel must use application use cases, not persistence stores",
+            cancellationPanel.contains("DriverCancellationFeeStore.") || cancellationPanel.contains("DriverTripFinancialStore."))
     }
 
     @Test fun sharedEngineOwnsValidatedWorkflowReadGateway() {
