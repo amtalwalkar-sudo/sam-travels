@@ -94,10 +94,7 @@ internal class DriverCancellationFeePanel(
         }
     }
 
-    private fun parsePaise(value:String):Long? {
-        if(!value.matches(Regex("\\d+(\\.\\d{1,2})?")))return null
-        return runCatching{BigDecimal(value).movePointRight(2).longValueExact()}.getOrNull()?.takeIf{it>=0L}
-    }
+    private fun parsePaise(value:String):Long? = workflow.parseCancellationFeeToPaise(value)
 
     private fun submit() {
         val currentTrip=tripId?:return
