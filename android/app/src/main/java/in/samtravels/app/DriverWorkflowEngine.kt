@@ -168,6 +168,12 @@ internal class DriverWorkflowEngine(private val db: LocalDatabase) {
         return DriverTripFinancialStore.pendingObligations(db)
     }
 
+    /** Reconcile only already-committed trip continuations; never create a trip during recovery. */
+    fun reconcileFinancialContinuations() {
+        NativeStartupRecovery.ensure(db)
+        DriverFinancialContinuationStore.reconcileCommittedAttempts(db)
+    }
+
     fun ensureTripFinancialDraft(tripId: String): JSONObject {
         NativeStartupRecovery.ensure(db)
         return DriverTripFinancialStore.ensureDraft(db, tripId)
