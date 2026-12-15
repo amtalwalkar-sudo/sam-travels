@@ -313,6 +313,7 @@ class DriverOverlayService:Service(){
    activeLocationEventId=id
    gpsCoordinator.acquire(id,command.optString("transitionAt"),{location->
     activeLocationEventId=null
+    locationRequestEventIds.remove(id)
     complete(id,command,intent,location)
    },{reason->
     activeLocationEventId=null
