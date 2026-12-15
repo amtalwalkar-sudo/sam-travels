@@ -277,6 +277,49 @@ class DriverWorkflowEngineFinancialUseCaseTest {
         }
     }
 
+    @Test fun tripFinancialFormUseCaseSavesCurrentValuesBeforeAtomicSubmission() {
+        val now = java.time.Instant.now().toString()
+        DriverWorkflowIdentityTestFixtures.seed(db, "engine-form-driver")
+        DriverTripFinancialStore.createPendingObligation(db, "engine-form-trip", "engine-form-end-event", now, null)
+        val initial = workflow.ensureTripFinancialDraft("engine-form-trip")
+        val values = JSONObject().put("farePaise", 0L).put("parkingPaise", 125L).put("parkingPayer", "driver")
+
+        val submitted = workflow.submitTripFinancialForm("engine-form-trip", values, initial.getInt("revision"))
+        assertEquals("submitted", submitted.getJSONObject("data").getString("status"))
+        assertEquals(0L, submitted.getJSONObject("data").getLong("farePaise"))
+        assertEquals(125L, submitted.getJSONObject("data").getLong("parkingPaise"))
+        assertEquals("driver", submitted.getJSONObject("data").getString("parkingPayer"))
+        assertEquals("submitted", workflow.ensureTripFinancialDraft("engine-form-trip").getString("status"))
+        assertEquals(1, db.records().list().count { it.id.startsWith("work:trip-financial-continuation:") })
+
+        val replay = workflow.submitTripFinancialForm("engine-form-trip", values)
+        assertEquals(submitted.getJSONObject("data").getString("submittedAt"), replay.getJSONObject("data").getString("submittedAt"))
+        assertEquals(1, db.records().list().count { it.id.startsWith("work:trip-financial-continuation:") })
+    }
+
+    @Test fun cancellationFeeFormUseCaseSavesCurrentValueBeforeAtomicSubmission() {
+        val now = java.time.Instant.now().toString()
+        DriverWorkflowIdentityTestFixtures.seed(db, "engine-cancel-form-driver")
+        DriverCancellationFeeStore.createPendingObligation(
+            db, "engine-cancel-form-trip", "engine-cancel-form-event", now,
+            JSONObject().put("shiftId", "engine-cancel-form-shift").put("driverId", "engine-cancel-form-driver")
+                .put("assignmentId", "engine-cancel-form-assignment").put("vehicleId", "feature:vehicle:engine-cancel-form")
+                .put("operationalDate", "2026-12-15"),
+        )
+        val initial = workflow.ensureCancellationFeeDraft("engine-cancel-form-trip")
+        val submitted = workflow.submitCancellationFeeForm(
+            "engine-cancel-form-trip", 0L, initial.getInt("revision"),
+        )
+        assertEquals("submitted", submitted.getJSONObject("data").getString("status"))
+        assertEquals(0L, submitted.getJSONObject("data").getLong("feePaise"))
+        assertEquals("submitted", workflow.ensureCancellationFeeDraft("engine-cancel-form-trip").getString("status"))
+        assertEquals(1, db.records().list().count { it.id.startsWith("work:trip-financial-continuation:") })
+
+        val replay = workflow.submitCancellationFeeForm("engine-cancel-form-trip", 0L)
+        assertEquals(submitted.getJSONObject("data").getString("submittedAt"), replay.getJSONObject("data").getString("submittedAt"))
+        assertEquals(1, db.records().list().count { it.id.startsWith("work:trip-financial-continuation:") })
+    }
+
     private fun openFinancialRecoveryDatabase(context: Context, name: String): LocalDatabase =
         Room.databaseBuilder(context, LocalDatabase::class.java, name)
             .addMigrations(LocalDatabase.MIGRATION_1_2, LocalDatabase.MIGRATION_2_3)
