@@ -1,5 +1,4 @@
 package `in`.samtravels.app
-
 import android.app.*
 import android.content.*
 import android.content.pm.ServiceInfo
@@ -28,7 +27,6 @@ class DriverOverlayService:Service(){
   )
  }
  private val main=Handler(Looper.getMainLooper())
-
  private val roomRefreshPulse=object:Runnable{
   override fun run(){
    if(serviceDestroyed)return
@@ -37,17 +35,12 @@ class DriverOverlayService:Service(){
   }
  }
  @Volatile private var intervalStartedAt:String?=null; private var activeLocationEventId:String?=null
-
  private val locationRequestEventIds=mutableSetOf<String>()
-
  private var transitionInFlight=false
-
  private var swipeDispatchInFlight=false
-
  @Volatile private var serviceDestroyed=false; private var databaseObserver:androidx.room.InvalidationTracker.Observer?=null
  @Volatile private var startupRecoveryReady=false; @Volatile private var startupRecoveryFailed=false
  @Volatile private var pendingIntentRecoveryChecked=false
-
  @Volatile private var startupPendingRecoverySettled=false; @Volatile private var financialContinuationRecoveryInFlight=false; private val notificationChannelId="sam_travels_driver_controls"; private val notificationId=7301
  private fun enterForeground(){
   if(Build.VERSION.SDK_INT>=26){
@@ -61,7 +54,6 @@ class DriverOverlayService:Service(){
    startForeground(notificationId,notification)
   }
  }
-
  private var databaseNameForService:String?=null; private lateinit var locationSource:DriverLocationSource
  private val db by lazy{DriverOverlayDatabaseFactory.open(applicationContext,databaseNameForService)}
  private val workflow by lazy{DriverWorkflowEngine(db)}
@@ -102,7 +94,6 @@ class DriverOverlayService:Service(){
   }
   return START_STICKY
  }
-
  private fun recoverPendingAfterServiceStart(){
   if(!startupRecoveryReady||pendingIntentRecoveryChecked)return
   pendingIntentRecoveryChecked=true
@@ -146,7 +137,6 @@ class DriverOverlayService:Service(){
   }
  }
  private fun openBoundaryConfirmation() = DriverOverlayServiceActions.openBoundaryConfirmation(this)
-
  private fun recoverPendingFinancialContinuation(){
   // Match PWA recovery: reconcile only an already-committed trip_create.
   // A submitted form never creates or resumes the next trip; that remains an
@@ -170,7 +160,6 @@ class DriverOverlayService:Service(){
    android.util.Log.e("DriverOverlayService","Unable to schedule financial continuation reconciliation",error)
   }
  }
-
  private fun refresh(message:String?=null){executor.execute{try{
   NativeStartupRecovery.ensure(db)
   startupRecoveryReady=true
@@ -218,7 +207,6 @@ class DriverOverlayService:Service(){
     if(!recoverySettledForSnapshot)return@post
     presentation.removePanel();stopSelf();return@post
    }
-
    val retainForRecoveryMessage=state=="idle"&&!recoverySettledForSnapshot&&message!=null
    val canSwipe=startupPendingRecoverySettled&&!pending&&!financialPending&&
     activeLocationEventId==null&&!transitionInFlight&&
@@ -311,7 +299,6 @@ class DriverOverlayService:Service(){
    acquireLocation(id,command,intent)
   }catch(e:Exception){main.post{transitionInFlight=false;refresh("Action not queued · "+(e.message?:"storage error"))}}}
  }
-
  private fun acquireLocation(id:String,command:JSONObject,intent:JSONObject){
   if(Looper.myLooper()!=Looper.getMainLooper()){
    main.post{if(!serviceDestroyed)acquireLocationOnMain(id,command,intent)}
