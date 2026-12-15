@@ -151,15 +151,4 @@ internal object DriverFinancialContinuationStore {
         db.records().put(StoredRecord(row.id, envelope.toString(), row.schemaVersion, now))
     }
 
-    fun resetAttempt(db: LocalDatabase, continuationId: String, expectedAttemptId: String, reason: String, now: String) {
-        val row = db.records().get(continuationId) ?: error("trip_financial_continuation_missing")
-        val envelope = JSONObject(row.json)
-        val data = envelope.optJSONObject("data") ?: error("trip_financial_continuation_invalid")
-        if (data.optString("status") != "attempting" || data.optString("attemptEventId") != expectedAttemptId) return
-        data.remove("attemptEventId")
-        data.remove("attemptTransitionAt")
-        data.put("status", "pending").put("reason", reason).put("updatedAt", now)
-        envelope.put("revision", envelope.optInt("revision", 0) + 1).put("updatedAt", now).put("data", data)
-        db.records().put(StoredRecord(continuationId, envelope.toString(), row.schemaVersion, now))
-    }
 }
