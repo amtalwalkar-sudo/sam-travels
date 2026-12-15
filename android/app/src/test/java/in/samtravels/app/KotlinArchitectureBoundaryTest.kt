@@ -234,6 +234,18 @@ class KotlinArchitectureBoundaryTest {
             engine.contains("fun updateCancellationFeeDraft(") && cancellationPanel.contains("workflow.updateCancellationFeeDraft("))
         assertTrue("Cancellation fee submission must be exposed by the shared engine",
             engine.contains("fun submitCancellationFee(") && cancellationPanel.contains("workflow.submitCancellationFee("))
+
+        val service = File(root, "android/app/src/main/java/in/samtravels/app/DriverOverlayService.kt").readText()
+        assertTrue("Overlay service must not read cancellation-fee stores directly",
+            !service.contains("DriverCancellationFeeStore."))
+        assertTrue("Overlay service must not read completed-trip financial stores directly",
+            !service.contains("DriverTripFinancialStore."))
+        assertTrue("Shared engine must own durable financial obligation reads",
+            engine.contains("fun pendingCancellationFeeObligation(") &&
+                engine.contains("fun pendingTripFinancialObligations(") &&
+                engine.contains("fun ensureCancellationFeeDraft(") &&
+                engine.contains("fun ensureTripFinancialDraft("))
+
     }
 
     @Test
