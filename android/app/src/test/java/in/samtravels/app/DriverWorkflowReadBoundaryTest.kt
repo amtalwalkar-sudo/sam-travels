@@ -57,6 +57,18 @@ class DriverWorkflowReadBoundaryTest {
             cancellationPanel.contains("workflow.parseCancellationFeeToPaise(value)"))
     }
 
+    @Test fun sharedEngineOwnsFinancialApplicationUseCases() {
+        val root = repositoryRoot()
+        val engine = File(root, "android/app/src/main/java/in/samtravels/app/DriverWorkflowEngine.kt").readText()
+        val rules = File(root, "android/app/src/main/java/in/samtravels/app/TripFinancialRules.kt").readText()
+        assertTrue(engine.contains("fun parseFinancialAmountToPaise(input: String): Long?"))
+        assertTrue(engine.contains("fun parseCancellationFeeToPaise(input: String): Long?"))
+        assertTrue(engine.contains("fun canSubmitTripFinancials(tripId: String, values: JSONObject): Boolean"))
+        assertTrue(engine.contains("TripFinancialRules.validateCompletedFinancialValues(values, tripId, false, true)"))
+        assertTrue(engine.contains("TripFinancialRules.validateCancellationFee(feePaise)"))
+        assertTrue(rules.contains("fun parseRupeesToPaise(value: String): Long?"))
+    }
+
     @Test fun sharedEngineOwnsValidatedWorkflowReadGateway() {
         val root = repositoryRoot()
         val engine = File(root, "android/app/src/main/java/in/samtravels/app/DriverWorkflowEngine.kt").readText()
