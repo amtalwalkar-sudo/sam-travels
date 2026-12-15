@@ -17,7 +17,7 @@ import java.math.BigDecimal
 import java.util.concurrent.Executor
 
 /** Focused native presentation adapter for the shared cancellation-fee v1 form. */
-class DriverCancellationFeePanel(
+internal class DriverCancellationFeePanel(
     private val context:Context,
     private val workflow:DriverWorkflowEngine,
     private val executor:Executor,
