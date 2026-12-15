@@ -1,0 +1,52 @@
+package `in`.samtravels.app
+
+import java.io.File
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Presentation adapters consume validated workflow read models only through the shared engine. */
+class DriverWorkflowReadBoundaryTest {
+    private fun repositoryRoot(): File {
+        var candidate = File(System.getProperty("user.dir")).canonicalFile
+        while (candidate.parentFile != null) {
+            if (File(candidate, "docs/ARCHITECTURE_FOUNDATION_CONTRACT.md").isFile &&
+                File(candidate, "android/app/src/main").isDirectory
+            ) return candidate
+            candidate = candidate.parentFile
+        }
+        error("Could not locate Sam Travels repository root")
+    }
+
+    @Test fun nativeAdaptersDoNotReadWorkflowStoreDirectly() {
+        val root = repositoryRoot()
+        val service = File(root, "android/app/src/main/java/in/samtravels/app/DriverOverlayService.kt").readText()
+        val plugin = File(root, "android/app/src/main/java/in/samtravels/app/DriverWorkflowPlugin.kt").readText()
+
+        assertFalse("Overlay service must obtain pending intents through the shared engine",
+            service.contains("DriverWorkflowStore."))
+        assertFalse("Capacitor plugin must obtain pending intents and event history through the shared engine",
+            plugin.contains("DriverWorkflowStore."))
+        assertTrue("Overlay service must use engine-owned intent read models",
+            service.contains("workflow.pendingIntents()") && service.contains("workflow.intents()"))
+        assertTrue("Overlay service must use engine-owned event history",
+            service.contains("workflow.events()"))
+        assertTrue("Plugin must use engine-owned pending and event history read models",
+            plugin.contains("workflow.pendingIntents()") && plugin.contains("workflow.events()"))
+        assertTrue("Plugin must resolve committed event type through the shared engine",
+            plugin.contains("workflow.eventTypeForIntent(eventId)"))
+    }
+
+    @Test fun sharedEngineOwnsValidatedWorkflowReadGateway() {
+        val root = repositoryRoot()
+        val engine = File(root, "android/app/src/main/java/in/samtravels/app/DriverWorkflowEngine.kt").readText()
+        assertTrue(engine.contains("fun pendingIntents(): List<JSONObject>"))
+        assertTrue(engine.contains("fun intents(): List<JSONObject>"))
+        assertTrue(engine.contains("fun events(): List<JSONObject>"))
+        assertTrue(engine.contains("fun eventTypeForIntent(eventId: String): String"))
+        assertTrue(engine.contains("DriverWorkflowStore.listPending(db)"))
+        assertTrue(engine.contains("DriverWorkflowStore.listIntents(db)"))
+        assertTrue(engine.contains("DriverWorkflowStore.listEvents(db)"))
+        assertTrue(engine.contains("DriverWorkflowStore.eventTypeForIntent(db, eventId)"))
+    }
+}
