@@ -56,7 +56,7 @@ export function useCancellationFeeWorkspace(
   async function updateCancellationFeeDraft(tripId: string, value: string) {
     setCancellationFeeDrafts(current => ({...current,[tripId]:value}));
     const amount = value === "" ? "" : parseTripFinancialRupeesToPaise(value);
-    if (value !== "" && amount === null) return;
+    if (amount === null) return;
     try {
       await enqueueSerialWork(draftQueue.current, tripId, async () => {
         const revision = await tripFinancialForms.updateCancellationFeeDraft(
