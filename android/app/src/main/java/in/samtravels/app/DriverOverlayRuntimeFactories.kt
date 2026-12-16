@@ -4,6 +4,7 @@ import android.content.Context
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Looper
+import androidx.room.Room
 import java.util.IdentityHashMap
 
 /**
