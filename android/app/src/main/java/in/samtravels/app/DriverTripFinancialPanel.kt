@@ -150,7 +150,9 @@ internal class DriverTripFinancialPanel(
    }
    val current=values()
    status.text="Saving draft…";status.setTextColor(visual.state("pending").text)
-   executor.execute{
+   try {
+try {
+executor.execute{
     val result=runCatching{workflow.updateTripFinancialDraft(tripId,current,workingCopyRevision)}
     val failure=result.exceptionOrNull()
     if(failure==null)workingCopyRevision=result.getOrThrow()
@@ -161,6 +163,23 @@ internal class DriverTripFinancialPanel(
      status.setTextColor(visual.state(if(failure==null)"pending" else "error").text)
     }
    }
+} catch(error:RejectedExecutionException) {
+ main.post{
+  submissionInFlight=false
+  setFormEnabled(true)
+  status.text="Not submitted · "+(error.message?:"retry")
+  status.setTextColor(visual.state("error").text)
+  refreshSubmitState()
+ }
+}
+} catch(error:RejectedExecutionException) {
+ main.post{
+  if(revision!=draftRevision||submissionInFlight)return@post
+  status.text="Draft not saved · "+(error.message?:"retry")
+  status.setTextColor(visual.state("error").text)
+  refreshSubmitState()
+ }
+}
    refreshSubmitState()
   }
   private fun submit(){

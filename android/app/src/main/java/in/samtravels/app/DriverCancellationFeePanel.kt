@@ -116,7 +116,9 @@ internal class DriverCancellationFeePanel(
         val revision=++draftGeneration
         status?.text="Saving draft…"
         status?.setTextColor(visual.state("pending").text)
-        executor.execute {
+        try {
+try {
+executor.execute {
             val result=runCatching { workflow.updateCancellationFeeDraft(currentTrip,fee,workingCopyRevision) }
             val failure=result.exceptionOrNull()
             if(failure==null)workingCopyRevision=result.getOrThrow()
@@ -127,6 +129,22 @@ internal class DriverCancellationFeePanel(
                 status?.setTextColor(visual.state(if(failure==null)"pending" else "error").text)
             }
         }
+} catch(error:RejectedExecutionException) {
+ main.post {
+  submissionInFlight=false
+  input?.isEnabled=true
+  saveButton?.isEnabled=parsePaise(input?.text?.toString().orEmpty())!=null
+  status?.text="Not submitted · "+(error.message?:"retry")
+  status?.setTextColor(visual.state("error").text)
+ }
+}
+} catch(error:RejectedExecutionException) {
+ main.post {
+  if(revision!=draftGeneration || submissionInFlight || tripId!=currentTrip)return@post
+  status?.text="Draft not saved · "+(error.message?:"retry")
+  status?.setTextColor(visual.state("error").text)
+ }
+}
     }
 
     private fun submit() {
