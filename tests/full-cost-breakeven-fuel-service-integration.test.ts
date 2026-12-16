@@ -3,7 +3,7 @@ import { FullCostBreakevenService } from "../packages/application/src/full-cost-
 import { calculateFuelIntervals } from "../packages/features/business-expenses";
 
 describe("Full-Cost historical Fuel integration", () => {
-  it("integrates completed Fuel intervals against confirmed Work odometer segments with source provenance", async () => {
+  it("consumes a prior confirmed Work odometer record without an active shift or trip context", async () => {
     const vehicleId = "feature:vehicle:MH01AB1234";
     const operationalDate = "2026-11-02";
     const at = (time: string) => operationalDate + "T" + time + ":00.000Z";
