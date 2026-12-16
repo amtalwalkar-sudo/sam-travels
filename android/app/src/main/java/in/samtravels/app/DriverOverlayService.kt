@@ -29,7 +29,7 @@ class DriverOverlayService:Service(){
   )
  }
  private val main=Handler(Looper.getMainLooper())
- private val presentationExecutor=Executor{task->submitServiceWork({task.run()},propagateRejection=true)}
+ private val presentationExecutor=Executor{task->submitServiceWork(propagateRejection=true){task.run()}}
  private val timerPulse=object:Runnable{
   override fun run(){
    if(serviceDestroyed)return
@@ -58,7 +58,7 @@ class DriverOverlayService:Service(){
   }
  }
  private var databaseNameForService:String?=null; private lateinit var locationSource:DriverLocationSource
- private fun submitServiceWork(task:()->Unit,propagateRejection:Boolean=false){
+ private fun submitServiceWork(propagateRejection:Boolean=false,task:()->Unit){
   if(serviceDestroyed)return
   try{if(executor.isShutdown)throw RejectedExecutionException("Driver overlay executor is shut down while service is active");executor.execute(task)}
   catch(error:RejectedExecutionException){if(serviceDestroyed)return;if(propagateRejection)throw error;android.util.Log.e("DriverOverlayService","Required work rejected while service is active; durable work remains available for recovery",error);main.post{if(serviceDestroyed)return@post;startupRecoveryReady=false;startupRecoveryFailed=true;pendingIntentRecoveryChecked=false;startupPendingRecoverySettled=false;financialContinuationRecoveryInFlight=false;transitionInFlight=false;swipeDispatchInFlight=false;presentation.setRecoveryBlocked()}}
