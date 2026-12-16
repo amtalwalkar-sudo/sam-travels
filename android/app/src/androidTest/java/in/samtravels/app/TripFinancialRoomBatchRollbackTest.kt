@@ -39,7 +39,7 @@ class TripFinancialRoomBatchRollbackTest {
                     .put("assignmentId", "trip-financial-assignment")
                     .put("vehicleId", "feature:vehicle:trip-financial-vehicle")
                     .put("operationalDate", "2026-12-12")
-                DriverCancellationFeeStore.createPendingCompletedRideObligation(
+                DriverCancellationFeeStore.createPendingObligation(
                     db, tripId, "cancel-$tripId", now, tripContext,
                 )
                 DriverCancellationFeeStore.ensureCancellationFeeDraft(db, tripId)
