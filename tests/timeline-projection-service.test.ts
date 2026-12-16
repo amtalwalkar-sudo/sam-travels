@@ -80,7 +80,7 @@ describe("PWA and Android Timeline application-boundary parity", () => {
       gps: {
         latitude: 19.076,
         longitude: 72.8777,
-        provider: "browser-geolocation",
+        provider: "parity-fixture",
       },
     });
     expect((await repository.listEvents()).find(event => event.eventId === source.eventId)?.gps).toBeUndefined();
