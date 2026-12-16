@@ -62,6 +62,7 @@ internal class DriverCancellationFeePanel(
                     val paise=parsePaise(raw)
                     saveButton?.isEnabled=paise!=null
                     if(raw.isNotEmpty()&&paise==null){
+                        draftGeneration++
                         status?.text="Invalid fee · saved draft unchanged"
                         status?.setTextColor(visual.state("error").text)
                         return
