@@ -3,7 +3,7 @@ import type { DriverTransitionCommand, DriverWorkflowState } from "../packages/f
 import { classifyOperationalCommandV1, type KnownOperationalCommandV1 } from "../packages/features/work";
 import { transitionTarget } from "../packages/features/work";
 import { operationalDateAt } from "../packages/features/work";
-import { isOperationalBoundaryPending, nextOperationalBoundaryAt } from "../packages/domain/src/driver-workflow";
+import { isOperationalBoundaryPending, nextOperationalBoundaryAt } from "../packages/features/work";
 import operationalTruth from "../contracts/operational-truth-v1.json";
 
 const baseCommand = (overrides: Partial<DriverTransitionCommand> = {}): DriverTransitionCommand => ({
