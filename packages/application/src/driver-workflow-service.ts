@@ -212,7 +212,7 @@ export class DriverWorkflowService {
             return;
           } catch (cause) {
             failureReason = cause instanceof Error ? cause.message : "location_unavailable";
-            if (failureReason === "permission_denied" || attempt >= DRIVER_GPS_MAX_ATTEMPTS) break;
+            if (failureReason === "permission_denied" || failureReason === "gps_permission_denied" || attempt >= DRIVER_GPS_MAX_ATTEMPTS) break;
           }
           const elapsed = Date.now() - attemptStartedAt;
           const transitionMs = Date.parse(intent.command.transitionAt);
