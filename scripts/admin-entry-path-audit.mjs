@@ -134,9 +134,16 @@ async function waitForTripObligation(page, kind, status) {
     JSON.stringify({ message, rows }));
 }
 
-export async function completeWorkSwipe(page, label) {
+export export async function completeWorkSwipe(page, label) {
   const slider = page.getByRole("slider", { name: "Swipe to " + label });
   await slider.waitFor({ state: "visible", timeout: 15000 });
+  // The heading updates with the committed state before dispatch's finally
+  // clears driverBusy. Do not try to swipe while the new action is disabled.
+  await page.waitForFunction(actionLabel => {
+    const control = Array.from(document.querySelectorAll('input[type="range"]'))
+      .find(element => element.getAttribute("aria-label") === "Swipe to " + actionLabel);
+    return control instanceof HTMLInputElement && !control.disabled;
+  }, label, { timeout: 15000 });
   await slider.focus();
   await slider.press("End");
 }

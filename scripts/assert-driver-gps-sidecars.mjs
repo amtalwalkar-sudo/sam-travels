@@ -64,6 +64,16 @@ export async function waitForTripActiveWithDiagnostics(page) {
       return {
         message: document.querySelector(".driver-message")?.textContent ?? "",
         state: state?.value ?? null,
+        swipe: (() => {
+          const control = document.querySelector('input[type="range"]');
+          return control ? {
+            label: control.getAttribute("aria-label"),
+            disabled: control.disabled,
+            value: control.value,
+            min: control.min,
+            max: control.max,
+          } : null;
+        })(),
         pendingIntents: intents.filter(item => item.status !== "recorded").map(item => ({
           eventType: item.command?.eventType, status: item.status, reason: item.reason,
         })),
