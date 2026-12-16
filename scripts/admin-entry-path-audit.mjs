@@ -134,7 +134,7 @@ async function waitForTripObligation(page, kind, status) {
     JSON.stringify({ message, rows }));
 }
 
-async function completeWorkSwipe(page, label) {
+export async function completeWorkSwipe(page, label) {
   const slider = page.getByRole("slider", { name: "Swipe to " + label });
   await slider.waitFor({ state: "visible", timeout: 15000 });
   await slider.focus();
