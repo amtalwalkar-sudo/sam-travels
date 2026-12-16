@@ -166,8 +166,11 @@ class KotlinArchitectureBoundaryTest {
         assertTrue("Service teardown must be main-thread-owned", service.contains(
             "service_destroy_must_run_on_main_thread"
         ))
-        assertTrue("Database completion must remain delegated to the executor", Regex(
-            "private\\s+fun\\s+complete\\s*\\([^)]*\\)\\s*\\{\\s*executor\\.execute"
+        assertTrue("Database completion must remain delegated through the lifecycle-aware executor boundary", Regex(
+            "private\\s+fun\\s+complete\\s*\\([^)]*\\)\\s*\\{\\s*submitServiceWork"
+        ).containsMatchIn(service))
+        assertTrue("The lifecycle-aware executor boundary must own actual executor submission", Regex(
+            "private\\s+fun\\s+submitServiceWork\\s*\\([^)]*\\)\\s*\\{[\\s\\S]*?executor\\.execute"
         ).containsMatchIn(service))
 
         val coordinator = File(root, "android/app/src/main/java/in/samtravels/app/DriverGpsAcquisitionCoordinator.kt").readText()
