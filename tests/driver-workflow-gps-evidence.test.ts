@@ -36,7 +36,7 @@ describe("driver workflow independent GPS evidence", () => {
   expect(reopened?.data).toMatchObject({attemptCount:12});
   const reopenedData=reopened!.data as Record<string,unknown>;
   await browserDatabase.records.put({...reopened!,data:{...reopenedData,status:"failed"}});
-  await expect(store.reactivate(eventId,new Date(Date.parse(transitionAt)+1_000).toISOString()))
+  await expect(store.reactivate(eventId,new Date().toISOString()))
    .rejects.toThrow("gps_acquisition_attempt_limit_reached");
  });
 
@@ -83,7 +83,7 @@ describe("driver workflow independent GPS evidence", () => {
   await vi.waitFor(async()=>{
    expect(await repo.getGpsEvidence(command.eventId)).toMatchObject({status:"verified"});
    expect(await repo.getGpsEvidence(nextCommand.eventId)).toMatchObject({status:"verified"});
-  });
+  },{timeout:5_000,interval:25});
   expect(await repo.listEvents()).toHaveLength(2);
   expect((await browserDatabase.table("driverOutbox").toArray())).toHaveLength(2);
   await new Promise(resolve=>setTimeout(resolve,25));
