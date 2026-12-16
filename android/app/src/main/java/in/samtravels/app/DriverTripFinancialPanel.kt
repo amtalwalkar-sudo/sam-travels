@@ -137,6 +137,15 @@ internal class DriverTripFinancialPanel(
   }
   private fun persistDraft(){
    if(submissionInFlight)return
+   val malformedNonEmptyAmount=listOf(fare,toll,parking).any{input->
+    input.text.isNotEmpty()&&parse(input.text.toString())==null
+   }
+   if(malformedNonEmptyAmount){
+    status.text="Invalid amount · saved draft unchanged"
+    status.setTextColor(visual.state("error").text)
+    refreshSubmitState()
+    return
+   }
    val current=values();val revision=++draftRevision
    status.text="Saving draft…";status.setTextColor(visual.state("pending").text)
    executor.execute{
