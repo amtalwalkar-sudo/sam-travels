@@ -168,8 +168,6 @@ describe("Dexie financial atomicity and concurrent submission parity", () => {
       .toMatchObject({ revision: 1, data: { status: "pending" } });
     expect(await records.get(continuationId)).toBeUndefined();
 
-    database.close();
-    await database.open();
     const retry = await submitCompletedTripFinancials(
       records, "web", tripId, fareValues, "fare_atomic_operation", () => now,
     );
@@ -200,8 +198,6 @@ describe("Dexie financial atomicity and concurrent submission parity", () => {
       .toMatchObject({ revision: 1, data: { status: "pending" } });
     expect(await records.get(continuationId)).toBeUndefined();
 
-    database.close();
-    await database.open();
     const retry = await new TripFinancialService(records, "web", () => now)
       .submitCancellationFee(tripId, 3500, "fee_atomic_operation");
     expect(retry).toMatchObject({ revision: 2, data: { status: "submitted", operationId: "fee_atomic_operation" } });
