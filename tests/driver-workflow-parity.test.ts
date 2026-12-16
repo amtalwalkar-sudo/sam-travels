@@ -6,7 +6,7 @@ import { DexieDriverWorkflowRepository } from "../packages/storage-browser/src/d
 import { DexieRecordRepository } from "../packages/storage-browser/src";
 import { WorkDriverSelectionService } from "../packages/features/work";
 import { createDriverCommandV2, DriverWorkflowService } from "../packages/features/work";
-import { transitionTarget } from "../packages/domain/src/driver-workflow";
+import { transitionTarget } from "../packages/features/work";
 import type { GpsFix } from "../packages/core/src/types";
 import { NetworkGateway } from "../packages/core/src/network";
 
