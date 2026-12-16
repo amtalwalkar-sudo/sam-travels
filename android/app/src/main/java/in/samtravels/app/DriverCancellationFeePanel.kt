@@ -117,34 +117,24 @@ internal class DriverCancellationFeePanel(
         status?.text="Saving draft…"
         status?.setTextColor(visual.state("pending").text)
         try {
-try {
-executor.execute {
-            val result=runCatching { workflow.updateCancellationFeeDraft(currentTrip,fee,workingCopyRevision) }
-            val failure=result.exceptionOrNull()
-            if(failure==null)workingCopyRevision=result.getOrThrow()
+            executor.execute {
+                val result=runCatching { workflow.updateCancellationFeeDraft(currentTrip,fee,workingCopyRevision) }
+                val failure=result.exceptionOrNull()
+                if(failure==null)workingCopyRevision=result.getOrThrow()
+                main.post {
+                    if(revision!=draftGeneration || submissionInFlight || tripId!=currentTrip)return@post
+                    if(failure?.message=="form_copy_revision_conflict"){hasLocalEdits=false;onRefresh("Draft changed in the app; restoring the latest saved version")}
+                    status?.text=if(failure==null) "Draft saved" else "Draft not saved · "+(failure.message?:"retry")
+                    status?.setTextColor(visual.state(if(failure==null)"pending" else "error").text)
+                }
+            }
+        } catch(error:RejectedExecutionException) {
             main.post {
                 if(revision!=draftGeneration || submissionInFlight || tripId!=currentTrip)return@post
-                if(failure?.message=="form_copy_revision_conflict"){hasLocalEdits=false;onRefresh("Draft changed in the app; restoring the latest saved version")}
-                status?.text=if(failure==null) "Draft saved" else "Draft not saved · "+(failure.message?:"retry")
-                status?.setTextColor(visual.state(if(failure==null)"pending" else "error").text)
+                status?.text="Draft not saved · "+(error.message?:"retry")
+                status?.setTextColor(visual.state("error").text)
             }
         }
-} catch(error:RejectedExecutionException) {
- main.post {
-  submissionInFlight=false
-  input?.isEnabled=true
-  saveButton?.isEnabled=parsePaise(input?.text?.toString().orEmpty())!=null
-  status?.text="Not submitted · "+(error.message?:"retry")
-  status?.setTextColor(visual.state("error").text)
- }
-}
-} catch(error:RejectedExecutionException) {
- main.post {
-  if(revision!=draftGeneration || submissionInFlight || tripId!=currentTrip)return@post
-  status?.text="Draft not saved · "+(error.message?:"retry")
-  status?.setTextColor(visual.state("error").text)
- }
-}
     }
 
     private fun submit() {
@@ -156,12 +146,22 @@ executor.execute {
         input?.isEnabled=false
         saveButton?.isEnabled=false
         status?.text="Submitting…"
-        executor.execute {
-            try {
-                workflow.submitCancellationFeeForm(currentTrip,fee,workingCopyRevision)
-                main.post { hasLocalEdits=false;status?.text="Cancellation fee submitted";submissionInFlight=false;onRefresh("Cancellation fee saved") }
-            } catch(error:Exception) {
-                main.post { submissionInFlight=false;hasLocalEdits=false;input?.isEnabled=true;saveButton?.isEnabled=parsePaise(input?.text?.toString().orEmpty())!=null;status?.text="Not submitted · "+(error.message?:"retry");status?.setTextColor(visual.state("error").text);onRefresh("Cancellation fee not saved · "+(error.message?:"retry")) }
+        try {
+            executor.execute {
+                try {
+                    workflow.submitCancellationFeeForm(currentTrip,fee,workingCopyRevision)
+                    main.post { hasLocalEdits=false;status?.text="Cancellation fee submitted";submissionInFlight=false;onRefresh("Cancellation fee saved") }
+                } catch(error:Exception) {
+                    main.post { submissionInFlight=false;hasLocalEdits=false;input?.isEnabled=true;saveButton?.isEnabled=parsePaise(input?.text?.toString().orEmpty())!=null;status?.text="Not submitted · "+(error.message?:"retry");status?.setTextColor(visual.state("error").text);onRefresh("Cancellation fee not saved · "+(error.message?:"retry")) }
+                }
+            }
+        } catch(error:RejectedExecutionException) {
+            main.post {
+                submissionInFlight=false
+                input?.isEnabled=true
+                saveButton?.isEnabled=parsePaise(input?.text?.toString().orEmpty())!=null
+                status?.text="Not submitted · "+(error.message?:"retry")
+                status?.setTextColor(visual.state("error").text)
             }
         }
     }
