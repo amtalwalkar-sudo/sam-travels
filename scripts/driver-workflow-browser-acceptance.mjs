@@ -216,6 +216,26 @@ try {
   assert.equal(committedEvents.length, 9, "the rendered journey must commit all nine Work events");
   assert.deepEqual(committedEvents.map(event => event.command.eventType),
     ["shift_start", "trip_create", "start_ride", "end_ride", "trip_create", "cancel_ride", "shift_end", "shift_start", "trip_create"]);
+  // dispatchBackground commits the business event before its independent GPS
+  // task finishes. Wait for the sidecar writes themselves before taking the
+  // assertion snapshot; reading immediately after the last swipe races the
+  // asynchronous Dexie transaction and can observe legitimate pending rows.
+  await page.waitForFunction(async eventIds => {
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const rows = await new Promise((resolve, reject) => {
+      const read = db.transaction("records", "readonly").objectStore("records").getAll();
+      read.onsuccess = () => resolve(read.result);
+      read.onerror = () => reject(read.error);
+    });
+    db.close();
+    const evidence = rows.filter(row => row.id.startsWith("location-evidence:driver_event:"));
+    const byEvent = new Map(evidence.map(row => [row.data.subjectId, row.data]));
+    return eventIds.every(id => byEvent.get(id)?.status === "verified" && Boolean(byEvent.get(id)?.gps));
+  }, committedEvents.map(event => event.eventId), { timeout: 15000 });
   const evidenceRecords = await page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => {
