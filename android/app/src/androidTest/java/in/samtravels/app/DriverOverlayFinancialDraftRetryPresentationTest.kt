@@ -129,4 +129,48 @@ class DriverOverlayFinancialDraftRetryPresentationTest : DriverOverlayServicePre
         }
     }
 
+
+    @Test fun genuinelyBlankTripFinancialFieldCanStillBeCleared() {
+        val tripId = "overlay-financial-clear-input"
+        withAttachedOverlay(tripId, { db, now ->
+            DriverTripFinancialStore.createPendingObligation(db, tripId, "overlay-financial-clear-event", now, null)
+            DriverTripFinancialStore.ensureDraft(db, tripId)
+            DriverTripFinancialStore.updateDraft(db, tripId, JSONObject().put("farePaise", 1234L))
+        }) { ui, db ->
+            val copyId = "__sam_travels_form_working_copy__:work.trip-completed-financials:$tripId"
+            setText(ui, "Fare (₹)", "")
+            assertTrue("A genuinely blank field must still save as a cleared draft value", waitUntil {
+                val values = JSONObject(db.records().get(copyId)!!.json).getJSONObject("data")
+                    .getJSONObject("values")
+                !values.has("farePaise") && findNode(ui) {
+                    it.text?.toString() == "Draft saved"
+                } != null
+            })
+        }
+    }
+
+    @Test fun genuinelyBlankCancellationFeeCanStillClearItsDraftValue() {
+        val tripId = "overlay-cancel-clear-input"
+        withAttachedOverlay(tripId, { db, now ->
+            DriverCancellationFeeStore.createPendingObligation(
+                db, tripId, "overlay-cancel-clear-event", now,
+                JSONObject().put("schemaVersion", 1).put("shiftId", "test-shift")
+                    .put("driverId", "test-driver").put("assignmentId", "test-assignment")
+                    .put("vehicleId", "feature:vehicle:test").put("operationalDate", "2026-12-15"),
+            )
+            DriverCancellationFeeStore.ensureCancellationFeeDraft(db, tripId)
+            DriverCancellationFeeStore.updateCancellationFeeDraft(db, tripId, 1234L)
+        }, expectedFormLabel = "Cancellation fee required") { ui, db ->
+            val copyId = "__sam_travels_form_working_copy__:work.trip-cancellation-fee:$tripId"
+            setText(ui, "Required cancellation fee in rupees", "")
+            assertTrue("A genuinely blank cancellation fee must still clear the draft value", waitUntil {
+                val values = JSONObject(db.records().get(copyId)!!.json).getJSONObject("data")
+                    .getJSONObject("values")
+                !values.has("cancellationFeePaise") && findNode(ui) {
+                    it.text?.toString() == "Draft saved"
+                } != null
+            })
+        }
+    }
+
 }
