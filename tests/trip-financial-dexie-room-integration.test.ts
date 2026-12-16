@@ -149,16 +149,19 @@ describe("Dexie financial atomicity and concurrent submission parity", () => {
     const tripId = "dexie-fare-atomic-abort";
     await seedFare(tripId);
     const continuationId = tripFinancialContinuationId(tripId);
-    const unsubscribe = database.records.hook("creating").subscribe((_key, row) => {
-      if (row.id === continuationId) throw new Error("injected_dexie_continuation_failure");
-    });
+    const table = database.records as unknown as { bulkPut: (...args: unknown[]) => Promise<unknown> };
+    const originalBulkPut = table.bulkPut;
+    table.bulkPut = async (...args: unknown[]) => {
+      await originalBulkPut.apply(table, args);
+      throw new Error("injected_dexie_continuation_failure");
+    };
 
     try {
       await expect(submitCompletedTripFinancials(
         records, "web", tripId, fareValues, "fare_atomic_operation", () => now,
       )).rejects.toThrow("injected_dexie_continuation_failure");
     } finally {
-      unsubscribe();
+      table.bulkPut = originalBulkPut;
     }
 
     expect(await records.get<CompletedTripFinancialObligation>("work:trip-financial-obligation:" + tripId))
@@ -178,16 +181,19 @@ describe("Dexie financial atomicity and concurrent submission parity", () => {
     const tripId = "dexie-fee-atomic-abort";
     await seedCancellationFee(tripId);
     const continuationId = tripFinancialContinuationId(tripId);
-    const unsubscribe = database.records.hook("creating").subscribe((_key, row) => {
-      if (row.id === continuationId) throw new Error("injected_dexie_continuation_failure");
-    });
+    const table = database.records as unknown as { bulkPut: (...args: unknown[]) => Promise<unknown> };
+    const originalBulkPut = table.bulkPut;
+    table.bulkPut = async (...args: unknown[]) => {
+      await originalBulkPut.apply(table, args);
+      throw new Error("injected_dexie_continuation_failure");
+    };
 
     try {
       await expect(new TripFinancialService(records, "web", () => now)
         .submitCancellationFee(tripId, 3500, "fee_atomic_operation"))
         .rejects.toThrow("injected_dexie_continuation_failure");
     } finally {
-      unsubscribe();
+      table.bulkPut = originalBulkPut;
     }
 
     expect(await records.get<CancellationFeeObligation>("work:trip-financial-obligation:" + tripId))
