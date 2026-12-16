@@ -81,7 +81,7 @@ export class WorkApplicationCoordinatorV1 {
     // GPS evidence is authoritative on the committed Work event. Persist its
     // separate Timeline enrichment row before acknowledging the Work outbox;
     // retries are idempotent by eventId if a later consumer fails.
-    if (this.dependencies.timelineEnrichment) {
+    if (this.dependencies.timelineEnrichment && event.gps) {
       await this.dependencies.timelineEnrichment.enqueue([event]);
       if (typeof window !== "undefined") {
         window.dispatchEvent(new Event("timeline-enrichment-queue-updated"));

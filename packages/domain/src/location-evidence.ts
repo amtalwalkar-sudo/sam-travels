@@ -29,6 +29,10 @@ export const LOCATION_EVIDENCE_POLICY_V1 = Object.freeze({
 });
 
 /** New Driver-event evidence policy; Fuel purchase evidence remains on v1/30 seconds. */
+export const DRIVER_GPS_MAX_ATTEMPTS = 12;
+export const DRIVER_GPS_ATTEMPT_INTERVAL_MS = 10_000;
+export const DRIVER_GPS_ATTEMPT_TIMEOUT_MS = 8_000;
+
 export const DRIVER_EVENT_LOCATION_EVIDENCE_POLICY_V2 = Object.freeze({
   version: "gps-event-fix-v2" as const,
   maxAccuracyMeters: 50,

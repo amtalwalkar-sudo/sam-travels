@@ -142,7 +142,7 @@ internal class DriverWorkflowEngine(private val db: LocalDatabase) {
         DriverRecoveryPolicy.isWithinGpsWindow(transitionAt, now)
 
     /** Returns only after DriverWorkflowStore's Room transaction commits. */
-    fun complete(eventId: String, gps: JSONObject): JSONObject {
+    fun complete(eventId: String, gps: JSONObject? = null): JSONObject {
         NativeStartupRecovery.ensure(db)
         return DriverWorkflowStore.complete(db, eventId, gps)
     }

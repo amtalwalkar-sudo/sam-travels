@@ -144,7 +144,7 @@ export class NativeDriverWorkflowRepository implements DriverWorkflowRepository 
 }
 
 export class BrowserEventLocationProvider implements EventLocationProvider {
-  capture(transitionAt: string): Promise<GpsFix> {
+  capture(transitionAt: string, timeoutMs = 8_000): Promise<GpsFix> {
     return new Promise((resolve, reject) => {
       if (!navigator.geolocation) {
         reject(new Error("location_unavailable"));
@@ -152,7 +152,7 @@ export class BrowserEventLocationProvider implements EventLocationProvider {
       }
       const transitionMs = Date.parse(transitionAt);
       const deadlineMs = transitionMs + 120_000;
-      const remainingMs = Math.min(120_000, deadlineMs - Date.now());
+      const remainingMs = Math.min(timeoutMs, deadlineMs - Date.now());
       if (!Number.isFinite(transitionMs) || remainingMs <= 0) {
         reject(new Error("gps_recovery_window_expired"));
         return;

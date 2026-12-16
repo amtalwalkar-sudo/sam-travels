@@ -6,7 +6,7 @@ import {
   type DriverEvent,
   type DriverIntent,
 } from "../../domain/src/driver-workflow";
-import type { LocationEvidenceRecordV1 } from "../../domain/src/location-evidence";
+import { DRIVER_GPS_ATTEMPT_INTERVAL_MS, DRIVER_GPS_ATTEMPT_TIMEOUT_MS, DRIVER_GPS_MAX_ATTEMPTS, type LocationEvidenceRecordV1 } from "../../domain/src/location-evidence";
 
 export interface DriverWorkflowRepository {
   getSnapshot(): Promise<DriverStateProjection>;
@@ -31,7 +31,7 @@ export interface DriverWorkflowRepository {
 }
 
 export interface EventLocationProvider {
-  capture(transitionAt: string): Promise<GpsFix>;
+  capture(transitionAt: string, timeoutMs?: number): Promise<GpsFix>;
 }
 
 /** Consumer delivery is at-least-once; the immutable event log is the replay source. */
@@ -182,32 +182,60 @@ export class DriverWorkflowService {
     const eventId = intent.command.eventId;
     if (this.backgroundTasks.has(eventId)) return;
     const task = (async () => {
+      let failureReason = "location_unavailable";
       try {
         const evidence = await this.repository.getGpsEvidence(eventId);
         if (!evidence || evidence.status !== "pending") return;
         if (this.repository.scheduleGpsEvidence && await this.repository.scheduleGpsEvidence(eventId)) return;
-        if (this.repository.claimGpsEvidenceAttempt &&
-            await this.repository.claimGpsEvidenceAttempt(eventId) === null) return;
-        const gps = await this.location.capture(intent.command.transitionAt);
-        await this.repository.recordGpsEvidence(eventId, gps);
-        // Evidence is committed independently of the business event. Notify
-        // derived consumers only after the sidecar is durable; a consumer
-        // failure must never turn a verified fix into a failed business action.
-        try {
-          await this.publishGpsEvidence?.(eventId, gps);
-        } catch (cause) {
-          console.warn("Committed Work GPS evidence delivery failed", eventId,
-            cause instanceof Error ? cause.message : String(cause));
+        for (let index = 0; index < DRIVER_GPS_MAX_ATTEMPTS; index += 1) {
+          if (!isWithinGpsRecoveryWindow(intent.command.transitionAt)) {
+            failureReason = "gps_recovery_window_expired";
+            break;
+          }
+          const attempt = this.repository.claimGpsEvidenceAttempt
+            ? await this.repository.claimGpsEvidenceAttempt(eventId)
+            : index + 1;
+          if (attempt === null) {
+            failureReason = "gps_acquisition_attempt_limit_reached";
+            break;
+          }
+          const attemptStartedAt = Date.now();
+          try {
+            const gps = await this.location.capture(intent.command.transitionAt, DRIVER_GPS_ATTEMPT_TIMEOUT_MS);
+            await this.repository.recordGpsEvidence(eventId, gps);
+            try {
+              await this.publishGpsEvidence?.(eventId, gps);
+            } catch (cause) {
+              console.warn("Committed Work GPS evidence delivery failed", eventId,
+                cause instanceof Error ? cause.message : String(cause));
+            }
+            return;
+          } catch (cause) {
+            failureReason = cause instanceof Error ? cause.message : "location_unavailable";
+            if (failureReason === "permission_denied" || attempt >= DRIVER_GPS_MAX_ATTEMPTS) break;
+          }
+          const elapsed = Date.now() - attemptStartedAt;
+          const transitionMs = Date.parse(intent.command.transitionAt);
+          const remaining = 120_000 - Math.abs(Date.now() - transitionMs);
+          if (remaining <= 0) {
+            failureReason = "gps_recovery_window_expired";
+            break;
+          }
+          const delay = Math.min(Math.max(0, DRIVER_GPS_ATTEMPT_INTERVAL_MS - elapsed), remaining);
+          if (delay > 0 && index + 1 < DRIVER_GPS_MAX_ATTEMPTS) {
+            await new Promise<void>(resolve => setTimeout(resolve, delay));
+          }
         }
+        if (!isWithinGpsRecoveryWindow(intent.command.transitionAt)) failureReason = "gps_recovery_window_expired";
+        await this.repository.markGpsEvidenceFailed(eventId, failureReason);
       } catch (cause) {
-        const reason = cause instanceof Error ? cause.message : "location_unavailable";
-        console.warn("Work GPS background acquisition failed", eventId, reason);
+        failureReason = cause instanceof Error ? cause.message : "location_unavailable";
+        console.warn("Work GPS background acquisition failed", eventId, failureReason);
         try {
-          await this.repository.markGpsEvidenceFailed(eventId, reason);
+          await this.repository.markGpsEvidenceFailed(eventId, failureReason);
         } catch (failure) {
           console.warn("Work GPS evidence failure status could not be persisted", eventId,
             failure instanceof Error ? failure.message : String(failure));
-          // The committed business event remains durable even if evidence status needs later repair.
         }
       } finally {
         this.backgroundTasks.delete(eventId);

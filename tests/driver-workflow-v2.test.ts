@@ -102,7 +102,7 @@ describe("version 2 Work trip lifecycle",()=>{
    const snapshot=await repository.getSnapshot();
    const command=createDriverCommandV2(snapshot,type,"pwa",id,transitionAt,odometer,rotation);
    await repository.queueIntent({command,status:"pending_location",createdAt:transitionAt,updatedAt:transitionAt});
-   const committed=await repository.completeIntent(id,gpsAt(transitionAt),new Date(Date.parse(transitionAt)+1_000).toISOString());
+   const committed=await repository.completeIntent(id,type==="shift_rotate"?undefined:gpsAt(transitionAt),new Date(Date.parse(transitionAt)+1_000).toISOString());
    await expectCommandParity(repository,id,committed);
    return committed;
   };
@@ -307,7 +307,7 @@ describe("version 2 Work trip lifecycle",()=>{
   );
   expect(daily?.data.totalBusinessKm).toBe(200);
   expect(daily?.data.entries).toMatchObject([{shiftId:"boundary-shift-start",shiftEndEventId:"boundary-rotate",shiftEndedAt:boundaryAt,businessKm:200,allocationStatus:"allocated"}]);
-  await repository.completeIntent("boundary-rotate",gpsAt(fixAt),new Date(base+1_000).toISOString());
+  await repository.completeIntent("boundary-rotate",undefined,new Date(base+1_000).toISOString());
   expect(await repository.listEvents()).toHaveLength(2);
   expect((await recordsRepository.get<{entries:Array<Record<string,unknown>>;totalBusinessKm:number}>(
    "work:daily-business-km:"+encodeURIComponent("feature:vehicle:MH01AB1234")+":"+operationalDateAt(active.shiftStartedAt!),

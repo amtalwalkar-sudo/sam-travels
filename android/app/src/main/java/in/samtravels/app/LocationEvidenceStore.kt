@@ -134,7 +134,18 @@ internal object LocationEvidenceStore {
             "location_evidence_identity_conflict"
         }
         if (data.optString("status") != "pending") return
-        DriverTransitionPolicy.validateGpsEvidence(gps, data.getString("transitionAt"), now)
+        if (subjectType == "driver_event") {
+            DriverTransitionPolicy.validateGpsEvidence(gps, data.getString("transitionAt"), now)
+        } else {
+            val latitude = gps.optDouble("latitude", Double.NaN)
+            val longitude = gps.optDouble("longitude", Double.NaN)
+            val accuracy = gps.optDouble("horizontalAccuracyM", Double.NaN)
+            val fixAt = runCatching { Instant.parse(gps.getString("fixAt")).toEpochMilli() }.getOrDefault(-1L)
+            require(gps.optString("provider").isNotBlank() &&
+                FuelLocationCapturePolicy.accepts(latitude, longitude, accuracy, fixAt, now.toEpochMilli())) {
+                "fuel_location_evidence_invalid"
+            }
+        }
         val timestamp = now.toString()
         data.put("status", "verified").put("gps", gps).put("updatedAt", timestamp)
         envelope.put("revision", envelope.optInt("revision", 0) + 1)

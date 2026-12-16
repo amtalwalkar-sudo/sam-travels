@@ -61,12 +61,7 @@ internal object DriverLocationCaptureScheduler {
 }
 
 class DriverLocationCaptureWorker(context: Context, parameters: WorkerParameters) : Worker(context, parameters) {
-    private val db by lazy {
-        androidx.room.Room.databaseBuilder(applicationContext, LocalDatabase::class.java, "sam-travels.db")
-            .addMigrations(LocalDatabase.MIGRATION_1_2, LocalDatabase.MIGRATION_2_3)
-            .enableMultiInstanceInvalidation()
-            .build()
-    }
+    private val db by lazy { DriverOverlayDatabaseFactory.open(applicationContext) }
 
     override fun doWork(): Result {
         try {

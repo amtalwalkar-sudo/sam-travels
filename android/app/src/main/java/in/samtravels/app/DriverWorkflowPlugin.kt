@@ -190,7 +190,6 @@ class DriverWorkflowPlugin:Plugin(){
    val eventType=workflow.eventTypeForIntent(eventId)
    val committed=workflow.complete(eventId,gps)
    if(DriverTransitionPolicy.requiresGpsEvidence(eventType))DriverLocationCaptureScheduler.schedule(context,eventId)
-   val eventType=workflow.eventTypeForIntent(eventId)
    reconcileOverlayForCommittedState(eventType,committed)
    val out=JSObject();out.put("snapshot",committed);call.resolve(out)
    val eventData=JSObject();eventData.put("snapshot",committed);notifyListeners("driverStateChanged",eventData)
