@@ -110,6 +110,47 @@ describe("real Dexie trip-financial cross-client acceptance", () => {
     expect((await records.list()).filter(row => row.id.startsWith("work:trip-financial-continuation:"))).toHaveLength(1);
   });
 
+  it("rejects malformed Android-authored working-copy identity and pending intent exactly like Room", async () => {
+    const fareTripId = "dexie-malformed-android-fare";
+    await seedFare(fareTripId);
+    const pwa = createTripFinancialFormRuntimeV1(records, "web");
+    await pwa.openCompletedTripFinancialDraftCopy(fareTripId);
+    const fareId = "__sam_travels_form_working_copy__:work.trip-completed-financials:" + fareTripId;
+    const fareRow = await records.get<Record<string, unknown>>(fareId);
+    expect(fareRow).toBeDefined();
+    await records.put({
+      ...fareRow!,
+      source: "android",
+      revision: fareRow!.revision + 1,
+      data: { ...(fareRow!.data as Record<string, unknown>), operationId: "" },
+    });
+    await expect(pwa.openCompletedTripFinancialDraftCopy(fareTripId))
+      .rejects.toThrow("form_working_copy_invalid");
+
+    const feeTripId = "dexie-malformed-android-fee";
+    await seedCancellationFee(feeTripId);
+    await pwa.openCancellationFeeDraftCopy(feeTripId);
+    const feeId = "__sam_travels_form_working_copy__:work.trip-cancellation-fee:" + feeTripId;
+    const feeRow = await records.get<Record<string, unknown>>(feeId);
+    expect(feeRow).toBeDefined();
+    await records.put({
+      ...feeRow!,
+      source: "android",
+      revision: feeRow!.revision + 1,
+      data: {
+        ...(feeRow!.data as Record<string, unknown>),
+        status: "pending",
+        submission: {
+          action: "submit",
+          submittedAt: now,
+          values: { tripId: feeTripId },
+        },
+      },
+    });
+    await expect(pwa.openCancellationFeeDraftCopy(feeTripId))
+      .rejects.toThrow("form_working_copy_invalid");
+  });
+
   it("reopens a Room-authored Cancellation Fee draft, rejects the stale PWA revision, and submits once", async () => {
     const tripId = "dexie-room-cancellation-recovery";
     await seedCancellationFee(tripId);
