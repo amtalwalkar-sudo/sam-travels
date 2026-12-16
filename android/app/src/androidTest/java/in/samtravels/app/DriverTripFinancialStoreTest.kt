@@ -141,6 +141,7 @@ class CompletedTripFinancialStoreTest {
   val observerReady=java.util.concurrent.CountDownLatch(1)
   val observerRemovalSettled=java.util.concurrent.CountDownLatch(1)
   val crossInstanceInvalidated=java.util.concurrent.CountDownLatch(1)
+  val reverseDirectionReady=java.util.concurrent.CountDownLatch(1)
   val observer=object:androidx.room.InvalidationTracker.Observer("records") {
    override fun onInvalidated(tables:Set<String>) {
     when(phase.get()) {
@@ -150,13 +151,33 @@ class CompletedTripFinancialStoreTest {
     }
    }
   }
-  // Open both persistent clients before registering the observer. Room's
-  // multi-instance service and invalidation triggers are initialized lazily.
+  val overlayHandshakeObserver=object:androidx.room.InvalidationTracker.Observer("records") {
+   override fun onInvalidated(tables:Set<String>) { reverseDirectionReady.countDown() }
+  }
+  // Open both persistent clients before registering observers. Room binds its
+  // multi-instance service asynchronously, so a local observer callback alone
+  // does not prove that both clients have registered with that service.
   webView.openHelper.writableDatabase
   overlay.openHelper.writableDatabase
   webView.invalidationTracker.addObserver(observer)
+  overlay.invalidationTracker.addObserver(overlayHandshakeObserver)
   try {
    val now=java.time.Instant.now().toString()
+   // Handshake WebView -> overlay before testing the opposite direction. Retry
+   // distinct commits while Room finishes binding/registering both clients.
+   var reverseDirectionRegistered=false
+   for (attempt in 0 until 40) {
+    val handshakeId="test:room-invalidation-handshake-$attempt"
+    val handshake=JSONObject().put("id",handshakeId).put("schemaVersion",1)
+     .put("createdAt",now).put("updatedAt",now).put("source","test").put("revision",1)
+     .put("data",JSONObject().put("attempt",attempt))
+    webView.records().put(StoredRecord(handshakeId,handshake.toString(),1,now))
+    if (reverseDirectionReady.await(250,java.util.concurrent.TimeUnit.MILLISECONDS)) {
+     reverseDirectionRegistered=true
+     break
+    }
+   }
+   assertTrue("Room multi-instance clients must register and deliver WebView-to-overlay invalidation",reverseDirectionRegistered)
    val readyId="test:room-invalidation-observer-ready"
    val readyEnvelope=JSONObject().put("id",readyId).put("schemaVersion",1)
     .put("createdAt",now).put("updatedAt",now).put("source","test").put("revision",1)
@@ -191,6 +212,7 @@ class CompletedTripFinancialStoreTest {
    assertEquals("WebView edits must preserve the original operation identity",operationId,recovered.getString("operationId"))
    assertEquals(2,recovered.getInt("revision"))
   } finally {
+   overlay.invalidationTracker.removeObserver(overlayHandshakeObserver)
    webView.invalidationTracker.removeObserver(observer)
    overlay.close()
    webView.close()
