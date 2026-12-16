@@ -6,8 +6,8 @@ import parity from "./fixtures/driver-workflow-parity-v1.json";
 import { browserDatabase } from "../packages/storage-browser/src/database";
 import { DexieDriverWorkflowRepository } from "../packages/storage-browser/src/driver-workflow";
 import { DexieRecordRepository } from "../packages/storage-browser/src";
-import { WorkDriverSelectionService } from "../packages/application/src/work-driver-selection-service";
-import { DriverWorkflowService } from "../packages/application/src/driver-workflow-service";
+import { WorkDriverSelectionService } from "../packages/features/work";
+import { DriverWorkflowService } from "../packages/features/work";
 import type { GpsFix } from "../packages/core/src/types";
 
 const at = "2026-11-08T10:00:00.000Z";
