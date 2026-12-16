@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LOGBOOK_WORK_EVENT_INTEGRATION } from "../packages/features/logbook";
+import { requiresDriverGpsEvidence, type DriverEvent } from "../packages/domain/src/driver-workflow";
 
 const gps = { latitude: 19.076, longitude: 72.8777, horizontalAccuracyM: 8, fixAt: "2026-11-10T04:00:00.000Z", provider: "test" };
 function event(eventType: string, expectedPriorState: string, workflowVersion?: number) {
@@ -23,7 +24,8 @@ function event(eventType: string, expectedPriorState: string, workflowVersion?: 
           outgoingStartOdometerKm: 45000, boundaryAt: "2026-11-10T04:00:00.000Z" },
       } : {}),
     },
-    gps, committedAt: "2026-11-10T04:00:01.000Z", revision: 3,
+    ...(requiresDriverGpsEvidence(eventType as DriverEvent["command"]["eventType"]) ? { gps, evidenceStatus: "verified" as const } : {}),
+    committedAt: "2026-11-10T04:00:01.000Z", revision: 3,
   };
 }
 
@@ -36,6 +38,25 @@ describe("Work to Log Book event integration", () => {
     ["cancel_ride", "going_to_pickup"],
   ])("accepts v2 %s from %s", (type, state) => {
     expect(LOGBOOK_WORK_EVENT_INTEGRATION.validatePayload(event(type, state, 2))).toBe(true);
+  });
+
+  it("accepts a newly committed v2 shift rotation without GPS evidence", () => {
+    expect(LOGBOOK_WORK_EVENT_INTEGRATION.validatePayload(event("shift_rotate", "shift_active", 2))).toBe(true);
+  });
+
+  it("continues accepting historical rotation GPS without a v2 evidence status", () => {
+    const historical = { ...event("shift_rotate", "shift_active", 2), gps };
+    expect(LOGBOOK_WORK_EVENT_INTEGRATION.validatePayload(historical)).toBe(true);
+  });
+
+  it("accepts GPS-required business events while their sidecar evidence is pending", () => {
+    const pending = { ...event("shift_start", "idle", 2), gps: undefined, evidenceStatus: "pending" as const };
+    expect(LOGBOOK_WORK_EVENT_INTEGRATION.validatePayload(pending)).toBe(true);
+  });
+
+  it("rejects a new v2 shift rotation carrying GPS evidence", () => {
+    const invalid = { ...event("shift_rotate", "shift_active", 2), gps, evidenceStatus: "verified" as const };
+    expect(LOGBOOK_WORK_EVENT_INTEGRATION.validatePayload(invalid)).toBe(false);
   });
 
   it("continues accepting legacy v1 event meanings", () => {
