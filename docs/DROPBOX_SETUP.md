@@ -42,7 +42,7 @@ No Dropbox password is entered into Sam Travels. Dropbox owns the sign-in and co
 - Android uses unique periodic WorkManager work with a connected-network constraint and bounded retries. Android may defer execution due to Doze, battery restrictions, or device policy.
 - Android background backup requires Dropbox authorization and a locally protected recovery key established by the first successful backup.
 - The PWA performs backups while open. Browser background scheduling is not reliable when the app is closed.
-- The app-level **Internet Access** policy must be enabled. Disabling it defers Dropbox requests without deleting local records, backup history, or credentials.
+- Network availability is an environmental condition; Sam Travels has no in-app Internet Access master toggle. Android background backup uses WorkManager's connected-network constraint. When offline, Dropbox work is deferred safely and can resume when connectivity returns.
 - The repository CI uses mocked Dropbox endpoints. A green CI run does not prove the Dropbox app's real OAuth redirect, account permissions, or real upload/download/revocation.
 
 ## Geocoder / Cloudflare Worker
@@ -51,9 +51,9 @@ The Geoapify reverse-geocoding proxy is a separate Cloudflare Worker concern; it
 
 Verify production with an allowlisted app origin and a real coordinate request to `POST /reverse-geocode`. Confirm a normalized `label` response, CORS behavior, and rate limiting. Never expose the Geoapify key or raw upstream response.
 
-## Acceptance still requiring a real device/account
+## Acceptance requiring a live account or physical device
 
-- Complete Dropbox authorization, upload, history listing, download, and restore with the real Sam Travels Dropbox app.
-- Verify Android Keystore persistence, process interruption, offline deferral, reboot/Doze behavior, and recovery on a physical Android device.
-- Verify PWA OAuth redirect and encrypted credential persistence on the deployed HTTPS origin.
-- Verify the production Cloudflare Worker is deployed with its secret, rate-limit binding, and actual production PWA origin allowlisted.
+- **Live software integration:** complete Dropbox authorization, encrypted upload, remote history discovery, download, and restore with a real account through the supported Sam Travels app flow. This is not a phone-only deferral; mocked CI endpoints do not satisfy it.
+- **PWA software integration:** verify OAuth redirect handling and encrypted credential persistence on the deployed HTTPS origin, with that exact origin/path registered in the Sam Travels Dropbox app.
+- **Physical Android acceptance:** verify Keystore persistence, process interruption, offline deferral, reboot/Doze behavior, and recovery on a physical Android device after software readiness.
+- **Production service configuration:** verify the Cloudflare Worker is deployed with its secret, rate-limit binding, and actual production PWA origin allowlisted.

@@ -8,6 +8,8 @@ import android.os.Bundle
 import com.getcapacitor.BridgeActivity
 
 class MainActivity : BridgeActivity() {
+    private var activityResumed = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         NativeBusinessSettingsBackup.ensureRegistered()
         NativeVehicleBackup.ensureRegistered()
@@ -37,7 +39,31 @@ class MainActivity : BridgeActivity() {
 
     override fun onResume() {
         super.onResume()
-        resumeEnabledOverlayFromForeground()
+        activityResumed = true
+        scheduleForegroundOverlayResume()
+    }
+
+    override fun onPause() {
+        activityResumed = false
+        super.onPause()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) scheduleForegroundOverlayResume()
+    }
+
+    /** Android requires a visible Activity for a while-in-use location FGS start; window focus/top-resumed are not required. */
+    internal fun isForegroundEligibleForLocationService(): Boolean = activityResumed
+
+    private fun scheduleForegroundOverlayResume() {
+        // Start synchronously from the Activity callback that establishes the
+        // visible-Activity eligibility required by Android's while-in-use location rule.
+        // Deferring this work can let the Activity leave that eligible state before
+        // DriverOverlayService calls startForeground().
+        if (isForegroundEligibleForLocationService()) {
+            resumeEnabledOverlayFromForeground()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -53,16 +79,21 @@ class MainActivity : BridgeActivity() {
      */
     private fun resumeEnabledOverlayFromForeground() {
         val preferences = getSharedPreferences("sam_travels_driver_overlay", MODE_PRIVATE)
-        if (!preferences.getBoolean("overlay_enabled", false) || !android.provider.Settings.canDrawOverlays(this)) return
+        if (!isForegroundEligibleForLocationService() ||
+            !preferences.getBoolean("overlay_enabled", false) ||
+            !preferences.getBoolean("boot_resume_deferred", false) ||
+            !android.provider.Settings.canDrawOverlays(this)) return
         val hasLocation = checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
             checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
         if (!hasLocation) return
         try {
             val service = Intent(this, DriverOverlayService::class.java)
             if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(service) else startService(service)
-            preferences.edit().putBoolean("boot_resume_deferred", false).commit()
+            // The service clears the deferred marker only after startForeground()
+            // succeeds. startForegroundService() returning does not prove that the
+            // asynchronous service startup passed Android's while-in-use checks.
         } catch (_: Exception) {
-            preferences.edit().putBoolean("boot_resume_deferred", true).commit()
+            // Keep the deferred marker: the user can retry by reopening the app.
         }
     }
 

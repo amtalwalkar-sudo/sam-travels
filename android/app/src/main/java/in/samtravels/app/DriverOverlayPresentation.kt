@@ -25,7 +25,7 @@ import java.util.concurrent.Executor
  */
 internal class DriverOverlayPresentation(
     private val context: Context,
-    private val db: LocalDatabase,
+    private val workflow: DriverWorkflowEngine,
     private val executor: Executor,
     private val main: Handler,
     private val swipePresentation: DriverSwipePresentationContract,
@@ -92,7 +92,7 @@ internal class DriverOverlayPresentation(
         }
         val header = TextView(context).apply {
             text = "Sam Travels · Driver"
-            textSize = visual.headingSp
+            contentDescription = "Sam Travels driver controls"; textSize = visual.headingSp
             setTextColor(visual.textStrong)
         }
         status = header
@@ -239,10 +239,10 @@ internal class DriverOverlayPresentation(
         cancelButton = cancel
         content.addView(cancel)
 
-        cancellationFeePanel = DriverCancellationFeePanel(context, db, executor, main) { message ->
+        cancellationFeePanel = DriverCancellationFeePanel(context, workflow, executor, main) { message ->
             onRefresh(message)
         }.also { it.attach(content) }
-        tripFinancialPanel = DriverTripFinancialPanel(context, db, executor, main) { message ->
+        tripFinancialPanel = DriverTripFinancialPanel(context, workflow, executor, main) { message ->
             onRefresh(message)
         }.also { it.attach(content) }
         recoveryButton = Button(context).apply {
@@ -295,11 +295,14 @@ internal class DriverOverlayPresentation(
         canSwipe: Boolean,
         feeTripId: String?,
         feePaise: Long?,
+        feeDraftRevision: Int,
         feeCanSubmit: Boolean,
         completedFinancialForms: List<org.json.JSONObject>,
         message: String?,
     ) {
-        if (state == "idle") {
+        // A native command can remain pending or require attention while the
+        // workflow itself is idle. Keep the overlay alive until recovery settles.
+        if (state == "idle" && !pending && !expiredPending) {
             removePanel()
             return
         }
@@ -334,7 +337,7 @@ internal class DriverOverlayPresentation(
         cancelButton?.visibility = if (state == "going_to_pickup") View.VISIBLE else View.GONE
         cancelButton?.isEnabled = !pending && !financialPending && state == "going_to_pickup"
         cancellationFeePanel?.render(
-            feeTripId, feePaise, financialPending, feeCanSubmit,
+            feeTripId, feePaise, feeDraftRevision, financialPending, feeCanSubmit,
             window, panel, panelParams,
         )
         tripFinancialPanel?.render(completedFinancialForms, financialPending, window, panel, panelParams)

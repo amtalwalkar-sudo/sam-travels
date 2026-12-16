@@ -15,8 +15,8 @@ import java.math.BigDecimal
 import java.util.concurrent.Executor
 
 /** Native presentation adapter for the shared work.trip-completed-financials v1 definition. */
-class DriverTripFinancialPanel(
- private val context:Context, private val db:LocalDatabase, private val executor:Executor,
+internal class DriverTripFinancialPanel(
+ private val context:Context, private val workflow:DriverWorkflowEngine, private val executor:Executor,
  private val main:Handler, private val onRefresh:(String)->Unit,
 ) {
  private val visual=DriverPresentationContract.fromAssets(context)
@@ -66,13 +66,17 @@ class DriverTripFinancialPanel(
   private var hasLocalEdits=false
   // A periodic Room refresh must not collapse an optional section the driver opened.
   private var optionalVisibilityTouched=false
+  private var draftRevision=0
+  @Volatile private var workingCopyRevision=0
+  private var submissionInFlight=false
+  private val status=TextView(context).apply{textSize=visual.labelSp;setTextColor(visual.state("pending").text)}
 
   init {
    root.addView(title);root.addView(fare,LinearLayout.LayoutParams(-1,dp(visual.fieldHeight)))
    root.addView(optionalToggle);root.addView(optional)
    optional.addView(toll,LinearLayout.LayoutParams(-1,dp(48)));optional.addView(tollPayer)
    optional.addView(parking,LinearLayout.LayoutParams(-1,dp(48)));optional.addView(parkingPayer)
-   root.addView(submit)
+   root.addView(submit);root.addView(status)
    optionalToggle.setOnClickListener{optionalVisibilityTouched=true;optional.visibility=if(optional.visibility==View.VISIBLE)View.GONE else View.VISIBLE}
    listOf(fare,toll,parking).forEach{it.addTextChangedListener(object:TextWatcher{
     override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
@@ -89,6 +93,7 @@ class DriverTripFinancialPanel(
   fun render(copy:JSONObject) {
    val values=copy.optJSONObject("values")?:JSONObject()
    if(!hasLocalEdits){
+    workingCopyRevision=copy.optInt("revision",workingCopyRevision)
     suppress=true
     setText(fare,format(values,"farePaise"));setText(toll,format(values,"tollPaise"));setText(parking,format(values,"parkingPaise"))
     selectPayer(tollPayer,values.optString("tollPayer"));selectPayer(parkingPayer,values.optString("parkingPayer"))
@@ -109,12 +114,7 @@ class DriverTripFinancialPanel(
   private fun selectPayer(spinner:Spinner,value:String){spinner.setSelection(when(value){"driver"->1;"customer"->2;else->0})}
   private fun setText(input:EditText,value:String){if(!input.hasFocus()&&input.text.toString()!=value)input.setText(value)}
   private fun format(values:JSONObject,key:String):String=if(values.has(key))BigDecimal.valueOf(values.optLong(key),2).setScale(2).toPlainString()else ""
-  private fun parse(value:String):Long?{
-   val parts=value.split(".")
-   if(value.isEmpty()||parts.size>2||parts[0].isEmpty()||!parts[0].all{it in '0'..'9'}||
-      (parts.size==2&&(parts[1].length>2||!parts[1].all{it in '0'..'9'})))return null
-   return runCatching{BigDecimal(value).movePointRight(2).longValueExact()}.getOrNull()?.takeIf{it>=0L}
-  }
+  private fun parse(value:String):Long? = workflow.parseFinancialAmountToPaise(value)
   private fun payer(spinner:Spinner):String?=when(spinner.selectedItemPosition){1->"driver";2->"customer";else->null}
   private fun values():JSONObject{
    val result=JSONObject();parse(fare.text.toString())?.let{result.put("farePaise",it)}
@@ -122,11 +122,11 @@ class DriverTripFinancialPanel(
    parse(parking.text.toString())?.let{result.put("parkingPaise",it);payer(parkingPayer)?.let{p->result.put("parkingPayer",p)}}
    return result
   }
-  private fun canSubmit():Boolean{
+  private fun canSubmit():Boolean {
    if(parse(fare.text.toString())==null)return false
    if(toll.text.isNotEmpty()&&(parse(toll.text.toString())==null||payer(tollPayer)==null))return false
    if(parking.text.isNotEmpty()&&(parse(parking.text.toString())==null||payer(parkingPayer)==null))return false
-   return true
+   return workflow.canSubmitTripFinancials(tripId, values())
   }
   private fun refreshSubmitState(){
    // Render and text edits must immediately reflect validation. Spinner
@@ -136,20 +136,46 @@ class DriverTripFinancialPanel(
    submit.post{submit.isEnabled=canSubmit()}
   }
   private fun persistDraft(){
+   if(submissionInFlight)return
+   val revision=++draftRevision
+   val malformedNonEmptyAmount=listOf(fare,toll,parking).any{input->
+    input.text.isNotEmpty()&&parse(input.text.toString())==null
+   }
+   if(malformedNonEmptyAmount){
+    status.text="Invalid amount · saved draft unchanged"
+    status.setTextColor(visual.state("error").text)
+    refreshSubmitState()
+    return
+   }
    val current=values()
-   executor.execute{runCatching{DriverTripFinancialStore.updateDraft(db,tripId,current)}}
+   status.text="Saving draft…";status.setTextColor(visual.state("pending").text)
+   executor.execute{
+    val result=runCatching{workflow.updateTripFinancialDraft(tripId,current,workingCopyRevision)}
+    val failure=result.exceptionOrNull()
+    if(failure==null)workingCopyRevision=result.getOrThrow()
+    main.post{
+     if(revision!=draftRevision||submissionInFlight)return@post
+     if(failure?.message=="form_copy_revision_conflict"){hasLocalEdits=false;onRefresh("Draft changed in the app; restoring the latest saved version")}
+     status.text=if(failure==null)"Draft saved" else "Draft not saved · "+(failure.message?:"retry")
+     status.setTextColor(visual.state(if(failure==null)"pending" else "error").text)
+    }
+   }
    refreshSubmitState()
   }
   private fun submit(){
+   if(submissionInFlight)return
    if(!canSubmit()){onRefresh("Enter Fare and select a payer for each Toll/Parking amount");return}
-   val current=values();submit.isEnabled=false
+   val current=values();submissionInFlight=true;setFormEnabled(false);status.text="Submitting…";submit.isEnabled=false
    executor.execute{
     try{
-     DriverTripFinancialStore.updateDraft(db,tripId,current)
-     DriverTripFinancialStore.submit(db,tripId,current)
-     main.post{onRefresh("Fare and trip financials submitted")}
-    }catch(error:Exception){main.post{onRefresh("Trip financials not submitted · "+(error.message?:"retry"))}}
+     workflow.submitTripFinancialForm(tripId,current,workingCopyRevision)
+     main.post{status.text="Trip financials submitted";status.setTextColor(visual.state("pending").text);onRefresh("Fare and trip financials submitted")}
+    }catch(error:Exception){main.post{submissionInFlight=false;hasLocalEdits=false;setFormEnabled(true);status.text="Not submitted · "+(error.message?:"retry");status.setTextColor(visual.state("error").text);refreshSubmitState();onRefresh("Trip financials not submitted · "+(error.message?:"retry"))}}
    }
+  }
+  private fun setFormEnabled(enabled:Boolean){
+   fare.isEnabled=enabled;toll.isEnabled=enabled;parking.isEnabled=enabled
+   tollPayer.isEnabled=enabled;parkingPayer.isEnabled=enabled;optionalToggle.isEnabled=enabled
   }
   private fun dp(value:Int)=(value*context.resources.displayMetrics.density).toInt()
  }

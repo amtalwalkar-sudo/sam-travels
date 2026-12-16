@@ -12,6 +12,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.json.JSONObject
 import java.time.Instant
 
 /** Exercises the real overlay gesture, service command path, GPS callback and Room commit. */
@@ -152,6 +153,17 @@ class DriverOverlayWorkflowAcceptanceTest : DriverOverlayServicePresentationTest
                     }
                     val command = intent.getJSONObject("command")
                     val eventId = command.getString("eventId")
+                    if (eventType == "trip_create" && index == 2) {
+                        val continuations = db.records().list().filter {
+                            it.id.startsWith("work:trip-financial-continuation:")
+                        }
+                        assertEquals("The post-cancellation trip must consume exactly one submitted continuation",
+                            1, continuations.size)
+                        val continuation = JSONObject(continuations.single().json).getJSONObject("data")
+                        assertEquals("attempting", continuation.getString("status"))
+                        assertEquals("The explicit next-trip gesture must bind its event to the continuation",
+                            eventId, continuation.getString("attemptEventId"))
+                    }
                     assertTrue("Each transition has a stable unique event ID", eventIds.add(eventId))
                     val transitionAt = Instant.parse(command.getString("transitionAt"))
                     val fix = Location("gps").apply {
@@ -187,6 +199,14 @@ class DriverOverlayWorkflowAcceptanceTest : DriverOverlayServicePresentationTest
                     assertEquals("$eventType must leave no event-scoped GPS listener registered",
                         0, locationSource.activeListenerCount())
                     val event = DriverWorkflowStore.listEvents(db).single { it.optString("eventId") == eventId }
+                    if (eventType == "trip_create" && index == 2) {
+                        val continuation = db.records().list().single {
+                            it.id.startsWith("work:trip-financial-continuation:")
+                        }
+                        val data = JSONObject(continuation.json).getJSONObject("data")
+                        assertEquals("completed", data.getString("status"))
+                        assertEquals(eventId, data.getString("completedEventId"))
+                    }
                     val gps = event.getJSONObject("gps")
                     assertEquals(eventType, event.getJSONObject("command").getString("eventType"))
                     assertTrue("Each accepted event has a distinct fix timestamp", fixTimes.add(gps.getString("fixAt")))

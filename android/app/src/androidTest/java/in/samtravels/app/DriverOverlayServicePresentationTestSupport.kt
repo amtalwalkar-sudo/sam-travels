@@ -31,7 +31,6 @@ abstract class DriverOverlayServicePresentationTestSupport {
             .getRunningServices(100).any {
                 it.service.className == DriverOverlayService::class.java.name
             }
-
     protected fun swipeAt(ui: UiAutomation, fromX: Int, fromY: Int, toX: Int, toY: Int) {
         val downTime = SystemClock.uptimeMillis()
         val events = mutableListOf(
@@ -60,7 +59,6 @@ abstract class DriverOverlayServicePresentationTestSupport {
             events.forEach(MotionEvent::recycle)
         }
     }
-
     protected fun cancelSwipeAt(ui: UiAutomation, fromX: Int, fromY: Int, toX: Int, toY: Int) {
         val downTime = SystemClock.uptimeMillis()
         val events = listOf(
@@ -77,7 +75,6 @@ abstract class DriverOverlayServicePresentationTestSupport {
             events.forEach(MotionEvent::recycle)
         }
     }
-
     protected fun tapAt(ui: UiAutomation, x: Int, y: Int) {
         val downTime = SystemClock.uptimeMillis()
         val down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, x.toFloat(), y.toFloat(), 0).apply {
@@ -94,20 +91,18 @@ abstract class DriverOverlayServicePresentationTestSupport {
             up.recycle()
         }
     }
-
     protected fun shell(ui: UiAutomation, command: String): String =
         ParcelFileDescriptor.AutoCloseInputStream(ui.executeShellCommand(command)).bufferedReader().use { it.readText() }
 
     private fun latestOverlayServiceInstance(ui: UiAutomation): String? {
-        val logs = shell(ui, "logcat -d -s DriverOverlayService:I | grep 'service_created' | tail -n 1")
-        return Regex("instance=([0-9]+)").find(logs)?.groupValues?.get(1)
+        val logs = shell(ui, "logcat -d -s DriverOverlayService:I")
+        return Regex("instance=([0-9]+)").find(logs.lineSequence().lastOrNull { "service_created" in it }.orEmpty())?.groupValues?.get(1)
     }
 
     private fun overlayServiceDestroyed(ui: UiAutomation, instance: String?): Boolean {
         if (instance == null) return true
-        return shell(ui, "logcat -d -s DriverOverlayService:I | grep 'service_destroyed instance=$instance'").isNotBlank()
+        return shell(ui, "logcat -d -s DriverOverlayService:I").lineSequence().any { "service_destroyed instance=$instance" in it }
     }
-
 
     protected fun allNodes(ui: UiAutomation): List<AccessibilityNodeInfo> {
         val result = mutableListOf<AccessibilityNodeInfo>()
@@ -134,12 +129,11 @@ abstract class DriverOverlayServicePresentationTestSupport {
                 for (index in 0 until node.childCount) visit(node.getChild(index))
             }
             visit(window.root)
-            // The overlay header is a live status field and is replaced with
-            // "Sam Travels · <workflow state> · r<revision>" after the first
-            // render. Identify the native window by its stable minimize control
-            // plus the status-header prefix, not the transient initial header text.
+            // The header is also the live recovery/status field, so its visible
+            // text is intentionally mutable. Use its stable accessibility identity
+            // plus the native-only minimize control to identify this WindowManager window.
             val hasOverlayHeader = nodes.any {
-                it.text?.toString()?.startsWith("Sam Travels · ") == true
+                it.contentDescription?.toString() == "Sam Travels driver controls"
             }
             val hasMinimizeControl = nodes.any {
                 it.contentDescription?.toString() == "Minimize controls" ||
@@ -194,7 +188,6 @@ abstract class DriverOverlayServicePresentationTestSupport {
         viewport.getBoundsInScreen(viewportBounds)
         return viewportBounds.contains(targetBounds.centerX(), targetBounds.centerY())
     }
-
     protected fun scrollToNode(ui: UiAutomation, predicate: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
         repeat(16) {
             val nodes = allNodes(ui)
@@ -210,7 +203,6 @@ abstract class DriverOverlayServicePresentationTestSupport {
         }
         return findNode(ui, predicate)
     }
-
     protected fun clickText(ui: UiAutomation, text: String) {
         assertTrue("Overlay control '$text' must respond to click; hierarchy=${describeNodes(ui)}", waitUntil {
             val target = scrollToNode(ui) {
@@ -219,7 +211,6 @@ abstract class DriverOverlayServicePresentationTestSupport {
             target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
         })
     }
-
     protected fun setText(ui: UiAutomation, description: String, value: String) {
         assertTrue("Overlay input '$description' must accept text", waitUntil {
             val node = scrollToNode(ui) {
@@ -230,14 +221,12 @@ abstract class DriverOverlayServicePresentationTestSupport {
             })
         })
     }
-
     protected fun spinners(ui: UiAutomation): List<AccessibilityNodeInfo> =
         allNodes(ui).filter { it.className?.toString() == "android.widget.Spinner" }.distinctBy { node ->
             val bounds = android.graphics.Rect()
             node.getBoundsInScreen(bounds)
             bounds.flattenToString()
         }
-
     protected fun choosePayer(ui: UiAutomation, index: Int, label: String) {
         assertTrue("Payer spinner $index must be attached", waitUntil {
             val spinner = spinners(ui).getOrNull(index) ?: return@waitUntil false
@@ -251,8 +240,6 @@ abstract class DriverOverlayServicePresentationTestSupport {
         })
         clickText(ui, label)
     }
-
-
     protected fun restartOverlayService(app: Context) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {
@@ -269,7 +256,6 @@ abstract class DriverOverlayServicePresentationTestSupport {
             isOverlayServiceRunning(app)
         })
     }
-
     protected fun withAttachedOverlay(
         tripId: String,
         prepare: (LocalDatabase, String) -> Unit,
@@ -289,6 +275,13 @@ abstract class DriverOverlayServicePresentationTestSupport {
         shell(ui, "appops set ${app.packageName} SYSTEM_ALERT_WINDOW allow")
         shell(ui, "pm grant ${app.packageName} android.permission.ACCESS_FINE_LOCATION")
         shell(ui, "pm grant ${app.packageName} android.permission.ACCESS_COARSE_LOCATION")
+        assertTrue(
+            "Overlay fixture requires a granted foreground location permission",
+            app.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED ||
+                app.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED,
+        )
         val overlayPreferences = app.getSharedPreferences("sam_travels_driver_overlay", Context.MODE_PRIVATE)
         val previousOverlayEnabled = overlayPreferences.getBoolean("overlay_enabled", false)
         val previousActivationPending = overlayPreferences.getBoolean("overlay_activation_pending", false)
@@ -298,10 +291,10 @@ abstract class DriverOverlayServicePresentationTestSupport {
         assertTrue("Previous overlay service must finish teardown before fixture setup", waitUntil(10_000) {
             !isOverlayServiceRunning(app) && overlayServiceDestroyed(ui, previousServiceInstance)
         })
-        // Prevent MainActivity.onResume from racing the explicit fixture start
-        // with a persisted production auto-resume preference from an earlier test.
-        overlayPreferences.edit().putBoolean("overlay_enabled", false)
-            .putBoolean("overlay_activation_pending", false).putBoolean("boot_resume_deferred", false).commit()
+        // Exercise the production foreground-resume path after Android reports that
+        // the host Activity has acquired window focus and is eligible for a location FGS.
+        overlayPreferences.edit().putBoolean("overlay_enabled", true)
+            .putBoolean("overlay_activation_pending", false).putBoolean("boot_resume_deferred", true).commit()
         app.deleteDatabase(isolatedDatabaseName)
         val db = Room.databaseBuilder(app, LocalDatabase::class.java, isolatedDatabaseName)
             .addMigrations(LocalDatabase.MIGRATION_1_2, LocalDatabase.MIGRATION_2_3)
@@ -324,19 +317,40 @@ abstract class DriverOverlayServicePresentationTestSupport {
             db.records().put(StoredRecord("driver-state", JSONObject().put("value", active).toString(), 1, now))
             prepare(db, now)
             NativeStartupRecovery.invalidate(db)
+            // The app declares MainActivity as singleTask. Clear any stale task instance
+            // left by earlier instrumentation cases, then use the same direct
+            // startActivitySync + exact-instance focus wait as reboot recovery.
+            // The production callback also requires Android's top-resumed lifecycle
+            // callback; assert that same authoritative Activity state rather than
+            // parsing emulator-specific dumpsys output.
+            shell(ui, "logcat -c")
             val startedActivity = instrumentation.startActivitySync(
-                Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                Intent(app, MainActivity::class.java).addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK,
+                ),
             ) as MainActivity
             activity = startedActivity
-            instrumentation.runOnMainSync {
-                val intent = Intent(startedActivity, DriverOverlayService::class.java)
-                if (Build.VERSION.SDK_INT >= 26) startedActivity.startForegroundService(intent) else startedActivity.startService(intent)
+            val activityForegroundEligible = waitUntil(10_000) {
+                startedActivity.isForegroundEligibleForLocationService()
             }
+            assertTrue(
+                "MainActivity must be resumed and visible before location FGS startup",
+                activityForegroundEligible,
+            )
+            // The Activity, not instrumentation, starts the location service.
+            assertTrue("Production foreground-resume callback must start the real location service",
+                waitUntil(10_000) { isOverlayServiceRunning(app) })
+            assertTrue("Deferred recovery must clear only after the service enters foreground",
+                waitUntil(5_000) {
+                    !overlayPreferences.getBoolean("boot_resume_deferred", true)
+                })
             // CI emulators can take longer than the default polling window to
             // finish native startup recovery and expose the attached form window.
             val attached = waitUntil(20_000) {
                 if (expectedFormLabel == null) {
-                    findNode(ui) { it.text?.toString()?.startsWith("Sam Travels ·") == true } != null
+                    findOverlayNode(ui) {
+                        it.contentDescription?.toString() == "Sam Travels driver controls"
+                    } != null
                 } else {
                     findNode(ui) { it.text?.toString()?.contains(expectedFormLabel) == true } != null
                 }

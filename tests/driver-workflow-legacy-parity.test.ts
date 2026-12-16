@@ -1,5 +1,5 @@
 import "fake-indexeddb/auto";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DriverIntent } from "../packages/domain/src/driver-workflow";
 import type { DriverTransitionCommand, DriverWorkflowState } from "../packages/core/src/commands";
 import parity from "./fixtures/driver-workflow-parity-v1.json";
@@ -7,6 +7,7 @@ import { browserDatabase } from "../packages/storage-browser/src/database";
 import { DexieDriverWorkflowRepository } from "../packages/storage-browser/src/driver-workflow";
 import { DexieRecordRepository } from "../packages/storage-browser/src";
 import { WorkDriverSelectionService } from "../packages/application/src/work-driver-selection-service";
+import { DriverWorkflowService } from "../packages/application/src/driver-workflow-service";
 import type { GpsFix } from "../packages/core/src/types";
 
 const at = "2026-11-08T10:00:00.000Z";
@@ -74,7 +75,23 @@ describe("legacy workflow commands and invalid-transition PWA/Room parity", () =
         const intent = legacyCommand(eventType, snapshot.state, snapshot.revision, row.id + "-" + eventType);
         await repository.queueIntent(intent);
         snapshot = await repository.completeIntent(intent.command.eventId, gps, at);
-        expect(snapshot.state, row.id + ":" + eventType).toBe(row.expectedStates[index]);
+        const expected = parity.commandTransitionCases.find(item => item.eventType === eventType);
+        expect(expected, eventType).toBeDefined();
+        if (!expected) throw new Error("parity_fixture_command_missing:" + eventType);
+        expect(snapshot.state, row.id + ":" + eventType).toBe(expected.to);
+        const event = (await repository.listEvents()).find(item => item.eventId === intent.command.eventId);
+        expect(event).toBeDefined();
+        if (!event) throw new Error("parity_event_missing:" + intent.command.eventId);
+        expect(event.command.expectedPriorState).toBe(expected.from);
+        expect(event.command.workflowVersion ?? 1).toBe(expected.workflowVersion);
+        expect(event.revision).toBe(snapshot.revision);
+        expect(event.revision).toBe(intent.command.expectedRevision + 1);
+        const outbox = await browserDatabase.driverOutbox.get("driver-state:" + event.revision);
+        expect(outbox).toMatchObject({
+          id: "driver-state:" + event.revision, eventId: intent.command.eventId,
+          revision: event.revision, delivered: false, integrationId: "logbook.work-driver-events.v1",
+          eventName: "work.driver-event-committed",
+        });
       }
       expect(snapshot.revision, row.id).toBe(row.expectedRevision);
       expect(await repository.listEvents()).toHaveLength(2);
@@ -113,4 +130,75 @@ describe("legacy workflow commands and invalid-transition PWA/Room parity", () =
       expect(await browserDatabase.driverOutbox.count()).toBe(0);
     }
   });
+
+  it("retries both legacy terminal aliases after durable needs-attention recovery", async () => {
+    for (const row of parity.legacyCommandCases) {
+      await browserDatabase.close();
+      await browserDatabase.delete();
+      await browserDatabase.open();
+      let repository = await prepare("shift_active");
+      let snapshot = await repository.getSnapshot();
+
+      for (let index = 0; index < row.commands.length; index += 1) {
+        const eventType = row.commands[index] as "trip_start" | "trip_end" | "ride_cancel";
+        const id = row.id + "-retry-" + eventType;
+        const transitionAt = new Date(Date.now() - 1_000 + index * 250).toISOString();
+        const originalIntent = legacyCommand(eventType, snapshot.state, snapshot.revision, id);
+        const intent: DriverIntent = {
+          ...originalIntent,
+          command: { ...originalIntent.command, transitionAt },
+          createdAt: transitionAt,
+          updatedAt: transitionAt,
+        };
+        const fix: GpsFix = { ...gps, fixAt: transitionAt };
+        await repository.queueIntent(intent);
+        await repository.markNeedsAttention(id, "location_unavailable");
+
+        // Reopen IndexedDB before retrying the persisted needs-attention intent.
+        await browserDatabase.close();
+        await browserDatabase.open();
+        repository = new DexieDriverWorkflowRepository();
+        expect(await repository.getIntent(id)).toMatchObject({
+          status: "needs_attention",
+          reason: "location_unavailable",
+        });
+
+        const capture = vi.fn(async (requestedAt: string) => {
+          expect(requestedAt).toBe(transitionAt);
+          return fix;
+        });
+        const service = new DriverWorkflowService(repository, { capture });
+        const result = await service.retry(id);
+        expect(result.status).toBe("recorded");
+        expect(capture).toHaveBeenCalledTimes(1);
+        expect(await repository.getIntent(id)).toMatchObject({ status: "recorded" });
+
+        const expected = parity.commandTransitionCases.find(item => item.eventType === eventType);
+        expect(expected, eventType).toBeDefined();
+        if (!expected) throw new Error("parity_fixture_command_missing:" + eventType);
+        snapshot = await repository.getSnapshot();
+        expect(snapshot.state, row.id + ":" + eventType).toBe(expected.to);
+        const event = (await repository.listEvents()).find(item => item.eventId === id);
+        expect(event).toBeDefined();
+        if (!event) throw new Error("parity_event_missing:" + id);
+        expect(event.command.expectedPriorState).toBe(expected.from);
+        expect(event.command.workflowVersion ?? 1).toBe(expected.workflowVersion);
+        expect(event.revision).toBe(snapshot.revision);
+        expect(event.revision).toBe(intent.command.expectedRevision + 1);
+        expect(await browserDatabase.driverOutbox.get("driver-state:" + event.revision)).toMatchObject({
+          id: "driver-state:" + event.revision,
+          eventId: id,
+          revision: event.revision,
+          delivered: false,
+          integrationId: "logbook.work-driver-events.v1",
+          eventName: "work.driver-event-committed",
+        });
+      }
+
+      expect(snapshot.revision, row.id).toBe(row.expectedRevision);
+      expect(await repository.listEvents()).toHaveLength(2);
+      expect(await browserDatabase.driverOutbox.count()).toBe(2);
+    }
+  });
+
 });

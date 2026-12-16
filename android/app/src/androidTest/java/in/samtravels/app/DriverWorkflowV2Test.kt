@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -15,6 +16,36 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class DriverWorkflowV2Test {
+    private val parityCases by lazy {
+        val fixture = JSONObject(InstrumentationRegistry.getInstrumentation().context.assets
+            .open("driver-workflow-parity-v1.json").bufferedReader().use { it.readText() })
+        fixture.getJSONArray("commandTransitionCases")
+    }
+
+    private fun assertCommandParity(eventType: String, eventId: String, expectedPriorState: String, next: JSONObject) {
+        val expected = (0 until parityCases.length()).map { parityCases.getJSONObject(it) }
+            .first { it.getString("eventType") == eventType }
+        assertEquals(expected.getString("from"), expectedPriorState)
+        assertEquals(expected.getString("to"), next.getString("state"))
+        val event = DriverWorkflowStore.listEvents(db).single { it.optString("eventId") == eventId }
+        val command = event.getJSONObject("command")
+        val revision = next.getInt("revision")
+        assertEquals(eventType, command.getString("eventType"))
+        assertEquals(expectedPriorState, command.getString("expectedPriorState"))
+        assertEquals(expected.getInt("workflowVersion"), command.optInt("workflowVersion", 1))
+        assertEquals(revision, event.getInt("revision"))
+        assertEquals(command.getInt("expectedRevision") + 1, revision)
+        val outboxRow = db.records().get("driver-outbox:$revision")
+            ?: throw AssertionError("missing_driver_outbox:$revision")
+        val outbox = JSONObject(outboxRow.json)
+        assertEquals("driver-state:$revision", outbox.getString("id"))
+        assertEquals(eventId, outbox.getString("eventId"))
+        assertEquals(revision, outbox.getInt("revision"))
+        assertEquals("logbook.work-driver-events.v1", outbox.getString("integrationId"))
+        assertEquals("work.driver-event-committed", outbox.getString("eventName"))
+        assertFalse(outbox.getBoolean("delivered"))
+    }
+
     private val db=Room.inMemoryDatabaseBuilder(
         ApplicationProvider.getApplicationContext<Context>(),LocalDatabase::class.java,
     ).allowMainThreadQueries().build()
@@ -81,7 +112,9 @@ class DriverWorkflowV2Test {
                 else->null
             }
             DriverWorkflowStore.queue(db,v2Command(id,event,state,revision,odometer))
-            return DriverWorkflowStore.complete(db,id,gps())
+            val next = DriverWorkflowStore.complete(db,id,gps())
+            assertCommandParity(event,id,state,next)
+            return next
         }
 
         val started=run("shift-v2","shift_start","idle",0)
@@ -261,10 +294,12 @@ class DriverWorkflowV2Test {
         fun complete(id:String,event:String,state:String,revision:Int,at:String,
             odometer:JSONObject?=null,rotation:JSONObject?=null):JSONObject {
             DriverWorkflowStore.queue(db,command(id,event,state,revision,at,odometer,rotation),java.time.Instant.parse(at))
-            return DriverWorkflowStore.complete(db,id,
+            val next = DriverWorkflowStore.complete(db,id,
                 JSONObject().put("latitude",19.076).put("longitude",72.8777).put("horizontalAccuracyM",8)
                     .put("fixAt",at).put("provider","deferred-boundary-test"),
                 java.time.Instant.parse(at).plusSeconds(1))
+            assertCommandParity(event,id,state,next)
+            return next
         }
 
         complete("boundary-shift-start","shift_start","idle",0,startedAt,
