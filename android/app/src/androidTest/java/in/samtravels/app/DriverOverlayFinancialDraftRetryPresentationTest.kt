@@ -80,4 +80,53 @@ class DriverOverlayFinancialDraftRetryPresentationTest : DriverOverlayServicePre
             } != null)
         }
     }
+
+    @Test fun malformedCompletedTripAmountDoesNotOverwriteTheLastValidRoomDraft() {
+        val tripId = "overlay-financial-invalid-input"
+        withAttachedOverlay(tripId, { db, now ->
+            DriverTripFinancialStore.createPendingObligation(db, tripId, "overlay-financial-invalid-event", now, null)
+            DriverTripFinancialStore.ensureDraft(db, tripId)
+            DriverTripFinancialStore.updateDraft(db, tripId, JSONObject().put("farePaise", 1234L))
+        }) { ui, db ->
+            val copyId = "__sam_travels_form_working_copy__:work.trip-completed-financials:$tripId"
+            setText(ui, "Fare (₹)", "1.234")
+            assertTrue("Malformed non-empty Fare must be reported without saving an incomplete replacement", waitUntil {
+                findNode(ui) { it.text?.toString()?.contains("Invalid amount") == true } != null
+            })
+            assertEquals("The last valid Fare must remain durable", 1234L,
+                JSONObject(db.records().get(copyId)!!.json).getJSONObject("data")
+                    .getJSONObject("values").getLong("farePaise"))
+            assertTrue("The driver's malformed edit must remain visible for correction", findNode(ui) {
+                it.contentDescription?.toString() == "Fare (₹)" && it.text?.toString() == "1.234"
+            } != null)
+        }
+    }
+
+    @Test fun malformedCancellationFeeDoesNotClearTheLastValidRoomDraft() {
+        val tripId = "overlay-cancel-invalid-input"
+        withAttachedOverlay(tripId, { db, now ->
+            DriverCancellationFeeStore.createPendingObligation(
+                db, tripId, "overlay-cancel-invalid-event", now,
+                JSONObject().put("schemaVersion", 1).put("shiftId", "test-shift")
+                    .put("driverId", "test-driver").put("assignmentId", "test-assignment")
+                    .put("vehicleId", "feature:vehicle:test").put("operationalDate", "2026-12-15"),
+            )
+            DriverCancellationFeeStore.ensureCancellationFeeDraft(db, tripId)
+            DriverCancellationFeeStore.updateCancellationFeeDraft(db, tripId, 1234L)
+        }, expectedFormLabel = "Cancellation fee required") { ui, db ->
+            val copyId = "__sam_travels_form_working_copy__:work.trip-cancellation-fee:$tripId"
+            setText(ui, "Required cancellation fee in rupees", "1.234")
+            assertTrue("Malformed non-empty cancellation fee must be reported without clearing the saved value", waitUntil {
+                findNode(ui) { it.text?.toString()?.contains("Invalid fee") == true } != null
+            })
+            assertEquals("The last valid cancellation fee must remain durable", 1234L,
+                JSONObject(db.records().get(copyId)!!.json).getJSONObject("data")
+                    .getJSONObject("values").getLong("cancellationFeePaise"))
+            assertTrue("The driver's malformed fee edit must remain visible for correction", findNode(ui) {
+                it.contentDescription?.toString() == "Required cancellation fee in rupees" &&
+                    it.text?.toString() == "1.234"
+            } != null)
+        }
+    }
+
 }
