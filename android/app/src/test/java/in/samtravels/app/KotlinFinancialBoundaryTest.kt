@@ -30,8 +30,7 @@ class KotlinFinancialBoundaryTest {
                 !presentation.contains("private val db: LocalDatabase"))
         listOf(tripPanel to "trip financials", cancellationPanel to "cancellation fee").forEach { (panel, label) ->
             assertTrue("$label panel must not own a Room database", !panel.contains("LocalDatabase"))
-            assertTrue("$label panel must not call persistence stores", !panel.contains("DriverTripFinancialStore.") &&
-                !panel.contains("DriverCancellationFeeStore.") && !panel.contains("NativeStartupRecovery.ensure"))
+            assertTrue("$label panel must not call persistence stores", !panel.contains("DriverCancellationFeeStore.") && !panel.contains("NativeStartupRecovery.ensure"))
         }
         assertTrue("Trip financial draft writes must be exposed by the shared engine",
             engine.contains("fun updateTripFinancialDraft(") && tripPanel.contains("workflow.updateTripFinancialDraft("))
@@ -45,8 +44,6 @@ class KotlinFinancialBoundaryTest {
         val service = File(root, "android/app/src/main/java/in/samtravels/app/DriverOverlayService.kt").readText()
         assertTrue("Overlay service must not read cancellation-fee stores directly",
             !service.contains("DriverCancellationFeeStore."))
-        assertTrue("Overlay service must not read completed-trip financial stores directly",
-            !service.contains("DriverTripFinancialStore."))
         assertTrue("Shared engine must own durable financial obligation reads",
             engine.contains("fun pendingCancellationFeeObligation(") &&
                 engine.contains("fun pendingTripFinancialObligations(") &&

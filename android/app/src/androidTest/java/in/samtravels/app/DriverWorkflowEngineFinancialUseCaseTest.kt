@@ -40,7 +40,7 @@ class DriverWorkflowEngineFinancialUseCaseTest {
     @Test fun tripFinancialDraftRecoversAcrossFreshEngineAndSubmissionReplayIsIdempotent() {
         val now = java.time.Instant.now().toString()
         DriverWorkflowIdentityTestFixtures.seed(db, "engine-financial-driver")
-        DriverTripFinancialStore.createPendingObligation(db, "engine-financial-trip", "engine-end-event", now, null)
+        DriverCancellationFeeStore.createPendingCompletedRideObligation(db, "engine-financial-trip", "engine-end-event", now, null)
         workflow.ensureTripFinancialDraft("engine-financial-trip")
 
         assertFalse(runCatching {
@@ -115,7 +115,7 @@ class DriverWorkflowEngineFinancialUseCaseTest {
     @Test fun nativeTripFinancialDraftRejectsAStalePwaRevisionWithoutOverwritingNewerValues() {
         val now = java.time.Instant.now().toString()
         DriverWorkflowIdentityTestFixtures.seed(db, "engine-trip-revision-driver")
-        DriverTripFinancialStore.createPendingObligation(db, "engine-trip-revision", "engine-trip-revision-event", now, null)
+        DriverCancellationFeeStore.createPendingCompletedRideObligation(db, "engine-trip-revision", "engine-trip-revision-event", now, null)
         val initial = workflow.ensureTripFinancialDraft("engine-trip-revision")
         assertEquals(0, initial.getInt("revision"))
 
@@ -167,7 +167,7 @@ class DriverWorkflowEngineFinancialUseCaseTest {
         try {
             val now = java.time.Instant.now().toString()
             DriverWorkflowIdentityTestFixtures.seed(durableDb, "room-trip-financial-driver")
-            DriverTripFinancialStore.createPendingObligation(
+            DriverCancellationFeeStore.createPendingCompletedRideObligation(
                 durableDb, "room-trip-financial-trip", "room-trip-financial-end-event", now, null,
             )
             val firstEngine = DriverWorkflowEngine(durableDb)
@@ -280,7 +280,7 @@ class DriverWorkflowEngineFinancialUseCaseTest {
     @Test fun tripFinancialFormUseCaseSavesCurrentValuesBeforeAtomicSubmission() {
         val now = java.time.Instant.now().toString()
         DriverWorkflowIdentityTestFixtures.seed(db, "engine-form-driver")
-        DriverTripFinancialStore.createPendingObligation(db, "engine-form-trip", "engine-form-end-event", now, null)
+        DriverCancellationFeeStore.createPendingCompletedRideObligation(db, "engine-form-trip", "engine-form-end-event", now, null)
         val initial = workflow.ensureTripFinancialDraft("engine-form-trip")
         val values = JSONObject().put("farePaise", 0L).put("parkingPaise", 125L).put("parkingPayer", "driver")
 

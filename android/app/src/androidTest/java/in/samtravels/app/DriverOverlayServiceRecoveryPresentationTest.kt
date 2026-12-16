@@ -14,8 +14,8 @@ class DriverOverlayServiceRecoveryPresentationTest : DriverOverlayServicePresent
     @Test fun overlayStartupRecoveryRetainsExpiredPendingIntentForAttention() {
         val tripId = "overlay-startup-recovery-permission"
         withAttachedOverlay(tripId, { db, now ->
-            DriverTripFinancialStore.createPendingObligation(db, tripId, "overlay-startup-financial-event", now, null)
-            DriverTripFinancialStore.ensureDraft(db, tripId)
+            DriverCancellationFeeStore.createPendingCompletedRideObligation(db, tripId, "overlay-startup-financial-event", now, null)
+            DriverCancellationFeeStore.ensureCompletedTripFinancialDraft(db, tripId)
         }) { ui, db ->
             val transitionAt = java.time.Instant.now().minusSeconds(120).toString()
             val commandId = "overlay-startup-pending-trip"
@@ -90,8 +90,8 @@ class DriverOverlayServiceRecoveryPresentationTest : DriverOverlayServicePresent
     @Test fun completedRideDraftSurvivesOverlayServiceRecreation() {
         val tripId = "overlay-service-restart-fare"
         withAttachedOverlay(tripId, { db, now ->
-            DriverTripFinancialStore.createPendingObligation(db, tripId, "overlay-service-restart-event", now, null)
-            DriverTripFinancialStore.ensureDraft(db, tripId)
+            DriverCancellationFeeStore.createPendingCompletedRideObligation(db, tripId, "overlay-service-restart-event", now, null)
+            DriverCancellationFeeStore.ensureCompletedTripFinancialDraft(db, tripId)
         }) { ui, db ->
             clickText(ui, "Add Toll / Parking")
             setText(ui, "Fare (₹)", "31.25")

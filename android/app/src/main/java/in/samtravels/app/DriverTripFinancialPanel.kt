@@ -13,6 +13,7 @@ import android.text.InputType
 import org.json.JSONObject
 import java.math.BigDecimal
 import java.util.concurrent.Executor
+import java.util.concurrent.RejectedExecutionException
 
 /** Native presentation adapter for the shared work.trip-completed-financials v1 definition. */
 internal class DriverTripFinancialPanel(
@@ -149,15 +150,24 @@ internal class DriverTripFinancialPanel(
    }
    val current=values()
    status.text="Saving draft…";status.setTextColor(visual.state("pending").text)
-   executor.execute{
-    val result=runCatching{workflow.updateTripFinancialDraft(tripId,current,workingCopyRevision)}
-    val failure=result.exceptionOrNull()
-    if(failure==null)workingCopyRevision=result.getOrThrow()
+   try {
+    executor.execute {
+     val result=runCatching{workflow.updateTripFinancialDraft(tripId,current,workingCopyRevision)}
+     val failure=result.exceptionOrNull()
+     if(failure==null)workingCopyRevision=result.getOrThrow()
+     main.post{
+      if(revision!=draftRevision||submissionInFlight)return@post
+      if(failure?.message=="form_copy_revision_conflict"){hasLocalEdits=false;onRefresh("Draft changed in the app; restoring the latest saved version")}
+      status.text=if(failure==null)"Draft saved" else "Draft not saved · "+(failure.message?:"retry")
+      status.setTextColor(visual.state(if(failure==null)"pending" else "error").text)
+     }
+    }
+   } catch(error:RejectedExecutionException) {
     main.post{
      if(revision!=draftRevision||submissionInFlight)return@post
-     if(failure?.message=="form_copy_revision_conflict"){hasLocalEdits=false;onRefresh("Draft changed in the app; restoring the latest saved version")}
-     status.text=if(failure==null)"Draft saved" else "Draft not saved · "+(failure.message?:"retry")
-     status.setTextColor(visual.state(if(failure==null)"pending" else "error").text)
+     status.text="Draft not saved · "+(error.message?:"retry")
+     status.setTextColor(visual.state("error").text)
+     refreshSubmitState()
     }
    }
    refreshSubmitState()
@@ -166,11 +176,21 @@ internal class DriverTripFinancialPanel(
    if(submissionInFlight)return
    if(!canSubmit()){onRefresh("Enter Fare and select a payer for each Toll/Parking amount");return}
    val current=values();submissionInFlight=true;setFormEnabled(false);status.text="Submitting…";submit.isEnabled=false
-   executor.execute{
-    try{
-     workflow.submitTripFinancialForm(tripId,current,workingCopyRevision)
-     main.post{status.text="Trip financials submitted";status.setTextColor(visual.state("pending").text);onRefresh("Fare and trip financials submitted")}
-    }catch(error:Exception){main.post{submissionInFlight=false;hasLocalEdits=false;setFormEnabled(true);status.text="Not submitted · "+(error.message?:"retry");status.setTextColor(visual.state("error").text);refreshSubmitState();onRefresh("Trip financials not submitted · "+(error.message?:"retry"))}}
+   try {
+    executor.execute{
+     try{
+      workflow.submitTripFinancialForm(tripId,current,workingCopyRevision)
+      main.post{status.text="Trip financials submitted";status.setTextColor(visual.state("pending").text);onRefresh("Fare and trip financials submitted")}
+     }catch(error:Exception){main.post{submissionInFlight=false;hasLocalEdits=false;setFormEnabled(true);status.text="Not submitted · "+(error.message?:"retry");status.setTextColor(visual.state("error").text);refreshSubmitState();onRefresh("Trip financials not submitted · "+(error.message?:"retry"))}}
+    }
+   } catch(error:RejectedExecutionException) {
+    main.post{
+     submissionInFlight=false
+     setFormEnabled(true)
+     status.text="Not submitted · "+(error.message?:"retry")
+     status.setTextColor(visual.state("error").text)
+     refreshSubmitState()
+    }
    }
   }
   private fun setFormEnabled(enabled:Boolean){

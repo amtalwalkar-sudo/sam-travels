@@ -274,7 +274,7 @@ object DriverWorkflowStore {
                 "end_ride" -> {
                     val tripId=current.optString("activeTripId")
                     require(tripId.isNotBlank()) { "completed_trip_identity_missing" }
-                    DriverTripFinancialStore.createPendingObligation(db,tripId,eventId,now,current.optJSONObject("tripContext"))
+                    DriverCancellationFeeStore.createPendingCompletedRideObligation(db,tripId,eventId,now,current.optJSONObject("tripContext"))
                     next.remove("tripStartedAt");next.remove("activeTripId");next.remove("tripContext")
                 }
                 "cancel_ride" -> {

@@ -23,7 +23,7 @@ class DriverWorkflowEngineFinancialAtomicityTest {
         val now = java.time.Instant.now().toString()
         val tripId = "atomic-trip-financial"
         DriverWorkflowIdentityTestFixtures.seed(db, "atomic-trip-driver")
-        DriverTripFinancialStore.createPendingObligation(db, tripId, "atomic-trip-end-event", now, null)
+        DriverCancellationFeeStore.createPendingCompletedRideObligation(db, tripId, "atomic-trip-end-event", now, null)
         val engine = DriverWorkflowEngine(db)
         engine.ensureTripFinancialDraft(tripId)
         val values = JSONObject().put("farePaise", 0L).put("tollPaise", 250L).put("tollPayer", "customer")

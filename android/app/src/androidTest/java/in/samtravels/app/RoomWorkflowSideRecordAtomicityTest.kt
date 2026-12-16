@@ -334,18 +334,18 @@ class RoomWorkflowSideRecordAtomicityTest {
                     .put("state", "shift_active").put("shiftId", "completed-financial-shift")
                     .put("shiftStartedAt", now.toString()).put("shiftStartOdometerKm", 100)
                     .put("lastConfirmedOdometerKm", 100).put("shiftContext", shiftContext), now.toString())
-                DriverTripFinancialStore.createPendingObligation(
+                DriverCancellationFeeStore.createPendingCompletedRideObligation(
                     db, tripId, "completed-financial-end-event", now.toString(),
                     JSONObject(shiftContext.toString()).put("shiftId", "completed-financial-shift")
                         .put("operationalDate", DriverWorkflowStore.operationalDateAt(now.toString())),
                 )
-                DriverTripFinancialStore.ensureDraft(db, tripId)
-                DriverTripFinancialStore.updateDraft(db, tripId, values)
+                DriverCancellationFeeStore.ensureCompletedTripFinancialDraft(db, tripId)
+                DriverCancellationFeeStore.updateCompletedTripFinancialDraft(db, tripId, values)
                 db.openHelper.writableDatabase.execSQL(boundary.trigger)
 
                 assertTrue(
                     "${boundary.name} submission write must fail",
-                    runCatching { DriverTripFinancialStore.submit(db, tripId, values) }.isFailure,
+                    runCatching { DriverCancellationFeeStore.submitCompletedTripFinancials(db, tripId, values) }.isFailure,
                 )
                 db.openHelper.writableDatabase.execSQL("DROP TRIGGER fail_completed_financial_${boundary.name}")
 
@@ -363,7 +363,7 @@ class RoomWorkflowSideRecordAtomicityTest {
                 db = databaseBuilder.build()
                 assertSubmissionRolledBack()
 
-                val submitted = DriverTripFinancialStore.submit(db, tripId, values)
+                val submitted = DriverCancellationFeeStore.submitCompletedTripFinancials(db, tripId, values)
                 assertEquals("submitted", submitted.getJSONObject("data").getString("status"))
                 assertEquals("submitted", JSONObject(db.records().get(draftId)!!.json)
                     .getJSONObject("data").getString("status"))

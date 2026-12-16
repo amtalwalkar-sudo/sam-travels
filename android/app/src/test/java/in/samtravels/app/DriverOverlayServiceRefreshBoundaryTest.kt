@@ -35,12 +35,12 @@ class DriverOverlayServiceRefreshBoundaryTest {
     fun serviceWorkRejectionIsExplicitAndLifecycleAware() {
         val service = serviceSource()
         assertTrue(service.contains("ThreadPoolExecutor.AbortPolicy()"))
-        assertTrue(service.contains("private val presentationExecutor=Executor{task->submitServiceWork{task.run()}}"))
-        val submit = service.substringAfter("private fun submitServiceWork(task:()->Unit){")
+        assertTrue(service.contains("private val presentationExecutor=Executor{task->submitServiceWork(propagateRejection=true){task.run()}}"))
+        val submit = service.substringAfter("private fun submitServiceWork(propagateRejection:Boolean=false,task:()->Unit){")
             .substringBefore(" private val db by lazy")
-        assertTrue(submit.contains("if(serviceDestroyed||executor.isShutdown)return"))
+        assertTrue(submit.contains("if(serviceDestroyed)return") && submit.contains("if(executor.isShutdown)throw RejectedExecutionException"))
         assertTrue(submit.contains("catch(error:RejectedExecutionException)"))
-        assertTrue(submit.contains("Background work rejected while service is active"))
+        assertTrue(submit.contains("Required work rejected while service is active"))
         assertFalse("Rejected tasks must not be silently discarded", service.contains("},{_->})"))
     }
 }

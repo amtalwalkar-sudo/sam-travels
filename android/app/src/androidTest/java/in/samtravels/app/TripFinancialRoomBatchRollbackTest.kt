@@ -45,11 +45,11 @@ class TripFinancialRoomBatchRollbackTest {
                 DriverCancellationFeeStore.ensureCancellationFeeDraft(db, tripId)
                 DriverCancellationFeeStore.updateCancellationFeeDraft(db, tripId, 500L)
             } else {
-                DriverTripFinancialStore.createPendingObligation(
+                DriverCancellationFeeStore.createPendingCompletedRideObligation(
                     db, tripId, "end-$tripId", now, null,
                 )
-                DriverTripFinancialStore.ensureDraft(db, tripId)
-                DriverTripFinancialStore.updateDraft(db, tripId, JSONObject().put("farePaise", 0L))
+                DriverCancellationFeeStore.ensureCompletedTripFinancialDraft(db, tripId)
+                DriverCancellationFeeStore.updateCompletedTripFinancialDraft(db, tripId, JSONObject().put("farePaise", 0L))
             }
 
             db.openHelper.writableDatabase.execSQL(
@@ -61,7 +61,7 @@ class TripFinancialRoomBatchRollbackTest {
                 if (kind == "cancellation") {
                     DriverCancellationFeeStore.submitCancellationFee(db, tripId, 500L)
                 } else {
-                    DriverTripFinancialStore.submit(db, tripId, JSONObject().put("farePaise", 0L))
+                    DriverCancellationFeeStore.submitCompletedTripFinancials(db, tripId, JSONObject().put("farePaise", 0L))
                 }
             }.exceptionOrNull()
             assertTrue("$kind submission must fail at continuation append", failure != null)
