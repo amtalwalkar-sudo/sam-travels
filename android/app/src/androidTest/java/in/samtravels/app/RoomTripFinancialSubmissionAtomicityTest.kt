@@ -93,7 +93,7 @@ class RoomTripFinancialSubmissionAtomicityTest {
                 .put("assignmentId", "cancellation-financial-assignment")
                 .put("vehicleId", "feature:vehicle:CANCEL123")
                 .put("operationalDate", DriverWorkflowStore.operationalDateAt(now))
-            DriverCancellationFeeStore.createPendingCompletedRideObligation(
+            DriverCancellationFeeStore.createPendingObligation(
                 db, tripId, "cancellation-financial-cancel", now, tripContext,
             )
             DriverCancellationFeeStore.ensureCancellationFeeDraft(db, tripId)
