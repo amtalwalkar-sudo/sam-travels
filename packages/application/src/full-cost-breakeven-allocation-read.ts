@@ -6,6 +6,7 @@ export type FullCostAllocationReadV1 = Readonly<{
   report: AllocationReportV1;
   emiFailure?: string;
   complianceFailure?: string;
+  manualFailure?: string;
 }>;
 
 function readFailure(reason: unknown): string {
@@ -15,8 +16,12 @@ function readFailure(reason: unknown): string {
 /** Reads EMI and Compliance independently while retaining their shared Business Start Date identity. */
 export async function readFullCostAllocationV1(
   allocation: Pick<BusinessStartDateCostAllocationService, "getReport"> &
-    Partial<Pick<BusinessStartDateCostAllocationService, "getEmiReport" | "getComplianceReport">>,
+    Partial<Pick<BusinessStartDateCostAllocationService, "getEmiReport" | "getComplianceReport" | "getCombinedReport">>,
 ): Promise<FullCostAllocationReadV1> {
+  if (allocation.getCombinedReport) {
+    const report = await allocation.getCombinedReport();
+    return { report, emiFailure: report.emiFailure, complianceFailure: report.complianceFailure, manualFailure: report.manualFailure };
+  }
   if (!allocation.getEmiReport || !allocation.getComplianceReport) {
     return { report: await allocation.getReport() };
   }

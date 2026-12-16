@@ -106,7 +106,7 @@ describe("completed trip financial end-to-end read models", () => {
       operatingCosts,
       emi: { listDailyEmiAllocations: async () => [] },
       compliance: { listDailyComplianceAllocations: async () => [] },
-      manualPreBusinessCosts: { listEntries: async () => [] },
+      manualPreBusinessCosts: { listDailyManualRecovery: async () => [] },
       completeness: new PerformanceCompletenessCompositeV1([revenue, operatingCosts]),
     });
     const result = await calculation.calculate("2026-11-10", "2026-11-10");

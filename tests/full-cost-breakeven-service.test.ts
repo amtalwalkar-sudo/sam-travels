@@ -76,8 +76,16 @@ describe("FullCostBreakevenService source integration", () => {
           result: { sources: [{
             sourceId: "loan:emi:1", sourceKind: "emi", sourceVersion: 3, scheduleVersion: 2,
             sourceAmountPaise: 500, disposition: "allocated",
-            daily: [{ date: "2026-11-01", amountPaise: 500, sourceId: "loan:emi:1",
-              sourceKind: "emi", sourceVersion: 3, scheduleVersion: 2 }],
+            daily: [{ date: "2026-11-01", amountPaise: 500, sourceId: "loan:emi:1", sourceKind: "emi", sourceVersion: 3, scheduleVersion: 2 }],
+          }, {
+            sourceId: "manual-pre-business-1", sourceKind: "manual", sourceVersion: 1,
+            sourceAmountPaise: 500, disposition: "allocated",
+            sourcePeriod: { from: "2025-12-01", to: "2025-12-01", label: "Pre-launch setup" },
+            daily: [{ date: "2026-11-01", amountPaise: 500, sourceId: "manual-pre-business-1", sourceKind: "manual", sourceVersion: 1, sourceRefs: [{ sourceId: "manual-pre-business-1", revision: 1 }] }],
+          }, {
+            sourceId: "pre-business-pool-summary", sourceKind: "pre-business-pool", sourceVersion: 1,
+            sourceAmountPaise: 1_000, disposition: "pre_business_pool_summary",
+            daily: [{ date: "2026-11-01", amountPaise: 1_000, sourceId: "pre-business-pool-summary", sourceKind: "pre-business-pool", sourceVersion: 1 }],
           }] },
         }),
       } as never,
@@ -113,10 +121,10 @@ describe("FullCostBreakevenService source integration", () => {
     expect("value" in result.sharedPrerequisites.confirmedBusinessDistance).toBe(false);
     expect(result.daily[0].activeDrivingDay).toBe(true);
     expect(result.provenance.sourceIds).toContain(dailyId);
-    expect(result.totalCostPaise).toBe(26_650);
+    expect(result.totalCostPaise).toBe(27_150);
     expect(result.daily[0].costs).toMatchObject({
       fuel: 15_000, maintenance: 2_000, "platform-fee": 100,
-      "traffic-challan": 9_000, emi: 500, miscellaneous: 50,
+      "traffic-challan": 9_000, emi: 500, "pre-business-manual-recovery": 500, miscellaneous: 50,
     });
     expect(result.provenance.sourceIds).toContain("paid-challan-1");
     expect(result.provenance.sourceIds).not.toContain("unpaid-challan-1");
@@ -125,6 +133,8 @@ describe("FullCostBreakevenService source integration", () => {
     expect(result.provenance.sourceIds).toContain("maintenance-accrual-1");
     expect(result.provenance.sourceIds).toContain("maintenance-rate-history-1");
     expect(result.provenance.sourceIds).toContain("loan:emi:1");
+    expect(result.provenance.sourceIds).toContain("manual-pre-business-1");
+    expect(result.provenance.sourceIds).not.toContain("pre-business-pool-summary");
     expect(result.provenance.sourceIds).toContain("work:trip-financial-obligation:trip-1");
     expect(result.daily[0].complete).toBe(false);
     expect(result.provenance.completeness).toContainEqual(expect.objectContaining({ source: "trip-financials", status: "incomplete" }));
@@ -233,7 +243,6 @@ describe("FullCostBreakevenService source integration", () => {
     expect(result.averageBusinessKmPerActiveDrivingDay).toBe(0);
     expect(result.distanceSummary.complete).toBe(false);
   });
-
   it("allocates Driver-paid toll/parking from an Admin-declared missing trip exactly once", async () => {
     const vehicleId = "feature:vehicle:MH01AB1234";
     const backfillId = "historical-trip-backfill:paper-trip-costs";
@@ -263,7 +272,6 @@ describe("FullCostBreakevenService source integration", () => {
     expect(result.daily[0].costs.miscellaneous).toBe(700);
     expect(result.provenance.sourceIds).toContain(backfillId);
   });
-
   it("recalculates corrected backfill toll/parking payer shares and withholds a duplicate expense link", async () => {
     const vehicleId = "feature:vehicle:MH01AB1234";
     const backfillId = "historical-trip-backfill:corrected-paper-trip";
@@ -319,7 +327,6 @@ describe("FullCostBreakevenService source integration", () => {
       detail: expect.stringContaining("invalid trip-financial duplicate link"),
     }));
   });
-
   it("rejects a stale operating pair before returning the independent Performance distance projection", async () => {
     const vehicleId = "feature:vehicle:MH01AB1234";
     const operating = {
@@ -352,10 +359,7 @@ describe("FullCostBreakevenService source integration", () => {
     await expect(service.calculate("2026-11-01", "2026-11-01"))
       .rejects.toThrow("operating_configuration_stale");
   });
-
 });
-
-
 describe("FullCostBreakevenService source snapshot consistency", () => {
   it("rejects a mixed-revision direct Full-Cost read when a source changes during projection", async () => {
     const vehicleId = "feature:vehicle:MH01AB1234";
@@ -388,12 +392,6 @@ describe("FullCostBreakevenService source snapshot consistency", () => {
       { submittedTripFinancialRecords: async () => [] } as never,
       records as never,
     );
-
-    await expect(service.getSourceProjection("2026-11-01", "2026-11-01"))
-      .rejects.toThrow("full_cost_breakeven_source_snapshot_changed_during_calculation");
-    expect(repositoryReads).toBe(3);
+    await expect(service.getSourceProjection("2026-11-01", "2026-11-01")).rejects.toThrow("full_cost_breakeven_source_snapshot_changed_during_calculation"); expect(repositoryReads).toBe(3);
   });
-
-
-
 });

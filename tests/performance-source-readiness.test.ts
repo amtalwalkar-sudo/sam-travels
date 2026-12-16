@@ -10,7 +10,7 @@ function sources(): PerformanceCalculationReadModelsV1 {
     operatingCosts: { listDailyCosts: async () => [{ date: "2026-03-16", kind: "fuel" as const, amountPaise: 1_000, verified: true, sourceRefs: [{ sourceId: "fuel", revision: 1 }] }] },
     emi: { listDailyEmiAllocations: async () => [{ date: "2026-03-16", kind: "emi" as const, amountPaise: 2_000, verified: true, sourceRefs: [{ sourceId: "emi", revision: 1 }] }] },
     compliance: { listDailyComplianceAllocations: async () => [{ date: "2026-03-16", kind: "compliance" as const, amountPaise: 500, verified: true, sourceRefs: [{ sourceId: "compliance", revision: 1 }] }] },
-    manualPreBusinessCosts: { listEntries: async () => [{ sourceId: "manual", revision: 1, amountPaise: 1_800, note: "setup", origin: "manual" as const }] },
+    manualPreBusinessCosts: { listDailyManualRecovery: async () => [{ date: "2026-03-16", sourceId: "manual", revision: 1, amountPaise: 1_800, note: "setup", origin: "manual" as const, sourceRefs: [{ sourceId: "manual", revision: 1 }] }] },
     completeness: { getCompleteness: async () => [{ source: "all", status: "complete" as const }] },
   };
 }
@@ -149,7 +149,7 @@ describe("Performance source readiness propagation", () => {
     expect(complianceResult.sourceReadiness.emi).toMatchObject({ status: "available", value: 2_000 });
 
     const manual = sources();
-    manual.manualPreBusinessCosts.listEntries = vi.fn(async () => { throw new Error("manual_unavailable"); });
+    manual.manualPreBusinessCosts.listDailyManualRecovery = vi.fn(async () => { throw new Error("manual_unavailable"); });
     const manualResult = await new PerformanceCalculationServiceV1(manual).calculate("2026-03-16", "2026-03-16");
     expect(manualResult.sourceReadiness.manualPreBusinessCosts).toMatchObject({ status: "unavailable", reason: "manual_unavailable" });
     expect(manualResult.sourceReadiness.manualPreBusinessCosts).not.toHaveProperty("value");

@@ -1,4 +1,4 @@
-import { assertRecordEnvelope, RECORD_ENVELOPE_SCHEMA_VERSION } from "../../core/src/persistence-contract";
+import { assertRecordEnvelope, isBusinessDate, RECORD_ENVELOPE_SCHEMA_VERSION } from "../../core/src/persistence-contract";
 import type { AtomicRecordBatchRepository, AtomicRecordRepository } from "../../core/src/repositories";
 import type { RecordAuthorV1, RecordEnvelope } from "../../core/src/types";
 
@@ -176,6 +176,7 @@ export class FeatureRecordService<Data> {
   }): Promise<RecordEnvelope<Data>> {
     this.assertOwnedId(input.id);
     this.definition.validate(input.data);
+    if (input.businessDate !== undefined && !isBusinessDate(input.businessDate)) throw new Error("record_invalid_business_date");
     if (input.operation) {
       const replay = await this.findOperationReceipt(input.operation, "create", input.id, input.data);
       if (replay) return replay;

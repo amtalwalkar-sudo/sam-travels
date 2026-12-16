@@ -148,6 +148,7 @@ async function bootstrap(): Promise<void> {
     getApplicationBusinessSettingsService(), getApplicationComplianceAnalysisService(),
     getApplicationFinanceLoanService(), getApplicationFinanceLoanPrepaymentService(),
     getApplicationFinanceLoanPaymentService(), undefined, repository, getApplicationRecordSource(),
+    performanceAdminSettings,
   );
   const tripFinancialCorrections = new TripFinancialCorrectionServiceV1(
     repository, businessCorrectionActor, getApplicationRecordSource(),

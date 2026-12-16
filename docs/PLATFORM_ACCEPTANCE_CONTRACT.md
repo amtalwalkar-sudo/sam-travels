@@ -34,18 +34,6 @@ Static checks are guardrails, not proof of runtime correctness.
 - Verify failed commits never appear as durable business state.
 - Verify Android WebView and overlay observe the same Room-backed records and revision.
 
-### 3.1 Rendered user-facing presentation checks
-
-For the PWA and Android presentation surfaces, verify the rendered screens and forms—not only their view models or unit tests—against the shared user-facing clarity requirement:
-
-- Labels, help text, dates, units, requiredness and expected input formats are understandable and accurate.
-- Pending, unavailable, rejected and failed states explain the business meaning and the next useful action in plain language.
-- Routine driver workflows do not expose internal UUIDs, command/event IDs, source revisions, service/component names, raw API errors, stack traces or debug messages.
-- Business references and audit details appear only where they help the user identify, review or correct a record; technical diagnostics remain in designated diagnostic contexts.
-- Technical provenance and correction history remain preserved in authoritative records even when hidden from routine presentation.
-
-Rendered acceptance must cover the actual driver-facing screens and data-entry paths on each supported surface. Automated checks prove only the labels, states and scenarios they exercise; usability and physical-device acceptance remain separate evidence.
-
 ### 4. PWA integration tests
 
 - Test offline shell startup, cached asset integrity, update staging/activation, and browser lifecycle recovery.

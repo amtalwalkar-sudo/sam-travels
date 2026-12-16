@@ -86,6 +86,7 @@
       "schemaVersion": 1,
       "createdAt": "2026-03-15T07:00:00.000Z",
       "updatedAt": "2026-03-15T07:00:00.000Z",
+      "businessDate": "2026-03-14",
       "source": "web",
       "revision": 1,
       "data": {
@@ -255,7 +256,8 @@
         "revision": 1,
         "amountPaise": 18000,
         "note": "Setup",
-        "origin": "manual"
+        "origin": "manual",
+        "businessDate": "2026-03-14"
       },
       {
         "sourceId": "feature:finance:loan:123e4567-e89b-42d3-a456-426614174092:emi:1:v1",
@@ -263,6 +265,7 @@
         "amountPaise": 1800,
         "note": "EMI installment 1",
         "origin": "emi",
+        "businessDate": "2026-02-01",
         "scheduleVersion": 1
       },
       {
@@ -270,7 +273,8 @@
         "revision": 2,
         "amountPaise": 3600,
         "note": "Parity pre-start insurance",
-        "origin": "compliance"
+        "origin": "compliance",
+        "businessDate": "2026-01-01"
       }
     ],
     "completeness": [
@@ -287,8 +291,8 @@
     "lifetimeRevenuePaise": 30000,
     "lifetimeCostPaise": 27400,
     "lifetimeProfitPaise": 2600,
-    "lifetimeTargetPaise": 902419,
-    "lifetimeTargetPositionPaise": -899819,
+    "lifetimeTargetPaise": 927419,
+    "lifetimeTargetPositionPaise": -924819,
     "recoveryFrom": "2026-03-15",
     "recoveryToExclusive": "2027-09-15",
     "recoveryTotalPaise": 23400,

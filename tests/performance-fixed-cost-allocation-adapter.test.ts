@@ -118,6 +118,40 @@ describe("Performance fixed-cost allocation adapter v1", () => {
     expect(completeness).toEqual([expect.objectContaining({ status: "review-required" })]);
   });
 
+  it("projects canonical manual recovery rows with append-only correction provenance", async () => {
+    const manualId = "feature:performance:pre-business-cost:manual-1";
+    const correctionId = "feature:performance:pre-business-cost-date-assignment:manual-1:1";
+    const manual = source({
+      sourceId: manualId, sourceKind: "manual", sourceVersion: 1, sourceAmountPaise: 100,
+      disposition: "allocated", sourcePeriod: { from: "2026-01-01", to: "2026-01-01", label: "setup" },
+      sourceRefs: [{ sourceId: manualId, revision: 1 }, { sourceId: correctionId, revision: 1 }],
+      daily: [{ date: "2026-03-01", amountPaise: 6, sourceId: manualId, sourceKind: "manual",
+        sourceVersion: 1, sourceRefs: [{ sourceId: manualId, revision: 1 }, { sourceId: correctionId, revision: 1 }] }],
+    });
+    const report = {
+      businessStartDate: "2026-03-01", businessSettingsRevision: 1,
+      generatedAt: "2026-11-15T00:00:00.000Z",
+      result: { calculationId: "business-start-date-cost-allocation.v2", calculationVersion: 2,
+        businessStartDate: "2026-03-01", sources: [manual], daily: [], monthly: [], yearly: [],
+        allocatedAmountPaise: 6, historicalAmountPaise: 100, withheldAmountPaise: 0 },
+    } as unknown as BusinessStartDateCostAllocationReportV1;
+    const adapter = new PerformanceFixedCostAllocationAdapterV1({
+      getCombinedReport: async () => report,
+      getComplianceReport: async () => report,
+      getEmiReport: async () => report,
+    });
+    await adapter.prepareSnapshot("2026-03-01", "2026-03-31");
+    const rows = await adapter.listDailyManualRecovery("2026-03-01");
+    expect(rows).toEqual([expect.objectContaining({
+      date: "2026-03-01", amountPaise: 6, sourceId: manualId, revision: 1,
+      origin: "manual", note: "setup",
+      sourceRefs: expect.arrayContaining([
+        { sourceId: manualId, revision: 1 }, { sourceId: correctionId, revision: 1 },
+      ]),
+    })]);
+    adapter.releaseSnapshot();
+  });
+
   it("rejects an allocation snapshot for a different business start date", async () => {
     const report = {
       businessStartDate: "2026-03-01", businessSettingsRevision: 1,

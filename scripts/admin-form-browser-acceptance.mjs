@@ -319,6 +319,7 @@ try {
     () => page.getByRole("button", { name: "Save monthly target", exact: true }).click(),
     "Monthly Driver Target saved.", "Monthly Driver Target");
 
+  await page.getByLabel("Date incurred").fill("2023-12-15");
   await page.getByLabel("Amount (₹)").fill("12500");
   await page.getByLabel("What was this cost for?").fill("Pre-launch vehicle registration");
   await exerciseAdminRecordCommitFailure(page,

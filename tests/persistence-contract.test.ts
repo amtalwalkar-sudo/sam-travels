@@ -30,7 +30,6 @@ describe("formal persistence contracts and historical fixtures", () => {
     expect(() => assertRecordEnvelope(malformedRecord)).toThrow("record_data_required");
     expect(() => assertRecordEnvelope(futureRecord)).toThrow("record_unsupported_schema_version");
     expect(() => assertRecordEnvelope({ ...validRecord, revision: 0 })).toThrow("record_invalid_revision");
-    expect(() => assertRecordEnvelope({ ...validRecord, businessDate: "2025-02-30" })).toThrow("record_invalid_business_date");
     expect(() => assertRecordEnvelope({ ...validRecord, source: "unknown" })).toThrow("record_invalid_source");
     expect(() => assertRecordEnvelope({ ...validRecord, updatedAt: "2025-04-02T00:00:00.000Z" })).toThrow("record_invalid_timestamps");
     expect(() => assertRecordEnvelope({ ...validRecord, createdBy: { personId: "person-1", role: "driver" } })).not.toThrow();
@@ -40,6 +39,11 @@ describe("formal persistence contracts and historical fixtures", () => {
     expect(() => assertRecordEnvelope({ ...validRecord, createdBy: { personId: "person-1", role: "owner" } })).toThrow("record_invalid_author_provenance");
     expect(() => assertRecordEnvelope({ ...validRecord, updatedBy: { personId: "", role: "admin" } })).toThrow("record_invalid_update_author_provenance");
     expect(() => assertRecordEnvelope({ ...validRecord, deletedAt: "not-an-instant" })).toThrow("record_invalid_deleted_at");
+  });
+
+  it("preserves invalid legacy business dates for explicit review without accepting malformed types", () => {
+    expect(() => assertRecordEnvelope({ ...validRecord, businessDate: "2025-02-30" })).not.toThrow();
+    expect(() => assertRecordEnvelope({ ...validRecord, businessDate: 123 })).toThrow("record_invalid_business_date");
   });
 
   it("rejects malformed records at the browser persistence adapter", async () => {

@@ -6,12 +6,12 @@ import { FeatureRecordService, type FeatureRecordOperationIdentityV1, type Featu
 import type {
   PerformanceBusinessSettingsReadModel,
   PerformanceDriverTargetReadModel,
-  PerformanceManualPreBusinessCostReadModel,
 } from "./performance-calculation-service";
 
 export const PERFORMANCE_ADMIN_SETTINGS_RECORD_ID = "feature:performance:settings";
 const PERFORMANCE_RECORD_PREFIX = "feature:performance:";
 const PRE_BUSINESS_COST_PREFIX = PERFORMANCE_RECORD_PREFIX + "pre-business-cost:";
+const PRE_BUSINESS_DATE_ASSIGNMENT_PREFIX = PERFORMANCE_RECORD_PREFIX + "pre-business-cost-date-assignment:";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export type PerformanceAdminSettingsRecordV1 = Readonly<{
@@ -26,7 +26,19 @@ export type PerformancePreBusinessCostRecordV1 = Readonly<{
   note: string;
   commandId: string;
 }>;
-type PerformanceAdminRecordV1 = PerformanceAdminSettingsRecordV1 | PerformancePreBusinessCostRecordV1;
+export type PerformancePreBusinessCostDateAssignmentRecordV1 = Readonly<{
+  schemaVersion: 1;
+  kind: "pre_business_cost_date_assignment";
+  sourceId: string;
+  sourceRevision: number;
+  beforeBusinessDate: string | null;
+  afterBusinessDate: string;
+  reason: string;
+  commandId: string;
+  chainRevision: number;
+  supersedesAssignmentId: string | null;
+}>;
+type PerformanceAdminRecordV1 = PerformanceAdminSettingsRecordV1 | PerformancePreBusinessCostRecordV1 | PerformancePreBusinessCostDateAssignmentRecordV1;
 
 function validatePerformanceAdminRecord(value: unknown): asserts value is PerformanceAdminRecordV1 {
   if (!value || typeof value !== "object" || (value as { schemaVersion?: unknown }).schemaVersion !== 1) {
@@ -51,12 +63,29 @@ function validatePerformanceAdminRecord(value: unknown): asserts value is Perfor
     }
     return;
   }
+  if (record.kind === "pre_business_cost_date_assignment") {
+    const date = (value: unknown): boolean => typeof value === "string" &&
+      /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+      Number.isFinite(Date.parse(value + "T00:00:00.000Z")) &&
+      new Date(value + "T00:00:00.000Z").toISOString().slice(0, 10) === value;
+    if (keys.join("|") !== "afterBusinessDate|beforeBusinessDate|chainRevision|commandId|kind|reason|schemaVersion|sourceId|sourceRevision|supersedesAssignmentId" ||
+        typeof record.sourceId !== "string" || !record.sourceId.startsWith(PRE_BUSINESS_COST_PREFIX) ||
+        !Number.isSafeInteger(record.sourceRevision) || (record.sourceRevision as number) < 1 ||
+        !(record.beforeBusinessDate === null || (typeof record.beforeBusinessDate === "string" && record.beforeBusinessDate.length <= 32)) ||
+        !date(record.afterBusinessDate) || typeof record.reason !== "string" || !record.reason.trim() ||
+        typeof record.commandId !== "string" || !UUID.test(record.commandId) ||
+        !Number.isSafeInteger(record.chainRevision) || (record.chainRevision as number) < 1 ||
+        !(record.supersedesAssignmentId === null || typeof record.supersedesAssignmentId === "string")) {
+      throw new Error("performance_pre_business_cost_date_assignment_invalid");
+    }
+    return;
+  }
   throw new Error("performance_admin_record_kind_invalid");
 }
 
 /** Admin-owned, revisioned target and append-only pre-business cost source records. */
 export class PerformanceAdminSettingsServiceV1
-implements PerformanceDriverTargetReadModel, PerformanceManualPreBusinessCostReadModel {
+implements PerformanceDriverTargetReadModel {
   private readonly records: FeatureRecordService<PerformanceAdminRecordV1>;
   private snapshot?: Promise<Array<RecordEnvelope<PerformanceAdminRecordV1>>>;
 
@@ -116,7 +145,12 @@ implements PerformanceDriverTargetReadModel, PerformanceManualPreBusinessCostRea
     const settings = records.find(record => record.id === PERFORMANCE_ADMIN_SETTINGS_RECORD_ID);
     if (!settings) return undefined;
     if (settings.data.kind !== "settings") throw new Error("performance_admin_settings_identity_mismatch");
-    return "performance-driver-target:" + settings.id + "@" + settings.revision;
+    const manual = records.filter(record => record.data.kind === "pre_business_cost" ||
+        record.data.kind === "pre_business_cost_date_assignment")
+      .map(record => record.id + "@" + record.revision + ":" +
+        (record.data.kind === "pre_business_cost" ? (record.businessDate ?? "undated") : record.data.kind === "pre_business_cost_date_assignment" ? record.data.afterBusinessDate : "invalid"))
+      .sort();
+    return "performance-driver-target:" + settings.id + "@" + settings.revision + "|manual:" + manual.join(",");
   }
 
   async getMonthlyTargetPaise(): Promise<number> {
@@ -132,12 +166,16 @@ implements PerformanceDriverTargetReadModel, PerformanceManualPreBusinessCostRea
     commandId: string;
     amountPaise: number;
     note: string;
+    businessDate: string;
     source: FeatureRecordSource;
     operation?: FeatureRecordOperationIdentityV1;
     now?: string;
   }): Promise<RecordEnvelope<PerformancePreBusinessCostRecordV1>> {
     if (!UUID.test(input.commandId) || !Number.isSafeInteger(input.amountPaise) ||
-        input.amountPaise <= 0 || typeof input.note !== "string" || !input.note.trim()) {
+        input.amountPaise <= 0 || typeof input.note !== "string" || !input.note.trim() ||
+        typeof input.businessDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(input.businessDate) ||
+        !Number.isFinite(Date.parse(input.businessDate + "T00:00:00.000Z")) ||
+        new Date(input.businessDate + "T00:00:00.000Z").toISOString().slice(0, 10) !== input.businessDate) {
       throw new Error("performance_pre_business_cost_invalid");
     }
     const commandId = input.commandId.toLowerCase();
@@ -154,14 +192,14 @@ implements PerformanceDriverTargetReadModel, PerformanceManualPreBusinessCostRea
     if (existing) {
       if (existing.data.kind !== "pre_business_cost" ||
           existing.data.amountPaise !== input.amountPaise || existing.data.note !== input.note.trim() ||
-          existing.data.commandId !== commandId) {
+          existing.data.commandId !== commandId || existing.businessDate !== input.businessDate) {
         throw new Error("performance_pre_business_cost_idempotency_conflict");
       }
       return existing as RecordEnvelope<PerformancePreBusinessCostRecordV1>;
     }
     try {
       return await this.records.create({
-        id, data, source: input.source, operation: input.operation, now: input.now,
+        id, data, source: input.source, businessDate: input.businessDate, operation: input.operation, now: input.now,
       }) as RecordEnvelope<PerformancePreBusinessCostRecordV1>;
     } catch (error) {
       // Concurrent retries may race after both observe the identity as absent.
@@ -170,10 +208,78 @@ implements PerformanceDriverTargetReadModel, PerformanceManualPreBusinessCostRea
       if (committed?.data.kind === "pre_business_cost" &&
           committed.data.amountPaise === input.amountPaise &&
           committed.data.note === input.note.trim() &&
-          committed.data.commandId === commandId) {
+          committed.data.commandId === commandId && committed.businessDate === input.businessDate) {
         return committed as RecordEnvelope<PerformancePreBusinessCostRecordV1>;
       }
       if (committed) throw new Error("performance_pre_business_cost_idempotency_conflict");
+      throw error;
+    }
+  }
+
+  async assignPreBusinessCostDate(input: {
+    sourceId: string; sourceRevision: number; afterBusinessDate: string; reason: string;
+    commandId: string; source: FeatureRecordSource; operation?: FeatureRecordOperationIdentityV1; now?: string;
+  }): Promise<RecordEnvelope<PerformancePreBusinessCostDateAssignmentRecordV1>> {
+    const validDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+      Number.isFinite(Date.parse(value + "T00:00:00.000Z")) &&
+      new Date(value + "T00:00:00.000Z").toISOString().slice(0, 10) === value;
+    if (!input.sourceId.startsWith(PRE_BUSINESS_COST_PREFIX) || !Number.isSafeInteger(input.sourceRevision) ||
+        input.sourceRevision < 1 || !validDate(input.afterBusinessDate) || !input.reason.trim() ||
+        !UUID.test(input.commandId)) throw new Error("performance_pre_business_cost_date_assignment_invalid");
+    const source = await this.records.get(input.sourceId);
+    if (!source || source.revision !== input.sourceRevision || source.data.kind !== "pre_business_cost") {
+      throw new Error("performance_pre_business_cost_date_assignment_source_stale");
+    }
+    const all = await this.records.list();
+    const commandReplay = all.find(row => row.data.kind === "pre_business_cost_date_assignment" &&
+      row.data.commandId === input.commandId.toLowerCase());
+    if (commandReplay) {
+      if (commandReplay.data.kind !== "pre_business_cost_date_assignment" ||
+          commandReplay.data.sourceId !== input.sourceId || commandReplay.data.sourceRevision !== source.revision ||
+          commandReplay.data.afterBusinessDate !== input.afterBusinessDate ||
+          commandReplay.data.reason !== input.reason.trim()) {
+        throw new Error("performance_pre_business_cost_date_assignment_idempotency_conflict");
+      }
+      return commandReplay as RecordEnvelope<PerformancePreBusinessCostDateAssignmentRecordV1>;
+    }
+    const chain = all.filter(row => row.data.kind === "pre_business_cost_date_assignment" &&
+      row.data.sourceId === input.sourceId).sort((a,b) =>
+        (a.data.kind === "pre_business_cost_date_assignment" ? a.data.chainRevision : 0) -
+        (b.data.kind === "pre_business_cost_date_assignment" ? b.data.chainRevision : 0));
+    let currentDate: string | null = source.businessDate ?? null;
+    let previousId: string | null = null;
+    for (let index = 0; index < chain.length; index++) {
+      const row = chain[index];
+      if (row.data.kind !== "pre_business_cost_date_assignment" ||
+          row.data.chainRevision !== index + 1 || row.data.sourceRevision !== source.revision ||
+          row.data.beforeBusinessDate !== currentDate || row.data.supersedesAssignmentId !== previousId) {
+        throw new Error("performance_pre_business_cost_date_assignment_chain_conflict");
+      }
+      currentDate = row.data.afterBusinessDate;
+      previousId = row.id;
+    }
+    const chainRevision = chain.length + 1;
+    const id = PRE_BUSINESS_DATE_ASSIGNMENT_PREFIX + encodeURIComponent(input.sourceId) + ":" + chainRevision;
+    const data: PerformancePreBusinessCostDateAssignmentRecordV1 = {
+      schemaVersion: 1, kind: "pre_business_cost_date_assignment", sourceId: input.sourceId,
+      sourceRevision: source.revision, beforeBusinessDate: currentDate,
+      afterBusinessDate: input.afterBusinessDate, reason: input.reason.trim(),
+      commandId: input.commandId.toLowerCase(), chainRevision, supersedesAssignmentId: previousId,
+    };
+    if (input.operation) {
+      const replay = await this.records.replayOperation(input.operation, id, data);
+      if (replay) return replay as RecordEnvelope<PerformancePreBusinessCostDateAssignmentRecordV1>;
+    }
+    try {
+      return await this.records.create({ id, data, source: input.source, operation: input.operation, now: input.now }) as RecordEnvelope<PerformancePreBusinessCostDateAssignmentRecordV1>;
+    } catch (error) {
+      const committed = await this.records.get(id);
+      if (committed?.data.kind === "pre_business_cost_date_assignment" &&
+          committed.data.commandId === input.commandId.toLowerCase() &&
+          committed.data.afterBusinessDate === input.afterBusinessDate &&
+          committed.data.reason === input.reason.trim()) {
+        return committed as RecordEnvelope<PerformancePreBusinessCostDateAssignmentRecordV1>;
+      }
       throw error;
     }
   }
@@ -182,9 +288,34 @@ implements PerformanceDriverTargetReadModel, PerformanceManualPreBusinessCostRea
     const records = this.snapshot ? await this.snapshot : await this.records.list();
     return Object.freeze(records.flatMap(record => {
       if (record.data.kind !== "pre_business_cost") return [];
+      const chain = records.filter(row => row.data.kind === "pre_business_cost_date_assignment" &&
+        row.data.sourceId === record.id).sort((a,b) =>
+          (a.data.kind === "pre_business_cost_date_assignment" ? a.data.chainRevision : 0) -
+          (b.data.kind === "pre_business_cost_date_assignment" ? b.data.chainRevision : 0));
+      let effectiveDate: string | undefined = record.businessDate;
+      let previousId: string | null = null;
+      let valid = true;
+      const refs: { sourceId: string; revision: number }[] = [{ sourceId: record.id, revision: record.revision }];
+      for (let index = 0; index < chain.length; index++) {
+        const correction = chain[index];
+        if (correction.data.kind !== "pre_business_cost_date_assignment" ||
+            correction.data.chainRevision !== index + 1 || correction.data.sourceRevision !== record.revision ||
+            correction.data.beforeBusinessDate !== (effectiveDate ?? null) ||
+            correction.data.supersedesAssignmentId !== previousId) { valid = false; break; }
+        effectiveDate = correction.data.afterBusinessDate;
+        previousId = correction.id;
+        refs.push({ sourceId: correction.id, revision: correction.revision });
+      }
+      const validEffectiveDate = valid && !!effectiveDate &&
+        /^\d{4}-\d{2}-\d{2}$/.test(effectiveDate) &&
+        Number.isFinite(Date.parse(effectiveDate + "T00:00:00.000Z")) &&
+        new Date(effectiveDate + "T00:00:00.000Z").toISOString().slice(0, 10) === effectiveDate;
       return [Object.freeze({
         sourceId: record.id, revision: record.revision,
         amountPaise: record.data.amountPaise, note: record.data.note, origin: "manual" as const,
+        ...(validEffectiveDate ? { businessDate: effectiveDate } : {}),
+        ...(!valid ? { reviewRequired: "Manual cost date correction history is inconsistent and requires review." } : {}),
+        ...(refs.length > 1 ? { sourceRefs: Object.freeze(refs) } : {}),
       })];
     }));
   }

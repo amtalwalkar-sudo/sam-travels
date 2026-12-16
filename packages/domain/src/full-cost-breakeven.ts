@@ -10,7 +10,7 @@ export const FULL_COST_BREAKEVEN_ID = "performance.full-cost-breakeven.v1" as co
 export const FULL_COST_BREAKEVEN_VERSION = 1 as const;
 export type BreakevenCostKindV1 =
   | "fuel" | "maintenance" | "platform-fee" | "traffic-challan"
-  | "miscellaneous" | "compliance" | "emi";
+  | "miscellaneous" | "compliance" | "emi" | "pre-business-manual-recovery";
 export type BreakevenDailyCostV1 = Readonly<{
   date: string;
   amountPaise: number;
@@ -117,7 +117,7 @@ export type BreakevenPeriodResultV1 = Readonly<{
 }>;
 const DAY_MS = 86_400_000;
 const KINDS: readonly BreakevenCostKindV1[] = Object.freeze([
-  "fuel", "maintenance", "platform-fee", "traffic-challan", "miscellaneous", "compliance", "emi",
+  "fuel", "maintenance", "platform-fee", "traffic-challan", "miscellaneous", "compliance", "emi", "pre-business-manual-recovery",
 ]);
 function paise(value: number): void {
   if (!Number.isSafeInteger(value) || value < 0) throw new Error("breakeven_amount_invalid");
@@ -294,6 +294,7 @@ export function calculateFullCostBreakevenV1(input: BreakevenInputV1): Breakeven
     { id: "miscellaneous-expenses", costKind: "miscellaneous", completenessSources: ["business-expenses", "trip-financials"], optionalCompletenessSources: ["historical-trip-backfills", "miscellaneous-expense-corrections"] },
     { id: "compliance", costKind: "compliance", completenessSources: ["compliance-allocation"] },
     { id: "emi", costKind: "emi", completenessSources: ["emi-allocation"] },
+    { id: "pre-business-recovery", costKind: "pre-business-manual-recovery", completenessSources: ["manual-pre-business-costs"] },
   ] as const;
   const componentResults = Object.fromEntries(componentDefinitions.map(definition => {
     const aliases = definition.completenessSources.flatMap(source =>

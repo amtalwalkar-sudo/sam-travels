@@ -1,33 +1,19 @@
-import type { CalculationComponentResultV1 } from "./calculation-readiness-v1";
-import { defaultPerformanceSourceReadinessV1, type PerformanceSourceReadinessV1 } from "./performance-source-readiness-v1";
-import { performanceProfitReadinessV1, performanceProfitReadinessSetV1 } from "./performance-calculation-readiness";
-import {
-  buildPerformancePassbookV1,
-  proratedDriverTargetForRangeV1,
-  type PerformancePassbookV1,
-  type PerformancePassbookSourceRefV1,
-} from "./performance-passbook-v1";
+import type { CalculationComponentResultV1 } from "./calculation-readiness-v1"; import { defaultPerformanceSourceReadinessV1, type PerformanceSourceReadinessV1 } from "./performance-source-readiness-v1"; import { performanceProfitReadinessV1, performanceProfitReadinessSetV1 } from "./performance-calculation-readiness"; import { buildPerformanceRecoveryFromCanonicalDailyV1, type PerformancePreBusinessRecoveryDailyV1 } from "./performance-recovery-v1";
+import { buildPerformancePassbookV1, driverTargetForPeriodV1, type PerformancePassbookV1, type PerformancePassbookSourceRefV1 } from "./performance-passbook-v1";
 /** Performance Calculation Contract v1.0: pure calculation over verified, immutable application-owned source projections. */
 export const PERFORMANCE_CALCULATION_ID_V1 = "performance.calculation.v1" as const; export const PERFORMANCE_CALCULATION_VERSION_V1 = 1 as const; export const PERFORMANCE_BUSINESS_DAY_BOUNDARY = "04:00" as const;
 export const PRE_BUSINESS_RECOVERY_MONTHS_V1 = 18 as const;
-export type PerformanceCostKindV1 =
-  | "fuel" | "maintenance" | "emi" | "compliance" | "platform-fee"
-  | "traffic-challan" | "toll-parking" | "miscellaneous"
-  | "pre-business-manual-recovery";
+export type PerformanceCostKindV1 = "fuel" | "maintenance" | "emi" | "compliance" | "platform-fee" | "traffic-challan" | "toll-parking" | "miscellaneous" | "pre-business-manual-recovery";
 export type PerformanceSourceRefV1 = Readonly<{ sourceId: string; revision: number; scheduleVersion?: number; attribution?: "work_event" | "admin_declared" }>;
 export type PerformanceDailyRevenueInputV1 = Readonly<{
-  date: string;
-  grossFarePaise: number;
-  cancellationFeePaise: number;
+  date: string; grossFarePaise: number; cancellationFeePaise: number;
   verified: boolean;
   /** Admin-declared backfills are included while retaining their distinct provenance. */
   attribution?: "work_event" | "admin_declared";
   sourceRefs: readonly PerformanceSourceRefV1[];
 }>;
 export type PerformanceDailyCostInputV1 = Readonly<{
-  date: string;
-  kind: Exclude<PerformanceCostKindV1, "pre-business-manual-recovery">;
-  amountPaise: number;
+  date: string; kind: PerformanceCostKindV1; amountPaise: number;
   verified: boolean;
   sourceRefs: readonly PerformanceSourceRefV1[];
 }>;
@@ -40,6 +26,7 @@ export type PreBusinessRecoverySourceV1 = Readonly<{
   scheduleVersion?: number;
   /** Append-only correction records that explain the projected source amount. */
   sourceRefs?: readonly PerformanceSourceRefV1[];
+  businessDate?: string; reviewRequired?: string;
 }>;
 export type PerformanceCompletenessV1 = Readonly<{
   source: string;
@@ -54,6 +41,7 @@ export type PerformanceCalculationInputV1 = Readonly<{
   revenue: readonly PerformanceDailyRevenueInputV1[];
   costs: readonly PerformanceDailyCostInputV1[];
   preBusinessRecovery: readonly PreBusinessRecoverySourceV1[];
+  preBusinessRecoveryDaily?: readonly PerformancePreBusinessRecoveryDailyV1[];
   completeness: readonly PerformanceCompletenessV1[];
   /** Shared Business Start Date source revision identity captured for this calculation. */
   sourceSnapshotId?: string;
@@ -167,7 +155,8 @@ export function allocatePreBusinessRecoveryV1(
   }>[];
 }> {
   const startDay = assertDate(businessStartDate), toExclusive = addMonthsClamped(businessStartDate, PRE_BUSINESS_RECOVERY_MONTHS_V1);
-  const orderedSources = [...sources].sort((left, right) => left.sourceId.localeCompare(right.sourceId)), seen = new Set<string>();
+  const orderedSources = [...sources].filter(source => source.businessDate !== undefined && source.businessDate < businessStartDate)
+    .sort((left, right) => left.sourceId.localeCompare(right.sourceId)), seen = new Set<string>();
   let totalPaise = 0;
   for (const source of orderedSources) {
     safeAmount(source.amountPaise, "performance_recovery_amount_invalid");
@@ -238,7 +227,10 @@ export function calculatePerformanceV1(input: PerformanceCalculationInputV1): Pe
   if (periodToDay < periodFromDay) throw new Error("performance_period_invalid");
   if (periodToDay < businessStartDay) throw new Error("performance_period_before_business_start");
   safeAmount(input.monthlyDriverTargetPaise, "performance_monthly_target_invalid");
-  const recovery = allocatePreBusinessRecoveryV1(input.businessStartDate, input.preBusinessRecovery);
+  const recovery = input.preBusinessRecoveryDaily
+    ? buildPerformanceRecoveryFromCanonicalDailyV1(input.businessStartDate,
+        addMonthsClamped(input.businessStartDate, PRE_BUSINESS_RECOVERY_MONTHS_V1), input.preBusinessRecoveryDaily)
+    : allocatePreBusinessRecoveryV1(input.businessStartDate, input.preBusinessRecovery);
   const revenueByDate = new Map<string, number>();
   const refs: PerformanceSourceRefV1[] = [];
   const passbookSourceRefsByDate = new Map<string, PerformancePassbookSourceRefV1[]>();
@@ -249,6 +241,10 @@ export function calculatePerformanceV1(input: PerformanceCalculationInputV1): Pe
     passbookSourceRefsByDate.set(date, dailyRefs);
   };
   const completeness = input.completeness.map(item => Object.freeze({ ...item }));
+  for (const source of input.preBusinessRecovery) {
+    if (source.reviewRequired || source.businessDate === undefined) completeness.push({ source: "manual-pre-business-cost:" + source.sourceId,
+      status: "review-required", detail: source.reviewRequired ?? "Manual pre-business cost has no reviewed effective date and is excluded from recovery." });
+  }
   for (const row of input.revenue) {
     const day = assertDate(row.date);
     safeAmount(row.grossFarePaise, "performance_revenue_invalid");
@@ -280,7 +276,7 @@ export function calculatePerformanceV1(input: PerformanceCalculationInputV1): Pe
     refs.push(...row.sourceRefs);
     addPassbookSourceRefs(row.date, row.sourceRefs);
   }
-  for (const row of recovery.daily) {
+  if (!input.preBusinessRecoveryDaily) for (const row of recovery.daily) {
     const bucket = costsByDate.get(row.date) ?? Object.fromEntries(COST_KINDS.map(kind => [kind, 0])) as Record<PerformanceCostKindV1, number>;
     const recoveryKind = row.origin === "manual" ? "pre-business-manual-recovery" : row.origin;
     bucket[recoveryKind] = add(bucket[recoveryKind], row.amountPaise);
@@ -289,7 +285,7 @@ export function calculatePerformanceV1(input: PerformanceCalculationInputV1): Pe
       ...(row.scheduleVersion !== undefined ? { scheduleVersion: row.scheduleVersion } : {}) },
       ...(row.sourceRefs ?? [])]);
   }
-  for (const source of input.preBusinessRecovery) {
+  for (const source of input.preBusinessRecovery.filter(item => item.businessDate !== undefined && item.businessDate < input.businessStartDate)) {
     refs.push({ sourceId: source.sourceId, revision: source.revision,
       ...(source.scheduleVersion !== undefined ? { scheduleVersion: source.scheduleVersion } : {}) });
     refs.push(...(source.sourceRefs ?? []));
@@ -342,11 +338,11 @@ export function calculatePerformanceV1(input: PerformanceCalculationInputV1): Pe
     const [ey, em] = input.periodTo.split("-").map(Number);
     return (ey - sy) * 12 + (em - sm) + 1;
   })();
-  const lifetimeTargetPaise = proratedDriverTargetForRangeV1(
-    input.monthlyDriverTargetPaise, input.businessStartDate, input.periodTo,
+  const lifetimeTargetPaise = driverTargetForPeriodV1(
+    input.monthlyDriverTargetPaise, input.businessStartDate, input.businessStartDate, input.periodTo,
   );
-  const periodTargetPaise = proratedDriverTargetForRangeV1(
-    input.monthlyDriverTargetPaise,
+  const periodTargetPaise = driverTargetForPeriodV1(
+    input.monthlyDriverTargetPaise, input.businessStartDate,
     input.periodFrom < input.businessStartDate ? input.businessStartDate : input.periodFrom,
     input.periodTo,
   );
@@ -389,7 +385,7 @@ export function calculatePerformanceV1(input: PerformanceCalculationInputV1): Pe
       daily: lifetimeDailySurplus,
     }),
     recovery,
-    sourceReadiness: input.sourceReadiness ?? defaultPerformanceSourceReadinessV1({ revenuePaise: input.revenue.reduce((sum, row) => sum + row.grossFarePaise + row.cancellationFeePaise, 0), fuelPaise: input.costs.filter(row => row.kind === "fuel").reduce((sum, row) => sum + row.amountPaise, 0), maintenancePaise: input.costs.filter(row => row.kind === "maintenance").reduce((sum, row) => sum + row.amountPaise, 0), datedOperatingCostsPaise: input.costs.filter(row => row.kind !== "fuel" && row.kind !== "maintenance" && row.kind !== "emi" && row.kind !== "compliance").reduce((sum, row) => sum + row.amountPaise, 0), emiPaise: input.costs.filter(row => row.kind === "emi").reduce((sum, row) => sum + row.amountPaise, 0), compliancePaise: input.costs.filter(row => row.kind === "compliance").reduce((sum, row) => sum + row.amountPaise, 0), manualPreBusinessCostsPaise: recovery.totalPaise, driverTargetPaise: input.monthlyDriverTargetPaise, complete: completeness.every(item => item.status === "complete"), provenance: componentProvenance, period: { from: input.periodFrom, to: input.periodTo } }),
+    sourceReadiness: input.sourceReadiness ?? defaultPerformanceSourceReadinessV1({ revenuePaise: input.revenue.reduce((sum, row) => sum + row.grossFarePaise + row.cancellationFeePaise, 0), fuelPaise: input.costs.filter(row => row.kind === "fuel").reduce((sum, row) => sum + row.amountPaise, 0), maintenancePaise: input.costs.filter(row => row.kind === "maintenance").reduce((sum, row) => sum + row.amountPaise, 0), datedOperatingCostsPaise: input.costs.filter(row => row.kind !== "fuel" && row.kind !== "maintenance" && row.kind !== "emi" && row.kind !== "compliance" && row.kind !== "pre-business-manual-recovery").reduce((sum, row) => sum + row.amountPaise, 0), emiPaise: input.costs.filter(row => row.kind === "emi").reduce((sum, row) => sum + row.amountPaise, 0), compliancePaise: input.costs.filter(row => row.kind === "compliance").reduce((sum, row) => sum + row.amountPaise, 0), manualPreBusinessCostsPaise: input.preBusinessRecoveryDaily ? recovery.totalPaise : recovery.daily.filter(row => row.origin === "manual").reduce((sum, row) => sum + row.amountPaise, 0) + input.costs.filter(row => row.kind === "pre-business-manual-recovery").reduce((sum, row) => sum + row.amountPaise, 0), driverTargetPaise: input.monthlyDriverTargetPaise, complete: completeness.every(item => item.status === "complete"), provenance: componentProvenance, period: { from: input.periodFrom, to: input.periodTo } }),
     provenance: Object.freeze({
       sourceRefs: Object.freeze(refs.sort((a,b) => a.sourceId.localeCompare(b.sourceId) || a.revision - b.revision)),
       completeness: Object.freeze(completeness),

@@ -33,7 +33,7 @@ export class FullCostBreakevenService {
     private readonly maintenance: Pick<MaintenanceService, "listVehicleRecords">,
     private readonly expenses: Pick<BusinessExpensesService, "listExpenseEntries" | "listDailyExpenseOutputs" | "listFuelPurchases" | "listFuelCostRateHistory"> & Partial<Pick<BusinessExpensesService, "listCorrectionReferences" | "listFuelIntervalOutputs">>,
     private readonly allocation: Pick<BusinessStartDateCostAllocationService, "getReport"> &
-      Partial<Pick<BusinessStartDateCostAllocationService, "getEmiReport" | "getComplianceReport">>,
+      Partial<Pick<BusinessStartDateCostAllocationService, "getEmiReport" | "getComplianceReport" | "getCombinedReport">>,
     private readonly tripFinancials: Pick<TripFinancialService, "submittedTripFinancialRecords">,
     /** Shared authoritative records repository used to verify Work daily shift projections. */
     private readonly recordRepository?: Pick<RecordRepository, "list">,
@@ -150,6 +150,7 @@ export class FullCostBreakevenService {
     const completeness = buildFullCostSourceCompletenessV1({
       emiFailure: allocationRead.value.emiFailure,
       complianceFailure: allocationRead.value.complianceFailure,
+      manualFailure: allocationRead.value.manualFailure,
       expenseReadFailure, correctionFailuresByExpenseKind,
       tripReadFailure, historicalBackfillReadFailure,
       fuelReadFailures: fuelReadFailures.map(read => ({
@@ -327,6 +328,11 @@ export class FullCostBreakevenService {
       projectedHistoricalBackfills, vehicleId, from, to,
     ));
     for (const source of allocationReport.result.sources) {
+      if (source.disposition === "source_review_required") {
+        completeness.push({ source: "manual-pre-business-costs", status: "review-required",
+          detail: source.reviewReason ?? ("Manual pre-business cost " + source.sourceId + " requires date review.") });
+      }
+      if (source.disposition === "pre_business_pool_summary") continue;
       if (source.disposition === "overlap_review_required" &&
           (source.eligibleFrom === undefined || source.eligibleFrom <= to) &&
           (source.eligibleTo === undefined || source.eligibleTo >= from)) {
@@ -337,9 +343,10 @@ export class FullCostBreakevenService {
       for (const row of source.daily) {
         datedCosts.push({
           date: row.date, amountPaise: row.amountPaise,
-          kind: row.sourceKind === "compliance" ? "compliance" : "emi",
+          kind: row.sourceKind === "compliance" ? "compliance" : row.sourceKind === "manual" ? "pre-business-manual-recovery" : "emi",
           sourceId: row.sourceId, sourceRevision: row.sourceVersion,
           ...(row.scheduleVersion !== undefined ? { scheduleVersion: row.scheduleVersion } : {}),
+          ...(row.sourceRefs?.length ? { sourceRefs: row.sourceRefs } : {}),
         });
       }
     }

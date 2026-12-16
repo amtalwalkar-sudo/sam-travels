@@ -662,6 +662,7 @@
         "schemaVersion": 1,
         "createdAt": "2026-11-18T00:00:00.000Z",
         "updatedAt": "2026-11-18T00:00:00.000Z",
+        "businessDate": "2026-10-15",
         "source": "integration",
         "revision": 1,
         "data": {

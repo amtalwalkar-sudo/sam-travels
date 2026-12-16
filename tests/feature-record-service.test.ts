@@ -71,6 +71,20 @@ function setup() {
 }
 
 describe("atomic feature-owned record service", () => {
+  it("rejects invalid effective dates on new records while preserving legacy reads", async () => {
+    const { repository, service } = setup();
+    await expect(service.create({
+      id: "feature:sample:invalid-date", data: { label: "Legacy", amountPaise: 1 },
+      source: "web", businessDate: "2026-02-30",
+    })).rejects.toThrow("record_invalid_business_date");
+    await repository.put({
+      id: "feature:sample:legacy-invalid-date", schemaVersion: 1,
+      createdAt: "2026-11-07T00:00:00.000Z", updatedAt: "2026-11-07T00:00:00.000Z",
+      businessDate: "2026-02-30", source: "web", revision: 1,
+      data: { label: "Legacy", amountPaise: 1 },
+    });
+    expect((await service.get("feature:sample:legacy-invalid-date"))?.businessDate).toBe("2026-02-30");
+  });
   it("creates namespaced records with the shared envelope and rejects duplicate creation", async () => {
     const { service } = setup();
     const created = await service.create({

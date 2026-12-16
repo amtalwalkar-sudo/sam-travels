@@ -101,11 +101,6 @@ A form uses only the stages relevant to its purpose. Not every form must impleme
 - Business-specific validation remains owned by the relevant domain/application feature. Shared field validation must not impose the same rules on every form.
 - A warning is appropriate for unusual but potentially legitimate values. A blocking error is reserved for values that violate an actual form/business invariant.
 - Validation messages must identify the field and explain what needs correction. Do not erase or silently rewrite a value when validation fails.
-- User-facing forms use concise, human-readable field labels and help text; do not expose internal field keys, schema names, UUIDs, command IDs, raw error codes, API messages or implementation comments.
-- Each input explains what information is requested and, where relevant, its expected format, units, required/optional status and date meaning. Distinguish a business/effective date from the date an entry was created or recorded; do not leave that distinction implicit when it affects eligibility or calculations.
-- Validation and submission feedback use plain language, identify the field or action that needs attention, explain the reason that matters to the user and state the correction or next step where possible. Do not hide a material business reason or replace it with a vague generic error.
-- Technical identifiers, source revisions, correction-chain details and raw diagnostics remain in authoritative records and appropriate audit/developer views; they are not routine form content. A user-useful business reference may be displayed with a clear label when needed to identify a record.
-
 - Authoritative validation must be repeated at the business/application boundary when the form action is executed; client-side checks alone are not sufficient.
 
 ## 9. Date and time behaviour

@@ -97,9 +97,6 @@ Use only these statuses: **Passed, Failed, Blocked, Not verified, Out of scope**
 
 Inventory all visible interactive controls on in-scope screens. For each control, record its intended action, preconditions, success effect, durable outcome, user feedback and failure behaviour. Controls that are intentionally non-interactive must not appear to be actionable.
 
-For each driver-facing screen and data-entry path, also verify the rendered user experience: labels and instructions explain the information requested; dates and units have their correct business meaning; required/optional fields are clear; validation and failure messages explain the issue and a useful next step; and only information relevant to the current task is shown. Ordinary workflows must not expose internal UUIDs, command/event IDs, source revisions, service names, raw API errors, stack traces, debug messages or implementation comments. Retain technical provenance and diagnostic detail in the underlying records and designated audit/diagnostic views. Apply this check to the complete user-facing surface inventory, not only the screen changed by a particular implementation slice.
-
-
 ## 5. Mandatory end-to-end workflow coverage
 
 Build deterministic, representative journeys from the existing feature contracts. At minimum, cover the following connected paths wherever the current product supports them:

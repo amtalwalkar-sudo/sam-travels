@@ -201,6 +201,7 @@ export async function runSemanticFixtureProductionCalculations(inputRows: readon
       data: { schemaVersion: 1 as const, businessStartDate },
     }),
   };
+  const performanceAdmin = new PerformanceAdminSettingsServiceV1(repository);
   const allocation = new BusinessStartDateCostAllocationService(
     businessSettings as never,
     {
@@ -216,6 +217,7 @@ export async function runSemanticFixtureProductionCalculations(inputRows: readon
     () => "2026-11-25T00:00:00.000Z",
     undefined,
     "integration",
+    performanceAdmin,
   );
   const allocationReport = await allocation.getReport();
   const complianceRecoverySource = allocationReport.result.sources.find(source =>
@@ -251,7 +253,6 @@ export async function runSemanticFixtureProductionCalculations(inputRows: readon
     allocation, tripFinancials as never, repository as never,
   );
   const fullCostResult = await fullCost.calculate(businessStartDate, "2026-11-03");
-  const performanceAdmin = new PerformanceAdminSettingsServiceV1(repository);
   const performance = await createPerformanceCalculationServiceV1({
     businessSettings: businessSettings as never, adminSettings: performanceAdmin, fullCost, allocation,
     tripFinancials: tripFinancials as never, recordRepository: repository as never,

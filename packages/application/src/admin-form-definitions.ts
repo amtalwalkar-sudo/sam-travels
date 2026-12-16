@@ -283,6 +283,7 @@ export const PRE_BUSINESS_COST_FORM_V1 = Object.freeze<FormDefinition>({
   purpose: "Record one cost incurred before business start",
   primaryAction: "save",
   fields: [
+    { id: "businessDate", label: "Date incurred", type: "date", required: true },
     { id: "amountRupees", label: "Amount (₹)", type: "number", required: true },
     { id: "note", label: "What was this cost for?", type: "text", required: true, maxLength: 240 },
   ],
