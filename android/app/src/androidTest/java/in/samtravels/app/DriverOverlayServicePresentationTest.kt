@@ -28,8 +28,8 @@ class DriverOverlayServicePresentationTest : DriverOverlayServicePresentationTes
     @Test fun attachedCompletedRideFormValidatesPayersAndSubmitsThroughOverlayWindow() {
         val tripId = "overlay-live-fare"
         withAttachedOverlay(tripId, { db, now ->
-            DriverTripFinancialStore.createPendingObligation(db, tripId, "overlay-live-end", now, null)
-            DriverTripFinancialStore.ensureDraft(db, tripId)
+            DriverCancellationFeeStore.createPendingCompletedRideObligation(db, tripId, "overlay-live-end", now, null)
+            DriverCancellationFeeStore.ensureCompletedTripFinancialDraft(db, tripId)
         }) { ui, db ->
             clickText(ui, "Add Toll / Parking")
             setText(ui, "Fare (₹)", "0")
@@ -60,8 +60,8 @@ class DriverOverlayServicePresentationTest : DriverOverlayServicePresentationTes
     @Test fun attachedOverlayCanMinimizeToBubbleAndRestoreTheSameFinancialForm() {
         val tripId = "overlay-minimize-restore"
         withAttachedOverlay(tripId, { db, now ->
-            DriverTripFinancialStore.createPendingObligation(db, tripId, "overlay-minimize-event", now, null)
-            DriverTripFinancialStore.ensureDraft(db, tripId)
+            DriverCancellationFeeStore.createPendingCompletedRideObligation(db, tripId, "overlay-minimize-event", now, null)
+            DriverCancellationFeeStore.ensureCompletedTripFinancialDraft(db, tripId)
         }) { ui, _ ->
             clickText(ui, "Add Toll / Parking")
             setText(ui, "Fare (₹)", "12.34")
@@ -105,8 +105,8 @@ class DriverOverlayServicePresentationTest : DriverOverlayServicePresentationTes
     @Test fun panelAndBubblePresentationGesturesDoNotDispatchWorkflowCommandsOrChangeRevision() {
         val tripId = "overlay-presentation-gestures"
         withAttachedOverlay(tripId, { db, now ->
-            DriverTripFinancialStore.createPendingObligation(db, tripId, "overlay-gesture-event", now, null)
-            DriverTripFinancialStore.ensureDraft(db, tripId)
+            DriverCancellationFeeStore.createPendingCompletedRideObligation(db, tripId, "overlay-gesture-event", now, null)
+            DriverCancellationFeeStore.ensureCompletedTripFinancialDraft(db, tripId)
         }) { ui, db ->
             val before = DriverWorkflowStore.snapshot(db).optInt("revision")
             val eventCountBefore = DriverWorkflowStore.listEvents(db).size
@@ -167,8 +167,8 @@ class DriverOverlayServicePresentationTest : DriverOverlayServicePresentationTes
     @Test fun interruptedHeaderDragDoesNotDispatchWorkflowOrChangeDurableRevision() {
         val tripId = "overlay-interrupted-header-drag"
         withAttachedOverlay(tripId, { db, now ->
-            DriverTripFinancialStore.createPendingObligation(db, tripId, "overlay-interrupted-event", now, null)
-            DriverTripFinancialStore.ensureDraft(db, tripId)
+            DriverCancellationFeeStore.createPendingCompletedRideObligation(db, tripId, "overlay-interrupted-event", now, null)
+            DriverCancellationFeeStore.ensureCompletedTripFinancialDraft(db, tripId)
         }) { ui, db ->
             val revisionBefore = DriverWorkflowStore.snapshot(db).optInt("revision")
             val eventsBefore = DriverWorkflowStore.listEvents(db).size
@@ -253,8 +253,8 @@ class DriverOverlayServicePresentationTest : DriverOverlayServicePresentationTes
     @Test fun completedTripFinancialDraftRehydratesAfterForegroundServiceRestart() {
         val tripId = "overlay-financial-service-restart"
         withAttachedOverlay(tripId, { db, now ->
-            DriverTripFinancialStore.createPendingObligation(db, tripId, "overlay-financial-restart-event", now, null)
-            DriverTripFinancialStore.ensureDraft(db, tripId)
+            DriverCancellationFeeStore.createPendingCompletedRideObligation(db, tripId, "overlay-financial-restart-event", now, null)
+            DriverCancellationFeeStore.ensureCompletedTripFinancialDraft(db, tripId)
         }) { ui, db ->
             clickText(ui, "Add Toll / Parking")
             setText(ui, "Fare (₹)", "45.67")

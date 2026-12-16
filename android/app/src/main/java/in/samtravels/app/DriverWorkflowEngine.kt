@@ -178,7 +178,7 @@ internal class DriverWorkflowEngine(private val db: LocalDatabase) {
 
     fun pendingTripFinancialObligations(): List<JSONObject> {
         NativeStartupRecovery.ensure(db)
-        return DriverTripFinancialStore.pendingObligations(db)
+        return DriverCancellationFeeStore.pendingCompletedRideFinancialObligations(db)
     }
 
     /** Reconcile only already-committed trip continuations; never create a trip during recovery. */
@@ -189,7 +189,7 @@ internal class DriverWorkflowEngine(private val db: LocalDatabase) {
 
     fun ensureTripFinancialDraft(tripId: String): JSONObject {
         NativeStartupRecovery.ensure(db)
-        return DriverTripFinancialStore.ensureDraft(db, tripId)
+        return DriverCancellationFeeStore.ensureCompletedTripFinancialDraft(db, tripId)
     }
 
     /** Shared form input conversion and submission validation; presentation clients never duplicate rules. */
@@ -210,13 +210,13 @@ internal class DriverWorkflowEngine(private val db: LocalDatabase) {
     fun updateTripFinancialDraft(tripId: String, values: JSONObject, expectedRevision: Int? = null): Int {
         NativeStartupRecovery.ensure(db)
         TripFinancialRules.validateCompletedFinancialValues(values, tripId, true, false)
-        return DriverTripFinancialStore.updateDraft(db, tripId, values, expectedRevision)
+        return DriverCancellationFeeStore.updateCompletedTripFinancialDraft(db, tripId, values, expectedRevision)
     }
 
     fun submitTripFinancials(tripId: String, values: JSONObject): JSONObject {
         NativeStartupRecovery.ensure(db)
         TripFinancialRules.validateCompletedFinancialValues(values, tripId, false, true)
-        return DriverTripFinancialStore.submit(db, tripId, values)
+        return DriverCancellationFeeStore.submitCompletedTripFinancials(db, tripId, values)
     }
 
     /**

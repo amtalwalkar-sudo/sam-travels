@@ -13,6 +13,7 @@ import android.text.InputType
 import org.json.JSONObject
 import java.math.BigDecimal
 import java.util.concurrent.Executor
+import java.util.concurrent.RejectedExecutionException
 
 /** Native presentation adapter for the shared work.trip-completed-financials v1 definition. */
 internal class DriverTripFinancialPanel(

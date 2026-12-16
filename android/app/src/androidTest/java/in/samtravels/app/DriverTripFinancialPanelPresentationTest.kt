@@ -39,11 +39,11 @@ class DriverTripFinancialPanelPresentationTest {
                 .put("shiftContext", JSONObject().put("schemaVersion", 1).put("driverId", "overlay-driver")
                     .put("assignmentId", "overlay-assignment").put("vehicleId", "feature:vehicle:overlay-vehicle"))
             db.records().put(StoredRecord("driver-state", JSONObject().put("value", active).toString(), 1, now))
-            DriverTripFinancialStore.createPendingObligation(
+            DriverCancellationFeeStore.createPendingCompletedRideObligation(
                 db, "overlay-ui-trip", "overlay-ui-end-ride", now, null,
             )
-            val obligation = DriverTripFinancialStore.pendingObligations(db).single()
-            val draft = DriverTripFinancialStore.ensureDraft(db, "overlay-ui-trip")
+            val obligation = DriverCancellationFeeStore.pendingCompletedRideFinancialObligations(db).single()
+            val draft = DriverCancellationFeeStore.ensureCompletedTripFinancialDraft(db, "overlay-ui-trip")
             val root = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
             val panel = DriverTripFinancialPanel(
                 context, DriverWorkflowEngine(db), executor, Handler(Looper.getMainLooper()),
@@ -113,7 +113,7 @@ class DriverTripFinancialPanelPresentationTest {
             }
 
             assertTrue("Native form submission should return completion feedback", submitted.await(5, TimeUnit.SECONDS))
-            val saved = DriverTripFinancialStore.pendingObligations(db)
+            val saved = DriverCancellationFeeStore.pendingCompletedRideFinancialObligations(db)
             assertTrue("Submitted obligation must no longer be pending", saved.isEmpty())
             val row = db.records().get("work:trip-financial-obligation:overlay-ui-trip")
             assertNotNull(row)

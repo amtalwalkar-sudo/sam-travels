@@ -15,6 +15,7 @@ import android.widget.TextView
 import android.text.InputType
 import java.math.BigDecimal
 import java.util.concurrent.Executor
+import java.util.concurrent.RejectedExecutionException
 
 /** Focused native presentation adapter for the shared cancellation-fee v1 form. */
 internal class DriverCancellationFeePanel(

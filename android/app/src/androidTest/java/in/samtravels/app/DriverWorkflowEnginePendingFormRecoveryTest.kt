@@ -40,7 +40,7 @@ class DriverWorkflowEnginePendingFormRecoveryTest {
         val tripId = "pwa-pending-completed-trip"
         val operationId = "pwa-pending-completed-operation"
         DriverWorkflowIdentityTestFixtures.seed(db, "pwa-pending-completed-driver")
-        DriverTripFinancialStore.createPendingObligation(db, tripId, "pwa-pending-completed-end", now, null)
+        DriverCancellationFeeStore.createPendingCompletedRideObligation(db, tripId, "pwa-pending-completed-end", now, null)
         workflow.ensureTripFinancialDraft(tripId)
         val copyId = "__sam_travels_form_working_copy__:work.trip-completed-financials:$tripId"
         val row = db.records().get(copyId)!!
@@ -116,7 +116,7 @@ class DriverWorkflowEnginePendingFormRecoveryTest {
         val now = "2026-12-15T12:10:00.000Z"
         val tripId = "pwa-pending-payload-conflict"
         DriverWorkflowIdentityTestFixtures.seed(db, "pwa-pending-conflict-driver")
-        DriverTripFinancialStore.createPendingObligation(db, tripId, "pwa-pending-conflict-end", now, null)
+        DriverCancellationFeeStore.createPendingCompletedRideObligation(db, tripId, "pwa-pending-conflict-end", now, null)
         workflow.ensureTripFinancialDraft(tripId)
         val copyId = "__sam_travels_form_working_copy__:work.trip-completed-financials:$tripId"
         val row = db.records().get(copyId)!!

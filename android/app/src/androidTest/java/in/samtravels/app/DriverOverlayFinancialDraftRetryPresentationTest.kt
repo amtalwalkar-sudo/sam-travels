@@ -14,8 +14,8 @@ class DriverOverlayFinancialDraftRetryPresentationTest : DriverOverlayServicePre
     @Test fun completedTripDraftSurvivesRenderedPersistenceFailureAndRetriesWithoutLosingInput() {
         val tripId = "overlay-financial-draft-retry"
         withAttachedOverlay(tripId, { db, now ->
-            DriverTripFinancialStore.createPendingObligation(db, tripId, "overlay-financial-retry-event", now, null)
-            DriverTripFinancialStore.ensureDraft(db, tripId)
+            DriverCancellationFeeStore.createPendingCompletedRideObligation(db, tripId, "overlay-financial-retry-event", now, null)
+            DriverCancellationFeeStore.ensureCompletedTripFinancialDraft(db, tripId)
         }) { ui, db ->
             val copyId = "__sam_travels_form_working_copy__:work.trip-completed-financials:$tripId"
             db.openHelper.writableDatabase.execSQL(
@@ -84,9 +84,9 @@ class DriverOverlayFinancialDraftRetryPresentationTest : DriverOverlayServicePre
     @Test fun malformedCompletedTripAmountDoesNotOverwriteTheLastValidRoomDraft() {
         val tripId = "overlay-financial-invalid-input"
         withAttachedOverlay(tripId, { db, now ->
-            DriverTripFinancialStore.createPendingObligation(db, tripId, "overlay-financial-invalid-event", now, null)
-            DriverTripFinancialStore.ensureDraft(db, tripId)
-            DriverTripFinancialStore.updateDraft(db, tripId, JSONObject().put("farePaise", 1234L))
+            DriverCancellationFeeStore.createPendingCompletedRideObligation(db, tripId, "overlay-financial-invalid-event", now, null)
+            DriverCancellationFeeStore.ensureCompletedTripFinancialDraft(db, tripId)
+            DriverCancellationFeeStore.updateCompletedTripFinancialDraft(db, tripId, JSONObject().put("farePaise", 1234L))
         }) { ui, db ->
             val copyId = "__sam_travels_form_working_copy__:work.trip-completed-financials:$tripId"
             setText(ui, "Fare (₹)", "1.234")
@@ -133,9 +133,9 @@ class DriverOverlayFinancialDraftRetryPresentationTest : DriverOverlayServicePre
     @Test fun genuinelyBlankTripFinancialFieldCanStillBeCleared() {
         val tripId = "overlay-financial-clear-input"
         withAttachedOverlay(tripId, { db, now ->
-            DriverTripFinancialStore.createPendingObligation(db, tripId, "overlay-financial-clear-event", now, null)
-            DriverTripFinancialStore.ensureDraft(db, tripId)
-            DriverTripFinancialStore.updateDraft(db, tripId, JSONObject().put("farePaise", 1234L))
+            DriverCancellationFeeStore.createPendingCompletedRideObligation(db, tripId, "overlay-financial-clear-event", now, null)
+            DriverCancellationFeeStore.ensureCompletedTripFinancialDraft(db, tripId)
+            DriverCancellationFeeStore.updateCompletedTripFinancialDraft(db, tripId, JSONObject().put("farePaise", 1234L))
         }) { ui, db ->
             val copyId = "__sam_travels_form_working_copy__:work.trip-completed-financials:$tripId"
             setText(ui, "Fare (₹)", "")

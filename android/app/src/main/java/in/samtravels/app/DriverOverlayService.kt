@@ -29,7 +29,7 @@ class DriverOverlayService:Service(){
   )
  }
  private val main=Handler(Looper.getMainLooper())
- private val presentationExecutor=Executor{task->submitServiceWork{task.run()}}
+ private val presentationExecutor=Executor{task->submitServiceWork({task.run()},propagateRejection=true)}
  private val timerPulse=object:Runnable{
   override fun run(){
    if(serviceDestroyed)return
@@ -58,10 +58,26 @@ class DriverOverlayService:Service(){
   }
  }
  private var databaseNameForService:String?=null; private lateinit var locationSource:DriverLocationSource
- private fun submitServiceWork(task:()->Unit){
-  if(serviceDestroyed||executor.isShutdown)return
-  try{executor.execute(task)}catch(error:RejectedExecutionException){
-   if(!serviceDestroyed)android.util.Log.e("DriverOverlayService","Background work rejected while service is active",error)
+ private fun submitServiceWork(task:()->Unit,propagateRejection:Boolean=false){
+  if(serviceDestroyed)return
+  try{
+   if(executor.isShutdown)throw RejectedExecutionException("Driver overlay executor is shut down while service is active")
+   executor.execute(task)
+  }catch(error:RejectedExecutionException){
+   if(serviceDestroyed)return
+   if(propagateRejection)throw error
+   android.util.Log.e("DriverOverlayService","Required work rejected while service is active; durable work remains available for recovery",error)
+   main.post{
+    if(serviceDestroyed)return@post
+    startupRecoveryReady=false
+    startupRecoveryFailed=true
+    pendingIntentRecoveryChecked=false
+    startupPendingRecoverySettled=false
+    financialContinuationRecoveryInFlight=false
+    transitionInFlight=false
+    swipeDispatchInFlight=false
+    presentation.setRecoveryBlocked()
+   }
   }
  }
  private val db by lazy{DriverOverlayDatabaseFactory.open(applicationContext,databaseNameForService)}
