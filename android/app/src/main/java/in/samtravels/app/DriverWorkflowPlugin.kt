@@ -32,7 +32,9 @@ class DriverWorkflowPlugin:Plugin(){
  }
  private fun executeBackground(task:()->Unit){
   if(destroyed||executor.isShutdown)return
-  try{executor.execute(task)}catch(_:RejectedExecutionException){}
+  try{executor.execute(task)}catch(error:RejectedExecutionException){
+   if(!destroyed)android.util.Log.e("DriverWorkflowPlugin","Background work rejected while plugin is active",error)
+  }
  }
  private val db by lazy{DriverOverlayDatabaseFactory.open(context)}
  private val workflow by lazy{DriverWorkflowEngine(db)}
