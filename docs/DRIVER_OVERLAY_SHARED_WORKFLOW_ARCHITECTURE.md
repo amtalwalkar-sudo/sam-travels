@@ -512,3 +512,25 @@ presentation every second merely to update the elapsed-time label.
 This is a native efficiency and lifecycle-reliability improvement. It does not
 replace emulator/physical-device validation or the broader Room/Dexie,
 backup/restore, and PR #148 integration acceptance.
+
+
+## Implementation checkpoint — Capacitor plugin background-work observability
+
+The Main/PWA Capacitor host now applies the same explicit background-work
+admission and failure visibility as the native overlay service:
+
+- Work submitted after plugin destruction or executor shutdown is not admitted.
+- An unexpected executor rejection while the plugin is active is logged rather
+  than silently discarded.
+- Room observer registration failures are logged and recorded in local
+  diagnostics instead of being swallowed.
+- Durable-state invalidation notification failures are logged and recorded,
+  making a missed bridge notification diagnosable while Room remains the
+  authoritative state source.
+- GPS teardown, observer removal, executor shutdown, and database close ordering
+  remain unchanged.
+
+Added lifecycle-boundary regressions for rejection visibility and both observer
+failure paths. This does not make bridge notifications authoritative: clients
+must still reconstruct from the shared durable snapshot, and process/lifecycle
+recovery remains governed by Room and the shared engine.
