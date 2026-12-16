@@ -11,10 +11,30 @@ function ratio(numerator:bigint,denominator:bigint):ExactRatioV1 {
   return Object.freeze({numerator:numerator.toString(),denominator:denominator.toString()});
 }
 
+/** Work operational dates begin at 04:00 Asia/Kolkata, independently of Fuel calendar dates. */
+function operationalDateFromInstant(instant: string): string {
+  const timestamp = Date.parse(instant);
+  if (!Number.isFinite(timestamp)) throw new Error("fuel_timestamp_invalid");
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date(timestamp));
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  const calendarDate = values.year + "-" + values.month + "-" + values.day;
+  if (Number(values.hour) >= 4) return calendarDate;
+  return new Date(Date.parse(calendarDate + "T00:00:00.000Z") - 86_400_000)
+    .toISOString().slice(0, 10);
+}
+function nextOperationalDate(date: string): string {
+  return new Date(Date.parse(date + "T00:00:00.000Z") + 86_400_000)
+    .toISOString().slice(0, 10);
+}
+
 export type FuelCostRateHistoryEntryV1 = Readonly<{
   calculationVersion: "business-expenses.fuel-cost-rate-history.v1";
   effectiveFrom: string;
   completionBusinessDate: string;
+  completionOperationalDate: string;
   costPaisePerKm: ExactRatioV1;
   cumulativeSpendPaise: number;
   cumulativeDistanceKm: number;
@@ -35,14 +55,14 @@ export function calculateFuelCostRateHistory(
     .map(item => {
       const closing = byId.get(item.endCheckpointId!);
       if (!closing) throw new Error("fuel_interval_closing_checkpoint_missing");
-      return { interval: item, closing };
+      return { interval: item, closing, completionOperationalDate: operationalDateFromInstant(closing.occurredAt) };
     }).sort((a,b) => a.closing.occurredAt.localeCompare(b.closing.occurredAt) ||
       a.closing.id.localeCompare(b.closing.id));
   let spend = 0, distance = 0;
   const history: FuelCostRateHistoryEntryV1[] = [];
   for (let index = 0; index < completed.length;) {
-    const completionDate = completed[index].closing.businessDate;
-    const sameDate = completed.filter(item => item.closing.businessDate === completionDate);
+    const completionDate = completed[index].completionOperationalDate;
+    const sameDate = completed.filter(item => item.completionOperationalDate === completionDate);
     const endIds: string[] = [], sourceIds = new Set<string>(), revisions = new Map<string, number>();
     for (const item of sameDate) {
       spend = safeAdd(spend, item.interval.spendPaise!);
@@ -53,12 +73,12 @@ export function calculateFuelCostRateHistory(
         revisions.set(id, item.interval.sourceRevisions[i]);
       });
     }
-    const effective = new Date(Date.parse(completionDate + "T00:00:00.000Z") + 86_400_000)
-      .toISOString().slice(0,10);
+    const lastClosing = sameDate[sameDate.length - 1].closing;
     history.push(Object.freeze({
       calculationVersion: "business-expenses.fuel-cost-rate-history.v1",
-      effectiveFrom: effective,
-      completionBusinessDate: completionDate,
+      effectiveFrom: nextOperationalDate(completionDate),
+      completionBusinessDate: lastClosing.businessDate,
+      completionOperationalDate: completionDate,
       costPaisePerKm: ratio(BigInt(spend), BigInt(distance)),
       cumulativeSpendPaise: spend,
       cumulativeDistanceKm: distance,
@@ -66,8 +86,7 @@ export function calculateFuelCostRateHistory(
       sourcePurchaseIds: Object.freeze([...sourceIds].sort()),
       sourceRevisions: Object.freeze([...sourceIds].sort().map(id => revisions.get(id)!)),
     }));
-    while (index < completed.length && completed[index].closing.businessDate === completionDate) index++;
+    while (index < completed.length && completed[index].completionOperationalDate === completionDate) index++;
   }
   return Object.freeze(history);
 }
-

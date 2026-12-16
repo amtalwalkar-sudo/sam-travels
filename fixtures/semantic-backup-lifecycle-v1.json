@@ -2090,7 +2090,8 @@
         ],
         "sourceRevisions": [
           1
-        ]
+        ],
+        "completionOperationalDate": "2026-11-02"
       },
       {
         "calculationVersion": "business-expenses.fuel-cost-rate-history.v1",
@@ -2112,7 +2113,8 @@
         "sourceRevisions": [
           1,
           1
-        ]
+        ],
+        "completionOperationalDate": "2026-11-10"
       },
       {
         "calculationVersion": "business-expenses.fuel-cost-rate-history.v1",
@@ -2132,7 +2134,8 @@
         ],
         "sourceRevisions": [
           1
-        ]
+        ],
+        "completionOperationalDate": "2026-11-15"
       },
       {
         "calculationVersion": "business-expenses.fuel-cost-rate-history.v1",
@@ -2154,7 +2157,8 @@
         "sourceRevisions": [
           1,
           1
-        ]
+        ],
+        "completionOperationalDate": "2026-11-20"
       }
     ]
   },
