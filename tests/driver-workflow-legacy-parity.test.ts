@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { DriverIntent } from "../packages/domain/src/driver-workflow";
-import type { DriverTransitionCommand, DriverWorkflowState } from "../packages/core/src/commands";
+import type { DriverIntent } from "../packages/features/work";
+import type { DriverTransitionCommand, DriverWorkflowState } from "../packages/features/work";
 import parity from "./fixtures/driver-workflow-parity-v1.json";
 import { browserDatabase } from "../packages/storage-browser/src/database";
 import { DexieDriverWorkflowRepository } from "../packages/storage-browser/src/driver-workflow";
