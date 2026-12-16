@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import swipePresentation from "../../../../contracts/driver-swipe-presentation-v1.json";
 
 type SwipeActionBarProps = {
@@ -38,7 +38,9 @@ export function SwipeActionBar({ label, disabled = false, onConfirm }: SwipeActi
     }
   };
 
-  useEffect(() => { reset(); }, [label, disabled]);
+  // Reset before paint when the next action label changes. A passive effect
+  // can race an immediate keyboard/touch swipe on the newly rendered action.
+  useLayoutEffect(() => { reset(); }, [label, disabled]);
 
   const completePointer = (event: PointerEvent<HTMLInputElement>) => {
     const didSwipe = draggedRef.current && pointerStartXRef.current !== null && event.clientX > pointerStartXRef.current && progressRef.current >= swipePresentation.gesture.completionPercent;
