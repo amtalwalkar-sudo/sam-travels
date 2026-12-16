@@ -1093,6 +1093,21 @@ This gap register's audited baseline is `a99ea6f48b05d3df1e35a72266acdaa127c010d
 Do not mechanically mark every historical G-item closed: re-evaluate each against current source and tests. For the current engine inventory, source-to-consumer flows, snapshot/recovery rules and acceptance matrix, use [Central Engines and End-to-End Data Flow Contract](CENTRAL_ENGINES_AND_END_TO_END_DATA_FLOW_CONTRACT.md). Shell/screen UI/UX replacement and broad architecture simplification remain intentionally separate follow-on work; architecture simplification is deferred until the central-engine/data-flow foundation is complete.
 
 
+## 2026-12-10 — D-04 real App shell-replacement acceptance
+
+**Validated implementation head:** `6577dc6efdc8d85d07a12ef97bc8340d0c2fb9c7` (PR [#132](https://github.com/amtalwalkar-sudo/sam-travels/pull/132), still open, draft and unmerged).
+
+The focused Chromium acceptance now mounts the real `App` through the normal browser bootstrap while replacing only the `ShellRenderer`. It verifies the four existing navigation destinations (Drive, Timeline, Performance and Admin), initial active-screen selection, navigation interaction and rendered content changes, supported hash restoration, unknown-hash fallback, real `PrimaryScreenComposition` content, and injected BackupPanel settings content. The test also checks for uncaught browser errors.
+
+The initial red CI was traced to `AppWorkspace` accepting the existing `ShellRenderer` prop but dropping it while forwarding dependencies to `AppWorkspaceContent`. The minimum correction forwards that prop through the existing composition boundary; no new abstraction or unrelated application behaviour was introduced.
+
+**Exact-head CI evidence:** [run #48578895286](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/48578895286) completed successfully on the exact head above. All six required jobs passed: Architecture, Web, Android, Cross-platform encrypted backup restore, Production geocoder verification, and Integrated regression. The Web job's focused step, “Verify real App shell replacement and primary screen composition,” passed.
+
+**Gap disposition:** This proves the existing App shell-renderer replacement seam and verifies that the real primary-screen composition remains connected when the shell is replaced. It does **not** close G-02: production screen contribution registration/typed context ownership and replacement of each production screen without central composition edits remain outside D-04. G-02 remains deferred under the approved D-04 boundary. G-05 (global overlay-host ownership and overlay replacement) also remains deferred and open. No claim is made that the broader architecture uncoupling objective or all UI/UX independence requirements are complete.
+
+PR #132 remains **OPEN · DRAFT · UNMERGED**. No merge or phase-closure authorization is implied by this verification.
+
+
 ## 10. Current-main reconciliation — 2026-12-11
 
 **Purpose and scope:** This section reconciles the existing register against current source and approved calculation contracts. It does not replace this register, create a second gap list, authorize implementation, or rewrite historical audit snapshots. Earlier sections remain preserved as historical evidence. Where a later approved contract supersedes an older statement, the later contract governs.
