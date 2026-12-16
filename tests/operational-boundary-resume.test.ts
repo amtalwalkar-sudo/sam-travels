@@ -90,13 +90,6 @@ describe("04:00 operational boundary resume and confirmation", () => {
       updatedAt: resumedAt,
     });
 
-    const gps = {
-      latitude: 19.076,
-      longitude: 72.8777,
-      horizontalAccuracyM: 8,
-      fixAt: resumedAt,
-      provider: "operational-boundary-resume-test",
-    };
     const committedAt = "2026-11-08T22:45:01.000Z";
     const rotated = await repository.completeIntent(eventId, undefined, committedAt);
     expect(rotated.revision).toBe(8);
