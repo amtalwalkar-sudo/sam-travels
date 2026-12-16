@@ -68,7 +68,7 @@ describe("PWA and Android Timeline application-boundary parity", () => {
           longitude: 72.8777,
           horizontalAccuracyM: 8,
           fixAt: source.command.transitionAt,
-          provider: "browser-geolocation",
+          provider: "parity-fixture",
         },
       },
     });
