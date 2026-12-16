@@ -75,18 +75,10 @@ internal class DriverWorkflowEngine(private val db: LocalDatabase) {
 
         if (intent.optString("status") == "needs_attention") {
             val reason = intent.optString("reason").ifBlank { "recovery_requires_attention" }
-            if (reason == "gps_recovery_window_expired" || !retryAttention) {
+            if (reason != "gps_recovery_window_expired" && !retryAttention) {
                 return Recovery.AttentionRequired(JSONObject(intent.toString()), reason)
             }
         }
-        if (!isRecoveryWindowOpen(command.getString("transitionAt"))) {
-            DriverWorkflowStore.markNeedsAttention(db, eventId, "gps_recovery_window_expired")
-            val retained = DriverWorkflowStore.listIntents(db).first {
-                it.optJSONObject("command")?.optString("eventId") == eventId
-            }
-            return Recovery.AttentionRequired(retained, "gps_recovery_window_expired")
-        }
-
         // reactivate() is transactional and revision-checked. Replaying the
         // same event ID cannot create a second transition or financial write.
         return Recovery.LocationRequired(DriverWorkflowStore.reactivate(db, eventId))
