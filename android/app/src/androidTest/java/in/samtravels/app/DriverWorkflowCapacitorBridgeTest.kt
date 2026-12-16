@@ -251,10 +251,8 @@ class DriverWorkflowCapacitorBridgeTest {
                     awaitJavascript(activity!!, "window.__coordinatorCommit === 'committed'", 20_000),
                 )
             }
-
             commit("coordinator-trip-create", "trip_create", "shift_active", 0)
             commit("coordinator-ride-start", "start_ride", "going_to_pickup", 1)
-
             val blockedRotation = command(
                 "coordinator-rotation-blocked", "shift_rotate", "trip_active", 2,
                 JSONObject().put("schemaVersion", 1).put("readingKm", 45_100).put("businessKm", 100),
@@ -283,7 +281,6 @@ class DriverWorkflowCapacitorBridgeTest {
                 "A blocked rotation must not persist an intent",
                 database.records().get("driver-intent:coordinator-rotation-blocked") == null,
             )
-
             commit("coordinator-ride-end", "end_ride", "trip_active", 2)
             val completedFare = JSONObject().put("farePaise", 0L)
             DriverTripFinancialStore.ensureDraft(database, "coordinator-trip-create")
@@ -297,7 +294,6 @@ class DriverWorkflowCapacitorBridgeTest {
                     .put("outgoingStartOdometerKm", shiftStartOdometerKm)
                     .put("boundaryAt", boundaryAt),
             )
-
             val operationalDate = DriverWorkflowStore.operationalDateAt(startedAt)
             val encodedVehicle = java.net.URLEncoder.encode(vehicleId, "UTF-8")
             val dailyId = "work:daily-business-km:$encodedVehicle:$operationalDate"
@@ -318,7 +314,6 @@ class DriverWorkflowCapacitorBridgeTest {
             assertNotNull("Room must persist the shift-rotation outbox before WebView replay", pendingOutbox)
             assertFalse("Shift-rotation outbox must remain pending until application consumers finish",
                 JSONObject(pendingOutbox!!.json).optBoolean("delivered"))
-
             // The plugin writes the event/outbox to Room. Reloading the real WebView
             // reconstructs WorkApplicationRuntimeV1 and exercises its startup replay
             // through NativeDriverWorkflowRepository and WorkApplicationCoordinatorV1.
@@ -330,7 +325,6 @@ class DriverWorkflowCapacitorBridgeTest {
             )
             val workspaceStatus = javascriptValue(activity!!, "document.querySelector('.work-local-status')?.textContent || 'missing'")
             assertTrue("The restarted WebView should complete its Work startup recovery; status=$workspaceStatus", workspaceReady)
-
             val accrualId = "feature:maintenance:daily-accrual:$encodedVehicle:$operationalDate"
             val receiptId = "integration-receipt:logbook.work-driver-events.v1:$rotationEventId"
             val deadline = SystemClock.uptimeMillis() + 60_000

@@ -48,12 +48,10 @@ object DriverWorkflowStore {
         require(vehicle?.optString("lifecycleState") == "active") { "work_driver_vehicle_inactive" }
         return JSONObject().put("schemaVersion",1).put("driverId",driverId).put("assignmentId",assignmentId).put("vehicleId",vehicleId)
     }
-
     internal fun operationalDateAt(value:String):String {
         val local=java.time.OffsetDateTime.parse(value).atZoneSameInstant(java.time.ZoneId.of("Asia/Kolkata"))
         return (if(local.hour<4)local.toLocalDate().minusDays(1) else local.toLocalDate()).toString()
     }
-
     fun snapshot(db: LocalDatabase): JSONObject {
         val state = db.records().get("driver-state")
             ?.let { JSONObject(it.json).optJSONObject("value") }
@@ -61,16 +59,13 @@ object DriverWorkflowStore {
         DriverWorkflowContract.validateState(state)
         return state
     }
-
     fun eventTypeForIntent(db: LocalDatabase, eventId: String): String =
         db.records().get("driver-intent:$eventId")
             ?.let { JSONObject(it.json).optJSONObject("command")?.optString("eventType") }
             .orEmpty()
-
     private fun save(db: LocalDatabase, key: String, value: JSONObject, now: String) {
         db.records().put(StoredRecord(key, value.toString(), 1, now))
     }
-
     private fun sameCommand(left: JSONObject, right: JSONObject): Boolean {
         val fields = listOf(
             "schemaVersion", "commandId", "eventId", "eventType", "originSurface",
@@ -78,7 +73,6 @@ object DriverWorkflowStore {
         )
         return fields.all { field -> (left.opt(field)?.toString() ?: "null") == (right.opt(field)?.toString() ?: "null") }
     }
-
     fun queue(db: LocalDatabase, command: JSONObject, createdAt: Instant = Instant.now(), continuationId: String? = null): JSONObject {
         var result: JSONObject? = null
         var rejection: String? = null
@@ -99,7 +93,6 @@ object DriverWorkflowStore {
             require(command.optString("originSurface") in setOf("pwa", "native_overlay")) {
                 "invalid_command_surface"
             }
-
             val key = "driver-intent:$eventId"
             val oldRow = db.records().get(key)
             val storedIntents = db.records().list().filter { it.id.startsWith("driver-intent:") }.map { stored ->
@@ -142,7 +135,6 @@ object DriverWorkflowStore {
             require(
                 DriverTransitionPolicy.target(current.optString("state"), command.optString("eventType")) != null,
             ) { "invalid_transition" }
-
             val now = createdAt.toString()
             val intent = JSONObject()
                 .put("command", command)
@@ -164,7 +156,6 @@ object DriverWorkflowStore {
         rejection?.let { error(it) }
         return result ?: error("intent_enqueue_failed")
     }
-
     fun complete(db: LocalDatabase, eventId: String, gps: JSONObject? = null, nowInstant: Instant = Instant.now()): JSONObject {
         var committed: JSONObject? = null
         db.runInTransaction {
@@ -203,7 +194,6 @@ object DriverWorkflowStore {
                 return@runInTransaction
             }
             require(intent.optString("status") == "pending_location") { "intent_not_pending" }
-
             val current = snapshot(db)
             if(command.optString("eventType") in setOf("shift_end","shift_rotate")) DriverCancellationFeeStore.requireNoPendingObligation(db)
             require(
@@ -236,7 +226,6 @@ object DriverWorkflowStore {
                 .put("state", nextState)
                 .put("lastEventId", eventId)
             val now = nowInstant.toString()
-
             when (eventType) {
                 "shift_start" -> {
                     next.put("shiftStartedAt",command.getString("transitionAt")).put("shiftAuthor", author)
@@ -288,7 +277,6 @@ object DriverWorkflowStore {
                     next.remove("tripStartedAt");next.remove("activeTripId");next.remove("tripContext")
                 }
             }
-
             DriverWorkflowContract.validateState(next)
             val eventRecord = JSONObject()
                 .put("eventId", eventId)
@@ -310,7 +298,6 @@ object DriverWorkflowStore {
             }
             DriverWorkflowContract.validateNewlyCommittedEvent(eventRecord)
             intent.put("status", "recorded").put("updatedAt", now).remove("reason")
-
             DriverWorkflowContract.validateIntent(intent)
             db.logBookEvents().put(LogBookEventRecord(eventId, eventRecord.toString(), 1, now))
             if (gpsRequired) {
@@ -337,7 +324,6 @@ object DriverWorkflowStore {
         }
         return committed ?: error("transition_not_committed")
     }
-
     fun reactivate(db: LocalDatabase, eventId: String): JSONObject {
         var result: JSONObject? = null
         db.runInTransaction {
@@ -349,14 +335,12 @@ object DriverWorkflowStore {
                 intent.optString("status") == "needs_attention" ||
                     intent.optString("status") == "pending_location",
             ) { "intent_not_recoverable" }
-
             val command = intent.getJSONObject("command")
             val current = snapshot(db)
             require(
                 command.optInt("expectedRevision", -1) == current.optInt("revision") &&
                     command.optString("expectedPriorState") == current.optString("state"),
             ) { "stale_revision" }
-
             val now = Instant.now().toString()
             DriverWorkflowContract.validateIntent(intent)
             intent.put("status", "pending_location").put("updatedAt", now).remove("reason")
@@ -366,7 +350,6 @@ object DriverWorkflowStore {
         }
         return result ?: error("intent_recovery_failed")
     }
-
     fun markNeedsAttention(db: LocalDatabase, eventId: String, reason: String) {
         db.runInTransaction {
             val key = "driver-intent:$eventId"
@@ -382,7 +365,6 @@ object DriverWorkflowStore {
             }
         }
     }
-
     fun listPending(db: LocalDatabase): List<JSONObject> =
         db.records().list()
             .filter { it.id.startsWith("driver-intent:") }
@@ -391,35 +373,24 @@ object DriverWorkflowStore {
                 it.optString("status") == "pending_location" ||
                     it.optString("status") == "needs_attention"
             }
-
     fun listEvents(db: LocalDatabase): List<JSONObject> =
         db.logBookEvents().list().map { JSONObject(it.json).also(DriverWorkflowContract::validateStoredEvent) }
-
     fun listIntents(db: LocalDatabase): List<JSONObject> =
         db.records().list()
             .filter { it.id.startsWith("driver-intent:") }
             .map { JSONObject(it.json).also(DriverWorkflowContract::validateIntent) }
-
-
     fun getGpsEvidence(db: LocalDatabase, eventId: String): JSONObject? =
         LocationEvidenceStore.getDriverEvent(db, eventId)
-
     fun listPendingGpsEvidence(db: LocalDatabase): List<JSONObject> =
         LocationEvidenceStore.listPendingDriverEvents(db)
-
     fun listGpsEvidence(db: LocalDatabase): List<JSONObject> =
         LocationEvidenceStore.listDriverEvents(db)
-
     fun recordGpsEvidence(db: LocalDatabase, eventId: String, gps: JSONObject, now: Instant = Instant.now()) =
         LocationEvidenceStore.recordDriverEvent(db, eventId, gps, now)
-
     fun markGpsEvidenceFailed(db: LocalDatabase, eventId: String, reason: String, now: Instant = Instant.now()) =
         LocationEvidenceStore.failDriverEvent(db, eventId, reason, now)
-
     fun reactivateGpsEvidence(db: LocalDatabase, eventId: String, now: Instant = Instant.now()): JSONObject =
         LocationEvidenceStore.reactivateDriverEvent(db, eventId, now)
-
     fun firstPendingLocation(db: LocalDatabase, originSurface: String? = null): JSONObject? = listIntents(db).firstOrNull { it.optString("status") == "pending_location" && (originSurface == null || it.optJSONObject("command")?.optString("originSurface") == originSurface) }
-
     fun firstRecoverableIntent(db: LocalDatabase, originSurface: String? = null): JSONObject? = listIntents(db).firstOrNull { (originSurface == null || it.optJSONObject("command")?.optString("originSurface") == originSurface) && (it.optString("status") == "pending_location" || (it.optString("status") == "needs_attention" && it.optString("reason") != "gps_recovery_window_expired")) }
 }

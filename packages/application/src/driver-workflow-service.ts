@@ -346,7 +346,6 @@ export class DriverWorkflowService {
     if (command.expectedRevision !== before.revision || command.expectedPriorState !== before.state) {
       throw new Error("stale_revision");
     }
-
     const now = new Date().toISOString();
     const intent: DriverIntent = { command, status: "pending_location", createdAt: now, updatedAt: now };
     const queued = await this.repository.queueIntent(intent);
@@ -368,7 +367,6 @@ export class DriverWorkflowService {
     return { status: "recorded", snapshot: await this.snapshot(), integrationPending };
   }
 }
-
 export function createDriverCommand(
   snapshot: DriverStateProjection,
   eventType: DriverTransitionCommand["eventType"],
@@ -388,7 +386,6 @@ export function createDriverCommand(
     idempotencyKey: id,
   };
 }
-
 /** Versioned command constructor for the distinct pickup/ride lifecycle. */
 export function createDriverCommandV2(
  snapshot:DriverStateProjection,eventType:DriverTransitionCommand["eventType"],
