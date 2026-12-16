@@ -46,7 +46,7 @@ class DriverTripFinancialPanelPresentationTest {
             val draft = DriverTripFinancialStore.ensureDraft(db, "overlay-ui-trip")
             val root = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
             val panel = DriverTripFinancialPanel(
-                context, db, executor, Handler(Looper.getMainLooper()),
+                context, DriverWorkflowEngine(db), executor, Handler(Looper.getMainLooper()),
             ) { submitted.countDown() }
             val window = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
 

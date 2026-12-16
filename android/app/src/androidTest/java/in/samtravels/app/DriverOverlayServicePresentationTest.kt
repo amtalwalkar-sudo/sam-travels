@@ -250,4 +250,83 @@ class DriverOverlayServicePresentationTest : DriverOverlayServicePresentationTes
     }
 
 
+    @Test fun completedTripFinancialDraftRehydratesAfterForegroundServiceRestart() {
+        val tripId = "overlay-financial-service-restart"
+        withAttachedOverlay(tripId, { db, now ->
+            DriverTripFinancialStore.createPendingObligation(db, tripId, "overlay-financial-restart-event", now, null)
+            DriverTripFinancialStore.ensureDraft(db, tripId)
+        }) { ui, db ->
+            clickText(ui, "Add Toll / Parking")
+            setText(ui, "Fare (₹)", "45.67")
+            setText(ui, "Toll (₹)", "8.90")
+            choosePayer(ui, 0, "Driver")
+            setText(ui, "Parking (₹)", "3.21")
+            choosePayer(ui, 1, "Customer")
+
+            val copyId = "__sam_travels_form_working_copy__:work.trip-completed-financials:$tripId"
+            assertTrue("Every completed-trip field must reach the durable working copy before service teardown", waitUntil {
+                val row = db.records().get(copyId) ?: return@waitUntil false
+                val values = JSONObject(row.json).getJSONObject("data").getJSONObject("values")
+                values.optLong("farePaise", -1L) == 4567L &&
+                    values.optLong("tollPaise", -1L) == 890L &&
+                    values.optString("tollPayer") == "driver" &&
+                    values.optLong("parkingPaise", -1L) == 321L &&
+                    values.optString("parkingPayer") == "customer"
+            })
+
+            restartOverlayService(InstrumentationRegistry.getInstrumentation().targetContext)
+
+            assertTrue("Fresh service must reconstruct the completed-trip draft from Room, including payer selections", waitUntil {
+                findNode(ui) { it.contentDescription?.toString() == "Fare (₹)" && it.text?.toString() == "45.67" } != null &&
+                    findNode(ui) { it.contentDescription?.toString() == "Toll (₹)" && it.text?.toString() == "8.90" } != null &&
+                    findNode(ui) { it.contentDescription?.toString() == "Parking (₹)" && it.text?.toString() == "3.21" } != null &&
+                    findNode(ui) {
+                        it.className?.toString() == "android.widget.CheckedTextView" &&
+                            it.text?.toString()?.equals("Driver", ignoreCase = true) == true
+                    } != null &&
+                    findNode(ui) {
+                        it.className?.toString() == "android.widget.CheckedTextView" &&
+                            it.text?.toString()?.equals("Customer", ignoreCase = true) == true
+                    } != null
+            })
+            val recovered = JSONObject(db.records().get(copyId)!!.json).getJSONObject("data")
+            assertEquals("in_progress", recovered.getString("status"))
+            assertEquals(4567L, recovered.getJSONObject("values").getLong("farePaise"))
+        }
+    }
+
+    @Test fun cancellationFeeDraftRehydratesAfterForegroundServiceRestart() {
+        val tripId = "overlay-cancel-service-restart"
+        withAttachedOverlay(tripId, { db, now ->
+            DriverCancellationFeeStore.createPendingObligation(
+                db, tripId, "overlay-cancel-restart-event", now,
+                JSONObject().put("schemaVersion", 1).put("shiftId", "test-shift")
+                    .put("driverId", "test-driver").put("assignmentId", "test-assignment")
+                    .put("vehicleId", "feature:vehicle:test").put("operationalDate", "2026-12-15"),
+            )
+            DriverCancellationFeeStore.ensureCancellationFeeDraft(db, tripId)
+        }, expectedFormLabel = "Cancellation fee required") { ui, db ->
+            setText(ui, "Required cancellation fee in rupees", "12.34")
+            val copyId = "__sam_travels_form_working_copy__:work.trip-cancellation-fee:$tripId"
+            assertTrue("Cancellation fee must reach the durable working copy before service teardown", waitUntil {
+                val row = db.records().get(copyId) ?: return@waitUntil false
+                JSONObject(row.json).getJSONObject("data").getJSONObject("values")
+                    .optLong("cancellationFeePaise", -1L) == 1234L
+            })
+
+            restartOverlayService(InstrumentationRegistry.getInstrumentation().targetContext)
+
+            assertTrue("Fresh service must restore the saved cancellation fee from Room", waitUntil {
+                findNode(ui) {
+                    it.contentDescription?.toString() == "Required cancellation fee in rupees" &&
+                        it.text?.toString() == "12.34"
+                } != null
+            })
+            val recovered = JSONObject(db.records().get(copyId)!!.json).getJSONObject("data")
+            assertEquals("in_progress", recovered.getString("status"))
+            assertEquals(1234L, recovered.getJSONObject("values").getLong("cancellationFeePaise"))
+        }
+    }
+
+
 }

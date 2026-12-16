@@ -14,6 +14,88 @@ internal object DriverFinancialContinuationStore {
     fun list(db: LocalDatabase): List<JSONObject> =
         db.records().list().filter { it.id.startsWith(PREFIX) }.map { JSONObject(it.json) }
 
+    /**
+     * Mirrors PWA recovery: validate durable hand-offs and acknowledge only a
+     * trip_create that is already present in the immutable event log. Recovery
+     * must never create a new trip or resume an uncommitted attempt.
+     */
+    fun reconcileCommittedAttempts(db: LocalDatabase, now: String = Instant.now().toString()) {
+        val events = DriverWorkflowStore.listEvents(db)
+        for (envelope in list(db)) {
+            val continuationId = envelope.optString("id")
+            val data = envelope.optJSONObject("data") ?: error("trip_financial_continuation_invalid")
+            val tripId = data.optString("tripId")
+            require(data.optInt("schemaVersion", -1) == 1 &&
+                data.optString("kind") == "trip_financial_continuation" &&
+                tripId.matches(Regex("[A-Za-z0-9_-]{1,128}")) &&
+                continuationId == PREFIX + tripId &&
+                data.optString("continuationId") == continuationId &&
+                data.optString("sourceObligationId") == "work:trip-financial-obligation:$tripId") {
+                "trip_financial_continuation_invalid"
+            }
+            val sourceKind = data.optString("sourceKind")
+            require(sourceKind == "cancellation_fee" || sourceKind == "completed_ride_financials") {
+                "trip_financial_continuation_source_invalid"
+            }
+            val sourceRow = db.records().get(data.optString("sourceObligationId"))
+                ?: error("trip_financial_continuation_source_missing")
+            val source = JSONObject(sourceRow.json).optJSONObject("data")
+                ?: error("trip_financial_continuation_source_invalid")
+            val sourceEventId = if (sourceKind == "cancellation_fee") {
+                source.optString("cancellationEventId")
+            } else {
+                source.optString("endRideEventId")
+            }
+            require(source.optString("status") == "submitted" &&
+                source.optString("tripId") == tripId &&
+                source.optString("kind") == sourceKind &&
+                sourceEventId.matches(Regex("[A-Za-z0-9_-]{1,128}")) &&
+                sourceEventId == data.optString("sourceEventId")) {
+                "trip_financial_continuation_source_invalid"
+            }
+
+            when (data.optString("status")) {
+                "pending" -> require(!data.has("attemptEventId") &&
+                    !data.has("attemptTransitionAt") &&
+                    !data.has("completedEventId") &&
+                    !data.has("completedAt")) {
+                    "trip_financial_continuation_pending_invalid"
+                }
+                "attempting" -> {
+                    val eventId = data.optString("attemptEventId")
+                    require(eventId.matches(Regex("[A-Za-z0-9_-]{1,128}")) &&
+                        runCatching { Instant.parse(data.getString("attemptTransitionAt")) }.isSuccess) {
+                        "trip_financial_continuation_attempt_invalid"
+                    }
+                    val committed = events.firstOrNull { it.optString("eventId") == eventId }
+                    if (committed != null) {
+                        require(committed.optJSONObject("command")?.optString("eventType") == "trip_create" &&
+                            committed.optJSONObject("command")?.optInt("workflowVersion", 1) == 2) {
+                            "trip_financial_continuation_event_conflict"
+                        }
+                        markCompleted(db, continuationId, eventId, now)
+                    }
+                    // An uncommitted attempt is deliberately retained. Only an
+                    // explicit driver action may create the next Work trip.
+                }
+                "completed" -> {
+                    val attemptId = data.optString("attemptEventId")
+                    val completedId = data.optString("completedEventId")
+                    val committed = events.firstOrNull { it.optString("eventId") == completedId }
+                    require(attemptId.isNotBlank() && attemptId == completedId &&
+                        runCatching { Instant.parse(data.getString("attemptTransitionAt")) }.isSuccess &&
+                        runCatching { Instant.parse(data.getString("completedAt")) }.isSuccess &&
+                        committed != null &&
+                        committed.optJSONObject("command")?.optString("eventType") == "trip_create" &&
+                        committed.optJSONObject("command")?.optInt("workflowVersion", 1) == 2) {
+                        "trip_financial_continuation_completion_invalid"
+                    }
+                }
+                else -> error("trip_financial_continuation_invalid")
+            }
+        }
+    }
+
     fun assertAttemptReplay(db: LocalDatabase, continuationId: String, eventId: String) {
         val row=db.records().get(continuationId)?:error("trip_financial_continuation_missing")
         val data=JSONObject(row.json).optJSONObject("data")?:error("trip_financial_continuation_invalid")
@@ -71,6 +153,7 @@ internal object DriverFinancialContinuationStore {
         db.records().put(StoredRecord(row.id, envelope.toString(), row.schemaVersion, now))
     }
 
+
     fun resetAttempt(db: LocalDatabase, continuationId: String, expectedAttemptId: String, reason: String, now: String) {
         val row = db.records().get(continuationId) ?: error("trip_financial_continuation_missing")
         val envelope = JSONObject(row.json)
@@ -82,6 +165,7 @@ internal object DriverFinancialContinuationStore {
         envelope.put("revision", envelope.optInt("revision", 0) + 1).put("updatedAt", now).put("data", data)
         db.records().put(StoredRecord(continuationId, envelope.toString(), row.schemaVersion, now))
     }
+
 
     /** Prepare at most one real trip_create. The caller only owns GPS acquisition and UI state. */
     fun prepareNextAttempt(db: LocalDatabase): JSONObject? {

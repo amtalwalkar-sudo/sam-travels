@@ -8,6 +8,13 @@ internal object TripFinancialRules {
 
     fun isValidPaise(value: Long): Boolean = value in 0L..MAX_SAFE_INTEGER_PAISE
 
+    /** Shared rupee input parser. UI adapters pass raw text; the engine owns conversion rules. */
+    fun parseRupeesToPaise(value: String): Long? {
+        if (!value.matches(Regex("\\d+(\\.\\d{1,2})?"))) return null
+        return runCatching { java.math.BigDecimal(value).movePointRight(2).longValueExact() }
+            .getOrNull()?.takeIf(::isValidPaise)
+    }
+
     fun validateCancellationFee(value: Long) {
         require(isValidPaise(value)) { "cancellation_fee_must_be_non_negative_integer_paise" }
     }

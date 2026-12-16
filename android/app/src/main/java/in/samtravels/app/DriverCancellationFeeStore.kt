@@ -1,5 +1,6 @@
 package `in`.samtravels.app
 
+import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
 import java.util.UUID
@@ -60,6 +61,74 @@ object DriverCancellationFeeStore {
 
     private fun draftRecordId(tripId:String)="__sam_travels_form_working_copy__:work.trip-cancellation-fee:$tripId"
 
+    /**
+     * Apply the same durable working-copy shape checks as RecordFormWorkingCopyRepository.
+     * Room and Dexie must reject corrupt copies rather than normalizing them during a read.
+     */
+    private fun validateFinancialWorkingCopy(
+        copy: JSONObject,
+        formId: String,
+        tripId: String,
+        allowedStatuses: Set<String>,
+    ) {
+        val revision = copy.opt("revision")
+        val values = copy.optJSONObject("values")
+        require(
+            copy.optString("formId") == formId &&
+                copy.optInt("formVersion", -1) == 1 &&
+                copy.optString("instanceId") == tripId &&
+                revision is Number && revision.toDouble() >= 0.0 &&
+                revision.toDouble() == revision.toLong().toDouble() &&
+                copy.optString("status") in allowedStatuses &&
+                copy.optString("operationId").isNotBlank() &&
+                values != null && values.optString("tripId") == tripId
+        ) { "form_working_copy_invalid" }
+
+        if (copy.optString("status") == "pending") {
+            val submission = copy.optJSONObject("submission")
+            require(
+                submission != null &&
+                    submission.optString("action") in setOf("save", "submit") &&
+                    submission.optString("payloadFingerprint").isNotBlank() &&
+                    submission.optString("submittedAt").isNotBlank() &&
+                    submission.optJSONObject("values") != null
+            ) { "form_working_copy_invalid" }
+        }
+    }
+
+    private fun canonicalJson(value:Any?):String = when(value) {
+        null, JSONObject.NULL -> "null"
+        is JSONObject -> value.keys().asSequence().toList().sorted().joinToString(prefix="{",postfix="}") { key ->
+            JSONObject.quote(key)+":"+canonicalJson(value.get(key))
+        }
+        is JSONArray -> (0 until value.length()).joinToString(prefix="[",postfix="]") { index ->
+            canonicalJson(value.get(index))
+        }
+        is String -> JSONObject.quote(value)
+        is Number -> JSONObject.numberToString(value)
+        is Boolean -> value.toString()
+        else -> error("form_submission_payload_invalid")
+    }
+
+    /** Verify the exact immutable PWA intent before Room resumes its submission. */
+    private fun pendingSubmissionAt(copy:JSONObject,formId:String,tripId:String,values:JSONObject):String {
+        val submission=copy.optJSONObject("submission")?:error("form_submission_pending_invalid")
+        require(submission.optString("action")=="submit") { "form_submission_pending_conflict" }
+        val submittedAt=submission.optString("submittedAt")
+        require(submittedAt.isNotBlank()) { "form_submission_pending_invalid" }
+        val submittedValues=submission.optJSONObject("values")?:error("form_submission_pending_invalid")
+        val expectedValues=JSONObject(values.toString()).put("tripId",tripId)
+        require(canonicalJson(submittedValues)==canonicalJson(expectedValues)) {
+            "form_copy_pending_payload_conflict"
+        }
+        val payload=JSONObject().put("formId",formId).put("formVersion",1)
+            .put("instanceId",tripId).put("action","submit").put("values",expectedValues)
+        require(submission.optString("payloadFingerprint")==canonicalJson(payload)) {
+            "form_submission_payload_identity_invalid"
+        }
+        return submittedAt
+    }
+
     fun ensureCancellationFeeDraft(db:LocalDatabase,tripId:String):JSONObject {
         require(tripId.matches(Regex("[A-Za-z0-9_-]{1,128}"))) { "trip_id_invalid" }
         var result:JSONObject?=null
@@ -69,8 +138,7 @@ object DriverCancellationFeeStore {
             if(existing!=null) {
                 val envelope=JSONObject(existing.json)
                 val copy=envelope.optJSONObject("data")?:error("form_working_copy_invalid")
-                require(copy.optString("formId")=="work.trip-cancellation-fee"&&copy.optInt("formVersion",-1)==1&&
-                    copy.optString("instanceId")==tripId&&copy.optString("status") in setOf("in_progress","submitted")) { "form_working_copy_invalid" }
+                validateFinancialWorkingCopy(copy,"work.trip-cancellation-fee",tripId,setOf("in_progress","pending","submitted"))
                 result=copy
             } else {
                 val now=Instant.now().toString()
@@ -87,22 +155,25 @@ object DriverCancellationFeeStore {
         return result?:error("form_working_copy_unavailable")
     }
 
-    fun updateCancellationFeeDraft(db:LocalDatabase,tripId:String,feePaise:Long?) {
+    fun updateCancellationFeeDraft(db:LocalDatabase,tripId:String,feePaise:Long?,expectedRevision:Int?=null):Int {
         require(feePaise==null||TripFinancialRules.isValidPaise(feePaise)) { "cancellation_fee_must_be_non_negative_integer_paise" }
+        var savedRevision=-1
         db.runInTransaction {
             val id=draftRecordId(tripId)
             val row=db.records().get(id)?:error("form_working_copy_missing")
             val envelope=JSONObject(row.json)
             val copy=envelope.optJSONObject("data")?:error("form_working_copy_invalid")
-            require(copy.optString("formId")=="work.trip-cancellation-fee"&&copy.optString("instanceId")==tripId&&
-                copy.optString("status")=="in_progress") { "form_working_copy_invalid" }
+            validateFinancialWorkingCopy(copy,"work.trip-cancellation-fee",tripId,setOf("in_progress"))
+            if(expectedRevision!=null) require(copy.optInt("revision",-1)==expectedRevision) { "form_copy_revision_conflict" }
             val values=JSONObject(copy.optJSONObject("values")?.toString()?: "{}").put("tripId",tripId)
             if(feePaise==null)values.remove("cancellationFeePaise") else values.put("cancellationFeePaise",feePaise)
             val now=Instant.now().toString()
             copy.put("revision",copy.optInt("revision")+1).put("values",values).put("updatedAt",now)
             envelope.put("revision",envelope.optInt("revision")+1).put("updatedAt",now).put("data",copy)
             db.records().put(StoredRecord(id,envelope.toString(),row.schemaVersion,now))
+            savedRevision=copy.optInt("revision")
         }
+        return savedRevision
     }
 
     fun submitCancellationFee(db:LocalDatabase,tripId:String,feePaise:Long):JSONObject {
@@ -120,18 +191,32 @@ object DriverCancellationFeeStore {
             val copyRow=db.records().get(copyId)?:error("form_working_copy_missing")
             val copyEnvelope=JSONObject(copyRow.json)
             val copy=copyEnvelope.optJSONObject("data")?:error("form_working_copy_invalid")
+            validateFinancialWorkingCopy(copy,"work.trip-cancellation-fee",tripId,setOf("in_progress","pending","submitted"))
             val operationId=copy.optString("operationId")
+            require(operationId.matches(Regex("[A-Za-z0-9_-]{1,128}"))) { "form_operation_identity_invalid" }
+            val submittedValues=JSONObject().put("cancellationFeePaise",feePaise)
+            val values=copy.optJSONObject("values")?:error("form_working_copy_invalid")
+            require(values.has("cancellationFeePaise")&&values.optLong("cancellationFeePaise",-1L)==feePaise) { "cancellation_fee_draft_mismatch" }
+            val copyStatus=copy.optString("status")
+            require(copyStatus in setOf("in_progress","pending","submitted")) { "form_working_copy_invalid" }
+            val pendingSubmittedAt=if(copyStatus=="pending")
+                pendingSubmissionAt(copy,"work.trip-cancellation-fee",tripId,submittedValues) else null
             if(data.optString("status")=="submitted") {
                 require(data.optLong("feePaise",-1L)==feePaise&&data.optString("operationId")==operationId) { "cancellation_fee_already_submitted" }
                 requireFinancialContinuation(db,tripId,"cancellation_fee",data.optString("cancellationEventId"))
+                if(copyStatus!="submitted") {
+                    val now=Instant.now().toString()
+                    copy.put("status","submitted").put("revision",copy.optInt("revision")+1).put("updatedAt",now)
+                    copyEnvelope.put("revision",copyEnvelope.optInt("revision")+1).put("updatedAt",now).put("data",copy)
+                    db.records().put(StoredRecord(copyId,copyEnvelope.toString(),copyRow.schemaVersion,now))
+                }
                 result=envelope
                 return@runInTransaction
             }
             require(data.optString("status")=="pending") { "cancellation_fee_obligation_invalid" }
+            require(copyStatus!="submitted") { "form_working_copy_invalid" }
             val createdBy = DriverWorkflowIdentity.resolveDriverAuthor(db, JSONObject(), DriverWorkflowStore.snapshot(db))
-            val values=copy.optJSONObject("values")?:error("form_working_copy_invalid")
-            require(values.has("cancellationFeePaise")&&values.optLong("cancellationFeePaise",-1L)==feePaise) { "cancellation_fee_draft_mismatch" }
-            val now=Instant.now().toString()
+            val now=pendingSubmittedAt?:Instant.now().toString()
             data.put("status","submitted").put("feePaise",feePaise).put("operationId",operationId).put("submittedAt",now)
             if (!envelope.has("createdBy") || envelope.isNull("createdBy")) envelope.put("createdBy", createdBy)
             envelope.put("updatedBy", createdBy)
@@ -174,8 +259,7 @@ object DriverCancellationFeeStore {
             val existing=db.records().get(id)
             if(existing!=null) {
                 val copy=JSONObject(existing.json).optJSONObject("data")?:error("form_working_copy_invalid")
-                require(copy.optString("formId")=="work.trip-completed-financials"&&copy.optInt("formVersion",-1)==1&&
-                    copy.optString("instanceId")==tripId&&copy.optString("status") in setOf("in_progress","submitted")) { "form_working_copy_invalid" }
+                validateFinancialWorkingCopy(copy,"work.trip-completed-financials",tripId,setOf("in_progress","pending","submitted"))
                 result=copy
             } else {
                 val now=Instant.now().toString()
@@ -192,20 +276,23 @@ object DriverCancellationFeeStore {
         return result?:error("form_working_copy_unavailable")
     }
 
-    fun updateCompletedTripFinancialDraft(db:LocalDatabase,tripId:String,values:JSONObject) {
+    fun updateCompletedTripFinancialDraft(db:LocalDatabase,tripId:String,values:JSONObject,expectedRevision:Int?=null):Int {
         TripFinancialRules.validateCompletedFinancialValues(values,tripId,true,false)
+        var savedRevision=-1
         db.runInTransaction {
             val id="__sam_travels_form_working_copy__:work.trip-completed-financials:$tripId"
             val row=db.records().get(id)?:error("form_working_copy_missing")
             val envelope=JSONObject(row.json)
             val copy=envelope.optJSONObject("data")?:error("form_working_copy_invalid")
-            require(copy.optString("formId")=="work.trip-completed-financials"&&copy.optString("instanceId")==tripId&&
-                copy.optString("status")=="in_progress") { "form_working_copy_invalid" }
+            validateFinancialWorkingCopy(copy,"work.trip-completed-financials",tripId,setOf("in_progress"))
+            if(expectedRevision!=null) require(copy.optInt("revision",-1)==expectedRevision) { "form_copy_revision_conflict" }
             val now=Instant.now().toString()
             copy.put("revision",copy.optInt("revision")+1).put("values",JSONObject(values.toString()).put("tripId",tripId)).put("updatedAt",now)
             envelope.put("revision",envelope.optInt("revision")+1).put("updatedAt",now).put("data",copy)
             db.records().put(StoredRecord(id,envelope.toString(),row.schemaVersion,now))
+            savedRevision=copy.optInt("revision")
         }
+        return savedRevision
     }
 
     fun submitCompletedTripFinancials(db:LocalDatabase,tripId:String,values:JSONObject):JSONObject {
@@ -222,18 +309,33 @@ object DriverCancellationFeeStore {
             val copyRow=db.records().get(copyId)?:error("form_working_copy_missing")
             val copyEnvelope=JSONObject(copyRow.json)
             val copy=copyEnvelope.optJSONObject("data")?:error("form_working_copy_invalid")
+            validateFinancialWorkingCopy(copy,"work.trip-completed-financials",tripId,setOf("in_progress","pending","submitted"))
             val copyValues=copy.optJSONObject("values")?:error("form_working_copy_invalid")
             val operationId=copy.optString("operationId")
+            require(operationId.matches(Regex("[A-Za-z0-9_-]{1,128}"))) { "form_operation_identity_invalid" }
+            val expectedFormValues=JSONObject(values.toString())
+            val copyStatus=copy.optString("status")
+            require(copyStatus in setOf("in_progress","pending","submitted")) { "form_working_copy_invalid" }
+            val pendingSubmittedAt=if(copyStatus=="pending")
+                pendingSubmissionAt(copy,"work.trip-completed-financials",tripId,expectedFormValues) else null
             if(data.optString("status")=="submitted") {
                 require(data.optString("operationId")==operationId&&sameCompletedTripFinancialValues(data,values)) { "completed_trip_financials_already_submitted" }
                 requireFinancialContinuation(db,tripId,"completed_ride_financials",data.optString("endRideEventId"))
+                if(copyStatus!="submitted") {
+                    require(sameCompletedTripFinancialValues(copyValues,values)) { "completed_trip_financial_draft_mismatch" }
+                    val now=Instant.now().toString()
+                    copy.put("status","submitted").put("revision",copy.optInt("revision")+1).put("updatedAt",now)
+                    copyEnvelope.put("revision",copyEnvelope.optInt("revision")+1).put("updatedAt",now).put("data",copy)
+                    db.records().put(StoredRecord(copyId,copyEnvelope.toString(),copyRow.schemaVersion,now))
+                }
                 result=envelope
                 return@runInTransaction
             }
             require(data.optString("status")=="pending") { "completed_trip_financial_obligation_invalid" }
+            require(copyStatus!="submitted") { "form_working_copy_invalid" }
             val createdBy = DriverWorkflowIdentity.resolveDriverAuthor(db, JSONObject(), DriverWorkflowStore.snapshot(db))
             require(sameCompletedTripFinancialValues(copyValues,values)) { "completed_trip_financial_draft_mismatch" }
-            val now=Instant.now().toString()
+            val now=pendingSubmittedAt?:Instant.now().toString()
             listOf("farePaise","tollPaise","tollPayer","parkingPaise","parkingPayer").forEach { key ->
                 if(values.has(key))data.put(key,values.get(key)) else data.remove(key)
             }

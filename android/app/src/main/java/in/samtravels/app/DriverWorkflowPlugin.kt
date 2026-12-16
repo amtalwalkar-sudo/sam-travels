@@ -32,9 +32,16 @@ class DriverWorkflowPlugin:Plugin(){
  }
  private fun executeBackground(task:()->Unit){
   if(destroyed||executor.isShutdown)return
-  try{executor.execute(task)}catch(_:RejectedExecutionException){}
+  try{executor.execute(task)}catch(error:RejectedExecutionException){
+   if(!destroyed)android.util.Log.e("DriverWorkflowPlugin","Background work rejected while plugin is active",error)
+  }
  }
  private val db by lazy{DriverOverlayDatabaseFactory.open(context)}
+ private val workflow by lazy{DriverWorkflowEngine(db)}
+ private val gpsCoordinatorDelegate=lazy{DriverGpsAcquisitionCoordinator(workflow,DriverLocationSourceFactory.create(context),main){timeout->
+  (context.getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"SamTravels:PwaEventGps")
+ }}
+ private val gpsCoordinator by gpsCoordinatorDelegate
  @Volatile private var recordObserver:androidx.room.InvalidationTracker.Observer?=null
  override fun load(){
   super.load()
@@ -44,20 +51,30 @@ class DriverWorkflowPlugin:Plugin(){
      recordObserver=object:androidx.room.InvalidationTracker.Observer("records"){
       override fun onInvalidated(tables:Set<String>){
        executeBackground {
-        runCatching{
+        try{
          val data=JSObject();data.put("snapshot",state())
          notifyListeners("driverStateChanged",data)
+        }catch(error:Exception){
+         android.util.Log.e("DriverWorkflowPlugin","Unable to publish durable workflow invalidation",error)
+         LocalDiagnostics.record(context,"workflow","publish_state_change","bridge","notification_failed")
         }
        }
       }
      }
      db.invalidationTracker.addObserver(recordObserver!!)
     }
-   }catch(_:Exception){}
+   }catch(error:Exception){
+    android.util.Log.e("DriverWorkflowPlugin","Unable to register durable workflow observer",error)
+    LocalDiagnostics.record(context,"workflow","register_state_observer","bridge","observer_registration_failed")
+   }
   }
  }
  override fun handleOnDestroy(){
   destroyed=true
+  // Release active requests before closing the plugin's database and executor.
+  // Do not initialize the lazy coordinator when no GPS request was started.
+  check(Looper.myLooper()==Looper.getMainLooper()){ "plugin_destroy_must_run_on_main_thread" }
+  if(gpsCoordinatorDelegate.isInitialized())runCatching{gpsCoordinator.releaseAll()}
   recordObserver?.let{runCatching{db.invalidationTracker.removeObserver(it)}}
   recordObserver=null
   executor.shutdown()
@@ -66,7 +83,7 @@ class DriverWorkflowPlugin:Plugin(){
  }
  private fun hasLocationPermission()=context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED||context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED
  private fun ensureStartupRecovery(){NativeStartupRecovery.ensure(db)}
- private fun state():JSONObject{ensureStartupRecovery();return DriverWorkflowStore.snapshot(db)}
+ private fun state():JSONObject=workflow.snapshot()
  @PluginMethod fun enableOverlay(call:PluginCall){
   if(!hasLocationPermission()){requestPermissionForAlias("location",call,"overlayLocationPermissionCallback");return}
   startOverlay(call)
@@ -91,10 +108,10 @@ class DriverWorkflowPlugin:Plugin(){
  @PluginMethod fun queueIntent(call:PluginCall){
   val command=call.getObject("command");if(command==null){call.reject("Command required");return}
   val continuationId=call.getString("continuationId")
-  execute(call) {try{ensureStartupRecovery();val intent=DriverWorkflowStore.queue(db,command,continuationId=continuationId);val out=JSObject();out.put("intent",intent);call.resolve(out)}
+  execute(call) {try{ensureStartupRecovery();val intent=workflow.queueCommand(command,continuationId=continuationId);val out=JSObject();out.put("intent",intent);call.resolve(out)}
    catch(e:Exception){LocalDiagnostics.record(context,"workflow","queue_intent","workflow","operation_failed");call.reject("Driver intent enqueue failed: "+(e.message?:"unknown failure"),"INTENT_ENQUEUE_FAILED",e)}}
  }
- @PluginMethod fun listPending(call:PluginCall){execute(call) {try{ensureStartupRecovery();val arr=JSONArray();DriverWorkflowStore.listPending(db).forEach{arr.put(it)};val out=JSObject();out.put("intents",arr);call.resolve(out)}catch(e:Exception){call.reject("Pending intent read failed",e)}}}
+ @PluginMethod fun listPending(call:PluginCall){execute(call) {try{ensureStartupRecovery();val arr=JSONArray();workflow.pendingIntents().forEach{arr.put(it)};val out=JSObject();out.put("intents",arr);call.resolve(out)}catch(e:Exception){call.reject("Pending intent read failed",e)}}}
  @PluginMethod fun captureLocation(call:PluginCall){
   val transitionAt=call.getString("transitionAt")
   if(transitionAt.isNullOrBlank()){call.reject("Original transition timestamp required","INVALID_TRANSITION_TIME");return}
@@ -108,53 +125,31 @@ class DriverWorkflowPlugin:Plugin(){
   else requestReliableFix(call,transitionAt)
  }
  private fun requestReliableFix(call:PluginCall,transitionAtValue:String){
-  try{
-   val remainingMs=DriverRecoveryPolicy.remainingGpsWindowMillis(transitionAtValue)
-   if(remainingMs<=0L){call.reject("Original GPS evidence window expired; intent remains pending","GPS_WINDOW_EXPIRED");return}
-   val locationSource=DriverLocationSourceFactory.create(context)
-   val provider=locationSource.bestProvider()?:run{call.reject("No enabled location provider","LOCATION_UNAVAILABLE");return}
-   val wakeLock=(context.getSystemService(Context.POWER_SERVICE) as PowerManager)
-    .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"SamTravels:PwaEventGps").apply{setReferenceCounted(false);acquire(remainingMs.coerceAtMost(30_000L))}
-   fun releaseWakeLock(){if(wakeLock.isHeld)try{wakeLock.release()}catch(_:Exception){}}
-   var finished=false
-   lateinit var listener:LocationListener
-   lateinit var timeout:Runnable
-   fun finish(error:String?=null,location:Location?=null){
-    if(finished)return
-    finished=true
-    main.removeCallbacks(timeout)
-    try{locationSource.removeUpdates(listener)}catch(_:Exception){}
-    releaseWakeLock()
-    if(location!=null){
-     val out=JSObject();out.put("latitude",location.latitude);out.put("longitude",location.longitude)
-     out.put("horizontalAccuracyM",location.accuracy.toDouble());out.put("fixAt",java.time.Instant.ofEpochMilli(location.time).toString())
-     out.put("provider",location.provider?:"android");call.resolve(out)
-    }else call.reject(error?:"Location request timed out; intent remains pending",if(error=="gps_recovery_window_expired")"GPS_WINDOW_EXPIRED" else "LOCATION_TIMEOUT")
-   }
-   timeout=Runnable{finish("Location request timed out; intent remains pending")}
-   listener=LocationListener{location:Location->
-    if(!finished){
-     val candidate=JSONObject().put("latitude",location.latitude).put("longitude",location.longitude)
-      .put("horizontalAccuracyM",location.accuracy.toDouble())
-      .put("fixAt",java.time.Instant.ofEpochMilli(location.time).toString())
-      .put("provider",location.provider?:"android")
-     if(DriverTransitionPolicy.isAcceptableGpsEvidence(candidate,transitionAtValue))finish(location=location)
-    }
+  val requestId=java.util.UUID.randomUUID().toString()
+  // Capacitor may invoke plugin methods away from the Android main looper.
+  // The shared coordinator owns Android listener lifecycle and must be entered
+  // on main, matching the native overlay adapter's threading contract.
+  main.post {
+   if(destroyed){
+    call.reject("Driver workflow plugin is no longer active","PLUGIN_DESTROYED")
+    return@post
    }
    try{
-    locationSource.requestLocationUpdates(provider,listener,Looper.getMainLooper())
-    main.postDelayed(timeout,remainingMs)
-   }catch(error:Exception){
-    // A provider can register the listener and still throw while completing
-    // request setup. Always unregister it on this partial-acquisition path.
-    finished=true
-    try{locationSource.removeUpdates(listener)}catch(_:Exception){}
-    main.removeCallbacks(timeout)
-    releaseWakeLock()
-    throw error
-   }
-  }catch(e:SecurityException){call.reject("Location permission unavailable","PERMISSION_DENIED",e)}
-   catch(e:Exception){call.reject("Unable to acquire event location","LOCATION_UNAVAILABLE",e)}
+    gpsCoordinator.acquire(requestId,transitionAtValue,{location->
+     val out=JSObject()
+     out.put("latitude",location.latitude);out.put("longitude",location.longitude)
+     out.put("horizontalAccuracyM",location.accuracy.toDouble())
+     out.put("fixAt",java.time.Instant.ofEpochMilli(location.time).toString())
+     out.put("provider",location.provider?:"android")
+     call.resolve(out)
+    },{reason->
+     if(reason=="gps_recovery_window_expired")
+      call.reject("Original GPS evidence window expired; intent remains pending","GPS_WINDOW_EXPIRED")
+     else call.reject("Unable to acquire event location","LOCATION_UNAVAILABLE")
+    })
+   }catch(error:SecurityException){call.reject("Location permission unavailable","PERMISSION_DENIED",error)}
+    catch(error:Exception){call.reject("Unable to acquire event location","LOCATION_UNAVAILABLE",error)}
+  }
  }
  private fun reconcileOverlayForCommittedState(eventType:String, committed:JSONObject){
   val preferences=context.getSharedPreferences("sam_travels_driver_overlay",Context.MODE_PRIVATE)
@@ -190,8 +185,8 @@ class DriverWorkflowPlugin:Plugin(){
   if(eventId.isNullOrBlank()||gps==null){call.reject("Event id and GPS evidence required");return}
   execute(call) {try{
    ensureStartupRecovery()
-   val committed=DriverWorkflowStore.complete(db,eventId,gps)
-   val eventType=DriverWorkflowStore.eventTypeForIntent(db,eventId)
+   val committed=workflow.complete(eventId,gps)
+   val eventType=workflow.eventTypeForIntent(eventId)
    reconcileOverlayForCommittedState(eventType,committed)
    val out=JSObject();out.put("snapshot",committed);call.resolve(out)
    val eventData=JSObject();eventData.put("snapshot",committed);notifyListeners("driverStateChanged",eventData)
@@ -199,10 +194,10 @@ class DriverWorkflowPlugin:Plugin(){
  }
  @PluginMethod fun retryIntent(call:PluginCall){
   val id=call.getString("eventId");if(id.isNullOrBlank()){call.reject("Event id required");return}
-  execute(call) {try{ensureStartupRecovery();val intent=DriverWorkflowStore.reactivate(db,id);val out=JSObject();out.put("intent",intent);call.resolve(out)}
+  execute(call) {try{ensureStartupRecovery();val intent=workflow.retry(id);val out=JSObject();out.put("intent",intent);call.resolve(out)}
    catch(e:Exception){LocalDiagnostics.record(context,"recovery","retry_intent","recovery","retry_failed");call.reject("Unable to resume pending intent: "+(e.message?:"unknown failure"),"INTENT_RECOVERY_FAILED",e)}}
  }
- @PluginMethod fun listEvents(call:PluginCall){execute(call) {try{ensureStartupRecovery();val arr=JSONArray();DriverWorkflowStore.listEvents(db).forEach{arr.put(it)};val out=JSObject();out.put("events",arr);call.resolve(out)}catch(e:Exception){call.reject("Driver event history read failed",e)}}}
+ @PluginMethod fun listEvents(call:PluginCall){execute(call) {try{ensureStartupRecovery();val arr=JSONArray();workflow.events().forEach{arr.put(it)};val out=JSObject();out.put("events",arr);call.resolve(out)}catch(e:Exception){call.reject("Driver event history read failed",e)}}}
  @PluginMethod fun listUndeliveredEvents(call:PluginCall){execute(call) {try{ensureStartupRecovery();val arr=JSONArray();DriverWorkflowOutbox.listUndeliveredEvents(db).forEach{arr.put(it)};val out=JSObject();out.put("events",arr);call.resolve(out)}catch(e:Exception){call.reject("Pending integration event read failed",e)}}}
  @PluginMethod fun markEventDelivered(call:PluginCall){
   val id=call.getString("eventId");if(id.isNullOrBlank()){call.reject("Event id required");return}
@@ -212,7 +207,7 @@ class DriverWorkflowPlugin:Plugin(){
  @PluginMethod fun markNeedsAttention(call:PluginCall){
   val id=call.getString("eventId");val reason=call.getString("reason")?:"location_unavailable"
   if(id.isNullOrBlank()){call.reject("Event id required");return}
-  execute(call) {try{ensureStartupRecovery();DriverWorkflowStore.markNeedsAttention(db,id,reason);call.resolve()}
+  execute(call) {try{ensureStartupRecovery();workflow.markNeedsAttention(id,reason);call.resolve()}
    catch(e:Exception){call.reject("Unable to preserve pending intent",e)}}
  }
 

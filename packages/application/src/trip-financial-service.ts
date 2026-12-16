@@ -3,6 +3,14 @@ import { assertTripFinancialContinuationV1, createTripFinancialContinuationV1, t
 import type { RecordAuthorV1, RecordEnvelope } from "../../core/src/types";
 import { validateCancellationFeeSubmission, validateCompletedTripFinancialSubmission } from "./driver-form-definitions";
 
+/** Canonical rupee-input conversion used by every browser financial form. */
+export function parseTripFinancialRupeesToPaise(value: string): number | null {
+  if (value === "" || !/^\d+(\.\d{1,2})?$/.test(value)) return null;
+  const [rupees, fraction = ""] = value.split(".");
+  const amount = Number(rupees) * 100 + Number(fraction.padEnd(2, "0"));
+  return Number.isSafeInteger(amount) && amount >= 0 ? amount : null;
+}
+
 export type CancellationFeeObligation = Readonly<{
   schemaVersion: 1;
   tripId: string;
