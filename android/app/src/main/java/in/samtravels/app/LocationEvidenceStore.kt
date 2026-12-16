@@ -4,7 +4,31 @@ import org.json.JSONObject
 import java.time.Instant
 
 /** Shared Room representation for event-scoped GPS evidence, independent of business records. */
+internal data class DriverEventGpsPreparation(val required: Boolean, val acceptedGps: JSONObject?, val failureReason: String?) {
+    val status: String get() = if (acceptedGps != null) "verified" else if (failureReason != null) "failed" else "pending"
+}
+
 internal object LocationEvidenceStore {
+    fun prepareDriverEvent(eventType: String, gps: JSONObject?, transitionAt: String, now: Instant): DriverEventGpsPreparation {
+        val required = DriverTransitionPolicy.requiresGpsEvidence(eventType)
+        require(required || gps == null) { "gps_not_required" }
+        val failureReason = if (required) gps?.let { runCatching { DriverTransitionPolicy.validateGpsEvidence(it, transitionAt, now) }.exceptionOrNull()?.message } else null
+        return DriverEventGpsPreparation(required, gps?.takeIf { failureReason == null }, failureReason)
+    }
+
+    fun attachToDriverEvent(event: JSONObject, preparation: DriverEventGpsPreparation) {
+        if (!preparation.required) return
+        event.put("evidenceStatus", preparation.status)
+        preparation.acceptedGps?.let { event.put("gps", it) }
+    }
+
+    fun prepareAndPersistDriverEvent(db: LocalDatabase, event: JSONObject, eventId: String, command: JSONObject, gps: JSONObject?, now: String, nowInstant: Instant) {
+        val preparation = prepareDriverEvent(command.optString("eventType"), gps, command.getString("transitionAt"), nowInstant)
+        attachToDriverEvent(event, preparation)
+        if (preparation.required) persistInitialDriverEvent(db, eventId, command.getString("transitionAt"), now, preparation.acceptedGps, preparation.failureReason)
+    }
+
+
     fun recordId(subjectType: String, subjectId: String): String {
         require(subjectType == "driver_event" || subjectType == "fuel_entry") { "location_evidence_subject_invalid" }
         require(subjectId.isNotBlank()) { "location_evidence_identity_invalid" }

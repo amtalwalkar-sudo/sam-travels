@@ -190,7 +190,7 @@ class DriverWorkflowPlugin:Plugin(){
    val eventType=workflow.eventTypeForIntent(eventId)
    val committed=workflow.complete(eventId,gps)
    if(DriverTransitionPolicy.requiresGpsEvidence(eventType))runCatching{DriverLocationCaptureScheduler.schedule(context,eventId)}
-    .onFailure{runCatching{DriverWorkflowStore.markGpsEvidenceFailed(db,eventId,"evidence_worker_schedule_failed")}}
+    .onFailure{runCatching{LocationEvidenceStore.failDriverEvent(db,eventId,"evidence_worker_schedule_failed")}}
    reconcileOverlayForCommittedState(eventType,committed)
    val out=JSObject();out.put("snapshot",committed);call.resolve(out)
    val eventData=JSObject();eventData.put("snapshot",committed);notifyListeners("driverStateChanged",eventData)
@@ -204,32 +204,32 @@ class DriverWorkflowPlugin:Plugin(){
  }
  @PluginMethod fun getGpsEvidence(call:PluginCall){
   val id=call.getString("eventId");if(id.isNullOrBlank()){call.reject("Event id required");return}
-  execute(call){try{ensureStartupRecovery();val out=JSObject();val evidence=DriverWorkflowStore.getGpsEvidence(db,id);if(evidence!=null)out.put("evidence",evidence);call.resolve(out)}
+  execute(call){try{ensureStartupRecovery();val out=JSObject();val evidence=LocationEvidenceStore.getDriverEvent(db,id);if(evidence!=null)out.put("evidence",evidence);call.resolve(out)}
    catch(e:Exception){call.reject("GPS evidence read failed",e)}}
  }
  @PluginMethod fun listPendingGpsEvidence(call:PluginCall){
-  execute(call){try{ensureStartupRecovery();val arr=JSONArray();DriverWorkflowStore.listPendingGpsEvidence(db).forEach{arr.put(it)};val out=JSObject();out.put("evidence",arr);call.resolve(out)}
+  execute(call){try{ensureStartupRecovery();val arr=JSONArray();LocationEvidenceStore.listPendingDriverEvents(db).forEach{arr.put(it)};val out=JSObject();out.put("evidence",arr);call.resolve(out)}
    catch(e:Exception){call.reject("Pending GPS evidence read failed",e)}}
  }
  @PluginMethod fun listGpsEvidence(call:PluginCall){
-  execute(call){try{ensureStartupRecovery();val arr=JSONArray();DriverWorkflowStore.listGpsEvidence(db).forEach{arr.put(it)};val out=JSObject();out.put("evidence",arr);call.resolve(out)}
+  execute(call){try{ensureStartupRecovery();val arr=JSONArray();LocationEvidenceStore.listDriverEvents(db).forEach{arr.put(it)};val out=JSObject();out.put("evidence",arr);call.resolve(out)}
    catch(e:Exception){call.reject("GPS evidence read failed",e)}}
  }
  @PluginMethod fun recordGpsEvidence(call:PluginCall){
   val id=call.getString("eventId");val gps=call.getObject("gps")
   if(id.isNullOrBlank()||gps==null){call.reject("Event id and GPS fix required");return}
-  execute(call){try{ensureStartupRecovery();DriverWorkflowStore.recordGpsEvidence(db,id,gps);call.resolve()}
+  execute(call){try{ensureStartupRecovery();LocationEvidenceStore.recordDriverEvent(db,id,gps);call.resolve()}
    catch(e:Exception){call.reject("GPS evidence rejected: "+(e.message?: "unknown failure"),"GPS_EVIDENCE_REJECTED",e)}}
  }
  @PluginMethod fun markGpsEvidenceFailed(call:PluginCall){
   val id=call.getString("eventId");val reason=call.getString("reason")?: "location_unavailable"
   if(id.isNullOrBlank()){call.reject("Event id required");return}
-  execute(call){try{ensureStartupRecovery();DriverWorkflowStore.markGpsEvidenceFailed(db,id,reason);call.resolve()}
+  execute(call){try{ensureStartupRecovery();LocationEvidenceStore.failDriverEvent(db,id,reason);call.resolve()}
    catch(e:Exception){call.reject("Unable to update GPS evidence",e)}}
  }
  @PluginMethod fun reactivateGpsEvidence(call:PluginCall){
   val id=call.getString("eventId");if(id.isNullOrBlank()){call.reject("Event id required");return}
-  execute(call){try{ensureStartupRecovery();val evidence=DriverWorkflowStore.reactivateGpsEvidence(db,id);val out=JSObject();out.put("evidence",evidence);call.resolve(out)}
+  execute(call){try{ensureStartupRecovery();val evidence=LocationEvidenceStore.reactivateDriverEvent(db,id);val out=JSObject();out.put("evidence",evidence);call.resolve(out)}
    catch(e:Exception){call.reject("GPS evidence retry unavailable: "+(e.message?: "unknown failure"),"GPS_EVIDENCE_RECOVERY_FAILED",e)}}
  }
  @PluginMethod fun claimGpsEvidenceAttempt(call:PluginCall){

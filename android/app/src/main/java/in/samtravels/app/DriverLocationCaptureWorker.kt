@@ -71,7 +71,7 @@ class DriverLocationCaptureWorker(context: Context, parameters: WorkerParameters
                 // kills the process and before its per-event WorkManager request is
                 // enqueued. Re-scan durable sidecars on every app launch; unique
                 // event work makes this safe to repeat without duplicate actions.
-                DriverWorkflowStore.listGpsEvidence(db).forEach { evidence ->
+                LocationEvidenceStore.listDriverEvents(db).forEach { evidence ->
                     val pendingEventId = evidence.optString("subjectId")
                     if (pendingEventId.isBlank()) return@forEach
                     // A background-start restriction can interrupt location work while
@@ -81,27 +81,27 @@ class DriverLocationCaptureWorker(context: Context, parameters: WorkerParameters
                         evidence.optString("transitionAt"), System.currentTimeMillis(),
                     )
                     if (evidence.optString("status") == "failed" && withinWindow) {
-                        runCatching { DriverWorkflowStore.reactivateGpsEvidence(db, pendingEventId) }
+                        runCatching { LocationEvidenceStore.reactivateDriverEvent(db, pendingEventId) }
                     } else if (evidence.optString("status") == "pending" && !withinWindow) {
                         // Expired evidence is terminal; startup recovery must not leave
                         // an impossible pending sidecar or enqueue a futile capture.
                         runCatching {
-                            DriverWorkflowStore.markGpsEvidenceFailed(db, pendingEventId, "gps_recovery_window_expired")
+                            LocationEvidenceStore.failDriverEvent(db, pendingEventId, "gps_recovery_window_expired")
                         }
                     }
-                    val current = DriverWorkflowStore.getGpsEvidence(db, pendingEventId)
+                    val current = LocationEvidenceStore.getDriverEvent(db, pendingEventId)
                     if (current?.optString("status") == "pending") {
                         runCatching { DriverLocationCaptureScheduler.schedule(applicationContext, pendingEventId) }
                             .onFailure {
                                 runCatching {
-                                    DriverWorkflowStore.markGpsEvidenceFailed(db, pendingEventId, "evidence_worker_schedule_failed")
+                                    LocationEvidenceStore.failDriverEvent(db, pendingEventId, "evidence_worker_schedule_failed")
                                 }
                             }
                     }
                 }
                 return Result.success()
             }
-            val evidence = DriverWorkflowStore.getGpsEvidence(db, eventId) ?: return Result.failure()
+            val evidence = LocationEvidenceStore.getDriverEvent(db, eventId) ?: return Result.failure()
             if (evidence.optString("status") != "pending") return Result.success()
             val transitionAt = evidence.optString("transitionAt").takeIf { it.isNotBlank() }
                 ?: return fail(eventId, "evidence_event_time_missing")
@@ -179,7 +179,7 @@ class DriverLocationCaptureWorker(context: Context, parameters: WorkerParameters
             }
             val fix = acceptedFix
             if (fix == null) return fail(eventId, "location_timeout")
-            DriverWorkflowStore.recordGpsEvidence(db, eventId, fix, Instant.now())
+            LocationEvidenceStore.recordDriverEvent(db, eventId, fix, Instant.now())
             notifyChanged()
             TimelineEnrichmentScheduler.schedule(applicationContext, appendAfterCurrent = true)
             return Result.success()
@@ -221,7 +221,7 @@ class DriverLocationCaptureWorker(context: Context, parameters: WorkerParameters
     }
 
     private fun retryOrFail(eventId: String, reason: String): Result {
-        val evidence = DriverWorkflowStore.getGpsEvidence(db, eventId) ?: return Result.failure()
+        val evidence = LocationEvidenceStore.getDriverEvent(db, eventId) ?: return Result.failure()
         val transitionAt = evidence.optString("transitionAt")
         val withinWindow = LocationEvidencePolicy.isWithinDriverEventWindow(transitionAt, System.currentTimeMillis())
         if (withinWindow) return Result.retry()
@@ -239,7 +239,7 @@ class DriverLocationCaptureWorker(context: Context, parameters: WorkerParameters
     }
 
     private fun fail(eventId: String, reason: String): Result {
-        DriverWorkflowStore.markGpsEvidenceFailed(db, eventId, reason)
+        LocationEvidenceStore.failDriverEvent(db, eventId, reason)
         notifyChanged()
         return Result.success()
     }

@@ -297,7 +297,7 @@ class DriverWorkflowCapacitorBridgeTest {
             val operationalDate = DriverWorkflowStore.operationalDateAt(startedAt)
             val encodedVehicle = java.net.URLEncoder.encode(vehicleId, "UTF-8")
             val dailyId = "work:daily-business-km:$encodedVehicle:$operationalDate"
-            assertNull("04:00 shift rotation must not create GPS evidence", DriverWorkflowStore.getGpsEvidence(database, rotationEventId))
+            assertNull("04:00 shift rotation must not create GPS evidence", LocationEvidenceStore.getDriverEvent(database, rotationEventId))
             assertFalse("04:00 rotation must not carry GPS status", DriverWorkflowStore.listEvents(database).first { it.optString("eventId") == rotationEventId }.has("evidenceStatus"))
             val dailyRow = database.records().get(dailyId)
             assertNotNull("Room must atomically commit the allocated daily distance before replay", dailyRow)

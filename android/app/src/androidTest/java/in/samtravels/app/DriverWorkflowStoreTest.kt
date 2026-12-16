@@ -77,7 +77,7 @@ class DriverWorkflowStoreTest {
         assertEquals(1, committed.getInt("revision"))
         assertEquals("recorded", JSONObject(db.records().get("driver-intent:event-bad-gps")!!.json)
             .getString("status"))
-        val evidence = DriverWorkflowStore.getGpsEvidence(db, "event-bad-gps")!!
+        val evidence = LocationEvidenceStore.getDriverEvent(db, "event-bad-gps")!!
         assertEquals("failed", evidence.getString("status"))
         assertEquals("accuracy_exceeds_50m", evidence.getString("reason"))
         assertEquals(1, db.logBookEvents().list().size)

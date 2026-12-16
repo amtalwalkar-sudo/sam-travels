@@ -70,7 +70,7 @@ class DriverLocationCaptureWorkerAcceptanceTest {
             assertNull("A thirteenth acquisition must never be reserved",
                 LocationEvidenceStore.claimDriverEventAttempt(db, eventId))
             assertEquals(DriverRecoveryPolicy.MAX_GPS_ACQUISITION_ATTEMPTS,
-                DriverWorkflowStore.getGpsEvidence(db, eventId)!!.optInt("attemptCount"))
+                LocationEvidenceStore.getDriverEvent(db, eventId)!!.optInt("attemptCount"))
             assertEquals(1, DriverWorkflowStore.listEvents(db).size)
             assertEquals(1, db.records().list().count { it.id.startsWith("driver-outbox:") })
         } finally {
@@ -80,7 +80,7 @@ class DriverLocationCaptureWorkerAcceptanceTest {
         val reopened = DriverOverlayDatabaseFactory.open(context)
         try {
             assertEquals(DriverRecoveryPolicy.MAX_GPS_ACQUISITION_ATTEMPTS,
-                DriverWorkflowStore.getGpsEvidence(reopened, eventId)!!.optInt("attemptCount"))
+                LocationEvidenceStore.getDriverEvent(reopened, eventId)!!.optInt("attemptCount"))
             assertNull("Process recovery must not reset the exhausted attempt budget",
                 LocationEvidenceStore.claimDriverEventAttempt(reopened, eventId))
             assertEquals(1, DriverWorkflowStore.listEvents(reopened).size)
@@ -114,8 +114,8 @@ class DriverLocationCaptureWorkerAcceptanceTest {
                 .put("expectedRevision", 0).put("idempotencyKey", eventId)
             DriverWorkflowStore.queue(db, command)
             assertEquals("shift_active", DriverWorkflowStore.complete(db, eventId, null).getString("state"))
-            DriverWorkflowStore.markGpsEvidenceFailed(db, eventId, "background_execution_deferred")
-            assertEquals("failed", DriverWorkflowStore.getGpsEvidence(db, eventId)!!.getString("status"))
+            LocationEvidenceStore.failDriverEvent(db, eventId, "background_execution_deferred")
+            assertEquals("failed", LocationEvidenceStore.getDriverEvent(db, eventId)!!.getString("status"))
         } finally {
             db.close()
         }
@@ -150,7 +150,7 @@ class DriverLocationCaptureWorkerAcceptanceTest {
             workInfos.any { it.state == WorkInfo.State.SUCCEEDED })
         val verifiedDb = DriverOverlayDatabaseFactory.open(context)
         try {
-            assertEquals("verified", DriverWorkflowStore.getGpsEvidence(verifiedDb, eventId)!!.getString("status"))
+            assertEquals("verified", LocationEvidenceStore.getDriverEvent(verifiedDb, eventId)!!.getString("status"))
             assertEquals("Startup recovery must never replay the committed shift action", 1, DriverWorkflowStore.listEvents(verifiedDb).size)
             assertEquals(1, verifiedDb.records().list().count { it.id.startsWith("driver-outbox:") })
         } finally {
@@ -184,7 +184,7 @@ class DriverLocationCaptureWorkerAcceptanceTest {
             DriverWorkflowStore.queue(db, command)
             val committed = DriverWorkflowStore.complete(db, eventId, null)
             assertEquals("shift_active", committed.getString("state"))
-            assertEquals("pending", DriverWorkflowStore.getGpsEvidence(db, eventId)!!.getString("status"))
+            assertEquals("pending", LocationEvidenceStore.getDriverEvent(db, eventId)!!.getString("status"))
         } finally {
             db.close()
         }
@@ -225,7 +225,7 @@ class DriverLocationCaptureWorkerAcceptanceTest {
 
         val verifiedDb = DriverOverlayDatabaseFactory.open(context)
         try {
-            assertEquals("verified", DriverWorkflowStore.getGpsEvidence(verifiedDb, eventId)!!.getString("status"))
+            assertEquals("verified", LocationEvidenceStore.getDriverEvent(verifiedDb, eventId)!!.getString("status"))
             assertEquals(1, DriverWorkflowStore.listEvents(verifiedDb).size)
             assertEquals(1, verifiedDb.records().list().count { it.id.startsWith("driver-outbox:") })
             val timelineWork = workManager.getWorkInfosForUniqueWork("sam-travels-timeline-enrichment")

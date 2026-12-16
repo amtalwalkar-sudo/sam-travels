@@ -1,9 +1,7 @@
 package `in`.samtravels.app
 import org.json.JSONObject
 import java.time.Instant
-
 object DriverWorkflowStore {
-
     fun selectedWorkContext(db: LocalDatabase, requireVehicle: Boolean): JSONObject {
         val selected=db.records().get("work:selected-driver") ?: error("work_driver_not_selected")
         val selection=JSONObject(selected.json).optJSONObject("data") ?: error("work_selected_driver_invalid")
@@ -21,7 +19,6 @@ object DriverWorkflowStore {
         }
         return result
     }
-
     private fun resolveDriverContext(db: LocalDatabase): JSONObject {
         val records = db.records().list()
         val selected = records.filter { it.id.startsWith("feature:driver-records:driver:") }.mapNotNull { row ->
@@ -165,13 +162,6 @@ object DriverWorkflowStore {
             DriverWorkflowContract.validateIntent(intent)
             val command = intent.getJSONObject("command")
             val eventType = command.optString("eventType")
-            val gpsRequired = DriverTransitionPolicy.requiresGpsEvidence(eventType)
-            require(gpsRequired || gps == null) { "gps_not_required" }
-            val gpsFailureReason = if (gpsRequired) gps?.let {
-                runCatching { DriverTransitionPolicy.validateGpsEvidence(it, command.getString("transitionAt"), nowInstant) }
-                    .exceptionOrNull()?.message
-            } else null
-            val acceptedGps = gps?.takeIf { gpsFailureReason == null }
             if (intent.optString("status") == "recorded") {
                 val storedEvent = db.logBookEvents().list().firstOrNull { it.eventId == eventId }
                     ?: error("recorded_event_missing")
@@ -284,10 +274,7 @@ object DriverWorkflowStore {
                 .put("committedAt", now)
                 .put("revision", revision)
                 .put("createdBy", author)
-            if (gpsRequired) {
-                eventRecord.put("evidenceStatus", if (acceptedGps != null) "verified" else if (gpsFailureReason != null) "failed" else "pending")
-                if (acceptedGps != null) eventRecord.put("gps", acceptedGps)
-            }
+            LocationEvidenceStore.prepareAndPersistDriverEvent(db, eventRecord, eventId, command, gps, now, nowInstant)
             if (command.optInt("workflowVersion", 1) == 2 &&
                 eventType in setOf("shift_end", "shift_rotate")) {
                 val shiftContext = current.optJSONObject("shiftContext") ?: error("work_shift_context_missing")
@@ -300,11 +287,6 @@ object DriverWorkflowStore {
             intent.put("status", "recorded").put("updatedAt", now).remove("reason")
             DriverWorkflowContract.validateIntent(intent)
             db.logBookEvents().put(LogBookEventRecord(eventId, eventRecord.toString(), 1, now))
-            if (gpsRequired) {
-                LocationEvidenceStore.persistInitialDriverEvent(
-                    db, eventId, command.getString("transitionAt"), now, acceptedGps, gpsFailureReason,
-                )
-            }
             save(db, "driver-state", JSONObject().put("value", next), now)
             save(db, key, intent, now)
             val outbox = JSONObject()
@@ -379,18 +361,6 @@ object DriverWorkflowStore {
         db.records().list()
             .filter { it.id.startsWith("driver-intent:") }
             .map { JSONObject(it.json).also(DriverWorkflowContract::validateIntent) }
-    fun getGpsEvidence(db: LocalDatabase, eventId: String): JSONObject? =
-        LocationEvidenceStore.getDriverEvent(db, eventId)
-    fun listPendingGpsEvidence(db: LocalDatabase): List<JSONObject> =
-        LocationEvidenceStore.listPendingDriverEvents(db)
-    fun listGpsEvidence(db: LocalDatabase): List<JSONObject> =
-        LocationEvidenceStore.listDriverEvents(db)
-    fun recordGpsEvidence(db: LocalDatabase, eventId: String, gps: JSONObject, now: Instant = Instant.now()) =
-        LocationEvidenceStore.recordDriverEvent(db, eventId, gps, now)
-    fun markGpsEvidenceFailed(db: LocalDatabase, eventId: String, reason: String, now: Instant = Instant.now()) =
-        LocationEvidenceStore.failDriverEvent(db, eventId, reason, now)
-    fun reactivateGpsEvidence(db: LocalDatabase, eventId: String, now: Instant = Instant.now()): JSONObject =
-        LocationEvidenceStore.reactivateDriverEvent(db, eventId, now)
     fun firstPendingLocation(db: LocalDatabase, originSurface: String? = null): JSONObject? = listIntents(db).firstOrNull { it.optString("status") == "pending_location" && (originSurface == null || it.optJSONObject("command")?.optString("originSurface") == originSurface) }
     fun firstRecoverableIntent(db: LocalDatabase, originSurface: String? = null): JSONObject? = listIntents(db).firstOrNull { (originSurface == null || it.optJSONObject("command")?.optString("originSurface") == originSurface) && (it.optString("status") == "pending_location" || (it.optString("status") == "needs_attention" && it.optString("reason") != "gps_recovery_window_expired")) }
 }
