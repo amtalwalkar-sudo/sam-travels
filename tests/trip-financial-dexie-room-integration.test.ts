@@ -89,7 +89,7 @@ describe("real Dexie trip-financial cross-client acceptance", () => {
 
     const recovered = await pwa.openCompletedTripFinancialDraftCopy(tripId);
     expect(recovered).toMatchObject({ revision: 2, values: { tripId, ...values } });
-    const submitted = await pwa.submitCompletedTripFinancialDraft(tripId, values, recovered.revision);
+    const submitted = await pwa.submitCompletedTripFinancialDraft(tripId, values);
     expect(submitted).toMatchObject({ data: { status: "submitted", ...values } });
 
     const obligation = await records.get<CompletedTripFinancialObligation>("work:trip-financial-obligation:" + tripId);
@@ -119,7 +119,7 @@ describe("real Dexie trip-financial cross-client acceptance", () => {
 
     const recovered = await pwa.openCancellationFeeDraftCopy(tripId);
     expect(recovered).toMatchObject({ revision: 2, values: { tripId, cancellationFeePaise: 3500 } });
-    const submitted = await pwa.submitCancellationFeeDraft(tripId, 3500, recovered.revision);
+    const submitted = await pwa.submitCancellationFeeDraft(tripId, 3500);
     expect(submitted).toMatchObject({ data: { status: "submitted", feePaise: 3500 } });
 
     const obligation = await records.get<CancellationFeeObligation>("work:trip-financial-obligation:" + tripId);
