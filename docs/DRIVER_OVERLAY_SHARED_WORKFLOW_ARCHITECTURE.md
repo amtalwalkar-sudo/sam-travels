@@ -488,3 +488,27 @@ workflow semantics. Targeted Android instrumentation and all six CI gates
 must pass on the resulting exact head before this checkpoint is considered
 validated. The remaining financial gaps include rendered persistence-failure
 and retry behavior plus Room/Dexie parity for draft lifecycle and validation.
+
+
+## Implementation checkpoint — event-driven overlay refresh and executor lifecycle
+
+The native foreground service no longer rebuilds the full workflow and financial
+presentation every second merely to update the elapsed-time label.
+
+- Room record invalidations remain the source of durable-state refreshes and
+  financial-continuation reconciliation.
+- The one-second pulse now updates only the elapsed-time display; it does not
+  read workflow snapshots, intents, obligations, or form drafts.
+- The pulse is removed when the service is destroyed.
+- The service executor now uses an explicit abort policy instead of silently
+  discarding rejected tasks. Service work is admitted through one lifecycle-aware
+  submission boundary; work submitted after teardown is not run, and an
+  unexpected rejection while active is logged.
+- The financial panels receive the same guarded executor boundary. Workflow,
+  GPS, Room transaction, idempotency, and recovery authority are unchanged.
+- Added source-level regression tests for timer-only behavior, Room-driven
+  refresh, teardown cleanup, and explicit executor rejection handling.
+
+This is a native efficiency and lifecycle-reliability improvement. It does not
+replace emulator/physical-device validation or the broader Room/Dexie,
+backup/restore, and PR #148 integration acceptance.
