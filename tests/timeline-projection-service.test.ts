@@ -44,6 +44,7 @@ describe("PWA and Android Timeline application-boundary parity", () => {
     const source = { ...events[0] } as DriverEvent & { gps?: DriverEvent["gps"] };
     const gps = source.gps;
     delete source.gps;
+    source.evidenceStatus = "pending";
     await browserDatabase.driverEvents.put(source);
     await browserDatabase.records.put({
       id: "location-evidence:driver_event:" + source.eventId,
