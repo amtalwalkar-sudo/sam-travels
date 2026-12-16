@@ -282,10 +282,11 @@ class DriverWorkflowCapacitorBridgeTest {
                 database.records().get("driver-intent:coordinator-rotation-blocked") == null,
             )
             commit("coordinator-ride-end", "end_ride", "trip_active", 2)
-            val completedFare = JSONObject().put("farePaise", 0L)
-            DriverTripFinancialStore.ensureDraft(database, "coordinator-trip-create")
-            DriverTripFinancialStore.updateDraft(database, "coordinator-trip-create", completedFare)
-            DriverTripFinancialStore.submit(database, "coordinator-trip-create", completedFare)
+            val completedFare = JSONObject().put("farePaise", 0L).put("tollPaise", 0L)
+                .put("tollPayer", "driver").put("parkingPaise", 0L).put("parkingPayer", "driver")
+            DriverCancellationFeeStore.ensureCompletedTripFinancialDraft(database, "coordinator-trip-create")
+            DriverCancellationFeeStore.updateCompletedTripFinancialDraft(database, "coordinator-trip-create", completedFare)
+            DriverCancellationFeeStore.submitCompletedTripFinancials(database, "coordinator-trip-create", completedFare)
             commit(
                 rotationEventId, "shift_rotate", "shift_active", 3,
                 JSONObject().put("schemaVersion", 1).put("readingKm", 45_100).put("businessKm", 100),

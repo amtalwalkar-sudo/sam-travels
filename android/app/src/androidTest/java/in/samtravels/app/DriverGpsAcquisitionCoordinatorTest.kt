@@ -42,7 +42,7 @@ class DriverGpsAcquisitionCoordinatorTest {
 
         override fun bestProvider(): String? = provider
 
-        override fun requestLocationUpdates(provider: String, listener: LocationListener, looper: Looper) {
+        override fun requestLocationUpdates(provider: String, listener: LocationListener, looper: Looper?) {
             assertSame(Looper.getMainLooper(), looper)
             requestCount += 1
             listeners += listener

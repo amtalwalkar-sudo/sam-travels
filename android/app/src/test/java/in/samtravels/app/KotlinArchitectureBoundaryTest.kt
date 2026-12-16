@@ -62,6 +62,7 @@ class KotlinArchitectureBoundaryTest {
     private val approvedRoomGateways = setOf(
         "android/app/src/main/java/in/samtravels/app/LocalDatabase.kt",
         "android/app/src/main/java/in/samtravels/app/DriverWorkflowStore.kt",
+        "android/app/src/main/java/in/samtravels/app/LocationEvidenceStore.kt",
         "android/app/src/main/java/in/samtravels/app/DriverWorkflowIdentity.kt",
         "android/app/src/main/java/in/samtravels/app/DriverWorkflowOutbox.kt",
         "android/app/src/main/java/in/samtravels/app/OperationalConflictStore.kt",
@@ -160,8 +161,11 @@ class KotlinArchitectureBoundaryTest {
         assertTrue("Background callers must marshal location acquisition to main", service.contains(
             "if(Looper.myLooper()!=Looper.getMainLooper()){"
         ))
-        assertTrue("Posted acquisition must not run after service destruction", service.contains(
-            "main.post{if(!serviceDestroyed)acquireLocationOnMain(id,command,intent)}"
+        assertTrue("Overlay transition handoff must return to the main looper", service.contains(
+            "main.post{runTransition(event)}"
+        ))
+        assertTrue("The overlay must schedule durable GPS capture independently of its lifecycle", service.contains(
+            "DriverLocationCaptureScheduler.schedule(applicationContext,id)"
         ))
         assertTrue("Service teardown must be main-thread-owned", service.contains(
             "service_destroy_must_run_on_main_thread"
