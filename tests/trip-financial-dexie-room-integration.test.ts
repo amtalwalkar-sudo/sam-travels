@@ -143,6 +143,14 @@ describe("real Dexie trip-financial cross-client acceptance", () => {
 });
 
 describe("Dexie financial atomicity and concurrent submission parity", () => {
+  beforeEach(async () => {
+    database.close();
+    await database.delete();
+    await database.open();
+  });
+
+  afterEach(() => database.close());
+
   const fareValues = { farePaise: 12345, tollPaise: 500, tollPayer: "customer" as const };
 
   it("rolls back Fare and continuation together when the continuation write aborts", async () => {
