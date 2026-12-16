@@ -565,3 +565,25 @@ Room write-failure/retry tests remain unchanged.
 Validation is pending on the exact new head. This closes a native form-data-loss
 edge case; it does not close the full financial lifecycle or the broader
 Room/Dexie transfer, PR #148 integration, physical-device, and release gates.
+
+## Implementation checkpoint — Room/Dexie financial working-copy schema parity
+
+The native Room financial store now validates the shared v1 working-copy contract
+before returning an existing draft, updating it, or submitting it. Fare and
+Cancellation Fee copies must carry the correct form/version/instance identity,
+a non-negative integral revision, a non-empty operation ID, and values bound to
+the same trip. Pending copies must also contain a complete immutable submission
+intent (action, fingerprint, timestamp, and values).
+
+This matches the validation boundary in
+`RecordFormWorkingCopyRepository`: malformed Android-authored copies are rejected
+by both Room and Dexie rather than being silently normalized or overwritten.
+Tests cover missing operation identity and incomplete pending submission identity
+for both financial forms on native Room and browser Dexie. The paired Room client
+acceptance also verifies that edits preserve the original operation ID and that
+the submitted obligation carries that same identity.
+
+CI validation is pending on the current branch head. This is schema and identity
+parity at the durable working-copy boundary; it does not claim that two separate
+device databases are directly shared or that all physical-device and release
+acceptance has been completed.
