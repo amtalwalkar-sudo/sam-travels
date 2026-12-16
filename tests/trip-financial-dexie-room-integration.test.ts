@@ -2,6 +2,7 @@ import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { RecordEnvelope } from "../packages/core/src/types";
 import { createTripFinancialFormRuntimeV1 } from "../packages/application/src/trip-financial-form-runtime";
+import { submitCompletedTripFinancials } from "../packages/application/src/trip-financial-service";
 import type {
   CancellationFeeObligation,
   CompletedTripFinancialObligation,
@@ -101,8 +102,10 @@ describe("real Dexie trip-financial cross-client acceptance", () => {
     database.close();
     await database.open();
     const restartedPwa = createTripFinancialFormRuntimeV1(records, "web");
-    const replay = await restartedPwa.submitCompletedTripFinancialDraft(tripId, values, opened.revision);
+    const savedObligation = await records.get<CompletedTripFinancialObligation>("work:trip-financial-obligation:" + tripId);
+    const replay = await submitCompletedTripFinancials(records, "web", tripId, values, savedObligation!.data.operationId!, () => now);
     expect(replay).toMatchObject({ revision: 2, data: { status: "submitted", ...values } });
+    expect(await restartedPwa.openCompletedTripFinancialDraftCopy(tripId)).toMatchObject({ values: { tripId, ...values } });
     expect((await records.list()).filter(row => row.id.startsWith("work:trip-financial-continuation:"))).toHaveLength(1);
   });
 
@@ -130,8 +133,10 @@ describe("real Dexie trip-financial cross-client acceptance", () => {
     database.close();
     await database.open();
     const restartedPwa = createTripFinancialFormRuntimeV1(records, "web");
-    const replay = await restartedPwa.submitCancellationFeeDraft(tripId, 3500, opened.revision);
+    const savedObligation = await records.get<CancellationFeeObligation>("work:trip-financial-obligation:" + tripId);
+    const replay = await restartedPwa.financials.submitCancellationFee(tripId, 3500, savedObligation!.data.operationId!);
     expect(replay).toMatchObject({ revision: 2, data: { status: "submitted", feePaise: 3500 } });
+    expect(await restartedPwa.openCancellationFeeDraftCopy(tripId)).toMatchObject({ values: { tripId, cancellationFeePaise: 3500 } });
     expect((await records.list()).filter(row => row.id.startsWith("work:trip-financial-continuation:"))).toHaveLength(1);
   });
 });
