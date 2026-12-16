@@ -58,8 +58,14 @@ internal class DriverCancellationFeePanel(
                     if(suppressChanges)return
                     hasLocalEdits=true
                     val currentTrip=tripId?:return
-                    val paise=parsePaise(s?.toString().orEmpty())
+                    val raw=s?.toString().orEmpty()
+                    val paise=parsePaise(raw)
                     saveButton?.isEnabled=paise!=null
+                    if(raw.isNotEmpty()&&paise==null){
+                        status?.text="Invalid fee · saved draft unchanged"
+                        status?.setTextColor(visual.state("error").text)
+                        return
+                    }
                     persistDraft(currentTrip,paise)
                 }
             })
