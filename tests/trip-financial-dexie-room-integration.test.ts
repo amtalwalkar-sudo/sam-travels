@@ -2,7 +2,8 @@ import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { RecordEnvelope } from "../packages/core/src/types";
 import { createTripFinancialFormRuntimeV1 } from "../packages/application/src/trip-financial-form-runtime";
-import { submitCompletedTripFinancials } from "../packages/application/src/trip-financial-service";
+import { submitCompletedTripFinancials, TripFinancialService } from "../packages/application/src/trip-financial-service";
+import { tripFinancialContinuationId } from "../packages/domain/src/trip-financial-continuation";
 import type {
   CancellationFeeObligation,
   CompletedTripFinancialObligation,
@@ -138,5 +139,109 @@ describe("real Dexie trip-financial cross-client acceptance", () => {
     expect(replay).toMatchObject({ revision: 2, data: { status: "submitted", feePaise: 3500 } });
     expect(await restartedPwa.openCancellationFeeDraftCopy(tripId)).toMatchObject({ values: { tripId, cancellationFeePaise: 3500 } });
     expect((await records.list()).filter(row => row.id.startsWith("work:trip-financial-continuation:"))).toHaveLength(1);
+  });
+});
+
+describe("Dexie financial atomicity and concurrent submission parity", () => {
+  const fareValues = { farePaise: 12345, tollPaise: 500, tollPayer: "customer" as const };
+
+  it("rolls back Fare and continuation together when the continuation write aborts", async () => {
+    const tripId = "dexie-fare-atomic-abort";
+    await seedFare(tripId);
+    const continuationId = tripFinancialContinuationId(tripId);
+    const unsubscribe = database.records.hook("creating").subscribe((_key, row) => {
+      if (row.id === continuationId) throw new Error("injected_dexie_continuation_failure");
+    });
+
+    try {
+      await expect(submitCompletedTripFinancials(
+        records, "web", tripId, fareValues, "fare_atomic_operation", () => now,
+      )).rejects.toThrow("injected_dexie_continuation_failure");
+    } finally {
+      unsubscribe();
+    }
+
+    expect(await records.get<CompletedTripFinancialObligation>("work:trip-financial-obligation:" + tripId))
+      .toMatchObject({ revision: 1, data: { status: "pending" } });
+    expect(await records.get(continuationId)).toBeUndefined();
+
+    database.close();
+    await database.open();
+    const retry = await submitCompletedTripFinancials(
+      records, "web", tripId, fareValues, "fare_atomic_operation", () => now,
+    );
+    expect(retry).toMatchObject({ revision: 2, data: { status: "submitted", operationId: "fare_atomic_operation" } });
+    expect((await records.list()).filter(row => row.id === continuationId)).toHaveLength(1);
+  });
+
+  it("rolls back Cancellation Fee and continuation together when the continuation write aborts", async () => {
+    const tripId = "dexie-fee-atomic-abort";
+    await seedCancellationFee(tripId);
+    const continuationId = tripFinancialContinuationId(tripId);
+    const unsubscribe = database.records.hook("creating").subscribe((_key, row) => {
+      if (row.id === continuationId) throw new Error("injected_dexie_continuation_failure");
+    });
+
+    try {
+      await expect(new TripFinancialService(records, "web", () => now)
+        .submitCancellationFee(tripId, 3500, "fee_atomic_operation"))
+        .rejects.toThrow("injected_dexie_continuation_failure");
+    } finally {
+      unsubscribe();
+    }
+
+    expect(await records.get<CancellationFeeObligation>("work:trip-financial-obligation:" + tripId))
+      .toMatchObject({ revision: 1, data: { status: "pending" } });
+    expect(await records.get(continuationId)).toBeUndefined();
+
+    database.close();
+    await database.open();
+    const retry = await new TripFinancialService(records, "web", () => now)
+      .submitCancellationFee(tripId, 3500, "fee_atomic_operation");
+    expect(retry).toMatchObject({ revision: 2, data: { status: "submitted", operationId: "fee_atomic_operation" } });
+    expect((await records.list()).filter(row => row.id === continuationId)).toHaveLength(1);
+  });
+
+  it("serializes concurrent same-operation Fare submissions to one obligation and continuation", async () => {
+    const tripId = "dexie-fare-concurrent-replay";
+    await seedFare(tripId);
+    const submit = () => submitCompletedTripFinancials(
+      records, "web", tripId, fareValues, "fare_same_operation", () => now,
+    );
+    const results = await Promise.all([submit(), submit(), submit()]);
+    expect(results.map(row => row.revision)).toEqual([2, 2, 2]);
+    expect((await records.get<CompletedTripFinancialObligation>("work:trip-financial-obligation:" + tripId))?.data)
+      .toMatchObject({ status: "submitted", operationId: "fare_same_operation", ...fareValues });
+    expect((await records.list()).filter(row => row.id === tripFinancialContinuationId(tripId))).toHaveLength(1);
+  });
+
+  it("serializes concurrent same-operation Cancellation Fee submissions to one continuation", async () => {
+    const tripId = "dexie-fee-concurrent-replay";
+    await seedCancellationFee(tripId);
+    const service = new TripFinancialService(records, "web", () => now);
+    const submit = () => service.submitCancellationFee(tripId, 3500, "fee_same_operation");
+    const results = await Promise.all([submit(), submit(), submit()]);
+    expect(results.map(row => row.revision)).toEqual([2, 2, 2]);
+    expect((await records.get<CancellationFeeObligation>("work:trip-financial-obligation:" + tripId))?.data)
+      .toMatchObject({ status: "submitted", operationId: "fee_same_operation", feePaise: 3500 });
+    expect((await records.list()).filter(row => row.id === tripFinancialContinuationId(tripId))).toHaveLength(1);
+  });
+
+  it("rejects competing concurrent Cancellation Fee operations without overwriting the winner", async () => {
+    const tripId = "dexie-fee-competing-operations";
+    await seedCancellationFee(tripId);
+    const pwa = new TripFinancialService(records, "web", () => now);
+    const native = new TripFinancialService(records, "android", () => now);
+    const outcomes = await Promise.allSettled([
+      pwa.submitCancellationFee(tripId, 12500, "fee_pwa_operation"),
+      native.submitCancellationFee(tripId, 25000, "fee_native_operation"),
+    ]);
+    expect(outcomes.filter(row => row.status === "fulfilled")).toHaveLength(1);
+    expect(outcomes.filter(row => row.status === "rejected")).toHaveLength(1);
+    const saved = await records.get<CancellationFeeObligation>("work:trip-financial-obligation:" + tripId);
+    expect(saved).toMatchObject({ revision: 2, data: { status: "submitted" } });
+    expect(["fee_pwa_operation", "fee_native_operation"]).toContain(saved?.data.operationId);
+    expect([12500, 25000]).toContain(saved?.data.feePaise);
+    expect((await records.list()).filter(row => row.id === tripFinancialContinuationId(tripId))).toHaveLength(1);
   });
 });
