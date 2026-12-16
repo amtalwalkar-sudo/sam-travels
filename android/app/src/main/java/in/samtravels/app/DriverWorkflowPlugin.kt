@@ -189,7 +189,8 @@ class DriverWorkflowPlugin:Plugin(){
    ensureStartupRecovery()
    val eventType=workflow.eventTypeForIntent(eventId)
    val committed=workflow.complete(eventId,gps)
-   if(DriverTransitionPolicy.requiresGpsEvidence(eventType))DriverLocationCaptureScheduler.schedule(context,eventId)
+   if(DriverTransitionPolicy.requiresGpsEvidence(eventType))runCatching{DriverLocationCaptureScheduler.schedule(context,eventId)}
+    .onFailure{runCatching{DriverWorkflowStore.markGpsEvidenceFailed(db,eventId,"evidence_worker_schedule_failed")}}
    reconcileOverlayForCommittedState(eventType,committed)
    val out=JSObject();out.put("snapshot",committed);call.resolve(out)
    val eventData=JSObject();eventData.put("snapshot",committed);notifyListeners("driverStateChanged",eventData)

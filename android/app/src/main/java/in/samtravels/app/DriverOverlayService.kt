@@ -143,7 +143,7 @@ class DriverOverlayService:Service(){
    DriverLocationCaptureScheduler.schedule(applicationContext,id)
    "Action recovered · GPS evidence continues in background"
   } catch(error:Exception) {
-   runCatching { workflow.markNeedsAttention(id,"gps_evidence_worker_schedule_failed") }
+   runCatching { DriverWorkflowStore.markGpsEvidenceFailed(db,id,"gps_evidence_worker_schedule_failed") }
    "Action recovered · GPS evidence scheduling unavailable"
   }
  }
@@ -302,7 +302,7 @@ class DriverOverlayService:Service(){
     workflow.complete(id,null)
     val gpsRequired=DriverTransitionPolicy.requiresGpsEvidence(event)
     val scheduled=if(gpsRequired)runCatching{DriverLocationCaptureScheduler.schedule(applicationContext,id)}else runCatching{Unit}
-    if(gpsRequired&&scheduled.isFailure)runCatching{workflow.markGpsEvidenceFailed(id,"evidence_worker_schedule_failed")}
+    if(gpsRequired&&scheduled.isFailure)runCatching{DriverWorkflowStore.markGpsEvidenceFailed(db,id,"evidence_worker_schedule_failed")}
     main.post{
      transitionInFlight=false
      refresh(if(!gpsRequired)"Shift boundary confirmed · shift rotated" else if(scheduled.isSuccess)"Action recorded · GPS evidence pending" else "Action recorded · GPS evidence unavailable")
