@@ -403,9 +403,56 @@ The normative details are now recorded in Breakeven Contract Addendum L, the Bus
 
 - PR #116 (Fuel historical maturation and automatic backfill) was merged on 2026-12-07. Its final head `ecfecff777976fe739cba70587102d7b018bd3e7` passed all six required CI jobs in run #47582143758. Automated Phase 2 Fuel historical maturation/backfill acceptance is complete; physical phone/OEM acceptance remains a separate deferred gate.
 - PR #117 (Operating and Full-Cost Breakeven composition) was merged on 2026-12-07. Its final head `dcaccf1869be291da523bd6ba2743deda666c2f0` passed all six required CI jobs in run #47600180096. Its dual-output implementation evidence is retained; the new C-01/C-02/C-03 defects are separate and are not closed by that earlier CI.
-- PR #115 is also merged. PRs #129, #130, #133, #134 and #138 remain open/draft/unmerged. PRs #135, #136 and #137 remain open/unmerged as superseded validation checkpoints for traceability. No merge or draft-status change is authorized by this addendum.
+- PR #115 is also merged. PRs #129, #130, #133, #134 and #138 remain open/draft/unmerged. PR #135 remains open/draft/unmerged for traceability; its two unique contributions are preserved on successor branch `fix/preserve-full-cost-manual-recovery-acceptance` from PR #138 head `0f7d033322461fdce7b30b340bf82dac512434f5`. PRs #136 and #137 are closed. No merge, closure, or draft-status change is authorized by this addendum.
 - The current main baseline for this documentation reconciliation is `5674c45268c9034af26b94adf8fdb660235a86b2`. The earlier Phase 3 records that say PR #116/#117 remain draft/unmerged are historical and superseded by the actual GitHub merge metadata above.
 
 ### Verification boundary
 
 This addendum records owner decisions, implementation disposition and the remaining acceptance boundary. PRs #129 and #134 must pass all six required CI gates on their exact final documentation heads; their current recorded runs do not yet satisfy that requirement. PR #138's exact implementation head `33d93c92c1dd42eeadf4bd64d0604e4730625480` passed all six required gates in run #8562. The run includes the rendered Performance/Passbook acceptance, Android Room workflow and calculation parity checks, production geocoder verification, cross-platform encrypted backup/restore and integrated regression. The automated acceptance evidence is now recorded; independent review of the production paths and evidence remains open for C-01/C-02/C-03. Physical-device/OEM acceptance remains separate.
+
+
+## 2026-12-12 — Preservation of unique PR #135 acceptance evidence
+
+PR #135 contains several unique acceptance and fail-closed behavior contributions that are absent from, or not fully represented in, the later PR #138 tree. The relevant behaviors are preserved without importing PR #135's divergent implementation history:
+
+- `packages/domain/src/full-cost-breakeven.ts` now includes `pre-business-recovery` in the public component-result type and evaluates every readiness result matching a component source (and every matching optional source), rather than selecting only the first. This prevents an earlier `complete` result from masking a later `review-required` result. The production Full-Cost service emits both the base manual-source read status and a review-required status for a legacy manual cost, so all matching states must participate in the component readiness decision. `tests/full-cost-manual-recovery.test.ts` proves that the legacy manual pre-business cost with an unreviewed effective date withholds both Operating and Full-Cost outputs and carries the explicit review-required reason. The redundant success-path case already exists in `tests/full-cost-breakeven.test.ts`; this successor retains the unique review-required regression only.
+- `apps/web/src/ui/AdminPerformanceSettingsSection.tsx` restores the rejected-submission restart path so a form submission rejected by the shared runtime can be corrected and resubmitted instead of leaving a rejected working copy stuck. `packages/application/src/performance-admin-settings-service.ts` verifies the persisted envelope effective date when replaying a legacy date-assignment command, not only the command payload.
+- `packages/application/src/performance-fixed-cost-allocation-adapter.ts` fails closed when the combined manual source is not configured, includes manual sources in missing-period/incomplete-daily checks, and retains row-level source references while deduplicating only identical source/revision/schedule identities. The adapter regression now requires the manual source to be reported unavailable in the split-read fallback.
+- `scripts/admin-production-failure-acceptance.mjs` restores IndexedDB form-working-copy inspection and richer failure diagnostics when the injected authoritative Admin persistence failure does not surface in the rendered status. The existing authoritative-record and visible-form-value assertions remain intact.
+
+**Implementation status:** implemented on `fix/preserve-full-cost-manual-recovery-acceptance`, based directly on PR #138 head `0f7d033322461fdce7b30b340bf82dac512434f5`. The readiness-composition defect is corrected; the focused regression and diagnostic helper are restored. No PR #138 production implementation is replaced beyond the narrowly required fail-closed readiness fix.
+
+**Verification status:** not yet verified. Run the focused Full-Cost manual recovery test and Admin production failure browser acceptance, then all six required CI gates on the final successor head. The current C-01/C-02/C-03 independent production-path review remains open; this preservation does not close it.
+
+**Protection:** PR #135 remains open/draft/unmerged. PR #138 remains open/draft/unmerged. PR #139 and PR #141 remain open/draft/unmerged. Phase 4B Group 2 remains open. No PR merge, PR closure, or group/phase closure is authorized.
+
+
+### Additional content-level preservation from PR #135
+
+- The manual pre-business source is a required member of the canonical combined recovery read. A missing constructor dependency now rejects with `business_start_date_manual_cost_source_unavailable`, is carried as `manualFailure`, and is surfaced as unavailable by the Full-Cost completeness adapter rather than silently substituting an empty manual-cost list. `tests/business-start-date-cost-allocation-service.test.ts` covers the missing-source case.
+- `PerformanceOperatingCostKindV1` excludes `pre-business-manual-recovery` at the type boundary, matching the runtime allowlist and keeping manual recovery on its separate canonical recovery path rather than admitting it as an ordinary operating cost.
+- The later #138 combined-report fallback, revision-aware source-ref behavior, and manual-recovery reference filtering are retained where they are more complete than the earlier #135 implementation. The old #135 all-source deduplication is not copied because collapsing distinct revisions could hide a conflict.
+- Replay verification now checks the correction envelope's persisted business date; correction creation writes that same effective date into the envelope, so valid idempotent replay succeeds while tampering is rejected.
+
+**Verification:** implementation and regression updates are committed; exact-head six-gate CI and focused Admin browser acceptance remain pending on the final successor SHA.
+
+- The legacy allocation-read fallback now carries `manualFailure` from the combined report into Full-Cost source completeness; `tests/full-cost-breakeven-allocation-read.test.ts` protects that propagation when `getCombinedReport` is not available.
+- The selected-period Driver Target is labelled as a period target, not a “prorated monthly target”; the browser acceptance assertion was updated to protect the clearer wording. The underlying startup-only proration and full later-month obligation remain unchanged.
+
+
+## 2026-12-13 — PR #146 exact-head verification update
+
+This entry supersedes the pending-verification statements in the 2026-12-12 PR #135 preservation addendum above. PR #146 head `00c149ce243b84486fd60701b75283c685ee4bd6` passed all six required CI gates in workflow run [#49065309097](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/49065309097):
+
+| Required gate | Result |
+|---|---|
+| `web` | Passed |
+| `architecture` | Passed |
+| `android` | Passed |
+| Production geocoder verification | Passed |
+| Cross-platform encrypted backup restore | Passed |
+| Integrated regression gate | Passed |
+
+The Web job log confirms that `tests/full-cost-manual-recovery.test.ts` passed (1 test). The same job completed the rendered Admin persistence-failure acceptance for all listed Admin sections, including Pre-business cost, with unchanged read-back and successful retry. The rendered Performance calculations/dashboard end-to-end acceptance also passed. These are automated CI/rendered-browser results; they do not close the separate independent C-01/C-02/C-03 production-path review or physical-device/OEM acceptance.
+
+**Verification status:** the PR #146 preservation slice is automated-verified on the exact head above. The focused Full-Cost manual-recovery regression and Admin production-failure browser acceptance are no longer pending. Independent review remains open. PR #146 remains open, draft and unmerged; PR #135 and #138 remain open, draft and unmerged; PR #139 and #141 remain protected and untouched; Phase 4B Group 2 remains open. No merge, PR closure, or group/phase closure is authorized.

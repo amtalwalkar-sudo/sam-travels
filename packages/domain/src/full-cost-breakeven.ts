@@ -85,7 +85,7 @@ export type BreakevenDistanceSummaryV1 = Readonly<{
 }>;
 export type BreakevenPeriodResultV1 = Readonly<{
   /** Independent verified component outcomes; withheld components never carry a numeric value. */
-  componentResults: Readonly<Record<"fuel" | "maintenance" | "platform-fees" | "paid-challans" | "miscellaneous-expenses" | "compliance" | "emi" | "confirmed-business-distance" | "active-driving-days", import("./calculation-readiness-v1").CalculationComponentResultV1<number>>>;
+  componentResults: Readonly<Record<"fuel" | "maintenance" | "platform-fees" | "paid-challans" | "miscellaneous-expenses" | "compliance" | "emi" | "pre-business-recovery" | "confirmed-business-distance" | "active-driving-days", import("./calculation-readiness-v1").CalculationComponentResultV1<number>>>;
   /** Operating excludes paid traffic challans; Full-Cost includes them. */
   operatingBreakeven: BreakevenOutputSummaryV1;
   fullCostBreakeven: BreakevenOutputSummaryV1;
@@ -300,13 +300,12 @@ export function calculateFullCostBreakevenV1(input: BreakevenInputV1): Breakeven
     const aliases = definition.completenessSources.flatMap(source =>
       source === "fuel-rate-history" ? ["fuel"] : source === "emi-allocation" || source === "compliance-allocation"
         ? ["finance-and-compliance-allocation", "finance"] : []);
-    const sourceStates = [
-      ...definition.completenessSources.map(source =>
-        input.completeness.find(item => item.source === source) ??
-        input.completeness.find(item => aliases.includes(item.source))),
-      ...(("optionalCompletenessSources" in definition ? definition.optionalCompletenessSources : []) ?? [])
-        .map(source => input.completeness.find(item => item.source === source)).filter(Boolean),
-    ];
+    const optionalSources = ("optionalCompletenessSources" in definition ? definition.optionalCompletenessSources : []) ?? [];
+    const sourceStates = definition.completenessSources.flatMap(source => {
+      const matches = input.completeness.filter(item => item.source === source);
+      return matches.length ? matches : input.completeness.filter(item => aliases.includes(item.source));
+    });
+    sourceStates.push(...optionalSources.flatMap(source => input.completeness.filter(item => item.source === source)));
     const sourceState = sourceStates.find(state => state && state.status !== "complete") ?? sourceStates[0];
     const ready = sourceStates.every(state => state?.status === "complete");
     const provenance = definition.costKind === "fuel" || definition.costKind === "maintenance"
