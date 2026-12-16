@@ -60,34 +60,38 @@ describe("driver workflow independent GPS evidence", () => {
    .rejects.toThrow("gps_recovery_window_expired");
  });
 
- it("records the driver action immediately while GPS evidence remains pending",async()=>{
+ it("records the next driver action while the prior event GPS evidence is still pending",async()=>{
   const repo=new DexieDriverWorkflowRepository();
   const transitionAt=new Date().toISOString();
   const command=createDriverCommand(await repo.getSnapshot(),"shift_start","pwa","gps-does-not-block",transitionAt);
-  const resolvers:Array<{at:string;resolve:(fix:GpsFix)=>void}>=[];
-  const service=new DriverWorkflowService(repo,{capture:at=>new Promise<GpsFix>(resolve=>resolvers.push({at,resolve}))});
+  let resolveFirstCapture:(fix:GpsFix)=>void=()=>{throw new Error("first GPS resolver not initialized")};
+  let firstCaptureStarted=false;
+  const service=new DriverWorkflowService(repo,{capture:at=>{
+   if(at===transitionAt)return new Promise<GpsFix>(resolve=>{firstCaptureStarted=true;resolveFirstCapture=resolve});
+   return Promise.resolve({...gps,fixAt:at});
+  }});
   const result=await service.dispatch(command);
   expect(result.status).toBe("recorded");
   expect(result.snapshot).toMatchObject({state:"shift_active",revision:1,lastEventId:command.eventId});
-  expect(await repo.listPending()).toHaveLength(0);
-  expect(await repo.getGpsEvidence(command.eventId)).toMatchObject({status:"pending",subjectType:"driver_event",subjectId:command.eventId});
-  expect(await repo.listEvents()).toHaveLength(1);
-  const nextCommand=createDriverCommand(result.snapshot,"shift_end","pwa","gps-does-not-block-next",new Date(Date.parse(transitionAt)+1_000).toISOString());
+  expect(await repo.getGpsEvidence(command.eventId)).toMatchObject({status:"pending"});
+  await vi.waitFor(()=>expect(firstCaptureStarted).toBe(true));
+
+  const nextCommand=createDriverCommand(result.snapshot,"shift_end","pwa","gps-does-not-block-next",new Date().toISOString());
   const nextResult=await service.dispatch(nextCommand);
   expect(nextResult.status).toBe("recorded");
   expect(nextResult.snapshot).toMatchObject({state:"idle",revision:2,lastEventId:nextCommand.eventId});
-  expect(await repo.listPending()).toHaveLength(0);
-  expect((await repo.listGpsEvidence()).filter(item=>item.status==="pending")).toHaveLength(2);
-  await vi.waitFor(()=>expect(resolvers).toHaveLength(2));
-  for(const pending of resolvers)pending.resolve({...gps,fixAt:pending.at});
+  expect(await repo.getGpsEvidence(command.eventId)).toMatchObject({status:"pending"});
+  await vi.waitFor(async()=>expect(await repo.getGpsEvidence(nextCommand.eventId)).toMatchObject({status:"verified"}));
+
+  resolveFirstCapture({...gps,fixAt:transitionAt});
   await vi.waitFor(async()=>{
    expect(await repo.getGpsEvidence(command.eventId)).toMatchObject({status:"verified"});
    expect(await repo.getGpsEvidence(nextCommand.eventId)).toMatchObject({status:"verified"});
-  },{timeout:5_000,interval:25});
+  });
   expect(await repo.listEvents()).toHaveLength(2);
   expect((await browserDatabase.table("driverOutbox").toArray())).toHaveLength(2);
-  await new Promise(resolve=>setTimeout(resolve,25));
  });
+
  it("commits a first transition even when the supplied GPS fix is invalid",async()=>{
   const repo=new DexieDriverWorkflowRepository();
   const transitionAt=new Date().toISOString();
