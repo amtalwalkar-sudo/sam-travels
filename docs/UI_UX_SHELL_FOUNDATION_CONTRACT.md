@@ -64,6 +64,16 @@ If a UI requirement appears to conflict with one of these authorities, preserve 
 - A presentation acknowledgement must never imply that a durable operation has committed when it has not.
 - Interaction patterns must be usable with touch, keyboard, assistive technology, and supported input methods.
 
+## 5.1 Driver-facing clarity and information boundaries
+
+- Every ordinary user-facing surface must show concise, relevant, human-readable information in language the driver can understand without knowing the software's internal design. This applies across Drive, Timeline, Performance and Passbook, Admin workflows and forms, records, expenses, Maintenance, Compliance, backup/restore and other driver-used flows.
+- Show the information needed for the current task: meaningful labels, values, dates, units, status, consequences and the next useful action. Avoid unnecessary commentary, verbose explanations, implementation notes or information that does not help the user make a decision or complete the task.
+- Do not expose internal technical identifiers or implementation details in ordinary driver-facing views, including UUIDs, command/event IDs, source revisions, service or component names, API error strings, raw error codes, stack traces and debug messages. A business reference or record number may be shown when it genuinely helps the user identify, reconcile or discuss a record; label it in ordinary language.
+- Explain pending, incomplete, unavailable, rejected and failed states in plain language. When user action is possible, say what is missing or what the user can do next. Never hide a material business reason merely to make a screen look simpler.
+- Input controls must make the expected information clear through human-readable labels and concise help: what the field means, whether it is required, the expected format and units, and the relevant date meaning (for example, purchase/effective date rather than entry/creation date). Validation must identify the field and explain the correction without exposing internal error codes.
+- Keep technical provenance, immutable correction history, source references and diagnostic detail in their authoritative records and appropriate Admin/audit or developer diagnostic views. This is a presentation boundary, not permission to delete, weaken, or stop recording that information. Routine driver workflows should show only the business context needed there; diagnostic detail must remain available to authorised troubleshooting and audit workflows.
+- This clarity requirement does not impose a shared visual style, template, component library or screen layout. Each feature may use its own presentation while meeting the same information-quality and privacy boundary.
+
 ## 6. Extensibility
 
 - New screens, navigation destinations, components, layouts, and form types must be addable through documented extension points.

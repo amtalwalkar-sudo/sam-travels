@@ -21,6 +21,18 @@ The repository is organised into six logical areas. Existing contract paths rema
 
 Start with the [Sam Travels System Blueprint](SAM_TRAVELS_SYSTEM_BLUEPRINT.md) for the end-to-end system map, then use the [Documentation Catalog](DOCUMENTATION_CATALOG.md) for the complete six-area inventory and each document's role. This index remains the authority map for normative owners; the catalog does not create or override authority.
 
+## Repository-wide architecture inheritance
+
+Architecture decoupling is a permanent requirement of the existing application architecture, not a separate project or parallel rulebook. Every new capability and every change to an existing capability inherits the same boundaries:
+
+- [Permanent Application Architecture](PERMANENT_APPLICATION_ARCHITECTURE.md) owns the approved architecture destination and scope limits.
+- [Architecture Foundation](ARCHITECTURE_FOUNDATION_CONTRACT.md) owns shared technical boundaries and composition guarantees.
+- [Feature Module](FEATURE_MODULE_CONTRACT.md) owns feature boundaries, public APIs and change isolation; [Shared Foundation Enforcement](SHARED_FOUNDATION_ENFORCEMENT_CONTRACT.md) is the mandatory inheritance checklist for every current and future workflow.
+- [Architecture Enforcement](ARCHITECTURE_ENFORCEMENT.md) defines automated checks, their limits and the evidence needed for completion.
+- The staged delivery plan carries these requirements into each delivery phase; it remains a planning artifact and does not override normative owner contracts or acceptance evidence.
+
+For a new feature, bug fix, enhancement, calculation, screen, platform adapter, persistence change or refactor, read the relevant owner contracts, assess the affected boundaries, preserve existing guarantees, and add focused tests for any changed boundary. Update the owning contract and its evidence when requirements or implementation status change; do not copy the same rule into multiple documents. No separate re-decoupling pass should be needed for compliant future work.
+
 ## Conflict and precedence rules
 
 1. Approved product specifications own user-facing product decisions within their scope.
@@ -43,7 +55,6 @@ Start with the [Sam Travels System Blueprint](SAM_TRAVELS_SYSTEM_BLUEPRINT.md) f
 - [Sam Travels System Blueprint](SAM_TRAVELS_SYSTEM_BLUEPRINT.md) — end-to-end product, calculation, application, persistence and presentation map.
 - [Documentation Catalog](DOCUMENTATION_CATALOG.md) — complete six-area Markdown inventory and document roles.
 - [Architecture overview](../ARCHITECTURE.md) — high-level system map; detailed rules remain in the owner contracts below.
-- [Development Plan](../DEVELOPMENT_PLAN.md) — staged delivery history and plan.
 
 ## Normative contracts and their scope
 
@@ -60,8 +71,8 @@ Start with the [Sam Travels System Blueprint](SAM_TRAVELS_SYSTEM_BLUEPRINT.md) f
 | Runtime authoritative store ownership | [Local Persistence](LOCAL_PERSISTENCE_CONTRACT.md) | IndexedDB versus Room ownership and repository boundaries |
 | Record/schema/backup format versioning | [Persistence Schema](PERSISTENCE_SCHEMA_CONTRACT.md) | Envelopes, schema versions, migrations and serialized formats |
 | Atomic commands, idempotency, outbox and recovery | [Transaction and Recovery](TRANSACTION_AND_RECOVERY_CONTRACT.md) | Durable intent, completion, replay and restore ordering |
-| Shared form mechanics and behaviour | [Form Architecture and Behaviour](FORM_ARCHITECTURE_AND_BEHAVIOUR_CONTRACT.md) | Form definition, lifecycle, validation boundary and presentation mechanics |
-| Admin presentation replacement | [Admin Presentation Replacement](ADMIN_PRESENTATION_REPLACEMENT_CONTRACT.md) | Replaceable Admin shell, six sections, every Admin form and component-level isolation; business rules remain with capability owners |
+| Shared form mechanics and behaviour | [Form Architecture and Behaviour](FORM_ARCHITECTURE_AND_BEHAVIOUR_CONTRACT.md) | Form definition, lifecycle, human-readable input guidance and actionable validation; technical details remain outside routine form content |
+| Admin presentation replacement | [Admin Presentation Replacement](ADMIN_PRESENTATION_REPLACEMENT_CONTRACT.md) | Replaceable Admin shell, six sections and every Admin form; business-readable records and audit detail without exposing developer-only internals in routine workflows |
 | Work/Shift and Trip business rules | [Driver Workflow](DRIVER_WORKFLOW_CONTRACT.md) | Authoritative driver state machine and business workflow |
 | Work/Trip cross-feature snapshots | [Work Driver Trip Snapshot Integration](WORK_DRIVER_TRIP_SNAPSHOT_INTEGRATION_CONTRACT.md) | Immutable operational context and integration transaction |
 | Native overlay behaviour | [Driver Overlay](DRIVER_OVERLAY_CONTRACT.md) | Overlay lifecycle, supported actions, minimize/restore and surface acceptance |
@@ -88,10 +99,10 @@ Start with the [Sam Travels System Blueprint](SAM_TRAVELS_SYSTEM_BLUEPRINT.md) f
 | Central Engines implementation execution and scope control | [Central Engines Implementation Control](CENTRAL_ENGINES_IMPLEMENTATION_CONTROL_CONTRACT.md) | Mandatory single-PR execution phases, change authorization, audit evidence, scope freeze, stop rules and definition of done for PR #108 |
 | Central Engines implementation audit (PR #108) | [Central Engines Implementation Audit](CENTRAL_ENGINES_IMPLEMENTATION_AUDIT_PR108.md) | Final exact-head implementation audit and evidence-backed gap register for PR #108; automated findings are closed on the recorded final head and external acceptance limits are explicit |
 | Financial calculation composition and completeness | [Central Financial Calculation and Aggregation](CENTRAL_FINANCIAL_CALCULATION_AGGREGATION_CONTRACT.md) | Narrow technical owner for financial aggregation completeness, provenance and downstream composition; current implementation status is reconciled by the central-engine contract and exact-head evidence |
-| Breakeven and Driver Target product rules | [Breakeven and Driver Target Calculation Contract](BREAKEVEN_AND_DRIVER_TARGET_CALCULATION_CONTRACT.md) | v2.0 owner contract for full-cost breakeven and fixed monthly Driver Target; only the first Business-Start-Date month is prorated (Addendum J); runtime calculation, cumulative Passbook and active-driving-day distance summaries are implemented and verified on merged PR #97; production-data reconciliation, physical-device acceptance and final visual approval remain separate gates |
+| Breakeven and Driver Target product rules | [Breakeven and Driver Target Calculation Contract](BREAKEVEN_AND_DRIVER_TARGET_CALCULATION_CONTRACT.md), supplemented by the [Performance Passbook and Active Driving Day Addendum](PERFORMANCE_PASSBOOK_AND_ACTIVE_DRIVING_DAY_ADDENDUM_V1.md) | v2.2 owner contract: Addendum K defines separate Operating and Full-Cost outputs; Addendum J defines first-month-only target proration; Addendum L includes eligible manual pre-business costs in the shared 18-month pool and clarifies gradual calendar-day Passbook pacing. Runtime conformance to the latest Addendum L decisions remains to be implemented and verified. |
 | Admin product behaviour | [Admin Functional Specification](ADMIN_FUNCTIONAL_SPECIFICATION.md) | Approved six-section Admin product behaviour |
 | Admin capability technical design | [Admin Capability Contracts](ADMIN_CAPABILITY_CONTRACTS.md) | Historical Slice 1 design; product and shared technical owners prevail |
-| Presentation architecture and shell | [UI/UX Shell Foundation](UI_UX_SHELL_FOUNDATION_CONTRACT.md) | Replaceable presentation and interaction architecture |
+| Presentation architecture and shell | [UI/UX Shell Foundation](UI_UX_SHELL_FOUNDATION_CONTRACT.md) | Replaceable presentation architecture plus global driver-facing clarity, human-readable status/input guidance and technical-information boundaries |
 | Timeline product behaviour | [Timeline Design](TIMELINE_DESIGN_PROPOSAL.md) | Approved Timeline product design; technical safeguards remain with owner contracts |
 | Timeline visual artifact fidelity | [Timeline Mockup Fidelity](TIMELINE_MOCKUP_VISUAL_FIDELITY_CONTRACT.md) | Versioned visual reference governance |
 | Timeline presentation replacement | [Timeline Presentation Replacement Implementation](TIMELINE_PRESENTATION_REPLACEMENT_IMPLEMENTATION_CONTRACT.md) | Driver-first layered day/week review and decoupled presentation replacement; design decisions delegated to the assistant under the approved product and architecture constraints |
@@ -100,7 +111,7 @@ Start with the [Sam Travels System Blueprint](SAM_TRAVELS_SYSTEM_BLUEPRINT.md) f
 | Offline-first connectivity, location enrichment and cross-runtime parity | [Application-Wide Offline Connectivity and Cross-Runtime Parity Addendum](APPLICATION_WIDE_OFFLINE_CONNECTIVITY_AND_CROSS_RUNTIME_PARITY_ADDENDUM.md) | Owner-approved 2026-12-02 clarification: no app-level Internet Access toggle or Timeline opt-in, no recurring connectivity polling, shared location enrichment across all sources, native durable background scheduling, PWA lifecycle handling, strict browser–Room parity and non-skippable proof gates |
 | PR #111 single-PR expense-foundation execution | [PR #111 Single-PR Assurance and Expense-Foundation Execution Addendum](PR_111_SINGLE_PR_EXPENSE_FOUNDATION_EXECUTION_ADDENDUM.md) | Owner-approved delivery amendment: complete Fuel/business-expense source foundation and Full-Cost Breakeven integration within PR #111; no follow-up PR or intermediate merge |
 | Architecture CI checks and limits | [Architecture Enforcement](ARCHITECTURE_ENFORCEMENT.md) | Automated architecture checks and their limits |
-| Cross-platform/device acceptance | [Platform Acceptance](PLATFORM_ACCEPTANCE_CONTRACT.md) | Verification layers, release gate and physical-device distinction |
+| Cross-platform/device acceptance | [Platform Acceptance](PLATFORM_ACCEPTANCE_CONTRACT.md) | Verification layers including rendered PWA/Android user-facing clarity, release gate and physical-device distinction |
 | Android device readiness | [Android Device Readiness](ANDROID_DEVICE_READINESS_CONTRACT.md) | Launch/resume readiness prerequisites |
 | Android signing and distribution | [Android Signed Release](ANDROID_SIGNED_RELEASE_CONTRACT.md) | Application identity and signing-key handling |
 | Diagnostics and change-impact | [Stage 5 Diagnostics](STAGE_5_DIAGNOSTICS_AND_CHANGE_IMPACT.md) | Bounded local diagnostics and safe change-impact preflight |
@@ -119,7 +130,6 @@ Start with the [Sam Travels System Blueprint](SAM_TRAVELS_SYSTEM_BLUEPRINT.md) f
 | [Phase 6 Background Backup Design](PHASE_6_BACKGROUND_BACKUP_DESIGN.md) | Backup implementation design/status; behaviour remains in Dropbox Backup |
 | [Phase 6 Manual Acceptance](PHASE_6_MANUAL_ACCEPTANCE.md) | Owner-run Dropbox/device acceptance; not CI evidence |
 | [Driver Location Reliability Implementation](DRIVER_LOCATION_RELIABILITY_IMPLEMENTATION.md) | Implementation workstream; GPS policy remains in Location and State Timing |
-| [Development Plan](../DEVELOPMENT_PLAN.md) | Staged delivery plan; current PR and exact-SHA evidence govern current status |
 
 ## Audits, progress and historical records
 
@@ -130,7 +140,7 @@ These records are evidence snapshots, not live policy. Their recorded base SHA, 
 - [Business-Event Reliability Audit](BUSINESS_EVENT_RELIABILITY_AUDIT.md) — current baseline and in-progress audit of PWA/Capacitor capture reliability, evidence provenance, corroboration, and intelligence eligibility; historical reliability audits remain historical.
 - [Breakeven Source Reconciliation Audit](BREAKEVEN_SOURCE_RECONCILIATION_AUDIT.md) — source-owner reconciliation and correction/effective-date provenance evidence for Compliance, EMI/prepayment/closure, trip and expense attribution, fuel intervals, and daily business kilometres; see the current PR #97 evidence section for implementation status and the remaining production-data boundary.
 - [Calculation Authority and Application Wiring Audit v1](CALCULATION_AUTHORITY_AND_APPLICATION_WIRING_AUDIT_V1.md) — PR #96 baseline audit of calculation ownership, source-to-consumer wiring, fixed-cost allocation authority, snapshot consistency, policy conflicts, UI/UX shell and screen independence, and consolidated correction priorities.
-- [Repository-Wide Architecture Foundation Gap Register](REPOSITORY_WIDE_ARCHITECTURE_FOUNDATION_GAP_REGISTER.md) — current-main reconciliation and cross-layer gap register at commit `a99ea6f48b05d3df1e35a72266acdaa127c010d7`; in-progress evidence, not a completion certificate.
+- [Repository-Wide Architecture Foundation Gap Register](REPOSITORY_WIDE_ARCHITECTURE_FOUNDATION_GAP_REGISTER.md) — historical broad audit baseline `a99ea6f48b05d3df1e35a72266acdaa127c010d7`, with a focused current-main architecture-decoupling audit at `5674c45268c9034af26b94adf8fdb660235a86b2` (2026-12-08). Each addendum is scoped to its named baseline; earlier G-items are not automatically current gaps or completion claims.
 
 - [Admin Baseline Audit](ADMIN_BASELINE_AUDIT.md) — pre-implementation Admin starting point.
 - [Admin Stage 0 Source and Test Inventory](ADMIN_STAGE_0_SOURCE_AND_TEST_INVENTORY.md) — exact-main source inventory, workflow-to-owner parity matrix, test/backup coverage and confirmed replacement gates.

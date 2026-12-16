@@ -43,15 +43,19 @@ This document is the execution guardrail for the assistant/implementation agent.
 - Preserve existing source owners for Work/Shift distance, Fuel/Business Expenses, Maintenance, Compliance, Finance/EMI, Trip Financials and other expense categories.
 - Build a verified source-to-consumer map for every Performance/Breakeven input.
 - Make downstream calculations consume canonical owner outputs and exact allocated amounts, rather than independently recreating source allocation rules.
-- Implement the approved Business Start Date recovery policy in downstream Full Cost Breakeven:
+- Implement the approved Business Start Date recovery policy through one canonical shared 18-month pool consumed by both Operating Breakeven and Full-Cost Breakeven:
   - classify each eligible amount using its owner-defined authoritative business/effective date;
-  - aggregate the full qualifying pre-business amounts from all supported categories into one pool;
-  - do not prorate qualifying source amounts by validity or remaining schedule duration;
-  - divide the pool into 18 equal monthly instalments anchored to Business Start Date, using the approved month-end clamping rule;
-  - distribute each monthly instalment across the days in its recovery month;
-  - exclude the same pre-business amount from normal Breakeven inclusion to prevent double counting;
-  - preserve source-level provenance and do not mutate source records or source-owned allocation history.
-- Implement the approved fixed monthly Driver Target policy: only the first calendar month is prorated from Business Start Date through month-end; every later calendar month uses the full configured monthly target; partial report filters must not create additional proration.
+  - aggregate complete qualifying pre-start scheduled EMI, qualifying Compliance amounts, and eligible manual pre-business costs into one pool;
+  - require an explicit, valid manual-cost business/effective date strictly before Business Start Date; creation and edit timestamps are audit facts, not substitute effective dates. Undated, invalid or unreviewed entries remain review-required and excluded until explicitly corrected with provenance;
+  - preserve full qualifying source amounts; do not prorate a source amount by validity or remaining schedule duration;
+  - divide the pool into 18 equal monthly instalments anchored to Business Start Date, using the approved month-end clamping rule, and distribute each instalment across the days in its recovery month;
+  - consume the same canonical recovery rows in both breakeven outputs exactly once. Do not create a separate manual-only allocator, add member rows to their aggregate summary, mutate source records, or duplicate source-owned allocation history;
+  - preserve source-level provenance and correction/revision history.
+- Expose two distinct breakeven outputs. Operating Breakeven includes the verified operating-cost set and the shared recovery rows, but excludes traffic challans. Full-Cost Breakeven includes every eligible Operating cost plus traffic challans that were actually paid on their authoritative payment business date. Unpaid challans are excluded from both outputs; paid traffic challans are the only intentional category difference.
+- Preserve independent completeness and failure isolation: a challan-only source failure withholds Full-Cost Breakeven but does not block an otherwise complete Operating result; failure of a shared required source blocks both outputs; an unrelated component failure must not erase successful component results.
+- Implement the approved fixed monthly Driver Target against complete Full-Cost Breakeven only. It is a fixed additional monthly surplus: only the first calendar month is prorated from Business Start Date through month-end; every later calendar month uses the full configured target, regardless of active days, days off or selected report-range length.
+- Derive active-working-day evidence from authoritative Work/Shift records plus submitted completed-ride or cancellation-fee evidence assigned to that exact shift and operational date, following the 04:00 Asia/Kolkata boundary. Active days affect classification and averages, not the monthly target.
+- Pace Driver Passbook progress across calendar days from Business Start Date. Days off and partial viewing ranges do not reduce or reset the obligation; later eligible surplus can recover earlier shortfalls.
 - Preserve established Work/Shift odometer allocation, 04:00 active-trip deferral, personal-distance treatment, Maintenance effective-rate accrual, Compliance validity, EMI/prepayment, and fuel purchase/partial-refill rules while solving unrelated architecture gaps.
 - Do not change financial policy for implementation convenience. If normative owner contracts conflict or are ambiguous, stop that specific change and request an explicit product decision.
 

@@ -19,7 +19,7 @@ The work is limited to closing documented Phase 4B gaps in:
 - feature registration, migrations, backup participant discovery, restore validation and rollback;
 - bounded/private diagnostics, architecture enforcement, native overlay form parity and the canonical 19-form lifecycle.
 
-The following remain outside this phase unless the owner explicitly approves a scope change: new business features or expense categories, predictive calculations, fleet/multi-driver workflows, unrelated Admin restructuring or UI redesign, wholesale bootstrap or persistence rewrites, parallel frameworks, and unrelated cleanup. Fuel historical backfill remains deferred. Physical-device/OEM acceptance, live Dropbox OAuth/account operations and owner-run real restore remain separately documented manual acceptance activities; CI must never be represented as completing them.
+The following remain outside this Phase 4B workstream unless the owner explicitly approves them: unapproved new business features or expense categories, predictive calculations, fleet/multi-driver workflows, unrelated Admin restructuring or UI redesign, wholesale bootstrap or persistence rewrites, parallel frameworks, and unrelated cleanup. This Phase 4B boundary does not override the separately approved financial scope in Addenda J/K/L: separate Operating and Full-Cost Breakeven outputs, the shared 18-month pre-business recovery pool, fixed monthly Driver Target, and calendar-day Passbook pacing remain governed by their owner contracts and calculation acceptance matrix. Historical Fuel maturation/backfill was completed by merged PR #116 and is not a deferred Phase 4B task. Physical-device/OEM acceptance, live Dropbox OAuth/account operations and owner-run real restore remain separately documented manual acceptance activities; CI must never be represented as completing them.
 
 ## 2. Execution model: four coherent batches
 
@@ -76,7 +76,7 @@ The batches are dependency-aware work groupings, not permission to implement unr
 9. **No assumed backup completeness:** manifest shape or participant count alone does not prove safe restore. Prove participant discovery, validator mapping, compatibility, failure handling and rollback.
 10. **No false completion:** a matrix row remains partial/open until its stated evidence and exit conditions are met. A green CI run proves only the jobs and tests it actually executed.
 11. **No gate bypass:** all six required gates must pass on the exact final head. Skipped jobs are not passes where the required workflow policy expects execution.
-12. **PR protection:** PR #119 remains draft and unmerged. PRs #116, #117 and #118 remain untouched/draft/unmerged as previously directed. No PR is merged without explicit owner authorization.
+12. **PR protection and status reconciliation (2026-12-11):** PRs #115–#120 are merged. The earlier draft/unmerged instructions for those PRs are historical and superseded by the actual GitHub merge records. PRs #129, #130, #133, #134 and #138 remain open/draft/unmerged; PRs #135–#137 remain open/unmerged as superseded validation checkpoints. No currently open draft PR is authorized to merge or change draft status by this status correction.
 
 ## 4. Scope-change and stop protocol
 
@@ -108,7 +108,7 @@ Phase 4B may be declared complete only when:
 4. TypeScript and Kotlin architecture enforcement passes;
 5. all six required CI gates pass on the exact final head;
 6. physical-device/OEM, live Dropbox and owner-run restore limitations are accurately documented and not misrepresented as CI passes;
-7. PR #119 remains draft/unmerged until the owner separately authorizes a merge.
+7. PR #119 and PR #120 were merged on 2026-12-07. This historical hold instruction is superseded by their actual merge records; their merges do not by themselves close every Phase 4B acceptance group.
 
 Only after these conditions are met may Phase 5 Log Book begin. This document does not authorize Phase 5 to start early.
 
@@ -121,4 +121,4 @@ The first immediate action is to diagnose the Android failure in `AdminFormsCapa
 
 ## Batch 3 closeout update — 2026-12-07
 
-Batch 3 (Migration, backup and restore; Groups 9, 10 and 13) implementation evidence is complete on the current branch candidate. The ownership inventory now contains exact browser/native owner test names for all 11 owners and distinguishes shared rollback transaction proofs from owner-specific semantic/round-trip proofs. Room v1→v2 and v2→v3 migration rollback/retry are covered; browser v4→v6 upgrade abort/retry is covered by `tests/storage-migrations.test.ts` (`aborts a browser schema upgrade atomically and retries through the production schema`). The only remaining Batch 3 action is the final six-gate CI run on the exact updated head. Batch 2 and Batch 4 remain untouched. Phase 4B remains open and Phase 5 is not authorized. PR #119 remains draft/unmerged.
+Batch 3 (Migration, backup and restore; Groups 9, 10 and 13) implementation evidence is complete on the branch candidate described by this historical checkpoint. The ownership inventory contains exact browser/native owner test names for all 11 owners and distinguishes shared rollback transaction proofs from owner-specific semantic/round-trip proofs. Room v1→v2 and v2→v3 migration rollback/retry are covered; browser v4→v6 upgrade abort/retry is covered by `tests/storage-migrations.test.ts` (`aborts a browser schema upgrade atomically and retries through the production schema`). The exact-head CI and closure status for each batch must be read from the latest conformance matrix and GitHub run metadata, not inferred from this older checkpoint. PR #119 and PR #120 were subsequently merged on 2026-12-07. Phase 4B remains open until all remaining group exit criteria are proven; Phase 5 is not authorized.

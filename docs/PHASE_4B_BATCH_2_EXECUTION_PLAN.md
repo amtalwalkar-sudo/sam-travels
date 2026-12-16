@@ -1,9 +1,9 @@
 # Phase 4B — Batch 2 Execution Plan
 
-**Status:** active; implementation not yet claimed complete.  
-**Branch:** `feature/phase4b-batch2-durability-parity`  
-**Stacked on:** Batch 3 closeout head `7f23642d40ff7cfd1a4d21f264e00e314305a2f5` from draft PR #119.  
-**Batch PR:** draft PR to be opened against `feature/shared-foundation-phase4b`.  
+**Status:** historical execution record; PR #120 was merged on 2026-12-07. This document preserves the Batch 2 scope, implementation and evidence trail; current group closure must be determined from the latest Phase 4B conformance matrix and exact-head CI evidence. Merge status alone is not a blanket Phase 4B completion claim.  
+**Branch:** `feature/phase4b-batch2-durability-parity` (historical implementation branch)  
+**Stacked on:** Batch 3 closeout head `7f23642d40ff7cfd1a4d21f264e00e314305a2f5` from PR #119 (merged).  
+**Batch PR:** PR #120 (merged).  
 **Authority:** `docs/PHASE_4B_SHARED_FOUNDATION_CONFORMANCE_MATRIX.md`, `docs/PHASE_4B_GAP_REGISTER.md`, and the normative owner contracts.
 
 ## Objective
@@ -64,7 +64,7 @@ The first source trace confirms the intended shared stores and transaction owner
 
 Batch 2 closes only when all assigned software gaps in Groups 1–8 have production-path evidence and the required tests pass, with manual limitations stated accurately. All six required CI gates must pass on the exact frozen head.
 
-Physical-device/OEM checks remain manual and cannot be claimed from emulator/CI. Batch 4 (Groups 11, 12, 15 and 16) is not part of this work. Phase 5 is not started. PR #119 and this batch PR remain draft/unmerged unless the owner explicitly authorizes otherwise. PRs #116–#118 remain draft/unmerged; PR #115 remains unchanged. Batch 2 does not authorize changes to Batch 4, Fuel historical backfill, or any deferred manual acceptance work.
+Physical-device/OEM checks remain manual and cannot be claimed from emulator/CI. Batch 4 (Groups 11, 12, 15 and 16) is not part of this work. Phase 5 is not started. PR #115–#120 were subsequently merged on 2026-12-07; the earlier draft/unmerged hold text in this historical plan is superseded by the actual merge records. The Batch 2 evidence and limitations remain historical and do not imply that all Phase 4B groups are closed. Batch 2 does not authorize changes to Batch 4 or any deferred manual acceptance work.
 
 
 ## Exact-head Batch 2 CI checkpoint — run #47741722378
@@ -100,3 +100,10 @@ Physical-device/OEM checks remain manual and cannot be claimed from emulator/CI.
 - All six required jobs passed: architecture, web, android, Production geocoder verification, Cross-platform encrypted backup restore, and Integrated regression gate.
 - The Android receipt schema assertion correction in `4b9984a98868d7e07f61317f92a84a511a7c6874` is validated by this run; the simultaneous duplicate receiver-delivery tests and production coordinator replay race also passed in the complete suite.
 - This run validates the pre-evidence documentation head only. Updating these tracking documents creates a new head, so all six gates must run again on that exact final documentation head before Batch 2 or Group 3 is closed.
+
+
+## Post-merge final PR #120 head CI — run #47749925462
+
+- PR #120 final head: `a5b2880700e985f0e58b94daa400f11e86136cd7`; PR #120 was merged on 2026-12-07.
+- [Workflow run #47749925462](https://github.com/amtalwalkar-sudo/sam-travels/actions/runs/47749925462) completed successfully on that exact head. All six required jobs passed: Web, Architecture, Android, Production geocoder verification, Cross-platform encrypted backup restore and Integrated regression gate.
+- This is exact-head CI evidence for the merged PR #120 candidate. It does not automatically close Batch 2 or Groups 1–8; consult the current consolidated gap register for the remaining production-path and acceptance gaps.

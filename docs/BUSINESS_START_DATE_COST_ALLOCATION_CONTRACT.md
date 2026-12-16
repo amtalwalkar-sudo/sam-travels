@@ -11,14 +11,14 @@ This contract defines the downstream Breakeven treatment of costs that occurred 
 
 The Business Start Date is **not** a lower-bound validation rule for historical records and is **not** a reason to discard, truncate, or shift their actual dates. Pre-business recovery is a derived Breakeven calculation: it must not mutate canonical source allocations or historical source facts. It is the point from which the business begins receiving the allocated cost.
 
-This contract owns the downstream Breakeven pre-business recovery policy and the boundary between that recovery and normal post-start source allocation. Compliance retains ownership of compliance records, actual validity dates, renewal relationships, overlap/gap review, and source cost. Finance retains ownership of loan records, EMI calculation, schedule, payment history, and source scheduled instalment amounts. Reporting consumes those owner-provided facts; Admin/UI must not implement competing calculations.
+This contract owns the downstream Breakeven pre-business recovery policy and the boundary between that recovery and normal post-start source allocation. Compliance retains ownership of compliance records, actual validity dates, renewal relationships, overlap/gap review, and source cost. Finance retains ownership of loan records, EMI calculation, schedule, payment history, and source scheduled instalment amounts. Performance retains ownership of manual pre-business cost entry records and their correction/audit history. The Business Start Date allocation capability consumes eligible manual records through Performance's public read contract and is the sole owner of the combined 18-month recovery schedule. Performance must not run a separate manual-only recovery allocator. Admin/UI must not implement competing calculations.
 
 ## 2. Approved governing rule — date-based 18-month recovery
 
 The authoritative date attached to an entered cost amount determines its treatment. Use the source owner's business/effective date, not the record's creation timestamp, edit timestamp, or the date on which an administrator happens to enter it.
 
 1. Preserve every original source record, source amount, source date, schedule, and payment history unchanged.
-2. Build one **pre-business cost pool** from all eligible cost amounts whose authoritative business/effective dates are **before** the Business Start Date. Include the full qualifying amount from each source; do not split an amount according to how many validity/schedule days fall before or after the Business Start Date.
+2. Build one **pre-business cost pool** from all eligible cost amounts whose authoritative business/effective dates are **before** the Business Start Date. The supported categories for this approved scope include complete scheduled EMI, eligible Compliance records, and eligible manual pre-business cost entries. Include the full qualifying amount from each source; do not split an amount according to how many validity/schedule days fall before or after the Business Start Date.
 3. The pool is the sum of those unique eligible source amounts across the applicable cost categories. Keep a source-level ledger/provenance for every included amount so corrections, reversals, overlap decisions, and rebuilds can update the pool without duplicate inclusion.
 4. Recover the **aggregate pool**, not each source amount on a separate 18-month clock, in **18 equal monthly instalments** over the 18-month period beginning on the Business Start Date. Each recovery month runs from the Business Start Date's monthly anniversary (with a month-end clamp anchored to the original Business Start Date) through the day before the next anniversary. Source validity dates, expiry dates, loan schedule horizons, and other source end dates do not shorten or extend this recovery period.
 5. Divide the aggregate pool by 18 using integer paise. Distribute any indivisible paise remainder deterministically across the 18 monthly instalments so their sum equals the pool exactly.
@@ -29,7 +29,9 @@ The authoritative date attached to an entered cost amount determines its treatme
 The source-specific date used for classification is:
 - Compliance: the compliance cost's effective/valid-from business date.
 - Loan EMI: the scheduled due date of each complete EMI amount. Use the entire scheduled EMI amount; do not split principal and interest for breakeven.
-- Manual dated business cost: the explicit business/effective date on the cost entry.
+- Manual dated business cost: the explicit business/effective date on the cost entry. The date is required and is the only eligibility date; record creation and edit timestamps are not substitutes.
+
+A manual cost enters the shared pool only when its valid explicit business/effective date is strictly before the Business Start Date. A date on or after the Business Start Date is excluded from this pre-business recovery pool; this contract does not reclassify it as an ordinary operating expense or create a new post-start manual-cost workflow. Any ordinary post-start expense must use its existing owning source category and entry path. An entry with a missing, invalid, or unreviewed effective date is review-required and excluded from the pool; it must not be silently assigned a date or treated as eligible. Existing undated entries require an explicit review that assigns their actual business/effective date while preserving the correction/audit history.
 - Other categories: the authoritative business/effective date defined by that category's owner contract.
 
 The Business Start Date must never change a source validity date, EMI due date, payment date, loan start date, or historical event timestamp. Source validity and schedule facts remain relevant to their owning feature, but they do not cap the 18-month recovery of an amount classified as pre-business.
@@ -106,6 +108,6 @@ The reporting allocation implementation must use the owner services and versione
 - overlap-review interaction and historical correction interaction;
 - schedule changes after approved prepayments, settlement, closure, or corrections;
 - backup/restore participation and browser/Android parity;
-- regression fixtures for pre-start 18-month recovery, source-date boundary cases, equal monthly instalments, daily paise residuals, leap years, month/year boundaries, EMI schedule transitions, source corrections, and idempotent rebuilds.
+- regression fixtures for pre-start 18-month recovery across EMI, Compliance and manual entries; source-date boundary cases; missing/invalid/unreviewed manual effective dates; existing-entry date review; equal monthly instalments; daily paise residuals; leap years; month/year boundaries; EMI schedule transitions; source corrections; and idempotent rebuilds.
 
 The implementation must not add a competing Admin/UI calculation, mutate immutable source history, or bypass existing transaction, recovery, persistence, and calculation-version safeguards.
