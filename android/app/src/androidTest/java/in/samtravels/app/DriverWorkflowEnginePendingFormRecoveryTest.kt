@@ -17,6 +17,24 @@ class DriverWorkflowEnginePendingFormRecoveryTest {
 
     @After fun closeDatabase() = db.close()
 
+    private fun canonicalJson(value: Any?): String = when (value) {
+        null, JSONObject.NULL -> "null"
+        is JSONObject -> value.keys().asSequence().toList().sorted().joinToString(prefix = "{", postfix = "}") { key ->
+            JSONObject.quote(key) + ":" + canonicalJson(value.get(key))
+        }
+        is org.json.JSONArray -> (0 until value.length()).joinToString(prefix = "[", postfix = "]") { index ->
+            canonicalJson(value.get(index))
+        }
+        is String -> JSONObject.quote(value)
+        is Number -> JSONObject.numberToString(value)
+        is Boolean -> value.toString()
+        else -> error("unsupported canonical test value")
+    }
+
+    private fun submissionFingerprint(formId: String, tripId: String, values: JSONObject): String =
+        canonicalJson(JSONObject().put("formId", formId).put("formVersion", 1)
+            .put("instanceId", tripId).put("action", "submit").put("values", values))
+
     @Test fun nativeRoomResumesTheExactPendingPwaCompletedTripSubmission() {
         val now = "2026-12-15T12:00:00.000Z"
         val tripId = "pwa-pending-completed-trip"
@@ -29,7 +47,7 @@ class DriverWorkflowEnginePendingFormRecoveryTest {
         val envelope = JSONObject(row.json)
         val copy = envelope.getJSONObject("data")
         val values = JSONObject().put("farePaise", 1250L).put("tripId", tripId)
-        val fingerprint = """{"action":"submit","formId":"work.trip-completed-financials","formVersion":1,"instanceId":"$tripId","values":{"farePaise":1250,"tripId":"$tripId"}}"""
+        val fingerprint = submissionFingerprint("work.trip-completed-financials", tripId, values)
         copy.put("revision", 1).put("status", "pending").put("values", values)
             .put("operationId", operationId)
             .put("submission", JSONObject().put("action", "submit").put("payloadFingerprint", fingerprint)
@@ -70,7 +88,7 @@ class DriverWorkflowEnginePendingFormRecoveryTest {
         val envelope = JSONObject(row.json)
         val copy = envelope.getJSONObject("data")
         val values = JSONObject().put("cancellationFeePaise", 987L).put("tripId", tripId)
-        val fingerprint = """{"action":"submit","formId":"work.trip-cancellation-fee","formVersion":1,"instanceId":"$tripId","values":{"cancellationFeePaise":987,"tripId":"$tripId"}}"""
+        val fingerprint = submissionFingerprint("work.trip-completed-financials", tripId, values)
         copy.put("revision", 1).put("status", "pending").put("values", values)
             .put("operationId", operationId)
             .put("submission", JSONObject().put("action", "submit").put("payloadFingerprint", fingerprint)
@@ -105,7 +123,7 @@ class DriverWorkflowEnginePendingFormRecoveryTest {
         val envelope = JSONObject(row.json)
         val copy = envelope.getJSONObject("data")
         val submittedValues = JSONObject().put("farePaise", 1250L).put("tripId", tripId)
-        val fingerprint = """{"action":"submit","formId":"work.trip-completed-financials","formVersion":1,"instanceId":"$tripId","values":{"farePaise":1250,"tripId":"$tripId"}}"""
+        val fingerprint = submissionFingerprint("work.trip-completed-financials", tripId, values)
         copy.put("revision", 1).put("status", "pending").put("values", submittedValues)
             .put("operationId", "pwa-pending-conflict-operation")
             .put("submission", JSONObject().put("action", "submit").put("payloadFingerprint", fingerprint)
