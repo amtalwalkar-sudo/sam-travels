@@ -47,4 +47,27 @@ class DriverWorkflowPluginLifecycleBoundaryTest {
         assertTrue(request.indexOf("if(destroyed){") in 0 until request.indexOf("gpsCoordinator.acquire("))
         assertTrue(request.contains("PLUGIN_DESTROYED"))
     }
+
+    @Test
+    fun activePluginBackgroundRejectionAndObserverFailuresAreObservable() {
+        val plugin = pluginSource()
+        val background = plugin.substringAfter("private fun executeBackground(task:()->Unit){")
+            .substringBefore("private val db by lazy")
+        assertTrue("Unexpected rejection while active must be logged",
+            background.contains("if(!destroyed)android.util.Log.e("))
+        assertTrue("Background executor must not silently swallow rejection",
+            !background.contains("catch(_:RejectedExecutionException){}"))
+
+        val load = plugin.substringAfter("override fun load(){")
+            .substringBefore("override fun handleOnDestroy()")
+        assertTrue("Observer registration failures must be logged",
+            load.contains("Unable to register durable workflow observer"))
+        assertTrue("Observer registration failures must be recorded",
+            load.contains("observer_registration_failed"))
+        assertTrue("Listener publication failures must be logged",
+            load.contains("Unable to publish durable workflow invalidation"))
+        assertTrue("Listener publication failures must be recorded",
+            load.contains("notification_failed"))
+    }
+
 }
