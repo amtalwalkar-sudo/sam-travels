@@ -51,16 +51,22 @@ class DriverWorkflowPlugin:Plugin(){
      recordObserver=object:androidx.room.InvalidationTracker.Observer("records"){
       override fun onInvalidated(tables:Set<String>){
        executeBackground {
-        runCatching{
+        try{
          val data=JSObject();data.put("snapshot",state())
          notifyListeners("driverStateChanged",data)
+        }catch(error:Exception){
+         android.util.Log.e("DriverWorkflowPlugin","Unable to publish durable workflow invalidation",error)
+         LocalDiagnostics.record(context,"workflow","publish_state_change","bridge","notification_failed")
         }
        }
       }
      }
      db.invalidationTracker.addObserver(recordObserver!!)
     }
-   }catch(_:Exception){}
+   }catch(error:Exception){
+    android.util.Log.e("DriverWorkflowPlugin","Unable to register durable workflow observer",error)
+    LocalDiagnostics.record(context,"workflow","register_state_observer","bridge","observer_registration_failed")
+   }
   }
  }
  override fun handleOnDestroy(){
