@@ -2,7 +2,7 @@ import type { NetworkGateway } from "../../../core/src/network";
 import type { RecordRepository } from "../../../core/src/repositories";
 import type { RecordEnvelope } from "../../../core/src/types";
 import type { DriverEvent } from "../../../domain/src/driver-workflow";
-import type { ReverseGeocoderAdapter, TimelineLocationEnrichment, TimelineLocationMap } from "./timeline-reverse-geocoding";
+import { TimelineGeocodingFailure, type ReverseGeocoderAdapter, type TimelineLocationEnrichment, type TimelineLocationMap } from "./timeline-reverse-geocoding";
 import type { TimelineEnrichmentRecord } from "./timeline-enrichment-record";
 import { monotonicTimelineEnvelopeUpdatedAt, reconcileTimelineEnrichment } from "./timeline-enrichment-reconciliation";
 export const TIMELINE_ENRICHMENT_RECORD_PREFIX = "timeline-enrichment:";
@@ -309,11 +309,14 @@ export class TimelineEnrichmentQueue {
       } catch (cause) {
         if (signal?.aborted || (cause instanceof Error && cause.name === "AbortError")) break;
         const attempts = row.data.attempts + 1;
+        const classified = cause instanceof TimelineGeocodingFailure ? cause : undefined;
+        const retryable = classified?.retryable ?? true;
         const delayMs = Math.min(6 * 60 * 60 * 1000, 30_000 * (2 ** Math.min(attempts - 1, 10)));
+        const lastFailure = classified?.failure ?? (cause instanceof TypeError ? "network_unavailable" : "provider_unavailable");
         const data: TimelineEnrichmentRecord = {
-          ...row.data, status: "retry_wait",
-          attempts, lastFailure: cause instanceof TypeError ? "network_unavailable" : "provider_unavailable",
-          nextAttemptAt: new Date(this.now() + delayMs).toISOString(),
+          ...row.data, status: retryable ? "retry_wait" : "failed",
+          attempts, lastFailure,
+          ...(retryable ? { nextAttemptAt: new Date(this.now() + delayMs).toISOString() } : { nextAttemptAt: undefined }),
         };
         await this.writeNext(row, data, new Date(this.now()).toISOString());
         result[row.data.eventId] = { status: "unavailable", provider: "geoapify" };

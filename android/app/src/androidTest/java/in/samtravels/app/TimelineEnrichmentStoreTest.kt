@@ -232,6 +232,39 @@ class TimelineEnrichmentStoreTest {
         }
     }
 
+    @Test fun nativeProxyFailureClassificationMatchesRetryContract() {
+        val configuration = classifyTimelineGeocodingFailure("{\"error\":\"provider_configuration\"}")
+        assertEquals("authentication_or_configuration", configuration.category)
+        assertFalse(configuration.retryable)
+
+        val unavailable = classifyTimelineGeocodingFailure("{\"error\":\"provider_unavailable\"}")
+        assertEquals("provider_unavailable", unavailable.category)
+        assertTrue(unavailable.retryable)
+
+        val rejected = classifyTimelineGeocodingFailure("{\"error\":\"invalid_coordinates\"}")
+        assertEquals("provider_rejected_request", rejected.category)
+        assertFalse(rejected.retryable)
+    }
+
+    @Test fun permanentGeocodingFailureIsNotEligibleForAutomaticRetry() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val database = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java)
+            .allowMainThreadQueries().build()
+        try {
+            val store = TimelineEnrichmentStore(database)
+            store.putRecord(envelope("timeline-enrichment:config", JSONObject()
+                .put("eventId", "config").put("latitude", 19.076).put("longitude", 72.8777)
+                .put("status", "failed").put("lastFailure", "authentication_or_configuration")
+                .put("provider", "geoapify").put("attempts", 1)))
+            val (due, more) = store.dueEnrichmentRows(System.currentTimeMillis(), 5)
+            assertTrue(due.isEmpty())
+            assertFalse(more)
+            assertTrue(store.nextWorkDelayMillis(System.currentTimeMillis()) == null)
+        } finally {
+            database.close()
+        }
+    }
+
     @Test fun dueWorkIsReturnedInBoundedBatches() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val database = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java)

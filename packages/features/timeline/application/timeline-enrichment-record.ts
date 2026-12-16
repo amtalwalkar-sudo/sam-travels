@@ -12,7 +12,7 @@ export type TimelineEnrichmentRecord = Readonly<{
   captureRetryCount?: number;
   previousCaptureStatus?: "permission_denied" | "timeout" | "unavailable";
   previousCaptureReason?: string;
-  status: "capture_pending" | "pending" | "retry_wait" | "resolved" | "not_found" | "capture_unavailable";
+  status: "capture_pending" | "pending" | "retry_wait" | "resolved" | "not_found" | "capture_unavailable" | "failed";
   label?: string;
   provider: "geoapify";
   lookedUpAt?: string;

@@ -114,6 +114,46 @@ describe("Dropbox OAuth gateway boundary", () => {
     expect(fetcher).toHaveBeenCalledTimes(4);
   });
 
+  it("retries a transient refresh-token failure before issuing Dropbox listing requests", async () => {
+    const vault = new MemoryVault();
+    vault.values.set("dropbox.oauth.tokens.v1", JSON.stringify({
+      accessToken: "expired",
+      refreshToken: "refresh",
+      expiresAt: 0,
+    }));
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(new Response("temporarily unavailable", { status: 503 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        access_token: "fresh", expires_in: 3600, token_type: "bearer",
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response("already exists", { status: 409 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        entries: [], has_more: false, cursor: "done",
+      }), { status: 200 }));
+    const client = new DropboxBackupClient(vault, "test-client", "samtravels://oauth", fetcher);
+
+    await expect(client.listBackups()).resolves.toEqual([]);
+    expect(fetcher).toHaveBeenCalledTimes(4);
+    expect(fetcher.mock.calls[0][0]).toBe("https://api.dropboxapi.com/oauth2/token");
+    expect(fetcher.mock.calls[1][0]).toBe("https://api.dropboxapi.com/oauth2/token");
+    expect(fetcher.mock.calls[2][0]).toBe("https://api.dropboxapi.com/2/files/create_folder_v2");
+    expect(fetcher.mock.calls[3][0]).toBe("https://api.dropboxapi.com/2/files/list_folder");
+    expect(vault.values.get("dropbox.oauth.tokens.v1")).toContain("fresh");
+  });
+
+  it("does not replay a one-use OAuth authorization code after a transient token-endpoint failure", async () => {
+    const vault = new MemoryVault();
+    const fetcher = vi.fn(async () => new Response("temporarily unavailable", { status: 503 }));
+    const client = new DropboxBackupClient(vault, "test-client", "samtravels://oauth", fetcher);
+    const authorization = new URL(await client.beginAuthorization());
+
+    await expect(client.completeAuthorization("single-use-code", authorization.searchParams.get("state")!))
+      .rejects.toThrow("dropbox_http_503");
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(vault.values.has("dropbox.oauth.pending.v1")).toBe(true);
+    expect(vault.values.has("dropbox.oauth.tokens.v1")).toBe(false);
+  });
+
   it("creates a PKCE authorization request without an app-level policy", async () => {
     const client = new DropboxBackupClient(new MemoryVault(), "test-client", "samtravels://oauth", vi.fn());
     const authorization = new URL(await client.beginAuthorization());

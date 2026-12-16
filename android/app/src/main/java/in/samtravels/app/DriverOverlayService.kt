@@ -23,6 +23,7 @@ class DriverOverlayService:Service(){
    {runSwipeTransition()},
    {event->runTransition(event)},
    {runRecovery()},
+   {openBoundaryConfirmation()},
    {stopSelf()},
   )
  }
@@ -141,6 +142,12 @@ class DriverOverlayService:Service(){
    }
   }
  }
+ private fun openBoundaryConfirmation() {
+  val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return
+  launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+  runCatching { startActivity(launch) }
+ }
+
  private fun recoverPendingFinancialContinuation(){
   // Saving Fare/Cancellation Fee returns to shift_active. The driver must
   // explicitly swipe "Going to pickup"; form submission never creates a trip.
@@ -169,6 +176,14 @@ class DriverOverlayService:Service(){
   }
   val financialPending=feeTripId!=null
   val state=s.optString("state")
+  val boundaryAt = s.optString("shiftStartedAt").takeIf { it.isNotBlank() }?.let {
+   runCatching { OperationalBoundaryPolicy.nextBoundaryAt(it).toString() }.getOrNull()
+  }
+  // A boundary is surfaced only after any active trip is terminal and its
+  // required financial records are durable. No shift/event is auto-created.
+  val boundaryPending = state=="shift_active" && s.has("shiftContext") &&
+   boundaryAt!=null && OperationalBoundaryPolicy.isPending(s.optString("shiftStartedAt"), java.time.Instant.now()) &&
+   !pending && !financialPending && completedFinancialForms.isEmpty()
   intervalStartedAt=if(state=="idle")null else runCatching{
    DriverWorkflowStore.listEvents(db).firstOrNull{it.optString("eventId")==s.optString("lastEventId")}
     ?.optJSONObject("command")?.optString("transitionAt")?.takeIf{it.isNotBlank()}
@@ -178,12 +193,12 @@ class DriverOverlayService:Service(){
 
    val canSwipe=startupPendingRecoverySettled&&!pending&&!financialPending&&
     activeLocationEventId==null&&!transitionInFlight&&
-    swipePresentation.action(state)!=null&&(state!="shift_active"||s.has("shiftContext"))
+    swipePresentation.action(state)!=null&&!boundaryPending&&(state!="shift_active"||s.has("shiftContext"))
    if (!canSwipe) android.util.Log.i("DriverOverlayService",
     "swipe_readiness pending=$pending financialPending=$financialPending activeLocationRequest=${activeLocationEventId != null} shiftContext=${s.has("shiftContext")} actionPresent=${swipePresentation.action(state) != null} recoveryReady=$startupRecoveryReady")
    presentation.updateTimer(elapsedInterval())
    presentation.render(
-    state,s.optInt("revision"),pending,expiredPending,financialPending,canSwipe,
+    state,s.optInt("revision"),pending,expiredPending,financialPending,boundaryPending,boundaryAt,canSwipe,
     feeTripId,feePaise,financialPending&&feePaise!=null&&!pending&&activeLocationEventId==null,
     completedFinancialForms,message,
    )

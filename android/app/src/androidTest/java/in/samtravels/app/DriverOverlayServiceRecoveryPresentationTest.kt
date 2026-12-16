@@ -49,6 +49,44 @@ class DriverOverlayServiceRecoveryPresentationTest : DriverOverlayServicePresent
         }
     }
 
+    @Test fun overlayRestartSurfacesPending0400BoundaryWithoutAutoRotating() {
+        withAttachedOverlay(
+            "overlay-boundary-recovery",
+            { db, now ->
+                val row = db.records().get("driver-state") ?: error("driver_state_missing")
+                val envelope = JSONObject(row.json)
+                val state = envelope.getJSONObject("value")
+                state.put("shiftStartedAt", java.time.Instant.now().minusSeconds(26 * 60 * 60).toString())
+                    .put("shiftStartOdometerKm", 45_000L)
+                    .put("lastConfirmedOdometerKm", 45_000L)
+                envelope.put("value", state)
+                db.records().put(StoredRecord("driver-state", envelope.toString(), 1, now))
+            },
+            expectedFormLabel = null,
+        ) { ui, db ->
+            val revisionBefore = DriverWorkflowStore.snapshot(db).optInt("revision")
+            val eventsBefore = DriverWorkflowStore.listEvents(db).size
+            val intentsBefore = DriverWorkflowStore.listIntents(db).size
+
+            assertTrue("Native overlay must surface a deferred 04:00 boundary after startup", waitUntil {
+                findOverlayNode(ui) { it.text?.toString()?.contains("04:00 boundary confirmation required") == true } != null &&
+                    findOverlayNode(ui) { it.text?.toString()?.contains("Confirm 04:00 odometer in app") == true } != null
+            })
+            val swipe = findOverlayNode(ui) {
+                it.className?.toString() == "android.widget.SeekBar" &&
+                    it.contentDescription?.toString()?.contains("Swipe to Going to pickup") == true
+            }
+            assertTrue("The normal shift swipe must be present for the active shift", swipe != null)
+            assertTrue("Normal shift actions must remain disabled until odometer confirmation", !swipe!!.isEnabled)
+            assertEquals("Boundary detection must not mutate workflow revision", revisionBefore,
+                DriverWorkflowStore.snapshot(db).optInt("revision"))
+            assertEquals("Boundary detection must not append a rotation event", eventsBefore,
+                DriverWorkflowStore.listEvents(db).size)
+            assertEquals("Boundary detection must not queue a synthetic intent", intentsBefore,
+                DriverWorkflowStore.listIntents(db).size)
+        }
+    }
+
     @Test fun completedRideDraftSurvivesOverlayServiceRecreation() {
         val tripId = "overlay-service-restart-fare"
         withAttachedOverlay(tripId, { db, now ->

@@ -123,4 +123,43 @@ describe("durable Work integration consumer receipt", () => {
     expect([...store.values.values()][0]?.data).toMatchObject({ status: "completed" });
   });
 
+
+  it("reclaims an abandoned processing receipt after its lease expires", async () => {
+    const store = records();
+    const original = event();
+    const id = "integration-receipt:logbook.work-driver-events.v1:" + encodeURIComponent(original.eventId);
+    store.values.set(id, {
+      id,
+      schemaVersion: 1,
+      createdAt: original.committedAt,
+      updatedAt: "2026-12-10T00:00:00.000Z",
+      source: "integration",
+      revision: 4,
+      data: {
+        schemaVersion: 2,
+        integrationId: "logbook.work-driver-events.v1",
+        consumerFeatureId: "logbook",
+        eventId: original.eventId,
+        payloadFingerprint: JSON.stringify(original),
+        status: "processing",
+        leaseExpiresAt: "2026-12-10T00:00:30.000Z",
+      },
+    } as RecordEnvelope<unknown>);
+    let effects = 0;
+
+    expect(await consumeDriverEventOnce({
+      records: store.repository,
+      integrationId: "logbook.work-driver-events.v1",
+      consumerFeatureId: "logbook",
+      event: original,
+      consume: async () => { effects += 1; },
+    })).toBe("processed");
+
+    expect(effects).toBe(1);
+    expect(store.values.get(id)).toMatchObject({
+      revision: 6,
+      data: { schemaVersion: 2, status: "completed" },
+    });
+  });
+
 });

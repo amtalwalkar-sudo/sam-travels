@@ -2,31 +2,217 @@
   "schemaVersion": 1,
   "contract": "operational-truth",
   "tripTransitions": [
-    {"id":"create-trip-from-shift","from":"shift_active","event":"trip_create","expected":"going_to_pickup"},
-    {"id":"start-created-ride","from":"going_to_pickup","event":"start_ride","expected":"trip_active"},
-    {"id":"complete-ride","from":"trip_active","event":"end_ride","expected":"shift_active"},
-    {"id":"cancel-before-ride-start","from":"going_to_pickup","event":"cancel_ride","expected":"shift_active"},
-    {"id":"legacy-start-from-shift","from":"shift_active","event":"trip_start","expected":"trip_active"},
-    {"id":"legacy-start-from-approach","from":"approach_active","event":"trip_start","expected":"trip_active"},
-    {"id":"legacy-end-ride","from":"trip_active","event":"trip_end","expected":"shift_active"},
-    {"id":"legacy-cancel-active-ride","from":"trip_active","event":"ride_cancel","expected":"shift_active"},
-    {"id":"legacy-cancel-approach","from":"approach_active","event":"ride_cancel","expected":"shift_active"},
-    {"id":"reject-create-without-shift","from":"idle","event":"trip_create","expected":null},
-    {"id":"reject-start-without-created-trip","from":"shift_active","event":"start_ride","expected":null},
-    {"id":"reject-end-without-active-ride","from":"going_to_pickup","event":"end_ride","expected":null},
-    {"id":"reject-shift-end-during-pickup","from":"going_to_pickup","event":"shift_end","expected":null},
-    {"id":"reject-shift-end-during-ride","from":"trip_active","event":"shift_end","expected":null},
-    {"id":"reject-rotation-during-ride","from":"trip_active","event":"shift_rotate","expected":null}
+    {
+      "id": "create-trip-from-shift",
+      "from": "shift_active",
+      "event": "trip_create",
+      "expected": "going_to_pickup"
+    },
+    {
+      "id": "start-created-ride",
+      "from": "going_to_pickup",
+      "event": "start_ride",
+      "expected": "trip_active"
+    },
+    {
+      "id": "complete-ride",
+      "from": "trip_active",
+      "event": "end_ride",
+      "expected": "shift_active"
+    },
+    {
+      "id": "cancel-before-ride-start",
+      "from": "going_to_pickup",
+      "event": "cancel_ride",
+      "expected": "shift_active"
+    },
+    {
+      "id": "legacy-start-from-shift",
+      "from": "shift_active",
+      "event": "trip_start",
+      "expected": "trip_active"
+    },
+    {
+      "id": "legacy-start-from-approach",
+      "from": "approach_active",
+      "event": "trip_start",
+      "expected": "trip_active"
+    },
+    {
+      "id": "legacy-end-ride",
+      "from": "trip_active",
+      "event": "trip_end",
+      "expected": "shift_active"
+    },
+    {
+      "id": "legacy-cancel-active-ride",
+      "from": "trip_active",
+      "event": "ride_cancel",
+      "expected": "shift_active"
+    },
+    {
+      "id": "legacy-cancel-approach",
+      "from": "approach_active",
+      "event": "ride_cancel",
+      "expected": "shift_active"
+    },
+    {
+      "id": "reject-create-without-shift",
+      "from": "idle",
+      "event": "trip_create",
+      "expected": null
+    },
+    {
+      "id": "reject-start-without-created-trip",
+      "from": "shift_active",
+      "event": "start_ride",
+      "expected": null
+    },
+    {
+      "id": "reject-end-without-active-ride",
+      "from": "going_to_pickup",
+      "event": "end_ride",
+      "expected": null
+    },
+    {
+      "id": "reject-shift-end-during-pickup",
+      "from": "going_to_pickup",
+      "event": "shift_end",
+      "expected": null
+    },
+    {
+      "id": "reject-shift-end-during-ride",
+      "from": "trip_active",
+      "event": "shift_end",
+      "expected": null
+    },
+    {
+      "id": "reject-rotation-during-ride",
+      "from": "trip_active",
+      "event": "shift_rotate",
+      "expected": null
+    }
+  ],
+  "operationalDateCases": [
+    {
+      "id": "one-millisecond-before-0400",
+      "instant": "2026-11-08T22:29:59.999Z",
+      "expected": "2026-11-08"
+    },
+    {
+      "id": "exactly-0400-boundary",
+      "instant": "2026-11-08T22:30:00.000Z",
+      "expected": "2026-11-09"
+    },
+    {
+      "id": "one-millisecond-after-0400",
+      "instant": "2026-11-08T22:30:00.001Z",
+      "expected": "2026-11-09"
+    },
+    {
+      "id": "utc-date-previous-evening-local-after-midnight",
+      "instant": "2026-11-08T19:00:00.000Z",
+      "expected": "2026-11-08"
+    },
+    {
+      "id": "utc-date-same-local-0130",
+      "instant": "2026-11-08T20:00:00.000Z",
+      "expected": "2026-11-08"
+    },
+    {
+      "id": "year-rollover-before-0400",
+      "instant": "2026-12-31T22:29:59.999Z",
+      "expected": "2026-12-31"
+    },
+    {
+      "id": "year-rollover-exactly-0400",
+      "instant": "2026-12-31T22:30:00.000Z",
+      "expected": "2027-01-01"
+    },
+    {
+      "id": "equivalent-offset-instant",
+      "instant": "2026-11-09T04:00:00+05:30",
+      "expected": "2026-11-09"
+    }
+  ],
+  "operationalBoundaryCases": [
+    {
+      "id": "before-local-0400",
+      "shiftStartedAt": "2026-11-08T22:29:59.999Z",
+      "expected": "2026-11-08T22:30:00.000Z"
+    },
+    {
+      "id": "at-local-0400",
+      "shiftStartedAt": "2026-11-08T22:30:00.000Z",
+      "expected": "2026-11-09T22:30:00.000Z"
+    },
+    {
+      "id": "after-local-0400",
+      "shiftStartedAt": "2026-11-08T22:30:00.001Z",
+      "expected": "2026-11-09T22:30:00.000Z"
+    },
+    {
+      "id": "utc-date-rollover",
+      "shiftStartedAt": "2026-12-31T19:00:00Z",
+      "expected": "2026-12-31T22:30:00.000Z"
+    },
+    {
+      "id": "year-rollover-at-boundary",
+      "shiftStartedAt": "2026-12-31T22:30:00.000Z",
+      "expected": "2027-01-01T22:30:00.000Z"
+    }
   ],
   "syncConflictCases": [
-    {"id":"same-event-same-payload","existingIdentity":"event","samePayload":true,"expected":"idempotent_replay"},
-    {"id":"same-event-different-payload","existingIdentity":"event","samePayload":false,"expected":"identity_conflict"},
-    {"id":"reused-command-id","existingIdentity":"command","samePayload":false,"expected":"identity_conflict"},
-    {"id":"reused-idempotency-key","existingIdentity":"idempotency","samePayload":false,"expected":"identity_conflict"},
-    {"id":"stale-expected-revision","expectedRevision":4,"currentRevision":5,"expected":"stale_revision"},
-    {"id":"future-expected-revision","expectedRevision":6,"currentRevision":5,"expected":"stale_revision"},
-    {"id":"two-distinct-commands-same-base","expectedRevision":5,"currentRevision":5,"competingCommands":2,"expected":"competing_revision_conflict"},
-    {"id":"next-command-current-base","expectedRevision":5,"currentRevision":5,"competingCommands":1,"expected":"accept"}
+    {
+      "id": "same-event-same-payload",
+      "existingIdentity": "event",
+      "samePayload": true,
+      "expected": "idempotent_replay"
+    },
+    {
+      "id": "same-event-different-payload",
+      "existingIdentity": "event",
+      "samePayload": false,
+      "expected": "identity_conflict"
+    },
+    {
+      "id": "reused-command-id",
+      "existingIdentity": "command",
+      "samePayload": false,
+      "expected": "identity_conflict"
+    },
+    {
+      "id": "reused-idempotency-key",
+      "existingIdentity": "idempotency",
+      "samePayload": false,
+      "expected": "identity_conflict"
+    },
+    {
+      "id": "stale-expected-revision",
+      "expectedRevision": 4,
+      "currentRevision": 5,
+      "expected": "stale_revision"
+    },
+    {
+      "id": "future-expected-revision",
+      "expectedRevision": 6,
+      "currentRevision": 5,
+      "expected": "stale_revision"
+    },
+    {
+      "id": "two-distinct-commands-same-base",
+      "expectedRevision": 5,
+      "currentRevision": 5,
+      "competingCommands": 2,
+      "expected": "competing_revision_conflict"
+    },
+    {
+      "id": "next-command-current-base",
+      "expectedRevision": 5,
+      "currentRevision": 5,
+      "competingCommands": 1,
+      "expected": "accept"
+    }
   ],
   "policy": {
     "lastWriteWins": false,
@@ -34,5 +220,39 @@
     "consumerDeduplicationKey": "eventId",
     "unresolvedConflictProjection": "needs_attention",
     "financialConsumersRequire": "resolved_and_source_reconciled"
-  }
+  },
+  "clockChangeCases": [
+    {
+      "id": "clock-before-boundary",
+      "shiftStartedAt": "2026-11-08T20:00:00.000Z",
+      "now": "2026-11-08T22:29:59.999Z",
+      "expectedBoundary": "2026-11-08T22:30:00.000Z",
+      "expectedPending": false,
+      "expectedOperationalDate": "2026-11-08"
+    },
+    {
+      "id": "clock-forward-jump-across-boundary",
+      "shiftStartedAt": "2026-11-08T20:00:00.000Z",
+      "now": "2026-11-08T22:35:00.000Z",
+      "expectedBoundary": "2026-11-08T22:30:00.000Z",
+      "expectedPending": true,
+      "expectedOperationalDate": "2026-11-09"
+    },
+    {
+      "id": "clock-backward-correction-before-boundary",
+      "shiftStartedAt": "2026-11-08T20:00:00.000Z",
+      "now": "2026-11-08T22:25:00.000Z",
+      "expectedBoundary": "2026-11-08T22:30:00.000Z",
+      "expectedPending": false,
+      "expectedOperationalDate": "2026-11-08"
+    },
+    {
+      "id": "clock-forward-again-after-correction",
+      "shiftStartedAt": "2026-11-08T20:00:00.000Z",
+      "now": "2026-11-08T22:31:00.000Z",
+      "expectedBoundary": "2026-11-08T22:30:00.000Z",
+      "expectedPending": true,
+      "expectedOperationalDate": "2026-11-09"
+    }
+  ]
 }

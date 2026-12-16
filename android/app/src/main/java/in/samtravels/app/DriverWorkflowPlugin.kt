@@ -145,7 +145,13 @@ class DriverWorkflowPlugin:Plugin(){
     locationSource.requestLocationUpdates(provider,listener,Looper.getMainLooper())
     main.postDelayed(timeout,remainingMs)
    }catch(error:Exception){
-    finished=true;releaseWakeLock();throw error
+    // A provider can register the listener and still throw while completing
+    // request setup. Always unregister it on this partial-acquisition path.
+    finished=true
+    try{locationSource.removeUpdates(listener)}catch(_:Exception){}
+    main.removeCallbacks(timeout)
+    releaseWakeLock()
+    throw error
    }
   }catch(e:SecurityException){call.reject("Location permission unavailable","PERMISSION_DENIED",e)}
    catch(e:Exception){call.reject("Unable to acquire event location","LOCATION_UNAVAILABLE",e)}

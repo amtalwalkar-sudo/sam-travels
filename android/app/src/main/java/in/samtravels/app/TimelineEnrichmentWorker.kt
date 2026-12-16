@@ -30,6 +30,19 @@ internal object TimelineEnrichmentScheduler {
     }
 }
 
+internal class TimelineGeocodingFailure(val category: String, val retryable: Boolean) : Exception(category)
+
+internal fun classifyTimelineGeocodingFailure(body: String): TimelineGeocodingFailure {
+    val category = runCatching { JSONObject(body).optString("error") }.getOrDefault("")
+    return when (category) {
+        "provider_configuration", "service_not_configured", "origin_not_allowed", "client_identity_unavailable" ->
+            TimelineGeocodingFailure("authentication_or_configuration", false)
+        "provider_rejected_request", "invalid_coordinates", "not_found" ->
+            TimelineGeocodingFailure("provider_rejected_request", false)
+        else -> TimelineGeocodingFailure("provider_unavailable", true)
+    }
+}
+
 /**
  * Background worker owns only derived Timeline enrichment records. It never reads or updates
  * driver event rows. WorkManager's CONNECTED constraint owns network availability.
@@ -79,9 +92,12 @@ class TimelineEnrichmentWorker(context: Context, parameters: WorkerParameters) :
                     val delay = (30_000L * (1L shl (attempts - 1).coerceIn(0, 10))).coerceAtMost(6 * 60 * 60 * 1000L)
                     val candidateUpdatedAt = Instant.now().toString()
                     val updatedAt = monotonicTimelineEnvelopeUpdatedAt(envelope, candidateUpdatedAt)
-                    data.put("status", "retry_wait").put("attempts", attempts)
-                        .put("lastFailure", "provider_unavailable")
-                        .put("nextAttemptAt", Instant.ofEpochMilli(System.currentTimeMillis() + delay).toString())
+                    val failure = error as? TimelineGeocodingFailure
+                    val retryable = failure?.retryable ?: true
+                    data.put("status", if (retryable) "retry_wait" else "failed").put("attempts", attempts)
+                        .put("lastFailure", failure?.category ?: if (error is java.io.IOException) "network_unavailable" else "provider_unavailable")
+                    if (retryable) data.put("nextAttemptAt", Instant.ofEpochMilli(System.currentTimeMillis() + delay).toString())
+                    else data.remove("nextAttemptAt")
                     envelope.put("revision", envelope.optInt("revision") + 1).put("updatedAt", updatedAt)
                     store.putRecord(StoredRecord(row.id, envelope.toString(), row.schemaVersion, updatedAt))
                     notifyEnrichmentChanged()
@@ -122,9 +138,11 @@ class TimelineEnrichmentWorker(context: Context, parameters: WorkerParameters) :
                 it.write(JSONObject().put("latitude", latitude).put("longitude", longitude).toString().toByteArray(Charsets.UTF_8))
             }
             val status = connection.responseCode
-            if (status == 429 || status >= 500) throw java.io.IOException("proxy_temporarily_unavailable")
-            if (status !in 200..299) throw IllegalStateException("proxy_rejected_request")
-            val body = connection.inputStream.bufferedReader().use { it.readText() }
+            val bodyStream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val body = bodyStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (status !in 200..299) {
+                throw classifyTimelineGeocodingFailure(body)
+            }
             JSONObject(body).optString("label").takeIf { it.isNotBlank() }
         } finally {
             connection.disconnect()
