@@ -170,7 +170,7 @@ class KotlinArchitectureBoundaryTest {
             "private\\s+fun\\s+complete\\s*\\([^)]*\\)\\s*\\{\\s*submitServiceWork"
         ).containsMatchIn(service))
         assertTrue("The lifecycle-aware executor boundary must own actual executor submission", Regex(
-            "private\\s+fun\\s+submitServiceWork\\s*\\([^)]*\\)\\s*\\{[\\s\\S]*?executor\\.execute"
+            "private\\s+fun\\s+submitServiceWork\\s*\\([\\s\\S]*?\\)\\s*\\{[\\s\\S]*?executor\\.execute"
         ).containsMatchIn(service))
 
         val coordinator = File(root, "android/app/src/main/java/in/samtravels/app/DriverGpsAcquisitionCoordinator.kt").readText()
