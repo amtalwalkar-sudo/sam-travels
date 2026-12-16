@@ -534,3 +534,9 @@ Added lifecycle-boundary regressions for rejection visibility and both observer
 failure paths. This does not make bridge notifications authoritative: clients
 must still reconstruct from the shared durable snapshot, and process/lifecycle
 recovery remains governed by Room and the shared engine.
+
+## Real Dexie / Room financial lifecycle acceptance
+
+The earlier PWA/Android working-copy interoperability tests used a deterministic atomic-record test double to exercise revision conflicts and interrupted acknowledgements. The native acceptance suite separately exercised the Room adapter. Add a real IndexedDB/Dexie integration layer as well: reopen Room-authored Fare and Cancellation Fee working-copy envelopes through the production Dexie repository, reject stale PWA revisions, submit the latest shared draft, close/reopen IndexedDB, and replay the same submission without duplicating its continuation record.
+
+This closes the gap between contract-level cross-client tests and the production browser persistence adapter. Room remains the native transaction authority; Dexie remains the browser transaction authority; both preserve the same working-copy envelope, operation identity, source obligation, and one-continuation outcome. No new persistence abstraction is introduced.
