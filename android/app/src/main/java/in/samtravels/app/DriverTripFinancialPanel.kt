@@ -137,6 +137,7 @@ internal class DriverTripFinancialPanel(
   }
   private fun persistDraft(){
    if(submissionInFlight)return
+   val revision=++draftRevision
    val malformedNonEmptyAmount=listOf(fare,toll,parking).any{input->
     input.text.isNotEmpty()&&parse(input.text.toString())==null
    }
@@ -146,7 +147,7 @@ internal class DriverTripFinancialPanel(
     refreshSubmitState()
     return
    }
-   val current=values();val revision=++draftRevision
+   val current=values()
    status.text="Saving draft…";status.setTextColor(visual.state("pending").text)
    executor.execute{
     val result=runCatching{workflow.updateTripFinancialDraft(tripId,current,workingCopyRevision)}
