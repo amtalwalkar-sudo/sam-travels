@@ -1,4 +1,4 @@
-import type { DriverTransitionCommand, DriverWorkflowState } from "../../core/src/commands";
+import type { DriverTransitionCommand, DriverWorkflowState } from "./commands";
 
 export type OperationalCommandIdentityV1 = Pick<
   DriverTransitionCommand,

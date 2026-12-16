@@ -1,7 +1,7 @@
 import type { AtomicRecordBatchRepository } from "../../core/src/repositories";
 import type { RecordAuthorV1 } from "../../core/src/types";
 import type { FinanceLoanService } from "./finance-loan-service";
-import type { OperatingConfigurationServiceV1 } from "./operating-configuration-service";
+import type { OperatingConfigurationServiceV1 } from "./operating-configuration-port";
 import { FinanceLoanPaymentService, type FinanceLoanScheduleResolver } from "./finance-loan-payment-service";
 
 export function createApplicationFinanceLoanPaymentService(repository: AtomicRecordBatchRepository, loans: FinanceLoanService,

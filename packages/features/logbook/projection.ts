@@ -1,4 +1,4 @@
-import type { DriverEvent } from "../../domain/src/driver-workflow";
+import type { OperationalEventV1 as DriverEvent } from "../../core/src/operational-event";
 import { buildTripHistory, type TripHistoryRecord } from "../../domain/src/trip-history";
 
 let projection: TripHistoryRecord[] = [];

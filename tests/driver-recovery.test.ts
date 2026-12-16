@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createDriverCommand, DriverWorkflowService, EMPTY_DRIVER_STATE, isWithinGpsRecoveryWindow, type DriverWorkflowRepository } from "../packages/features/work-shift";
+import { createDriverCommand, DriverWorkflowService, EMPTY_DRIVER_STATE, isWithinGpsRecoveryWindow, type DriverWorkflowRepository } from "../packages/features/work";
 import { vi } from "vitest";
 
 describe("driver GPS recovery window", () => {

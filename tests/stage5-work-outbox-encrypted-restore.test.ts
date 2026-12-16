@@ -4,7 +4,7 @@ import { browserDatabase } from "../packages/storage-browser/src/database";
 import { registerVehicleBrowserBackupParticipant } from "../apps/web/src/vehicle-backup";
 import { registerDriverRecordsBrowserBackupParticipant } from "../apps/web/src/driver-records-backup";
 import { DexieDriverWorkflowRepository, DexieRecordRepository } from "../packages/storage-browser/src";
-import { WorkDriverSelectionService } from "../packages/application/src/work-driver-selection-service";
+import { WorkDriverSelectionService } from "../packages/features/work";
 import { DriverWorkflowService, createDriverCommandV2 } from "../packages/features/work";
 import { createBackupForCurrentRuntime, restoreBackupForCurrentRuntime, markRestoreVerified, discardVerifiedRecoveryCheckpoint } from "../apps/web/src/backup-runtime";
 import type { GpsFix } from "../packages/core/src/types";

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { DriverEvent } from "../../../domain/src/driver-workflow";
+import type { OperationalEventV1 as DriverEvent } from "../../../core/src/operational-event";
 import type { TimelineMetric, TimelineMetricId, TimelineShiftProjection } from "../../../domain/src/timeline";
 import type { TimelineScreenContext } from "./timeline-screen-model";
 import type { TimelineLocationEnrichment, TimelineLocationMap } from "../application/timeline-reverse-geocoding";

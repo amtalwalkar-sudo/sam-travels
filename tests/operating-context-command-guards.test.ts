@@ -3,7 +3,7 @@ import type { AtomicRecordBatchRepository, AtomicRecordMutation } from "../packa
 import type { RecordEnvelope } from "../packages/core/src/types";
 import { driverAssignmentHistoryId } from "../packages/domain/src/driver-assignment";
 import { driverRecordId } from "../packages/domain/src/driver-record-identity";
-import { OperatingConfigurationServiceV1 } from "../packages/application/src/operating-configuration-service";
+import { OperatingConfigurationServiceV1 } from "../packages/features/work";
 import { BusinessExpensesService } from "../packages/application/src/business-expenses-service";
 import { MaintenanceService } from "../packages/application/src/maintenance-service";
 import { FinanceLoanService } from "../packages/application/src/finance-loan-service";

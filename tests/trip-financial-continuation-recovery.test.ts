@@ -3,7 +3,7 @@ import {beforeEach,describe,expect,it} from "vitest";
 import {browserDatabase} from "../packages/storage-browser/src/database";
 import {DexieDriverWorkflowRepository} from "../packages/storage-browser/src/driver-workflow";
 import {DexieRecordRepository} from "../packages/storage-browser/src";
-import {DriverWorkflowService,createDriverCommandV2} from "../packages/application/src/driver-workflow-service";
+import {DriverWorkflowService,createDriverCommandV2} from "../packages/features/work";
 import {TripFinancialContinuationRecoveryV1} from "../packages/application/src/trip-financial-continuation-recovery";
 import {createTripFinancialContinuationV1,tripFinancialContinuationId} from "../packages/domain/src/trip-financial-continuation";
 import type {RecordEnvelope,GpsFix} from "../packages/core/src/types";

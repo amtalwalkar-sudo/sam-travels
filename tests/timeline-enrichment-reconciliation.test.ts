@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TimelineEnrichmentQueue } from "../packages/features/timeline";
 import { browserDatabase } from "../packages/storage-browser/src/database";
 import { DexieRecordRepository } from "../packages/storage-browser/src";
-import type { DriverEvent } from "../packages/domain/src/driver-workflow";
+import type { DriverEvent } from "../packages/features/work";
 
 function event(eventId: string): DriverEvent {
   return {

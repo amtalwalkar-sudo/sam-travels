@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RecordEnvelope } from "../packages/core/src/types";
-import { resolveOperatingConfiguration, resolveWorkDriverContext } from "../packages/domain/src/work-driver-context";
+import { resolveOperatingConfiguration, resolveWorkDriverContext } from "../packages/features/work";
 
 const at = "2026-11-19T08:00:00.000Z";
 type Row = RecordEnvelope<unknown>;

@@ -4,7 +4,7 @@ import parity from "./fixtures/driver-workflow-parity-v1.json";
 import { browserDatabase } from "../packages/storage-browser/src/database";
 import { DexieDriverWorkflowRepository } from "../packages/storage-browser/src/driver-workflow";
 import { createDriverCommand, createDriverCommandV2 } from "../packages/features/work";
-import type { DriverStateProjection, DriverTransitionCommand, DriverWorkflowState } from "../packages/core/src/commands";
+import type { DriverStateProjection, DriverTransitionCommand, DriverWorkflowState } from "../packages/features/work";
 
 const ordinaryTransitionAt = "2026-11-08T10:00:00.000Z";
 const rotationStartedAt = "2026-11-08T20:00:00.000Z";

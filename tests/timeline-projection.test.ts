@@ -1,6 +1,6 @@
 import {describe,expect,it} from "vitest";
 import {buildTimelineProjection,TIMELINE_V1_METRIC_IDS,type TimelineFinancialRecord,type TimelineOdometerReading,type TimelinePickupInterval} from "../packages/domain/src/timeline";
-import type {DriverEvent} from "../packages/domain/src/driver-workflow";
+import type {DriverEvent} from "../packages/features/work";
 function event(id:string,revision:number,eventType:DriverEvent["command"]["eventType"],at:string,expectedPriorState:DriverEvent["command"]["expectedPriorState"]="shift_active"):DriverEvent {
  return {eventId:id,command:{schemaVersion:1,commandId:id,eventId:id,eventType,originSurface:"pwa",transitionAt:at,expectedPriorState,expectedRevision:revision-1,idempotencyKey:id,...(["trip_create","start_ride","end_ride","cancel_ride"].includes(eventType)?{workflowVersion:2 as const,...(eventType==="trip_create"?{tripContext:{schemaVersion:1 as const,shiftId:"shift-test",driverId:"driver-test",assignmentId:"assignment-test",vehicleId:"feature:vehicle:MH01AB1234",operationalDate:"2026-11-04"}}:{})}:{})},
  gps:{latitude:19.076,longitude:72.8777,horizontalAccuracyM:8,fixAt:at,provider:"test"},committedAt:at,revision};

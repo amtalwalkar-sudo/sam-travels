@@ -8,7 +8,7 @@ import {
 } from "../packages/features/maintenance";
 import { MaintenanceService } from "../packages/application/src/maintenance-service";
 import { createMaintenanceExpenseCorrectionAdapter } from "../apps/web/src/maintenance-expense-correction-runtime";
-import { accrueMaintenanceForCompletedWorkDay } from "../packages/application/src/maintenance-daily-accrual-integration";
+import { accrueMaintenanceForCompletedWorkDay } from "../packages/features/work";
 class MemoryRepository implements AtomicRecordBatchRepository {
   private rows = new Map<string, RecordEnvelope<unknown>>();
   async get<T>(id: string) { return this.rows.get(id) as RecordEnvelope<T> | undefined; }
@@ -311,7 +311,7 @@ describe("MaintenanceService", () => {
         fixAt: "2026-11-03T00:00:00.000Z", provider: "test" },
       committedAt: "2026-11-03T00:00:00.000Z", revision: 3,
       createdBy: { driverId: "driver-001", role: "driver" },
-    } as import("../packages/domain/src/driver-workflow").DriverEvent;
+    } as import("../packages/features/work").DriverEvent;
     const first = await accrueMaintenanceForCompletedWorkDay({
       event, records: repository, maintenance: service, source: "integration",
     });
@@ -339,7 +339,7 @@ describe("MaintenanceService", () => {
       eventId: "ordinary-shift-end",
       command: { ...event.command, eventId: "ordinary-shift-end", commandId: "ordinary-shift-end",
         idempotencyKey: "ordinary-shift-end", eventType: "shift_end" },
-    } as import("../packages/domain/src/driver-workflow").DriverEvent;
+    } as import("../packages/features/work").DriverEvent;
     expect(await accrueMaintenanceForCompletedWorkDay({
       event: ordinaryShiftEnd, records: repository, maintenance: service, source: "integration",
     })).toBeUndefined();

@@ -124,7 +124,7 @@
       "migrations": [],
       "snapshotVersion": 1,
       "recordSchemaOwner": {
-        "path": "packages/domain/src/driver-workflow.ts",
+        "path": "packages/features/work/domain/driver-workflow.ts",
         "validators": [
           "assertDriverEventContract"
         ]
@@ -194,7 +194,7 @@
       "migrations": [],
       "snapshotVersion": 1,
       "recordSchemaOwner": {
-        "path": "packages/domain/src/driver-workflow.ts",
+        "path": "packages/features/work/domain/driver-workflow.ts",
         "validators": [
           "assertDriverStateContract",
           "assertDriverIntentContract",

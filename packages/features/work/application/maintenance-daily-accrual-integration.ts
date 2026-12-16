@@ -1,8 +1,8 @@
-import type { AtomicRecordRepository } from "../../core/src/repositories";
-import type { RecordEnvelope } from "../../core/src/types";
-import type { DriverEvent } from "../../domain/src/driver-workflow";
-import type { FeatureRecordSource } from "./feature-record-service";
-import type { MaintenanceDailyAccrualV1, MaintenanceService } from "./maintenance-service";
+import type { AtomicRecordRepository } from "../../../core/src/repositories";
+import type { RecordEnvelope } from "../../../core/src/types";
+import type { DriverEvent } from "../domain/driver-workflow";
+import type { FeatureRecordSource } from "../../../application/src/feature-record-service";
+import type { MaintenanceDailyAccrualV1, MaintenanceService } from "../../../application/src/maintenance-service";
 
 type DailyBusinessKilometresV1 = Readonly<{
   schemaVersion: 1;

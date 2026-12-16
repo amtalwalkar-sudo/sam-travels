@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { DriverTransitionCommand, DriverWorkflowState } from "../packages/core/src/commands";
-import { classifyOperationalCommandV1, type KnownOperationalCommandV1 } from "../packages/domain/src/operational-truth";
-import { transitionTarget } from "../packages/domain/src/driver-workflow";
-import { operationalDateAt } from "../packages/domain/src/work-driver-context";
-import { isOperationalBoundaryPending, nextOperationalBoundaryAt } from "../packages/domain/src/driver-workflow";
+import type { DriverTransitionCommand, DriverWorkflowState } from "../packages/features/work";
+import { classifyOperationalCommandV1, type KnownOperationalCommandV1 } from "../packages/features/work";
+import { transitionTarget } from "../packages/features/work";
+import { operationalDateAt } from "../packages/features/work";
+import { isOperationalBoundaryPending, nextOperationalBoundaryAt } from "../packages/features/work";
 import operationalTruth from "../contracts/operational-truth-v1.json";
 
 const baseCommand = (overrides: Partial<DriverTransitionCommand> = {}): DriverTransitionCommand => ({

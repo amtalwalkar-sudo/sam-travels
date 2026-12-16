@@ -7,7 +7,7 @@ import type {
   DriverWorkflowRepository,
   EventLocationProvider,
   GpsFix,
-} from "../../../packages/features/work-shift";
+} from "../../../packages/features/work";
 import { DexieDriverWorkflowRepository } from "../../../packages/storage-browser/src/driver-workflow";
 import { TimelineProjectionService, type TimelineEvidenceSource } from "../../../packages/features/timeline";
 import { recoverPendingBackupTransactions } from "./backup-runtime";

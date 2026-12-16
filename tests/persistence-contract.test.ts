@@ -1,4 +1,4 @@
-import { assertDriverCommandContract, assertDriverEventContract, assertDriverIntentContract, assertDriverOutboxContract, assertDriverStateContract } from "../packages/domain/src/driver-workflow";
+import { assertDriverCommandContract, assertDriverEventContract, assertDriverIntentContract, assertDriverOutboxContract, assertDriverStateContract } from "../packages/features/work";
 import "fake-indexeddb/auto";
 import Dexie from "dexie";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";

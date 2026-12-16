@@ -1,4 +1,4 @@
-import type { DriverEvent } from "./driver-workflow";
+import type { OperationalEventV1 as DriverEvent } from "../../core/src/operational-event";
 export const TIMELINE_PROJECTION_VERSION = 1 as const;
 export const TIMELINE_TIME_ZONE = "Asia/Kolkata" as const;
 export const LOGICAL_SHIFT_BOUNDARY_MINUTES = 240 as const;

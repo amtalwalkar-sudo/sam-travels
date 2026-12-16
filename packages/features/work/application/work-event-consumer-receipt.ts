@@ -1,6 +1,6 @@
-import type { AtomicRecordRepository } from "../../core/src/repositories";
-import type { RecordEnvelope } from "../../core/src/types";
-import type { DriverEvent } from "../../domain/src/driver-workflow";
+import type { AtomicRecordRepository } from "../../../core/src/repositories";
+import type { RecordEnvelope } from "../../../core/src/types";
+import type { DriverEvent } from "../domain/driver-workflow";
 
 type ConsumerReceiptV1 = Readonly<{
   schemaVersion: 1;
