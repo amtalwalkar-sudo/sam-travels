@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildTimelineProjection } from "../packages/domain/src/timeline";
-import type { DriverEvent } from "../packages/domain/src/driver-workflow";
+import type { DriverEvent } from "../packages/features/work";
 
 function event(eventId: string, eventType: string, transitionAt: string, revision: number): DriverEvent {
   return {

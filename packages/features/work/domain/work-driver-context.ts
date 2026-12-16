@@ -1,12 +1,10 @@
-import type { RecordEnvelope } from "../../core/src/types";
-import { driverRecordId } from "./driver-record-identity";
-import { assertDriverAssignmentHistoryV1, driverAssignmentHistoryId } from "./driver-assignment";
-import { normalizeVehicleRegistrationNumber } from "./vehicle-identity";
+import type { RecordEnvelope } from "../../../core/src/types";
+import { driverRecordId } from "../../../domain/src/driver-record-identity";
+import { assertDriverAssignmentHistoryV1, driverAssignmentHistoryId } from "../../../domain/src/driver-assignment";
 
 export const WORK_SELECTED_DRIVER_RECORD_ID = "work:selected-driver";
 const DRIVER_PREFIX = "feature:driver-records:driver:";
 const ASSIGNMENT_PREFIX = "feature:driver-records:assignment:";
-const VEHICLE_PREFIX = "feature:vehicle:";
 
 export type WorkSelectedDriverV1 = Readonly<{ schemaVersion: 1; driverId: string; lockedShiftId?: string }>;
 export type DriverContextV1 = Readonly<{ schemaVersion: 1; driverId: string; assignmentId: string; vehicleId: string; selectionRevision: number; driverRevision: number; vehicleRevision: number; assignmentRevision: number }>;
@@ -53,48 +51,9 @@ function dataOf(record: RecordEnvelope<unknown>): Record<string, unknown> {
   return record.data as Record<string, unknown>;
 }
 
-export type OperatingVehicleV1 = Readonly<{
-  schemaVersion: 1;
-  vehicleId: string;
-  vehicleRevision: number;
-}>;
-
-/**
- * Resolves the single active business Vehicle without imposing Work's
- * selected-Driver or Driver–Vehicle assignment requirements.
- */
-export function resolveOperatingVehicle(
-  records: readonly RecordEnvelope<unknown>[],
-): OperatingVehicleV1 {
-  const liveRecords = records.filter(record => !record.deletedAt);
-  const activeVehicles: Array<{ record: RecordEnvelope<unknown>; data: Record<string, unknown> }> = [];
-  for (const record of liveRecords.filter(item => item.id.startsWith(VEHICLE_PREFIX))) {
-    const data = dataOf(record);
-    if (data.lifecycleState !== "active" && data.lifecycleState !== "inactive" && data.lifecycleState !== "sold") {
-      throw new Error("operating_vehicle_invalid");
-    }
-    if (data.lifecycleState === "active") {
-      const expectedKeys = ["fuelType", "lifecycleState", "make", "model", "ownership", "registrationNumber", "schemaVersion", "vehicleType", "yearOfManufacture"];
-      let registration = "";
-      try {
-        if (typeof data.registrationNumber === "string") registration = normalizeVehicleRegistrationNumber(data.registrationNumber);
-      } catch { throw new Error("operating_vehicle_invalid"); }
-      if (Object.keys(data).sort().join(",") !== expectedKeys.sort().join(",") || data.schemaVersion !== 1 ||
-          typeof data.registrationNumber !== "string" || data.registrationNumber !== registration ||
-          record.id !== VEHICLE_PREFIX + registration ||
-          !["make", "model", "vehicleType", "fuelType", "ownership"].every(key => typeof data[key] === "string" && (data[key] as string).trim()) ||
-          !Number.isSafeInteger(data.yearOfManufacture) || (data.yearOfManufacture as number) < 1) {
-        throw new Error("operating_vehicle_invalid");
-      }
-      activeVehicles.push({ record, data });
-    }
-  }
-  if (activeVehicles.length === 0) throw new Error("operating_vehicle_missing");
-  if (activeVehicles.length !== 1) throw new Error("operating_vehicle_ambiguous");
-  const vehicle = activeVehicles[0];
-  return Object.freeze({ schemaVersion: 1, vehicleId: vehicle.record.id, vehicleRevision: vehicle.record.revision });
-}
-
+import { resolveOperatingVehicle } from "../../../domain/src/operating-vehicle";
+export { resolveOperatingVehicle };
+export type { OperatingVehicleV1 } from "../../../domain/src/operating-vehicle";
 /**
  * Resolves the one permitted operating pair from one repository snapshot.
  * This function is read-only: it never creates or repairs configuration.

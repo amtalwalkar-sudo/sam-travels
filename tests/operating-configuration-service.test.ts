@@ -3,7 +3,7 @@ import type { AtomicRecordRepository } from "../packages/core/src/repositories";
 import type { RecordEnvelope } from "../packages/core/src/types";
 import { driverAssignmentHistoryId } from "../packages/domain/src/driver-assignment";
 import { driverRecordId } from "../packages/domain/src/driver-record-identity";
-import { OperatingConfigurationServiceV1 } from "../packages/application/src/operating-configuration-service";
+import { OperatingConfigurationServiceV1 } from "../packages/features/work";
 
 class MemoryRepository implements AtomicRecordRepository {
   private rows = new Map<string, RecordEnvelope<unknown>>();

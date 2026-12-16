@@ -16,3 +16,4 @@ export * from "./persistence-contract";
 export * from "./feature-lifecycle";
 export * from "./feature-compatibility";
 export * from "./diagnostics";
+export * from "./operational-event";

@@ -3,7 +3,7 @@ import type { RecordEnvelope } from "../../core/src/types";
 import { FeatureRecordService, type FeatureRecordOperationIdentityV1, type FeatureRecordSource } from "./feature-record-service";
 import { projectHistoricalCorrectionsV1, type HistoricalCorrectionV1 } from "../../domain/src/historical-correction";
 import type { SubmitHistoricalCorrectionV1 } from "./historical-correction-service";
-import type { OperatingConfigurationServiceV1 } from "./operating-configuration-service";
+import type { OperatingConfigurationServiceV1 } from "./operating-configuration-port";
 import { driverRecordId } from "../../domain/src/driver-record-identity";
 
 export type FuelPurchaseV1 = Readonly<{

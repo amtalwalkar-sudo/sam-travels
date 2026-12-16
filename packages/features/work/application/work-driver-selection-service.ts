@@ -1,10 +1,11 @@
-import type {AtomicRecordRepository} from "../../core/src/repositories";
-import type {RecordAuthorV1,RecordEnvelope} from "../../core/src/types";
-import {assertWorkSelectedDriverV1,WORK_SELECTED_DRIVER_RECORD_ID,type WorkSelectedDriverV1} from "../../domain/src/work-driver-context";
-import {driverRecordId} from "../../domain/src/driver-record-identity";
+import type {AtomicRecordRepository} from "../../../core/src/repositories";
+import type { WorkDriverSelectionPortV1 } from "../../../application/src/work-driver-selection-port";
+import type {RecordAuthorV1,RecordEnvelope} from "../../../core/src/types";
+import {assertWorkSelectedDriverV1,WORK_SELECTED_DRIVER_RECORD_ID,type WorkSelectedDriverV1} from "../domain/work-driver-context";
+import {driverRecordId} from "../../../domain/src/driver-record-identity";
 import type {DriverWorkflowRepository} from "./driver-workflow-service";
 /** Work owns the selected Driver reference; Admin continues to own profile and assignment records. */
-export class WorkDriverSelectionService {
+export class WorkDriverSelectionService implements WorkDriverSelectionPortV1 {
  constructor(private readonly records:AtomicRecordRepository,private readonly workflow?:Pick<DriverWorkflowRepository,"getSnapshot">,private readonly now:()=>string=()=>new Date().toISOString(),private readonly currentAuthor?:()=>Promise<RecordAuthorV1>){}
  async getSelectedDriver():Promise<WorkSelectedDriverV1|undefined>{
   const record=await this.records.get<WorkSelectedDriverV1>(WORK_SELECTED_DRIVER_RECORD_ID);

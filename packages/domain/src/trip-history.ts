@@ -1,4 +1,4 @@
-import type { DriverEvent } from "./driver-workflow";
+import type { OperationalEventV1 as DriverEvent } from "../../core/src/operational-event";
 import type { HistoricalTripBackfillV1 } from "./historical-trip-backfill";
 export type TripHistoryStatus = "active" | "completed" | "cancelled" | "needs_attention";
 export interface TripHistoryRecord {

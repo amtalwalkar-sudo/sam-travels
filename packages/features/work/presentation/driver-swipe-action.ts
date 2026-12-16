@@ -1,4 +1,4 @@
-import type { DriverEventType, DriverWorkflowState } from "../../../core/src/commands";
+import type { DriverEventType, DriverWorkflowState } from "../domain/commands";
 import swipePresentation from "../../../../contracts/driver-swipe-presentation-v1.json";
 
 export type DriverSwipeAction = Readonly<{

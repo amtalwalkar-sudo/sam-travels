@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { RecordEnvelope } from "../packages/core/src/types";
-import type { DriverEvent } from "../packages/domain/src/driver-workflow";
+import type { DriverEvent } from "../packages/features/work";
 import type { MaintenanceService } from "../packages/application/src/maintenance-service";
-import { accrueMaintenanceForCompletedWorkDay } from "../packages/application/src/maintenance-daily-accrual-integration";
+import { accrueMaintenanceForCompletedWorkDay } from "../packages/features/work";
 
 function rotationEvent(): DriverEvent {
   return {

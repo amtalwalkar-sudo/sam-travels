@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import sourceLinks from "../contracts/trip-financial-source-link-v1.json";
-import type { DriverEvent } from "../packages/domain/src/driver-workflow";
+import type { DriverEvent } from "../packages/features/work";
 import { classifyTripFinancialSourceLinkV1 } from "../packages/domain/src/trip-financial-source-validation";
 
 describe("shared trip financial source-link v1 conformance", () => {

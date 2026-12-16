@@ -135,7 +135,10 @@ for (const absolute of sourceFiles) {
       failures.push(`${relative}: persistence adapters must not depend on UI or Capacitor "${specifier}"`);
     }
 
-    if (isForbiddenLayerDependency(from, target)) {
+    // Browser persistence may consume the explicit Work domain contract entry point.
+    const workDomainStorageContract =
+      from === "storage" && ["packages/features/work/domain/index", "packages/features/work/ports/index"].includes(normalizedTarget);
+    if (isForbiddenLayerDependency(from, target) && !workDomainStorageContract) {
       failures.push(`${relative}: ${from} layer must not import ${target ?? "a forbidden adapter"} via "${specifier}"`);
     }
 

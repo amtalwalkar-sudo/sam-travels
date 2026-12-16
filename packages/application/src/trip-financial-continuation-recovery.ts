@@ -5,7 +5,13 @@ import {
   TRIP_FINANCIAL_CONTINUATION_PREFIX,
   type TripFinancialContinuationV1,
 } from "../../domain/src/trip-financial-continuation";
-import type { DriverWorkflowService } from "./driver-workflow-service";
+import type { OperationalEventV1 } from "../../core/src/operational-event";
+
+type DriverWorkflowRecoveryPort = {
+  subscribeStatus(listener: () => void): () => void;
+  subscribe(listener: (snapshot: any) => void): () => void;
+  events(): Promise<OperationalEventV1[]>;
+};
 
 export const TRIP_FINANCIAL_CONTINUATION_CREATED_EVENT = "sam-travels:trip-financial-continuation-created";
 
@@ -22,7 +28,7 @@ export class TripFinancialContinuationRecoveryV1 {
 
   constructor(
     private readonly records: AtomicRecordRepository,
-    private readonly workflow: DriverWorkflowService,
+    private readonly workflow: DriverWorkflowRecoveryPort,
     _originSurface: "pwa" | "native_overlay" = "pwa",
     private readonly now: () => string = () => new Date().toISOString(),
     _createId: () => string = () => crypto.randomUUID(),

@@ -11,7 +11,7 @@ import {
   getApplicationRuntimeRegistry,
   initializeApplicationRuntimeRegistry,
 } from "../packages/application/src";
-import type { DriverEvent } from "../packages/domain/src/driver-workflow";
+import type { DriverEvent } from "../packages/features/work";
 import { executeRegisteredCalculation } from "../packages/core/src/feature-contracts";
 
 describe("production Log Book runtime registrations", () => {
