@@ -33,16 +33,16 @@ class RoomTripFinancialSubmissionAtomicityTest {
         val values = JSONObject().put("farePaise", 7500L)
         try {
             DriverWorkflowIdentityTestFixtures.seed(db, "completed-financial-driver", "completed-financial-person")
-            DriverTripFinancialStore.createPendingObligation(db, tripId, "completed-financial-end", now, null)
-            DriverTripFinancialStore.ensureDraft(db, tripId)
-            DriverTripFinancialStore.updateDraft(db, tripId, values)
+            DriverCancellationFeeStore.createPendingCompletedRideObligation(db, tripId, "completed-financial-end", now, null)
+            DriverCancellationFeeStore.ensureCompletedTripFinancialDraft(db, tripId)
+            DriverCancellationFeeStore.updateCompletedTripFinancialDraft(db, tripId, values)
             db.openHelper.writableDatabase.execSQL(
                 "CREATE TRIGGER fail_completed_financial_continuation BEFORE INSERT ON records " +
                     "WHEN NEW.id = '$continuationId' " +
                     "BEGIN SELECT RAISE(ABORT, 'injected_completed_financial_continuation_failure'); END",
             )
 
-            assertTrue(runCatching { DriverTripFinancialStore.submit(db, tripId, values) }.isFailure)
+            assertTrue(runCatching { DriverCancellationFeeStore.submitCompletedTripFinancials(db, tripId, values) }.isFailure)
             db.openHelper.writableDatabase.execSQL("DROP TRIGGER fail_completed_financial_continuation")
 
             fun assertRolledBack() {
@@ -59,7 +59,7 @@ class RoomTripFinancialSubmissionAtomicityTest {
             db = builder.build()
             assertRolledBack()
 
-            val submitted = DriverTripFinancialStore.submit(db, tripId, values)
+            val submitted = DriverCancellationFeeStore.submitCompletedTripFinancials(db, tripId, values)
             assertEquals("submitted", submitted.getJSONObject("data").getString("status"))
             assertEquals(7500L, submitted.getJSONObject("data").getLong("farePaise"))
             assertEquals("submitted", JSONObject(db.records().get(draftId)!!.json)
@@ -93,7 +93,7 @@ class RoomTripFinancialSubmissionAtomicityTest {
                 .put("assignmentId", "cancellation-financial-assignment")
                 .put("vehicleId", "feature:vehicle:CANCEL123")
                 .put("operationalDate", DriverWorkflowStore.operationalDateAt(now))
-            DriverCancellationFeeStore.createPendingObligation(
+            DriverCancellationFeeStore.createPendingCompletedRideObligation(
                 db, tripId, "cancellation-financial-cancel", now, tripContext,
             )
             DriverCancellationFeeStore.ensureCancellationFeeDraft(db, tripId)

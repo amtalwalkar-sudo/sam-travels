@@ -78,11 +78,11 @@ class DriverWorkflowCapacitorBridgeTest {
             assertNotNull("Capacitor plugin must attach its Room records observer", observerField.get(plugin))
 
             val now = java.time.Instant.now().toString()
-            DriverTripFinancialStore.createPendingObligation(
+            DriverCancellationFeeStore.createPendingCompletedRideObligation(
                 database, tripId, "bridge-end-$tripId", now, null,
             )
-            DriverTripFinancialStore.ensureDraft(database, tripId)
-            DriverTripFinancialStore.updateDraft(
+            DriverCancellationFeeStore.ensureCompletedTripFinancialDraft(database, tripId)
+            DriverCancellationFeeStore.updateCompletedTripFinancialDraft(
                 database, tripId, JSONObject().put("farePaise", 12_345L),
             )
 
@@ -113,7 +113,7 @@ class DriverWorkflowCapacitorBridgeTest {
             assertEquals(
                 "Native overlay Room client must observe the WebView's saved working copy",
                 23_456L,
-                DriverTripFinancialStore.ensureDraft(database, tripId)
+                DriverCancellationFeeStore.ensureCompletedTripFinancialDraft(database, tripId)
                     .getJSONObject("values").getLong("farePaise"),
             )
         } finally {

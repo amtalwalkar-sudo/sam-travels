@@ -59,7 +59,7 @@ class DriverOverlayWorkflowAcceptanceTest : DriverOverlayServicePresentationTest
                             "shiftContextPresent" to snapshot.has("shiftContext"),
                             "recoverableIntentPresent" to (DriverWorkflowStore.firstRecoverableIntent(db) != null),
                             "pendingLocationPresent" to (DriverWorkflowStore.firstPendingLocation(db) != null),
-                            "financialObligationPresent" to (DriverTripFinancialStore.pendingObligations(db).isNotEmpty() ||
+                            "financialObligationPresent" to (DriverCancellationFeeStore.pendingCompletedRideFinancialObligations(db).isNotEmpty() ||
                                 DriverCancellationFeeStore.pendingObligation(db) != null),
                             "intentSetEmpty" to intents.isEmpty(),
                             "swipeContractActionPresent" to (DriverSwipePresentationContract.fromAssets(
@@ -82,7 +82,7 @@ class DriverOverlayWorkflowAcceptanceTest : DriverOverlayServicePresentationTest
                             "shiftContextPresent" to snapshot.has("shiftContext"),
                             "recoverableIntentPresent" to (DriverWorkflowStore.firstRecoverableIntent(db) != null),
                             "pendingLocationPresent" to (DriverWorkflowStore.firstPendingLocation(db) != null),
-                            "financialObligationPresent" to (DriverTripFinancialStore.pendingObligations(db).isNotEmpty() ||
+                            "financialObligationPresent" to (DriverCancellationFeeStore.pendingCompletedRideFinancialObligations(db).isNotEmpty() ||
                                 DriverCancellationFeeStore.pendingObligation(db) != null),
                             "intentSetEmpty" to intents.isEmpty(),
                             "swipeContractActionPresent" to (DriverSwipePresentationContract.fromAssets(
@@ -265,7 +265,7 @@ class DriverOverlayWorkflowAcceptanceTest : DriverOverlayServicePresentationTest
                             "shiftContextPresent" to snapshot.has("shiftContext"),
                             "recoverableIntentPresent" to (DriverWorkflowStore.firstRecoverableIntent(db) != null),
                             "pendingLocationPresent" to (DriverWorkflowStore.firstPendingLocation(db) != null),
-                            "financialObligationPresent" to (DriverTripFinancialStore.pendingObligations(db).isNotEmpty() ||
+                            "financialObligationPresent" to (DriverCancellationFeeStore.pendingCompletedRideFinancialObligations(db).isNotEmpty() ||
                                 DriverCancellationFeeStore.pendingObligation(db) != null),
                             "intentSetEmpty" to intents.isEmpty(),
                             "swipeContractActionPresent" to (DriverSwipePresentationContract.fromAssets(
