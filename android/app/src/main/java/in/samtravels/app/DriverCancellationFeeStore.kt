@@ -61,6 +61,41 @@ object DriverCancellationFeeStore {
 
     private fun draftRecordId(tripId:String)="__sam_travels_form_working_copy__:work.trip-cancellation-fee:$tripId"
 
+    /**
+     * Apply the same durable working-copy shape checks as RecordFormWorkingCopyRepository.
+     * Room and Dexie must reject corrupt copies rather than normalizing them during a read.
+     */
+    private fun validateFinancialWorkingCopy(
+        copy: JSONObject,
+        formId: String,
+        tripId: String,
+        allowedStatuses: Set<String>,
+    ) {
+        val revision = copy.opt("revision")
+        val values = copy.optJSONObject("values")
+        require(
+            copy.optString("formId") == formId &&
+                copy.optInt("formVersion", -1) == 1 &&
+                copy.optString("instanceId") == tripId &&
+                revision is Number && revision.toDouble() >= 0.0 &&
+                revision.toDouble() == revision.toLong().toDouble() &&
+                copy.optString("status") in allowedStatuses &&
+                copy.optString("operationId").isNotBlank() &&
+                values != null && values.optString("tripId") == tripId
+        ) { "form_working_copy_invalid" }
+
+        if (copy.optString("status") == "pending") {
+            val submission = copy.optJSONObject("submission")
+            require(
+                submission != null &&
+                    submission.optString("action") in setOf("save", "submit") &&
+                    submission.optString("payloadFingerprint").isNotBlank() &&
+                    submission.optString("submittedAt").isNotBlank() &&
+                    submission.optJSONObject("values") != null
+            ) { "form_working_copy_invalid" }
+        }
+    }
+
     private fun canonicalJson(value:Any?):String = when(value) {
         null, JSONObject.NULL -> "null"
         is JSONObject -> value.keys().asSequence().toList().sorted().joinToString(prefix="{",postfix="}") { key ->
@@ -103,8 +138,7 @@ object DriverCancellationFeeStore {
             if(existing!=null) {
                 val envelope=JSONObject(existing.json)
                 val copy=envelope.optJSONObject("data")?:error("form_working_copy_invalid")
-                require(copy.optString("formId")=="work.trip-cancellation-fee"&&copy.optInt("formVersion",-1)==1&&
-                    copy.optString("instanceId")==tripId&&copy.optString("status") in setOf("in_progress","pending","submitted")) { "form_working_copy_invalid" }
+                validateFinancialWorkingCopy(copy,"work.trip-cancellation-fee",tripId,setOf("in_progress","pending","submitted"))
                 result=copy
             } else {
                 val now=Instant.now().toString()
@@ -129,8 +163,7 @@ object DriverCancellationFeeStore {
             val row=db.records().get(id)?:error("form_working_copy_missing")
             val envelope=JSONObject(row.json)
             val copy=envelope.optJSONObject("data")?:error("form_working_copy_invalid")
-            require(copy.optString("formId")=="work.trip-cancellation-fee"&&copy.optString("instanceId")==tripId&&
-                copy.optString("status")=="in_progress") { "form_working_copy_invalid" }
+            validateFinancialWorkingCopy(copy,"work.trip-cancellation-fee",tripId,setOf("in_progress"))
             if(expectedRevision!=null) require(copy.optInt("revision",-1)==expectedRevision) { "form_copy_revision_conflict" }
             val values=JSONObject(copy.optJSONObject("values")?.toString()?: "{}").put("tripId",tripId)
             if(feePaise==null)values.remove("cancellationFeePaise") else values.put("cancellationFeePaise",feePaise)
@@ -158,6 +191,7 @@ object DriverCancellationFeeStore {
             val copyRow=db.records().get(copyId)?:error("form_working_copy_missing")
             val copyEnvelope=JSONObject(copyRow.json)
             val copy=copyEnvelope.optJSONObject("data")?:error("form_working_copy_invalid")
+            validateFinancialWorkingCopy(copy,"work.trip-cancellation-fee",tripId,setOf("in_progress","pending","submitted"))
             val operationId=copy.optString("operationId")
             require(operationId.matches(Regex("[A-Za-z0-9_-]{1,128}"))) { "form_operation_identity_invalid" }
             val submittedValues=JSONObject().put("cancellationFeePaise",feePaise)
@@ -225,8 +259,7 @@ object DriverCancellationFeeStore {
             val existing=db.records().get(id)
             if(existing!=null) {
                 val copy=JSONObject(existing.json).optJSONObject("data")?:error("form_working_copy_invalid")
-                require(copy.optString("formId")=="work.trip-completed-financials"&&copy.optInt("formVersion",-1)==1&&
-                    copy.optString("instanceId")==tripId&&copy.optString("status") in setOf("in_progress","pending","submitted")) { "form_working_copy_invalid" }
+                validateFinancialWorkingCopy(copy,"work.trip-completed-financials",tripId,setOf("in_progress","pending","submitted"))
                 result=copy
             } else {
                 val now=Instant.now().toString()
@@ -251,8 +284,7 @@ object DriverCancellationFeeStore {
             val row=db.records().get(id)?:error("form_working_copy_missing")
             val envelope=JSONObject(row.json)
             val copy=envelope.optJSONObject("data")?:error("form_working_copy_invalid")
-            require(copy.optString("formId")=="work.trip-completed-financials"&&copy.optString("instanceId")==tripId&&
-                copy.optString("status")=="in_progress") { "form_working_copy_invalid" }
+            validateFinancialWorkingCopy(copy,"work.trip-completed-financials",tripId,setOf("in_progress"))
             if(expectedRevision!=null) require(copy.optInt("revision",-1)==expectedRevision) { "form_copy_revision_conflict" }
             val now=Instant.now().toString()
             copy.put("revision",copy.optInt("revision")+1).put("values",JSONObject(values.toString()).put("tripId",tripId)).put("updatedAt",now)
@@ -277,6 +309,7 @@ object DriverCancellationFeeStore {
             val copyRow=db.records().get(copyId)?:error("form_working_copy_missing")
             val copyEnvelope=JSONObject(copyRow.json)
             val copy=copyEnvelope.optJSONObject("data")?:error("form_working_copy_invalid")
+            validateFinancialWorkingCopy(copy,"work.trip-completed-financials",tripId,setOf("in_progress","pending","submitted"))
             val copyValues=copy.optJSONObject("values")?:error("form_working_copy_invalid")
             val operationId=copy.optString("operationId")
             require(operationId.matches(Regex("[A-Za-z0-9_-]{1,128}"))) { "form_operation_identity_invalid" }
