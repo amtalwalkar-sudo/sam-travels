@@ -10,14 +10,16 @@ import androidx.room.Room
 import org.json.JSONObject
 import java.util.UUID
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.Executor
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 class DriverOverlayService:Service(){
- private val executor=ThreadPoolExecutor(1,1,0L,TimeUnit.MILLISECONDS,LinkedBlockingQueue(),{r->Thread(r,"DriverOverlayService").apply{isDaemon=true}},{_,_->})
+ private val executor=ThreadPoolExecutor(1,1,0L,TimeUnit.MILLISECONDS,LinkedBlockingQueue(),{r->Thread(r,"DriverOverlayService").apply{isDaemon=true}},ThreadPoolExecutor.AbortPolicy())
  private val swipePresentation by lazy{DriverSwipePresentationContract.fromAssets(this)}
  private val presentation by lazy {
   DriverOverlayPresentation(
-   this,workflow,executor,main,swipePresentation,{elapsedInterval()},
+   this,workflow,presentationExecutor,main,swipePresentation,{elapsedInterval()},
    {message->refresh(message)},
    {runSwipeTransition()},
    {event->runTransition(event)},
@@ -27,10 +29,11 @@ class DriverOverlayService:Service(){
   )
  }
  private val main=Handler(Looper.getMainLooper())
- private val roomRefreshPulse=object:Runnable{
+ private val presentationExecutor=Executor{task->submitServiceWork{task.run()}}
+ private val timerPulse=object:Runnable{
   override fun run(){
    if(serviceDestroyed)return
-   refresh()
+   presentation.updateTimer(elapsedInterval())
    main.postDelayed(this,1_000L)
   }
  }
@@ -55,6 +58,12 @@ class DriverOverlayService:Service(){
   }
  }
  private var databaseNameForService:String?=null; private lateinit var locationSource:DriverLocationSource
+ private fun submitServiceWork(task:()->Unit){
+  if(serviceDestroyed||executor.isShutdown)return
+  try{executor.execute(task)}catch(error:RejectedExecutionException){
+   if(!serviceDestroyed)android.util.Log.e("DriverOverlayService","Background work rejected while service is active",error)
+  }
+ }
  private val db by lazy{DriverOverlayDatabaseFactory.open(applicationContext,databaseNameForService)}
  private val workflow by lazy{DriverWorkflowEngine(db)}
  private val gpsCoordinator by lazy{DriverGpsAcquisitionCoordinator(workflow,locationSource,main){timeout->
@@ -68,7 +77,7 @@ class DriverOverlayService:Service(){
  override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{
   if(!Settings.canDrawOverlays(this)){stopSelf();return START_NOT_STICKY}
   try{enterForeground();getSharedPreferences("sam_travels_driver_overlay",Context.MODE_PRIVATE).edit().putBoolean("boot_resume_deferred",false).commit()}catch(error:Exception){android.util.Log.e("DriverOverlayService","Foreground startup failed (${error.javaClass.name}): ${error.message}",error);stopSelf();return START_NOT_STICKY}
-  executor.execute{
+  submitServiceWork{
    try{
     android.util.Log.i("DriverOverlayService", "service_database_opened isolatedPath=${databaseNameForService != null} pendingIntents=${workflow.pendingIntents().count { it.optString("status") == "pending_location" }}")
     NativeStartupRecovery.ensure(db)
@@ -76,8 +85,8 @@ class DriverOverlayService:Service(){
     if(databaseObserver==null){
      databaseObserver=object:androidx.room.InvalidationTracker.Observer("records"){override fun onInvalidated(tables:Set<String>){refresh();recoverPendingFinancialContinuation()}}
      db.invalidationTracker.addObserver(databaseObserver!!)
-     main.removeCallbacks(roomRefreshPulse)
-     main.postDelayed(roomRefreshPulse,1_000L)
+     main.removeCallbacks(timerPulse)
+     main.postDelayed(timerPulse,1_000L)
     }
     val active=workflow.snapshot().optString("state")!="idle"
     // A previously authorised PWA command may need recovery even though the
@@ -97,7 +106,7 @@ class DriverOverlayService:Service(){
  private fun recoverPendingAfterServiceStart(){
   if(!startupRecoveryReady||pendingIntentRecoveryChecked)return
   pendingIntentRecoveryChecked=true
-  executor.execute{
+  submitServiceWork{
    try{
     when(val recovery=workflow.prepareRecovery()){
      DriverWorkflowEngine.Recovery.None -> {
@@ -144,7 +153,7 @@ class DriverOverlayService:Service(){
   if(serviceDestroyed||!startupRecoveryReady||financialContinuationRecoveryInFlight)return
   financialContinuationRecoveryInFlight=true
   try{
-   executor.execute{
+   submitServiceWork{
     var failure:Exception?=null
     try{workflow.reconcileFinancialContinuations()}catch(error:Exception){
      failure=error
@@ -160,7 +169,7 @@ class DriverOverlayService:Service(){
    android.util.Log.e("DriverOverlayService","Unable to schedule financial continuation reconciliation",error)
   }
  }
- private fun refresh(message:String?=null){executor.execute{try{
+ private fun refresh(message:String?=null){submitServiceWork{try{
   NativeStartupRecovery.ensure(db)
   startupRecoveryReady=true
   if(message?.contains("submitted",ignoreCase=true)==true||message?.contains("saved securely",ignoreCase=true)==true){
@@ -230,7 +239,7 @@ class DriverOverlayService:Service(){
  }}}
  private fun runRecovery(){
   if(!startupRecoveryReady||activeLocationEventId!=null||transitionInFlight)return
-  executor.execute{
+  submitServiceWork{
    try{
     when(val recovery=workflow.prepareRecovery(retryAttention=true)){
      DriverWorkflowEngine.Recovery.None ->
@@ -262,7 +271,7 @@ class DriverOverlayService:Service(){
   }
   android.util.Log.i("DriverOverlayService", "swipe_dispatch_accepted instance=${System.identityHashCode(this)}")
   swipeDispatchInFlight=true
-  executor.execute{
+  submitServiceWork{
    try{
     NativeStartupRecovery.ensure(db)
     val state=workflow.snapshot().optString("state")
@@ -291,7 +300,7 @@ class DriverOverlayService:Service(){
   transitionInFlight=true
   android.util.Log.i("DriverOverlayService", "transition_dispatch_accepted instance=${System.identityHashCode(this)} eventType=$event")
   presentation.setSavingStatus()
-  executor.execute{try{
+  submitServiceWork{try{
    startupRecoveryReady=true
    val intent=workflow.queueOverlayTripTransition(event)
    val command=intent.getJSONObject("command")
@@ -347,7 +356,7 @@ class DriverOverlayService:Service(){
   else main.post{locationRequestEventIds.remove(id)}
   val transitionAt=intent.optJSONObject("command")?.optString("transitionAt").orEmpty()
   val effectiveReason=if(!workflow.isRecoveryWindowOpen(transitionAt))"gps_recovery_window_expired" else reason
-  executor.execute{
+  submitServiceWork{
    try{
     NativeStartupRecovery.ensure(db)
     startupRecoveryReady=true
@@ -361,7 +370,7 @@ class DriverOverlayService:Service(){
   }
  }
  private fun complete(id:String,command:JSONObject,intent:JSONObject,location:Location){
-  executor.execute{
+  submitServiceWork{
    try{
     val gps=JSONObject().put("latitude",location.latitude).put("longitude",location.longitude)
      .put("horizontalAccuracyM",location.accuracy.toDouble()).put("fixAt",java.time.Instant.ofEpochMilli(location.time).toString())
@@ -376,7 +385,7 @@ class DriverOverlayService:Service(){
  override fun onDestroy(){
   check(Looper.myLooper()==Looper.getMainLooper()){ "service_destroy_must_run_on_main_thread" }
   serviceDestroyed=true;android.util.Log.i("DriverOverlayService", "service_destroyed instance=${System.identityHashCode(this)} source=${System.identityHashCode(locationSource)}")
-  main.removeCallbacks(roomRefreshPulse)
+  main.removeCallbacks(timerPulse)
   gpsCoordinator.releaseAll()
   activeLocationEventId=null
   locationRequestEventIds.clear()
