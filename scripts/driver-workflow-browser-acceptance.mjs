@@ -216,10 +216,29 @@ try {
   assert.equal(committedEvents.length, 9, "the rendered journey must commit all nine Work events");
   assert.deepEqual(committedEvents.map(event => event.command.eventType),
     ["shift_start", "trip_create", "start_ride", "end_ride", "trip_create", "cancel_ride", "shift_end", "shift_start", "trip_create"]);
-  assert.equal(new Set(committedEvents.map(event => event.gps.fixAt)).size, 9,
-    "each persisted Work event must retain its own GPS fix timestamp");
-  assert.equal(new Set(committedEvents.map(event => event.gps.latitude)).size, 9,
-    "each persisted Work event must retain its own independently acquired coordinates");
+  const evidenceRecords = await page.evaluate(async () => {
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const rows = await new Promise((resolve, reject) => {
+      const read = db.transaction("records", "readonly").objectStore("records").getAll();
+      read.onsuccess = () => resolve(read.result);
+      read.onerror = () => reject(read.error);
+    });
+    db.close();
+    return rows.filter(row => row.id.startsWith("location-evidence:driver_event:"));
+  });
+  const evidenceByEvent = new Map(evidenceRecords.map(row => [row.data.subjectId, row.data]));
+  assert.equal(evidenceByEvent.size, 9, "each Work event must have its own independent GPS evidence sidecar");
+  const verifiedEvidence = committedEvents.map(event => evidenceByEvent.get(event.eventId));
+  assert.ok(verifiedEvidence.every(evidence => evidence?.status === "verified" && evidence.gps),
+    "each committed Work event must eventually receive verified GPS evidence independently");
+  assert.equal(new Set(verifiedEvidence.map(evidence => evidence.gps.fixAt)).size, 9,
+    "each independent evidence sidecar must retain its own GPS fix timestamp");
+  assert.equal(new Set(verifiedEvidence.map(evidence => evidence.gps.latitude)).size, 9,
+    "each independent evidence sidecar must retain its own acquired coordinates");
   assert.equal(await page.evaluate(() => Number(localStorage.getItem("__workflow_geo_calls") || "0")), 12,
     "each committed event plus the three deliberate failed-and-retried GPS attempts (initial shift start, trip creation and shift end) must acquire its own fix request");
   await page.waitForFunction(async eventIds => {
@@ -242,7 +261,9 @@ try {
     assert.ok(row, "every committed Work location source must enter Timeline enrichment: " + source.command.eventType);
     assert.deepEqual(
       [row.data.eventId, row.data.latitude, row.data.longitude, row.data.fixAt, row.data.createdAt],
-      [source.eventId, source.gps.latitude, source.gps.longitude, source.gps.fixAt, source.committedAt],
+      [source.eventId, evidenceByEvent.get(source.eventId).gps.latitude,
+        evidenceByEvent.get(source.eventId).gps.longitude,
+        evidenceByEvent.get(source.eventId).gps.fixAt, source.committedAt],
       "Timeline enrichment must retain the exact source event and GPS evidence: " + source.command.eventType,
     );
   }
