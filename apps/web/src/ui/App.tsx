@@ -59,7 +59,7 @@ export function App(props: AppProps) {
 }
 
 function AppWorkspace({
-  runtimeRegistry, platformRepository, fullCostBreakeven, performanceCalculation, timelineEnrichment,
+  ShellRenderer, runtimeRegistry, platformRepository, fullCostBreakeven, performanceCalculation, timelineEnrichment,
 }: AppProps) {
   const { maintenance, recordSource } = useAdminMaintenanceServices();
   const workRuntime = useMemo(() => new WorkApplicationRuntimeV1({
@@ -72,7 +72,7 @@ function AppWorkspace({
 
   return <WorkApplicationRuntimeProvider value={workRuntime}>
     <AppWorkspaceContent {...{
-      runtimeRegistry, platformRepository, fullCostBreakeven, performanceCalculation,
+      ShellRenderer, runtimeRegistry, platformRepository, fullCostBreakeven, performanceCalculation,
     }} />
   </WorkApplicationRuntimeProvider>;
 }
