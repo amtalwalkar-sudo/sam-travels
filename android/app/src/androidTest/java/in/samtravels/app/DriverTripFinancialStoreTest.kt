@@ -175,6 +175,8 @@ class DriverTripFinancialStoreTest {
    assertEquals("completed_ride_financials",JSONObject(webView.records().get(obligationId)!!.json)
     .getJSONObject("data").getString("kind"))
    val draftEnvelope=JSONObject(webView.records().get(draftId)!!.json)
+   val operationId=draftEnvelope.getJSONObject("data").getString("operationId")
+   assertTrue("The shared working copy must carry a stable operation identity",operationId.isNotBlank())
    assertEquals(12345L,draftEnvelope.getJSONObject("data").getJSONObject("values").getLong("farePaise"))
    assertTrue("Room multi-instance invalidation should notify the WebView-side client",crossInstanceInvalidated.await(10,java.util.concurrent.TimeUnit.SECONDS))
 
@@ -184,8 +186,10 @@ class DriverTripFinancialStoreTest {
    copy.put("values",values).put("revision",copy.getInt("revision")+1).put("updatedAt",now)
    draftEnvelope.put("data",copy).put("revision",draftEnvelope.getInt("revision")+1).put("updatedAt",now)
    webView.records().put(StoredRecord(draftId,draftEnvelope.toString(),1,now))
-   assertEquals(23456L,DriverTripFinancialStore.ensureDraft(overlay,"paired-surface-trip")
-    .getJSONObject("values").getLong("farePaise"))
+   val recovered=DriverTripFinancialStore.ensureDraft(overlay,"paired-surface-trip")
+   assertEquals(23456L,recovered.getJSONObject("values").getLong("farePaise"))
+   assertEquals("WebView edits must preserve the original operation identity",operationId,recovered.getString("operationId"))
+   assertEquals(2,recovered.getInt("revision"))
   } finally {
    webView.invalidationTracker.removeObserver(observer)
    overlay.close()
@@ -208,6 +212,8 @@ class DriverTripFinancialStoreTest {
    DriverTripFinancialStore.ensureDraft(overlay,tripId)
    val overlayValues=JSONObject().put("farePaise",12345L)
    DriverTripFinancialStore.updateDraft(overlay,tripId,overlayValues)
+   val operationId=JSONObject(overlay.records().get("__sam_travels_form_working_copy__:work.trip-completed-financials:$tripId")!!.json)
+    .getJSONObject("data").getString("operationId")
    DriverWorkflowIdentityTestFixtures.seed(overlay,"driver-stale","person-stale")
 
    // The WebView client edits the same durable working copy after the overlay read.
@@ -223,6 +229,8 @@ class DriverTripFinancialStoreTest {
     .getJSONObject("data")
    assertEquals("submitted",persisted.getString("status"))
    assertEquals(23456L,persisted.getLong("farePaise"))
+   assertEquals("The submitted obligation must retain the shared working-copy operation identity",
+    operationId,persisted.getString("operationId"))
   } finally {
    overlay.close()
    webView.close()
