@@ -540,3 +540,28 @@ recovery remains governed by Room and the shared engine.
 The earlier PWA/Android working-copy interoperability tests used a deterministic atomic-record test double to exercise revision conflicts and interrupted acknowledgements. The native acceptance suite separately exercised the Room adapter. Add a real IndexedDB/Dexie integration layer as well: reopen Room-authored Fare and Cancellation Fee working-copy envelopes through the production Dexie repository, reject stale PWA revisions, submit the latest shared draft, close/reopen IndexedDB, and replay the same submission without duplicating its continuation record.
 
 This closes the gap between contract-level cross-client tests and the production browser persistence adapter. Room remains the native transaction authority; Dexie remains the browser transaction authority; both preserve the same working-copy envelope, operation identity, source obligation, and one-continuation outcome. No new persistence abstraction is introduced.
+
+## Implementation checkpoint — native financial draft validation parity
+
+A rendered Room-backed acceptance gap was found in both native financial panels:
+a malformed non-empty rupee value could be parsed as null (or omitted from the
+completed-trip values object) and autosaved, replacing a previously valid draft.
+
+The native panels now follow the same preservation rule as the PWA:
+
+- A malformed non-empty Fare, Toll, Parking, or Cancellation Fee value is kept
+  visible for correction and is not persisted.
+- The last valid Room working copy remains unchanged while the invalid value is
+  on screen.
+- A genuinely empty field still clears its saved draft value; blank and malformed
+  input are not conflated.
+- Invalid edits invalidate older asynchronous save acknowledgements so a delayed
+  successful write cannot overwrite the current validation message.
+
+Added rendered Android acceptance tests for malformed Fare and Cancellation Fee
+preservation and for intentional blank-field clearing. The existing transient
+Room write-failure/retry tests remain unchanged.
+
+Validation is pending on the exact new head. This closes a native form-data-loss
+edge case; it does not close the full financial lifecycle or the broader
+Room/Dexie transfer, PR #148 integration, physical-device, and release gates.
