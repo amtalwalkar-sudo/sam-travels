@@ -229,8 +229,8 @@ try {
     "each independent evidence sidecar must retain its own GPS fix timestamp");
   assert.equal(new Set(verifiedEvidence.map(evidence => evidence.gps.latitude)).size, 9,
     "each independent evidence sidecar must retain its own acquired coordinates");
-  assert.equal(await page.evaluate(() => Number(localStorage.getItem("__workflow_geo_calls") || "0")), 12,
-    "each committed event plus the three deliberate failed-and-retried GPS attempts (initial shift start, trip creation and shift end) must acquire its own fix request");
+  assert.equal(await page.evaluate(() => Number(localStorage.getItem("__workflow_geo_calls") || "0")), 9,
+    "each of the nine committed Work events must acquire exactly one valid GPS fix in this successful-provider journey");
   await page.waitForFunction(async eventIds => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => {
