@@ -51,14 +51,15 @@ async function editFromNativeClient(
   const current = await records.get<Record<string, unknown>>(id);
   if (!current) throw new Error("form_working_copy_missing");
   const copy = current.data;
+  const editAt = new Date(Date.now() + 1000).toISOString();
   const next = {
     ...copy,
     revision: Number(copy.revision) + 1,
     values: { ...(copy.values as Record<string, unknown>), ...values },
-    updatedAt: now,
+    updatedAt: editAt,
   };
   const saved = await records.compareAndSet(id, current.revision, {
-    ...current, revision: current.revision + 1, updatedAt: now, source: "android", data: next,
+    ...current, revision: current.revision + 1, updatedAt: editAt, source: "android", data: next,
   });
   if (!saved) throw new Error("form_copy_revision_conflict");
 }
