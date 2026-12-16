@@ -229,4 +229,73 @@ class DriverTripFinancialStoreTest {
    context.deleteDatabase(name)
   }
  }
+
+ @Test fun nativeFareAndCancellationDraftReadsRejectMissingOperationIdentity() {
+  val db=Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(),LocalDatabase::class.java)
+   .allowMainThreadQueries().build()
+  try {
+   val now=java.time.Instant.now().toString()
+   val fareTrip="invalid-fare-operation"
+   DriverTripFinancialStore.createPendingObligation(db,fareTrip,"invalid-fare-end",now,null)
+   DriverTripFinancialStore.ensureDraft(db,fareTrip)
+   val fareId="__sam_travels_form_working_copy__:work.trip-completed-financials:$fareTrip"
+   val fareRow=db.records().get(fareId)!!
+   val fareEnvelope=JSONObject(fareRow.json)
+   fareEnvelope.getJSONObject("data").put("operationId","")
+   db.records().put(StoredRecord(fareId,fareEnvelope.toString(),fareRow.schemaVersion,fareRow.updatedAt))
+   assertEquals("form_working_copy_invalid",
+    runCatching { DriverTripFinancialStore.ensureDraft(db,fareTrip) }.exceptionOrNull()?.message)
+
+   val feeTrip="invalid-fee-operation"
+   DriverCancellationFeeStore.createPendingObligation(db,feeTrip,"invalid-fee-event",now,
+    JSONObject().put("shiftId","shift-invalid").put("driverId","driver-invalid")
+     .put("assignmentId","assignment-invalid").put("vehicleId","feature:vehicle:invalid")
+     .put("operationalDate","2026-12-16"))
+   DriverCancellationFeeStore.ensureCancellationFeeDraft(db,feeTrip)
+   val feeId="__sam_travels_form_working_copy__:work.trip-cancellation-fee:$feeTrip"
+   val feeRow=db.records().get(feeId)!!
+   val feeEnvelope=JSONObject(feeRow.json)
+   feeEnvelope.getJSONObject("data").put("operationId","")
+   db.records().put(StoredRecord(feeId,feeEnvelope.toString(),feeRow.schemaVersion,feeRow.updatedAt))
+   assertEquals("form_working_copy_invalid",
+    runCatching { DriverCancellationFeeStore.ensureCancellationFeeDraft(db,feeTrip) }.exceptionOrNull()?.message)
+  } finally { db.close() }
+ }
+
+ @Test fun nativeFareAndCancellationDraftReadsRejectIncompletePendingSubmissionIdentity() {
+  val db=Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(),LocalDatabase::class.java)
+   .allowMainThreadQueries().build()
+  try {
+   val now=java.time.Instant.now().toString()
+   val fareTrip="invalid-fare-pending"
+   DriverTripFinancialStore.createPendingObligation(db,fareTrip,"invalid-fare-pending-end",now,null)
+   DriverTripFinancialStore.ensureDraft(db,fareTrip)
+   val fareId="__sam_travels_form_working_copy__:work.trip-completed-financials:$fareTrip"
+   val fareRow=db.records().get(fareId)!!
+   val fareEnvelope=JSONObject(fareRow.json)
+   fareEnvelope.getJSONObject("data").put("status","pending")
+    .put("submission",JSONObject().put("action","submit").put("submittedAt",now)
+     .put("values",JSONObject().put("tripId",fareTrip)))
+   db.records().put(StoredRecord(fareId,fareEnvelope.toString(),fareRow.schemaVersion,fareRow.updatedAt))
+   assertEquals("form_working_copy_invalid",
+    runCatching { DriverTripFinancialStore.ensureDraft(db,fareTrip) }.exceptionOrNull()?.message)
+
+   val feeTrip="invalid-fee-pending"
+   DriverCancellationFeeStore.createPendingObligation(db,feeTrip,"invalid-fee-pending-event",now,
+    JSONObject().put("shiftId","shift-invalid").put("driverId","driver-invalid")
+     .put("assignmentId","assignment-invalid").put("vehicleId","feature:vehicle:invalid")
+     .put("operationalDate","2026-12-16"))
+   DriverCancellationFeeStore.ensureCancellationFeeDraft(db,feeTrip)
+   val feeId="__sam_travels_form_working_copy__:work.trip-cancellation-fee:$feeTrip"
+   val feeRow=db.records().get(feeId)!!
+   val feeEnvelope=JSONObject(feeRow.json)
+   feeEnvelope.getJSONObject("data").put("status","pending")
+    .put("submission",JSONObject().put("action","submit").put("submittedAt",now)
+     .put("values",JSONObject().put("tripId",feeTrip)))
+   db.records().put(StoredRecord(feeId,feeEnvelope.toString(),feeRow.schemaVersion,feeRow.updatedAt))
+   assertEquals("form_working_copy_invalid",
+    runCatching { DriverCancellationFeeStore.ensureCancellationFeeDraft(db,feeTrip) }.exceptionOrNull()?.message)
+  } finally { db.close() }
+ }
+
 }
