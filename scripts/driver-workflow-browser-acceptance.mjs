@@ -7,7 +7,7 @@ import { exerciseDeferredBoundaryAfterFare } from "./driver-workflow-boundary-ac
 import { installWorkflowBrowserHooks } from "./driver-workflow-browser-hooks.mjs";
 import { saveSingleAdminIdentity, createSingleOperatorProfile } from "./single-operator-browser-setup.mjs";
 import { exerciseAutomaticWorkDriverSetupFailure } from "./admin-identity-failure-acceptance.mjs";
-import { waitForVerifiedDriverGpsEvidence } from "./assert-driver-gps-sidecars.mjs";
+import { waitForVerifiedDriverGpsEvidence, waitForTripActiveWithDiagnostics } from "./assert-driver-gps-sidecars.mjs";
 
 const baseUrl = "http://127.0.0.1:4175";
 const server = spawn("npm", ["run", "dev", "--", "--host", "127.0.0.1", "--port", "4175"], {
@@ -288,7 +288,7 @@ try {
   await page.locator('input[type="range"][aria-label="Swipe to Going to pickup"]').press("End");
   await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
   await page.locator('input[type="range"][aria-label="Swipe to Start trip"]').press("End");
-  await page.getByRole("heading", { name: "Trip Active", exact: true }).waitFor({ state: "visible" });
+  await waitForTripActiveWithDiagnostics(page);
   await page.locator('input[type="range"][aria-label="Swipe to End trip"]').press("End");
   try {
     await page.getByText("Fare and trip financials required", { exact: true }).waitFor({ state: "visible", timeout: 15000 });
