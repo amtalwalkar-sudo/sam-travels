@@ -118,19 +118,26 @@ class DriverOverlayWorkflowAcceptanceTest : DriverOverlayServicePresentationTest
                     }
 
                     val gpsRequestStarted = waitUntil(15_000) {
-                        val intent = DriverWorkflowStore.listIntents(db).lastOrNull {
-                            it.optJSONObject("command")?.optString("eventType") == eventType
+                        // Intent reads are not ordered by creation time. Resolve the event
+                        // committed by this gesture through the authoritative workflow
+                        // snapshot instead of selecting an older event of the same type
+                        // (the matrix deliberately creates trip_create twice).
+                        val committedEventId = DriverWorkflowStore.snapshot(db).optString("lastEventId")
+                        val intent = DriverWorkflowStore.listIntents(db).firstOrNull { row ->
+                            row.optJSONObject("command")?.optString("eventId") == committedEventId &&
+                                row.optJSONObject("command")?.optString("eventType") == eventType
                         }
-                        val eventId = intent?.optJSONObject("command")?.optString("eventId").orEmpty()
                         locationSource.requestCount > requestsBefore &&
                             locationSource.listener != null &&
                             intent?.optString("status") == "recorded" &&
-                            LocationEvidenceStore.getDriverEvent(db, eventId)?.optString("status") == "pending" &&
+                            LocationEvidenceStore.getDriverEvent(db, committedEventId)?.optString("status") == "pending" &&
                             DriverWorkflowStore.snapshot(db).optString("state") == nextState
                     }
                     if (!gpsRequestStarted) {
+                        val committedEventId = DriverWorkflowStore.snapshot(db).optString("lastEventId")
                         val eventIntents = DriverWorkflowStore.listIntents(db).filter { intent ->
-                            intent.optJSONObject("command")?.optString("eventType") == eventType
+                            intent.optJSONObject("command")?.optString("eventId") == committedEventId &&
+                                intent.optJSONObject("command")?.optString("eventType") == eventType
                         }
                         val diagnostic = listOf(
                             "intentQueued" to eventIntents.isNotEmpty(),
@@ -150,8 +157,10 @@ class DriverOverlayWorkflowAcceptanceTest : DriverOverlayServicePresentationTest
                         val serviceDiagnostics = shell(ui, "logcat -d -v brief | grep -E 'DriverOverlayService|OverlayGpsFake' | tail -n 40")
                         assertTrue("Each $eventType transition starts a fresh native GPS request; $diagnostic service=$serviceDiagnostics", gpsRequestStarted)
                     }
-                    val intent = DriverWorkflowStore.listIntents(db).last { row ->
-                        row.optJSONObject("command")?.optString("eventType") == eventType &&
+                    val committedEventId = DriverWorkflowStore.snapshot(db).getString("lastEventId")
+                    val intent = DriverWorkflowStore.listIntents(db).single { row ->
+                        row.optJSONObject("command")?.optString("eventId") == committedEventId &&
+                            row.optJSONObject("command")?.optString("eventType") == eventType &&
                             row.optString("status") == "recorded"
                     }
                     val command = intent.getJSONObject("command")
