@@ -2,17 +2,18 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { chromium } from "playwright";
 import { assertVisibleControlsAccessible, exerciseVisibleDisclosureControls } from "./assert-visible-controls.mjs";
-import { completeWorkSwipe, exerciseWorkTripEntryPaths } from "./admin-entry-path-audit.mjs";
+import { exerciseWorkTripEntryPaths } from "./admin-entry-path-audit.mjs";
 import { exerciseDeferredBoundaryAfterFare } from "./driver-workflow-boundary-acceptance.mjs";
 import { installWorkflowBrowserHooks } from "./driver-workflow-browser-hooks.mjs";
 import { saveSingleAdminIdentity, createSingleOperatorProfile } from "./single-operator-browser-setup.mjs";
 import { exerciseAutomaticWorkDriverSetupFailure } from "./admin-identity-failure-acceptance.mjs";
-import { waitForVerifiedDriverGpsEvidence, waitForTripActiveWithDiagnostics } from "./assert-driver-gps-sidecars.mjs";
+
 const baseUrl = "http://127.0.0.1:4175";
 const server = spawn("npm", ["run", "dev", "--", "--host", "127.0.0.1", "--port", "4175"], {
   stdio: "ignore",
 });
 let browser;
+
 async function waitForServer() {
   for (let attempt = 0; attempt < 80; attempt += 1) {
     try {
@@ -24,6 +25,7 @@ async function waitForServer() {
   }
   throw new Error("driver_workflow_browser_server_did_not_start");
 }
+
 async function assertSelectedNavigation(page, label) {
   const navigation = page.getByRole("navigation", { name: "Primary navigation" });
   const selected = await navigation.locator("button[aria-current='page']").allTextContents();
@@ -31,6 +33,7 @@ async function assertSelectedNavigation(page, label) {
   assert.deepEqual(selected.map(value => value.trim()), [label], "exactly one primary destination must expose aria-current=page");
   assert.deepEqual(active.map(value => value.trim()), [label], "the selected destination must have the visible active marker");
 }
+
 async function exerciseSelectedNavigation(page) {
   const navigation = page.getByRole("navigation", { name: "Primary navigation" });
   for (const label of ["Drive", "Timeline", "Performance", "Business"]) {
@@ -44,6 +47,7 @@ async function exerciseSelectedNavigation(page) {
   await page.getByRole("button", { name: "Close settings", exact: true }).click();
   assert.equal(await settings.getAttribute("aria-expanded"), "false", "closing Settings must clear its selected/open state");
 }
+
 async function readBrowserRecords(page) {
   return page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");
@@ -65,6 +69,7 @@ async function readBrowserRecords(page) {
     return rows;
   });
 }
+
 try {
   await waitForServer();
   browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
@@ -78,10 +83,12 @@ try {
   await page.getByRole("button", { name: "Business", exact: true }).click();
   await page.getByRole("heading", { name: "Business", exact: true }).waitFor();
   await saveSingleAdminIdentity(page, "Workflow Browser Admin");
+
   await page.getByRole("button", { name: "Business setup", exact: true }).click();
   await page.getByLabel("Business start date").fill("2024-01-01");
   await page.getByRole("button", { name: /Set business start date|Save changes/, exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Business start date saved." }).waitFor({ state: "visible" });
+
   const { vehicleId, registration, driverId, driverName } = await createSingleOperatorProfile(page, {
     registration: "MH99WK0001", driverName: "Workflow Browser Driver",
     licenceNumber: "WORKFLOW-ACCEPTANCE-1",
@@ -98,6 +105,7 @@ try {
   assert.equal(currentAssignments.length, 1, "the configured Driver must have one current assignment");
   assert.equal(currentAssignments[0].vehicleId, vehicleId, "the Driver must be paired with the sole active Vehicle");
   await exerciseAutomaticWorkDriverSetupFailure(page, driverId, vehicleId);
+
   const configuredDriver = configuredPair.find(row =>
     row.id.startsWith("feature:driver-records:driver:") && row.data?.name === driverName
   );
@@ -129,6 +137,9 @@ try {
   for (const key of ["eventId", "startEventId", "endEventId", "gps", "startGps", "endGps", "odometerKm", "tripContext"]) {
     assert.equal(backfillRecord.data[key], undefined, "Admin backfill must not fabricate Work/GPS/odometer evidence: " + key);
   }
+
+
+
   await page.getByRole("button", { name: "Drive", exact: true }).click();
   await page.locator(".driver-card").waitFor({ state: "visible", timeout: 15000 });
   await assertVisibleControlsAccessible(page, "Work screen");
@@ -139,6 +150,7 @@ try {
   await exerciseWorkTripEntryPaths(page, { adminName: "Workflow Browser Admin" });
   await page.getByRole("button", { name: "Drive", exact: true }).click();
   await page.locator(".driver-card").waitFor({ state: "visible" });
+
   await page.addStyleTag({ content: ":root { --app-safe-area-inset-bottom: 24px !important; }" });
   const workLayout = await page.evaluate(async () => {
     const scroller = document.querySelector(".screen-scroll");
@@ -169,6 +181,7 @@ try {
     "scrolling to the end of Work history must not leave content obscured behind the fixed swipe bar");
   assert.ok(workLayout.scrollTop > 0 && workLayout.scrollHeight > workLayout.clientHeight,
     "Work content must remain independently scrollable beneath the fixed controls");
+
   const persistedState = await page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => {
@@ -203,20 +216,12 @@ try {
   assert.equal(committedEvents.length, 9, "the rendered journey must commit all nine Work events");
   assert.deepEqual(committedEvents.map(event => event.command.eventType),
     ["shift_start", "trip_create", "start_ride", "end_ride", "trip_create", "cancel_ride", "shift_end", "shift_start", "trip_create"]);
-  const evidenceRecords = await waitForVerifiedDriverGpsEvidence(
-    page, committedEvents.map(event => event.eventId),
-  );
-  const evidenceByEvent = new Map(evidenceRecords.map(row => [row.data.subjectId, row.data]));
-  assert.equal(evidenceByEvent.size, 9, "each Work event must have its own independent GPS evidence sidecar");
-  const verifiedEvidence = committedEvents.map(event => evidenceByEvent.get(event.eventId));
-  assert.ok(verifiedEvidence.every(evidence => evidence?.status === "verified" && evidence.gps),
-    "each committed Work event must eventually receive verified GPS evidence independently");
-  assert.equal(new Set(verifiedEvidence.map(evidence => evidence.gps.fixAt)).size, 9,
-    "each independent evidence sidecar must retain its own GPS fix timestamp");
-  assert.equal(new Set(verifiedEvidence.map(evidence => evidence.gps.latitude)).size, 9,
-    "each independent evidence sidecar must retain its own acquired coordinates");
-  assert.equal(await page.evaluate(() => Number(localStorage.getItem("__workflow_geo_calls") || "0")), 9,
-    "each of the nine committed Work events must acquire exactly one valid GPS fix in this successful-provider journey");
+  assert.equal(new Set(committedEvents.map(event => event.gps.fixAt)).size, 9,
+    "each persisted Work event must retain its own GPS fix timestamp");
+  assert.equal(new Set(committedEvents.map(event => event.gps.latitude)).size, 9,
+    "each persisted Work event must retain its own independently acquired coordinates");
+  assert.equal(await page.evaluate(() => Number(localStorage.getItem("__workflow_geo_calls") || "0")), 12,
+    "each committed event plus the three deliberate failed-and-retried GPS attempts (initial shift start, trip creation and shift end) must acquire its own fix request");
   await page.waitForFunction(async eventIds => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => {
@@ -237,12 +242,11 @@ try {
     assert.ok(row, "every committed Work location source must enter Timeline enrichment: " + source.command.eventType);
     assert.deepEqual(
       [row.data.eventId, row.data.latitude, row.data.longitude, row.data.fixAt, row.data.createdAt],
-      [source.eventId, evidenceByEvent.get(source.eventId).gps.latitude,
-        evidenceByEvent.get(source.eventId).gps.longitude,
-        evidenceByEvent.get(source.eventId).gps.fixAt, source.committedAt],
+      [source.eventId, source.gps.latitude, source.gps.longitude, source.gps.fixAt, source.committedAt],
       "Timeline enrichment must retain the exact source event and GPS evidence: " + source.command.eventType,
     );
   }
+
   await page.getByRole("button", { name: "Timeline", exact: true }).click();
   const timeline = page.getByRole("region", { name: "Timeline history" });
   await timeline.waitFor({ state: "visible" });
@@ -266,13 +270,15 @@ try {
   await page.getByRole("button", { name: "Today", exact: true }).click();
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
   await page.getByText("Shift started", { exact: true }).first().waitFor({ state: "visible" });
+
   await page.getByRole("button", { name: "Drive", exact: true }).click();
   await exerciseDeferredBoundaryAfterFare(page);
-  await completeWorkSwipe(page, "Going to pickup");
+
+  await page.locator('input[type="range"][aria-label="Swipe to Going to pickup"]').press("End");
   await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
-  await completeWorkSwipe(page, "Start trip");
-  await waitForTripActiveWithDiagnostics(page);
-  await completeWorkSwipe(page, "End trip");
+  await page.locator('input[type="range"][aria-label="Swipe to Start trip"]').press("End");
+  await page.getByRole("heading", { name: "Trip Active", exact: true }).waitFor({ state: "visible" });
+  await page.locator('input[type="range"][aria-label="Swipe to End trip"]').press("End");
   try {
     await page.getByText("Fare and trip financials required", { exact: true }).waitFor({ state: "visible", timeout: 15000 });
   } catch (cause) {
@@ -316,67 +322,47 @@ try {
   await page.getByRole("button", { name: "Start shift", exact: true }).waitFor({ state: "visible" });
   const shiftEndEvent = await page.evaluate(async () => {
     const request = indexedDB.open("sam-travels-browser");
-    const db = await new Promise((resolve, reject) => {
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
+    const db = await new Promise((resolve, reject) => { request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
     const rows = await new Promise((resolve, reject) => {
       const read = db.transaction("driverEvents", "readonly").objectStore("driverEvents").getAll();
-      read.onsuccess = () => resolve(read.result);
-      read.onerror = () => reject(read.error);
+      read.onsuccess = () => resolve(read.result); read.onerror = () => reject(read.error);
     });
     db.close();
-    return rows.find(event => event.command.eventType === "shift_end" &&
-      event.command.odometer?.readingKm === 1010) ?? null;
+    return rows.find(event => event.command.eventType === "shift_end" && event.command.odometer?.readingKm === 1010) ?? null;
   });
   assert.ok(shiftEndEvent, "End Shift must commit its own immutable business event");
   assert.equal(shiftEndEvent.command.odometer.readingKm, 1010, "End Shift must persist the submitted authoritative odometer");
+  // GPS lives in an event-scoped sidecar; wait for asynchronous acquisition and verification.
   await page.waitForFunction(async eventId => {
     const request = indexedDB.open("sam-travels-browser");
-    const db = await new Promise((resolve, reject) => {
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
+    const db = await new Promise((resolve, reject) => { request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
     const rows = await new Promise((resolve, reject) => {
       const read = db.transaction("records", "readonly").objectStore("records").getAll();
-      read.onsuccess = () => resolve(read.result);
-      read.onerror = () => reject(read.error);
+      read.onsuccess = () => resolve(read.result); read.onerror = () => reject(read.error);
     });
     db.close();
     const evidence = rows.find(item => item.id === "location-evidence:driver_event:" + eventId)?.data;
     return evidence?.status === "verified" && Boolean(evidence.gps?.fixAt);
   }, shiftEndEvent.eventId, { timeout: 15000 });
-  const shiftEndEvidence = (await readBrowserRecords(page)).find(
-    row => row.id === "location-evidence:driver_event:" + shiftEndEvent.eventId,
-  )?.data;
+  const shiftEndEvidence = (await readBrowserRecords(page)).find(row =>
+    row.id === "location-evidence:driver_event:" + shiftEndEvent.eventId)?.data;
   assert.ok(shiftEndEvidence?.gps?.fixAt, "End Shift must persist verified GPS in its own event-scoped sidecar");
   await page.waitForFunction(async expected => {
     const request = indexedDB.open("sam-travels-browser");
-    const db = await new Promise((resolve, reject) => {
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
+    const db = await new Promise((resolve, reject) => { request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
     const rows = await new Promise((resolve, reject) => {
       const read = db.transaction("records", "readonly").objectStore("records").getAll();
-      read.onsuccess = () => resolve(read.result);
-      read.onerror = () => reject(read.error);
+      read.onsuccess = () => resolve(read.result); read.onerror = () => reject(read.error);
     });
     db.close();
     const row = rows.find(item => item.id === "timeline-enrichment:" + expected.eventId);
     return row?.data?.fixAt === expected.fixAt && row?.data?.createdAt === expected.createdAt;
-  }, {
-    eventId: shiftEndEvent.eventId,
-    fixAt: shiftEndEvidence.gps.fixAt,
-    createdAt: shiftEndEvent.committedAt,
-  }, { timeout: 15000 });
-  const shiftEndEnrichment = (await readBrowserRecords(page)).find(
-    row => row.id === "timeline-enrichment:" + shiftEndEvent.eventId,
-  );
-  assert.deepEqual(
-    [shiftEndEnrichment?.data?.fixAt, shiftEndEnrichment?.data?.createdAt],
+  }, { eventId: shiftEndEvent.eventId, fixAt: shiftEndEvidence.gps.fixAt, createdAt: shiftEndEvent.committedAt }, { timeout: 15000 });
+  const shiftEndEnrichment = (await readBrowserRecords(page)).find(row => row.id === "timeline-enrichment:" + shiftEndEvent.eventId);
+  assert.deepEqual([shiftEndEnrichment?.data?.fixAt, shiftEndEnrichment?.data?.createdAt],
     [shiftEndEvidence.gps.fixAt, shiftEndEvent.committedAt],
-    "End Shift GPS evidence must reach Timeline enrichment without changing its event timestamp",
-  );
+    "End Shift GPS evidence must reach Timeline enrichment without changing its event timestamp");
+
   console.log("Rendered Timeline acceptance passed: day/week navigation, seven-day selection, persisted Work event readback, event details, GPS evidence and refresh verified.");
   console.log("Rendered End Shift acceptance passed: trip financial completion, shift-end odometer, event-scoped GPS and persisted return to idle verified.");
   console.log("Rendered Work acceptance passed: Fare and cancellation submissions return to shift_active, manual swipes alone create subsequent trips, Admin fare correction, immutable Work/GPS events, actor provenance and seven committed event fixes plus one failed/retried GPS acquisition verified.");
