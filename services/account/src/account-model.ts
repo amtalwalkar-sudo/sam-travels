@@ -1,3 +1,5 @@
+import type { ProtectedAccountKey } from "./account-key-vault";
+
 /**
  * Account/device records are intentionally independent of backup archives.
  * This permits several authorized devices now and later synchronization
@@ -9,7 +11,7 @@ export type AccountRecord = {
   schemaVersion: 1;
   accountId: string; // Server-verified Dropbox OIDC subject (dbid:...).
   status: AccountStatus;
-  keyEnvelope?: unknown; // Must be validated as ProtectedAccountKey before use.
+  keyEnvelope?: ProtectedAccountKey; // Authenticated, account-bound encrypted ARK envelope.
   keyEnvelopeVersion: number;
   createdAt: number;
   updatedAt: number;
