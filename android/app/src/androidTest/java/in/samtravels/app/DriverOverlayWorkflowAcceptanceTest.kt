@@ -163,9 +163,10 @@ class DriverOverlayWorkflowAcceptanceTest : DriverOverlayServicePresentationTest
                         assertEquals("The post-cancellation trip must consume exactly one submitted continuation",
                             1, continuations.size)
                         val continuation = JSONObject(continuations.single().json).getJSONObject("data")
-                        assertEquals("attempting", continuation.getString("status"))
-                        assertEquals("The explicit next-trip gesture must bind its event to the continuation",
-                            eventId, continuation.getString("attemptEventId"))
+                        assertEquals("The committed next-trip event must acknowledge its continuation immediately",
+                            "completed", continuation.getString("status"))
+                        assertEquals("The explicit next-trip gesture must bind its committed event to the continuation",
+                            eventId, continuation.getString("completedEventId"))
                     }
                     assertTrue("Each transition has a stable unique event ID", eventIds.add(eventId))
                     val transitionAt = Instant.parse(command.getString("transitionAt"))
