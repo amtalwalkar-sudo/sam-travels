@@ -25,35 +25,15 @@ cargo install wasm-bindgen-cli --version 0.2.130 --locked --force
 wasm-bindgen --target web --out-dir "$POC_DIR" --out-name opaque \
   "$TARGET_DIR/wasm32-unknown-unknown/release/opaque.wasm"
 
-cd "$POC_DIR"
-npx --yes wrangler@4 dev --local --ip 127.0.0.1 --port 8791 --config wrangler.toml >"$WRANGLER_LOG" 2>&1 &
-WRANGLER_PID=$!
+mkdir -p "$POC_DIR/public"
+cp "$POC_DIR/opaque.js" "$POC_DIR/opaque_bg.wasm" "$POC_DIR/public/"
 cleanup() {
-  kill "$WRANGLER_PID" 2>/dev/null || true
-  wait "$WRANGLER_PID" 2>/dev/null || true
   rm -f "$POC_DIR/opaque.js" "$POC_DIR/opaque_bg.wasm" "$POC_DIR/opaque.d.ts"
+  rm -f "$POC_DIR/public/opaque.js" "$POC_DIR/public/opaque_bg.wasm"
 }
 trap cleanup EXIT
 
-for attempt in $(seq 1 60); do
-  if [[ "$(curl --silent --output /dev/null --write-out "%{http_code}" http://127.0.0.1:8791/ || true)" != "000" ]]; then
-    break
-  fi
-  if ! kill -0 "$WRANGLER_PID" 2>/dev/null; then
-    cat "$WRANGLER_LOG"
-    exit 1
-  fi
-  sleep 1
-done
-
-response="$(curl --silent --show-error --fail-with-body \
-  -X POST http://127.0.0.1:8791/self-test \
-  -H 'Content-Type: application/json' --data '{}')"
-printf '%s\n' "$response"
-node --input-type=module -e '
-const result = JSON.parse(process.argv[1]);
-if (!result.ok || result.registration !== "passed" || result.login !== "passed" ||
-    result.sessionKeyAgreement !== "passed" || result.stableExportKey !== "passed") {
-  throw new Error("OPAQUE Worker compatibility probe did not pass");
-}
-' "$response"
+cd "$ROOT"
+npm install --no-save --package-lock=false playwright@1.57.0
+npx playwright install --with-deps chromium
+node scripts/opaque-browser-integration.mjs
