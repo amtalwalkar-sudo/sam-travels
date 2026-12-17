@@ -40,13 +40,6 @@
       ],
       "boundary": "Connected-constrained deferred enrichment; source GPS evidence remains immutable; proxy holds provider secret."
     },
-    "apps/web/src/backup-service.ts": {
-      "purpose": "PWA account identity challenge and Dropbox OIDC proof exchange with the dedicated Sam Travels account Worker.",
-      "patterns": [
-        "fetch"
-      ],
-      "boundary": "Browser/native credential vault holds only the verified Dropbox account ID and OAuth credentials; identity challenge is one-time and ID token is sent only to the server verifier over HTTPS; request is routed through NetworkGateway."
-    },
     "services/account/src/index.ts": {
       "purpose": "Server-side Dropbox OIDC identity verification and one-time challenge persistence.",
       "patterns": [
