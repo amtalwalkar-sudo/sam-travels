@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertProtectedAccountKey, AccountKeyKmsUnavailableError, type AccountKeyKms } from "./kms";
+import { assertProtectedAccountKey, AccountKeyKmsUnavailableError, type AccountKeyKms } from "./src/kms";
 
 const context = { accountId: "dbid:account12345678", purpose: "sam-travels-account-recovery-key" as const };
 const envelope = {
