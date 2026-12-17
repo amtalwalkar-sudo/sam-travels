@@ -286,7 +286,7 @@ try {
   await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
   await completeWorkSwipe(page, "Start trip");
   await page.getByRole("heading", { name: "Trip Active", exact: true }).waitFor({ state: "visible" });
-  await page.locator('input[type="range"][aria-label="Swipe to End trip"]').press("End");
+  await completeWorkSwipe(page, "End trip");
   try {
     await page.getByText("Fare and trip financials required", { exact: true }).waitFor({ state: "visible", timeout: 15000 });
   } catch (cause) {
