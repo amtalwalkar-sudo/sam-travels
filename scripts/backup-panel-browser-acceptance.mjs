@@ -44,6 +44,9 @@ async function waitForServer() {
 
 try {
   await waitForServer();
+  const backupServiceModule = await fetch(baseUrl + "/apps/web/src/backup-service.ts");
+  const transformedBackupService = await backupServiceModule.text();
+  console.log("[backup-acceptance] transformed account URL:", transformedBackupService.slice(transformedBackupService.indexOf("ACCOUNT_SERVICE_URL"), transformedBackupService.indexOf("ACCOUNT_SERVICE_URL") + 240));
   browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
   const context = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
   const page = await context.newPage();
