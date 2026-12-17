@@ -186,7 +186,7 @@ class DriverWorkflowContinuationRotationRollbackTest {
             }
             f.db.openHelper.writableDatabase.execSQL(trigger)
             val failure = runCatching {
-                DriverWorkflowStore.complete(f.db, eventId, gps(transitionAt), Instant.parse(transitionAt).plusSeconds(1))
+                DriverWorkflowStore.complete(f.db, eventId, null, Instant.parse(transitionAt).plusSeconds(1))
             }.exceptionOrNull()
             assertTrue("$failurePoint rotation side-record write must fail", failure != null)
             f.db.openHelper.writableDatabase.execSQL(
@@ -219,7 +219,7 @@ class DriverWorkflowContinuationRotationRollbackTest {
             // Retry the exact durable intent after reopen. The earlier injected
             // failure must not leave a partial projection or shift-lock update.
             val retried = DriverWorkflowStore.complete(
-                f.db, eventId, gps(transitionAt), Instant.parse(transitionAt).plusSeconds(1),
+                f.db, eventId, null, Instant.parse(transitionAt).plusSeconds(1),
             )
             assertEquals("shift_active", retried.getString("state"))
             assertEquals(2, retried.getInt("revision"))
