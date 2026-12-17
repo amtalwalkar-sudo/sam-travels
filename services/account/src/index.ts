@@ -15,7 +15,9 @@ export interface DurableObjectNamespace {
   get(id: DurableObjectId): DurableObjectStub;
 }
 
-export type AccountIdentityEnv = {
+import type { AccountKeyVaultConfig } from "./account-key-vault";
+
+export type AccountIdentityEnv = AccountKeyVaultConfig & {
   DROPBOX_CLIENT_ID: string;
   ALLOWED_ORIGINS: string;
   ACCOUNT_STATE: DurableObjectNamespace;
