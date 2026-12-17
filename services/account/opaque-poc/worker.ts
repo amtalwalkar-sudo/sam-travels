@@ -69,7 +69,8 @@ export default {
     const accountId = decodeURIComponent(match[1]);
     if (!validAccountId(accountId)) return json({ error: "invalid_account" }, 400);
     const stub = env.OPAQUE_ACCOUNTS.get(env.OPAQUE_ACCOUNTS.idFromName(accountId));
-    return stub.fetch(request);
+    const target = new URL(`/${match[2]}?account=${encodeURIComponent(accountId)}`, "https://opaque-account.internal");
+    return stub.fetch(new Request(target, request));
   },
 };
 
@@ -78,7 +79,7 @@ export default {
  * DO storage is deliberately not the production OPAQUE server-setup secret store.
  */
 export class OpaqueAccountState {
-  constructor(private readonly ctx: DurableState, private readonly env: Env) {}
+  constructor(private readonly ctx: DurableState, _env: Env) {}
 
   private async serverSetup(): Promise<string> {
     let setup = await this.ctx.storage.get<string>("serverSetup");
