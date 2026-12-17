@@ -110,12 +110,14 @@ export function BackupPanel() {
       const proof = await next.client.completeAuthorization(callback.code, callback.state);
       if (!proof) throw new Error("dropbox_identity_proof_missing");
       const identity = await verifyDropboxIdentity(next.accountServiceUrl, proof);
+      await next.client.commitIdentityAuthorization(proof.transactionId);
       await next.vault.set("sam-travels.account.dropbox-id.v1", identity.accountId);
       setSession(next);
       setCallback(null);
       setMessage("Dropbox account verified and connected.");
       await refreshHistory(next);
     } catch (error) {
+      await next?.client.discardIdentityAuthorization();
       next?.lock();
       setSession(null);
       setCallback(null);
