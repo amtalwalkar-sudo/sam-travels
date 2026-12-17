@@ -154,6 +154,50 @@ describe("Dropbox OAuth gateway boundary", () => {
     expect(vault.values.has("dropbox.oauth.tokens.v1")).toBe(false);
   });
 
+  it("requests Dropbox OIDC with a server-issued nonce and returns the ID token only as an identity proof", async () => {
+    const vault = new MemoryVault();
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({
+      access_token: "access",
+      refresh_token: "refresh",
+      expires_in: 3600,
+      token_type: "bearer",
+      id_token: "signed-dropbox-id-token",
+    }), { status: 200, headers: { "content-type": "application/json" } }));
+    const client = new DropboxBackupClient(vault, "test-client", "samtravels://oauth", fetcher);
+    const challenge = {
+      transactionId: "123e4567-e89b-42d3-a456-426614174000",
+      nonce: "server-issued-nonce-which-is-long-enough-123",
+    };
+    const authorization = new URL(await client.beginAuthorization(challenge));
+    expect(authorization.searchParams.get("scope")).toContain("openid");
+    expect(authorization.searchParams.get("scope")).toContain("profile");
+    expect(authorization.searchParams.get("nonce")).toBe(challenge.nonce);
+
+    const proof = await client.completeAuthorization("code", authorization.searchParams.get("state")!);
+    expect(proof).toEqual({ transactionId: challenge.transactionId, idToken: "signed-dropbox-id-token" });
+    expect(await client.isConnected()).toBe(true);
+    expect(vault.values.get("dropbox.oauth.tokens.v1")).not.toContain("signed-dropbox-id-token");
+  });
+
+  it("fails closed when Dropbox omits the ID token during an identity authorization", async () => {
+    const vault = new MemoryVault();
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({
+      access_token: "access",
+      refresh_token: "refresh",
+      expires_in: 3600,
+      token_type: "bearer",
+    }), { status: 200, headers: { "content-type": "application/json" } }));
+    const client = new DropboxBackupClient(vault, "test-client", "samtravels://oauth", fetcher);
+    const challenge = {
+      transactionId: "123e4567-e89b-42d3-a456-426614174000",
+      nonce: "server-issued-nonce-which-is-long-enough-123",
+    };
+    const authorization = new URL(await client.beginAuthorization(challenge));
+    await expect(client.completeAuthorization("code", authorization.searchParams.get("state")!))
+      .rejects.toThrow("dropbox_oidc_id_token_missing");
+    expect(await client.isConnected()).toBe(false);
+  });
+
   it("creates a PKCE authorization request without an app-level policy", async () => {
     const client = new DropboxBackupClient(new MemoryVault(), "test-client", "samtravels://oauth", vi.fn());
     const authorization = new URL(await client.beginAuthorization());
