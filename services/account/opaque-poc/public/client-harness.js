@@ -28,7 +28,7 @@ async function register(value = readPin()) {
   const saved = await post("registration/finish", { registrationRecord: finished.registrationRecord });
   if (saved.status !== 200) throw new Error(saved.data.error || "registration_finish_failed");
   // Test export key remains client-only, in this browser tab.
-  sessionStorage.setItem("opaque-export-key", finished.exportKey);
+  localStorage.setItem("opaque-export-key", finished.exportKey);
   return { registered: true };
 }
 async function prepare(value = readPin()) {
@@ -51,7 +51,7 @@ async function complete(prepared) {
   const response = await post("login/finish", payload);
   lastCompletion = payload;
   return response.status === 200
-    ? { status: 200, authenticated: true, exportKeyMatches: sessionStorage.getItem("opaque-export-key") === prepared.exportKey }
+    ? { status: 200, authenticated: true, exportKeyMatches: localStorage.getItem("opaque-export-key") === prepared.exportKey }
     : { status: response.status, error: response.data.error };
 }
 async function login(value = readPin()) {
