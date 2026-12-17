@@ -75,6 +75,12 @@ async function replay() {
   if (!lastCompletion) throw new Error("no_completed_login");
   return post("login/finish", lastCompletion);
 }
+async function tamperedCompletion() {
+  const prepared = await prepare();
+  if (prepared.status !== 200) return prepared;
+  const altered = prepared.finishLoginRequest.slice(0, -1) + (prepared.finishLoginRequest.endsWith("A") ? "B" : "A");
+  return post("login/finish", { challengeId: prepared.challengeId, finishLoginRequest: altered });
+}
 async function concurrentCompletion() {
   const prepared = await prepare();
   if (prepared.status !== 200) return prepared;
@@ -82,7 +88,7 @@ async function concurrentCompletion() {
   const results = await Promise.all([post("login/finish", payload), post("login/finish", payload)]);
   return results.map(item => item.status).sort((a,b) => a-b);
 }
-window.opaqueHarness = { register, login, replay, concurrentCompletion, expiredCompletion, rateLimit, prepare, complete };
+window.opaqueHarness = { register, login, replay, tamperedCompletion, concurrentCompletion, expiredCompletion, rateLimit, prepare, complete };
 document.querySelector("#register").addEventListener("click", async () => {
   try { output.textContent = JSON.stringify(await register()); } catch { output.textContent = "Registration failed"; }
 });
