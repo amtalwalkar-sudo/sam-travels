@@ -216,12 +216,10 @@ try {
   assert.equal(committedEvents.length, 9, "the rendered journey must commit all nine Work events");
   assert.deepEqual(committedEvents.map(event => event.command.eventType),
     ["shift_start", "trip_create", "start_ride", "end_ride", "trip_create", "cancel_ride", "shift_end", "shift_start", "trip_create"]);
-  assert.equal(new Set(committedEvents.map(event => event.gps.fixAt)).size, 9,
-    "each persisted Work event must retain its own GPS fix timestamp");
-  assert.equal(new Set(committedEvents.map(event => event.gps.latitude)).size, 9,
-    "each persisted Work event must retain its own independently acquired coordinates");
+  // GPS is joined from the durable event sidecar; immutable Work events remain GPS-free.
   assert.equal(await page.evaluate(() => Number(localStorage.getItem("__workflow_geo_calls") || "0")), 12,
-    "each committed event plus the three deliberate failed-and-retried GPS attempts (initial shift start, trip creation and shift end) must acquire its own fix request");
+    "each committed event plus the three deliberate failed-and-retried GPS attempts must acquire its own fix request");
+
   await page.waitForFunction(async eventIds => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => {
@@ -237,13 +235,23 @@ try {
     return eventIds.every(id => rows.some(row => row.id === "timeline-enrichment:" + id));
   }, committedEvents.map(event => event.eventId), { timeout: 15000 });
   const enrichmentRows = await readBrowserRecords(page);
+  const evidenceByEvent = new Map(committedEvents.map(source => [source.eventId,
+    enrichmentRows.find(item => item.id === "location-evidence:driver_event:" + source.eventId)?.data]));
+  const verifiedEvidence = [...evidenceByEvent.values()];
+  assert.ok(verifiedEvidence.every(item => item?.status === "verified" && item.gps?.fixAt),
+    "each committed Work event must have independently verified GPS in its durable sidecar");
+  assert.equal(new Set(verifiedEvidence.map(item => item.gps.fixAt)).size, 9,
+    "each event sidecar must retain its own GPS fix timestamp");
+  assert.equal(new Set(verifiedEvidence.map(item => item.gps.latitude)).size, 9,
+    "each event sidecar must retain independently acquired coordinates");
   for (const source of committedEvents) {
+    const evidence = evidenceByEvent.get(source.eventId);
     const row = enrichmentRows.find(item => item.id === "timeline-enrichment:" + source.eventId);
     assert.ok(row, "every committed Work location source must enter Timeline enrichment: " + source.command.eventType);
     assert.deepEqual(
       [row.data.eventId, row.data.latitude, row.data.longitude, row.data.fixAt, row.data.createdAt],
-      [source.eventId, source.gps.latitude, source.gps.longitude, source.gps.fixAt, source.committedAt],
-      "Timeline enrichment must retain the exact source event and GPS evidence: " + source.command.eventType,
+      [source.eventId, evidence.gps.latitude, evidence.gps.longitude, evidence.gps.fixAt, source.committedAt],
+      "Timeline enrichment must retain the exact source event and sidecar GPS evidence: " + source.command.eventType,
     );
   }
 
