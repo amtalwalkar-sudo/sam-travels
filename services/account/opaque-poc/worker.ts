@@ -25,7 +25,7 @@ interface DurableNamespace {
   get(id: unknown): { fetch(request: Request): Promise<Response> };
 }
 interface Assets { fetch(request: Request): Promise<Response> }
-interface Env { OPAQUE_ACCOUNTS: DurableNamespace; ASSETS: Assets }
+interface Env { OPAQUE_ACCOUNTS: DurableNamespace; ASSETS: Assets; OPAQUE_CHALLENGE_TTL_MS?: string }
 
 interface LoginChallenge {
   serverLoginState: string;
