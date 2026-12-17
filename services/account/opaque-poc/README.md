@@ -1,43 +1,38 @@
-# OPAQUE precompiled-Wasm Worker probe
+# Isolated OPAQUE Worker/DO protocol
 
-This directory is an isolated compatibility probe, not production account code.
-Do not deploy it or expose it publicly. It deliberately uses a synthetic
-six-digit password only to exercise the protocol implementation end to end.
+This directory is an isolated compatibility harness, not production account code.
+Do not deploy it or expose it publicly. Account identifiers accepted by this probe
+are test identifiers only; they are not authenticated Dropbox identities.
 
-## Verified Worker-runtime result
+## Current protocol boundary
 
-The pinned upstream Serenity Kit source revision
-`e7b7664bcd0ad80453a4fa256b08f7f67791f949` builds for
-`wasm32-unknown-unknown`. The generated wasm-bindgen glue is initialized from
-a statically imported, precompiled `WebAssembly.Module` in the local Wrangler
-Cloudflare Worker runtime.
+- The client creates registration/login requests and keeps its PIN and export key.
+- The Worker creates OPAQUE server responses.
+- The client submits only its OPAQUE registration record for persistence.
+- The Durable Object stores the registration record per account and persists
+  short-lived login server state.
+- Login challenges expire after 60 seconds and are atomically consumed before
+  server finalization, including failed finalization attempts.
+- Login starts are limited to 20 per 15-minute account window.
+- Durable Object storage survives Worker process restarts in the local Wrangler
+  persistence directory.
 
-The CI probe completed successfully and verified:
+The isolated Durable Object creates and persists a test server setup on first use.
+That is intentionally a local proof convenience, **not** the production secret
+management design. Production OPAQUE setup must remain fail-closed until its
+server setup is provisioned as a protected Cloudflare secret.
 
-- OPAQUE registration.
-- OPAQUE login.
-- Client/server session-key agreement.
-- Stable client export key between registration and login.
+## Verification status
 
-This is a **Worker-runtime core compatibility proof only**. The current probe
-runs both client and server protocol calls inside the isolated test Worker. It
-does not yet prove that a separately built browser client or Android WebView
-client can interoperate with a persistent Worker-side registration record.
-It also does not test real user PINs, production setup/recovery, persistence,
-rate limiting, or production deployment.
+The earlier Worker-only in-process probe passed registration, login, session-key
+agreement, and stable export-key checks. It did not prove a client/server boundary.
 
-## Next required proof
+The Worker/DO routes in this slice establish the server-side boundary, account
+partitioning, persistent registration, expiring login state, atomic one-time
+challenge consumption, and rate limiting. Browser integration, Worker restart,
+replay/concurrency, and negative-case tests are still required before this
+slice can be considered complete. Android WebView work must wait until those
+browser tests pass.
 
-Before enabling any production PIN setup or recovery path, add separate client
-runs for browser and the actual Android WebView, talking to the Worker through
-the same request/response protocol. Verify registration and login in both
-directions against the same account-scoped test registration record, with
-byte-identical client export keys. Include wrong-PIN, tampered-message,
-account-binding, replay/expiry, restart/persistence, and concurrency cases.
-Measure realistic Android memory and runtime behavior and pin/review the
-ciphersuite and Argon2id configuration.
-
-The Worker must never receive the PIN or client export key. Keep all generated
-Wasm/glue artifacts temporary and remove them after the probe. No production
-dependency, PIN endpoint, account setup/recovery route, or secret
-configuration is introduced by this probe.
+No production account setup/recovery route, PIN endpoint, Worker secret, or
+deployment is introduced here.

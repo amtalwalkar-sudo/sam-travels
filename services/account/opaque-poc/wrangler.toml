@@ -2,3 +2,11 @@ name = "sam-travels-opaque-compatibility-probe"
 main = "worker.ts"
 compatibility_date = "2026-11-07"
 workers_dev = false
+
+[[durable_objects.bindings]]
+name = "OPAQUE_ACCOUNTS"
+class_name = "OpaqueAccountState"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["OpaqueAccountState"]
