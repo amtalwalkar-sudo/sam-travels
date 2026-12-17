@@ -1,4 +1,4 @@
-name: OPAQUE precompiled-Wasm Worker compatibility
+name: OPAQUE Worker, Durable Object, and browser compatibility
 
 on:
   workflow_dispatch:
@@ -7,13 +7,14 @@ on:
       - ".github/workflows/opaque-worker-compatibility.yml"
       - "services/account/opaque-poc/**"
       - "scripts/opaque-worker-compatibility-probe.sh"
+      - "scripts/opaque-browser-integration.mjs"
 
 permissions:
   contents: read
 
 jobs:
   opaque-worker:
-    name: Cloudflare Worker OPAQUE registration and login
+    name: Worker/DO persistence and browser OPAQUE integration
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
