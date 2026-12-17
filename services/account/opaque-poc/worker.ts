@@ -57,7 +57,9 @@ function field(body: Record<string, unknown>, name: string): string | null {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
-    if (request.method === "GET" && url.pathname === "/harness") return env.ASSETS.fetch(request);
+    if (request.method === "GET" && url.pathname === "/harness") {
+      return env.ASSETS.fetch(new Request(new URL("/harness.html", request.url), request));
+    }
     if (request.method === "GET" && url.pathname === "/health") {
       return json({ ok: true, mode: "isolated-opaque-protocol" });
     }
