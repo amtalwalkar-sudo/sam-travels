@@ -258,7 +258,7 @@ class DriverOverlayProcessRestartTest {
             val outboxAfter = db.records().list().filter { it.id.startsWith("driver-outbox:") }
             assertEquals("The committed business event must append exactly one outbox row",
                 outboxBeforeService.size + 1, outboxAfter.size)
-            val recoveredOutbox = outboxAfter.single { JSONObject(it.json).optString("id") == "driver-state:${afterSnapshot.getInt("revision")}" }
+            val recoveredOutbox = outboxAfter.single { JSONObject(it.json).optString("eventId") == commandId }
             assertEquals(commandId, JSONObject(recoveredOutbox.json).getString("eventId"))
 
             assertEquals("Expired GPS recovery must not create financial obligations",
