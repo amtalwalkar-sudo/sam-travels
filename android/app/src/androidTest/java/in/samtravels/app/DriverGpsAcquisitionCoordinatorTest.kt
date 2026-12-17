@@ -110,7 +110,7 @@ class DriverGpsAcquisitionCoordinatorTest {
         assertEquals("An inaccurate candidate must not complete the request", 0, successCount.get())
         assertEquals("An inaccurate candidate must leave the listener active", 1, source.active.size)
 
-        onMain { source.deliver(0, location(transitionAt.plusSeconds(2), accuracyM = 12f)) }
+        onMain { source.deliver(0, location(transitionAt, accuracyM = 12f)) }
         assertTrue("A later reliable candidate must complete the request", completed.await(5, TimeUnit.SECONDS))
         assertEquals(1, successCount.get())
         assertNull(failure.get())
@@ -197,7 +197,7 @@ class DriverGpsAcquisitionCoordinatorTest {
     @Test fun timeoutUsesOriginalEventWindowAndCleansListenerAndWakeLock() {
         // Starting 28 seconds into the original 30-second evidence window leaves
         // a short, real Handler deadline without changing production timeout logic.
-        val transitionAt = Instant.now().minusSeconds(28)
+        val transitionAt = Instant.now().minusSeconds(118)
         val failed = CountDownLatch(1)
         val failure = AtomicReference<String?>()
         onMain {
