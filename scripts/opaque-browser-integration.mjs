@@ -58,10 +58,13 @@ async function waitReady() {
   throw new Error("Wrangler readiness timeout");
 }
 const browser = await chromium.launch({ headless: true });
+const context = await browser.newContext();
+let page;
 try {
   startServer();
   await waitReady();
-  const page = await browser.newPage();
+  page = await context.newPage();
+  await page.setCacheEnabled(false);
   page.on("pageerror", error => console.error("[browser pageerror]", error.stack || error.message));
   page.on("console", message => { if (message.type() === "error") console.error("[browser console]", message.text()); });
   page.on("requestfailed", request => console.error("[browser requestfailed]", request.url(), request.failure()?.errorText));
@@ -74,7 +77,12 @@ try {
   await stopServer();
   startServer();
   await waitReady();
-  await page.reload();
+  // Use a fresh tab/connection after restart while retaining browser-local client state.
+  await page.close();
+  page = await context.newPage();
+  await page.setCacheEnabled(false);
+  await page.goto(baseUrl + "/harness.html?account=restart-proof");
+  await page.waitForFunction(() => Boolean(window.opaqueHarness), null, { timeout: 15_000 });
   const login = await page.evaluate(() => window.opaqueHarness.login());
   if (!login.authenticated || !login.exportKeyMatches) throw new Error("restart persistence/export-key proof failed");
   const replay = await page.evaluate(() => window.opaqueHarness.replay());
@@ -125,5 +133,6 @@ try {
   }));
 } finally {
   await stopServer();
+  await context.close();
   await browser.close();
 }
