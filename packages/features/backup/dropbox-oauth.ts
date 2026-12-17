@@ -10,8 +10,8 @@ const PENDING_KEY = "dropbox.oauth.pending.v1";
 const SCOPES = ["files.metadata.read", "files.content.read", "files.content.write"];
 
 type TokenSet = { accessToken: string; refreshToken: string; expiresAt: number };
-type PendingAuthorization = { state: string; verifier: string };
-type DropboxTokenResponse = { access_token: string; refresh_token?: string; expires_in: number; token_type: string };
+type PendingAuthorization = { state: string; verifier: string; identityChallenge?: { transactionId: string; nonce: string } };
+type DropboxTokenResponse = { access_token: string; refresh_token?: string; expires_in: number; token_type: string; id_token?: string };
 type Fetcher = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
 function base64Url(value: Uint8Array): string {
@@ -38,7 +38,7 @@ async function responseJson<T>(response: Response): Promise<T> {
  * condition, not an app-level policy. The app key and redirect URI are runtime config,
  * never embedded credentials; Dropbox refresh/access tokens stay in CredentialVault.
  */
-export class DropboxBackupClient {
+export type DropboxIdentityProof = { transactionId: string; idToken: string };\n\nexport class DropboxBackupClient {
   private readonly gateway = new NetworkGateway();
   constructor(
     private readonly vault: CredentialVault,
@@ -50,11 +50,11 @@ export class DropboxBackupClient {
     if (!clientId.trim() || !redirectUri.trim()) throw new Error("dropbox_oauth_configuration_required");
   }
 
-  async beginAuthorization(): Promise<string> {
+  async beginAuthorization(identityChallenge?: { transactionId: string; nonce: string }): Promise<string> {
     return this.gateway.run(async () => {
       const state = randomToken();
       const verifier = randomToken(48);
-      await this.vault.set(PENDING_KEY, JSON.stringify({ state, verifier } satisfies PendingAuthorization));
+      if (identityChallenge && (!/^[0-9a-f-]{36}$/i.test(identityChallenge.transactionId) || identityChallenge.nonce.length < 32)) {\n        throw new Error("dropbox_identity_challenge_invalid");\n      }\n      await this.vault.set(PENDING_KEY, JSON.stringify({ state, verifier, ...(identityChallenge ? { identityChallenge } : {}) } satisfies PendingAuthorization));
       const url = new URL("https://www.dropbox.com/oauth2/authorize");
       url.searchParams.set("client_id", this.clientId);
       url.searchParams.set("response_type", "code");
@@ -63,12 +63,12 @@ export class DropboxBackupClient {
       url.searchParams.set("code_challenge_method", "S256");
       url.searchParams.set("redirect_uri", this.redirectUri);
       url.searchParams.set("state", state);
-      url.searchParams.set("scope", SCOPES.join(" "));
+      url.searchParams.set("scope", [...SCOPES, ...(identityChallenge ? ["openid", "profile"] : [])].join(" "));\n      if (identityChallenge) url.searchParams.set("nonce", identityChallenge.nonce);
       return url.toString();
     });
   }
 
-  async completeAuthorization(code: string, returnedState: string): Promise<void> {
+  async completeAuthorization(code: string, returnedState: string): Promise<DropboxIdentityProof | undefined> {
     await this.gateway.run(async () => {
       const pendingText = await this.vault.get(PENDING_KEY);
       if (!pendingText) throw new Error("dropbox_oauth_state_missing");
