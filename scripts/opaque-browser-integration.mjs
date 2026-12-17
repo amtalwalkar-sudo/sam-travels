@@ -58,6 +58,11 @@ try {
   const correctPin = await page.evaluate(() => window.opaqueHarness.login("123456"));
   if (!correctPin.authenticated || !correctPin.exportKeyMatches) throw new Error("correct PIN failed after wrong PIN");
 
+  await page.goto(baseUrl + "/harness?account=tamper-proof");
+  await page.evaluate(() => window.opaqueHarness.register());
+  const tampered = await page.evaluate(() => window.opaqueHarness.tamperedCompletion());
+  if (tampered.status !== 400) throw new Error("altered login completion was not rejected");
+
   await page.goto(baseUrl + "/harness?account=concurrency-proof");
   await page.evaluate(() => window.opaqueHarness.register());
   const concurrent = await page.evaluate(() => window.opaqueHarness.concurrentCompletion());
@@ -83,6 +88,7 @@ try {
     browserLoginAndExportKeyAgreement: "passed",
     wrongPin: "passed",
     replayRejection: "passed",
+    alteredMessageRejection: "passed",
     concurrentCompletion: "passed",
     challengeExpiry: "passed",
     rateLimit: "passed",
