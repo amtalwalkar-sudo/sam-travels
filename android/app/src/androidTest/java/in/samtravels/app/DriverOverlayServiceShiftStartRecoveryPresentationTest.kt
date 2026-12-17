@@ -27,7 +27,7 @@ class DriverOverlayServiceShiftStartRecoveryPresentationTest : DriverOverlayServ
                     .put("schemaVersion", 1).put("workflowVersion", 2)
                     .put("commandId", commandId).put("eventId", commandId)
                     .put("eventType", "shift_start").put("originSurface", "pwa")
-                    .put("transitionAt", java.time.Instant.now().minusSeconds(120).toString())
+                    .put("transitionAt", java.time.Instant.now().minusSeconds(180).toString())
                     .put("expectedPriorState", "idle").put("expectedRevision", 0)
                     .put("idempotencyKey", commandId)
                     .put("odometer", JSONObject().put("schemaVersion", 1).put("readingKm", 52000))
