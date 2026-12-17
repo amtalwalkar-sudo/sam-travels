@@ -64,7 +64,7 @@ try {
   startServer();
   await waitReady();
   page = await context.newPage();
-  await page.setCacheEnabled(false);
+  await (await context.newCDPSession(page)).send("Network.setCacheDisabled", { cacheDisabled: true });
   page.on("pageerror", error => console.error("[browser pageerror]", error.stack || error.message));
   page.on("console", message => { if (message.type() === "error") console.error("[browser console]", message.text()); });
   page.on("requestfailed", request => console.error("[browser requestfailed]", request.url(), request.failure()?.errorText));
