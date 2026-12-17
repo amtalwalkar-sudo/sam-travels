@@ -140,22 +140,12 @@ class DriverWorkflowCapacitorBridgeTest {
         // Start from an isolated Room state so stale receipts/outbox/backup transactions
         // cannot make startup replay appear to have succeeded or failed spuriously.
         database.clearAllTables()
-        // WebView IndexedDB survives activity restarts and can repopulate Room after
-        // clearAllTables(). Give every integration run fresh identities so a previous
-        // failed/retried run cannot restore stale working copies or daily aggregates.
         val runId = UUID.randomUUID().toString().replace("-", "")
-        val vehicleRegistration = "MH" + runId.take(10).uppercase()
-        val vehicleId = "feature:vehicle:$vehicleRegistration"
-        val driverId = "coordinator-driver-$runId"
-        val personId = "coordinator-person-$runId"
-        val assignmentId = "coordinator-assignment-$runId"
-        val tripCreateEventId = "coordinator-trip-create-$runId"
-        val tripId = tripCreateEventId
-        val rideStartEventId = "coordinator-ride-start-$runId"
-        val blockedRotationEventId = "coordinator-rotation-blocked-$runId"
-        val rideEndEventId = "coordinator-ride-end-$runId"
-        val shiftId = "coordinator-shift-$runId"
-        val shiftStartOdometerKm = 45_000L
+        val vehicleRegistration = "MH" + runId.take(10).uppercase(); val vehicleId = "feature:vehicle:$vehicleRegistration"
+        val driverId = "coordinator-driver-$runId"; val personId = "coordinator-person-$runId"; val assignmentId = "coordinator-assignment-$runId"
+        val tripCreateEventId = "coordinator-trip-create-$runId"; val tripId = tripCreateEventId
+        val rideStartEventId = "coordinator-ride-start-$runId"; val blockedRotationEventId = "coordinator-rotation-blocked-$runId"
+        val rideEndEventId = "coordinator-ride-end-$runId"; val shiftId = "coordinator-shift-$runId"; val shiftStartOdometerKm = 45_000L
         val localNow = java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
         var boundary = localNow.withHour(4).withMinute(0).withSecond(0).withNano(0)
         if (boundary.isAfter(localNow)) boundary = boundary.minusDays(1)
