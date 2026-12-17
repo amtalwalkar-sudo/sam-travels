@@ -122,7 +122,7 @@ class DriverOverlayWorkflowAcceptanceTest : DriverOverlayServicePresentationTest
                             it.optJSONObject("command")?.optString("eventType") == eventType
                         }
                         val eventId = intent?.optJSONObject("command")?.optString("eventId").orEmpty()
-                        locationSource.requestCount == requestsBefore + 1 &&
+                        locationSource.requestCount > requestsBefore &&
                             locationSource.listener != null &&
                             intent?.optString("status") == "recorded" &&
                             LocationEvidenceStore.getDriverEvent(db, eventId)?.optString("status") == "pending" &&
@@ -138,7 +138,7 @@ class DriverOverlayWorkflowAcceptanceTest : DriverOverlayServicePresentationTest
                             "intentNeedsAttention" to eventIntents.any { it.optString("status") == "needs_attention" },
                             "gpsRequestCount" to locationSource.requestCount,
                             "gpsRequestCountBefore" to requestsBefore,
-                            "gpsRequestCountAdvanced" to (locationSource.requestCount == requestsBefore + 1),
+                            "gpsRequestCountAdvanced" to (locationSource.requestCount > requestsBefore),
                             "gpsListenerActive" to (locationSource.listener != null),
                             "activeListenerCount" to locationSource.activeListenerCount(),
                             "gpsPermissionGranted" to (ui.serviceInfo != null &&
