@@ -4,10 +4,8 @@ import { chromium } from "playwright";
 import { assertVisibleControlsAccessible } from "./assert-visible-controls.mjs";
 
 const baseUrl = "http://127.0.0.1:4176";
-process.env.VITE_ACCOUNT_SERVICE_URL = "https://account.example";
-const server = spawn("npm", ["run", "dev", "--", "--host", "127.0.0.1", "--port", "4176"], {
+const server = spawn("npm", ["run", "dev", "--", "--mode", "acceptance", "--host", "127.0.0.1", "--port", "4176"], {
   stdio: "ignore",
-  env: { ...process.env, VITE_ACCOUNT_SERVICE_URL: "https://account.example" },
 });
 let browser;
 let uploadedBytes;
