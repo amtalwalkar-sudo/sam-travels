@@ -216,7 +216,7 @@ try {
 
   await page.getByRole("button", { name: "Connect Dropbox", exact: true }).click();
   try {
-    await page.waitForURL((url) => url.searchParams.has("code") && url.searchParams.has("state"), { timeout: 8000 });
+    await page.waitForURL((url) => url.searchParams.has("code") && url.searchParams.has("state"), { waitUntil: "commit", timeout: 8000 });
   } catch {
     throw new Error("Dropbox authorization redirect did not start; BackupPanel message: " + await page.locator(".backup-message").innerText());
   }
@@ -238,7 +238,7 @@ try {
     "failed OAuth exchange must leave Dropbox disconnected");
 
   await page.getByRole("button", { name: "Connect Dropbox", exact: true }).click();
-  await page.waitForURL((url) => url.searchParams.has("code") && url.searchParams.has("state"));
+  await page.waitForURL((url) => url.searchParams.has("code") && url.searchParams.has("state"), { waitUntil: "commit" });
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.locator(".settings-panel").waitFor({ state: "visible" });
   await page.waitForFunction(() => !window.location.search.includes("code="));
