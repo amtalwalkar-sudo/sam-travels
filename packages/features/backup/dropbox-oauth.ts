@@ -42,6 +42,7 @@ export type DropboxIdentityProof = { transactionId: string; idToken: string };
 
 export class DropboxBackupClient {
   private readonly gateway = new NetworkGateway();
+  private pendingIdentityTokens?: { transactionId: string; tokens: DropboxTokenResponse };
   constructor(
     private readonly vault: CredentialVault,
     private readonly clientId: string,
@@ -97,12 +98,32 @@ export class DropboxBackupClient {
         throw new Error("dropbox_oauth_invalid_token_response");
       }
       if (pending.identityChallenge && !tokens.id_token) throw new Error("dropbox_oidc_id_token_missing");
-      await this.saveTokens(tokens);
       await this.vault.remove(PENDING_KEY);
-      return pending.identityChallenge
-        ? { transactionId: pending.identityChallenge.transactionId, idToken: tokens.id_token! }
-        : undefined;
+      if (pending.identityChallenge) {
+        // Keep credentials in memory until the account service verifies the ID token.
+        // A rejected/unavailable identity check must never leave Dropbox connected.
+        this.pendingIdentityTokens = { transactionId: pending.identityChallenge.transactionId, tokens };
+        return { transactionId: pending.identityChallenge.transactionId, idToken: tokens.id_token! };
+      }
+      await this.saveTokens(tokens);
+      return undefined;
     });
+  }
+
+  async commitIdentityAuthorization(transactionId: string): Promise<void> {
+    const staged = this.pendingIdentityTokens;
+    if (!staged || staged.transactionId !== transactionId) {
+      throw new Error("dropbox_identity_authorization_not_pending");
+    }
+    await this.saveTokens(staged.tokens);
+    this.pendingIdentityTokens = undefined;
+  }
+
+  async discardIdentityAuthorization(transactionId?: string): Promise<void> {
+    if (!transactionId || this.pendingIdentityTokens?.transactionId === transactionId) {
+      this.pendingIdentityTokens = undefined;
+    }
+    await this.vault.remove(PENDING_KEY);
   }
 
   private async saveTokens(tokens: DropboxTokenResponse, prior?: TokenSet): Promise<TokenSet> {
