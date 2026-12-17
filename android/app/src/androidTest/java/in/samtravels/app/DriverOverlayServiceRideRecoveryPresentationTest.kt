@@ -64,7 +64,7 @@ class DriverOverlayServiceRideRecoveryPresentationTest : DriverOverlayServicePre
                 .filter { it.id.startsWith("work:trip-financial-obligation:") }
                 .associate { it.id to it.json }
             
-            val transitionAt = java.time.Instant.now().minusSeconds(120)
+            val transitionAt = java.time.Instant.now().minusSeconds(180)
             val command = JSONObject()
                 .put("schemaVersion", 1).put("workflowVersion", 2)
                 .put("commandId", commandId).put("eventId", commandId)
