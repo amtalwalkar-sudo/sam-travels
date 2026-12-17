@@ -25,6 +25,18 @@ class DriverOverlayServiceShiftStartRecoveryPresentationTest : DriverOverlayServ
                 val idle = JSONObject().put("schemaVersion", 1).put("revision", 0).put("state", "idle")
                 db.records().put(StoredRecord("driver-state", JSONObject().put("value", idle).toString(), 1, now))
                 transitionAt = java.time.Instant.now().minusSeconds(180).toString()
+                val assignmentRow = db.records().get("feature:driver-records:assignment:overlay-driver")
+                    ?: error("overlay_assignment_missing")
+                val assignmentEnvelope = JSONObject(assignmentRow.json)
+                val assignmentData = assignmentEnvelope.getJSONObject("data")
+                val assignments = assignmentData.getJSONArray("assignments")
+                assignments.getJSONObject(0).put(
+                    "assignedAt", java.time.Instant.parse(transitionAt).minusSeconds(600).toString(),
+                )
+                assignmentEnvelope.put("data", assignmentData)
+                    .put("updatedAt", now)
+                db.records().put(StoredRecord(assignmentRow.id, assignmentEnvelope.toString(),
+                    assignmentRow.schemaVersion, now))
                 val command = JSONObject()
                     .put("schemaVersion", 1).put("workflowVersion", 2)
                     .put("commandId", commandId).put("eventId", commandId)
