@@ -80,7 +80,7 @@ try {
   // Use a fresh tab/connection after restart while retaining browser-local client state.
   await page.close();
   page = await context.newPage();
-  await page.setCacheEnabled(false);
+  await (await context.newCDPSession(page)).send("Network.setCacheDisabled", { cacheDisabled: true });
   await page.goto(baseUrl + "/harness.html?account=restart-proof");
   await page.waitForFunction(() => Boolean(window.opaqueHarness), null, { timeout: 15_000 });
   const login = await page.evaluate(() => window.opaqueHarness.login());
