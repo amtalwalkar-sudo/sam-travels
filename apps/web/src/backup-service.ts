@@ -8,19 +8,23 @@ export interface DropboxBackupSession {
   client: DropboxBackupClient;
   native: boolean;
   vault: CredentialVault;
-  accountServiceUrl: string;\n  lock(): void;
+  accountServiceUrl: string;
+  lock(): void;
 }
 
 /** Public Dropbox OAuth client configuration; never a Dropbox password or secret. */
-export const DROPBOX_CLIENT_ID = import.meta.env.VITE_DROPBOX_CLIENT_ID || "562zf2pfzsqx60x";\nexport const ACCOUNT_SERVICE_URL = import.meta.env.VITE_ACCOUNT_SERVICE_URL || "";
+export const DROPBOX_CLIENT_ID = import.meta.env.VITE_DROPBOX_CLIENT_ID || "562zf2pfzsqx60x";
+export const ACCOUNT_SERVICE_URL = import.meta.env.VITE_ACCOUNT_SERVICE_URL || "";
 
 /** Create Dropbox integration with Android Keystore or a managed encrypted browser vault. */
 export async function createDropboxBackupSession(configuration: {
   clientId?: string;
   redirectUri?: string;
+  accountServiceUrl?: string;
 } = {}): Promise<DropboxBackupSession> {
   const clientId = configuration.clientId?.trim() || DROPBOX_CLIENT_ID;
-  const redirectUri = configuration.redirectUri?.trim() || defaultDropboxRedirectUri();\n  const accountServiceUrl = configuration.accountServiceUrl?.trim() || ACCOUNT_SERVICE_URL.trim();
+  const redirectUri = configuration.redirectUri?.trim() || defaultDropboxRedirectUri();
+  const accountServiceUrl = configuration.accountServiceUrl?.trim() || ACCOUNT_SERVICE_URL.trim();
   if (!clientId || !redirectUri) throw new Error("dropbox_oauth_configuration_required");
 
   const vault = createCredentialVault();
@@ -31,6 +35,7 @@ export async function createDropboxBackupSession(configuration: {
     client: new DropboxBackupClient(vault, clientId, redirectUri, undefined, () => typeof navigator !== "undefined" && navigator.onLine),
     native: Capacitor.isNativePlatform(),
     vault,
+    accountServiceUrl,
     lock: () => {
       if (vault instanceof BrowserCredentialVault) vault.lock();
     },
