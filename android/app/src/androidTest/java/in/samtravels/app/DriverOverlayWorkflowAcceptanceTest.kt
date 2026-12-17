@@ -291,17 +291,25 @@ class DriverOverlayWorkflowAcceptanceTest : DriverOverlayServicePresentationTest
                     val bounds = android.graphics.Rect().also { slider!!.getBoundsInScreen(it) }
                     swipeAt(ui, bounds.left + 6, bounds.centerY(), bounds.right - 6, bounds.centerY())
 
-                    assertTrue("A real overlay swipe must queue a native workflow command; hierarchy=${describeNodes(ui)}", waitUntil {
+                    assertTrue("A real overlay swipe must commit a native workflow command and start sidecar capture; hierarchy=${describeNodes(ui)}", waitUntil(15_000) {
+                        val intent = DriverWorkflowStore.listIntents(db).lastOrNull {
+                            it.optJSONObject("command")?.optString("eventType") == "trip_create"
+                        }
+                        val id = intent?.optJSONObject("command")?.optString("eventId").orEmpty()
                         DriverWorkflowStore.listIntents(db).size == intentsBefore + 1 &&
+                            DriverWorkflowStore.listEvents(db).size == eventsBefore + 1 &&
+                            intent?.optString("status") == "recorded" &&
+                            LocationEvidenceStore.getDriverEvent(db, id)?.optString("status") == "pending" &&
                             locationSource.listener != null
                     })
                     val intent = DriverWorkflowStore.listIntents(db).single { row ->
                         row.optJSONObject("command")?.optString("eventType") == "trip_create"
                     }
                     val command = intent.getJSONObject("command")
+                    val eventId = command.getString("eventId")
                     assertEquals("native_overlay", command.getString("originSurface"))
-                    assertEquals("pending_location", intent.getString("status"))
-                    assertEquals(revisionBefore, DriverWorkflowStore.snapshot(db).optInt("revision"))
+                    assertEquals("recorded", intent.getString("status"))
+                    assertEquals(revisionBefore + 1, DriverWorkflowStore.snapshot(db).optInt("revision"))
 
                     val transitionAt = Instant.parse(command.getString("transitionAt"))
                     val fix = Location("gps").apply {
@@ -311,15 +319,15 @@ class DriverOverlayWorkflowAcceptanceTest : DriverOverlayServicePresentationTest
                         time = transitionAt.toEpochMilli()
                         elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
                     }
-                    InstrumentationRegistry.getInstrumentation().runOnMainSync {
-                        locationSource.deliver(fix)
-                    }
+                    InstrumentationRegistry.getInstrumentation().runOnMainSync { locationSource.deliver(fix) }
 
-                    assertTrue("Valid GPS evidence must commit the trip transition", waitUntil(10_000) {
-                        DriverWorkflowStore.snapshot(db).optString("state") == "going_to_pickup" &&
-                            DriverWorkflowStore.listEvents(db).size == eventsBefore + 1
+                    assertTrue("Valid GPS evidence verifies the sidecar without replaying the trip transition", waitUntil(15_000) {
+                        LocationEvidenceStore.getDriverEvent(db, eventId)?.optString("status") == "verified"
                     })
-                    val event = DriverWorkflowStore.listEvents(db).single { it.optString("eventId") == command.getString("eventId") }
+                    assertEquals("GPS verification must not append a second Work event", eventsBefore + 1,
+                        DriverWorkflowStore.listEvents(db).size)
+                    val event = DriverWorkflowStore.listEvents(db).single { it.optString("eventId") == eventId }
+                    assertTrue("Immutable Work event must not contain asynchronously acquired GPS", !event.has("gps"))
                     assertEquals("native_overlay", event.getJSONObject("command").getString("originSurface"))
                     assertEquals("overlay-person", event.getJSONObject("createdBy").getString("personId"))
                     assertEquals("driver", event.getJSONObject("createdBy").getString("role"))
