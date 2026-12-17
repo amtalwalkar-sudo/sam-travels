@@ -17,7 +17,7 @@ class DriverOverlayServiceRecoveryPresentationTest : DriverOverlayServicePresent
             DriverCancellationFeeStore.createPendingCompletedRideObligation(db, tripId, "overlay-startup-financial-event", now, null)
             DriverCancellationFeeStore.ensureCompletedTripFinancialDraft(db, tripId)
         }) { ui, db ->
-            val transitionAt = java.time.Instant.now().minusSeconds(120).toString()
+            val transitionAt = java.time.Instant.now().minusSeconds(180).toString()
             val commandId = "overlay-startup-pending-trip"
             val command = JSONObject()
                 .put("schemaVersion", 1).put("workflowVersion", 2)
@@ -218,7 +218,7 @@ class DriverOverlayServiceRecoveryPresentationTest : DriverOverlayServicePresent
         val transitionAt = if (eventType == "shift_rotate") {
             boundaryAt.plusSeconds(120)
         } else {
-            java.time.Instant.now().minusSeconds(120)
+            java.time.Instant.now().minusSeconds(180)
         }
         val commandId = "overlay-startup-$eventType"
 
@@ -285,7 +285,24 @@ class DriverOverlayServiceRecoveryPresentationTest : DriverOverlayServicePresent
 
             restartOverlayService(InstrumentationRegistry.getInstrumentation().targetContext)
 
-            assertTrue("Native startup must retain expired $eventType for attention", waitUntil {
+            if (eventType == "shift_rotate") {
+                assertTrue("GPS-independent shift rotation must recover and commit once", waitUntil {
+                    DriverWorkflowStore.listEvents(db).any { it.optString("eventId") == commandId }
+                })
+                val committed = DriverWorkflowStore.listEvents(db).single { it.optString("eventId") == commandId }
+                assertEquals("shift_rotate", committed.getJSONObject("command").getString("eventType"))
+                assertEquals("recorded", DriverWorkflowStore.listIntents(db).single {
+                    it.optJSONObject("command")?.optString("eventId") == commandId
+                }.getString("status"))
+                assertEquals(revisionBefore + 1, DriverWorkflowStore.snapshot(db).optInt("revision"))
+                assertTrue("GPS-independent rotation must not create a GPS evidence sidecar",
+                    LocationEvidenceStore.getDriverEvent(db, commandId) == null)
+                assertEquals("Rotation must append exactly one outbox row", outboxBefore.size + 1,
+                    db.records().list().count { it.id.startsWith("driver-outbox:") })
+                db.records().remove("driver-intent:$commandId")
+                return@withAttachedOverlay
+            }
+            assertTrue("Expired GPS-required $eventType must remain for attention", waitUntil {
                 val row = db.records().get("driver-intent:$commandId") ?: return@waitUntil false
                 val intent = JSONObject(row.json)
                 intent.optString("status") == "needs_attention" &&
