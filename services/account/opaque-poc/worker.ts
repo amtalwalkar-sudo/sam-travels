@@ -84,13 +84,20 @@ export class OpaqueAccountState {
   constructor(private readonly ctx: DurableState, private readonly env: Env) {}
 
   private async serverSetup(): Promise<string> {
-    let setup = await this.ctx.storage.get<string>("serverSetup");
-    if (!setup) {
-      setup = opaque.createServerSetup();
-      await this.ctx.storage.put("serverSetup", setup);
-    }
-    if (typeof setup !== "string" || setup.length === 0) throw new Error("opaque_server_setup_unavailable");
-    return setup;
+    return this.ctx.storage.transaction(async (txn) => {
+      let setup = await txn.get<string>("serverSetup");
+      if (!setup) {
+        setup = opaque.createServerSetup();
+        if (typeof setup !== "string" || setup.length === 0) {
+          throw new Error("opaque_server_setup_unavailable");
+        }
+        await txn.put("serverSetup", setup);
+      }
+      if (typeof setup !== "string" || setup.length === 0) {
+        throw new Error("opaque_server_setup_unavailable");
+      }
+      return setup;
+    });
   }
 
   async fetch(request: Request): Promise<Response> {
