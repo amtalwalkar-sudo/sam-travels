@@ -160,6 +160,18 @@ class DriverOverlayProcessRestartTest {
             assertNotEquals("Instrumentation process must be new after reboot",
                 marker.getInt("preparedPid"), Process.myPid())
 
+            // Re-assert the fixture's explicit location grants after the OS reboot.
+            // Some emulator images restore runtime grants asynchronously across a
+            // force-stop/reboot boundary; the service must be tested with the same
+            // granted background-location precondition as the preparation phase.
+            shell(instrumentation.uiAutomation, "pm grant ${app.packageName} android.permission.ACCESS_FINE_LOCATION")
+            shell(instrumentation.uiAutomation, "pm grant ${app.packageName} android.permission.ACCESS_COARSE_LOCATION")
+            shell(instrumentation.uiAutomation, "pm grant ${app.packageName} android.permission.ACCESS_BACKGROUND_LOCATION")
+            assertEquals(PackageManager.PERMISSION_GRANTED,
+                app.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION))
+            assertEquals(PackageManager.PERMISSION_GRANTED,
+                app.checkSelfPermission(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION))
+
             assertEquals(marker.getString("preparedSnapshot"), DriverWorkflowStore.snapshot(db).toString())
             assertEquals("pending_location", JSONObject(db.records().get("driver-intent:$commandId")!!.json)
                 .getString("status"))
