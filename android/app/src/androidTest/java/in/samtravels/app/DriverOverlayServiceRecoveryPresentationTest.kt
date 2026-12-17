@@ -212,14 +212,14 @@ class DriverOverlayServiceRecoveryPresentationTest : DriverOverlayServicePresent
 
 
     @Test fun overlayStartupRecoveryCommitsExpiredShiftEndAndFailsOnlyEvidence() {
-        assertExpiredShiftCommandRetainedOnOverlayRestart("shift_end", "overlay-startup-shift-end")
+        assertShiftCommandRecoveredOnOverlayRestart("shift_end", "overlay-startup-shift-end")
     }
 
-    @Test fun overlayStartupRecoveryRetainsExpiredShiftRotateIntentWithoutPartialWrites() {
-        assertExpiredShiftCommandRetainedOnOverlayRestart("shift_rotate", "overlay-startup-shift-rotate")
+    @Test fun overlayStartupCommitsGpsIndependentShiftRotate() {
+        assertShiftCommandRecoveredOnOverlayRestart("shift_rotate", "overlay-startup-shift-rotate")
     }
 
-    private fun assertExpiredShiftCommandRetainedOnOverlayRestart(eventType: String, tripId: String) {
+    private fun assertShiftCommandRecoveredOnOverlayRestart(eventType: String, tripId: String) {
         require(eventType == "shift_end" || eventType == "shift_rotate")
         val shiftId = "overlay-shift-$tripId"
         val startedAt = if (eventType == "shift_rotate") {
