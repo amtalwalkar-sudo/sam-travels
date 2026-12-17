@@ -1,10 +1,20 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { readFile, writeFile, unlink } from "node:fs/promises";
 import { chromium } from "playwright";
 import { assertVisibleControlsAccessible } from "./assert-visible-controls.mjs";
 
 const baseUrl = "http://127.0.0.1:4176";
-const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "--config", "vite.acceptance.config.ts", "--host", "127.0.0.1", "--port", "4176"], {
+const envPath = ".env.local";
+let previousEnvFile = null;
+try { previousEnvFile = await readFile(envPath); } catch (error) {
+  if (error?.code !== "ENOENT") throw error;
+}
+await writeFile(envPath, Buffer.concat([
+  previousEnvFile ?? Buffer.alloc(0),
+  Buffer.from("\nVITE_ACCOUNT_SERVICE_URL=https://account.example\n"),
+]));
+const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--port", "4176"], {
   stdio: "ignore",
 });
 let browser;
@@ -44,9 +54,6 @@ async function waitForServer() {
 
 try {
   await waitForServer();
-  const backupServiceModule = await fetch(baseUrl + "/apps/web/src/backup-service.ts");
-  const transformedBackupService = await backupServiceModule.text();
-  console.log("[backup-acceptance] transformed account URL:", transformedBackupService.slice(transformedBackupService.indexOf("ACCOUNT_SERVICE_URL"), transformedBackupService.indexOf("ACCOUNT_SERVICE_URL") + 240));
   browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
   const context = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
   const page = await context.newPage();
@@ -320,4 +327,6 @@ try {
 } finally {
   await browser?.close();
   server.kill("SIGTERM");
+  if (previousEnvFile === null) await unlink(envPath).catch(() => {});
+  else await writeFile(envPath, previousEnvFile);
 }
