@@ -175,29 +175,34 @@ A dedicated KMS may be considered later only if the threat model or operational 
 
 Use a maintained implementation of final RFC 9807 OPAQUE so the six-digit PIN is not stored or used directly as an encryption key. Do not invent protocol primitives or use a plain salted PIN hash as a substitute.
 
-#### Candidate review: Serenity Kit OPAQUE 1.1.0
+#### Candidate review: Serenity Kit OPAQUE 1.1.1
 
-The exact npm candidate reviewed is `@serenity-kit/opaque@1.1.0`. Its documented API provides client registration/login, server registration/login, and a stable client-only `exportKey`. Its current upstream source identifies RFC 9807 and uses `opaque-ke` 4.0.0. The upstream security page references a 7ASecurity penetration test/white-box review; the scope and tested revision must be checked before relying on that report for a pinned package.
+The exact upstream source reviewed is Serenity Kit OPAQUE 1.1.1. Its JavaScript API provides client registration/login, server registration/login, and a stable client-only `exportKey`. The upstream Rust core uses `opaque-ke` 4.0.0 and identifies RFC 9807. The project references a 7ASecurity penetration test/white-box review; before production reliance, verify the report's scope and tested revision against the exact pinned source.
 
-The candidate is **not approved for the Cloudflare Worker yet**. Its published architecture inlines the Wasm payload as base64. The upstream build template initializes the generated wasm-bindgen wrapper from that inline payload, and its Rollup build uses an auto-inline Wasm plugin. Cloudflare Workers prohibit compiling or instantiating WebAssembly from a byte buffer; they accept precompiled `WebAssembly.Module` assets imported by the Worker. Therefore the documented npm bundle cannot be assumed to run in the account Worker, even though the browser-side bundle is designed for bundlers.
+The published npm bundle is designed to inline the Wasm payload as base64 and initialize it from bytes. That default loader is not suitable for Cloudflare Workers. However, this does **not** make the protocol or its Wasm core inherently incompatible with Workers:
 
-This is a runtime-loader incompatibility, not evidence that OPAQUE itself is incompatible with Cloudflare. A possible next proof is a small, isolated adapter build that keeps the reviewed `opaque-ke` core and wasm-bindgen API but imports the generated `.wasm` as a precompiled Worker module instead of embedding base64. That adapter must be reproducible, pinned, reviewed for changes to upstream glue, and tested on the actual Workers runtime. Do not hand-roll or fork protocol primitives.
+- Cloudflare Wrangler supports importing a `.wasm` file as a precompiled `WebAssembly.Module`.
+- The `wasm-bindgen --target web` initializer accepts a precompiled `WebAssembly.Module`.
+- The upstream Rust crate can therefore be built into a standalone Wasm artifact, with generated glue initialized from a static Worker module import rather than the published package's inline-byte loader.
 
-The same pinned protocol suite must then pass:
-- Cloudflare Worker server registration, login, server setup persistence, and concurrent request behavior.
-- Browser client registration/login and stable `exportKey`.
-- Android Capacitor WebView client registration/login and stable `exportKey`.
-- Negative cases: wrong PIN, altered messages, wrong account identifier, replayed login completion, expired challenge, and server setup mismatch.
-- Interoperability: browser and Android clients must authenticate against the same Worker registration and recover identical client export keys; the Worker must never receive the PIN or client export key.
-- Production key-stretching configuration, realistic low-memory Android performance, package provenance, audit scope, and dependency pinning.
-- Rate limits and anti-automation controls for a six-digit PIN. OPAQUE does not remove online brute-force risk.
+The proposed adapter is a build-time/runtime packaging change only: pin the Serenity source revision and Rust dependency lock; compile the upstream crate for `wasm32-unknown-unknown`; generate `wasm-bindgen --target web` glue using the matching CLI; import the emitted `.wasm` as a Wrangler `CompiledWasm` module; initialize the generated glue with that module. Do not modify OPAQUE protocol primitives, ciphersuite, serialization, or message handling. Do not use dynamic `WebAssembly.compile` or `instantiate` on byte buffers in the Worker.
 
-Do not add the candidate as an application dependency or enable PIN endpoints until this gate passes. If the precompiled-module adapter is not practical, evaluate another maintained, reviewed RFC 9807 implementation with explicit Cloudflare Worker support. Never fall back to draft-era OPAQUE or a plain PIN hash.
+This is a **promising adapter design, not yet a passing compatibility proof**. The Worker runtime must still prove initialization, server setup, registration, login, and export-key agreement. Build-time output must be reproducible and the generated glue must be checked against the pinned upstream source.
 
+#### Required compatibility proof
 
-Use a maintained implementation of a reviewed password-authenticated key exchange (prefer final RFC 9807 OPAQUE) so the six-digit PIN is not stored or used directly as an encryption key. Do not invent protocol primitives or use a plain salted PIN hash as a substitute.
+Use one pinned Serenity source revision and one ciphersuite/configuration for all three runtimes:
 
-Before enabling PIN endpoints, prove the selected implementation works in Cloudflare Workers, Browser, and Android WebView, including registration, login, rate limiting, and stable client/server key agreement. If the existing OPAQUE candidate fails this proof, keep PIN setup disabled and evaluate another maintained, reviewed implementation rather than weakening the protocol.
+- **Cloudflare Worker:** static precompiled Wasm module import; initialize generated server glue; exercise server setup, registration response, login start and login finish under the actual Workers runtime.
+- **Browser:** build the client glue from the same pinned source; exercise registration and login; verify the stable `exportKey`.
+- **Android WebView:** run the same browser client build in the app's actual WebView runtime; exercise registration and login, including secure randomness and realistic device memory/time.
+- **Cross-runtime agreement:** register from browser, log in from Android WebView, and vice versa, against the same Worker registration record. The two clients must derive byte-identical export keys. The Worker must never receive the PIN or client export key.
+- **Negative/security cases:** wrong PIN, altered protocol messages, wrong account identifier, replayed completion, expired challenge, server setup mismatch, concurrent login attempts, and server restart/persistence.
+- **Operational controls:** server setup persisted as a protected secret; registration records stored only in account-scoped Durable Object state; rate limits and anti-automation for six-digit PINs; no PIN/export-key logging; dependency provenance and audit scope; low-memory Android performance.
+- **Protocol settings:** explicitly choose and test the RFC 9807 ciphersuite and Argon2id configuration. Do not silently rely on the library's memory-constrained default without measuring and reviewing it for this six-digit PIN use case.
+
+Do not add a production dependency or enable PIN endpoints until the proof passes. If the adapter cannot be built reproducibly or any runtime fails, evaluate another maintained, reviewed RFC 9807 implementation with explicit support for the affected runtime. Never fall back to draft-era OPAQUE or a plain PIN hash.
+
 
 ### Implementation safety gate
 
@@ -205,4 +210,4 @@ Account setup remains disabled until Dropbox identity verification, the Worker-s
 
 ## Current implementation status
 
-The PR now contains Dropbox OIDC identity verification, a Worker-secret-backed AES-256-GCM account-key envelope, account-bound authenticated context, typed envelope metadata, and a bootstrap helper that generates a random 256-bit ARK and verifies a wrap/unwrap round trip before returning the protected envelope. Unit tests cover round-trip recovery, fresh nonces, wrong-account rejection, tampering, wrong secrets, malformed keys, missing configuration, and bootstrap fail-closed behavior. The old KMS module path is retained only as a deprecated re-export for source compatibility. The Worker secret is not configured in any environment, and no live Cloudflare wrap/unwrap round trip has been performed. The exact Serenity Kit OPAQUE 1.1.0 candidate has been reviewed but is not Worker-compatible as published: its build inlines Wasm bytes, while Workers require precompiled Wasm modules. A custom precompiled-module adapter remains an unproven option. No OPAQUE dependency or PIN endpoint has been added. PIN registration/authentication, cross-runtime proof, persistent account bootstrap endpoint, device enrollment, PIN reset, notifications/cooldown, and client/native integration remain unimplemented. No account can be marked configured or recoverable yet.
+The PR now contains Dropbox OIDC identity verification, a Worker-secret-backed AES-256-GCM account-key envelope, account-bound authenticated context, typed envelope metadata, and a bootstrap helper that generates a random 256-bit ARK and verifies a wrap/unwrap round trip before returning the protected envelope. Unit tests cover round-trip recovery, fresh nonces, wrong-account rejection, tampering, wrong secrets, malformed keys, missing configuration, and bootstrap fail-closed behavior. The old KMS module path is retained only as a deprecated re-export for source compatibility. The Worker secret is not configured in any environment, and no live Cloudflare wrap/unwrap round trip has been performed. The Serenity Kit OPAQUE 1.1.1 source and Worker loading path have been reviewed. Cloudflare supports static precompiled Wasm imports and wasm-bindgen accepts a WebAssembly.Module, so an adapter can be built without changing protocol primitives. The adapter and cross-runtime proof have not yet been implemented or run. No OPAQUE dependency or PIN endpoint has been added. PIN registration/authentication, cross-runtime proof, persistent account bootstrap endpoint, device enrollment, PIN reset, notifications/cooldown, and client/native integration remain unimplemented. No account can be marked configured or recoverable yet.
