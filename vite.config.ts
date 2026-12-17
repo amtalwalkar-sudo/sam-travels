@@ -12,7 +12,7 @@ export default defineConfig(({ mode }) => {
     server: { host: "0.0.0.0" },
     build: { target: "es2022" },
     define: {
-      "import.meta.env.VITE_ACCOUNT_SERVICE_URL": JSON.stringify(accountServiceUrl),
+      __ACCOUNT_SERVICE_URL__: JSON.stringify(accountServiceUrl),
     },
   };
 });
