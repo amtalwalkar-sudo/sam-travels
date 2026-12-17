@@ -81,7 +81,7 @@ export default {
  * DO storage is deliberately not the production OPAQUE server-setup secret store.
  */
 export class OpaqueAccountState {
-  constructor(private readonly ctx: DurableState, _env: Env) {}
+  constructor(private readonly ctx: DurableState, private readonly env: Env) {}
 
   private async serverSetup(): Promise<string> {
     let setup = await this.ctx.storage.get<string>("serverSetup");
@@ -155,10 +155,10 @@ export class OpaqueAccountState {
         const challengeId = crypto.randomUUID();
         const challenge: LoginChallenge = {
           serverLoginState: started.serverLoginState,
-          expiresAt: now + CHALLENGE_TTL_MS,
+          expiresAt: now + Math.max(1_000, Math.min(60_000, Number(this.env.OPAQUE_CHALLENGE_TTL_MS) || CHALLENGE_TTL_MS)),
         };
         await this.ctx.storage.put("challenge:" + challengeId, challenge);
-        return json({ challengeId, loginResponse: started.loginResponse, expiresInMs: CHALLENGE_TTL_MS });
+        return json({ challengeId, loginResponse: started.loginResponse, expiresInMs: Math.max(1_000, Math.min(60_000, Number(this.env.OPAQUE_CHALLENGE_TTL_MS) || CHALLENGE_TTL_MS)) });
       }
 
       if (route === "login/finish") {
