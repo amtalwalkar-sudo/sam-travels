@@ -44,6 +44,11 @@ function decodeBase64Url(value: string): Uint8Array {
   if (encodeBase64Url(bytes) !== value) throw new Error("noncanonical_base64url");
   return bytes;
 }
+function asArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const copy = new Uint8Array(bytes.length);
+  copy.set(bytes);
+  return copy.buffer;
+}
 function additionalData(context: AccountKeyContext): Uint8Array {
   return new TextEncoder().encode([PURPOSE, context.accountId, FORMAT].join(String.fromCharCode(0)));
 }
@@ -68,7 +73,7 @@ function readConfig(config: AccountKeyVaultConfig): { keyId: string; secret: Uin
   }
 }
 async function importWrappingKey(secret: Uint8Array): Promise<CryptoKey> {
-  return crypto.subtle.importKey("raw", secret, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  return crypto.subtle.importKey("raw", asArrayBuffer(secret), { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
 }
 export interface AccountKeyVault {
   wrapAccountKey(ark: Uint8Array, context: AccountKeyContext): Promise<ProtectedAccountKey>;
@@ -83,8 +88,8 @@ export class WorkerSecretAccountKeyVault implements AccountKeyVault {
     const nonce = crypto.getRandomValues(new Uint8Array(NONCE_BYTES));
     const key = await importWrappingKey(secret);
     const encrypted = await crypto.subtle.encrypt(
-      { name: "AES-GCM", iv: nonce, additionalData: additionalData(context), tagLength: 128 },
-      key, ark,
+      { name: "AES-GCM", iv: asArrayBuffer(nonce), additionalData: asArrayBuffer(additionalData(context)), tagLength: 128 },
+      key, asArrayBuffer(ark),
     );
     return {
       format: FORMAT, provider: PROVIDER, keyId, algorithm: ALGORITHM,
@@ -113,8 +118,8 @@ export class WorkerSecretAccountKeyVault implements AccountKeyVault {
     try {
       const key = await importWrappingKey(secret);
       const plaintext = await crypto.subtle.decrypt(
-        { name: "AES-GCM", iv: nonce, additionalData: additionalData(context), tagLength: 128 },
-        key, ciphertext,
+        { name: "AES-GCM", iv: asArrayBuffer(nonce), additionalData: asArrayBuffer(additionalData(context)), tagLength: 128 },
+        key, asArrayBuffer(ciphertext),
       );
       const ark = new Uint8Array(plaintext);
       if (ark.length !== ARK_BYTES) throw new Error("invalid_ark_length");
