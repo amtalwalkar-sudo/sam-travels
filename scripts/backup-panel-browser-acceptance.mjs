@@ -57,6 +57,8 @@ try {
   browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
   const context = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
   const page = await context.newPage();
+  page.on("pageerror", error => console.log("[backup-acceptance] page error:", error.message));
+  page.on("console", message => { if (message.type() === "error") console.log("[backup-acceptance] browser console error:", message.text()); });
 
   await page.route("https://account.example/**", async (route) => {
     if (route.request().method() === "OPTIONS") {
