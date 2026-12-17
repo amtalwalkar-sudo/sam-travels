@@ -173,6 +173,28 @@ A dedicated KMS may be considered later only if the threat model or operational 
 
 ### PIN protocol compatibility gate
 
+Use a maintained implementation of final RFC 9807 OPAQUE so the six-digit PIN is not stored or used directly as an encryption key. Do not invent protocol primitives or use a plain salted PIN hash as a substitute.
+
+#### Candidate review: Serenity Kit OPAQUE 1.1.0
+
+The exact npm candidate reviewed is `@serenity-kit/opaque@1.1.0`. Its documented API provides client registration/login, server registration/login, and a stable client-only `exportKey`. Its current upstream source identifies RFC 9807 and uses `opaque-ke` 4.0.0. The upstream security page references a 7ASecurity penetration test/white-box review; the scope and tested revision must be checked before relying on that report for a pinned package.
+
+The candidate is **not approved for the Cloudflare Worker yet**. Its published architecture inlines the Wasm payload as base64. The upstream build template initializes the generated wasm-bindgen wrapper from that inline payload, and its Rollup build uses an auto-inline Wasm plugin. Cloudflare Workers prohibit compiling or instantiating WebAssembly from a byte buffer; they accept precompiled `WebAssembly.Module` assets imported by the Worker. Therefore the documented npm bundle cannot be assumed to run in the account Worker, even though the browser-side bundle is designed for bundlers.
+
+This is a runtime-loader incompatibility, not evidence that OPAQUE itself is incompatible with Cloudflare. A possible next proof is a small, isolated adapter build that keeps the reviewed `opaque-ke` core and wasm-bindgen API but imports the generated `.wasm` as a precompiled Worker module instead of embedding base64. That adapter must be reproducible, pinned, reviewed for changes to upstream glue, and tested on the actual Workers runtime. Do not hand-roll or fork protocol primitives.
+
+The same pinned protocol suite must then pass:
+- Cloudflare Worker server registration, login, server setup persistence, and concurrent request behavior.
+- Browser client registration/login and stable `exportKey`.
+- Android Capacitor WebView client registration/login and stable `exportKey`.
+- Negative cases: wrong PIN, altered messages, wrong account identifier, replayed login completion, expired challenge, and server setup mismatch.
+- Interoperability: browser and Android clients must authenticate against the same Worker registration and recover identical client export keys; the Worker must never receive the PIN or client export key.
+- Production key-stretching configuration, realistic low-memory Android performance, package provenance, audit scope, and dependency pinning.
+- Rate limits and anti-automation controls for a six-digit PIN. OPAQUE does not remove online brute-force risk.
+
+Do not add the candidate as an application dependency or enable PIN endpoints until this gate passes. If the precompiled-module adapter is not practical, evaluate another maintained, reviewed RFC 9807 implementation with explicit Cloudflare Worker support. Never fall back to draft-era OPAQUE or a plain PIN hash.
+
+
 Use a maintained implementation of a reviewed password-authenticated key exchange (prefer final RFC 9807 OPAQUE) so the six-digit PIN is not stored or used directly as an encryption key. Do not invent protocol primitives or use a plain salted PIN hash as a substitute.
 
 Before enabling PIN endpoints, prove the selected implementation works in Cloudflare Workers, Browser, and Android WebView, including registration, login, rate limiting, and stable client/server key agreement. If the existing OPAQUE candidate fails this proof, keep PIN setup disabled and evaluate another maintained, reviewed implementation rather than weakening the protocol.
@@ -183,4 +205,4 @@ Account setup remains disabled until Dropbox identity verification, the Worker-s
 
 ## Current implementation status
 
-The PR now contains Dropbox OIDC identity verification, a Worker-secret-backed AES-256-GCM account-key envelope, account-bound authenticated context, typed envelope metadata, and a bootstrap helper that generates a random 256-bit ARK and verifies a wrap/unwrap round trip before returning the protected envelope. Unit tests cover round-trip recovery, fresh nonces, wrong-account rejection, tampering, wrong secrets, malformed keys, missing configuration, and bootstrap fail-closed behavior. The old KMS module path is retained only as a deprecated re-export for source compatibility. The Worker secret is not configured in any environment, and no live Cloudflare wrap/unwrap round trip has been performed. PIN registration/authentication, cross-runtime OPAQUE proof, persistent account bootstrap endpoint, device enrollment, PIN reset, notifications/cooldown, and client/native integration are not yet implemented. No account can be marked configured or recoverable yet.
+The PR now contains Dropbox OIDC identity verification, a Worker-secret-backed AES-256-GCM account-key envelope, account-bound authenticated context, typed envelope metadata, and a bootstrap helper that generates a random 256-bit ARK and verifies a wrap/unwrap round trip before returning the protected envelope. Unit tests cover round-trip recovery, fresh nonces, wrong-account rejection, tampering, wrong secrets, malformed keys, missing configuration, and bootstrap fail-closed behavior. The old KMS module path is retained only as a deprecated re-export for source compatibility. The Worker secret is not configured in any environment, and no live Cloudflare wrap/unwrap round trip has been performed. The exact Serenity Kit OPAQUE 1.1.0 candidate has been reviewed but is not Worker-compatible as published: its build inlines Wasm bytes, while Workers require precompiled Wasm modules. A custom precompiled-module adapter remains an unproven option. No OPAQUE dependency or PIN endpoint has been added. PIN registration/authentication, cross-runtime proof, persistent account bootstrap endpoint, device enrollment, PIN reset, notifications/cooldown, and client/native integration remain unimplemented. No account can be marked configured or recoverable yet.
