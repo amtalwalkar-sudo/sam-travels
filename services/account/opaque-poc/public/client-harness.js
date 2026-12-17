@@ -58,6 +58,19 @@ async function login(value = readPin()) {
   const prepared = await prepare(value);
   return prepared.status === 200 ? complete(prepared) : prepared;
 }
+async function expiredCompletion() {
+  const prepared = await prepare();
+  if (prepared.status !== 200) return prepared;
+  await new Promise(resolve => setTimeout(resolve, 3_500));
+  return post("login/finish", { challengeId: prepared.challengeId, finishLoginRequest: prepared.finishLoginRequest });
+}
+async function rateLimit() {
+  const results = await Promise.all(Array.from({ length: 22 }, () => {
+    const started = opaque.startClientLogin({ password: readPin() });
+    return post("login/start", { startLoginRequest: started.startLoginRequest });
+  }));
+  return results.filter(result => result.status === 429).length;
+}
 async function replay() {
   if (!lastCompletion) throw new Error("no_completed_login");
   return post("login/finish", lastCompletion);
@@ -69,7 +82,7 @@ async function concurrentCompletion() {
   const results = await Promise.all([post("login/finish", payload), post("login/finish", payload)]);
   return results.map(item => item.status).sort((a,b) => a-b);
 }
-window.opaqueHarness = { register, login, replay, concurrentCompletion, prepare, complete };
+window.opaqueHarness = { register, login, replay, concurrentCompletion, expiredCompletion, rateLimit, prepare, complete };
 document.querySelector("#register").addEventListener("click", async () => {
   try { output.textContent = JSON.stringify(await register()); } catch { output.textContent = "Registration failed"; }
 });
