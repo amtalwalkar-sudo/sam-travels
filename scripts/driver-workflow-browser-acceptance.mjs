@@ -346,8 +346,29 @@ try {
     return rows.find(event => event.command.eventType === "shift_end" &&
       event.command.odometer?.readingKm === 1010) ?? null;
   });
-  assert.ok(shiftEndEvent?.gps?.fixAt, "End Shift must commit its own event-scoped GPS evidence");
+  assert.ok(shiftEndEvent, "End Shift must commit its own immutable business event");
   assert.equal(shiftEndEvent.command.odometer.readingKm, 1010, "End Shift must persist the submitted authoritative odometer");
+  // Driver GPS is deliberately persisted in an event-scoped sidecar, not copied
+  // into the immutable Work event. Wait for asynchronous acquisition to verify it.
+  await page.waitForFunction(async eventId => {
+    const request = indexedDB.open("sam-travels-browser");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const rows = await new Promise((resolve, reject) => {
+      const read = db.transaction("records", "readonly").objectStore("records").getAll();
+      read.onsuccess = () => resolve(read.result);
+      read.onerror = () => reject(read.error);
+    });
+    db.close();
+    const evidence = rows.find(item => item.id === "location-evidence:driver_event:" + eventId)?.data;
+    return evidence?.status === "verified" && Boolean(evidence.gps?.fixAt);
+  }, shiftEndEvent.eventId, { timeout: 15000 });
+  const shiftEndEvidence = (await readBrowserRecords(page)).find(
+    row => row.id === "location-evidence:driver_event:" + shiftEndEvent.eventId,
+  )?.data;
+  assert.ok(shiftEndEvidence?.gps?.fixAt, "End Shift must persist verified GPS in its own event-scoped sidecar");
   await page.waitForFunction(async expected => {
     const request = indexedDB.open("sam-travels-browser");
     const db = await new Promise((resolve, reject) => {
@@ -364,7 +385,7 @@ try {
     return row?.data?.fixAt === expected.fixAt && row?.data?.createdAt === expected.createdAt;
   }, {
     eventId: shiftEndEvent.eventId,
-    fixAt: shiftEndEvent.gps.fixAt,
+    fixAt: shiftEndEvidence.gps.fixAt,
     createdAt: shiftEndEvent.committedAt,
   }, { timeout: 15000 });
   const shiftEndEnrichment = (await readBrowserRecords(page)).find(
@@ -372,7 +393,7 @@ try {
   );
   assert.deepEqual(
     [shiftEndEnrichment?.data?.fixAt, shiftEndEnrichment?.data?.createdAt],
-    [shiftEndEvent.gps.fixAt, shiftEndEvent.committedAt],
+    [shiftEndEvidence.gps.fixAt, shiftEndEvent.committedAt],
     "End Shift GPS evidence must reach Timeline enrichment without changing its event timestamp",
   );
 
