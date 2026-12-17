@@ -215,7 +215,11 @@ try {
   await connect.waitFor({ state: "visible" });
 
   await page.getByRole("button", { name: "Connect Dropbox", exact: true }).click();
-  await page.waitForURL((url) => url.searchParams.has("code") && url.searchParams.has("state"));
+  try {
+    await page.waitForURL((url) => url.searchParams.has("code") && url.searchParams.has("state"), { timeout: 8000 });
+  } catch {
+    throw new Error("Dropbox authorization redirect did not start; BackupPanel message: " + await page.locator(".backup-message").innerText());
+  }
   // OAuth returns through a full-page navigation, which resets the shell's
   // transient Settings-open state. Reopen Settings so BackupPanel mounts and
   // consumes the callback query before asserting the connection attempt.
