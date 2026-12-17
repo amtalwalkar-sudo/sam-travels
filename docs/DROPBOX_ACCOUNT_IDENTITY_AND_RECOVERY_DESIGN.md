@@ -63,12 +63,16 @@ The approved reset policy is Dropbox-account-based reset with notification, cool
 
 Dropbox account control is the ultimate recovery authority. A takeover of the Dropbox account can therefore enable a reset; notification and cooldown provide warning and response time but do not eliminate this risk.
 
-A reset must be able to recover the ARK even when the old PIN is forgotten. This requires a protected server-side recovery authority (for example, KMS-wrapped escrow). Treat that service as a highly trusted security boundary:
-- Restrict decryption permissions to the account-recovery workload.
-- Use workload identity federation and short-lived credentials where supported; do not commit cloud access keys.
-- Audit recovery operations without logging secrets.
-- Never return or persist plaintext ARK beyond the minimum in-memory operation needed to create the new envelope.
-- Document service/KMS compromise and disaster-recovery consequences.
+A reset must be able to recover the ARK even when the old PIN is forgotten. This requires server-side recovery escrow because Dropbox ownership must still permit recovery after the old PIN is forgotten. Keep the first implementation inside the existing Cloudflare account Worker; do not add AWS, Google Cloud, Akeyless, or a separate KMS subscription.
+
+For the minimal implementation:
+- Generate a random 256-bit server wrapping secret and configure it as a Cloudflare Worker secret. It must never be stored in Durable Object data, Dropbox, source control, or application configuration.
+- Use a versioned AES-256-GCM envelope with a fresh random nonce and bind the verified Dropbox account ID plus a fixed purpose string as authenticated context.
+- Store only ciphertext, nonce, and non-secret key-version metadata. Keep plaintext ARK in memory only for the minimum recovery operation and never log it.
+- The Worker secret is a server-side trust anchor, not a dedicated KMS or equivalent to hardware-backed isolation. Worker code can access it; compromise of the Cloudflare account, deployment pipeline, or runtime could expose recovery authority. Document this trade-off plainly.
+- Support key-version metadata and a deliberate rotation procedure. Never silently replace a wrapping secret while accounts depend on it.
+- If the secret is absent, malformed, or the envelope cannot be verified, setup and recovery fail closed.
+- Audit recovery operations using non-secret event IDs and coarse outcomes only.
 
 The account service must be separate from the existing geocoder Worker. The geocoder has a different purpose and trust boundary.
 
@@ -92,7 +96,7 @@ Forgotten-PIN reset verifies Dropbox identity, creates a recovery transaction, s
 | --- | --- |
 | Dropbox | Encrypted backup archives and non-secret versioned account-envelope metadata |
 | Account service | Verified Dropbox account ID, OPAQUE registration, recovery transaction state, rate-limit state |
-| KMS | Server-side wrapping key / protected escrow boundary |
+| Cloudflare Worker secret | Server-side ARK wrapping secret; accessible to the account Worker only |
 | Browser vault | Local Dropbox OAuth credentials and device session material |
 | Android Keystore | Local Dropbox OAuth credentials and device session material |
 | Logs/analytics | Non-secret event IDs and coarse failure categories only |
@@ -112,7 +116,7 @@ Do not store plaintext PIN, ARK, Dropbox tokens, backup plaintext, or unwrapped 
 ## Implementation slices
 
 1. **Dropbox identity slice:** OIDC authorization, server-issued nonce, ID-token verification, stable account-ID binding, account-switching tests, and Browser/Android PKCE acceptance. No PIN or ARK provisioning until server-side identity verification is working.
-2. **Account-key bootstrap:** dedicated account Worker, per-account durable state, KMS-backed recovery authority, ARK provisioning, versioned envelope, and end-to-end setup verification.
+2. **Account-key bootstrap:** dedicated account Worker, per-account durable state, Cloudflare Worker-secret-backed recovery envelope, ARK provisioning, versioned envelope, and end-to-end setup verification.
 3. **PIN lifecycle:** final OPAQUE registration/authentication, PIN change, cooldown-based Dropbox-only reset, notifications, replay/concurrency protection.
 4. **Client integration:** Browser vault, Android Keystore, native background worker, backup panel UX, and no-recovery-key UI.
 5. **Security and compatibility acceptance:** cross-platform tests, failure injection, KMS/service outages, backup restore, and confirmation that v1/v2 readers remain unchanged.
@@ -129,7 +133,7 @@ Do not store plaintext PIN, ARK, Dropbox tokens, backup plaintext, or unwrapped 
 - Concurrent/replayed reset requests cannot overwrite newer key-envelope versions.
 - Android background backup can use protected account key material after the app is closed, without putting secrets in WorkManager input.
 - Existing v1/v2 backup readers and golden fixtures continue to pass.
-- Setup fails closed if identity verification, KMS, envelope verification, or account service is unavailable.
+- Setup fails closed if identity verification, the configured Worker wrapping secret, envelope verification, or account service is unavailable.
 - No account setup is considered complete until a test backup can be decrypted after a simulated fresh-device recovery.
 
 ## Explicit non-goals
@@ -150,40 +154,32 @@ Do not store plaintext PIN, ARK, Dropbox tokens, backup plaintext, or unwrapped 
 - Future synchronization must use explicit per-object revisions/conflict handling. Dropbox backup archives remain immutable backup objects; they are not repurposed as a live sync database.
 - Full synchronization, conflict resolution UI, and live multi-device data replication are explicitly deferred.
 
-## KMS implementation gate
+## Minimal recovery-key protection (no separate KMS)
 
-`services/account/src/kms.ts` defines the provider-neutral, fail-closed account-key KMS contract. It is not itself a KMS provider or a production encryption implementation.
+The first implementation deliberately avoids a separate KMS account, subscription, or cloud billing setup. It uses a Cloudflare Worker secret as a server-side wrapping secret for the account ARK.
 
-- Do not put the wrapping key in Worker secrets, Secrets Store, Durable Object storage, or application configuration.
-- Do not mark account setup complete until a dedicated external KMS provider is selected, configured, and its wrap/unwrap round trip is verified.
-- The KMS provider must support workload authentication without a long-lived credential embedded in the account Worker, account-bound authenticated encryption context, audit events, key rotation/versioning, and documented availability/recovery behavior.
-- The account Worker may receive the ARK only for the minimum in-memory operation needed to wrap/unwrap it; the KMS master/wrapping key itself must never leave the provider.
-- The provider choice remains open. Cloudflare is approved as the account/recovery runtime, not as a replacement KMS. Akeyless is only a candidate pending confirmation that the free plan supports the required workload-authentication flow and production-safe service use.
+This is a simpler and less isolated security boundary than a dedicated KMS. It protects the ARK from exposure through ordinary Durable Object records and Dropbox backup storage, but it does not protect against compromise of the Cloudflare account, Worker deployment pipeline, or Worker runtime. The Worker can access the wrapping secret. This limitation must be documented; do not describe this design as equivalent to KMS or hardware-backed key protection.
 
-## Provider compatibility decision (checked 2026-12-18)
+Requirements:
+- Generate a high-entropy wrapping secret outside the application and configure it as a Cloudflare Worker secret. Never commit it, expose it to clients, or store it in Durable Object data.
+- Use AES-256-GCM with a fresh random nonce for each envelope. Bind the verified Dropbox account ID and a fixed purpose string as authenticated additional data.
+- Persist only the encrypted ARK envelope and non-secret version metadata. Never persist plaintext ARK or PIN.
+- Keep a key-version identifier in each envelope. Rotation must preserve the ability to open existing envelopes until they have been safely rewrapped; never replace the secret blindly.
+- Limit use of the secret to the account Worker and keep plaintext ARK in memory only for the shortest possible operation.
+- Missing configuration, invalid authentication tags, account-context mismatch, or service failure must fail closed.
+- Keep recovery audit events free of PINs, ARKs, tokens, and ciphertext.
 
-Cloudflare is approved as the account/recovery runtime. It is not the KMS.
-
-Provider checks:
-- **Akeyless Free:** includes one DFC/Classic encryption key and API-key authentication, but excludes OAuth2/JWT and SAML/OIDC/LDAP authentication, excludes Multi-Cloud KMS, and retains only three days of audit logs. Akeyless explicitly says API-key authentication is not recommended for production. This does not meet the production workload-identity requirement; do not deploy it using a permanent API key as a workaround.
-- **Google Cloud KMS via Cloudflare federation:** technically compatible. Cloudflare's federated credential binding can call Google APIs using short-lived credentials that are not exposed to Worker code. However, Google Cloud KMS requires a billing-enabled Google Cloud project. It therefore does not satisfy the user's no-payment-details constraint unless the user separately approves creating/enabling billing.
-- **AWS KMS via Cloudflare federation:** technically compatible but requires an AWS account and billing setup; it does not satisfy the user's previously stated no-AWS/no-card constraint.
-- **Cloudflare Secrets Store / Worker secrets:** not a KMS. Worker code can read those values; do not use them to hold the master wrapping key.
-
-**Decision:** no provider currently verified meets all three requirements simultaneously: dedicated KMS, Cloudflare-native workload identity without a permanent Worker API key, and no payment details / paid cloud account. Do not select Akeyless Free as a production workaround. Do not configure Google Cloud or AWS billing without explicit user approval.
+A dedicated KMS may be considered later only if the threat model or operational needs justify the additional cost and setup. It is not a prerequisite for the initial product.
 
 ### PIN protocol compatibility gate
 
-OPAQUE must implement final RFC 9807, not an obsolete draft. The current candidate ecosystem includes `opaque-ke` (Rust) and `@serenity-kit/opaque` (WASM wrapper), but the package's published documentation contains mixed historical statements about RFC finalization, and Cloudflare Workers restrict dynamic WebAssembly compilation/instantiation. Before adding it as a production dependency, run a small compatibility proof against the exact pinned package version in:
-- Cloudflare Workers (server-side registration/login),
-- Browser (client registration/login),
-- Android WebView (client registration/login).
+Use a maintained implementation of a reviewed password-authenticated key exchange (prefer final RFC 9807 OPAQUE) so the six-digit PIN is not stored or used directly as an encryption key. Do not invent protocol primitives or use a plain salted PIN hash as a substitute.
 
-The proof must establish final RFC 9807 conformance, compatible WASM loading, stable export-key behavior, and cross-runtime registration/login interoperability. Do not implement OPAQUE primitives manually or store a PIN hash as a substitute.
+Before enabling PIN endpoints, prove the selected implementation works in Cloudflare Workers, Browser, and Android WebView, including registration, login, rate limiting, and stable client/server key agreement. If the existing OPAQUE candidate fails this proof, keep PIN setup disabled and evaluate another maintained, reviewed implementation rather than weakening the protocol.
 
 ### Implementation safety gate
 
-Until a KMS provider is explicitly selected and a deployed wrap/unwrap round trip succeeds using Cloudflare workload identity, account setup remains disabled. Until the OPAQUE cross-runtime proof passes, PIN registration/login endpoints remain disabled. Until both pass, no ARK may be provisioned, no account may be marked active, and no backup may rely on the new account-key path.
+Account setup remains disabled until Dropbox identity verification, the Worker-secret-backed envelope wrap/unwrap round trip, and the selected PIN protocol's cross-runtime proof all pass. No account may be marked active and no backup may rely on the new account-key path before those checks succeed.
 
 ## Current implementation status
 
