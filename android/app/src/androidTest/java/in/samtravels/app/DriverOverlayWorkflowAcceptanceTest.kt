@@ -117,13 +117,16 @@ class DriverOverlayWorkflowAcceptanceTest : DriverOverlayServicePresentationTest
                         swipeAt(ui, bounds.left + 6, bounds.centerY(), bounds.right - 6, bounds.centerY())
                     }
 
-                    val gpsRequestStarted = waitUntil(10_000) {
+                    val gpsRequestStarted = waitUntil(15_000) {
+                        val intent = DriverWorkflowStore.listIntents(db).lastOrNull {
+                            it.optJSONObject("command")?.optString("eventType") == eventType
+                        }
+                        val eventId = intent?.optJSONObject("command")?.optString("eventId").orEmpty()
                         locationSource.requestCount == requestsBefore + 1 &&
                             locationSource.listener != null &&
-                            DriverWorkflowStore.listIntents(db).any { intent ->
-                                intent.optJSONObject("command")?.optString("eventType") == eventType &&
-                                    intent.optString("status") == "pending_location"
-                            }
+                            intent?.optString("status") == "recorded" &&
+                            LocationEvidenceStore.getDriverEvent(db, eventId)?.optString("status") == "pending" &&
+                            DriverWorkflowStore.snapshot(db).optString("state") == nextState
                     }
                     if (!gpsRequestStarted) {
                         val eventIntents = DriverWorkflowStore.listIntents(db).filter { intent ->
@@ -149,7 +152,7 @@ class DriverOverlayWorkflowAcceptanceTest : DriverOverlayServicePresentationTest
                     }
                     val intent = DriverWorkflowStore.listIntents(db).last { row ->
                         row.optJSONObject("command")?.optString("eventType") == eventType &&
-                            row.optString("status") == "pending_location"
+                            row.optString("status") == "recorded"
                     }
                     val command = intent.getJSONObject("command")
                     val eventId = command.getString("eventId")
@@ -176,9 +179,12 @@ class DriverOverlayWorkflowAcceptanceTest : DriverOverlayServicePresentationTest
                     InstrumentationRegistry.getInstrumentation().runOnMainSync {
                         locationSource.deliver(fix)
                     }
-                    assertTrue("$eventType commits only after its own GPS fix", waitUntil(10_000) {
+                    assertTrue("$eventType business transition commits before its independent GPS fix", waitUntil(10_000) {
                         DriverWorkflowStore.snapshot(db).optString("state") == nextState &&
                             DriverWorkflowStore.listEvents(db).size == initialEventCount + index + 1
+                    })
+                    assertTrue("$eventType sidecar verifies independently without replaying the event", waitUntil(15_000) {
+                        LocationEvidenceStore.getDriverEvent(db, eventId)?.optString("status") == "verified"
                     })
                     if (locationSource.requestCount != requestsBefore + 1) {
                         val serviceDiagnostics = shell(ui, "logcat -d -v brief | grep -E 'DriverOverlayService|OverlayGpsFake' | tail -n 40")
@@ -207,10 +213,12 @@ class DriverOverlayWorkflowAcceptanceTest : DriverOverlayServicePresentationTest
                         assertEquals("completed", data.getString("status"))
                         assertEquals(eventId, data.getString("completedEventId"))
                     }
-                    val gps = event.getJSONObject("gps")
+                    val evidence = LocationEvidenceStore.getDriverEvent(db, eventId)!!
+                    val gps = evidence.getJSONObject("gps")
                     assertEquals(eventType, event.getJSONObject("command").getString("eventType"))
-                    assertTrue("Each accepted event has a distinct fix timestamp", fixTimes.add(gps.getString("fixAt")))
-                    assertTrue("Each accepted event has a distinct location", latitudes.add(gps.getDouble("latitude")))
+                    assertTrue("Immutable Work event must not absorb independently verified GPS", !event.has("gps"))
+                    assertTrue("Each accepted sidecar has a distinct fix timestamp", fixTimes.add(gps.getString("fixAt")))
+                    assertTrue("Each accepted sidecar has a distinct location", latitudes.add(gps.getDouble("latitude")))
                     assertEquals(fix.latitude, gps.getDouble("latitude"), 0.000001)
                     if (eventType == "cancel_ride") {
                         setText(ui, "Required cancellation fee in rupees", "0")
