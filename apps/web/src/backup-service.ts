@@ -17,9 +17,8 @@ export interface DropboxBackupSession {
 
 /** Public Dropbox OAuth client configuration; never a Dropbox password or secret. */
 export const DROPBOX_CLIENT_ID = import.meta.env.VITE_DROPBOX_CLIENT_ID || "562zf2pfzsqx60x";
-declare const __ACCOUNT_SERVICE_URL__: string;
-export const ACCOUNT_SERVICE_URL = typeof __ACCOUNT_SERVICE_URL__ !== "undefined"
-  ? __ACCOUNT_SERVICE_URL__
+export const ACCOUNT_SERVICE_URL = import.meta.env.MODE === "acceptance"
+  ? "https://account.example"
   : import.meta.env.VITE_ACCOUNT_SERVICE_URL || "";
 
 /** Create Dropbox integration with Android Keystore or a managed encrypted browser vault. */
