@@ -96,8 +96,12 @@ export class DropboxBackupClient {
       if (tokens.token_type.toLowerCase() !== "bearer" || !tokens.refresh_token || !tokens.access_token) {
         throw new Error("dropbox_oauth_invalid_token_response");
       }
+      if (pending.identityChallenge && !tokens.id_token) throw new Error("dropbox_oidc_id_token_missing");
       await this.saveTokens(tokens);
       await this.vault.remove(PENDING_KEY);
+      return pending.identityChallenge
+        ? { transactionId: pending.identityChallenge.transactionId, idToken: tokens.id_token! }
+        : undefined;
     });
   }
 
