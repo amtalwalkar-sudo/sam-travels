@@ -32,7 +32,8 @@ type OidcClaims = {
   nbf?: unknown;
   nonce?: unknown;
 };
-type Jwks = { keys?: JsonWebKey[] & Array<{ kid?: string; alg?: string; use?: string }> };
+type DropboxJwk = JsonWebKey & { kid?: string; alg?: string; use?: string };
+type Jwks = { keys?: DropboxJwk[] };
 
 const DROPBOX_ISSUER = "https://www.dropbox.com";
 const DROPBOX_JWKS = "https://www.dropbox.com/.well-known/jwks";
@@ -139,7 +140,7 @@ async function verifyDropboxIdToken(
   const valid = await crypto.subtle.verify(
     "RSASSA-PKCS1-v1_5",
     publicKey,
-    base64UrlBytes(parts[2]),
+    Uint8Array.from(base64UrlBytes(parts[2])),
     new TextEncoder().encode(parts[0] + "." + parts[1]),
   );
   if (!valid) throw new Error("oidc_invalid_signature");
