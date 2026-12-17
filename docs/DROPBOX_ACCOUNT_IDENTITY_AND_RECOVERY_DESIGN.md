@@ -8,6 +8,18 @@ Sam Travels uses the driver's existing Dropbox account as the account identity. 
 
 This is a brand-new setup. There are no existing backup archives or device recovery keys that need to be migrated. Do not implement legacy-key enrollment or historical-key inventory as part of initial account setup.
 
+## User-visible experience (approved)
+
+Keep the driver's experience to the following:
+
+- First setup: connect Dropbox and choose one six-digit PIN.
+- Normal use: backups continue automatically to Dropbox; no routine PIN prompt and no recovery-key handling.
+- New phone: sign in to the same Dropbox account, enter the PIN, and restore.
+- Forgotten PIN: sign in to the original Dropbox account, verify ownership, choose a new six-digit PIN, and restore. No recovery key, separate recovery account, or manual key entry.
+- PIN change: authenticate with the current PIN and choose a new one. Re-protect the same ARK; do not rewrite backup archives.
+
+Notification, a short cancellation window, rate limits, and replay/concurrency protection are behind-the-scenes safeguards for forgotten-PIN reset. They must not introduce a recovery key or another account into the driver's recovery flow. Dropbox account takeover remains a recovery risk and must be stated clearly in security documentation.
+
 ## Identity
 
 Use Dropbox OpenID Connect (OIDC), not email address or display name, as the identity proof.
