@@ -149,14 +149,13 @@ class DriverWorkflowCapacitorBridgeTest {
         val driverId = "coordinator-driver-$runId"
         val personId = "coordinator-person-$runId"
         val assignmentId = "coordinator-assignment-$runId"
-        val tripId = "coordinator-trip-$runId"
         val tripCreateEventId = "coordinator-trip-create-$runId"
+        val tripId = tripCreateEventId
         val rideStartEventId = "coordinator-ride-start-$runId"
         val blockedRotationEventId = "coordinator-rotation-blocked-$runId"
         val rideEndEventId = "coordinator-ride-end-$runId"
         val shiftId = "coordinator-shift-$runId"
-        val shiftStartKm = 45_000L
-        val shiftStartOdometerKm = shiftStartKm
+        val shiftStartOdometerKm = 45_000L
         val localNow = java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
         var boundary = localNow.withHour(4).withMinute(0).withSecond(0).withNano(0)
         if (boundary.isAfter(localNow)) boundary = boundary.minusDays(1)
