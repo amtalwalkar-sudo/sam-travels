@@ -154,7 +154,6 @@ class DriverWorkflowCapacitorBridgeTest {
         val sourceCreatedAt = boundary.minusHours(2).toInstant().toString()
         val rotationEventId = "coordinator-shift-rotate-$runId"
         var activity: MainActivity? = null
-
         try {
             DriverWorkflowIdentityTestFixtures.seedOperatingPair(
                 database, driverId, personId, vehicleRegistration,
@@ -185,7 +184,6 @@ class DriverWorkflowCapacitorBridgeTest {
             database.records().put(StoredRecord(
                 "driver-state", JSONObject().put("value", state).toString(), 1, startedAt,
             ))
-
             val launchedActivity = instrumentation.startActivitySync(
                 Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             ) as MainActivity
@@ -198,7 +196,6 @@ class DriverWorkflowCapacitorBridgeTest {
                 "The Room replay integration must run on the Android Capacitor platform",
                 awaitJavascript(launchedActivity, "window.Capacitor?.isNativePlatform?.() === true", 5_000),
             )
-
             fun command(eventId: String, eventType: String, priorState: String, revision: Int,
                 odometer: JSONObject? = null, rotation: JSONObject? = null): JSONObject {
                 val transitionAt = java.time.Instant.now().toString()
