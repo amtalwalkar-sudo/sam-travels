@@ -70,7 +70,7 @@ function accountServiceEndpoint(baseUrl: string, path: string): string {
 
 export async function requestDropboxIdentityChallenge(baseUrl: string): Promise<{ transactionId: string; nonce: string }> {
   if (!baseUrl.trim()) throw new Error("account_identity_service_not_configured");
-  const response = await accountGateway.fetch(accountServiceEndpoint(baseUrl, "/identity/challenge"), {
+  const response = await accountGateway.request(accountServiceEndpoint(baseUrl, "/identity/challenge"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     cache: "no-store",
@@ -89,7 +89,7 @@ export async function verifyDropboxIdentity(
   proof: DropboxIdentityProof,
 ): Promise<{ accountId: string; verifiedAt: string }> {
   if (!baseUrl.trim()) throw new Error("account_identity_service_not_configured");
-  const response = await accountGateway.fetch(accountServiceEndpoint(baseUrl, "/identity/verify"), {
+  const response = await accountGateway.request(accountServiceEndpoint(baseUrl, "/identity/verify"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     cache: "no-store",
