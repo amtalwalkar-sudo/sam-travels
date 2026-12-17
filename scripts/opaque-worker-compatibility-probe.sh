@@ -13,12 +13,12 @@ git clone --filter=blob:none https://github.com/serenity-kit/opaque.git "$SOURCE
 git -C "$SOURCE_DIR" checkout --detach "$UPSTREAM_REV"
 
 rustup target add wasm32-unknown-unknown
-cargo build --locked --manifest-path "$SOURCE_DIR/Cargo.toml" \
+cargo build --manifest-path "$SOURCE_DIR/Cargo.toml" \
   --target wasm32-unknown-unknown --release --target-dir "$TARGET_DIR"
 
 # The CLI version must match the wasm-bindgen crate resolved by the pinned
 # upstream Cargo.lock. Keep this explicit rather than using an unpinned latest.
-cargo install wasm-bindgen-cli --version 0.2.106 --locked --force
+cargo install wasm-bindgen-cli --version 0.2.108 --locked --force
 wasm-bindgen --target web --out-dir "$POC_DIR" --out-name opaque \
   "$TARGET_DIR/wasm32-unknown-unknown/release/opaque.wasm"
 
@@ -33,7 +33,7 @@ cleanup() {
 trap cleanup EXIT
 
 for attempt in $(seq 1 60); do
-  if curl --silent --fail http://127.0.0.1:8791/ >/dev/null 2>&1; then
+  if [[ "$(curl --silent --output /dev/null --write-out "%{http_code}" http://127.0.0.1:8791/ || true)" != "000" ]]; then
     break
   fi
   if ! kill -0 "$WRANGLER_PID" 2>/dev/null; then
