@@ -53,6 +53,13 @@
         "fetch"
       ],
       "boundary": "Centralized transport boundary used by app services; callers do not invoke browser fetch directly."
+    },
+    "services/account/opaque-poc/worker.ts": {
+      "purpose": "Isolated Cloudflare Worker compatibility probe endpoint used only by the local Wrangler self-test.",
+      "patterns": [
+        "fetch"
+      ],
+      "boundary": "Inbound Worker fetch handler only; invoked by the local test harness, has no production route, outbound network call, account persistence, or secret binding."
     }
   }
 }
