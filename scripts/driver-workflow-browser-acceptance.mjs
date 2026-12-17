@@ -217,8 +217,8 @@ try {
   assert.deepEqual(committedEvents.map(event => event.command.eventType),
     ["shift_start", "trip_create", "start_ride", "end_ride", "trip_create", "cancel_ride", "shift_end", "shift_start", "trip_create"]);
   // GPS is joined from the durable event sidecar; immutable Work events remain GPS-free.
-  assert.equal(await page.evaluate(() => Number(localStorage.getItem("__workflow_geo_calls") || "0")), 12,
-    "each committed event plus the three deliberate failed-and-retried GPS attempts must acquire its own fix request");
+  assert.equal(await page.evaluate(() => Number(localStorage.getItem("__workflow_geo_calls") || "0")), 9,
+    "each of the nine committed Work events must acquire its own GPS fix request, including the three deferred completions");
 
   await page.waitForFunction(async eventIds => {
     const request = indexedDB.open("sam-travels-browser");
