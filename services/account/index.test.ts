@@ -132,7 +132,9 @@ describe("Dropbox OIDC account identity worker", () => {
     for (const claims of [
       { iss: "https://attacker.example" },
       { aud: "another-client" },
+      { aud: [CLIENT_ID, "another-client"] },
       { exp: NOW - 1 },
+      { nbf: NOW + 120 },
       { sub: "not-a-dropbox-account-id" },
     ]) {
       const env = environment();
