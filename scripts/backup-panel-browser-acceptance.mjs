@@ -50,6 +50,10 @@ try {
   const page = await context.newPage();
 
   await page.route("https://account.example/**", async (route) => {
+    if (route.request().method() === "OPTIONS") {
+      await route.fulfill({ status: 204, headers: corsHeaders });
+      return;
+    }
     const url = new URL(route.request().url());
     if (url.pathname === "/identity/challenge") {
       await route.fulfill({
