@@ -4,6 +4,7 @@ import { chromium } from "playwright";
 import { assertVisibleControlsAccessible } from "./assert-visible-controls.mjs";
 
 const baseUrl = "http://127.0.0.1:4176";
+process.env.VITE_ACCOUNT_SERVICE_URL = "https://account.example";
 const server = spawn("npm", ["run", "dev", "--", "--host", "127.0.0.1", "--port", "4176"], {
   stdio: "ignore",
 });
@@ -48,6 +49,38 @@ try {
   const context = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
   const page = await context.newPage();
 
+  await page.route("https://account.example/**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/identity/challenge") {
+      await route.fulfill({
+        status: 200,
+        headers: { "access-control-allow-origin": baseUrl, "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "content-type" },
+        contentType: "application/json",
+        body: JSON.stringify({
+          transactionId: "123e4567-e89b-42d3-a456-426614174000",
+          nonce: "browser-acceptance-server-nonce-12345678901234567890",
+        }),
+      });
+      return;
+    }
+    if (url.pathname === "/identity/verify") {
+      const proof = JSON.parse(route.request().postData() || "{}");
+      assert.equal(proof.transactionId, "123e4567-e89b-42d3-a456-426614174000");
+      assert.equal(proof.idToken, "mock-dropbox-id-token");
+      await route.fulfill({
+        status: 200,
+        headers: { "access-control-allow-origin": baseUrl, "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "content-type" },
+        contentType: "application/json",
+        body: JSON.stringify({
+          accountId: "dbid:AAH4f99T0taONIb-OurWxbNQ6ywGRopQngc",
+          verifiedAt: "2026-12-17T00:00:00.000Z",
+        }),
+      });
+      return;
+    }
+    await route.fulfill({ status: 404, body: "unmocked_account_service" });
+  });
+
   await page.route("https://www.dropbox.com/oauth2/authorize**", async (route) => {
     const authorization = new URL(route.request().url());
     const redirect = new URL(authorization.searchParams.get("redirect_uri"));
@@ -83,6 +116,7 @@ try {
           refresh_token: "mock-refresh-token",
           expires_in: 3600,
           token_type: "bearer",
+          id_token: "mock-dropbox-id-token",
         }),
       });
       return;
