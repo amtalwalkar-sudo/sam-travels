@@ -37,7 +37,11 @@ try {
   startServer();
   await waitReady();
   const page = await browser.newPage();
+  page.on("pageerror", error => console.error("[browser pageerror]", error.stack || error.message));
+  page.on("console", message => { if (message.type() === "error") console.error("[browser console]", message.text()); });
+  page.on("requestfailed", request => console.error("[browser requestfailed]", request.url(), request.failure()?.errorText));
   await page.goto(baseUrl + "/harness.html?account=restart-proof");
+  await page.waitForFunction(() => Boolean(window.opaqueHarness), null, { timeout: 15_000 });
   const registered = await page.evaluate(() => window.opaqueHarness.register());
   if (!registered.registered) throw new Error("browser registration failed");
 
