@@ -10,7 +10,7 @@ import {
   rollbackRecoveryCheckpoint,
   getSavedRecoveryKey,
 } from "../backup-runtime";
-import { createDropboxBackupSession, DROPBOX_CLIENT_ID, type DropboxBackupSession } from "../backup-service";
+import { createDropboxBackupSession, DROPBOX_CLIENT_ID, requestDropboxIdentityChallenge, verifyDropboxIdentity, type DropboxBackupSession } from "../backup-service";
 import { generateBackupRecoveryKey } from "../../../../packages/features/backup";
 
 type BackupEntry = { name: string; path: string; serverModified: string; size: number };
@@ -82,11 +82,15 @@ export function BackupPanel() {
     try {
       next = await openSession();
       if (await next.client.isConnected()) {
-        setSession(next);
-        await refreshHistory(next);
-        return;
+        const accountId = await next.vault.get("sam-travels.account.dropbox-id.v1");
+        if (accountId) {
+          setSession(next);
+          await refreshHistory(next);
+          return;
+        }
       }
-      const url = await next.client.beginAuthorization();
+      const identityChallenge = await requestDropboxIdentityChallenge(next.accountServiceUrl);
+      const url = await next.client.beginAuthorization(identityChallenge);
       setSession(next);
       window.location.assign(url);
     } catch (error) {
@@ -103,10 +107,13 @@ export function BackupPanel() {
     let next: DropboxBackupSession | null = null;
     try {
       next = await openSession();
-      await next.client.completeAuthorization(callback.code, callback.state);
+      const proof = await next.client.completeAuthorization(callback.code, callback.state);
+      if (!proof) throw new Error("dropbox_identity_proof_missing");
+      const identity = await verifyDropboxIdentity(next.accountServiceUrl, proof);
+      await next.vault.set("sam-travels.account.dropbox-id.v1", identity.accountId);
       setSession(next);
       setCallback(null);
-      setMessage("Dropbox connected.");
+      setMessage("Dropbox account verified and connected.");
       await refreshHistory(next);
     } catch (error) {
       next?.lock();
@@ -270,6 +277,7 @@ export function BackupPanel() {
     setBusy(true);
     try {
       const result = await session.client.disconnect();
+      await session.vault.remove("sam-travels.account.dropbox-id.v1");
       session.lock();
       setSession(null);
       setBackups([]);
