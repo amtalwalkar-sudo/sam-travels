@@ -13,12 +13,15 @@ git clone --filter=blob:none https://github.com/serenity-kit/opaque.git "$SOURCE
 git -C "$SOURCE_DIR" checkout --detach "$UPSTREAM_REV"
 
 rustup target add wasm32-unknown-unknown
-cargo build --manifest-path "$SOURCE_DIR/Cargo.toml" \
+# The pinned upstream commit does not include Cargo.lock. Resolve once, then
+# lock wasm-bindgen to the schema version used by this probe and build locked.
+cargo update --manifest-path "$SOURCE_DIR/Cargo.toml" \
+  -p wasm-bindgen --precise 0.2.130
+cargo build --locked --manifest-path "$SOURCE_DIR/Cargo.toml" \
   --target wasm32-unknown-unknown --release --target-dir "$TARGET_DIR"
 
-# The CLI version must match the wasm-bindgen crate resolved by the pinned
-# upstream Cargo.lock. Keep this explicit rather than using an unpinned latest.
-cargo install wasm-bindgen-cli --version 0.2.108 --locked --force
+# wasm-bindgen's Wasm metadata requires an exact CLI schema match.
+cargo install wasm-bindgen-cli --version 0.2.130 --locked --force
 wasm-bindgen --target web --out-dir "$POC_DIR" --out-name opaque \
   "$TARGET_DIR/wasm32-unknown-unknown/release/opaque.wasm"
 
