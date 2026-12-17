@@ -103,12 +103,15 @@ class DriverOverlayServiceRideRecoveryPresentationTest : DriverOverlayServicePre
             val obligationsAfter = db.records().list()
                 .filter { it.id.startsWith("work:trip-financial-obligation:") }
                 .associate { it.id to it.json }
-            if (eventType == "end_ride") {
-                assertEquals("Completed ride must create its financial obligation at business commit",
+            if (eventType == "end_ride" || eventType == "cancel_ride") {
+                assertEquals("Ride completion/cancellation must create its financial obligation at business commit",
                     financialObligationsBefore.size + 1, obligationsAfter.size)
                 val obligation = JSONObject(obligationsAfter["work:trip-financial-obligation:$tripIdForState"]!!)
                     .getJSONObject("data")
                 assertEquals("pending", obligation.getString("status"))
+                assertEquals(commandId, obligation.getString(
+                    if (eventType == "end_ride") "endRideEventId" else "cancellationEventId",
+                ))
             } else {
                 assertEquals(financialObligationsBefore, obligationsAfter)
             }
