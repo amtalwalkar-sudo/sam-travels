@@ -25,7 +25,8 @@ import org.junit.runner.RunWith
  * The CI reboot phase prepares a pending native-overlay command, force-stops
  * both packages, reboots Android, and invokes the recovery method separately.
  * Recovery starts the real foreground overlay service against the same Room
- * file and verifies its startup path retains expired work without committing it.
+ * file and verifies the authorized business event commits once while expired
+ * GPS evidence becomes a terminal event-scoped sidecar failure.
  */
 @RunWith(AndroidJUnit4::class)
 class DriverOverlayProcessRestartTest {
@@ -217,12 +218,12 @@ class DriverOverlayProcessRestartTest {
                 serviceRunning)
 
             val recovered = waitUntil(15_000) {
-                val row = db.records().get("driver-intent:$commandId") ?: return@waitUntil false
-                val intent = JSONObject(row.json)
-                intent.optString("status") == "needs_attention" &&
-                    intent.optString("reason") == "gps_recovery_window_expired"
+                LocationEvidenceStore.getDriverEvent(db, commandId)?.let { evidence ->
+                    evidence.optString("status") == "failed" &&
+                        evidence.optString("reason") == "gps_recovery_window_expired"
+                } == true
             }
-            assertTrue("Overlay service startup must retain expired command for attention; logs=" +
+            assertTrue("Expired event GPS evidence must become a terminal sidecar failure after service recovery; logs=" +
                 shell(instrumentation.uiAutomation,
                     "logcat -d -v brief -s DriverOverlayService:I DriverOverlayService:E").takeLast(6000),
                 recovered)
@@ -230,20 +231,37 @@ class DriverOverlayProcessRestartTest {
             val intent = JSONObject(db.records().get("driver-intent:$commandId")!!.json)
             assertEquals(commandId, intent.getJSONObject("command").getString("eventId"))
             assertEquals("trip_create", intent.getJSONObject("command").getString("eventType"))
-            assertEquals("needs_attention", intent.getString("status"))
-            assertEquals("gps_recovery_window_expired", intent.getString("reason"))
-            assertEquals("Expired recovery must not alter the active shift",
-                marker.getString("preparedSnapshot"), DriverWorkflowStore.snapshot(db).toString())
-            assertEquals("Main/PWA application client must reconstruct the same durable post-recovery snapshot",
-                marker.getString("preparedSnapshot"), DriverWorkflowEngine(db).snapshot().toString())
-            assertEquals("Expired recovery must not append an event",
-                marker.getJSONArray("preparedEvents").toString(),
-                JSONArray(DriverWorkflowStore.listEvents(db).map { it.toString() }).toString())
-            assertEquals("Expired recovery must not write outbox rows",
-                outboxBeforeService.toString(),
-                JSONObject(db.records().list().filter { it.id.startsWith("driver-outbox:") }
-                    .associate { it.id to it.json }).toString())
-            assertEquals("Expired recovery must not create financial obligations",
+            assertEquals("recorded", intent.getString("status"))
+            val evidence = LocationEvidenceStore.getDriverEvent(db, commandId)!!
+            assertEquals(commandId, evidence.getString("subjectId"))
+            assertEquals(intent.getJSONObject("command").getString("transitionAt"), evidence.getString("transitionAt"))
+            assertEquals("failed", evidence.getString("status"))
+            assertEquals("gps_recovery_window_expired", evidence.getString("reason"))
+
+            val beforeSnapshot = JSONObject(marker.getString("preparedSnapshot"))
+            val afterSnapshot = DriverWorkflowStore.snapshot(db)
+            assertEquals("The authorized trip_create must commit once despite expired GPS evidence",
+                beforeSnapshot.getInt("revision") + 1, afterSnapshot.getInt("revision"))
+            assertEquals("going_to_pickup", afterSnapshot.getString("state"))
+            assertEquals(commandId, afterSnapshot.getString("lastEventId"))
+            assertEquals("Main/PWA application client must reconstruct the same committed snapshot",
+                afterSnapshot.toString(), DriverWorkflowEngine(db).snapshot().toString())
+
+            val beforeEvents = marker.getJSONArray("preparedEvents")
+            val eventsAfter = DriverWorkflowStore.listEvents(db)
+            assertEquals("Expired GPS recovery must not duplicate or omit the business event",
+                beforeEvents.length() + 1, eventsAfter.size)
+            val recoveredEvents = eventsAfter.filter { it.optString("eventId") == commandId }
+            assertEquals(1, recoveredEvents.size)
+            assertEquals("trip_create", recoveredEvents.single().getJSONObject("command").getString("eventType"))
+
+            val outboxAfter = db.records().list().filter { it.id.startsWith("driver-outbox:") }
+            assertEquals("The committed business event must append exactly one outbox row",
+                outboxBeforeService.size + 1, outboxAfter.size)
+            val recoveredOutbox = outboxAfter.single { JSONObject(it.json).optString("id") == "driver-state:${afterSnapshot.getInt("revision")}" }
+            assertEquals(commandId, JSONObject(recoveredOutbox.json).getString("eventId"))
+
+            assertEquals("Expired GPS recovery must not create financial obligations",
                 marker.getJSONObject("preparedObligations").toString(),
                 JSONObject(db.records().list().filter { it.id.startsWith("work:trip-financial-obligation:") }
                     .associate { it.id to it.json }).toString())
