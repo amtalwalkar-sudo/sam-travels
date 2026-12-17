@@ -167,9 +167,9 @@ export class AccountState {
       return Response.json(record, { headers: { "Cache-Control": "no-store" } });
     }
     if (path === "/consume" && request.method === "POST") {
-      const input = await request.json() as { nonce?: unknown };
+      const input = await request.json() as { nonce?: unknown } | null;
       const record = await this.state.storage.get<ChallengeRecord>("challenge");
-      if (!record || record.consumed || record.expiresAt <= Date.now() || input.nonce !== record.nonce) {
+      if (!input || typeof input !== "object" || !record || record.consumed || record.expiresAt <= Date.now() || input.nonce !== record.nonce) {
         return new Response("challenge_unavailable", { status: 409 });
       }
       await this.state.storage.delete("challenge");
@@ -228,7 +228,7 @@ export default {
     } catch {
       return json({ error: "invalid_json" }, 400, origin, true);
     }
-    if (typeof input.transactionId !== "string" ||
+    if (!input || typeof input !== "object" || typeof input.transactionId !== "string" ||
         !/^[0-9a-f-]{36}$/i.test(input.transactionId) ||
         typeof input.idToken !== "string" || !input.idToken) {
       return json({ error: "invalid_identity_proof" }, 400, origin, true);
