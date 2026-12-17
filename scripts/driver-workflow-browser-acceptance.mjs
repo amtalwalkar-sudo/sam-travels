@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { chromium } from "playwright";
 import { assertVisibleControlsAccessible, exerciseVisibleDisclosureControls } from "./assert-visible-controls.mjs";
-import { exerciseWorkTripEntryPaths } from "./admin-entry-path-audit.mjs";
+import { completeWorkSwipe, exerciseWorkTripEntryPaths } from "./admin-entry-path-audit.mjs";
 import { exerciseDeferredBoundaryAfterFare } from "./driver-workflow-boundary-acceptance.mjs";
 import { installWorkflowBrowserHooks } from "./driver-workflow-browser-hooks.mjs";
 import { saveSingleAdminIdentity, createSingleOperatorProfile } from "./single-operator-browser-setup.mjs";
@@ -282,9 +282,9 @@ try {
   await page.getByRole("button", { name: "Drive", exact: true }).click();
   await exerciseDeferredBoundaryAfterFare(page);
 
-  await page.locator('input[type="range"][aria-label="Swipe to Going to pickup"]').press("End");
+  await completeWorkSwipe(page, "Going to pickup");
   await page.getByRole("heading", { name: "Going To Pickup", exact: true }).waitFor({ state: "visible" });
-  await page.locator('input[type="range"][aria-label="Swipe to Start trip"]').press("End");
+  await completeWorkSwipe(page, "Start trip");
   await page.getByRole("heading", { name: "Trip Active", exact: true }).waitFor({ state: "visible" });
   await page.locator('input[type="range"][aria-label="Swipe to End trip"]').press("End");
   try {
