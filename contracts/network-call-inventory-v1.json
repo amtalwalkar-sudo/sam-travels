@@ -53,6 +53,13 @@
         "fetch"
       ],
       "boundary": "Dedicated Cloudflare account Worker separate from geocoding; verifies RS256 against Dropbox JWKS, validates issuer/audience/time/nonce/stable sub, and atomically consumes the Durable Object challenge."
+    },
+    "packages/core/src/network.ts": {
+      "purpose": "Shared application network gateway transport adapter.",
+      "patterns": [
+        "fetch"
+      ],
+      "boundary": "Centralized transport boundary used by app services; callers do not invoke browser fetch directly."
     }
   }
 }
