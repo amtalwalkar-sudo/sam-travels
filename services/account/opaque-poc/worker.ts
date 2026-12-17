@@ -24,7 +24,8 @@ interface DurableNamespace {
   idFromName(name: string): unknown;
   get(id: unknown): { fetch(request: Request): Promise<Response> };
 }
-interface Env { OPAQUE_ACCOUNTS: DurableNamespace }
+interface Assets { fetch(request: Request): Promise<Response> }
+interface Env { OPAQUE_ACCOUNTS: DurableNamespace; ASSETS: Assets }
 
 interface LoginChallenge {
   serverLoginState: string;
@@ -56,6 +57,7 @@ function field(body: Record<string, unknown>, name: string): string | null {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+    if (request.method === "GET" && url.pathname === "/harness") return env.ASSETS.fetch(request);
     if (request.method === "GET" && url.pathname === "/health") {
       return json({ ok: true, mode: "isolated-opaque-protocol" });
     }
@@ -65,7 +67,7 @@ export default {
       });
     }
     const match = url.pathname.match(/^\/v1\/accounts\/([^/]+)\/(registration\/start|registration\/finish|login\/start|login\/finish)$/);
-    if (!match || request.method !== "POST") return json({ error: "not_found" }, 404);
+    if (!match || request.method !== "POST") return env.ASSETS.fetch(request);
     const accountId = decodeURIComponent(match[1]);
     if (!validAccountId(accountId)) return json({ error: "invalid_account" }, 400);
     const stub = env.OPAQUE_ACCOUNTS.get(env.OPAQUE_ACCOUNTS.idFromName(accountId));
