@@ -333,8 +333,11 @@ class DriverOverlayServiceRecoveryPresentationTest : DriverOverlayServicePresent
             assertEquals(eventsBefore.size + 1, DriverWorkflowStore.listEvents(db).size)
             assertEquals(outboxBefore.size + 1,
                 db.records().list().count { it.id.startsWith("driver-outbox:") })
+            val dailyDistanceAfter = db.records().list()
+                .filter { it.id.startsWith("work:daily-business-km:") }
+                .associate { it.id to it.json }
             assertTrue("Shift-end projection must be written with the business event",
-                db.records().list().count { it.id.startsWith("work:daily-business-km:") } >= dailyDistanceBefore.size)
+                dailyDistanceAfter != dailyDistanceBefore)
             val selected = JSONObject(db.records().get("work:selected-driver")!!.json).getJSONObject("data")
             assertTrue("Shift-end commit must release the outgoing shift lock",
                 !selected.has("lockedShiftId") || selected.isNull("lockedShiftId"))
