@@ -4,7 +4,7 @@ export class NetworkGateway {
     return operation();
   }
 
-  async fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  async request(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
     return fetch(input, init);
   }
 }
