@@ -120,19 +120,8 @@ class DriverOverlayService:Service(){
       }
      }
      is DriverWorkflowEngine.Recovery.LocationRequired -> {
-      val resumed=recovery.intent
-      val command=resumed.optJSONObject("command")?:error("pending_command_missing")
-      val id=command.optString("eventId")
-      main.post{
-       if(transitionInFlight||activeLocationEventId!=null){
-        startupPendingRecoverySettled=true
-        refresh()
-        return@post
-       }
-       acquireLocation(id,command,resumed)
-       startupPendingRecoverySettled=true
-       refresh()
-      }
+      val message=commitPendingActionAndScheduleEvidence(recovery.intent)
+      main.post{startupPendingRecoverySettled=true;refresh(message)}
      }
     }
    }catch(error:Exception){
@@ -142,6 +131,20 @@ class DriverOverlayService:Service(){
      refresh("Pending action retained · "+(error.message?:"recovery deferred"))
     }
    }
+  }
+ }
+ private fun commitPendingActionAndScheduleEvidence(intent:JSONObject):String {
+  val command=intent.optJSONObject("command")?:error("pending_command_missing")
+  val id=command.optString("eventId")
+  require(id.isNotBlank()) { "pending_command_identity_missing" }
+  workflow.complete(id,null)
+  if(!DriverTransitionPolicy.requiresGpsEvidence(command.optString("eventType"))) return "Action recovered"
+  return try {
+   DriverLocationCaptureScheduler.schedule(applicationContext,id)
+   "Action recovered · GPS evidence continues in background"
+  } catch(error:Exception) {
+   runCatching { LocationEvidenceStore.failDriverEvent(db,id,"gps_evidence_worker_schedule_failed") }
+   "Action recovered · GPS evidence scheduling unavailable"
   }
  }
  private fun openBoundaryConfirmation() = DriverOverlayServiceActions.openBoundaryConfirmation(this)
@@ -246,13 +249,8 @@ class DriverOverlayService:Service(){
      is DriverWorkflowEngine.Recovery.AttentionRequired ->
       main.post{refresh(DriverOverlayRecoveryPresentation.attentionMessage(recovery.reason))}
      is DriverWorkflowEngine.Recovery.LocationRequired -> {
-      val resumed=recovery.intent
-      val command=resumed.optJSONObject("command")?:error("pending_command_missing")
-      val id=command.optString("eventId")
-      main.post{
-       if(transitionInFlight||activeLocationEventId!=null)return@post
-       acquireLocation(id,command,resumed)
-      }
+      val message=commitPendingActionAndScheduleEvidence(recovery.intent)
+      main.post{refresh(message)}
      }
     }
    }catch(e:Exception){main.post{refresh("Recovery unavailable · "+(e.message?:"retry later"))}}
@@ -290,59 +288,29 @@ class DriverOverlayService:Service(){
  }
  private fun runTransition(event:String){
   if(Looper.myLooper()!=Looper.getMainLooper()){main.post{runTransition(event)};return}
-  if(transitionInFlight||activeLocationEventId!=null){
-   swipeDispatchInFlight=false
-   return
-  }
+  if(transitionInFlight||activeLocationEventId!=null){swipeDispatchInFlight=false;return}
   swipeDispatchInFlight=false
   if(!startupRecoveryReady||!startupPendingRecoverySettled){refresh("Recovery required · actions disabled");return}
   transitionInFlight=true
-  android.util.Log.i("DriverOverlayService", "transition_dispatch_accepted instance=${System.identityHashCode(this)} eventType=$event")
   presentation.setSavingStatus()
-  submitServiceWork{try{
-   startupRecoveryReady=true
-   val intent=workflow.queueOverlayTripTransition(event)
-   val command=intent.getJSONObject("command")
-   val id=command.getString("eventId")
-   acquireLocation(id,command,intent)
-  }catch(e:Exception){main.post{transitionInFlight=false;refresh("Action not queued · "+(e.message?:"storage error"))}}}
- }
- private fun acquireLocation(id:String,command:JSONObject,intent:JSONObject){
-  if(Looper.myLooper()!=Looper.getMainLooper()){
-   main.post{if(!serviceDestroyed)acquireLocationOnMain(id,command,intent)}
-   return
-  }
-  if(serviceDestroyed)return
-  acquireLocationOnMain(id,command,intent)
- }
- private fun acquireLocationOnMain(id:String,command:JSONObject,intent:JSONObject){
-  check(Looper.myLooper()==Looper.getMainLooper()){ "location_request_must_run_on_main_thread" }
-  android.util.Log.i("DriverOverlayService", "gps_acquire_attempt instance=${System.identityHashCode(this)} source=${System.identityHashCode(locationSource)} eventType=${command.optString("eventType")} active=${activeLocationEventId != null} previouslyRequested=${locationRequestEventIds.contains(id)} transitionInFlight=$transitionInFlight startupRecoverySettled=$startupPendingRecoverySettled")
-  try{
-   if(locationRequestEventIds.contains(id))return
-   if(activeLocationEventId!=null){
-    if(activeLocationEventId==id)return
-    markAttention(id,intent,"another_location_request_active");return
+  submitServiceWork{
+   try{
+    startupRecoveryReady=true
+    val intent=workflow.queueOverlayTripTransition(event)
+    val command=intent.getJSONObject("command")
+    val id=command.getString("eventId")
+    workflow.complete(id,null)
+    val gpsRequired=DriverTransitionPolicy.requiresGpsEvidence(event)
+    val scheduled=if(gpsRequired)runCatching{DriverLocationCaptureScheduler.schedule(applicationContext,id)}else runCatching{Unit}
+    if(gpsRequired&&scheduled.isFailure)runCatching{LocationEvidenceStore.failDriverEvent(db,id,"evidence_worker_schedule_failed")}
+    main.post{
+     transitionInFlight=false
+     refresh(if(!gpsRequired)"Shift boundary confirmed · shift rotated" else if(scheduled.isSuccess)"Action recorded · GPS evidence pending" else "Action recorded · GPS evidence unavailable")
+     recoverPendingFinancialContinuation()
+    }
+   }catch(error:Exception){
+    main.post{transitionInFlight=false;refresh("Action not recorded · "+(error.message?:"storage error"))}
    }
-   if(checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED&&
-      checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
-    markAttention(id,intent,"permission_denied");return
-   }
-   locationRequestEventIds.add(id)
-   activeLocationEventId=id
-   gpsCoordinator.acquire(id,command.optString("transitionAt"),{location->
-    activeLocationEventId=null
-    locationRequestEventIds.remove(id)
-    complete(id,command,intent,location)
-   },{reason->
-    activeLocationEventId=null
-    locationRequestEventIds.remove(id)
-    markAttention(id,intent,reason)
-   })
-  }catch(error:Exception){
-   activeLocationEventId=null
-   locationRequestEventIds.remove(id)
-   markAttention(id,intent,"location_unavailable")
   }
  }
  private fun elapsedInterval():String{

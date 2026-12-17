@@ -28,7 +28,7 @@ export async function installWorkflowBrowserHooks(page) {
     window.__workflowGeoMode = "success";
     const nextPosition = calls => ({
       coords: { latitude: 19.076 + calls * 0.0001, longitude: 72.8777, accuracy: 8 },
-      timestamp: Date.now() + calls,
+      timestamp: Date.now() - calls,
     });
     Object.defineProperty(navigator, "geolocation", {
       configurable: true,

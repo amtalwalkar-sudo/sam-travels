@@ -51,7 +51,24 @@ internal object SharedBackupFixtureAssertions {
                     updatedAt = epochMillis(updatedAt)
                 }
                 "platform-records" -> {
-                    if (id.startsWith("work:trip-financial-continuation:")) {
+                    if (id.startsWith("location-evidence:driver_event:")) {
+                        // GPS sidecars are portable evidence records. Browser and
+                        // Room normalize provider labels and ISO fractional-second
+                        // formatting while preserving the actual fix and policy.
+                        payload.put("source", "integration")
+                        normalizeInstant(payload, "createdAt")
+                        normalizeInstant(payload, "updatedAt")
+                        payload.optJSONObject("data")?.let { data ->
+                            normalizeInstant(data, "transitionAt")
+                            normalizeInstant(data, "createdAt")
+                            normalizeInstant(data, "updatedAt")
+                            data.optJSONObject("gps")?.let { gps ->
+                                gps.put("provider", "geolocation")
+                                normalizeInstant(gps, "fixAt")
+                            }
+                        }
+                        updatedAt = epochMillis(updatedAt)
+                    } else if (id.startsWith("work:trip-financial-continuation:")) {
                         // Creation/update clocks and envelope source are runtime-local
                         // provenance; retain all continuation business and event links.
                         payload.put("source", "integration")

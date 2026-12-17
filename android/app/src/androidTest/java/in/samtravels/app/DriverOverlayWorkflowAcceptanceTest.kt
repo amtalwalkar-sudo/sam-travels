@@ -117,17 +117,27 @@ class DriverOverlayWorkflowAcceptanceTest : DriverOverlayServicePresentationTest
                         swipeAt(ui, bounds.left + 6, bounds.centerY(), bounds.right - 6, bounds.centerY())
                     }
 
-                    val gpsRequestStarted = waitUntil(10_000) {
-                        locationSource.requestCount == requestsBefore + 1 &&
+                    val gpsRequestStarted = waitUntil(15_000) {
+                        // Intent reads are not ordered by creation time. Resolve the event
+                        // committed by this gesture through the authoritative workflow
+                        // snapshot instead of selecting an older event of the same type
+                        // (the matrix deliberately creates trip_create twice).
+                        val committedEventId = DriverWorkflowStore.snapshot(db).optString("lastEventId")
+                        val intent = DriverWorkflowStore.listIntents(db).firstOrNull { row ->
+                            row.optJSONObject("command")?.optString("eventId") == committedEventId &&
+                                row.optJSONObject("command")?.optString("eventType") == eventType
+                        }
+                        locationSource.requestCount > requestsBefore &&
                             locationSource.listener != null &&
-                            DriverWorkflowStore.listIntents(db).any { intent ->
-                                intent.optJSONObject("command")?.optString("eventType") == eventType &&
-                                    intent.optString("status") == "pending_location"
-                            }
+                            intent?.optString("status") == "recorded" &&
+                            LocationEvidenceStore.getDriverEvent(db, committedEventId)?.optString("status") == "pending" &&
+                            DriverWorkflowStore.snapshot(db).optString("state") == nextState
                     }
                     if (!gpsRequestStarted) {
+                        val committedEventId = DriverWorkflowStore.snapshot(db).optString("lastEventId")
                         val eventIntents = DriverWorkflowStore.listIntents(db).filter { intent ->
-                            intent.optJSONObject("command")?.optString("eventType") == eventType
+                            intent.optJSONObject("command")?.optString("eventId") == committedEventId &&
+                                intent.optJSONObject("command")?.optString("eventType") == eventType
                         }
                         val diagnostic = listOf(
                             "intentQueued" to eventIntents.isNotEmpty(),
@@ -135,7 +145,7 @@ class DriverOverlayWorkflowAcceptanceTest : DriverOverlayServicePresentationTest
                             "intentNeedsAttention" to eventIntents.any { it.optString("status") == "needs_attention" },
                             "gpsRequestCount" to locationSource.requestCount,
                             "gpsRequestCountBefore" to requestsBefore,
-                            "gpsRequestCountAdvanced" to (locationSource.requestCount == requestsBefore + 1),
+                            "gpsRequestCountAdvanced" to (locationSource.requestCount > requestsBefore),
                             "gpsListenerActive" to (locationSource.listener != null),
                             "activeListenerCount" to locationSource.activeListenerCount(),
                             "gpsPermissionGranted" to (ui.serviceInfo != null &&
@@ -147,9 +157,11 @@ class DriverOverlayWorkflowAcceptanceTest : DriverOverlayServicePresentationTest
                         val serviceDiagnostics = shell(ui, "logcat -d -v brief | grep -E 'DriverOverlayService|OverlayGpsFake' | tail -n 40")
                         assertTrue("Each $eventType transition starts a fresh native GPS request; $diagnostic service=$serviceDiagnostics", gpsRequestStarted)
                     }
-                    val intent = DriverWorkflowStore.listIntents(db).last { row ->
-                        row.optJSONObject("command")?.optString("eventType") == eventType &&
-                            row.optString("status") == "pending_location"
+                    val committedEventId = DriverWorkflowStore.snapshot(db).getString("lastEventId")
+                    val intent = DriverWorkflowStore.listIntents(db).single { row ->
+                        row.optJSONObject("command")?.optString("eventId") == committedEventId &&
+                            row.optJSONObject("command")?.optString("eventType") == eventType &&
+                            row.optString("status") == "recorded"
                     }
                     val command = intent.getJSONObject("command")
                     val eventId = command.getString("eventId")
@@ -160,9 +172,10 @@ class DriverOverlayWorkflowAcceptanceTest : DriverOverlayServicePresentationTest
                         assertEquals("The post-cancellation trip must consume exactly one submitted continuation",
                             1, continuations.size)
                         val continuation = JSONObject(continuations.single().json).getJSONObject("data")
-                        assertEquals("attempting", continuation.getString("status"))
-                        assertEquals("The explicit next-trip gesture must bind its event to the continuation",
-                            eventId, continuation.getString("attemptEventId"))
+                        assertEquals("The committed next-trip event must acknowledge its continuation immediately",
+                            "completed", continuation.getString("status"))
+                        assertEquals("The explicit next-trip gesture must bind its committed event to the continuation",
+                            eventId, continuation.getString("completedEventId"))
                     }
                     assertTrue("Each transition has a stable unique event ID", eventIds.add(eventId))
                     val transitionAt = Instant.parse(command.getString("transitionAt"))
@@ -176,9 +189,12 @@ class DriverOverlayWorkflowAcceptanceTest : DriverOverlayServicePresentationTest
                     InstrumentationRegistry.getInstrumentation().runOnMainSync {
                         locationSource.deliver(fix)
                     }
-                    assertTrue("$eventType commits only after its own GPS fix", waitUntil(10_000) {
+                    assertTrue("$eventType business transition commits before its independent GPS fix", waitUntil(10_000) {
                         DriverWorkflowStore.snapshot(db).optString("state") == nextState &&
                             DriverWorkflowStore.listEvents(db).size == initialEventCount + index + 1
+                    })
+                    assertTrue("$eventType sidecar verifies independently without replaying the event", waitUntil(15_000) {
+                        LocationEvidenceStore.getDriverEvent(db, eventId)?.optString("status") == "verified"
                     })
                     if (locationSource.requestCount != requestsBefore + 1) {
                         val serviceDiagnostics = shell(ui, "logcat -d -v brief | grep -E 'DriverOverlayService|OverlayGpsFake' | tail -n 40")
@@ -207,10 +223,12 @@ class DriverOverlayWorkflowAcceptanceTest : DriverOverlayServicePresentationTest
                         assertEquals("completed", data.getString("status"))
                         assertEquals(eventId, data.getString("completedEventId"))
                     }
-                    val gps = event.getJSONObject("gps")
+                    val evidence = LocationEvidenceStore.getDriverEvent(db, eventId)!!
+                    val gps = evidence.getJSONObject("gps")
                     assertEquals(eventType, event.getJSONObject("command").getString("eventType"))
-                    assertTrue("Each accepted event has a distinct fix timestamp", fixTimes.add(gps.getString("fixAt")))
-                    assertTrue("Each accepted event has a distinct location", latitudes.add(gps.getDouble("latitude")))
+                    assertTrue("Immutable Work event must not absorb independently verified GPS", !event.has("gps"))
+                    assertTrue("Each accepted sidecar has a distinct fix timestamp", fixTimes.add(gps.getString("fixAt")))
+                    assertTrue("Each accepted sidecar has a distinct location", latitudes.add(gps.getDouble("latitude")))
                     assertEquals(fix.latitude, gps.getDouble("latitude"), 0.000001)
                     if (eventType == "cancel_ride") {
                         setText(ui, "Required cancellation fee in rupees", "0")
@@ -232,118 +250,5 @@ class DriverOverlayWorkflowAcceptanceTest : DriverOverlayServicePresentationTest
         }
     }
 
-    @Test fun actualOverlaySwipeCommitsAttributedTripEventAfterGpsEvidence() {
-        val databaseName = "overlay-native-workflow-acceptance.db"
-        val tripId = "overlay-native-workflow-acceptance"
-        val locationSource = OverlayFakeLocationSource()
-        try {
-            InstrumentationRegistry.getInstrumentation().runOnMainSync {
-                DriverLocationSourceFactory.overrideForTests = locationSource
-            }
-            withAttachedOverlay(
-                tripId,
-                { _, _ -> Unit },
-                databaseName = databaseName,
-                expectedFormLabel = null,
-            ) { ui, db ->
-                    val revisionBefore = DriverWorkflowStore.snapshot(db).optInt("revision")
-                    val eventsBefore = DriverWorkflowStore.listEvents(db).size
-                    val intentsBefore = DriverWorkflowStore.listIntents(db).size
-                    assertEquals("Isolated overlay fixture starts without queued workflow intents", 0, intentsBefore)
-                    assertEquals("Overlay must not request GPS before an explicit swipe", 0, locationSource.requestCount)
-                    val removalsBefore = locationSource.removeCount
-                    val sliderReady = waitUntil(10_000) {
-                        findOverlayNode(ui) {
-                            it.className?.toString() == "android.widget.SeekBar" &&
-                                it.contentDescription?.toString()?.startsWith("Swipe to ") == true && it.isEnabled
-                        } != null
-                    }
-                    if (!sliderReady) {
-                        val intents = DriverWorkflowStore.listIntents(db)
-                        val snapshot = DriverWorkflowStore.snapshot(db)
-                        val diagnostic = listOf(
-                            "shiftContextPresent" to snapshot.has("shiftContext"),
-                            "recoverableIntentPresent" to (DriverWorkflowStore.firstRecoverableIntent(db) != null),
-                            "pendingLocationPresent" to (DriverWorkflowStore.firstPendingLocation(db) != null),
-                            "financialObligationPresent" to (DriverCancellationFeeStore.pendingCompletedRideFinancialObligations(db).isNotEmpty() ||
-                                DriverCancellationFeeStore.pendingObligation(db) != null),
-                            "intentSetEmpty" to intents.isEmpty(),
-                            "swipeContractActionPresent" to (DriverSwipePresentationContract.fromAssets(
-                                InstrumentationRegistry.getInstrumentation().targetContext,
-                            ).action(snapshot.optString("state")) != null),
-                        ).joinToString(" ") { "${it.first}=${it.second}" }
-                        val serviceDiagnostics = shell(ui, "logcat -d -s DriverOverlayService:I").takeLast(2500)
-                        assertTrue("Overlay action did not become enabled; $diagnostic service=$serviceDiagnostics", sliderReady)
-                    }
-                    val slider = findOverlayNode(ui) {
-                        it.className?.toString() == "android.widget.SeekBar" &&
-                            it.contentDescription?.toString()?.startsWith("Swipe to ") == true && it.isEnabled
-                    }
-                    assertNotNull("Active native overlay must expose its enabled workflow swipe", slider)
-                    val bounds = android.graphics.Rect().also { slider!!.getBoundsInScreen(it) }
-                    swipeAt(ui, bounds.left + 6, bounds.centerY(), bounds.right - 6, bounds.centerY())
 
-                    assertTrue("A real overlay swipe must queue a native workflow command; hierarchy=${describeNodes(ui)}", waitUntil {
-                        DriverWorkflowStore.listIntents(db).size == intentsBefore + 1 &&
-                            locationSource.listener != null
-                    })
-                    val intent = DriverWorkflowStore.listIntents(db).single { row ->
-                        row.optJSONObject("command")?.optString("eventType") == "trip_create"
-                    }
-                    val command = intent.getJSONObject("command")
-                    assertEquals("native_overlay", command.getString("originSurface"))
-                    assertEquals("pending_location", intent.getString("status"))
-                    assertEquals(revisionBefore, DriverWorkflowStore.snapshot(db).optInt("revision"))
-
-                    val transitionAt = Instant.parse(command.getString("transitionAt"))
-                    val fix = Location("gps").apply {
-                        latitude = 19.076
-                        longitude = 72.8777
-                        accuracy = 8f
-                        time = transitionAt.toEpochMilli()
-                        elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
-                    }
-                    InstrumentationRegistry.getInstrumentation().runOnMainSync {
-                        locationSource.deliver(fix)
-                    }
-
-                    assertTrue("Valid GPS evidence must commit the trip transition", waitUntil(10_000) {
-                        DriverWorkflowStore.snapshot(db).optString("state") == "going_to_pickup" &&
-                            DriverWorkflowStore.listEvents(db).size == eventsBefore + 1
-                    })
-                    val event = DriverWorkflowStore.listEvents(db).single { it.optString("eventId") == command.getString("eventId") }
-                    assertEquals("native_overlay", event.getJSONObject("command").getString("originSurface"))
-                    assertEquals("overlay-person", event.getJSONObject("createdBy").getString("personId"))
-                    assertEquals("driver", event.getJSONObject("createdBy").getString("role"))
-                    assertEquals("overlay-shift-$tripId", event.getJSONObject("command")
-                        .getJSONObject("tripContext").getString("shiftId"))
-                    assertEquals(revisionBefore + 1, DriverWorkflowStore.snapshot(db).optInt("revision"))
-                    assertEquals("recorded", DriverWorkflowStore.listIntents(db).single()
-                        .getString("status"))
-                    assertNotNull("Committed native action must have a durable outbox row",
-                        db.records().get("driver-outbox:${revisionBefore + 1}"))
-                    val listenerReleased = waitUntil(5_000) {
-                        locationSource.removeCount == removalsBefore + 1 &&
-                            locationSource.activeListenerCount() == 0 &&
-                            locationSource.listener == null
-                    }
-                    if (!listenerReleased) {
-                        val diagnostic = listOf(
-                            "removeCountAdvanced" to (locationSource.removeCount == removalsBefore + 1),
-                            "activeListenerSetEmpty" to (locationSource.activeListenerCount() == 0),
-                            "listenerReferenceCleared" to (locationSource.listener == null),
-                            "requestCountAdvanced" to (locationSource.requestCount == 1),
-                            "requestCountIsSingle" to (locationSource.requestCount == 1),
-                            "activeListenerCountIsSingle" to (locationSource.activeListenerCount() == 1),
-                        ).joinToString(" ") { "${it.first}=${it.second}" } +
-                            " requestCount=${locationSource.requestCount} activeListenerCount=${locationSource.activeListenerCount()}"
-                        val serviceDiagnostics = shell(ui, "logcat -d -s DriverOverlayService:I").takeLast(5000)
-                        assertTrue("Completed GPS request must release its listener; $diagnostic requests=${locationSource.requestTraces.joinToString(" || ")} service=$serviceDiagnostics", listenerReleased)
-                    }
-            }
-        } finally {
-            DriverLocationSourceFactory.overrideForTests = null
-            DriverOverlayDatabaseFactory.databaseNameOverrideForTests = null
-        }
-    }
 }

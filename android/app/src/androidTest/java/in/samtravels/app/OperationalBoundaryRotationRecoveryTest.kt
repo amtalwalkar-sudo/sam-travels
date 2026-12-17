@@ -64,7 +64,7 @@ class OperationalBoundaryRotationRecoveryTest {
                 rotation,
             )
             DriverWorkflowStore.queue(db, rotateCommand, Instant.parse(rotationAt))
-            val rotated = DriverWorkflowStore.complete(db, rotationId, gps(rotationAt), Instant.parse(rotationAt))
+            val rotated = DriverWorkflowStore.complete(db, rotationId, null, Instant.parse(rotationAt))
             assertEquals("shift_active", rotated.getString("state"))
             assertEquals(2, rotated.getInt("revision"))
             assertEquals(rotationId, rotated.getString("shiftId"))
@@ -84,7 +84,7 @@ class OperationalBoundaryRotationRecoveryTest {
             db.close()
             db = builder.build()
             val replayed = DriverWorkflowStore.complete(
-                db, rotationId, gps(rotationAt), Instant.parse("2026-11-08T22:36:00.000Z"),
+                db, rotationId, null, Instant.parse("2026-11-08T22:36:00.000Z"),
             )
             assertEquals(2, replayed.getInt("revision"))
             assertEquals(rotationId, replayed.getString("shiftId"))

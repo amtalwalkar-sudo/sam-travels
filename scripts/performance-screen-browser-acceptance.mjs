@@ -73,6 +73,10 @@ try {
   await page.getByRole("heading", { name: "Shift Active", exact: true }).waitFor({ timeout: 30000 });
 
   async function completeSwipe(label, nextState) {
+    await page.waitForFunction(actionLabel => {
+      const slider = document.querySelector('input[type="range"][aria-label="Swipe to ' + actionLabel + '"]');
+      return slider instanceof HTMLInputElement && !slider.disabled;
+    }, label, { timeout: 30000 });
     await page.locator('input[type="range"][aria-label="Swipe to ' + label + '"]').press("End");
     await page.getByRole("heading", { name: nextState, exact: true }).waitFor({ timeout: 30000 });
   }

@@ -62,6 +62,7 @@ class KotlinArchitectureBoundaryTest {
     private val approvedRoomGateways = setOf(
         "android/app/src/main/java/in/samtravels/app/LocalDatabase.kt",
         "android/app/src/main/java/in/samtravels/app/DriverWorkflowStore.kt",
+        "android/app/src/main/java/in/samtravels/app/LocationEvidenceStore.kt",
         "android/app/src/main/java/in/samtravels/app/DriverWorkflowIdentity.kt",
         "android/app/src/main/java/in/samtravels/app/DriverWorkflowOutbox.kt",
         "android/app/src/main/java/in/samtravels/app/OperationalConflictStore.kt",
@@ -153,65 +154,6 @@ class KotlinArchitectureBoundaryTest {
         }
         error("Could not locate Sam Travels repository root from ${System.getProperty("user.dir")}")
     }
-    @Test
-    fun overlayLocationRequestLifecycleIsConfinedToMainThread() {
-        val root = findRepositoryRoot()
-        val service = File(root, "android/app/src/main/java/in/samtravels/app/DriverOverlayService.kt").readText()
-        assertTrue("Background callers must marshal location acquisition to main", service.contains(
-            "if(Looper.myLooper()!=Looper.getMainLooper()){"
-        ))
-        assertTrue("Posted acquisition must not run after service destruction", service.contains(
-            "main.post{if(!serviceDestroyed)acquireLocationOnMain(id,command,intent)}"
-        ))
-        assertTrue("Service teardown must be main-thread-owned", service.contains(
-            "service_destroy_must_run_on_main_thread"
-        ))
-        assertTrue("Database completion must remain delegated through the lifecycle-aware executor boundary", Regex(
-            "private\\s+fun\\s+complete\\s*\\([^)]*\\)\\s*\\{\\s*submitServiceWork"
-        ).containsMatchIn(service))
-        assertTrue("The lifecycle-aware executor boundary must own actual executor submission", Regex(
-            "private\\s+fun\\s+submitServiceWork\\s*\\([\\s\\S]*?\\)\\s*\\{[\\s\\S]*?executor\\.execute"
-        ).containsMatchIn(service))
-
-        val coordinator = File(root, "android/app/src/main/java/in/samtravels/app/DriverGpsAcquisitionCoordinator.kt").readText()
-        assertTrue("Shared coordinator must register platform updates on the main looper", coordinator.contains(
-            "source.requestLocationUpdates(provider, listener, Looper.getMainLooper())"
-        ))
-        assertTrue("Shared coordinator must unregister the active listener", coordinator.contains(
-            "source.removeUpdates(listener)"
-        ))
-        assertTrue("Location completion must remain on main", coordinator.contains(
-            "location_finish_must_run_on_main_thread"
-        ))
-        assertTrue("Coordinator must remove its timeout during cleanup", coordinator.contains(
-            "main.removeCallbacks(timeout)"
-        ))
-        assertTrue("Coordinator must release the GPS wake lock during cleanup", coordinator.contains(
-            "wakeLock.release()"
-        ))
-        assertTrue("Completed requests must retire from the shared request registry", coordinator.contains(
-            "onFinished()"
-        ))
-
-        val plugin = File(root, "android/app/src/main/java/in/samtravels/app/DriverWorkflowPlugin.kt").readText()
-        assertTrue("Plugin destruction must be main-thread-owned", plugin.contains(
-            "plugin_destroy_must_run_on_main_thread"
-        ))
-        assertTrue("Plugin must not initialize an unused GPS coordinator during teardown", plugin.contains(
-            "if(gpsCoordinatorDelegate.isInitialized())runCatching{gpsCoordinator.releaseAll()}"
-        ))
-        val pluginDestroy = plugin.substringAfter("override fun handleOnDestroy(){")
-            .substringBefore("super.handleOnDestroy()")
-        assertTrue("Plugin GPS requests must be released synchronously before executor shutdown",
-            pluginDestroy.indexOf("gpsCoordinator.releaseAll()") in 0 until pluginDestroy.indexOf("executor.shutdown()"))
-        assertTrue("Plugin database must remain open until GPS request cleanup completes",
-            pluginDestroy.indexOf("gpsCoordinator.releaseAll()") in 0 until pluginDestroy.indexOf("db.close()"))
-        val locationSource = File(root, "android/app/src/main/java/in/samtravels/app/DriverOverlayRuntimeFactories.kt").readText()
-        assertTrue("The platform adapter must forward the supplied main looper to LocationManager", locationSource.contains(
-            "manager.requestLocationUpdates(provider, 0L, 0f, listener, looper)"
-        ))
-    }
-
     @Test
     fun overlayServiceDelegatesAllWindowAndViewOwnershipToPresentationAdapter() {
         val root = findRepositoryRoot()

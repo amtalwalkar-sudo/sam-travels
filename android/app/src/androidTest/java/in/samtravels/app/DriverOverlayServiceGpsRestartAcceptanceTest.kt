@@ -21,6 +21,8 @@ class DriverOverlayServiceGpsRestartAcceptanceTest : DriverOverlayServicePresent
     @Test fun serviceRestartReacquiresPersistedGpsCommandAndCommitsExactlyOnce() {
         val tripId = "overlay-service-gps-restart"
         val source = OverlayFakeLocationSource()
+        var eventsBefore = emptyList<String>()
+        var outboxBefore = emptyMap<String, String>()
         try {
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
                 DriverLocationSourceFactory.overrideForTests = source
@@ -28,6 +30,9 @@ class DriverOverlayServiceGpsRestartAcceptanceTest : DriverOverlayServicePresent
             withAttachedOverlay(
                 tripId = tripId,
                 prepare = { db, _ ->
+                    eventsBefore = DriverWorkflowStore.listEvents(db).map { it.toString() }
+                    outboxBefore = db.records().list().filter { it.id.startsWith("driver-outbox:") }
+                        .associate { it.id to it.json }
                     val pending = DriverWorkflowEngine(db).queueOverlayTripTransition("trip_create")
                     assertEquals("pending_location", pending.getString("status"))
                     assertEquals("trip_create", pending.getJSONObject("command").getString("eventType"))
@@ -35,25 +40,27 @@ class DriverOverlayServiceGpsRestartAcceptanceTest : DriverOverlayServicePresent
                 databaseName = "overlay-service-gps-restart.db",
                 expectedFormLabel = null,
             ) { ui, db ->
-                assertTrue("Initial service host must acquire the already-persisted command",
-                    waitUntil(10_000) {
-                        source.requestCount == 1 && source.activeListenerCount() == 1 &&
-                            DriverWorkflowStore.firstPendingLocation(db) != null
+                assertTrue("Startup recovery must commit the authorised action and start independent GPS capture",
+                    waitUntil(15_000) {
+                        val event = DriverWorkflowStore.listEvents(db).lastOrNull()
+                        val id = event?.optString("eventId").orEmpty()
+                        event?.getJSONObject("command")?.optString("eventType") == "trip_create" &&
+                            DriverWorkflowStore.snapshot(db).optString("state") == "going_to_pickup" &&
+                            LocationEvidenceStore.getDriverEvent(db, id)?.optString("status") == "pending" &&
+                            source.requestCount == 1 && source.activeListenerCount() == 1
                     })
-                val originalIntent = DriverWorkflowStore.firstPendingLocation(db)!!
-                val command = originalIntent.getJSONObject("command")
+                val committedBeforeRestart = DriverWorkflowStore.listEvents(db).last()
+                val command = committedBeforeRestart.getJSONObject("command")
                 val eventId = command.getString("eventId")
                 val transitionAt = Instant.parse(command.getString("transitionAt"))
-                val eventsBefore = DriverWorkflowStore.listEvents(db).map { it.toString() }
-                val outboxBefore = db.records().list().filter { it.id.startsWith("driver-outbox:") }
-                    .associate { it.id to it.json }
 
                 restartOverlayService(InstrumentationRegistry.getInstrumentation().targetContext)
 
-                assertTrue("Old host must release its GPS listener before the new host registers",
+                assertTrue("Service recreation must not duplicate or cancel the independent GPS worker",
                     waitUntil(10_000) {
-                        source.requestCount == 2 && source.removeCount >= 1 &&
-                            source.activeListenerCount() == 1 && source.listener != null
+                        isOverlayServiceRunning(InstrumentationRegistry.getInstrumentation().targetContext) &&
+                            source.requestCount == 1 && source.activeListenerCount() == 1 &&
+                            DriverWorkflowStore.listEvents(db).count { it.optString("eventId") == eventId } == 1
                     })
                 val fix = Location("gps").apply {
                     latitude = 19.076
@@ -62,34 +69,31 @@ class DriverOverlayServiceGpsRestartAcceptanceTest : DriverOverlayServicePresent
                     time = transitionAt.toEpochMilli()
                     elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
                 }
-                InstrumentationRegistry.getInstrumentation().runOnMainSync {
-                    source.deliver(fix)
-                }
+                InstrumentationRegistry.getInstrumentation().runOnMainSync { source.deliver(fix) }
 
-                assertTrue("Fresh foreground service must commit the recovered command",
-                    waitUntil(10_000) {
-                        DriverWorkflowStore.listEvents(db).count { it.optString("eventId") == eventId } == 1 &&
-                            DriverWorkflowStore.snapshot(db).optString("state") == "going_to_pickup"
+                assertTrue("Independent worker must verify the event-scoped GPS sidecar",
+                    waitUntil(15_000) {
+                        LocationEvidenceStore.getDriverEvent(db, eventId)?.optString("status") == "verified"
                     })
                 val committed = DriverWorkflowStore.listEvents(db).single { it.optString("eventId") == eventId }
                 assertEquals("native_overlay", committed.getJSONObject("command").getString("originSurface"))
                 assertEquals("recorded", DriverWorkflowStore.listIntents(db).single {
                     it.optJSONObject("command")?.optString("eventId") == eventId
                 }.getString("status"))
-                assertEquals("Exactly one workflow event is appended after service restart",
+                assertEquals("Exactly one business event is committed across service restart",
                     eventsBefore.size + 1, DriverWorkflowStore.listEvents(db).size)
-                assertEquals("Exactly one outbox entry is appended after service restart",
+                assertEquals("Exactly one outbox entry is committed across service restart",
                     outboxBefore.size + 1,
                     db.records().list().count { it.id.startsWith("driver-outbox:") })
-                assertTrue("Both old and fresh service hosts must release their GPS listeners",
+                assertTrue("Worker listener must be released after evidence verification",
                     waitUntil(5_000) {
-                        source.removeCount >= 2 && source.activeListenerCount() == 0 && source.listener == null
+                        source.removeCount == 1 && source.activeListenerCount() == 0 && source.listener == null
                     })
-                assertEquals("The pending command retains its original event identity",
+                assertEquals("The committed event retains its original identity",
                     eventId, committed.optString("eventId"))
                 assertEquals("The transition timestamp remains the original durable command time",
                     transitionAt.toString(), committed.getJSONObject("command").getString("transitionAt"))
-                assertEquals("No pre-restart event or outbox row is rewritten",
+                assertEquals("No pre-existing event is rewritten",
                     eventsBefore, DriverWorkflowStore.listEvents(db)
                         .filter { it.optString("eventId") != eventId }.map { it.toString() })
                 assertTrue("Service diagnostics should show a real recreation",

@@ -112,7 +112,7 @@ class DriverWorkflowV2Test {
                 else->null
             }
             DriverWorkflowStore.queue(db,v2Command(id,event,state,revision,odometer))
-            val next = DriverWorkflowStore.complete(db,id,gps())
+            val next = DriverWorkflowStore.complete(db,id,if (DriverTransitionPolicy.requiresGpsEvidence(event)) gps() else null)
             assertCommandParity(event,id,state,next)
             return next
         }
@@ -167,10 +167,10 @@ class DriverWorkflowV2Test {
         assertEquals("shift-end-v2",daily.getJSONArray("entries").getJSONObject(0).getString("shiftEndEventId"))
         val events=DriverWorkflowStore.listEvents(db)
         assertEquals(7,events.size)
-        assertEquals("Every Work event must persist its own fresh GPS timestamp", 7,
-            events.map { it.getJSONObject("gps").getString("fixAt") }.toSet().size)
-        assertEquals("Every Work event must persist its own acquired location fix", 7,
-            events.map { it.getJSONObject("gps").getDouble("latitude") }.toSet().size)
+        assertEquals("Every GPS-required Work event must persist its own fresh GPS timestamp", 7,
+            events.filter { it.has("gps") }.map { it.getJSONObject("gps").getString("fixAt") }.toSet().size)
+        assertEquals("Every GPS-required Work event must persist its own acquired location fix", 7,
+            events.filter { it.has("gps") }.map { it.getJSONObject("gps").getDouble("latitude") }.toSet().size)
         assertTrue(JSONObject(events.first { it.optString("eventId")=="shift-v2" }.toString())
             .getJSONObject("command").has("driverContext"))
         assertTrue(JSONObject(events.first { it.optString("eventId")=="trip-v2" }.toString())
@@ -211,7 +211,7 @@ class DriverWorkflowV2Test {
                 .put("expectedPriorState", state).put("expectedRevision", revision).put("idempotencyKey", id)
                 .put("odometer", odometer)
             DriverWorkflowStore.queue(db, command, java.time.Instant.parse(at))
-            return DriverWorkflowStore.complete(db, id, gpsAt(at), java.time.Instant.parse(at).plusSeconds(1))
+            return DriverWorkflowStore.complete(db, id, if (DriverTransitionPolicy.requiresGpsEvidence(event)) gpsAt(at) else null, java.time.Instant.parse(at).plusSeconds(1))
         }
 
         send("personal-gap-shift-1-start", "shift_start", "idle", 0, "2026-11-08T10:00:00.000Z",
@@ -295,8 +295,8 @@ class DriverWorkflowV2Test {
             odometer:JSONObject?=null,rotation:JSONObject?=null):JSONObject {
             DriverWorkflowStore.queue(db,command(id,event,state,revision,at,odometer,rotation),java.time.Instant.parse(at))
             val next = DriverWorkflowStore.complete(db,id,
-                JSONObject().put("latitude",19.076).put("longitude",72.8777).put("horizontalAccuracyM",8)
-                    .put("fixAt",at).put("provider","deferred-boundary-test"),
+                if (DriverTransitionPolicy.requiresGpsEvidence(event)) JSONObject().put("latitude",19.076).put("longitude",72.8777).put("horizontalAccuracyM",8)
+                    .put("fixAt",at).put("provider","deferred-boundary-test") else null,
                 java.time.Instant.parse(at).plusSeconds(1))
             assertCommandParity(event,id,state,next)
             return next

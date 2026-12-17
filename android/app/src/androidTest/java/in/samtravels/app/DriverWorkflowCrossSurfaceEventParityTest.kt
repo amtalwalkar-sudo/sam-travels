@@ -23,7 +23,7 @@ class DriverWorkflowCrossSurfaceEventParityTest : DriverOverlayServicePresentati
     private class FakeLocationSource : DriverLocationSource {
         @Volatile var listener: LocationListener? = null
         override fun bestProvider(): String = "gps"
-        override fun requestLocationUpdates(provider: String, listener: LocationListener, looper: Looper) {
+        override fun requestLocationUpdates(provider: String, listener: LocationListener, looper: Looper?) {
             assertEquals(Looper.getMainLooper(), looper)
             this.listener = listener
         }
@@ -126,17 +126,23 @@ class DriverWorkflowCrossSurfaceEventParityTest : DriverOverlayServicePresentati
                 val bounds = android.graphics.Rect().also { slider!!.getBoundsInScreen(it) }
                 swipeAt(ui, bounds.left + 6, bounds.centerY(), bounds.right - 6, bounds.centerY())
 
-                assertTrue("Overlay action must queue its own Room command", waitUntil {
-                    DriverWorkflowStore.listIntents(db).any {
-                        it.optJSONObject("command")?.optString("eventType") == "start_ride" &&
-                            it.optString("status") == "pending_location"
-                    } && source.listener != null
+                assertTrue("Overlay action must commit its Room command and start independent GPS evidence capture", waitUntil {
+                    val intent = DriverWorkflowStore.listIntents(db).firstOrNull {
+                        it.optJSONObject("command")?.optString("eventType") == "start_ride"
+                    }
+                    intent?.optString("status") == "recorded" &&
+                        LocationEvidenceStore.getDriverEvent(db, intent.getJSONObject("command").getString("eventId"))
+                            ?.optString("status") == "pending" && source.listener != null
                 })
                 val intent = DriverWorkflowStore.listIntents(db).single {
                     it.optJSONObject("command")?.optString("eventType") == "start_ride"
                 }
                 val command = intent.getJSONObject("command")
+                val eventId = command.getString("eventId")
                 val transitionAt = Instant.parse(command.getString("transitionAt"))
+                assertEquals("Business transition commits independently of GPS evidence", "trip_active",
+                    DriverWorkflowStore.snapshot(db).optString("state"))
+                assertEquals(3, DriverWorkflowStore.snapshot(db).optInt("revision"))
                 val fix = Location("gps").apply {
                     latitude = 19.076
                     longitude = 72.8777
@@ -145,11 +151,12 @@ class DriverWorkflowCrossSurfaceEventParityTest : DriverOverlayServicePresentati
                     elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
                 }
                 InstrumentationRegistry.getInstrumentation().runOnMainSync { source.deliver(fix) }
-
-                assertTrue("Overlay command must commit exactly one new revision", waitUntil(15_000) {
-                    val state = DriverWorkflowStore.snapshot(db)
-                    state.optString("state") == "trip_active" && state.optInt("revision") == 3
+                assertTrue("Independent GPS sidecar must verify without replaying the business event", waitUntil(15_000) {
+                    LocationEvidenceStore.getDriverEvent(db, eventId)?.optString("status") == "verified"
                 })
+                assertEquals("GPS evidence must not create another workflow event", 2,
+                    DriverWorkflowStore.listEvents(db).size)
+                assertEquals(3, DriverWorkflowStore.snapshot(db).optInt("revision"))
                 assertEquals(2, DriverWorkflowStore.listEvents(db).size)
                 assertEquals("pwa", DriverWorkflowStore.listEvents(db).first {
                     it.optString("eventId").startsWith("pwa-trip-")

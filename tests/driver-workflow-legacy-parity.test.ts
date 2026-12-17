@@ -170,7 +170,8 @@ describe("legacy workflow commands and invalid-transition PWA/Room parity", () =
         const service = new DriverWorkflowService(repository, { capture });
         const result = await service.retry(id);
         expect(result.status).toBe("recorded");
-        expect(capture).toHaveBeenCalledTimes(1);
+        await vi.waitFor(()=>expect(capture).toHaveBeenCalledTimes(1));
+        await vi.waitFor(async()=>expect(await repository.getGpsEvidence(id)).toMatchObject({status:"verified"}));
         expect(await repository.getIntent(id)).toMatchObject({ status: "recorded" });
 
         const expected = parity.commandTransitionCases.find(item => item.eventType === eventType);

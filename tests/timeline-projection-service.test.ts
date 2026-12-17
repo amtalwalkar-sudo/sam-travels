@@ -40,6 +40,52 @@ describe("PWA and Android Timeline application-boundary parity", () => {
     });
   });
 
+  it("joins verified GPS sidecars into Timeline reads without mutating the immutable Work event", async () => {
+    const source = { ...events[0] } as DriverEvent & { gps?: DriverEvent["gps"] };
+    const gps = source.gps;
+    delete source.gps;
+    source.evidenceStatus = "pending";
+    await browserDatabase.driverEvents.put(source);
+    await browserDatabase.records.put({
+      id: "location-evidence:driver_event:" + source.eventId,
+      schemaVersion: 1,
+      createdAt: source.committedAt,
+      updatedAt: source.committedAt,
+      source: "integration",
+      revision: 2,
+      data: {
+        schemaVersion: 1,
+        subjectType: "driver_event",
+        subjectId: source.eventId,
+        transitionAt: source.command.transitionAt,
+        status: "verified",
+        policyVersion: "gps-event-fix-v2",
+        createdAt: source.committedAt,
+        updatedAt: source.committedAt,
+        attemptCount: 1,
+        gps: gps ?? {
+          latitude: 19.076,
+          longitude: 72.8777,
+          horizontalAccuracyM: 8,
+          fixAt: source.command.transitionAt,
+          provider: "parity-fixture",
+        },
+      },
+    });
+    const repository = new DexieDriverWorkflowRepository();
+    const result = await new TimelineProjectionService(repository).read();
+    expect(result.events[0]).toMatchObject({
+      eventId: source.eventId,
+      evidenceStatus: "verified",
+      gps: {
+        latitude: 19.076,
+        longitude: 72.8777,
+        provider: "parity-fixture",
+      },
+    });
+    expect((await repository.listEvents()).find(event => event.eventId === source.eventId)?.gps).toBeUndefined();
+  });
+
   it("preserves explicit unavailable states for Finance and Vehicle evidence after a real Dexie read", async () => {
     await browserDatabase.table("driverEvents").bulkPut(events);
     const result = await new TimelineProjectionService(new DexieDriverWorkflowRepository()).project();

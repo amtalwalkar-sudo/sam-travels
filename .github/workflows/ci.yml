@@ -269,7 +269,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Run focused Android GPS lifecycle threading contract test
-        run: gradle -p android :app:testDebugUnitTest --tests 'in.samtravels.app.KotlinArchitectureBoundaryTest.overlayLocationRequestLifecycleIsConfinedToMainThread'
+        run: gradle -p android :app:testDebugUnitTest --tests 'in.samtravels.app.DriverGpsArchitectureBoundaryTest.overlayLocationRequestLifecycleIsConfinedToMainThread'
       - name: Publish generated Room schema history
         uses: actions/upload-artifact@v4
         with:

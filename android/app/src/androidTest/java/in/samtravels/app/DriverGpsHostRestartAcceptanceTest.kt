@@ -39,7 +39,7 @@ class DriverGpsHostRestartAcceptanceTest {
         val listeners = mutableListOf<LocationListener>()
         val active = linkedSetOf<LocationListener>()
         override fun bestProvider(): String = "gps"
-        override fun requestLocationUpdates(provider: String, listener: LocationListener, looper: Looper) {
+        override fun requestLocationUpdates(provider: String, listener: LocationListener, looper: Looper?) {
             assertEquals(Looper.getMainLooper(), looper)
             listeners += listener
             active += listener

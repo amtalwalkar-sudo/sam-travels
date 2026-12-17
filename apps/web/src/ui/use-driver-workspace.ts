@@ -265,8 +265,10 @@ export function useDriverWorkspace(
 
   const loadTimeline = useCallback(async (fromDate: string, toDate: string, _signal?: AbortSignal) => {
     if (!workflow) throw new Error("Work history is still loading");
-    const readModel = await new TimelineProjectionService({ listEvents: () => workflow.events() })
-      .read(new Date().toISOString());
+    const readModel = await new TimelineProjectionService({
+      listEvents: () => workflow.events(),
+      listGpsEvidence: () => workflow.evidence(),
+    }).read(new Date().toISOString());
     const visibleEventIds = new Set(readModel.projection.calendarDays
       .filter(day => day.date >= fromDate && day.date <= toDate)
       .flatMap(day => day.eventIds));

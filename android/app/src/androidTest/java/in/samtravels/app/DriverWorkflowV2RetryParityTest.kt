@@ -284,7 +284,7 @@ class DriverWorkflowV2RetryParityTest {
                 .put("odometer", JSONObject().put("schemaVersion", 1).put("readingKm", 1100).put("businessKm", 100))
                 .put("rotation", rotation)
             DriverWorkflowStore.queue(durable, command, transitionAt)
-            DriverWorkflowStore.markNeedsAttention(durable, id, "location_unavailable")
+            assertEquals("pending_location", DriverWorkflowStore.listIntents(durable).single().getString("status"))
             assertEquals(0, DriverWorkflowStore.listEvents(durable).size)
             assertTrue(durable.records().list().none { it.id == "driver-outbox:8" })
             durable.close()
@@ -292,22 +292,10 @@ class DriverWorkflowV2RetryParityTest {
             val persisted = DriverWorkflowStore.listIntents(durable).single {
                 it.getJSONObject("command").getString("eventId") == id
             }
-            assertEquals("needs_attention", persisted.getString("status"))
-            assertEquals("location_unavailable", persisted.getString("reason"))
-            DriverWorkflowStore.reactivate(durable, id)
-            DriverWorkflowStore.markNeedsAttention(durable, id, "gps_permission_denied")
-            durable.close()
-            durable = builder.build()
-            val retryFailure = DriverWorkflowStore.listIntents(durable).single {
-                it.getJSONObject("command").getString("eventId") == id
-            }
-            assertEquals("needs_attention", retryFailure.getString("status"))
-            assertEquals("gps_permission_denied", retryFailure.getString("reason"))
-            DriverWorkflowStore.reactivate(durable, id)
+            assertEquals("pending_location", persisted.getString("status"))
             val committed = DriverWorkflowStore.complete(
                 durable, id,
-                JSONObject().put("latitude", 19.076).put("longitude", 72.8777)
-                    .put("horizontalAccuracyM", 8.0).put("fixAt", transitionAt.toString()).put("provider", "android-test"),
+                null,
                 transitionAt.plusSeconds(1),
             )
             assertEquals("shift_active", committed.getString("state"))

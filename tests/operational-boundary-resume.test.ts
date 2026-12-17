@@ -90,15 +90,8 @@ describe("04:00 operational boundary resume and confirmation", () => {
       updatedAt: resumedAt,
     });
 
-    const gps = {
-      latitude: 19.076,
-      longitude: 72.8777,
-      horizontalAccuracyM: 8,
-      fixAt: resumedAt,
-      provider: "operational-boundary-resume-test",
-    };
     const committedAt = "2026-11-08T22:45:01.000Z";
-    const rotated = await repository.completeIntent(eventId, gps, committedAt);
+    const rotated = await repository.completeIntent(eventId, undefined, committedAt);
     expect(rotated.revision).toBe(8);
     expect(rotated.state).toBe("shift_active");
     expect(rotated.shiftId).toBe(eventId);
@@ -128,7 +121,7 @@ describe("04:00 operational boundary resume and confirmation", () => {
     // A second resume/replay of the same recorded intent must not rotate again.
     await browserDatabase.close();
     await browserDatabase.open();
-    const replayed = await repository.completeIntent(eventId, gps, "2026-11-08T22:46:00.000Z");
+    const replayed = await repository.completeIntent(eventId, undefined, "2026-11-08T22:46:00.000Z");
     expect(replayed).toEqual(rotated);
     expect(await repository.listEvents()).toHaveLength(1);
     expect(await browserDatabase.records.get(dailyId)).toMatchObject({

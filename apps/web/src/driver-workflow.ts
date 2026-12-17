@@ -11,7 +11,7 @@ import type {
 import { DexieDriverWorkflowRepository } from "../../../packages/storage-browser/src/driver-workflow";
 import { TimelineProjectionService, type TimelineEvidenceSource } from "../../../packages/features/timeline";
 import { recoverPendingBackupTransactions } from "./backup-runtime";
-import { validateGpsFix } from "../../../packages/core/src/gps";
+import { validateLocationEvidence, type LocationEvidenceRecordV1 } from "../../../packages/domain/src/location-evidence";
 
 type NativeApi = {
   getSnapshot(): Promise<{ snapshot: DriverStateProjection }>;
@@ -21,8 +21,17 @@ type NativeApi = {
   listUndeliveredEvents(): Promise<{ events: DriverEvent[] }>;
   markEventDelivered(options: { eventId: string }): Promise<void>;
   retryIntent(options: { eventId: string }): Promise<{ intent: DriverIntent }>;
+  getIntent(options: { eventId: string }): Promise<{ intent?: DriverIntent }>;
+  getGpsEvidence(options: { eventId: string }): Promise<{ evidence?: LocationEvidenceRecordV1 }>;
+  listPendingGpsEvidence(): Promise<{ evidence: LocationEvidenceRecordV1[] }>;
+  listGpsEvidence(): Promise<{ evidence: LocationEvidenceRecordV1[] }>;
+  recordGpsEvidence(options: { eventId: string; gps: GpsFix }): Promise<void>;
+  markGpsEvidenceFailed(options: { eventId: string; reason: string }): Promise<void>;
+  reactivateGpsEvidence(options: { eventId: string }): Promise<{ evidence: LocationEvidenceRecordV1 }>;
+  claimGpsEvidenceAttempt(options: { eventId: string }): Promise<{ attempt?: number }>;
+  scheduleGpsEvidence(options: { eventId: string }): Promise<void>;
   captureLocation(options: { transitionAt: string }): Promise<GpsFix>;
-  completeIntent(options: { eventId: string; gps: GpsFix }): Promise<{ snapshot: DriverStateProjection }>;
+  completeIntent(options: { eventId: string; gps?: GpsFix }): Promise<{ snapshot: DriverStateProjection }>;
   markNeedsAttention(options: { eventId: string; reason: string }): Promise<void>;
   enableOverlay(): Promise<void>;
   disableOverlay(): Promise<void>;
@@ -61,17 +70,48 @@ export class NativeDriverWorkflowRepository implements DriverWorkflowRepository 
   }
 
   async getIntent(eventId: string) {
-    return (await NativeDriver.listPending()).intents.find(
-      (intent) => intent.command.eventId === eventId,
-    );
+    return (await NativeDriver.getIntent({ eventId })).intent;
   }
 
   async listPending() {
     return (await NativeDriver.listPending()).intents;
   }
 
-  async completeIntent(eventId: string, gps: GpsFix) {
+  async completeIntent(eventId: string, gps?: GpsFix) {
     return (await NativeDriver.completeIntent({ eventId, gps })).snapshot;
+  }
+
+  async getGpsEvidence(eventId: string) {
+    return (await NativeDriver.getGpsEvidence({ eventId })).evidence;
+  }
+
+  async listPendingGpsEvidence() {
+    return (await NativeDriver.listPendingGpsEvidence()).evidence;
+  }
+
+  async listGpsEvidence() {
+    return (await NativeDriver.listGpsEvidence()).evidence;
+  }
+
+  recordGpsEvidence(eventId: string, gps: GpsFix) {
+    return NativeDriver.recordGpsEvidence({ eventId, gps });
+  }
+
+  markGpsEvidenceFailed(eventId: string, reason: string) {
+    return NativeDriver.markGpsEvidenceFailed({ eventId, reason });
+  }
+
+  async reactivateGpsEvidence(eventId: string) {
+    return (await NativeDriver.reactivateGpsEvidence({ eventId })).evidence;
+  }
+
+  async claimGpsEvidenceAttempt(eventId: string) {
+    return (await NativeDriver.claimGpsEvidenceAttempt({ eventId })).attempt ?? null;
+  }
+
+  async scheduleGpsEvidence(eventId: string) {
+    await NativeDriver.scheduleGpsEvidence({ eventId });
+    return true;
   }
 
   markNeedsAttention(eventId: string, reason: string) {
@@ -104,15 +144,15 @@ export class NativeDriverWorkflowRepository implements DriverWorkflowRepository 
 }
 
 export class BrowserEventLocationProvider implements EventLocationProvider {
-  capture(transitionAt: string): Promise<GpsFix> {
+  capture(transitionAt: string, timeoutMs = 8_000): Promise<GpsFix> {
     return new Promise((resolve, reject) => {
       if (!navigator.geolocation) {
         reject(new Error("location_unavailable"));
         return;
       }
       const transitionMs = Date.parse(transitionAt);
-      const deadlineMs = transitionMs + 30_000;
-      const remainingMs = Math.min(30_000, deadlineMs - Date.now());
+      const deadlineMs = transitionMs + 120_000;
+      const remainingMs = Math.min(timeoutMs, deadlineMs - Date.now());
       if (!Number.isFinite(transitionMs) || remainingMs <= 0) {
         reject(new Error("gps_recovery_window_expired"));
         return;
@@ -144,7 +184,7 @@ export class BrowserEventLocationProvider implements EventLocationProvider {
           };
           // Keep sampling after an inaccurate/invalid candidate. Only a fix
           // accepted against the original gesture time can complete the event.
-          if (validateGpsFix(fix, transitionAt, Date.now()).accepted) finish(undefined, fix);
+          if (validateLocationEvidence(fix, transitionAt, Date.now()).accepted) finish(undefined, fix);
         },
         (error) => {
           if (error.code === 1) finish(new Error("permission_denied"));

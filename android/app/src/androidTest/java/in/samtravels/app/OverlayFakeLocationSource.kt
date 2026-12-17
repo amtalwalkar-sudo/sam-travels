@@ -18,7 +18,7 @@ internal class OverlayFakeLocationSource : DriverLocationSource {
 
     override fun bestProvider(): String = "gps"
 
-    @Synchronized override fun requestLocationUpdates(provider: String, listener: LocationListener, looper: Looper) {
+    @Synchronized override fun requestLocationUpdates(provider: String, listener: LocationListener, looper: Looper?) {
         assertEquals("Overlay GPS callbacks must be delivered on the main looper", Looper.getMainLooper(), looper)
         requestCount += 1
         activeListeners.add(listener)
