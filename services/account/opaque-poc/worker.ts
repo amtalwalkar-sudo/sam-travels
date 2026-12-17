@@ -87,6 +87,7 @@ export class OpaqueAccountState {
       setup = opaque.createServerSetup();
       await this.ctx.storage.put("serverSetup", setup);
     }
+    if (typeof setup !== "string" || setup.length === 0) throw new Error("opaque_server_setup_unavailable");
     return setup;
   }
 
