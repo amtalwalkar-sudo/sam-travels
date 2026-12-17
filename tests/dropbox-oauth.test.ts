@@ -175,8 +175,35 @@ describe("Dropbox OAuth gateway boundary", () => {
 
     const proof = await client.completeAuthorization("code", authorization.searchParams.get("state")!);
     expect(proof).toEqual({ transactionId: challenge.transactionId, idToken: "signed-dropbox-id-token" });
+    expect(await client.isConnected()).toBe(false);
+    expect(vault.values.has("dropbox.oauth.tokens.v1")).toBe(false);
+    await client.commitIdentityAuthorization(challenge.transactionId);
     expect(await client.isConnected()).toBe(true);
     expect(vault.values.get("dropbox.oauth.tokens.v1")).not.toContain("signed-dropbox-id-token");
+  });
+
+  it("does not persist Dropbox credentials when account identity verification is rejected", async () => {
+    const vault = new MemoryVault();
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({
+      access_token: "access",
+      refresh_token: "refresh",
+      expires_in: 3600,
+      token_type: "bearer",
+      id_token: "present-but-unverified-id-token",
+    }), { status: 200, headers: { "content-type": "application/json" } }));
+    const client = new DropboxBackupClient(vault, "test-client", "samtravels://oauth", fetcher);
+    const challenge = {
+      transactionId: "123e4567-e89b-42d3-a456-426614174000",
+      nonce: "server-issued-nonce-which-is-long-enough-123",
+    };
+    const authorization = new URL(await client.beginAuthorization(challenge));
+    const proof = await client.completeAuthorization("code", authorization.searchParams.get("state")!);
+    expect(proof?.idToken).toBe("present-but-unverified-id-token");
+    await client.discardIdentityAuthorization(proof?.transactionId);
+    expect(await client.isConnected()).toBe(false);
+    expect(vault.values.has("dropbox.oauth.tokens.v1")).toBe(false);
+    await expect(client.commitIdentityAuthorization(challenge.transactionId))
+      .rejects.toThrow("dropbox_identity_authorization_not_pending");
   });
 
   it("fails closed when Dropbox omits the ID token during an identity authorization", async () => {
