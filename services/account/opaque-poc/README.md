@@ -36,3 +36,18 @@ browser tests pass.
 
 No production account setup/recovery route, PIN endpoint, Worker secret, or
 deployment is introduced here.
+
+## Browser integration added (execution pending)
+
+The isolated probe now includes a browser-served client harness and a Node/Playwright
+runner. The runner is designed to execute browser registration, restart Wrangler
+while retaining local Durable Object persistence, then perform login and verify the
+client export key is stable. It also exercises wrong-PIN rejection, replay,
+concurrent challenge completion, expiry, per-account registration isolation, and
+login rate limiting.
+
+The GitHub Actions workflow builds the pinned upstream Wasm, copies the generated
+client module into the harness asset directory, installs headless Chromium, and
+runs the browser integration runner. These checks are **implemented but not yet
+verified as passing**; do not treat the protocol slice as complete until the
+workflow succeeds and its logs have been reviewed.
