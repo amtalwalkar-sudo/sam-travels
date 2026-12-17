@@ -164,7 +164,7 @@ Requirements:
 - Generate a high-entropy 32-byte wrapping secret outside the application and configure it as the Cloudflare Worker secret `ACCOUNT_KEY_WRAPPING_SECRET`; configure the non-secret version label as `ACCOUNT_KEY_WRAPPING_KEY_ID` (initial value `account-wrap-v1`). Never commit the secret, expose it to clients, or store it in Durable Object data. The Wrangler config contains only the non-secret key-version label.
 - Use AES-256-GCM with a fresh random nonce for each envelope. Bind the verified Dropbox account ID and a fixed purpose string as authenticated additional data.
 - Persist only the encrypted ARK envelope and non-secret version metadata. Never persist plaintext ARK or PIN.
-- Keep a key-version identifier in each envelope. Rotation must preserve the ability to open existing envelopes until they have been safely rewrapped; never replace the secret blindly.
+- Keep a key-version identifier in each envelope. This first slice supports one active wrapping secret only: do not rotate or replace it after account envelopes exist. Before production rotation is allowed, add a multi-version keyring and a tested rewrap migration so old envelopes remain readable.
 - Limit use of the secret to the account Worker and keep plaintext ARK in memory only for the shortest possible operation.
 - Missing configuration, invalid authentication tags, account-context mismatch, or service failure must fail closed.
 - Keep recovery audit events free of PINs, ARKs, tokens, and ciphertext.
