@@ -14,15 +14,40 @@ function startServer() {
   server = spawn("npx", [
     "--yes", "wrangler@4", "dev", "--local", "--ip", "127.0.0.1",
     "--port", String(port), "--persist-to", stateDir, "--config", "wrangler.toml",
-  ], { cwd, stdio: ["ignore", "pipe", "pipe"], env: process.env });
+  ], { cwd, stdio: ["ignore", "pipe", "pipe"], env: process.env, detached: true });
   server.stderr.on("data", chunk => process.stderr.write(chunk));
   server.stdout.on("data", chunk => process.stdout.write(chunk));
 }
+async function waitStopped(timeoutMs = 10_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(baseUrl + "/health", { signal: AbortSignal.timeout(500) });
+      if (response.ok) { await delay(200); continue; }
+    } catch {}
+    return;
+  }
+  throw new Error("Wrangler listener did not release port " + port);
+}
 async function stopServer() {
-  if (!server || server.exitCode !== null) return;
-  try { process.kill(-server.pid, "SIGTERM"); } catch {}
-  await Promise.race([new Promise(resolve => server.once("exit", resolve)), delay(10_000)]);
-  try { process.kill(-server.pid, "SIGKILL"); } catch {}
+  if (!server) return;
+  const child = server;
+  if (child.exitCode === null) {
+    try { process.kill(-child.pid, "SIGTERM"); } catch {}
+    await Promise.race([
+      new Promise(resolve => child.once("exit", resolve)),
+      delay(10_000),
+    ]);
+    try { process.kill(-child.pid, "SIGKILL"); } catch {}
+    if (child.exitCode === null) {
+      await Promise.race([
+        new Promise(resolve => child.once("exit", resolve)),
+        delay(5_000),
+      ]);
+    }
+  }
+  await waitStopped();
+  server = undefined;
 }
 async function waitReady() {
   for (let attempt = 0; attempt < 90; attempt += 1) {
