@@ -139,3 +139,27 @@ Do not store plaintext PIN, ARK, Dropbox tokens, backup plaintext, or unwrapped 
 - No Dropbox password collection or storage.
 - No custom cryptographic primitives or home-grown PAKE.
 - No unrelated changes to geocoding, driver workflow, GPS, or backup payload schemas.
+
+## Multi-device foundation (approved)
+
+- One Dropbox-verified account owns one ARK and one PIN registration, independent of device count.
+- Each device receives a server-issued device ID and registers a public key; the corresponding private key stays in Android Keystore or the browser's protected credential store.
+- Device authorization, revocation, and last-seen state are account-scoped. Revoking one device must not rotate the account ARK or affect other devices.
+- Device records and account key-envelope revisions are separate from backup archive records.
+- The account model is revisioned so concurrent device enrollment, PIN changes, and recovery cannot silently overwrite newer state.
+- Future synchronization must use explicit per-object revisions/conflict handling. Dropbox backup archives remain immutable backup objects; they are not repurposed as a live sync database.
+- Full synchronization, conflict resolution UI, and live multi-device data replication are explicitly deferred.
+
+## KMS implementation gate
+
+`services/account/src/kms.ts` defines the provider-neutral, fail-closed account-key KMS contract. It is not itself a KMS provider or a production encryption implementation.
+
+- Do not put the wrapping key in Worker secrets, Secrets Store, Durable Object storage, or application configuration.
+- Do not mark account setup complete until a dedicated external KMS provider is selected, configured, and its wrap/unwrap round trip is verified.
+- The KMS provider must support workload authentication without a long-lived credential embedded in the account Worker, account-bound authenticated encryption context, audit events, key rotation/versioning, and documented availability/recovery behavior.
+- The account Worker may receive the ARK only for the minimum in-memory operation needed to wrap/unwrap it; the KMS master/wrapping key itself must never leave the provider.
+- The provider choice remains open. Cloudflare is approved as the account/recovery runtime, not as a replacement KMS. Akeyless is only a candidate pending confirmation that the free plan supports the required workload-authentication flow and production-safe service use.
+
+## Current implementation status
+
+The existing PR contains Dropbox OIDC identity verification plus the typed KMS port and revisioned multi-device account model. It does not yet contain a provider-backed KMS adapter, OPAQUE PIN registration/authentication, ARK provisioning, device enrollment endpoints, PIN reset, notifications/cooldown, or client/native integration. These remain implementation and acceptance work; no account can be marked configured or recoverable yet.
