@@ -1,10 +1,19 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { createServer as createNetServer } from "node:net";
 import { readFile, writeFile, unlink } from "node:fs/promises";
 import { chromium } from "playwright";
 import { assertVisibleControlsAccessible } from "./assert-visible-controls.mjs";
 
-const baseUrl = "http://127.0.0.1:4176";
+const serverPort = await new Promise((resolve, reject) => {
+  const probe = createNetServer();
+  probe.once("error", reject);
+  probe.listen(0, "127.0.0.1", () => {
+    const address = probe.address();
+    probe.close((error) => error ? reject(error) : resolve(address.port));
+  });
+});
+const baseUrl = `http://127.0.0.1:${serverPort}`;
 const envPath = ".env.local";
 let previousEnvFile = null;
 try { previousEnvFile = await readFile(envPath); } catch (error) {
@@ -14,7 +23,7 @@ await writeFile(envPath, Buffer.concat([
   previousEnvFile ?? Buffer.alloc(0),
   Buffer.from("\nVITE_ACCOUNT_SERVICE_URL=https://account.example\n"),
 ]));
-const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--port", "4176"], {
+const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--port", String(serverPort), "--strictPort"], {
   stdio: "ignore",
 });
 let browser;
@@ -41,6 +50,9 @@ const corsHeaders = {
 
 async function waitForServer() {
   for (let attempt = 0; attempt < 80; attempt += 1) {
+    if (server.exitCode !== null || server.signalCode !== null) {
+      throw new Error(`backup_panel_browser_server_exited:${server.exitCode ?? server.signalCode}`);
+    }
     try {
       const response = await fetch(baseUrl);
       if (response.ok) return;
