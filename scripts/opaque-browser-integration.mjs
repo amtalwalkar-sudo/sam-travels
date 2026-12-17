@@ -20,9 +20,9 @@ function startServer() {
 }
 async function stopServer() {
   if (!server || server.exitCode !== null) return;
-  server.kill("SIGTERM");
+  try { process.kill(-server.pid, "SIGTERM"); } catch {}
   await Promise.race([new Promise(resolve => server.once("exit", resolve)), delay(10_000)]);
-  if (server.exitCode === null) server.kill("SIGKILL");
+  try { process.kill(-server.pid, "SIGKILL"); } catch {}
 }
 async function waitReady() {
   for (let attempt = 0; attempt < 90; attempt += 1) {
