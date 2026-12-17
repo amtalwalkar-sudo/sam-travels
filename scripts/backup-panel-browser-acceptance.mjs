@@ -4,7 +4,7 @@ import { chromium } from "playwright";
 import { assertVisibleControlsAccessible } from "./assert-visible-controls.mjs";
 
 const baseUrl = "http://127.0.0.1:4176";
-const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "--mode", "acceptance", "--host", "127.0.0.1", "--port", "4176"], {
+const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "--config", "vite.acceptance.config.ts", "--host", "127.0.0.1", "--port", "4176"], {
   stdio: "ignore",
 });
 let browser;
