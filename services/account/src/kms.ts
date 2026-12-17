@@ -5,6 +5,7 @@
 export {
   AccountKeyVaultUnavailableError,
   WorkerSecretAccountKeyVault,
+  type AccountKeyVault,
   type AccountKeyContext,
   type AccountKeyVaultConfig,
   type ProtectedAccountKey,
