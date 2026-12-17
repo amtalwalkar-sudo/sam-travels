@@ -160,6 +160,31 @@ Do not store plaintext PIN, ARK, Dropbox tokens, backup plaintext, or unwrapped 
 - The account Worker may receive the ARK only for the minimum in-memory operation needed to wrap/unwrap it; the KMS master/wrapping key itself must never leave the provider.
 - The provider choice remains open. Cloudflare is approved as the account/recovery runtime, not as a replacement KMS. Akeyless is only a candidate pending confirmation that the free plan supports the required workload-authentication flow and production-safe service use.
 
+## Provider compatibility decision (checked 2026-12-18)
+
+Cloudflare is approved as the account/recovery runtime. It is not the KMS.
+
+Provider checks:
+- **Akeyless Free:** includes one DFC/Classic encryption key and API-key authentication, but excludes OAuth2/JWT and SAML/OIDC/LDAP authentication, excludes Multi-Cloud KMS, and retains only three days of audit logs. Akeyless explicitly says API-key authentication is not recommended for production. This does not meet the production workload-identity requirement; do not deploy it using a permanent API key as a workaround.
+- **Google Cloud KMS via Cloudflare federation:** technically compatible. Cloudflare's federated credential binding can call Google APIs using short-lived credentials that are not exposed to Worker code. However, Google Cloud KMS requires a billing-enabled Google Cloud project. It therefore does not satisfy the user's no-payment-details constraint unless the user separately approves creating/enabling billing.
+- **AWS KMS via Cloudflare federation:** technically compatible but requires an AWS account and billing setup; it does not satisfy the user's previously stated no-AWS/no-card constraint.
+- **Cloudflare Secrets Store / Worker secrets:** not a KMS. Worker code can read those values; do not use them to hold the master wrapping key.
+
+**Decision:** no provider currently verified meets all three requirements simultaneously: dedicated KMS, Cloudflare-native workload identity without a permanent Worker API key, and no payment details / paid cloud account. Do not select Akeyless Free as a production workaround. Do not configure Google Cloud or AWS billing without explicit user approval.
+
+### PIN protocol compatibility gate
+
+OPAQUE must implement final RFC 9807, not an obsolete draft. The current candidate ecosystem includes `opaque-ke` (Rust) and `@serenity-kit/opaque` (WASM wrapper), but the package's published documentation contains mixed historical statements about RFC finalization, and Cloudflare Workers restrict dynamic WebAssembly compilation/instantiation. Before adding it as a production dependency, run a small compatibility proof against the exact pinned package version in:
+- Cloudflare Workers (server-side registration/login),
+- Browser (client registration/login),
+- Android WebView (client registration/login).
+
+The proof must establish final RFC 9807 conformance, compatible WASM loading, stable export-key behavior, and cross-runtime registration/login interoperability. Do not implement OPAQUE primitives manually or store a PIN hash as a substitute.
+
+### Implementation safety gate
+
+Until a KMS provider is explicitly selected and a deployed wrap/unwrap round trip succeeds using Cloudflare workload identity, account setup remains disabled. Until the OPAQUE cross-runtime proof passes, PIN registration/login endpoints remain disabled. Until both pass, no ARK may be provisioned, no account may be marked active, and no backup may rely on the new account-key path.
+
 ## Current implementation status
 
 The existing PR contains Dropbox OIDC identity verification plus the typed KMS port and revisioned multi-device account model. It does not yet contain a provider-backed KMS adapter, OPAQUE PIN registration/authentication, ARK provisioning, device enrollment endpoints, PIN reset, notifications/cooldown, or client/native integration. These remain implementation and acceptance work; no account can be marked configured or recoverable yet.
