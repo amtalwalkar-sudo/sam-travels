@@ -29,6 +29,7 @@ type OidcClaims = {
   aud?: unknown;
   exp?: unknown;
   iat?: unknown;
+  nbf?: unknown;
   nonce?: unknown;
 };
 type Jwks = { keys?: JsonWebKey[] & Array<{ kid?: string; alg?: string; use?: string }> };
@@ -109,11 +110,13 @@ async function verifyDropboxIdToken(
   }
   const claims = decodeJsonPart<OidcClaims>(parts[1]);
   if (claims.iss !== DROPBOX_ISSUER) throw new Error("oidc_invalid_issuer");
-  const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
-  if (!audiences.includes(clientId)) throw new Error("oidc_invalid_audience");
+  if (claims.aud !== clientId) throw new Error("oidc_invalid_audience");
   if (typeof claims.exp !== "number" || claims.exp <= nowSeconds) throw new Error("oidc_token_expired");
   if (typeof claims.iat !== "number" || claims.iat > nowSeconds + 60 || nowSeconds - claims.iat > 600) {
     throw new Error("oidc_invalid_issued_at");
+  }
+  if (claims.nbf !== undefined && (typeof claims.nbf !== "number" || claims.nbf > nowSeconds)) {
+    throw new Error("oidc_token_not_yet_valid");
   }
   if (claims.nonce !== expectedNonce) throw new Error("oidc_nonce_mismatch");
   if (typeof claims.sub !== "string" || !/^dbid:[A-Za-z0-9_-]{8,}$/.test(claims.sub)) {
