@@ -70,7 +70,11 @@ function readConfig(config: AccountKeyVaultConfig): { keyId: string; secret: Uin
 async function importWrappingKey(secret: Uint8Array): Promise<CryptoKey> {
   return crypto.subtle.importKey("raw", secret, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
 }
-export class WorkerSecretAccountKeyVault {
+export interface AccountKeyVault {
+  wrapAccountKey(ark: Uint8Array, context: AccountKeyContext): Promise<ProtectedAccountKey>;
+  unwrapAccountKey(envelope: ProtectedAccountKey, context: AccountKeyContext): Promise<Uint8Array>;
+}
+export class WorkerSecretAccountKeyVault implements AccountKeyVault {
   constructor(private readonly config: AccountKeyVaultConfig) {}
   async wrapAccountKey(ark: Uint8Array, context: AccountKeyContext): Promise<ProtectedAccountKey> {
     assertContext(context);
