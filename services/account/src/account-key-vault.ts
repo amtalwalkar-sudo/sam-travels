@@ -73,7 +73,11 @@ function readConfig(config: AccountKeyVaultConfig): { keyId: string; secret: Uin
   }
 }
 async function importWrappingKey(secret: Uint8Array): Promise<CryptoKey> {
-  return crypto.subtle.importKey("raw", asArrayBuffer(secret), { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  try {
+    return await crypto.subtle.importKey("raw", asArrayBuffer(secret), { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  } finally {
+    secret.fill(0);
+  }
 }
 export interface AccountKeyVault {
   wrapAccountKey(ark: Uint8Array, context: AccountKeyContext): Promise<ProtectedAccountKey>;
