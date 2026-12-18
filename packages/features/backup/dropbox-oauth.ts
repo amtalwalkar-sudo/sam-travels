@@ -142,7 +142,6 @@ export class DropboxBackupClient {
         !Number.isFinite(result.expiresAt) || result.expiresAt <= Date.now()) {
       throw new Error("dropbox_account_session_invalid");
     }
-    await this.commitIdentityAuthorization(proof.transactionId);
     return result;
   }
 
