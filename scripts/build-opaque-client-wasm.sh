@@ -2,7 +2,11 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DESTINATION="${1:?Usage: build-opaque-client-wasm.sh <destination-directory>}"
+if [[ "$#" -lt 1 ]]; then
+  echo "Usage: build-opaque-client-wasm.sh <destination-directory> [additional-destination ...]" >&2
+  exit 2
+fi
+DESTINATIONS=("$@")
 SOURCE_DIR="${RUNNER_TEMP:-/tmp}/serenity-opaque-source"
 TARGET_DIR="${RUNNER_TEMP:-/tmp}/serenity-opaque-target"
 BINDINGS_DIR="${RUNNER_TEMP:-/tmp}/serenity-opaque-bindings"
