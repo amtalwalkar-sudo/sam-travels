@@ -284,6 +284,7 @@ export function BackupPanel() {
     try {
       const result = await session.client.disconnect();
       await session.vault.remove("sam-travels.account.dropbox-id.v1");
+      await session.vault.remove("sam-travels.account.session.v1");
       session.lock();
       setSession(null);
       setBackups([]);
