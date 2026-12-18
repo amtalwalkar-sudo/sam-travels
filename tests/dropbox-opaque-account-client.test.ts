@@ -85,11 +85,20 @@ describe("Dropbox OPAQUE account client", () => {
 
   it("changes PIN and reauthenticates with the same account recovery key", async () => {
     const vault = new MemoryVault();
+    let activePin = "123456";
     const opaque = {
       startClientRegistration: vi.fn(() => ({ clientRegistrationState: "new-pin-state", registrationRequest: "new-pin-request" })),
-      finishClientRegistration: vi.fn(() => ({ registrationRecord: "new-pin-record", exportKey: "new-export-key" })),
-      startClientLogin: vi.fn(() => ({ clientLoginState: "login-state", startLoginRequest: "login-request" })),
-      finishClientLogin: vi.fn(() => ({ finishLoginRequest: "valid-finish", exportKey: "same-export-key" })),
+      finishClientRegistration: vi.fn(({ password }: { password: string }) => {
+        activePin = password;
+        return { registrationRecord: "new-pin-record", exportKey: "new-export-key" };
+      }),
+      startClientLogin: vi.fn(({ password }: { password: string }) => ({
+        clientLoginState: password, startLoginRequest: "login-request",
+      })),
+      finishClientLogin: vi.fn(({ clientLoginState }: { clientLoginState: string }) =>
+        clientLoginState === activePin
+          ? { finishLoginRequest: "valid-finish", exportKey: "same-export-key" }
+          : null),
     };
     const fetcher = vi.fn()
       .mockResolvedValueOnce(json({ challengeId: "123e4567-e89b-12d3-a456-426614174000", loginResponse: "login-response" }))
@@ -99,10 +108,16 @@ describe("Dropbox OPAQUE account client", () => {
       .mockResolvedValueOnce(json({ changed: true }))
       .mockResolvedValueOnce(json({ challengeId: "123e4567-e89b-12d3-a456-426614174002", loginResponse: "new-login-response" }))
       .mockResolvedValueOnce(json({ authenticated: true, authorizationGrant: "B".repeat(43), pinChangeGrant: "Q".repeat(43) }))
+      .mockResolvedValueOnce(json({ accountRecoveryKey: "K".repeat(43) }))
+      .mockResolvedValueOnce(json({ challengeId: "123e4567-e89b-12d3-a456-426614174004", loginResponse: "old-pin-login" }))
+      .mockResolvedValueOnce(json({ challengeId: "123e4567-e89b-12d3-a456-426614174005", loginResponse: "new-pin-login" }))
+      .mockResolvedValueOnce(json({ authenticated: true, authorizationGrant: "D".repeat(43), pinChangeGrant: "R".repeat(43) }))
       .mockResolvedValueOnce(json({ accountRecoveryKey: "K".repeat(43) }));
     const client = new DropboxOpaqueAccountClient(opaque, vault, accountId, sessionToken, "https://account.example", fetcher);
     await client.changePin("123456", "654321");
-    expect(fetcher).toHaveBeenCalledTimes(8);
+    await expect(client.loginPin("123456")).rejects.toThrow("account_pin_incorrect");
+    await expect(client.loginPin("654321")).resolves.toBe("same-export-key");
+    expect(fetcher).toHaveBeenCalledTimes(12);
     expect(String(fetcher.mock.calls[3][0])).toBe("https://account.example/opaque/pin-change/start");
     expect(String(fetcher.mock.calls[4][0])).toBe("https://account.example/opaque/pin-change/finish");
     expect(vault.values.get("sam-travels.account.recovery-key.v1:" + accountId)).toBe("K".repeat(43));
