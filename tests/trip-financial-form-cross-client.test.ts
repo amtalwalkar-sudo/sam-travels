@@ -5,6 +5,7 @@ import { createTripFinancialFormRuntimeV1 } from "../packages/application/src/tr
 import type { CompletedTripFinancialObligation } from "../packages/application/src/trip-financial-service";
 
 class SharedRecords implements AtomicRecordBatchRepository {
+  readonly workingCopyValuesAtWrite: Array<Record<string, unknown>> = [];
   private failSubmittedWorkingCopyWrite = false;
   private failDraftWorkingCopyWrite = false;
   failNextSubmittedWorkingCopyWrite() { this.failSubmittedWorkingCopyWrite = true; }
@@ -16,6 +17,9 @@ class SharedRecords implements AtomicRecordBatchRepository {
   async remove(id: string) { this.rows.delete(id); }
   async compareAndSet<T>(id: string, revision: number | null, next: RecordEnvelope<T>) {
     const data = next.data as Record<string, unknown>;
+    if (id.startsWith("__sam_travels_form_working_copy__:")) {
+      this.workingCopyValuesAtWrite.push({ ...((data.values as Record<string, unknown> | undefined) ?? {}) });
+    }
     if (this.failSubmittedWorkingCopyWrite && id.startsWith("__sam_travels_form_working_copy__:") && data.status === "submitted") {
       this.failSubmittedWorkingCopyWrite = false;
       throw new Error("simulated_working_copy_ack_interruption");
@@ -77,7 +81,8 @@ describe("PWA and Android trip-financial working-copy interoperability", () => {
     await seedObligation(records, tripId);
     const pwa = createTripFinancialFormRuntimeV1(records, "web");
     const opened = await pwa.openCompletedTripFinancialDraftCopy(tripId);
-    expect(opened.revision).toBe(1); // opening seeds the shared tripId field
+    expect(opened.revision).toBe(0); // identity is included in the first atomic write
+    expect(records.workingCopyValuesAtWrite[0]).toEqual({ tripId });
 
     await nativeEdit(records, tripId, "work.trip-completed-financials", {
       farePaise: 12500, tollPaise: 2500, tollPayer: "driver",
@@ -88,7 +93,7 @@ describe("PWA and Android trip-financial working-copy interoperability", () => {
     )).rejects.toThrow("form_copy_revision_conflict");
 
     const recovered = await pwa.openCompletedTripFinancialDraftCopy(tripId);
-    expect(recovered.revision).toBe(2);
+    expect(recovered.revision).toBe(1);
     expect(recovered.values).toMatchObject({
       tripId, farePaise: 12500, tollPaise: 2500, tollPayer: "driver",
     });
@@ -120,7 +125,7 @@ describe("PWA and Android trip-financial working-copy interoperability", () => {
       .rejects.toThrow("form_copy_revision_conflict");
 
     const recovered = await pwa.openCancellationFeeDraftCopy(tripId);
-    expect(recovered).toMatchObject({ revision: 2, values: { tripId, cancellationFeePaise: 3500 } });
+    expect(recovered).toMatchObject({ revision: 1, values: { tripId, cancellationFeePaise: 3500 } });
     const submitted = await pwa.submitCancellationFeeDraft(tripId, 3500, recovered.revision);
     expect(submitted).toMatchObject({ data: { status: "submitted", feePaise: 3500 } });
   });

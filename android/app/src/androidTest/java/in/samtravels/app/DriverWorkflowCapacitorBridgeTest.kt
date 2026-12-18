@@ -140,22 +140,24 @@ class DriverWorkflowCapacitorBridgeTest {
         // Start from an isolated Room state so stale receipts/outbox/backup transactions
         // cannot make startup replay appear to have succeeded or failed spuriously.
         database.clearAllTables()
-        val vehicleId = "feature:vehicle:MH01AB1234"
-        val shiftId = "coordinator-shift"
-        val shiftStartOdometerKm = 45_000L
+        val runId = UUID.randomUUID().toString().replace("-", "")
+        val vehicleRegistration = "MH" + runId.take(10).uppercase(); val vehicleId = "feature:vehicle:$vehicleRegistration"
+        val driverId = "coordinator-driver-$runId"; val personId = "coordinator-person-$runId"; val assignmentId = "coordinator-assignment-$runId"
+        val tripCreateEventId = "coordinator-trip-create-$runId"; val tripId = tripCreateEventId
+        val rideStartEventId = "coordinator-ride-start-$runId"; val blockedRotationEventId = "coordinator-rotation-blocked-$runId"
+        val rideEndEventId = "coordinator-ride-end-$runId"; val shiftId = "coordinator-shift-$runId"; val shiftStartOdometerKm = 45_000L
         val localNow = java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
         var boundary = localNow.withHour(4).withMinute(0).withSecond(0).withNano(0)
         if (boundary.isAfter(localNow)) boundary = boundary.minusDays(1)
         val boundaryAt = boundary.toInstant().toString()
         val startedAt = boundary.minusHours(1).toInstant().toString()
         val sourceCreatedAt = boundary.minusHours(2).toInstant().toString()
-        val rotationEventId = "coordinator-shift-rotate"
+        val rotationEventId = "coordinator-shift-rotate-$runId"
         var activity: MainActivity? = null
-
         try {
             DriverWorkflowIdentityTestFixtures.seedOperatingPair(
-                database, "coordinator-driver", "coordinator-person", "MH01AB1234",
-                "coordinator-assignment", sourceCreatedAt,
+                database, driverId, personId, vehicleRegistration,
+                assignmentId, sourceCreatedAt,
             )
             val selectedRow = database.records().get("work:selected-driver")!!
             val selectedEnvelope = JSONObject(selectedRow.json)
@@ -165,8 +167,8 @@ class DriverWorkflowCapacitorBridgeTest {
             ))
             val shiftContext = JSONObject()
                 .put("schemaVersion", 1)
-                .put("driverId", "coordinator-driver")
-                .put("assignmentId", "coordinator-assignment")
+                .put("driverId", driverId)
+                .put("assignmentId", assignmentId)
                 .put("vehicleId", vehicleId)
             val state = JSONObject()
                 .put("schemaVersion", 1)
@@ -178,11 +180,10 @@ class DriverWorkflowCapacitorBridgeTest {
                 .put("lastConfirmedOdometerKm", shiftStartOdometerKm)
                 .put("shiftStartPersonalKm", 0)
                 .put("shiftContext", shiftContext)
-                .put("shiftAuthor", JSONObject().put("personId", "coordinator-person").put("role", "driver"))
+                .put("shiftAuthor", JSONObject().put("personId", personId).put("role", "driver"))
             database.records().put(StoredRecord(
                 "driver-state", JSONObject().put("value", state).toString(), 1, startedAt,
             ))
-
             val launchedActivity = instrumentation.startActivitySync(
                 Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             ) as MainActivity
@@ -195,7 +196,6 @@ class DriverWorkflowCapacitorBridgeTest {
                 "The Room replay integration must run on the Android Capacitor platform",
                 awaitJavascript(launchedActivity, "window.Capacitor?.isNativePlatform?.() === true", 5_000),
             )
-
             fun command(eventId: String, eventType: String, priorState: String, revision: Int,
                 odometer: JSONObject? = null, rotation: JSONObject? = null): JSONObject {
                 val transitionAt = java.time.Instant.now().toString()
@@ -251,10 +251,10 @@ class DriverWorkflowCapacitorBridgeTest {
                     awaitJavascript(activity!!, "window.__coordinatorCommit === 'committed'", 20_000),
                 )
             }
-            commit("coordinator-trip-create", "trip_create", "shift_active", 0)
-            commit("coordinator-ride-start", "start_ride", "going_to_pickup", 1)
+            commit(tripCreateEventId, "trip_create", "shift_active", 0)
+            commit(rideStartEventId, "start_ride", "going_to_pickup", 1)
             val blockedRotation = command(
-                "coordinator-rotation-blocked", "shift_rotate", "trip_active", 2,
+                blockedRotationEventId, "shift_rotate", "trip_active", 2,
                 JSONObject().put("schemaVersion", 1).put("readingKm", 45_100).put("businessKm", 100),
                 JSONObject().put("schemaVersion", 1).put("outgoingShiftId", shiftId)
                     .put("outgoingShiftStartedAt", startedAt)
@@ -279,14 +279,14 @@ class DriverWorkflowCapacitorBridgeTest {
             )
             assertTrue(
                 "A blocked rotation must not persist an intent",
-                database.records().get("driver-intent:coordinator-rotation-blocked") == null,
+                database.records().get("driver-intent:$blockedRotationEventId") == null,
             )
-            commit("coordinator-ride-end", "end_ride", "trip_active", 2)
+            commit(rideEndEventId, "end_ride", "trip_active", 2)
             val completedFare = JSONObject().put("farePaise", 0L).put("tollPaise", 0L)
                 .put("tollPayer", "driver").put("parkingPaise", 0L).put("parkingPayer", "driver")
-            DriverCancellationFeeStore.ensureCompletedTripFinancialDraft(database, "coordinator-trip-create")
-            DriverCancellationFeeStore.updateCompletedTripFinancialDraft(database, "coordinator-trip-create", completedFare)
-            DriverCancellationFeeStore.submitCompletedTripFinancials(database, "coordinator-trip-create", completedFare)
+            DriverCancellationFeeStore.ensureCompletedTripFinancialDraft(database, tripId)
+            DriverCancellationFeeStore.updateCompletedTripFinancialDraft(database, tripId, completedFare)
+            DriverCancellationFeeStore.submitCompletedTripFinancials(database, tripId, completedFare)
             commit(
                 rotationEventId, "shift_rotate", "shift_active", 3,
                 JSONObject().put("schemaVersion", 1).put("readingKm", 45_100).put("businessKm", 100),

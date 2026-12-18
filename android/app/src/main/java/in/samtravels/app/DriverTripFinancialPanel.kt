@@ -70,14 +70,22 @@ internal class DriverTripFinancialPanel(
   private var draftRevision=0
   @Volatile private var workingCopyRevision=0
   private var submissionInFlight=false
-  private val status=TextView(context).apply{textSize=visual.labelSp;setTextColor(visual.state("pending").text)}
+  private val status=TextView(context).apply{
+   textSize=visual.labelSp;setTextColor(visual.state("pending").text)
+   contentDescription="Trip financial status"
+   importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_YES
+   accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE
+  }
 
   init {
    root.addView(title);root.addView(fare,LinearLayout.LayoutParams(-1,dp(visual.fieldHeight)))
+   // Keep validation feedback adjacent to the required Fare field so it is
+   // visible even when the optional fields and submit action are below the fold.
+   root.addView(status)
    root.addView(optionalToggle);root.addView(optional)
    optional.addView(toll,LinearLayout.LayoutParams(-1,dp(48)));optional.addView(tollPayer)
    optional.addView(parking,LinearLayout.LayoutParams(-1,dp(48)));optional.addView(parkingPayer)
-   root.addView(submit);root.addView(status)
+   root.addView(submit)
    optionalToggle.setOnClickListener{optionalVisibilityTouched=true;optional.visibility=if(optional.visibility==View.VISIBLE)View.GONE else View.VISIBLE}
    listOf(fare,toll,parking).forEach{it.addTextChangedListener(object:TextWatcher{
     override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
@@ -145,6 +153,7 @@ internal class DriverTripFinancialPanel(
    if(malformedNonEmptyAmount){
     status.text="Invalid amount · saved draft unchanged"
     status.setTextColor(visual.state("error").text)
+    status.announceForAccessibility(status.text)
     refreshSubmitState()
     return
    }

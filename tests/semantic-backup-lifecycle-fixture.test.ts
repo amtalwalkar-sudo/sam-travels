@@ -265,7 +265,7 @@ describe("shared cross-platform semantic backup fixture contract", () => {
       const tripFinancialDraft = exported.data.records.find(record =>
         (record as { id: string }).id === generatedRecordIds.find(id => id.startsWith("__sam_travels_form_working_copy__:"))) as any;
       expect(tripFinancialDraft?.data).toMatchObject({
-        formId: "work.trip-completed-financials", formVersion: 1, status: "submitted", revision: 9,
+        formId: "work.trip-completed-financials", formVersion: 1, status: "submitted", revision: 8,
         operationId: fixture.populatedGraph.work.tripFinancial.operationId,
         values: { tripId: fixture.populatedGraph.work.tripFinancial.tripId, ...fixture.populatedGraph.work.tripFinancial.values },
       });

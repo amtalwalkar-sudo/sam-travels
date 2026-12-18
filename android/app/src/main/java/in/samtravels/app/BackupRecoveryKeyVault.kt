@@ -1,53 +1,45 @@
 package `in`.samtravels.app
 
 import android.content.Context
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
 import android.util.Base64
-import java.security.KeyStore
-import javax.crypto.Cipher
-import javax.crypto.KeyGenerator
-import javax.crypto.SecretKey
-import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Device-protected copy of the user's portable backup recovery key.
+ * Compatibility adapter for the existing WorkManager backup-key API.
  *
- * The key-encryption key is Android Keystore generated and never exported.
- * Only ciphertext is persisted in SharedPreferences. A device lock / Keystore
- * availability failure is intentionally propagated so WorkManager can retry.
+ * The account ARK is stored under the same account-scoped entry used by the
+ * SecureVault Capacitor plugin. This class intentionally owns no preferences,
+ * encryption key, or second vault; SecureCredentialVault provides the shared
+ * Android Keystore-backed storage for both the WebView and headless worker.
  */
 internal class BackupRecoveryKeyVault(context: Context) {
-    private val preferences = context.getSharedPreferences("sam_travels_backup_key_v1", Context.MODE_PRIVATE)
+    private val credentials = SecureCredentialVault(context)
 
     fun store(recoveryKey: String) {
         val raw = try { Base64.decode(recoveryKey, Base64.NO_WRAP) } catch (_: IllegalArgumentException) {
-            throw IllegalArgumentException("Invalid backup recovery key encoding")
+            throw IllegalArgumentException("Invalid account recovery key encoding")
         }
         try {
-            require(raw.size == 32) { "Backup recovery key must contain 256 bits" }
-            val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
-            val encrypted = cipher.iv + cipher.doFinal(raw)
-            check(preferences.edit().putString(ENTRY, Base64.encodeToString(encrypted, Base64.NO_WRAP)).commit()) {
-                "Unable to persist encrypted backup recovery key"
-            }
+            require(raw.size == 32) { "Account recovery key must contain 256 bits" }
+            val accountId = accountId()
+            val accountKey = Base64.encodeToString(
+                raw, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING,
+            )
+            credentials.set(ACCOUNT_ARK_PREFIX + accountId, accountKey)
         } finally {
             raw.fill(0)
         }
     }
 
+    /** WorkManager's native crypto expects standard padded Base64. */
     fun read(): String? {
-        val encoded = preferences.getString(ENTRY, null) ?: return null
-        val encrypted = Base64.decode(encoded, Base64.NO_WRAP)
-        require(encrypted.size > IV_BYTES) { "Stored backup recovery key is truncated" }
-        val iv = encrypted.copyOfRange(0, IV_BYTES)
-        val ciphertext = encrypted.copyOfRange(IV_BYTES, encrypted.size)
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(TAG_BITS, iv))
-        val raw = cipher.doFinal(ciphertext)
+        val accountId = credentials.get(ACCOUNT_ID_KEY) ?: return null
+        if (!ACCOUNT_ID_PATTERN.matches(accountId)) return null
+        val encoded = credentials.get(ACCOUNT_ARK_PREFIX + accountId) ?: return null
+        val raw = try { Base64.decode(encoded, Base64.URL_SAFE or Base64.NO_WRAP) } catch (_: IllegalArgumentException) {
+            throw IllegalArgumentException("Stored account recovery key encoding is invalid")
+        }
         try {
-            require(raw.size == 32) { "Stored backup recovery key has invalid length" }
+            require(raw.size == 32) { "Stored account recovery key has invalid length" }
             return Base64.encodeToString(raw, Base64.NO_WRAP)
         } finally {
             raw.fill(0)
@@ -55,32 +47,20 @@ internal class BackupRecoveryKeyVault(context: Context) {
     }
 
     fun remove() {
-        check(preferences.edit().remove(ENTRY).commit()) { "Unable to remove backup recovery key" }
+        val accountId = credentials.get(ACCOUNT_ID_KEY) ?: return
+        if (ACCOUNT_ID_PATTERN.matches(accountId)) credentials.remove(ACCOUNT_ARK_PREFIX + accountId)
     }
 
-    private fun getOrCreateKey(): SecretKey {
-        val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
-        (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
-        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEY_STORE)
-        generator.init(
-            KeyGenParameterSpec.Builder(
-                KEY_ALIAS,
-                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
-            )
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setRandomizedEncryptionRequired(true)
-                .build(),
-        )
-        return generator.generateKey()
+    private fun accountId(): String {
+        val value = credentials.get(ACCOUNT_ID_KEY)
+            ?: throw IllegalStateException("Dropbox account identity is not available in SecureVault")
+        require(ACCOUNT_ID_PATTERN.matches(value)) { "Stored Dropbox account identity is invalid" }
+        return value
     }
 
     private companion object {
-        const val ANDROID_KEY_STORE = "AndroidKeyStore"
-        const val KEY_ALIAS = "sam-travels-backup-recovery-v1"
-        const val TRANSFORMATION = "AES/GCM/NoPadding"
-        const val ENTRY = "encrypted_recovery_key"
-        const val IV_BYTES = 12
-        const val TAG_BITS = 128
+        const val ACCOUNT_ID_KEY = "sam-travels.account.dropbox-id.v1"
+        const val ACCOUNT_ARK_PREFIX = "sam-travels.account.recovery-key.v1:"
+        val ACCOUNT_ID_PATTERN = Regex("^dbid:[A-Za-z0-9_-]{8,}$")
     }
 }

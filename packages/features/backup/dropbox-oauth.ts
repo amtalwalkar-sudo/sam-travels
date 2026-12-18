@@ -10,8 +10,8 @@ const PENDING_KEY = "dropbox.oauth.pending.v1";
 const SCOPES = ["files.metadata.read", "files.content.read", "files.content.write"];
 
 type TokenSet = { accessToken: string; refreshToken: string; expiresAt: number };
-type PendingAuthorization = { state: string; verifier: string };
-type DropboxTokenResponse = { access_token: string; refresh_token?: string; expires_in: number; token_type: string };
+type PendingAuthorization = { state: string; verifier: string; identityChallenge?: { transactionId: string; nonce: string } };
+type DropboxTokenResponse = { access_token: string; refresh_token?: string; expires_in: number; token_type: string; id_token?: string };
 type Fetcher = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
 function base64Url(value: Uint8Array): string {
@@ -38,8 +38,11 @@ async function responseJson<T>(response: Response): Promise<T> {
  * condition, not an app-level policy. The app key and redirect URI are runtime config,
  * never embedded credentials; Dropbox refresh/access tokens stay in CredentialVault.
  */
+export type DropboxIdentityProof = { transactionId: string; idToken: string };
+
 export class DropboxBackupClient {
   private readonly gateway = new NetworkGateway();
+  private pendingIdentityTokens?: { transactionId: string; tokens: DropboxTokenResponse };
   constructor(
     private readonly vault: CredentialVault,
     private readonly clientId: string,
@@ -50,11 +53,14 @@ export class DropboxBackupClient {
     if (!clientId.trim() || !redirectUri.trim()) throw new Error("dropbox_oauth_configuration_required");
   }
 
-  async beginAuthorization(): Promise<string> {
+  async beginAuthorization(identityChallenge?: { transactionId: string; nonce: string }): Promise<string> {
     return this.gateway.run(async () => {
       const state = randomToken();
       const verifier = randomToken(48);
-      await this.vault.set(PENDING_KEY, JSON.stringify({ state, verifier } satisfies PendingAuthorization));
+      if (identityChallenge && (!/^[0-9a-f-]{36}$/i.test(identityChallenge.transactionId) || identityChallenge.nonce.length < 32)) {
+        throw new Error("dropbox_identity_challenge_invalid");
+      }
+      await this.vault.set(PENDING_KEY, JSON.stringify({ state, verifier, ...(identityChallenge ? { identityChallenge } : {}) } satisfies PendingAuthorization));
       const url = new URL("https://www.dropbox.com/oauth2/authorize");
       url.searchParams.set("client_id", this.clientId);
       url.searchParams.set("response_type", "code");
@@ -63,13 +69,14 @@ export class DropboxBackupClient {
       url.searchParams.set("code_challenge_method", "S256");
       url.searchParams.set("redirect_uri", this.redirectUri);
       url.searchParams.set("state", state);
-      url.searchParams.set("scope", SCOPES.join(" "));
+      url.searchParams.set("scope", [...SCOPES, ...(identityChallenge ? ["openid", "profile"] : [])].join(" "));
+      if (identityChallenge) url.searchParams.set("nonce", identityChallenge.nonce);
       return url.toString();
     });
   }
 
-  async completeAuthorization(code: string, returnedState: string): Promise<void> {
-    await this.gateway.run(async () => {
+  async completeAuthorization(code: string, returnedState: string): Promise<DropboxIdentityProof | undefined> {
+    return this.gateway.run(async () => {
       const pendingText = await this.vault.get(PENDING_KEY);
       if (!pendingText) throw new Error("dropbox_oauth_state_missing");
       const pending = JSON.parse(pendingText) as PendingAuthorization;
@@ -90,9 +97,62 @@ export class DropboxBackupClient {
       if (tokens.token_type.toLowerCase() !== "bearer" || !tokens.refresh_token || !tokens.access_token) {
         throw new Error("dropbox_oauth_invalid_token_response");
       }
-      await this.saveTokens(tokens);
+      if (pending.identityChallenge && !tokens.id_token) throw new Error("dropbox_oidc_id_token_missing");
       await this.vault.remove(PENDING_KEY);
+      if (pending.identityChallenge) {
+        // Keep credentials in memory until the account service verifies the ID token.
+        // A rejected/unavailable identity check must never leave Dropbox connected.
+        this.pendingIdentityTokens = { transactionId: pending.identityChallenge.transactionId, tokens };
+        return { transactionId: pending.identityChallenge.transactionId, idToken: tokens.id_token! };
+      }
+      await this.saveTokens(tokens);
+      return undefined;
     });
+  }
+
+  async commitIdentityAuthorization(transactionId: string): Promise<void> {
+    const staged = this.pendingIdentityTokens;
+    if (!staged || staged.transactionId !== transactionId) {
+      throw new Error("dropbox_identity_authorization_not_pending");
+    }
+    await this.saveTokens(staged.tokens);
+    this.pendingIdentityTokens = undefined;
+  }
+
+  async verifyIdentityProof(
+    proof: DropboxIdentityProof,
+    accountServiceUrl: string,
+  ): Promise<{ accountId: string; sessionToken: string; expiresAt: number; verifiedAt: string }> {
+    const staged = this.pendingIdentityTokens;
+    if (!staged || staged.transactionId !== proof.transactionId) {
+      throw new Error("dropbox_identity_authorization_not_pending");
+    }
+    const endpoint = new URL("/identity/verify", accountServiceUrl);
+    if (endpoint.protocol !== "https:" && endpoint.hostname !== "localhost" && endpoint.hostname !== "127.0.0.1") {
+      throw new Error("dropbox_account_service_url_invalid");
+    }
+    const response = await this.fetcher(endpoint, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      cache: "no-store",
+      credentials: "omit",
+      body: JSON.stringify({ transactionId: proof.transactionId, idToken: proof.idToken }),
+    });
+    const result = await responseJson<{ accountId: string; sessionToken: string; expiresAt: number; verifiedAt?: string }>(response);
+    if (!/^dbid:[A-Za-z0-9_-]{8,}$/.test(result.accountId) ||
+        !/^[A-Za-z0-9_-]{43}$/.test(result.sessionToken) ||
+        !Number.isFinite(result.expiresAt) || result.expiresAt <= Date.now() ||
+        typeof result.verifiedAt !== "string" || !Number.isFinite(Date.parse(result.verifiedAt))) {
+      throw new Error("dropbox_account_session_invalid");
+    }
+    return { ...result, verifiedAt: result.verifiedAt };
+  }
+
+  async discardIdentityAuthorization(transactionId?: string): Promise<void> {
+    if (!transactionId || this.pendingIdentityTokens?.transactionId === transactionId) {
+      this.pendingIdentityTokens = undefined;
+    }
+    await this.vault.remove(PENDING_KEY);
   }
 
   private async saveTokens(tokens: DropboxTokenResponse, prior?: TokenSet): Promise<TokenSet> {

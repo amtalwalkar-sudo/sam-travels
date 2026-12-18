@@ -46,6 +46,14 @@ import { ApplicationErrorBoundary } from "./ui/ApplicationErrorBoundary";
 import { AdminServicesProvider } from "./ui/admin-services-context";
 import "./ui/styles.css";
 import "./ui/shell-theme.css";
+// Keep the proof hook out of normal builds; Android CI enables it only for the
+// instrumentation run that exercises the pinned client and native secure vault.
+if (import.meta.env.VITE_OPAQUE_ANDROID_WEBVIEW_PROOF === "1") {
+  window.__opaqueAndroidProofBuild = true;
+  void import("./opaque-android-webview-proof").then(({ createOpaqueAndroidWebViewProof }) => {
+    window.__opaqueAndroidWebViewProof = createOpaqueAndroidWebViewProof();
+  });
+}
 // Initialize contracts, backup validators, and platform services before lifecycle/UI.
 async function bootstrap(): Promise<void> {
   const runtimeRegistry = initializeApplicationRuntimeRegistry({ extensions: [...DISCOVERED_FEATURE_EXTENSIONS] });

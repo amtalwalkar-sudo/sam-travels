@@ -64,15 +64,22 @@ export class SharedFormRuntime {
     private readonly now: () => string = () => new Date().toISOString(),
     private readonly createOperationId: () => string = () => crypto.randomUUID()) {}
 
-  async open(definition: FormDefinition, instanceId: string): Promise<FormWorkingCopy> {
+  async open(
+    definition: FormDefinition,
+    instanceId: string,
+    initialValues: Readonly<Record<string, unknown>> = {},
+  ): Promise<FormWorkingCopy> {
     this.assertDefinition(definition);
     const existing = await this.workingCopies.get(definition.id, instanceId);
     if (existing) {
       if (existing.formVersion !== definition.version) throw new Error("form_definition_version_mismatch");
       return existing;
     }
+    if (Object.keys(initialValues).some(fieldId => !definition.fields.some(field => field.id === fieldId))) {
+      throw new Error("unknown_form_field");
+    }
     const copy: FormWorkingCopy = { formId: definition.id, formVersion: definition.version, instanceId, revision: 0,
-      status: "in_progress", values: {}, operationId: this.createOperationId(), updatedAt: this.now() };
+      status: "in_progress", values: { ...initialValues }, operationId: this.createOperationId(), updatedAt: this.now() };
     await this.workingCopies.put(copy);
     return copy;
   }

@@ -2,34 +2,49 @@ package `in`.samtravels.app
 
 import androidx.test.core.app.ApplicationProvider
 import android.content.Context
+import android.util.Base64
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class BackupRecoveryKeyVaultTest {
-    @Test fun recoveryKeyIsProtectedAndSurvivesVaultRecreation() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val key = android.util.Base64.encodeToString(ByteArray(32) { (it + 1).toByte() }, android.util.Base64.NO_WRAP)
-        val first = BackupRecoveryKeyVault(context)
-        first.remove()
-        first.store(key)
+    private val accountId = "dbid:AAH4f99T0taONIb-OurWxbNQ6ywGRopQngc"
+    private val accountIdKey = "sam-travels.account.dropbox-id.v1"
+    private val accountArkKey = "sam-travels.account.recovery-key.v1:" + accountId
 
-        // A fresh vault instance represents a later process/UI/worker access.
+    @Test fun workManagerAdapterReadsTheSameSecureVaultEntryAsTheWebView() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val secureVault = SecureCredentialVault(context)
+        val key = Base64.encodeToString(ByteArray(32) { (it + 1).toByte() }, Base64.NO_WRAP)
+        val urlSafeKey = Base64.encodeToString(
+            Base64.decode(key, Base64.NO_WRAP),
+            Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING,
+        )
+        secureVault.set(accountIdKey, accountId)
+        secureVault.remove(accountArkKey)
+
+        val adapter = BackupRecoveryKeyVault(context)
+        adapter.store(key)
+
+        // The WebView's SecureVault plugin and WorkManager adapter share one
+        // account-scoped credential entry and one Android Keystore-backed vault.
+        assertEquals(urlSafeKey, SecureCredentialVault(context).get(accountArkKey))
         assertEquals(key, BackupRecoveryKeyVault(context).read())
-        first.remove()
+        adapter.remove()
+        assertNull(SecureCredentialVault(context).get(accountArkKey))
         assertNull(BackupRecoveryKeyVault(context).read())
     }
 
-    @Test fun invalidRecoveryKeyIsRejected() {
+    @Test fun invalidRecoveryKeyIsRejectedWithoutCreatingAnAccountKey() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val vault = BackupRecoveryKeyVault(context)
-        vault.remove()
+        val secureVault = SecureCredentialVault(context)
+        secureVault.set(accountIdKey, accountId)
+        secureVault.remove(accountArkKey)
         try {
-            vault.store("not-a-valid-256-bit-key")
+            BackupRecoveryKeyVault(context).store("not-a-valid-256-bit-key")
             throw AssertionError("Expected invalid key rejection")
         } catch (_: IllegalArgumentException) {
-            assertNull(vault.read())
+            assertNull(SecureCredentialVault(context).get(accountArkKey))
         }
     }
 }
