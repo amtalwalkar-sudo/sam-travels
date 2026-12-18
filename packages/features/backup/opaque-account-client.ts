@@ -132,6 +132,9 @@ export class DropboxOpaqueAccountClient {
   async getStoredExportKey(): Promise<string | undefined> {
     return this.vault.get(EXPORT_KEY_PREFIX + this.accountId);
   }
+  async getStoredAccountRecoveryKey(): Promise<string | undefined> {
+    return this.vault.get(ACCOUNT_ARK_PREFIX + this.accountId);
+  }
 
   async clearStoredExportKey(): Promise<void> {
     await this.vault.remove(EXPORT_KEY_PREFIX + this.accountId);
