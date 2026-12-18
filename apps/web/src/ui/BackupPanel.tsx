@@ -8,10 +8,9 @@ import {
   markRestoreVerified,
   restoreDropboxBackup,
   rollbackRecoveryCheckpoint,
-  getSavedRecoveryKey,
 } from "../backup-runtime";
 import { createDropboxBackupSession, DROPBOX_CLIENT_ID, ensureAccountDevice, requestDropboxIdentityChallenge, type DropboxBackupSession } from "../backup-service";
-import { generateBackupRecoveryKey } from "../../../../packages/features/backup";
+import { createDropboxOpaqueAccountClient } from "../../../../packages/features/backup";
 import { AccountPinPanel } from "./AccountPinPanel";
 import { DeviceManagementPanel } from "./DeviceManagementPanel";
 
@@ -19,8 +18,7 @@ type BackupEntry = { name: string; path: string; serverModified: string; size: n
 type Checkpoint = { id: string; createdAt: string; status: string };
 
 export function BackupPanel() {
-  const [restoreSecret, setRestoreSecret] = useState("");
-  const [portableRecoveryKey, setPortableRecoveryKey] = useState("");
+  const [accountReady, setAccountReady] = useState(false);
   const [session, setSession] = useState<DropboxBackupSession | null>(null);
   const [backups, setBackups] = useState<BackupEntry[]>([]);
   const [checkpoints, setCheckpoints] = useState<Checkpoint[]>([]);
@@ -163,40 +161,21 @@ export function BackupPanel() {
     if (!session) return;
     setBusy(true);
     try {
-      const savedKey = session.native ? await getSavedRecoveryKey() : await session.vault.get("sam-travels.backup.recovery-key.v1");
-      const key = savedKey || generateBackupRecoveryKey();
-      if (!session.native) await session.vault.set("sam-travels.backup.recovery-key.v1", key);
+      const account = await createDropboxOpaqueAccountClient(session);
+      const accountArk = await account.getStoredAccountRecoveryKey();
+      if (!accountArk || !/^[A-Za-z0-9_-]{43}$/.test(accountArk)) throw new Error("account_pin_login_required");
+      const key = accountArk.replaceAll("-", "+").replaceAll("_", "/") + "=";
       await createAndUploadBackup({
         applicationVersion: "0.1.0",
         recoveryKey: key,
         dropbox: session.client,
       });
-      setMessage("Encrypted backup uploaded. This device securely retains its recovery key.");
+      setMessage("Encrypted backup uploaded using the account recovery key. No recovery key needs to be handled.");
       await refreshHistory(session, false);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Backup upload failed");
     } finally {
       setBusy(false);
-    }
-  }
-
-  async function revealRecoveryKey() {
-    if (!session) return;
-    try {
-      const key = session.native ? await getSavedRecoveryKey() : await session.vault.get("sam-travels.backup.recovery-key.v1");
-      if (!key) throw new Error("Create the first backup before exporting its recovery key.");
-      setPortableRecoveryKey(key);
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not read the saved recovery key");
-    }
-  }
-
-  async function copyRecoveryKey() {
-    try {
-      await navigator.clipboard.writeText(portableRecoveryKey);
-      setMessage("Recovery key copied.");
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not copy recovery key");
     }
   }
 
@@ -223,10 +202,10 @@ export function BackupPanel() {
     if (!session || !selectedPath || !restoreConfirmed) return;
     setBusy(true);
     try {
-      const localKey = session.native ? await getSavedRecoveryKey() : await session.vault.get("sam-travels.backup.recovery-key.v1");
-      const chosenKey = restoreSecret.trim() || localKey;
-      if (!chosenKey) throw new Error("A recovery key from the device that created this backup is required.");
-      const secret = { recoveryKey: chosenKey };
+      const account = await createDropboxOpaqueAccountClient(session);
+      const accountArk = await account.getStoredAccountRecoveryKey();
+      if (!accountArk || !/^[A-Za-z0-9_-]{43}$/.test(accountArk)) throw new Error("account_pin_login_required");
+      const secret = { recoveryKey: accountArk.replaceAll("-", "+").replaceAll("_", "/") + "=" };
       const result = await restoreDropboxBackup({
         path: selectedPath,
         secret,
@@ -234,7 +213,6 @@ export function BackupPanel() {
         dropbox: session.client,
       });
       setMessage("Restore completed. Inspect the workspace, then verify recovery checkpoint " + result.checkpointId + " is retained until you verify the workspace.");
-      setRestoreSecret("");
       setRestoreConfirmed(false);
       await refreshCheckpoints();
     } catch (error) {
@@ -331,13 +309,12 @@ export function BackupPanel() {
         <>
           <div className="backup-divider" />
           <h3>Back up your workspace</h3>
-          <p className="backup-empty">Your backup is encrypted before upload. This device keeps its recovery key in secure local storage. To restore on another device, enter the recovery key from the original device.</p>
-          <button className="backup-primary" disabled={busy} onClick={createBackup}>Back up now</button>
-          <button className="backup-secondary" disabled={busy} onClick={revealRecoveryKey}>Show recovery key for another device</button>
-          {portableRecoveryKey && <div className="backup-recovery-key"><strong>Keep this key somewhere safe. Anyone with it can decrypt your backups.</strong><textarea readOnly value={portableRecoveryKey} rows={2} /><button className="backup-secondary" onClick={() => void copyRecoveryKey()}>Copy recovery key</button></div>}
+          <p className="backup-empty">Your backup is encrypted with the account recovery key. Unlock with the account PIN on a new device; no recovery key needs to be copied, stored, or typed.</p>
+          {!accountReady && <p className="backup-empty" role="status">Set up or unlock the account PIN before creating or restoring backups.</p>}
+          <button className="backup-primary" disabled={busy || !accountReady} onClick={createBackup}>Back up now</button>
 
 
-          <AccountPinPanel session={session} onMessage={setMessage} />
+          <AccountPinPanel session={session} onMessage={setMessage} onAccountReady={setAccountReady} />
           <DeviceManagementPanel session={session} onMessage={setMessage} />
           <div className="backup-divider" />
           <div className="backup-subheading"><h3>Dropbox backup history</h3><span>{backups.length} files</span></div>
@@ -350,11 +327,8 @@ export function BackupPanel() {
             <label>Keep newest backups<input type="number" min="1" max="365" value={retentionLimit} onChange={event => setRetentionLimit(event.target.value)} /></label>
             <button className="backup-secondary" disabled={busy || backups.length === 0} onClick={applyRetention}>Apply retention</button>
           </div>
-          <div className="backup-config">
-            <label>Recovery key (only needed when restoring on another device)<input type="password" value={restoreSecret} onChange={event => setRestoreSecret(event.target.value)} autoComplete="off" placeholder="Leave blank to use this device’s saved key" /></label>
-          </div>
           <label className="backup-confirm"><input type="checkbox" checked={restoreConfirmed} onChange={event => setRestoreConfirmed(event.target.checked)} /> I understand restore replaces the current local workspace after a recovery checkpoint is created.</label>
-          <button className="backup-danger" disabled={busy || !selectedPath || !restoreConfirmed} onClick={restoreBackup}>Restore selected backup</button>
+          <button className="backup-danger" disabled={busy || !accountReady || !selectedPath || !restoreConfirmed} onClick={restoreBackup}>Restore selected backup</button>
         </>
       )}
 
