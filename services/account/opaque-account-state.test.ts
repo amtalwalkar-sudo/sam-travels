@@ -194,4 +194,27 @@ describe("production account OPAQUE Durable Object handler", () => {
       expect(await storage.get("account:key-envelope")).toEqual(originalEnvelope);
     } finally { vi.useRealTimers(); }
   });
+
+  it("rejects recovery completion if a newer PIN change wins during the cooldown", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-18T12:00:00.000Z"));
+    try {
+      const { state, storage, opaque } = fixture();
+      const envelope = { ciphertext: "stable-ark", version: 1 };
+      await storage.put("opaque:registrationRecord", "original-record");
+      await storage.put("account:key-envelope", envelope);
+      const started = await handleOpaqueAccountRequest(state, serverSetup, request("/pin/recovery/start", { registrationRequest: "recovery-request" }), "/pin/recovery/start", opaque);
+      const recovery = await started.json() as { recoveryId: string; cooldownEndsAt: number };
+      // A valid PIN change commits while the recovery cooldown is pending.
+      await storage.put("opaque:registrationRecord", "newer-pin-record");
+      await storage.put("opaque:registrationVersion", 2);
+      vi.setSystemTime(new Date(recovery.cooldownEndsAt + 1));
+      const result = await handleOpaqueAccountRequest(state, serverSetup, request("/pin/recovery/complete", {
+        recoveryId: recovery.recoveryId, registrationRecord: "stale-recovery-record",
+      }), "/pin/recovery/complete", opaque);
+      expect(result.status).toBe(409);
+      expect(await storage.get("opaque:registrationRecord")).toBe("newer-pin-record");
+      expect(await storage.get("account:key-envelope")).toEqual(envelope);
+    } finally { vi.useRealTimers(); }
+  });
 });
