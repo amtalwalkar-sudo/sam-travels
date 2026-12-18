@@ -1,20 +1,25 @@
-import wasmModule from "./opaque_bg.wasm";
-// @ts-expect-error Generated from the pinned Serenity Kit revision by the OPAQUE build step.
-import initializeOpaque, * as opaque from "./opaque.js";
 import type { DurableObjectState } from "./index";
 
-let opaqueInitialized: Promise<unknown> | undefined;
-function initializeOpaqueOnce(): Promise<unknown> {
-  const initialized = opaqueInitialized ?? initializeOpaque(wasmModule);
-  opaqueInitialized = initialized;
-  return initialized;
+export interface OpaqueServerRuntime {
+  createServerRegistrationResponse(input: {
+    serverSetup: string; userIdentifier: string; registrationRequest: string;
+  }): { registrationResponse: string };
+  startServerLogin(input: {
+    serverSetup: string; userIdentifier: string; registrationRecord: string; startLoginRequest: string;
+  }): { serverLoginState: string; loginResponse: string };
+  finishServerLogin(input: { serverLoginState: string; finishLoginRequest: string }): unknown;
 }
 
 type OpaqueLoginChallenge = { serverLoginState: string; expiresAt: number };
 type OpaqueRateWindow = { startedAt: number; count: number };
 
-export async function handleOpaqueAccountRequest(state: DurableObjectState, serverSetup: string | undefined, request: Request, path: string): Promise<Response> {
-    await initializeOpaqueOnce();
+export async function handleOpaqueAccountRequest(
+  state: DurableObjectState,
+  serverSetup: string | undefined,
+  request: Request,
+  path: string,
+  opaque: OpaqueServerRuntime,
+): Promise<Response> {
     if (!serverSetup) return Response.json({ error: "opaque_service_not_configured" }, { status: 503 });
     const accountId = new URL(request.url).searchParams.get("account") ?? "";
     if (!/^dbid:[A-Za-z0-9_-]{8,}$/.test(accountId)) {
