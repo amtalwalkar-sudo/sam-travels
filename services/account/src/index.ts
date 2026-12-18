@@ -2,6 +2,7 @@ export interface DurableObjectStorage {
   get<T>(key: string): Promise<T | undefined>;
   put<T>(key: string, value: T): Promise<void>;
   delete(key: string): Promise<boolean>;
+  transaction<T>(callback: (txn: DurableObjectStorage) => Promise<T>): Promise<T>;
 }
 export interface DurableObjectState {
   storage: DurableObjectStorage;
