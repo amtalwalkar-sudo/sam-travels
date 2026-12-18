@@ -134,7 +134,7 @@ export async function ensureAccountDevice(session: DropboxBackupSession): Promis
   if (!publicKey || !privateKey) publicKey = await createDeviceKey();
 
   async function registerDevice(key: string): Promise<{ response: Response; result: { deviceId?: unknown; error?: unknown } }> {
-    const response = await fetch(accountServiceEndpoint(session.accountServiceUrl, "/devices/register"), {
+    const response = await accountGateway.request(accountServiceEndpoint(session.accountServiceUrl, "/devices/register"), {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + identity.sessionToken },
       cache: "no-store",
