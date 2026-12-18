@@ -221,12 +221,16 @@ export class AccountState {
     }
     if (path === "/consume" && request.method === "POST") {
       const input = await request.json() as { nonce?: unknown } | null;
-      const record = await this.state.storage.get<ChallengeRecord>("challenge");
-      if (!input || typeof input !== "object" || !record || record.consumed || record.expiresAt <= Date.now() || input.nonce !== record.nonce) {
-        return new Response("challenge_unavailable", { status: 409 });
-      }
-      await this.state.storage.delete("challenge");
-      return new Response(null, { status: 204 });
+      const consumed = await this.state.storage.transaction(async txn => {
+        const record = await txn.get<ChallengeRecord>("challenge");
+        if (!input || typeof input !== "object" || !record || record.consumed ||
+            record.expiresAt <= Date.now() || input.nonce !== record.nonce) return false;
+        await txn.delete("challenge");
+        return true;
+      });
+      return consumed
+        ? new Response(null, { status: 204 })
+        : new Response("challenge_unavailable", { status: 409 });
     }
     return new Response("not_found", { status: 404 });
   }
