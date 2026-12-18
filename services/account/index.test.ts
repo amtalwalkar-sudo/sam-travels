@@ -14,14 +14,19 @@ class MemoryStorage implements DurableObjectStorage {
 }
 class MemoryNamespace implements DurableObjectNamespace {
   private objects = new Map<string, DurableObjectStub>();
-  constructor(private readonly opaqueServerSetup?: string) {}
+  constructor(
+    private readonly opaqueServerSetup?: string,
+    private readonly opaqueHandler?: (request: Request, path: string) => Promise<Response>,
+  ) {}
   idFromName(name: string): DurableObjectId { return name as unknown as DurableObjectId; }
   get(id: DurableObjectId): DurableObjectStub {
     const name = id as unknown as string;
     let object = this.objects.get(name);
     if (!object) {
       const state: DurableObjectState = { storage: new MemoryStorage() };
-      object = { fetch: request => new AccountState(state, { OPAQUE_SERVER_SETUP: this.opaqueServerSetup }).fetch(request) };
+      object = { fetch: request => new AccountState(
+        state, { OPAQUE_SERVER_SETUP: this.opaqueServerSetup }, this.opaqueHandler,
+      ).fetch(request) };
       this.objects.set(name, object);
     }
     return object;
@@ -120,6 +125,46 @@ describe("Dropbox OIDC account identity worker", () => {
       idToken,
     }), env);
     expect(replay.status).toBe(401);
+  });
+
+  it("routes OPAQUE requests only to the account bound to the verified Dropbox session", async () => {
+    const { privateKey } = await setup();
+    const routedAccounts: string[] = [];
+    const accountState = new MemoryNamespace("test-server-setup", async request => {
+      routedAccounts.push(new URL(request.url).searchParams.get("account") ?? "");
+      return Response.json({ registrationResponse: "test-response" });
+    });
+    const env = environment({ ACCOUNT_STATE: accountState, OPAQUE_SERVER_SETUP: "test-server-setup" });
+    const issueSession = async (subject?: string) => {
+      const challengeResponse = await worker.fetch(post("/identity/challenge"), env);
+      const challenge = await challengeResponse.json() as { transactionId: string; nonce: string };
+      const idToken = await signedIdToken(privateKey, challenge.nonce, subject ? { sub: subject } : {});
+      const response = await worker.fetch(post("/identity/verify", {
+        transactionId: challenge.transactionId, idToken,
+      }), env);
+      expect(response.status).toBe(200);
+      return (await response.json() as { sessionToken: string }).sessionToken;
+    };
+    const firstSession = await issueSession();
+    const firstResponse = await worker.fetch(new Request("https://account.example/opaque/registration/start", {
+      method: "POST",
+      headers: { Origin: ORIGIN, Authorization: "Bearer " + firstSession, "Content-Type": "application/json" },
+      body: JSON.stringify({ registrationRequest: "opaque-client-message" }),
+    }), env);
+    expect(firstResponse.status).toBe(200);
+    expect(routedAccounts).toEqual(["dbid:AAH4f99T0taONIb-OurWxbNQ6ywGRopQngc"]);
+
+    const secondSession = await issueSession("dbid:AnotherAccountIdentifier");
+    const secondResponse = await worker.fetch(new Request("https://account.example/opaque/registration/start", {
+      method: "POST",
+      headers: { Origin: ORIGIN, Authorization: "Bearer " + secondSession, "Content-Type": "application/json" },
+      body: JSON.stringify({ registrationRequest: "opaque-client-message" }),
+    }), env);
+    expect(secondResponse.status).toBe(200);
+    expect(routedAccounts).toEqual([
+      "dbid:AAH4f99T0taONIb-OurWxbNQ6ywGRopQngc",
+      "dbid:AnotherAccountIdentifier",
+    ]);
   });
 
   it("fails closed when the OPAQUE server setup is absent", async () => {
