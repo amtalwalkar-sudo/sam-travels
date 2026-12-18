@@ -122,7 +122,8 @@ describe("Dropbox OPAQUE account client", () => {
       .mockResolvedValueOnce(json({ cancelled: true }));
     const client = new DropboxOpaqueAccountClient(opaque, vault, accountId, sessionToken, "https://account.example", fetcher);
     const started = await client.beginPinRecovery("654321");
-    expect(started).toMatchObject({ recoveryId: "recovery-1", cooldownEndsAt: 1_800_000_000_000 });\n    expect(started.warning).toContain("current PIN remains active");
+    expect(started).toMatchObject({ recoveryId: "recovery-1", cooldownEndsAt: 1_800_000_000_000 });
+    expect(started.warning).toContain("current PIN remains active");
     expect(vault.values.get("sam-travels.pin-recovery.record.v1:" + accountId)).toBe("pending-registration-record");
     await client.cancelPinRecovery();
     expect(vault.values.has("sam-travels.pin-recovery.id.v1:" + accountId)).toBe(false);
