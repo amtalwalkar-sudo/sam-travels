@@ -23,7 +23,11 @@ import wasmModule from "./opaque_bg.wasm";
 // @ts-expect-error Generated from the pinned Serenity Kit revision by the OPAQUE build step.
 import initializeOpaque, * as opaque from "./opaque.js";
 
-const opaqueInitialized = initializeOpaque(wasmModule);
+let opaqueInitialized: Promise<unknown> | undefined;
+function initializeOpaqueOnce(): Promise<unknown> {
+  opaqueInitialized ??= initializeOpaque(wasmModule);
+  return opaqueInitialized;
+}
 
 export type AccountIdentityEnv = AccountKeyVaultConfig & {
   DROPBOX_CLIENT_ID: string;
@@ -236,7 +240,7 @@ export class AccountState {
   }
 
   private async handleOpaque(request: Request, path: string): Promise<Response> {
-    await opaqueInitialized;
+    await initializeOpaqueOnce();
     const serverSetup = this.env.OPAQUE_SERVER_SETUP;
     if (!serverSetup) return Response.json({ error: "opaque_service_not_configured" }, { status: 503 });
     const accountId = new URL(request.url).searchParams.get("account") ?? "";
