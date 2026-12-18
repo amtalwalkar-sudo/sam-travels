@@ -122,12 +122,36 @@ describe("Dropbox OPAQUE account client", () => {
       .mockResolvedValueOnce(json({ cancelled: true }));
     const client = new DropboxOpaqueAccountClient(opaque, vault, accountId, sessionToken, "https://account.example", fetcher);
     const started = await client.beginPinRecovery("654321");
-    expect(started).toEqual({ recoveryId: "recovery-1", cooldownEndsAt: 1_800_000_000_000 });
+    expect(started).toMatchObject({ recoveryId: "recovery-1", cooldownEndsAt: 1_800_000_000_000 });\n    expect(started.warning).toContain("current PIN remains active");
     expect(vault.values.get("sam-travels.pin-recovery.record.v1:" + accountId)).toBe("pending-registration-record");
     await client.cancelPinRecovery();
     expect(vault.values.has("sam-travels.pin-recovery.id.v1:" + accountId)).toBe(false);
     expect(vault.values.has("sam-travels.pin-recovery.record.v1:" + accountId)).toBe(false);
     expect(String(fetcher.mock.calls[0][0])).toBe("https://account.example/pin/recovery/start");
     expect(String(fetcher.mock.calls[1][0])).toBe("https://account.example/pin/recovery/cancel");
+  });
+
+  it("completes recovery with a fresh Dropbox session and logs in to retrieve the same ARK", async () => {
+    const vault = new MemoryVault();
+    vault.values.set("sam-travels.pin-recovery.id.v1:" + accountId, "recovery-2");
+    vault.values.set("sam-travels.pin-recovery.record.v1:" + accountId, "recovered-registration-record");
+    const opaque = {
+      startClientRegistration: vi.fn(),
+      finishClientRegistration: vi.fn(),
+      startClientLogin: vi.fn(() => ({ clientLoginState: "login-state", startLoginRequest: "login-request" })),
+      finishClientLogin: vi.fn(() => ({ finishLoginRequest: "valid-finish", exportKey: "recovered-export-key" })),
+    };
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(json({ recovered: true }))
+      .mockResolvedValueOnce(json({ challengeId: "123e4567-e89b-12d3-a456-426614174003", loginResponse: "login-response" }))
+      .mockResolvedValueOnce(json({ authenticated: true, authorizationGrant: "R".repeat(43), pinChangeGrant: "C".repeat(43) }))
+      .mockResolvedValueOnce(json({ accountRecoveryKey: "K".repeat(43) }));
+    const client = new DropboxOpaqueAccountClient(opaque, vault, accountId, "N".repeat(43), "https://account.example", fetcher);
+    await client.completePinRecovery("654321");
+    expect(fetcher).toHaveBeenCalledTimes(4);
+    expect(String(fetcher.mock.calls[0][0])).toBe("https://account.example/pin/recovery/complete");
+    expect(String(fetcher.mock.calls[1][0])).toBe("https://account.example/opaque/login/start");
+    expect(vault.values.get("sam-travels.account.recovery-key.v1:" + accountId)).toBe("K".repeat(43));
+    expect(vault.values.has("sam-travels.pin-recovery.id.v1:" + accountId)).toBe(false);
   });
 });
