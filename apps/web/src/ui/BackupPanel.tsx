@@ -112,6 +112,10 @@ export function BackupPanel() {
       const identity = await verifyDropboxIdentity(next.accountServiceUrl, proof);
       await next.client.commitIdentityAuthorization(proof.transactionId);
       await next.vault.set("sam-travels.account.dropbox-id.v1", identity.accountId);
+      await next.vault.set("sam-travels.account.session.v1", JSON.stringify({
+        sessionToken: identity.sessionToken,
+        expiresAt: identity.expiresAt,
+      }));
       setSession(next);
       setCallback(null);
       setMessage("Dropbox account verified and connected.");
