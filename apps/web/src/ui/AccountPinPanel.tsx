@@ -186,7 +186,7 @@ export function AccountPinPanel({ session, onMessage, onAccountReady }: {
       <p className="backup-empty">Recovery requires a fresh Dropbox ownership check. A 24-hour in-app warning window lets you cancel an unexpected request; the existing PIN remains active until recovery completes.</p>
       <button className="backup-secondary" disabled={busy} onClick={verifyDropboxAccountAgain}>Re-verify Dropbox ownership</button>
       <div className="backup-config">
-        <label>New six-digit PIN for recovery<input aria-label="Recovery new six-digit PIN" type="password" inputMode="numeric" maxLength={6} value={newPin} onChange={event => setNewPin(event.target.value.replace(/\D/g, "").slice(0, 6))} autoComplete="new-password" /></label>
+        <label>New six-digit PIN for recovery<input aria-label="Recovery new six-digit PIN" type="password" inputMode="numeric" maxLength={6} value={recoveryPin} onChange={event => setRecoveryPin(event.target.value.replace(/\D/g, "").slice(0, 6))} autoComplete="new-password" /></label>
       </div>
       <div className="backup-actions">
         <button className="backup-secondary" disabled={busy || !registered || recoveryPin.length !== 6} onClick={startPinRecovery}>Start PIN recovery</button>
