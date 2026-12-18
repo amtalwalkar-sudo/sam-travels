@@ -43,6 +43,7 @@ async function readResponse<T>(response: Response): Promise<T> {
  * no account ID is accepted in a route or chosen by the client.
  */
 export class DropboxOpaqueAccountClient {
+  private pinChangeGrant?: string;
   constructor(
     private readonly opaque: OpaqueClient,
     private readonly vault: CredentialVault,
