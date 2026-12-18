@@ -126,6 +126,89 @@ describe("Dropbox OIDC account identity worker", () => {
     expect(replay.status).toBe(401);
   });
 
+  it("binds OPAQUE registration and login to the Dropbox identity behind the server session", async () => {
+    const { privateKey, serverSetup } = await setup();
+    const env = environment({ OPAQUE_SERVER_SETUP: serverSetup });
+    const identityChallengeResponse = await worker.fetch(post("/identity/challenge"), env);
+    const identityChallenge = await identityChallengeResponse.json() as { transactionId: string; nonce: string };
+    const idToken = await signedIdToken(privateKey, identityChallenge.nonce);
+    const identityResponse = await worker.fetch(post("/identity/verify", {
+      transactionId: identityChallenge.transactionId, idToken,
+    }), env);
+    expect(identityResponse.status).toBe(200);
+    const identity = await identityResponse.json() as { accountId: string; sessionToken: string };
+    expect(identity.accountId).toBe("dbid:AAH4f99T0taONIb-OurWxbNQ6ywGRopQngc");
+
+    const opaquePost = (path: string, body: unknown, token = identity.sessionToken) =>
+      worker.fetch(new Request("https://account.example/" + path, {
+        method: "POST",
+        headers: { Origin: ORIGIN, "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify(body),
+      }), env);
+    const unauthorized = await worker.fetch(post("/opaque/registration/start", {
+      registrationRequest: "not-authorized",
+    }), env);
+    expect(unauthorized.status).toBe(401);
+
+    const registration = opaque.startClientRegistration({ password: "123456" });
+    const registrationStart = await opaquePost("opaque/registration/start", {
+      registrationRequest: registration.registrationRequest,
+    });
+    expect(registrationStart.status).toBe(200);
+    const registrationBody = await registrationStart.json() as { registrationResponse: string };
+    const registrationFinish = opaque.finishClientRegistration({
+      clientRegistrationState: registration.clientRegistrationState,
+      registrationResponse: registrationBody.registrationResponse,
+      password: "123456",
+    });
+    const saved = await opaquePost("opaque/registration/finish", {
+      registrationRecord: registrationFinish.registrationRecord,
+    });
+    expect(saved.status).toBe(200);
+
+    const login = opaque.startClientLogin({ password: "123456" });
+    const loginStart = await opaquePost("opaque/login/start", { startLoginRequest: login.startLoginRequest });
+    expect(loginStart.status).toBe(200);
+    const loginBody = await loginStart.json() as { challengeId: string; loginResponse: string };
+    const loginFinish = opaque.finishClientLogin({
+      clientLoginState: login.clientLoginState,
+      loginResponse: loginBody.loginResponse,
+      password: "123456",
+    });
+    expect(loginFinish).not.toBeNull();
+    const authenticated = await opaquePost("opaque/login/finish", {
+      challengeId: loginBody.challengeId,
+      finishLoginRequest: loginFinish!.finishLoginRequest,
+    });
+    expect(authenticated.status).toBe(200);
+    expect(await authenticated.json()).toMatchObject({ authenticated: true });
+
+    const wrongPin = opaque.startClientLogin({ password: "654321" });
+    const wrongPinStart = await opaquePost("opaque/login/start", { startLoginRequest: wrongPin.startLoginRequest });
+    expect(wrongPinStart.status).toBe(200);
+    const wrongPinBody = await wrongPinStart.json() as { loginResponse: string };
+    expect(opaque.finishClientLogin({
+      clientLoginState: wrongPin.clientLoginState,
+      loginResponse: wrongPinBody.loginResponse,
+      password: "654321",
+    })).toBeNull();
+
+    const otherChallengeResponse = await worker.fetch(post("/identity/challenge"), env);
+    const otherChallenge = await otherChallengeResponse.json() as { transactionId: string; nonce: string };
+    const otherToken = await signedIdToken(privateKey, otherChallenge.nonce, {
+      sub: "dbid:AnotherAccountIdentifier",
+    });
+    const otherIdentityResponse = await worker.fetch(post("/identity/verify", {
+      transactionId: otherChallenge.transactionId, idToken: otherToken,
+    }), env);
+    const otherIdentity = await otherIdentityResponse.json() as { sessionToken: string };
+    const isolatedLogin = opaque.startClientLogin({ password: "123456" });
+    const isolatedStart = await opaquePost("opaque/login/start", {
+      startLoginRequest: isolatedLogin.startLoginRequest,
+    }, otherIdentity.sessionToken);
+    expect(isolatedStart.status).toBe(404);
+  });
+
   it("rejects a token with a mismatched nonce without consuming the valid challenge", async () => {
     const { privateKey } = await setup();
     const env = environment();
