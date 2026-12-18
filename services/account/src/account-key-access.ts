@@ -2,7 +2,7 @@ import type { DurableObjectState } from "./index";
 import { bootstrapAccountKey } from "./account-key-bootstrap";
 import { WorkerSecretAccountKeyVault, type AccountKeyVaultConfig, type ProtectedAccountKey } from "./account-key-vault";
 
-const GRANT_KEY = "account:key-access-grant";
+const GRANT_PREFIX = "account:key-access-grant:"
 const ENVELOPE_KEY = "account:key-envelope";
 const GRANT_TTL_MS = 60_000;
 
@@ -22,7 +22,8 @@ async function digest(token: string): Promise<string> {
 /** A grant is issued only after the OPAQUE server has verified the login finish. */
 export async function issueOpaqueAccountKeyGrant(state: DurableObjectState): Promise<string> {
   const token = encode(crypto.getRandomValues(new Uint8Array(32)));
-  await state.storage.put(GRANT_KEY, { digest: await digest(token), expiresAt: Date.now() + GRANT_TTL_MS } satisfies GrantRecord);
+  const tokenDigest = await digest(token);
+  await state.storage.put(GRANT_PREFIX + tokenDigest, { digest: tokenDigest, expiresAt: Date.now() + GRANT_TTL_MS } satisfies GrantRecord);
   return token;
 }
 
@@ -56,11 +57,12 @@ export async function handleAccountKeyAccess(
       ? undefined : await bootstrapAccountKey(vault, accountId);
     const grantDigest = await digest(body.grant);
     const result = await state.storage.transaction(async txn => {
-      const grant = await txn.get<GrantRecord>(GRANT_KEY);
+      const grantKey = GRANT_PREFIX + grantDigest;
+      const grant = await txn.get<GrantRecord>(grantKey);
       if (!grant || grant.expiresAt <= Date.now() || grant.digest !== grantDigest) {
         return { error: "opaque_grant_expired_or_consumed" } as const;
       }
-      await txn.delete(GRANT_KEY);
+      await txn.delete(grantKey);
       let record = await txn.get<EnvelopeRecord>(ENVELOPE_KEY);
       if (!record) {
         if (!candidate) return { error: "account_key_bootstrap_unavailable" } as const;
