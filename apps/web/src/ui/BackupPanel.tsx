@@ -11,7 +11,8 @@ import {
   getSavedRecoveryKey,
 } from "../backup-runtime";
 import { createDropboxBackupSession, DROPBOX_CLIENT_ID, requestDropboxIdentityChallenge, type DropboxBackupSession } from "../backup-service";
-import { createDropboxOpaqueAccountClient, generateBackupRecoveryKey, type DropboxOpaqueAccountClient } from "../../../../packages/features/backup";
+import { generateBackupRecoveryKey, type DropboxOpaqueAccountClient } from "../../../../packages/features/backup";
+import { createDropboxOpaqueAccountClient } from "../backup-service";
 
 type BackupEntry = { name: string; path: string; serverModified: string; size: number };
 type Checkpoint = { id: string; createdAt: string; status: string };
