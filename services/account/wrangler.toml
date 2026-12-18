@@ -1,0 +1,19 @@
+name = "sam-travels-account"
+main = "src/index.ts"
+compatibility_date = "2026-11-07"
+workers_dev = true
+
+[vars]
+# Set these to the registered Dropbox app client ID and exact production origins.
+# Provision OPAQUE_SERVER_SETUP separately with `wrangler secret put OPAQUE_SERVER_SETUP`; never commit it.
+DROPBOX_CLIENT_ID = "562zf2pfzsqx60x"
+ALLOWED_ORIGINS = ""
+ACCOUNT_KEY_WRAPPING_KEY_ID = "account-wrap-v1"
+
+[[durable_objects.bindings]]
+name = "ACCOUNT_STATE"
+class_name = "AccountState"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["AccountState"]

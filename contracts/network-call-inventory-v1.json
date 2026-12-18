@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Allowlist of direct app-runtime network transport call sites. Any new call site must be reviewed and added with its security boundary and retry contract.",
+  "entries": {
+    "packages/features/backup/opaque-account-client.ts": {
+      "purpose": "OPAQUE client protocol transport to the Dropbox-bound account Worker.",
+      "patterns": [
+        "fetch",
+        "fetcher"
+      ],
+      "boundary": "Sends OPAQUE messages only over a short-lived server-issued Dropbox identity session; PIN and client export key remain on-device."
+    },
+    "packages/features/backup/dropbox-oauth.ts": {
+      "purpose": "PWA Dropbox OAuth and encrypted-backup API transport.",
+      "patterns": [
+        "fetch",
+        "fetcher"
+      ],
+      "boundary": "DropboxBackupClient; OAuth authorization-code exchange is single-shot; refresh and idempotent Dropbox operations use bounded transient retry."
+    },
+    "packages/features/timeline/application/timeline-reverse-geocoding.ts": {
+      "purpose": "PWA reverse-geocoding request to the Sam Travels proxy only.",
+      "patterns": [
+        "instance_request"
+      ],
+      "boundary": "GeoapifyProxyReverseGeocoder; coordinates only; provider credential remains server-side; durable queue classifies permanent and transient failures."
+    },
+    "services/geocoder/src/index.ts": {
+      "purpose": "Cloudflare geocoder worker request to Geoapify.",
+      "patterns": [
+        "fetch"
+      ],
+      "boundary": "Server-side worker; validates origin and coordinates, applies rate limits, uses server secret and returns normalized locality only."
+    },
+    "android/app/src/main/java/in/samtravels/app/DailyDropboxBackupWorker.kt": {
+      "purpose": "Native WorkManager Dropbox OAuth, encrypted backup upload and remote verification.",
+      "patterns": [
+        "http_url_connection",
+        "open_connection"
+      ],
+      "boundary": "Connected-constrained unique WorkManager work; bounded retry classification; encrypted payload; no client-side Dropbox secret."
+    },
+    "android/app/src/main/java/in/samtravels/app/TimelineEnrichmentWorker.kt": {
+      "purpose": "Native WorkManager reverse-geocoding request to the Sam Travels proxy.",
+      "patterns": [
+        "http_url_connection",
+        "open_connection"
+      ],
+      "boundary": "Connected-constrained deferred enrichment; source GPS evidence remains immutable; proxy holds provider secret."
+    },
+    "services/account/src/opaque.js": {
+      "purpose": "Generated pinned Serenity Kit OPAQUE bindings used by the production account Worker.",
+      "patterns": [
+        "fetch"
+      ],
+      "boundary": "Generated cryptographic bindings; fetch is used only for Wasm module loading, never for remote service requests."
+    },
+    "services/account/src/index.ts": {
+      "purpose": "Server-side Dropbox OIDC identity verification and one-time challenge persistence.",
+      "patterns": [
+        "fetch"
+      ],
+      "boundary": "Dedicated Cloudflare account Worker separate from geocoding; verifies RS256 against Dropbox JWKS, validates issuer/audience/time/nonce/stable sub, and atomically consumes the Durable Object challenge."
+    },
+    "packages/core/src/network.ts": {
+      "purpose": "Shared application network gateway transport adapter.",
+      "patterns": [
+        "fetch"
+      ],
+      "boundary": "Centralized transport boundary used by app services; callers do not invoke browser fetch directly."
+    },
+    "services/account/opaque-poc/worker.ts": {
+      "purpose": "Isolated OPAQUE Worker/ Durable Object protocol endpoint used only by local Wrangler browser integration tests.",
+      "patterns": [
+        "fetch"
+      ],
+      "boundary": "Inbound Worker route and Durable Object dispatch only; test account IDs are not authenticated Dropbox identities; persists only OPAQUE registration records, server setup and short-lived server login state in local test DO storage; no production route or outbound network call."
+    },
+    "services/account/opaque-poc/public/client-harness.js": {
+      "purpose": "Browser-only OPAQUE compatibility client used by the isolated Worker/DO integration test.",
+      "patterns": [
+        "fetch"
+      ],
+      "boundary": "Same-origin calls to the isolated local Wrangler Worker only; PIN and export key remain in the browser; synthetic test credentials only; never shipped in the production app."
+    }
+  }
+}
