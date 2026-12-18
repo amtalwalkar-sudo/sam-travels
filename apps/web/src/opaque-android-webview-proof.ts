@@ -44,7 +44,8 @@ const proofCredentialPrefix = "opaque-export-key:android-webview-proof:";
 let opaquePromise: Promise<OpaqueClient> | undefined;
 async function loadPinnedOpaqueClient(): Promise<OpaqueClient> {
   opaquePromise ??= (async () => {
-    const client = await import(/* @vite-ignore */ "/opaque/opaque.js") as OpaqueClient;
+    const opaqueModulePath: string = "/opaque/opaque.js";
+    const client = await import(/* @vite-ignore */ opaqueModulePath) as OpaqueClient;
     await client.default();
     return client;
   })();
@@ -126,4 +127,10 @@ export function createOpaqueAndroidWebViewProof() {
       localStorage.removeItem(proofServerPrefix + accountId);
     },
   };
+}
+
+declare global {
+  interface Window {
+    __opaqueAndroidWebViewProof?: ReturnType<typeof createOpaqueAndroidWebViewProof>;
+  }
 }
