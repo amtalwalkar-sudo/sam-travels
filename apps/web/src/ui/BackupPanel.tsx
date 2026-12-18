@@ -118,7 +118,6 @@ export function BackupPanel() {
       }));
       await next.client.commitIdentityAuthorization(proof.transactionId);
       setSession(next);
-      setPinRecovery(null);
       setCallback(null);
       setMessage("Dropbox account verified and connected.");
       await refreshHistory(next);
