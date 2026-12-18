@@ -20,6 +20,11 @@ class MemoryStorage implements DurableObjectStorage {
 
 const accountId = "dbid:VerifiedDropboxSubject";
 const serverSetup = "opaque-test-server-setup";
+function base64Url(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/g, "");
+}
 function request(path: string, body: unknown): Request {
   return new Request("https://account-state.internal" + path + "?account=" + encodeURIComponent(accountId), {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
