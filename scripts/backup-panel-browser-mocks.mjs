@@ -32,7 +32,7 @@ export async function installBackupPanelAcceptanceMocks(page, baseUrl) {
     "access-control-allow-headers": "authorization, content-type, dropbox-api-arg, dropbox-api-result",
   };
 
-  await page.route("**/opaque/opaque.js", async route => {
+  await page.route("**/opaque/opaque.js*", async route => {
     await route.fulfill({
       status: 200,
       contentType: "application/javascript",
