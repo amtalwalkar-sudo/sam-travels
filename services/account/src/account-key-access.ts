@@ -52,10 +52,14 @@ export async function handleAccountKeyAccess(
 
   try {
     const vault = new WorkerSecretAccountKeyVault(config);
+    const grantDigest = await digest(body.grant);
+    const pendingGrant = await state.storage.get<GrantRecord>(GRANT_PREFIX + grantDigest);
+    if (!pendingGrant || pendingGrant.expiresAt <= Date.now()) {
+      return Response.json({ error: "opaque_grant_expired_or_consumed" }, { status: 401 });
+    }
     // Fail closed before consuming the grant if the wrapping secret is missing.
     const candidate = await state.storage.get<EnvelopeRecord>(ENVELOPE_KEY)
       ? undefined : await bootstrapAccountKey(vault, accountId);
-    const grantDigest = await digest(body.grant);
     const result = await state.storage.transaction(async txn => {
       const grantKey = GRANT_PREFIX + grantDigest;
       const grant = await txn.get<GrantRecord>(grantKey);
