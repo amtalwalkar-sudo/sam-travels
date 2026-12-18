@@ -308,7 +308,7 @@ try {
   await page.getByRole("button", { name: "Copy recovery key", exact: true }).click();
   await page.getByText("Recovery key copied.", { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), recoveryKey);
-  await page.locator(".backup-config input").fill(recoveryKey);
+  await page.getByRole("textbox", { name: "Recovery key (only needed when restoring on another device)" }).fill(recoveryKey);
   const restoreButton = page.getByRole("button", { name: "Restore selected backup", exact: true });
   assert.equal(await restoreButton.isEnabled(), false, "restore must remain disabled until explicit confirmation");
   await page.locator(".backup-confirm input").check();
