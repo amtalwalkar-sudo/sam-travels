@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { DropboxOpaqueAccountClient } from "../packages/features/backup/opaque-account-client";
+import { DropboxOpaqueAccountClient } from "../packages/features/backup";
 import type { CredentialVault } from "../packages/core/src/credentials";
 
 class MemoryVault implements CredentialVault {
