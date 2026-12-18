@@ -134,7 +134,7 @@ export class DropboxOpaqueAccountClient {
 
   /** Changes the OPAQUE PIN after authenticating the current PIN; the account ARK is not rewritten. */
   async changePin(currentPin: string, newPin: string): Promise<void> {
-    if (!/^\\d{6}$/.test(newPin)) throw new Error("account_pin_invalid");
+    if (!/^\d{6}$/.test(newPin)) throw new Error("account_pin_invalid");
     await this.loginPin(currentPin);
     const grant = this.pinChangeGrant;
     if (!grant) throw new Error("pin_change_authorization_missing");
@@ -157,7 +157,7 @@ export class DropboxOpaqueAccountClient {
 
   /** Starts Dropbox-identity-verified recovery. The server enforces the 24-hour cancellation window. */
   async beginPinRecovery(newPin: string): Promise<{ recoveryId: string; cooldownEndsAt: number; warning: string }> {
-    if (!/^\\d{6}$/.test(newPin)) throw new Error("account_pin_invalid");
+    if (!/^\d{6}$/.test(newPin)) throw new Error("account_pin_invalid");
     const started = this.opaque.startClientRegistration({ password: newPin });
     const recovery = await this.post<{ recoveryId: string; registrationResponse: string; cooldownEndsAt: number }>(
       "pin/recovery/start", { registrationRequest: started.registrationRequest },
@@ -188,7 +188,7 @@ export class DropboxOpaqueAccountClient {
 
   /** Call after the server-reported cooldown. Login with newPin then retrieves the unchanged ARK. */
   async completePinRecovery(newPin: string): Promise<void> {
-    if (!/^\\d{6}$/.test(newPin)) throw new Error("account_pin_invalid");
+    if (!/^\d{6}$/.test(newPin)) throw new Error("account_pin_invalid");
     const recoveryId = await this.vault.get("sam-travels.pin-recovery.id.v1:" + this.accountId);
     const registrationRecord = await this.vault.get("sam-travels.pin-recovery.record.v1:" + this.accountId);
     if (!recoveryId || !registrationRecord) throw new Error("pin_recovery_not_found");
