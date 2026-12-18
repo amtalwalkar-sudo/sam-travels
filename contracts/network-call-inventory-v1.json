@@ -4,7 +4,7 @@
   "entries": {
     "packages/features/backup/opaque-account-client.ts": {
       "purpose": "OPAQUE client protocol transport to the Dropbox-bound account Worker.",
-      "patterns": ["fetch"],
+      "patterns": ["fetch", "fetcher"],
       "boundary": "Sends OPAQUE messages only over a short-lived server-issued Dropbox identity session; PIN and client export key remain on-device."
     },
     "packages/features/backup/dropbox-oauth.ts": {
@@ -49,6 +49,11 @@
       "purpose": "Generated pinned Serenity Kit OPAQUE client bindings used by the production account Worker.",
       "patterns": [],
       "boundary": "Generated cryptographic bindings; no direct network transport."
+    },
+    "services/account/src/opaque.js": {
+      "purpose": "Generated pinned Serenity Kit OPAQUE bindings used by the production account Worker.",
+      "patterns": ["fetch"],
+      "boundary": "Generated cryptographic bindings; fetch is used only for Wasm module loading, never for remote service requests."
     },
     "services/account/src/opaque-account-state.ts": {
       "purpose": "Production account Durable Object OPAQUE protocol handler.",
