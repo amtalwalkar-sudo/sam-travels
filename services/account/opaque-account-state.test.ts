@@ -213,6 +213,8 @@ describe("production account OPAQUE Durable Object handler", () => {
         recoveryId: recovery.recoveryId, registrationRecord: "stale-recovery-record",
       }), "/pin/recovery/complete", opaque);
       expect(result.status).toBe(409);
+      const status = await handleOpaqueAccountRequest(state, serverSetup, request("/pin/recovery/status", {}), "/pin/recovery/status", opaque);
+      await expect(status.json()).resolves.toEqual({ status: "superseded" });
       expect(await storage.get("opaque:registrationRecord")).toBe("newer-pin-record");
       expect(await storage.get("account:key-envelope")).toEqual(envelope);
     } finally { vi.useRealTimers(); }
