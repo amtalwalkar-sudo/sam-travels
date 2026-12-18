@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import accountWorker, { AccountState, type AccountIdentityEnv, type DurableObjectStorage, type DurableObjectTransaction } from "./src/index";
-import { getOpaqueServerRuntime } from "./src/opaque-worker-runtime";
 
 class MemoryStorage implements DurableObjectStorage {
   private readonly values = new Map<string, unknown>();
