@@ -13,7 +13,7 @@ export interface OpaqueServerRuntime {
 type OpaqueLoginChallenge = { serverLoginState: string; expiresAt: number };
 type OpaqueRateWindow = { startedAt: number; count: number };
 type PendingPinChange = { id: string; expectedVersion: number; expiresAt: number };
-type PinRecovery = { id: string; status: "pending" | "cancelled" | "completed"; cooldownEndsAt: number; expectedVersion: number; registrationResponse: string };
+type PinRecovery = { id: string; status: "pending" | "cancelled" | "completed" | "superseded"; cooldownEndsAt: number; expectedVersion: number; registrationResponse: string };
 type PinLifecycleRateWindow = { startedAt: number; count: number };
 const PIN_CHANGE_GRANT_PREFIX = "opaque:pin-change-grant:";
 const PIN_RECOVERY_COOLDOWN_MS = 24 * 60 * 60_000;
@@ -258,7 +258,10 @@ export async function handleOpaqueAccountRequest(
           if (!recovery || recovery.status !== "pending" || recovery.id !== recoveryId ||
               Date.now() < recovery.cooldownEndsAt) return false;
           const version = await txn.get<number>("opaque:registrationVersion") ?? 1;
-          if (version !== recovery.expectedVersion) return false;
+          if (version !== recovery.expectedVersion) {
+            await txn.put("pin:recovery", { ...recovery, status: "superseded" });
+            return false;
+          }
           await txn.put("opaque:registrationRecord", registrationRecord);
           await txn.put("opaque:registrationVersion", version + 1);
           await txn.put("pin:recovery", { ...recovery, status: "completed" });
