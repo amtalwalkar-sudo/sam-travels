@@ -79,7 +79,7 @@ export function createOpaqueAndroidWebViewProof() {
         registrationResponse: server.registrationResponse,
         password: pin,
       });
-      localStorage.setItem(proofServerPrefix + accountId, JSON.stringify({
+      await vault.set(proofServerPrefix + accountId, JSON.stringify({
         serverSetup,
         registrationRecord: finished.registrationRecord,
       }));
@@ -94,7 +94,7 @@ export function createOpaqueAndroidWebViewProof() {
       if (!/^\d{6}$/.test(pin) || !/^[a-zA-Z0-9_-]{1,64}$/.test(accountId)) {
         throw new Error("invalid_opaque_android_proof_input");
       }
-      const stored = localStorage.getItem(proofServerPrefix + accountId);
+      const stored = await vault.get(proofServerPrefix + accountId);
       if (!stored) throw new Error("opaque_android_proof_registration_missing");
       const serverState = JSON.parse(stored) as { serverSetup: string; registrationRecord: string };
       const opaque = await loadPinnedOpaqueClient();
@@ -124,7 +124,7 @@ export function createOpaqueAndroidWebViewProof() {
 
     async clear(accountId: string): Promise<void> {
       await vault.remove(proofCredentialPrefix + accountId);
-      localStorage.removeItem(proofServerPrefix + accountId);
+      await vault.remove(proofServerPrefix + accountId);
     },
   };
 }
