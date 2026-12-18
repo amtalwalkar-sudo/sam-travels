@@ -78,7 +78,10 @@ describe("production account OPAQUE Durable Object handler", () => {
       }), "/opaque/login/finish", opaque,
     );
     expect(loginFinish.status).toBe(200);
-    await expect(loginFinish.json()).resolves.toEqual({ authenticated: true });
+    const loginResult = await loginFinish.json() as { authenticated: boolean; authorizationGrant: string; grantExpiresInMs: number };
+    expect(loginResult.authenticated).toBe(true);
+    expect(loginResult.authorizationGrant).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(loginResult.grantExpiresInMs).toBe(60_000);
 
     const replay = await handleOpaqueAccountRequest(
       state, serverSetup, request("/opaque/login/finish", {
