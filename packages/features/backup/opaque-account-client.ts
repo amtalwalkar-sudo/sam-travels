@@ -1,0 +1,122 @@
+import type { CredentialVault } from "../../core/src/credentials";
+
+type OpaqueClient = {
+  startClientRegistration(input: { password: string }): {
+    clientRegistrationState: string;
+    registrationRequest: string;
+  };
+  finishClientRegistration(input: {
+    clientRegistrationState: string;
+    registrationResponse: string;
+    password: string;
+  }): { registrationRecord: string; exportKey: string };
+  startClientLogin(input: { password: string }): {
+    clientLoginState: string;
+    startLoginRequest: string;
+  };
+  finishClientLogin(input: {
+    clientLoginState: string;
+    loginResponse: string;
+    password: string;
+  }): { finishLoginRequest: string; exportKey: string } | null;
+};
+
+type Fetcher = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+const EXPORT_KEY_PREFIX = "sam-travels.opaque.export-key.v1:";
+
+async function readResponse<T>(response: Response): Promise<T> {
+  let body: unknown;
+  try { body = await response.json(); } catch { body = {}; }
+  if (!response.ok) {
+    const reason = body && typeof body === "object" && "error" in body &&
+      typeof (body as { error?: unknown }).error === "string"
+      ? (body as { error: string }).error : "account_worker_request_failed";
+    throw new Error(reason);
+  }
+  return body as T;
+}
+
+/**
+ * OPAQUE client for the existing Dropbox account Worker.
+ * Account identity is carried only by the short-lived server-issued session;
+ * no account ID is accepted in a route or chosen by the client.
+ */
+export class DropboxOpaqueAccountClient {
+  constructor(
+    private readonly opaque: OpaqueClient,
+    private readonly vault: CredentialVault,
+    private readonly accountId: string,
+    private readonly sessionToken: string,
+    private readonly accountServiceUrl: string,
+    private readonly fetcher: Fetcher = (input, init) => globalThis.fetch(input, init),
+  ) {
+    if (!/^dbid:[A-Za-z0-9_-]{8,}$/.test(accountId) ||
+        !/^[A-Za-z0-9_-]{43}$/.test(sessionToken)) {
+      throw new Error("dropbox_account_session_invalid");
+    }
+    const endpoint = new URL("/", accountServiceUrl);
+    if (endpoint.protocol !== "https:" && endpoint.hostname !== "localhost" && endpoint.hostname !== "127.0.0.1") {
+      throw new Error("dropbox_account_service_url_invalid");
+    }
+  }
+
+  private async post<T>(path: string, body: Record<string, string>): Promise<T> {
+    const endpoint = new URL(path, this.accountServiceUrl.endsWith("/") ? this.accountServiceUrl : this.accountServiceUrl + "/");
+    return readResponse<T>(await this.fetcher(endpoint, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: "Bearer " + this.sessionToken,
+      },
+      body: JSON.stringify(body),
+    }));
+  }
+
+  async registerPin(pin: string): Promise<void> {
+    if (!/^\d{6}$/.test(pin)) throw new Error("account_pin_invalid");
+    const started = this.opaque.startClientRegistration({ password: pin });
+    const challenge = await this.post<{ registrationResponse: string }>(
+      "opaque/registration/start",
+      { registrationRequest: started.registrationRequest },
+    );
+    const finished = this.opaque.finishClientRegistration({
+      clientRegistrationState: started.clientRegistrationState,
+      registrationResponse: challenge.registrationResponse,
+      password: pin,
+    });
+    await this.post<{ registered: boolean }>(
+      "opaque/registration/finish",
+      { registrationRecord: finished.registrationRecord },
+    );
+    await this.vault.set(EXPORT_KEY_PREFIX + this.accountId, finished.exportKey);
+  }
+
+  async loginPin(pin: string): Promise<string> {
+    if (!/^\d{6}$/.test(pin)) throw new Error("account_pin_invalid");
+    const started = this.opaque.startClientLogin({ password: pin });
+    const challenge = await this.post<{ challengeId: string; loginResponse: string }>(
+      "opaque/login/start",
+      { startLoginRequest: started.startLoginRequest },
+    );
+    const finished = this.opaque.finishClientLogin({
+      clientLoginState: started.clientLoginState,
+      loginResponse: challenge.loginResponse,
+      password: pin,
+    });
+    if (!finished) throw new Error("account_pin_incorrect");
+    await this.post<{ authenticated: boolean }>(
+      "opaque/login/finish",
+      { challengeId: challenge.challengeId, finishLoginRequest: finished.finishLoginRequest },
+    );
+    await this.vault.set(EXPORT_KEY_PREFIX + this.accountId, finished.exportKey);
+    return finished.exportKey;
+  }
+
+  async getStoredExportKey(): Promise<string | undefined> {
+    return this.vault.get(EXPORT_KEY_PREFIX + this.accountId);
+  }
+
+  async clearStoredExportKey(): Promise<void> {
+    await this.vault.remove(EXPORT_KEY_PREFIX + this.accountId);
+  }
+}
