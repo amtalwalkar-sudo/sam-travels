@@ -20,7 +20,12 @@ cargo build --locked --manifest-path "$SOURCE_DIR/Cargo.toml" \
   --target wasm32-unknown-unknown --release --target-dir "$TARGET_DIR"
 cargo install wasm-bindgen-cli --version 0.2.130 --locked --force
 
-mkdir -p "$BINDINGS_DIR" "$ROOT/$DESTINATION"
+if [[ "$DESTINATION" = /* ]]; then
+  OUTPUT_DIR="$DESTINATION"
+else
+  OUTPUT_DIR="$ROOT/$DESTINATION"
+fi
+mkdir -p "$BINDINGS_DIR" "$OUTPUT_DIR"
 wasm-bindgen --target web --out-dir "$BINDINGS_DIR" --out-name opaque \
   "$TARGET_DIR/wasm32-unknown-unknown/release/opaque.wasm"
-cp "$BINDINGS_DIR/opaque.js" "$BINDINGS_DIR/opaque_bg.wasm" "$ROOT/$DESTINATION/"
+cp "$BINDINGS_DIR/opaque.js" "$BINDINGS_DIR/opaque_bg.wasm" "$OUTPUT_DIR/"
