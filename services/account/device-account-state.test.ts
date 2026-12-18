@@ -34,9 +34,9 @@ describe("account-scoped device registry", () => {
     await expect(repeated.json()).resolves.toEqual({ deviceId });
 
     const listed = await handleAccountDeviceRequest(state, request("/devices/list"), "/devices/list");
-    await expect(listed.json()).resolves.toMatchObject({
-      devices: [{ deviceId, label: "Android app", status: "active" }],
-    });
+    const listedBody = await listed.json() as { devices: Array<{ deviceId: string; label: string; status: string; lastSeenAt: number }> };
+    expect(listedBody.devices).toMatchObject([{ deviceId, label: "Android app", status: "active" }]);
+    const initialLastSeenAt = listedBody.devices.find(device => device.deviceId === deviceId)!.lastSeenAt;
     const activeAuthorization = await handleAccountDeviceRequest(
       state,
       new Request("https://account-state.internal/devices/authorize?account=" + encodeURIComponent(accountId) + "&deviceId=" + deviceId, { method: "POST", body: "{}" }),
@@ -45,7 +45,7 @@ describe("account-scoped device registry", () => {
     expect(activeAuthorization.status).toBe(200);
     const refreshedList = await handleAccountDeviceRequest(state, request("/devices/list"), "/devices/list");
     const refreshedDevices = (await refreshedList.json() as { devices: Array<{ deviceId: string; lastSeenAt: number }> }).devices;
-    expect(refreshedDevices.find(device => device.deviceId === deviceId)?.lastSeenAt).toBeGreaterThanOrEqual(0);
+    expect(refreshedDevices.find(device => device.deviceId === deviceId)?.lastSeenAt).toBeGreaterThanOrEqual(initialLastSeenAt);
 
     const revoked = await handleAccountDeviceRequest(state, request("/devices/revoke", { deviceId }), "/devices/revoke");
     await expect(revoked.json()).resolves.toEqual({ revoked: true, alreadyRevoked: false });
