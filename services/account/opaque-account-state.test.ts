@@ -183,6 +183,8 @@ describe("production account OPAQUE Durable Object handler", () => {
       const tooEarly = await handleOpaqueAccountRequest(state, serverSetup, request("/pin/recovery/complete", { recoveryId: secondBody.recoveryId, registrationRecord: "new-registration-record" }), "/pin/recovery/complete", opaque);
       expect(tooEarly.status).toBe(409);
       vi.setSystemTime(new Date(secondBody.cooldownEndsAt + 1));
+      const tooLateToCancel = await handleOpaqueAccountRequest(state, serverSetup, request("/pin/recovery/cancel", { recoveryId: secondBody.recoveryId }), "/pin/recovery/cancel", opaque);
+      expect(tooLateToCancel.status).toBe(409);
       const completed = await handleOpaqueAccountRequest(state, serverSetup, request("/pin/recovery/complete", { recoveryId: secondBody.recoveryId, registrationRecord: "new-registration-record" }), "/pin/recovery/complete", opaque);
       expect(completed.status).toBe(200);
       expect(await storage.get("opaque:registrationRecord")).toBe("new-registration-record");
