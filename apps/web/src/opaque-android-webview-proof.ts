@@ -1,4 +1,4 @@
-import { DropboxOpaqueAccountClient } from "../../../packages/features/backup/opaque-account-client";
+import { DropboxOpaqueAccountClient } from "../../../packages/features/backup";
 import { createCredentialVault } from "./secure-vault";
 type OpaqueClient = {
  default:()=>Promise<unknown>;
