@@ -391,7 +391,7 @@ try {
   await page.getByText("Previous browser", { exact: true }).waitFor();
   const previousDevice = page.locator(".backup-checkpoint").filter({ hasText: "Previous browser" });
   await previousDevice.getByRole("button", { name: "Revoke device", exact: true }).click();
-  await page.getByText("Previous browser was revoked. Its account Worker session is blocked; keys or backup files already stored on that device cannot be remotely erased.", { exact: true }).waitFor();
+  await page.getByText("Previous browser was revoked. Its account Worker session is blocked; Dropbox authorization, keys, and backup files already stored on that device cannot be remotely erased.", { exact: true }).waitFor();
   await page.getByLabel("Current PIN", { exact: true }).fill("135790");
   await page.getByLabel("New six-digit PIN", { exact: true }).fill("246810");
   await page.getByRole("button", { name: "Change PIN", exact: true }).click();
@@ -458,11 +458,25 @@ try {
   await page.addInitScript(pin => { window.__mockActivePin = pin; }, activePin);
   await page.evaluate(async () => {
     const databases = await indexedDB.databases();
-    await Promise.all(databases.map(database => new Promise(resolve => {
-      if (!database.name) return resolve();
-      const request = indexedDB.deleteDatabase(database.name);
-      request.onsuccess = request.onerror = request.onblocked = () => resolve();
-    })));
+    for (const database of databases) {
+      if (!database.name) continue;
+      const db = await new Promise((resolve, reject) => {
+        const request = indexedDB.open(database.name);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const stores = Array.from(db.objectStoreNames);
+      if (stores.length) {
+        await new Promise((resolve, reject) => {
+          const transaction = db.transaction(stores, "readwrite");
+          for (const store of stores) transaction.objectStore(store).clear();
+          transaction.oncomplete = () => resolve();
+          transaction.onerror = () => reject(transaction.error);
+          transaction.onabort = () => reject(transaction.error);
+        });
+      }
+      db.close();
+    }
     localStorage.clear();
     sessionStorage.clear();
   });
