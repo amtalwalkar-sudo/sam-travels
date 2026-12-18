@@ -45,6 +45,14 @@ export function AccountPinPanel({ session, onMessage, onAccountReady }: {
 
   useEffect(() => { void refreshStatus(); }, [session]);
 
+  async function assertFreshDropboxVerification() {
+    const stored = await session.vault.get("sam-travels.account.session.v1");
+    const identity = stored ? JSON.parse(stored) as { verifiedAt?: unknown } : {};
+    if (typeof identity.verifiedAt !== "number" || Date.now() - identity.verifiedAt > 5 * 60_000 || identity.verifiedAt > Date.now()) {
+      throw new Error("Dropbox ownership must be re-verified immediately before this recovery step. Select Re-verify Dropbox ownership, then retry.");
+    }
+  }
+
   async function verifyDropboxAccountAgain() {
     setBusy(true);
     try {
@@ -91,11 +99,7 @@ export function AccountPinPanel({ session, onMessage, onAccountReady }: {
   async function startPinRecovery() {
     setBusy(true);
     try {
-      const stored = await session.vault.get("sam-travels.account.session.v1");
-      const identity = stored ? JSON.parse(stored) as { verifiedAt?: unknown } : {};
-      if (typeof identity.verifiedAt !== "number" || Date.now() - identity.verifiedAt > 5 * 60_000 || identity.verifiedAt > Date.now()) {
-        throw new Error("Dropbox ownership must be re-verified immediately before starting PIN recovery. Select Re-verify Dropbox ownership, then start recovery again.");
-      }
+      await assertFreshDropboxVerification();
       const result = await withOpaqueClient(client => client.beginPinRecovery(recoveryPin));
       setPinRecovery({ status: "pending", cooldownEndsAt: result.cooldownEndsAt, cancellable: true });
       setRecoveryPin("");
@@ -132,9 +136,10 @@ export function AccountPinPanel({ session, onMessage, onAccountReady }: {
   async function completePinRecovery() {
     setBusy(true);
     try {
+      await assertFreshDropboxVerification();
       await withOpaqueClient(client => client.completePinRecovery(recoveryPin));
       setPinRecovery({ status: "completed" });
-      setNewPin("");
+      setRecoveryPin("");
       setRegistered(true);
       setUnlocked(true);
       onAccountReady?.(true);
@@ -153,6 +158,7 @@ export function AccountPinPanel({ session, onMessage, onAccountReady }: {
         <div role="alert" className="backup-empty">
           <p>{statusError}</p>
           <button className="backup-secondary" disabled={busy} onClick={() => void refreshStatus()}>Retry account status</button>
+          <button className="backup-secondary" disabled={busy} onClick={verifyDropboxAccountAgain}>Re-verify Dropbox ownership</button>
         </div>
       ) : registered === null ? (
         <p className="backup-empty" role="status">Checking account security…</p>
