@@ -124,4 +124,65 @@ describe("production account OPAQUE Durable Object handler", () => {
     expect(response.status).toBe(401);
     expect(opaque.startServerLogin).not.toHaveBeenCalled();
   });
+
+  it("changes the PIN only after OPAQUE login and preserves the existing ARK envelope", async () => {
+    const { state, storage, opaque } = fixture();
+    const originalEnvelope = { ciphertext: "unchanged-ark-envelope", version: 1 };
+    await storage.put("opaque:registrationRecord", "client-registration-record");
+    await storage.put("account:key-envelope", originalEnvelope);
+    const loginStart = await handleOpaqueAccountRequest(state, serverSetup, request("/opaque/login/start", { startLoginRequest: "client-login" }), "/opaque/login/start", opaque);
+    const challenge = await loginStart.json() as { challengeId: string };
+    const loginFinish = await handleOpaqueAccountRequest(state, serverSetup, request("/opaque/login/finish", { challengeId: challenge.challengeId, finishLoginRequest: "valid-finish" }), "/opaque/login/finish", opaque);
+    const grants = await loginFinish.json() as { pinChangeGrant: string };
+    expect(grants.pinChangeGrant).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    const started = await handleOpaqueAccountRequest(state, serverSetup, request("/opaque/pin-change/start", { pinChangeGrant: grants.pinChangeGrant, registrationRequest: "new-pin-registration" }), "/opaque/pin-change/start", opaque);
+    const pending = await started.json() as { challengeId: string; registrationResponse: string };
+    expect(pending.registrationResponse).toBe("response:new-pin-registration");
+    const changed = await handleOpaqueAccountRequest(state, serverSetup, request("/opaque/pin-change/finish", { pinChangeGrant: grants.pinChangeGrant, challengeId: pending.challengeId, registrationRecord: "new-pin-registration-record" }), "/opaque/pin-change/finish", opaque);
+    expect(changed.status).toBe(200);
+    expect(await storage.get("opaque:registrationRecord")).toBe("new-pin-registration-record");
+    expect(await storage.get("opaque:registrationVersion")).toBe(2);
+    expect(await storage.get("account:key-envelope")).toEqual(originalEnvelope);
+    const replay = await handleOpaqueAccountRequest(state, serverSetup, request("/opaque/pin-change/finish", { pinChangeGrant: grants.pinChangeGrant, challengeId: pending.challengeId, registrationRecord: "attacker-replay" }), "/opaque/pin-change/finish", opaque);
+    expect(replay.status).toBe(409);
+    expect(await storage.get("opaque:registrationRecord")).toBe("new-pin-registration-record");
+  });
+
+  it("enforces recovery cooldown, cancellation, rate limiting, replay protection and ARK continuity", async () => {
+    vi.useFakeTimers();
+    const now = new Date("2026-12-18T12:00:00.000Z");
+    vi.setSystemTime(now);
+    try {
+      const { state, storage, opaque } = fixture();
+      const originalEnvelope = { ciphertext: "same-ark-through-recovery", version: 1 };
+      await storage.put("opaque:registrationRecord", "old-registration-record");
+      await storage.put("account:key-envelope", originalEnvelope);
+      const first = await handleOpaqueAccountRequest(state, serverSetup, request("/pin/recovery/start", { registrationRequest: "first-new-pin" }), "/pin/recovery/start", opaque);
+      expect(first.status).toBe(200);
+      const firstBody = await first.json() as { recoveryId: string; cooldownEndsAt: number };
+      expect(firstBody.cooldownEndsAt).toBe(now.getTime() + 24 * 60 * 60_000);
+      const concurrent = await handleOpaqueAccountRequest(state, serverSetup, request("/pin/recovery/start", { registrationRequest: "racing-pin" }), "/pin/recovery/start", opaque);
+      expect(concurrent.status).toBe(429);
+      const cancelled = await handleOpaqueAccountRequest(state, serverSetup, request("/pin/recovery/cancel", { recoveryId: firstBody.recoveryId }), "/pin/recovery/cancel", opaque);
+      expect(cancelled.status).toBe(200);
+      expect(await storage.get("opaque:registrationRecord")).toBe("old-registration-record");
+      expect(await storage.get("account:key-envelope")).toEqual(originalEnvelope);
+      const second = await handleOpaqueAccountRequest(state, serverSetup, request("/pin/recovery/start", { registrationRequest: "second-new-pin" }), "/pin/recovery/start", opaque);
+      expect(second.status).toBe(200);
+      const secondBody = await second.json() as { recoveryId: string; cooldownEndsAt: number };
+      vi.setSystemTime(new Date(secondBody.cooldownEndsAt - 1));
+      const tooEarly = await handleOpaqueAccountRequest(state, serverSetup, request("/pin/recovery/complete", { recoveryId: secondBody.recoveryId, registrationRecord: "new-registration-record" }), "/pin/recovery/complete", opaque);
+      expect(tooEarly.status).toBe(409);
+      vi.setSystemTime(new Date(secondBody.cooldownEndsAt + 1));
+      const completed = await handleOpaqueAccountRequest(state, serverSetup, request("/pin/recovery/complete", { recoveryId: secondBody.recoveryId, registrationRecord: "new-registration-record" }), "/pin/recovery/complete", opaque);
+      expect(completed.status).toBe(200);
+      expect(await storage.get("opaque:registrationRecord")).toBe("new-registration-record");
+      expect(await storage.get("opaque:registrationVersion")).toBe(2);
+      expect(await storage.get("account:key-envelope")).toEqual(originalEnvelope);
+      const replay = await handleOpaqueAccountRequest(state, serverSetup, request("/pin/recovery/complete", { recoveryId: secondBody.recoveryId, registrationRecord: "replayed-record" }), "/pin/recovery/complete", opaque);
+      expect(replay.status).toBe(409);
+      expect(await storage.get("opaque:registrationRecord")).toBe("new-registration-record");
+      expect(await storage.get("account:key-envelope")).toEqual(originalEnvelope);
+    } finally { vi.useRealTimers(); }
+  });
 });
