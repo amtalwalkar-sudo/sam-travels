@@ -1,5 +1,5 @@
 import { Capacitor } from "@capacitor/core";
-import { DropboxBackupClient, type DropboxIdentityProof } from "../../../packages/features/backup";
+import { DropboxBackupClient, DropboxOpaqueAccountClient, type DropboxIdentityProof } from "../../../packages/features/backup";
 import { BrowserCredentialVault } from "./browser-secure-vault";
 import { createCredentialVault } from "./secure-vault";
 import type { CredentialVault } from "../../../packages/core/src/credentials";
@@ -87,7 +87,7 @@ export async function requestDropboxIdentityChallenge(baseUrl: string): Promise<
 export async function verifyDropboxIdentity(
   baseUrl: string,
   proof: DropboxIdentityProof,
-): Promise<{ accountId: string; verifiedAt: string }> {
+): Promise<{ accountId: string; sessionToken: string; expiresAt: number; verifiedAt: string }> {
   if (!baseUrl.trim()) throw new Error("account_identity_service_not_configured");
   const response = await accountGateway.request(accountServiceEndpoint(baseUrl, "/identity/verify"), {
     method: "POST",
@@ -97,10 +97,34 @@ export async function verifyDropboxIdentity(
     body: JSON.stringify({ transactionId: proof.transactionId, idToken: proof.idToken }),
   });
   if (!response.ok) throw new Error("account_identity_verification_http_" + response.status);
-  const result = await response.json() as { accountId?: unknown; verifiedAt?: unknown };
-  if (typeof result.accountId !== "string" || !result.accountId.startsWith("dbid:") ||
+  const result = await response.json() as { accountId?: unknown; sessionToken?: unknown; expiresAt?: unknown; verifiedAt?: unknown };
+  if (typeof result.accountId !== "string" || !/^dbid:[A-Za-z0-9_-]{8,}$/.test(result.accountId) ||
+      typeof result.sessionToken !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(result.sessionToken) ||
+      typeof result.expiresAt !== "number" || result.expiresAt <= Date.now() ||
       typeof result.verifiedAt !== "string") {
     throw new Error("account_identity_verification_invalid_response");
   }
-  return { accountId: result.accountId, verifiedAt: result.verifiedAt };
+  return { accountId: result.accountId, sessionToken: result.sessionToken, expiresAt: result.expiresAt, verifiedAt: result.verifiedAt };
+}
+
+
+/** Build the pinned OPAQUE client inside the current Browser/Android WebView. */
+export async function createDropboxOpaqueAccountClient(session: DropboxBackupSession): Promise<DropboxOpaqueAccountClient> {
+  if (!session.accountServiceUrl) throw new Error("account_identity_service_not_configured");
+  const accountId = await session.vault.get("sam-travels.account.dropbox-id.v1");
+  const storedSession = await session.vault.get("sam-travels.account.session.v1");
+  if (!accountId || !storedSession) throw new Error("dropbox_account_session_missing");
+  const identity = JSON.parse(storedSession) as { sessionToken?: unknown; expiresAt?: unknown };
+  if (typeof identity.sessionToken !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(identity.sessionToken) ||
+      typeof identity.expiresAt !== "number" || identity.expiresAt <= Date.now()) {
+    throw new Error("dropbox_account_session_expired");
+  }
+  const modulePath: string = "/opaque/opaque.js";
+  const opaque = await import(/* @vite-ignore */ modulePath) as ConstructorParameters<typeof DropboxOpaqueAccountClient>[0] & {
+    default: () => Promise<unknown>;
+  };
+  await opaque.default();
+  return new DropboxOpaqueAccountClient(
+    opaque, session.vault, accountId, identity.sessionToken, session.accountServiceUrl,
+  );
 }
