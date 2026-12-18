@@ -10,7 +10,7 @@ import {
   rollbackRecoveryCheckpoint,
   getSavedRecoveryKey,
 } from "../backup-runtime";
-import { createDropboxBackupSession, DROPBOX_CLIENT_ID, requestDropboxIdentityChallenge, type DropboxBackupSession } from "../backup-service";
+import { createDropboxBackupSession, DROPBOX_CLIENT_ID, ensureAccountDevice, requestDropboxIdentityChallenge, type DropboxBackupSession } from "../backup-service";
 import { generateBackupRecoveryKey } from "../../../../packages/features/backup";
 import { AccountPinPanel } from "./AccountPinPanel";
 
@@ -85,6 +85,7 @@ export function BackupPanel() {
       if (await next.client.isConnected()) {
         const accountId = await next.vault.get("sam-travels.account.dropbox-id.v1");
         if (accountId) {
+          await ensureAccountDevice(next);
           setSession(next);
           await refreshHistory(next);
           return;
@@ -116,6 +117,7 @@ export function BackupPanel() {
         sessionToken: identity.sessionToken,
         expiresAt: identity.expiresAt,
       }));
+      await ensureAccountDevice(next);
       await next.client.commitIdentityAuthorization(proof.transactionId);
       setSession(next);
       setCallback(null);
