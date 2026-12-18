@@ -83,7 +83,19 @@ export function BackupPanel() {
       if (await next.client.isConnected()) {
         const accountId = await next.vault.get("sam-travels.account.dropbox-id.v1");
         if (accountId) {
-          await ensureAccountDevice(next);
+          try {
+            await ensureAccountDevice(next);
+          } catch (error) {
+            const reason = error instanceof Error ? error.message : "";
+            if (["dropbox_account_session_expired", "account_session_expired", "account_device_revoked", "account_device_session_binding_failed"].includes(reason)) {
+              const identityChallenge = await requestDropboxIdentityChallenge(next.accountServiceUrl);
+              const authorizationUrl = await next.client.beginAuthorization(identityChallenge);
+              setSession(next);
+              window.location.assign(authorizationUrl);
+              return;
+            }
+            throw error;
+          }
           setSession(next);
           await refreshHistory(next);
           return;
