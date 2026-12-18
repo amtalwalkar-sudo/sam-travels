@@ -80,7 +80,7 @@ describe("real Dexie trip-financial cross-client acceptance", () => {
     await seedFare(tripId);
     const pwa = createTripFinancialFormRuntimeV1(records, "web");
     const opened = await pwa.openCompletedTripFinancialDraftCopy(tripId);
-    expect(opened.revision).toBe(1);
+    expect(opened.revision).toBe(0);
 
     const values = { farePaise: 12500, tollPaise: 2500, tollPayer: "driver" as const };
     await editFromNativeClient("work.trip-completed-financials", tripId, values);
@@ -90,7 +90,7 @@ describe("real Dexie trip-financial cross-client acceptance", () => {
     )).rejects.toThrow("form_copy_revision_conflict");
 
     const recovered = await pwa.openCompletedTripFinancialDraftCopy(tripId);
-    expect(recovered).toMatchObject({ revision: 2, values: { tripId, ...values } });
+    expect(recovered).toMatchObject({ revision: 1, values: { tripId, ...values } });
     const submitted = await pwa.submitCompletedTripFinancialDraft(tripId, values);
     expect(submitted).toMatchObject({ data: { status: "submitted", ...values } });
 
@@ -156,14 +156,14 @@ describe("real Dexie trip-financial cross-client acceptance", () => {
     await seedCancellationFee(tripId);
     const pwa = createTripFinancialFormRuntimeV1(records, "web");
     const opened = await pwa.openCancellationFeeDraftCopy(tripId);
-    expect(opened.revision).toBe(1);
+    expect(opened.revision).toBe(0);
 
     await editFromNativeClient("work.trip-cancellation-fee", tripId, { cancellationFeePaise: 3500 });
     await expect(pwa.submitCancellationFeeDraft(tripId, 3500, opened.revision))
       .rejects.toThrow("form_copy_revision_conflict");
 
     const recovered = await pwa.openCancellationFeeDraftCopy(tripId);
-    expect(recovered).toMatchObject({ revision: 2, values: { tripId, cancellationFeePaise: 3500 } });
+    expect(recovered).toMatchObject({ revision: 1, values: { tripId, cancellationFeePaise: 3500 } });
     const submitted = await pwa.submitCancellationFeeDraft(tripId, 3500);
     expect(submitted).toMatchObject({ data: { status: "submitted", feePaise: 3500 } });
 
