@@ -118,7 +118,7 @@ describe("Dropbox OIDC account identity worker", () => {
     expect(validSession.status).toBe(200);
     await expect(validSession.json()).resolves.toEqual({ accountId: verifiedBody.accountId });
     const otherSessionState = env.ACCOUNT_STATE.get(env.ACCOUNT_STATE.idFromName("account-session:" + "0".repeat(64)));
-    const crossAccountSession = await otherSessionState.fetch(new Request("https://account-session/resolve", { method: "POST" }));
+    const crossAccountSession = await otherSessionState.fetch(new Request("https://account-state/session/resolve", { method: "POST" }));
     expect(crossAccountSession.status).toBe(401);
     const replay = await worker.fetch(post("/identity/verify", {
       transactionId: challenge.transactionId,
