@@ -179,12 +179,14 @@ try {
       const input = JSON.parse(route.request().postData() || "{}");
       activePin = String(input.registrationRecord || "").replace(/^record:/, "");
       accountPinRegistered = true;
+      await page.evaluate(pin => { window.__mockActivePin = pin; }, activePin);
       await route.fulfill({ status: 200, headers: corsHeaders, contentType: "application/json", body: JSON.stringify({ registered: true }) });
       return;
     }
     if (url.pathname === "/opaque/pin-change/finish") {
       const input = JSON.parse(route.request().postData() || "{}");
       activePin = String(input.registrationRecord || "").replace(/^record:/, "");
+      await page.evaluate(pin => { window.__mockActivePin = pin; }, activePin);
       await route.fulfill({ status: 200, headers: corsHeaders, contentType: "application/json", body: JSON.stringify({ changed: true }) });
       return;
     }
@@ -211,6 +213,7 @@ try {
     if (url.pathname === "/pin/recovery/complete") {
       const input = JSON.parse(route.request().postData() || "{}");
       activePin = String(input.registrationRecord || "").replace(/^record:/, "");
+      await page.evaluate(pin => { window.__mockActivePin = pin; }, activePin);
       await route.fulfill({ status: 200, headers: corsHeaders, contentType: "application/json", body: JSON.stringify({ recovered: true }) });
       return;
     }
