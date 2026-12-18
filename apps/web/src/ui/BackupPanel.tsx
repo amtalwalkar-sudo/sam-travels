@@ -13,6 +13,7 @@ import {
 import { createDropboxBackupSession, DROPBOX_CLIENT_ID, ensureAccountDevice, requestDropboxIdentityChallenge, type DropboxBackupSession } from "../backup-service";
 import { generateBackupRecoveryKey } from "../../../../packages/features/backup";
 import { AccountPinPanel } from "./AccountPinPanel";
+import { DeviceManagementPanel } from "./DeviceManagementPanel";
 
 type BackupEntry = { name: string; path: string; serverModified: string; size: number };
 type Checkpoint = { id: string; createdAt: string; status: string };
@@ -336,6 +337,7 @@ export function BackupPanel() {
 
 
           <AccountPinPanel session={session} onMessage={setMessage} />
+          <DeviceManagementPanel session={session} onMessage={setMessage} />
           <div className="backup-divider" />
           <div className="backup-subheading"><h3>Dropbox backup history</h3><span>{backups.length} files</span></div>
           {backups.length === 0 ? <p className="backup-empty">No backup files found yet.</p> : (
