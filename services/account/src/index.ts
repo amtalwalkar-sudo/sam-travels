@@ -2,6 +2,7 @@ export interface DurableObjectStorage {
   get<T>(key: string): Promise<T | undefined>;
   put<T>(key: string, value: T): Promise<void>;
   delete(key: string): Promise<boolean>;
+  transaction<T>(callback: (txn: DurableObjectStorage) => Promise<T>): Promise<T>;
 }
 export interface DurableObjectState {
   storage: DurableObjectStorage;
@@ -16,15 +17,23 @@ export interface DurableObjectNamespace {
 }
 
 import type { AccountKeyVaultConfig } from "./account-key-vault";
+import wasmModule from "./opaque_bg.wasm";
+// @ts-expect-error Generated from the pinned Serenity Kit revision by the OPAQUE build step.
+import initializeOpaque, * as opaque from "./opaque.js";
+
+const opaqueInitialized = initializeOpaque(wasmModule);
 
 export type AccountIdentityEnv = AccountKeyVaultConfig & {
   DROPBOX_CLIENT_ID: string;
   ALLOWED_ORIGINS: string;
   ACCOUNT_STATE: DurableObjectNamespace;
+  OPAQUE_SERVER_SETUP?: string;
 };
 
 type ChallengeRecord = { nonce: string; expiresAt: number; consumed: boolean };
-type SessionRecord = { expiresAt: number };
+type SessionRecord = { accountId: string; expiresAt: number };
+type OpaqueLoginChallenge = { serverLoginState: string; expiresAt: number };
+type OpaqueRateWindow = { startedAt: number; count: number };
 type OidcHeader = { alg?: unknown; kid?: unknown; typ?: unknown };
 type OidcClaims = {
   iss?: unknown;
