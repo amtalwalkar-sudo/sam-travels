@@ -132,6 +132,7 @@ export function createOpaqueAndroidWebViewProof() {
 
 declare global {
   interface Window {
+    __opaqueAndroidProofBuild?: boolean;
     __opaqueAndroidWebViewProof?: ReturnType<typeof createOpaqueAndroidWebViewProof>;
   }
 }
