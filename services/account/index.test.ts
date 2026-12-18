@@ -105,18 +105,22 @@ describe("Dropbox OIDC account identity worker", () => {
       idToken,
     }), env);
     expect(verified.status).toBe(200);
-    const verifiedBody = await verified.json() as { accountId: string; sessionToken: string; expiresAt: number };
+    const verifiedBody = await verified.json() as { accountId: string; sessionToken: string; expiresAt: number; verifiedAt: string };
     expect(verifiedBody).toMatchObject({
       accountId: "dbid:AAH4f99T0taONIb-OurWxbNQ6ywGRopQngc",
     });
     expect(verifiedBody.sessionToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(verifiedBody.expiresAt).toBeGreaterThan(Date.now());
+    expect(Date.parse(verifiedBody.verifiedAt)).toBeGreaterThan(Date.now() - 5_000);
     const tokenDigest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifiedBody.sessionToken));
     const tokenHash = Array.from(new Uint8Array(tokenDigest), byte => byte.toString(16).padStart(2, "0")).join("");
     const sessionState = env.ACCOUNT_STATE.get(env.ACCOUNT_STATE.idFromName("account-session:" + tokenHash));
     const validSession = await sessionState.fetch(new Request("https://account-state/session/resolve", { method: "POST" }));
     expect(validSession.status).toBe(200);
-    await expect(validSession.json()).resolves.toEqual({ accountId: verifiedBody.accountId });
+    const resolvedSession = await validSession.json() as { accountId: string; createdAt: number };
+    expect(resolvedSession.accountId).toBe(verifiedBody.accountId);
+    expect(resolvedSession.createdAt).toBeGreaterThan(Date.now() - 5_000);
+    expect(resolvedSession.createdAt).toBeLessThanOrEqual(Date.now());
     const otherSessionState = env.ACCOUNT_STATE.get(env.ACCOUNT_STATE.idFromName("account-session:" + "0".repeat(64)));
     const crossAccountSession = await otherSessionState.fetch(new Request("https://account-state/session/resolve", { method: "POST" }));
     expect(crossAccountSession.status).toBe(401);
