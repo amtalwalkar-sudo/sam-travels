@@ -179,7 +179,8 @@ export class AccountState {
     if (path.startsWith("/devices/") && request.method === "POST") {
       const { handleAccountDeviceRequest } = await import("./device-account-state");
       return handleAccountDeviceRequest(this.state, request, path);
-    }\n    if ((path.startsWith("/opaque/") || path.startsWith("/pin/recovery/")) && request.method === "POST") {
+    }
+    if ((path.startsWith("/opaque/") || path.startsWith("/pin/recovery/")) && request.method === "POST") {
       if (this.opaqueHandler) return this.opaqueHandler(request, path);
       return Promise.all([
         import("./opaque-account-state"),
@@ -212,7 +213,8 @@ export class AccountState {
       if (session.deviceId && session.deviceId !== input.deviceId) return new Response("device_already_bound", { status: 409 });
       await this.state.storage.put("session", { ...session, deviceId: input.deviceId });
       return new Response(null, { status: 204 });
-    }\n    if (path === "/session/resolve" && request.method === "POST") {
+    }
+    if (path === "/session/resolve" && request.method === "POST") {
       const session = await this.state.storage.get<SessionRecord>("session");
       if (!session || session.expiresAt <= Date.now()) {
         if (session) await this.state.storage.delete("session");
