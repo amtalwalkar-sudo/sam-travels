@@ -33,6 +33,8 @@ let accountPinRegistered = false;
 let activePin = "";
 let accountDevices = [{ deviceId: "22222222-2222-4222-8222-222222222222", label: "Previous browser", status: "active", createdAt: Date.now() - 86_400_000, lastSeenAt: Date.now() - 3_600_000 }];
 const currentDeviceId = "11111111-1111-4111-8111-111111111111";
+const secondDeviceId = "66666666-6666-4666-8666-666666666666";
+const deviceIdsByPublicKey = new Map();
 const accountArk = "K".repeat(43);
 let failedUploadAttemptsRemaining = 3;
 let tokenAttempts = 0;
@@ -82,7 +84,7 @@ try {
       status: 200,
       contentType: "application/javascript",
       body: `
-        window.__mockActivePin = "";
+        window.__mockActivePin = window.__mockActivePin || "";
         window.__mockPendingPin = "";
         export default async function initialize() { return true; }
         export function startClientRegistration({ password }) {
@@ -143,10 +145,13 @@ try {
       const publicKey = JSON.parse(registration.publicKey || "{}");
       assert.equal(publicKey.kty, "EC");
       assert.equal(publicKey.crv, "P-256");
-      if (!accountDevices.some(device => device.deviceId === currentDeviceId)) {
-        accountDevices.push({ deviceId: currentDeviceId, label: registration.label, status: "active", createdAt: Date.now(), lastSeenAt: Date.now() });
+      let deviceId = deviceIdsByPublicKey.get(registration.publicKey);
+      if (!deviceId) {
+        deviceId = deviceIdsByPublicKey.size === 0 ? currentDeviceId : secondDeviceId;
+        deviceIdsByPublicKey.set(registration.publicKey, deviceId);
+        accountDevices.push({ deviceId, label: registration.label, status: "active", createdAt: Date.now(), lastSeenAt: Date.now() });
       }
-      await route.fulfill({ status: 200, headers: corsHeaders, contentType: "application/json", body: JSON.stringify({ deviceId: currentDeviceId }) });
+      await route.fulfill({ status: 200, headers: corsHeaders, contentType: "application/json", body: JSON.stringify({ deviceId }) });
       return;
     }
     if (url.pathname === "/devices/list") {
@@ -386,7 +391,7 @@ try {
   await page.getByText("Previous browser", { exact: true }).waitFor();
   const previousDevice = page.locator(".backup-checkpoint").filter({ hasText: "Previous browser" });
   await previousDevice.getByRole("button", { name: "Revoke device", exact: true }).click();
-  await page.getByText("Previous browser was revoked. Its account session can no longer access this account.", { exact: true }).waitFor();
+  await page.getByText("Previous browser was revoked. Its account Worker session is blocked; keys or backup files already stored on that device cannot be remotely erased.", { exact: true }).waitFor();
   await page.getByLabel("Current PIN", { exact: true }).fill("135790");
   await page.getByLabel("New six-digit PIN", { exact: true }).fill("246810");
   await page.getByRole("button", { name: "Change PIN", exact: true }).click();
@@ -448,6 +453,43 @@ try {
   await page.getByText("Previous local data restored from the recovery checkpoint.", { exact: true }).waitFor();
   await page.locator(".backup-checkpoint").filter({ hasText: "rollback complete" }).waitFor();
 
+  // Simulate a replacement phone: erase this browser's local vault and sign in to
+  // the same Dropbox account. The server-side OPAQUE registration and ARK persist.
+  await page.addInitScript(pin => { window.__mockActivePin = pin; }, activePin);
+  await page.evaluate(async () => {
+    const databases = await indexedDB.databases();
+    await Promise.all(databases.map(database => new Promise(resolve => {
+      if (!database.name) return resolve();
+      const request = indexedDB.deleteDatabase(database.name);
+      request.onsuccess = request.onerror = request.onblocked = () => resolve();
+    })));
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.locator(".settings-panel").waitFor({ state: "visible" });
+  await page.getByRole("button", { name: "Connect Dropbox", exact: true }).click();
+  await page.waitForURL(url => url.searchParams.has("code") && url.searchParams.has("state"), { waitUntil: "commit" });
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.locator(".settings-panel").waitFor({ state: "visible" });
+  await page.waitForFunction(() => !window.location.search.includes("code="));
+  await page.waitForFunction(() => document.querySelector(".backup-heading .pill.good")?.textContent?.includes("CONNECTED"));
+  await page.getByLabel("Account PIN", { exact: true }).fill("246810");
+  await page.getByRole("button", { name: "Unlock account", exact: true }).click();
+  await page.getByText("Account unlocked on this device. The account key is protected in secure local storage.", { exact: true }).waitFor();
+  assert.equal(await backupButton.isEnabled(), true, "a replacement device must unlock the same account key with the PIN");
+  await page.getByRole("button", { name: "Refresh history", exact: true }).click();
+  await page.locator(".backup-select option").first().waitFor({ state: "attached" });
+  await page.locator(".backup-confirm input").check();
+  await page.getByRole("button", { name: "Restore selected backup", exact: true }).click();
+  await page.getByText("restored unverified", { exact: true }).waitFor({ state: "visible" });
+  await page.getByRole("button", { name: "Verify and discard checkpoint", exact: true }).click();
+  await page.getByText("Restore checkpoint marked verified and discarded.", { exact: true }).waitFor();
+  const otherDevice = page.locator(".backup-checkpoint").filter({ has: page.getByRole("button", { name: "Revoke device", exact: true }) }).first();
+  await otherDevice.getByRole("button", { name: "Revoke device", exact: true }).click();
+  await page.getByText(/was revoked\. Its account Worker session is blocked/).waitFor();
+
   const disconnect = page.getByRole("button", { name: "Disconnect", exact: true });
   await disconnect.click();
   await firstRevokeStarted;
@@ -461,7 +503,7 @@ try {
     "local Disconnect must complete even when remote token revocation is unavailable");
   await page.getByRole("button", { name: "Connect Dropbox", exact: true }).waitFor({ state: "visible" });
 
-  console.log("BackupPanel acceptance passed: Dropbox connect failure/retry, account PIN setup/change/recovery cancellation, device revocation, account-key-gated encrypted backup/restore, retention, and recovery checkpoint verification/rollback.");
+  console.log("BackupPanel acceptance passed: Dropbox connect retry, PIN setup/change/recovery cancellation, device enrollment/revocation, fresh-device PIN login and same-ARK restore, account-key-gated backup, and recovery checkpoint verification/rollback.");
 } finally {
   await browser?.close();
   server.kill("SIGTERM");
