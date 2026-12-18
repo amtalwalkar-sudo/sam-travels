@@ -59,8 +59,9 @@ describe("production account OPAQUE Durable Object handler", () => {
     const registered = await handleOpaqueAccountRequest(
       state, serverSetup, request("/opaque/status", {}), "/opaque/status", opaque,
     );
-    await expect(registered.json()).resolves.toEqual({ registered: true });
-    expect(JSON.stringify(await registered.json())).not.toContain("private-registration-record");
+    const status = await registered.json();
+    expect(status).toEqual({ registered: true });
+    expect(JSON.stringify(status)).not.toContain("private-registration-record");
   });
 
   it("stores a single registration and completes a single-use login challenge", async () => {
