@@ -73,6 +73,17 @@ describe("Dropbox OPAQUE account client", () => {
     await expect(client.getStoredExportKey()).resolves.toBe("previous-export-key");
   });
 
+  it("allows the Android Emulator host bridge but rejects arbitrary cleartext Worker hosts", () => {
+    const opaque = {} as never;
+    const vault = new MemoryVault();
+    expect(() => new DropboxOpaqueAccountClient(
+      opaque, vault, accountId, sessionToken, "http://10.0.2.2:8787", vi.fn(),
+    )).not.toThrow();
+    expect(() => new DropboxOpaqueAccountClient(
+      opaque, vault, accountId, sessionToken, "http://192.168.1.20:8787", vi.fn(),
+    )).toThrow("dropbox_account_service_url_invalid");
+  });
+
   it("rejects malformed PINs before making a Worker request", async () => {
     const fetcher = vi.fn();
     const client = new DropboxOpaqueAccountClient(
