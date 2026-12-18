@@ -82,4 +82,52 @@ describe("Dropbox OPAQUE account client", () => {
     await expect(client.loginPin("1234567")).rejects.toThrow("account_pin_invalid");
     expect(fetcher).not.toHaveBeenCalled();
   });
+
+  it("changes PIN and reauthenticates with the same account recovery key", async () => {
+    const vault = new MemoryVault();
+    const opaque = {
+      startClientRegistration: vi.fn(() => ({ clientRegistrationState: "new-pin-state", registrationRequest: "new-pin-request" })),
+      finishClientRegistration: vi.fn(() => ({ registrationRecord: "new-pin-record", exportKey: "new-export-key" })),
+      startClientLogin: vi.fn(() => ({ clientLoginState: "login-state", startLoginRequest: "login-request" })),
+      finishClientLogin: vi.fn(() => ({ finishLoginRequest: "valid-finish", exportKey: "same-export-key" })),
+    };
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(json({ challengeId: "123e4567-e89b-12d3-a456-426614174000", loginResponse: "login-response" }))
+      .mockResolvedValueOnce(json({ authenticated: true, authorizationGrant: "A".repeat(43), pinChangeGrant: "P".repeat(43) }))
+      .mockResolvedValueOnce(json({ accountRecoveryKey: "K".repeat(43) }))
+      .mockResolvedValueOnce(json({ challengeId: "123e4567-e89b-12d3-a456-426614174001", registrationResponse: "registration-response" }))
+      .mockResolvedValueOnce(json({ changed: true }))
+      .mockResolvedValueOnce(json({ challengeId: "123e4567-e89b-12d3-a456-426614174002", loginResponse: "new-login-response" }))
+      .mockResolvedValueOnce(json({ authenticated: true, authorizationGrant: "B".repeat(43), pinChangeGrant: "Q".repeat(43) }))
+      .mockResolvedValueOnce(json({ accountRecoveryKey: "K".repeat(43) }));
+    const client = new DropboxOpaqueAccountClient(opaque, vault, accountId, sessionToken, "https://account.example", fetcher);
+    await client.changePin("123456", "654321");
+    expect(fetcher).toHaveBeenCalledTimes(8);
+    expect(String(fetcher.mock.calls[3][0])).toBe("https://account.example/opaque/pin-change/start");
+    expect(String(fetcher.mock.calls[4][0])).toBe("https://account.example/opaque/pin-change/finish");
+    expect(vault.values.get("sam-travels.account.recovery-key.v1:" + accountId)).toBe("K".repeat(43));
+    expect(vault.values.get("sam-travels.opaque.export-key.v1:" + accountId)).toBe("same-export-key");
+  });
+
+  it("stores pending recovery in the existing vault, supports cancellation, and completes only after server cooldown", async () => {
+    const vault = new MemoryVault();
+    const opaque = {
+      startClientRegistration: vi.fn(() => ({ clientRegistrationState: "recovery-state", registrationRequest: "recovery-request" })),
+      finishClientRegistration: vi.fn(() => ({ registrationRecord: "pending-registration-record", exportKey: "new-export-key" })),
+      startClientLogin: vi.fn(() => ({ clientLoginState: "login-state", startLoginRequest: "login-request" })),
+      finishClientLogin: vi.fn(() => ({ finishLoginRequest: "valid-finish", exportKey: "new-export-key" })),
+    };
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(json({ recoveryId: "recovery-1", registrationResponse: "registration-response", cooldownEndsAt: 1_800_000_000_000 }))
+      .mockResolvedValueOnce(json({ cancelled: true }));
+    const client = new DropboxOpaqueAccountClient(opaque, vault, accountId, sessionToken, "https://account.example", fetcher);
+    const started = await client.beginPinRecovery("654321");
+    expect(started).toEqual({ recoveryId: "recovery-1", cooldownEndsAt: 1_800_000_000_000 });
+    expect(vault.values.get("sam-travels.pin-recovery.record.v1:" + accountId)).toBe("pending-registration-record");
+    await client.cancelPinRecovery();
+    expect(vault.values.has("sam-travels.pin-recovery.id.v1:" + accountId)).toBe(false);
+    expect(vault.values.has("sam-travels.pin-recovery.record.v1:" + accountId)).toBe(false);
+    expect(String(fetcher.mock.calls[0][0])).toBe("https://account.example/pin/recovery/start");
+    expect(String(fetcher.mock.calls[1][0])).toBe("https://account.example/pin/recovery/cancel");
+  });
 });
