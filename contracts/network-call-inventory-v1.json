@@ -2,6 +2,11 @@
   "schemaVersion": 1,
   "purpose": "Allowlist of direct app-runtime network transport call sites. Any new call site must be reviewed and added with its security boundary and retry contract.",
   "entries": {
+    "packages/features/backup/opaque-account-client.ts": {
+      "purpose": "OPAQUE client protocol transport to the Dropbox-bound account Worker.",
+      "patterns": ["fetch"],
+      "boundary": "Sends OPAQUE messages only over a short-lived server-issued Dropbox identity session; PIN and client export key remain on-device."
+    },
     "packages/features/backup/dropbox-oauth.ts": {
       "purpose": "PWA Dropbox OAuth and encrypted-backup API transport.",
       "patterns": [
@@ -39,6 +44,16 @@
         "open_connection"
       ],
       "boundary": "Connected-constrained deferred enrichment; source GPS evidence remains immutable; proxy holds provider secret."
+    },
+    "services/account/src/opaque.js": {
+      "purpose": "Generated pinned Serenity Kit OPAQUE client bindings used by the production account Worker.",
+      "patterns": [],
+      "boundary": "Generated cryptographic bindings; no direct network transport."
+    },
+    "services/account/src/opaque-account-state.ts": {
+      "purpose": "Production account Durable Object OPAQUE protocol handler.",
+      "patterns": [],
+      "boundary": "Processes OPAQUE protocol messages in the account-scoped Durable Object; persists registration and short-lived login state only."
     },
     "services/account/src/index.ts": {
       "purpose": "Server-side Dropbox OIDC identity verification and one-time challenge persistence.",
