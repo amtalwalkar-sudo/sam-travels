@@ -117,6 +117,7 @@ export function BackupPanel() {
       await next.vault.set("sam-travels.account.session.v1", JSON.stringify({
         sessionToken: identity.sessionToken,
         expiresAt: identity.expiresAt,
+        verifiedAt: Date.parse(identity.verifiedAt),
       }));
       await ensureAccountDevice(next);
       await next.client.commitIdentityAuthorization(proof.transactionId);
