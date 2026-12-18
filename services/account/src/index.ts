@@ -176,7 +176,10 @@ export class AccountState {
 
   async fetch(request: Request): Promise<Response> {
     const path = new URL(request.url).pathname;
-    if (path.startsWith("/devices/") && request.method === "POST") {\n      const { handleAccountDeviceRequest } = await import("./device-account-state");\n      return handleAccountDeviceRequest(this.state, request, path);\n    }\n    if ((path.startsWith("/opaque/") || path.startsWith("/pin/recovery/")) && request.method === "POST") {
+    if (path.startsWith("/devices/") && request.method === "POST") {
+      const { handleAccountDeviceRequest } = await import("./device-account-state");
+      return handleAccountDeviceRequest(this.state, request, path);
+    }\n    if ((path.startsWith("/opaque/") || path.startsWith("/pin/recovery/")) && request.method === "POST") {
       if (this.opaqueHandler) return this.opaqueHandler(request, path);
       return Promise.all([
         import("./opaque-account-state"),
@@ -201,7 +204,15 @@ export class AccountState {
       await this.state.storage.put("session", { accountId: input.accountId, expiresAt: input.expiresAt } satisfies SessionRecord);
       return new Response(null, { status: 204 });
     }
-    if (path === "/session/bind-device" && request.method === "POST") {\n      const input = await request.json() as { deviceId?: unknown } | null;\n      if (!input || typeof input.deviceId !== "string" || !/^[0-9a-f-]{36}$/i.test(input.deviceId)) return new Response("invalid_device", { status: 400 });\n      const session = await this.state.storage.get<SessionRecord>("session");\n      if (!session || session.expiresAt <= Date.now()) return new Response("session_unavailable", { status: 401 });\n      if (session.deviceId && session.deviceId !== input.deviceId) return new Response("device_already_bound", { status: 409 });\n      await this.state.storage.put("session", { ...session, deviceId: input.deviceId });\n      return new Response(null, { status: 204 });\n    }\n    if (path === "/session/resolve" && request.method === "POST") {
+    if (path === "/session/bind-device" && request.method === "POST") {
+      const input = await request.json() as { deviceId?: unknown } | null;
+      if (!input || typeof input.deviceId !== "string" || !/^[0-9a-f-]{36}$/i.test(input.deviceId)) return new Response("invalid_device", { status: 400 });
+      const session = await this.state.storage.get<SessionRecord>("session");
+      if (!session || session.expiresAt <= Date.now()) return new Response("session_unavailable", { status: 401 });
+      if (session.deviceId && session.deviceId !== input.deviceId) return new Response("device_already_bound", { status: 409 });
+      await this.state.storage.put("session", { ...session, deviceId: input.deviceId });
+      return new Response(null, { status: 204 });
+    }\n    if (path === "/session/resolve" && request.method === "POST") {
       const session = await this.state.storage.get<SessionRecord>("session");
       if (!session || session.expiresAt <= Date.now()) {
         if (session) await this.state.storage.delete("session");
@@ -264,7 +275,8 @@ export default {
     const opaqueRoute = /^\/opaque\/(registration\/start|registration\/finish|login\/start|login\/finish|pin-change\/start|pin-change\/finish)$/.test(path);
     const recoveryRoute = /^\/pin\/recovery\/(start|status|cancel|complete)$/.test(path);
     const accountKeyRoute = path === "/account-key/access";
-    if (!opaqueRoute && !recoveryRoute && !accountKeyRoute && path !== "/identity/challenge" && path !== "/identity/verify") {
+    const deviceRoute = /^\/devices\/(register|list|revoke)$/.test(path);
+    if (!opaqueRoute && !recoveryRoute && !accountKeyRoute && !deviceRoute && path !== "/identity/challenge" && path !== "/identity/verify") {
       return json({ error: "not_found" }, 404, origin, true);
     }
     if (!env.DROPBOX_CLIENT_ID || !env.ACCOUNT_STATE) {
@@ -283,8 +295,29 @@ export default {
         return json({ error: "account_session_invalid" }, 401, origin, true);
       }
       const stub = accountObject(env, session.accountId);
+      const sessionStub = accountSessionObject(env, tokenHash);
+      if (typeof session.deviceId === "string") {
+        const authorization = await stub.fetch(new Request(
+          "https://account-state/devices/authorize?account=" + encodeURIComponent(session.accountId) + "&deviceId=" + encodeURIComponent(session.deviceId),
+          { method: "POST" },
+        ));
+        if (!authorization.ok) return json({ error: "account_device_revoked" }, 403, origin, true);
+      } else if (path !== "/devices/register") {
+        return json({ error: "account_device_enrollment_required" }, 403, origin, true);
+      }
       const target = new URL(path + "?account=" + encodeURIComponent(session.accountId), "https://account-state.internal");
       const response = await stub.fetch(new Request(target, request));
+      if (path === "/devices/register" && response.ok) {
+        const result = await response.clone().json() as { deviceId?: unknown };
+        if (typeof result.deviceId !== "string" || !/^[0-9a-f-]{36}$/i.test(result.deviceId)) {
+          return json({ error: "device_registration_invalid_response" }, 502, origin, true);
+        }
+        const bound = await sessionStub.fetch(new Request("https://account-state/session/bind-device", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ deviceId: result.deviceId }),
+        }));
+        if (!bound.ok) return json({ error: "account_device_session_binding_failed" }, 409, origin, true);
+      }
       const headers = new Headers(response.headers);
       headers.set("Access-Control-Allow-Origin", origin);
       headers.set("Access-Control-Allow-Methods", "POST, OPTIONS");
