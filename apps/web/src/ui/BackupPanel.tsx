@@ -11,7 +11,7 @@ import {
   getSavedRecoveryKey,
 } from "../backup-runtime";
 import { createDropboxBackupSession, DROPBOX_CLIENT_ID, requestDropboxIdentityChallenge, type DropboxBackupSession } from "../backup-service";
-import { generateBackupRecoveryKey } from "../../../../packages/features/backup";
+import { createDropboxOpaqueAccountClient, generateBackupRecoveryKey, type DropboxOpaqueAccountClient } from "../../../../packages/features/backup";
 
 type BackupEntry = { name: string; path: string; serverModified: string; size: number };
 type Checkpoint = { id: string; createdAt: string; status: string };
@@ -28,6 +28,9 @@ export function BackupPanel() {
   const [callback, setCallback] = useState<{ code: string; state: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [currentPin, setCurrentPin] = useState("");
+  const [newPin, setNewPin] = useState("");
+  const [pinRecovery, setPinRecovery] = useState<{ status: string; cooldownEndsAt?: number; cancellable?: boolean } | null>(null);
 
   useEffect(() => {
     const handleCallback = (url: string) => {
@@ -117,6 +120,7 @@ export function BackupPanel() {
       }));
       await next.client.commitIdentityAuthorization(proof.transactionId);
       setSession(next);
+      setPinRecovery(null);
       setCallback(null);
       setMessage("Dropbox account verified and connected.");
       await refreshHistory(next);
@@ -280,6 +284,77 @@ export function BackupPanel() {
     }
   }
 
+
+  async function verifyDropboxAccountAgain() {
+    if (!session) return;
+    setBusy(true);
+    try {
+      const challenge = await requestDropboxIdentityChallenge(session.accountServiceUrl);
+      window.location.assign(await session.client.beginAuthorization(challenge));
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not re-verify Dropbox ownership");
+      setBusy(false);
+    }
+  }
+
+  async function withOpaqueClient<T>(action: (client: DropboxOpaqueAccountClient) => Promise<T>): Promise<T> {
+    if (!session) throw new Error("dropbox_session_required");
+    return action(await createDropboxOpaqueAccountClient(session));
+  }
+
+  async function savePin() {
+    setBusy(true);
+    try {
+      await withOpaqueClient(client => currentPin ? client.changePin(currentPin, newPin) : client.registerPin(newPin));
+      setCurrentPin("");
+      setNewPin("");
+      setMessage(currentPin ? "PIN changed. The account recovery key is unchanged." : "Account PIN created.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not update account PIN"); }
+    finally { setBusy(false); }
+  }
+
+  async function startPinRecovery() {
+    setBusy(true);
+    try {
+      const result = await withOpaqueClient(client => client.beginPinRecovery(newPin));
+      setPinRecovery({ status: "pending", cooldownEndsAt: result.cooldownEndsAt, cancellable: true });
+      setNewPin("");
+      setMessage(result.warning);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not start PIN recovery"); }
+    finally { setBusy(false); }
+  }
+
+  async function checkPinRecovery() {
+    setBusy(true);
+    try {
+      const status = await withOpaqueClient(client => client.getPinRecoveryStatus());
+      setPinRecovery(status);
+      setMessage(status.status === "pending" ? "Recovery is pending; your current PIN remains active." : "No pending PIN recovery.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not check PIN recovery"); }
+    finally { setBusy(false); }
+  }
+
+  async function cancelPinRecovery() {
+    setBusy(true);
+    try {
+      await withOpaqueClient(client => client.cancelPinRecovery());
+      setPinRecovery({ status: "cancelled" });
+      setMessage("PIN recovery cancelled. Your existing PIN remains active.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not cancel PIN recovery"); }
+    finally { setBusy(false); }
+  }
+
+  async function completePinRecovery() {
+    setBusy(true);
+    try {
+      await withOpaqueClient(client => client.completePinRecovery(newPin));
+      setPinRecovery({ status: "completed" });
+      setNewPin("");
+      setMessage("PIN recovered. Your existing account recovery key has been restored.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not complete PIN recovery"); }
+    finally { setBusy(false); }
+  }
+
   async function disconnect() {
     if (!session) return;
     setBusy(true);
@@ -330,6 +405,25 @@ export function BackupPanel() {
           <button className="backup-secondary" disabled={busy} onClick={revealRecoveryKey}>Show recovery key for another device</button>
           {portableRecoveryKey && <div className="backup-recovery-key"><strong>Keep this key somewhere safe. Anyone with it can decrypt your backups.</strong><textarea readOnly value={portableRecoveryKey} rows={2} /><button className="backup-secondary" onClick={() => void copyRecoveryKey()}>Copy recovery key</button></div>}
 
+
+          <div className="backup-divider" />
+          <h3>Account PIN</h3>
+          <p className="backup-empty">Use one six-digit PIN for this Dropbox account. PIN changes and recovery preserve the same account recovery key. Re-verify Dropbox ownership if the account session has expired.</p>
+          <button className="backup-secondary" disabled={busy} onClick={verifyDropboxAccountAgain}>Re-verify Dropbox ownership</button>
+          <div className="backup-config">
+            <label>Current PIN (blank only for first-time setup)<input type="password" inputMode="numeric" maxLength={6} value={currentPin} onChange={event => setCurrentPin(event.target.value.replace(/\D/g, "").slice(0, 6))} autoComplete="current-password" /></label>
+            <label>New six-digit PIN<input type="password" inputMode="numeric" maxLength={6} value={newPin} onChange={event => setNewPin(event.target.value.replace(/\D/g, "").slice(0, 6))} autoComplete="new-password" /></label>
+          </div>
+          <div className="backup-actions">
+            <button className="backup-primary" disabled={busy || newPin.length !== 6 || (!!currentPin && currentPin.length !== 6)} onClick={savePin}>{currentPin ? "Change PIN" : "Set up PIN"}</button>
+            <button className="backup-secondary" disabled={busy || newPin.length !== 6} onClick={startPinRecovery}>Forgot PIN? Start recovery</button>
+          </div>
+          <div className="backup-actions">
+            <button className="backup-secondary" disabled={busy} onClick={checkPinRecovery}>Check recovery status</button>
+            {pinRecovery?.status === "pending" && pinRecovery.cancellable !== false && <button className="backup-secondary" disabled={busy} onClick={cancelPinRecovery}>Cancel recovery</button>}
+          </div>
+          {pinRecovery?.status === "pending" && <p className="backup-empty" role="status">Recovery is pending. Your current PIN remains active until {pinRecovery.cooldownEndsAt ? new Date(pinRecovery.cooldownEndsAt).toLocaleString() : "the cooldown ends"}. Cancel if you did not request this.</p>}
+          {pinRecovery?.status === "pending" && pinRecovery.cancellable === false && <button className="backup-primary" disabled={busy || newPin.length !== 6} onClick={completePinRecovery}>Complete PIN recovery</button>}
           <div className="backup-divider" />
           <div className="backup-subheading"><h3>Dropbox backup history</h3><span>{backups.length} files</span></div>
           {backups.length === 0 ? <p className="backup-empty">No backup files found yet.</p> : (
