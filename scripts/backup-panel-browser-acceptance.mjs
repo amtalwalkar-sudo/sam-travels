@@ -100,7 +100,9 @@ try {
         contentType: "application/json",
         body: JSON.stringify({
           accountId: "dbid:AAH4f99T0taONIb-OurWxbNQ6ywGRopQngc",
-          verifiedAt: "2026-12-17T00:00:00.000Z",
+          sessionToken: "A".repeat(43),
+          expiresAt: Date.now() + 15 * 60 * 1000,
+          verifiedAt: new Date().toISOString(),
         }),
       });
       return;
