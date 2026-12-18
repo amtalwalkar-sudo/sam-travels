@@ -47,7 +47,7 @@ async function waitForServer() {
 try {
   await waitForServer();
   browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
-  const context = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
+  const context = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"], serviceWorkers: "block" });
   const page = await context.newPage();
   page.on("pageerror", error => console.log("[backup-acceptance] page error:", error.message));
   page.on("console", message => { if (message.type() === "error") console.log("[backup-acceptance] browser console error:", message.text()); });
@@ -95,6 +95,8 @@ try {
   await page.locator(".settings-panel").waitFor({ state: "visible" });
   await page.waitForFunction(() => !window.location.search.includes("code="));
   await page.waitForFunction(() => document.querySelector(".backup-heading .pill.good")?.textContent?.includes("CONNECTED"));
+  await page.getByText("Dropbox is connected; no backup files exist yet.", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Set up account PIN", exact: true }).waitFor({ state: "visible" });
   await assertVisibleControlsAccessible(page, "Connected Dropbox backup controls");
   const backupButton = page.getByRole("button", { name: "Back up now", exact: true });
   assert.equal(await backupButton.isDisabled(), true, "backup must remain gated until the account PIN is set up");
