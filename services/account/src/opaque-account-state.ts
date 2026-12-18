@@ -131,7 +131,8 @@ export async function handleOpaqueAccountRequest(
         opaque.finishServerLogin({ serverLoginState: challenge.serverLoginState, finishLoginRequest });
         const { issueOpaqueAccountKeyGrant } = await import("./account-key-access");
         const authorizationGrant = await issueOpaqueAccountKeyGrant(state);
-        return json({ authenticated: true, authorizationGrant, grantExpiresInMs: 60_000 });
+        const pinChangeGrant = await issuePinChangeGrant(state);
+        return json({ authenticated: true, authorizationGrant, grantExpiresInMs: 60_000, pinChangeGrant });
       }
       if (path === "/opaque/pin-change/start") {
         const grant = field("pinChangeGrant");
