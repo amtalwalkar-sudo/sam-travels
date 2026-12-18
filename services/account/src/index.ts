@@ -171,11 +171,13 @@ export class AccountState {
   constructor(
     private readonly state: DurableObjectState,
     private readonly env: Pick<AccountIdentityEnv, "OPAQUE_SERVER_SETUP"> = {},
+    private readonly opaqueHandler?: (request: Request, path: string) => Promise<Response>,
   ) {}
 
   async fetch(request: Request): Promise<Response> {
     const path = new URL(request.url).pathname;
     if (path.startsWith("/opaque/") && request.method === "POST") {
+      if (this.opaqueHandler) return this.opaqueHandler(request, path);
       return import("./opaque-account-state").then(({ handleOpaqueAccountRequest }) =>
         handleOpaqueAccountRequest(this.state, this.env.OPAQUE_SERVER_SETUP, request, path));
     }
