@@ -56,7 +56,7 @@ describe("Dropbox OAuth gateway boundary", () => {
       }), { status: 200, headers: { "content-type": "application/json" } }))
       .mockResolvedValueOnce(new Response(JSON.stringify({
         accountId: "dbid:AAH4f99T0taONIb-OurWxbNQ6ywGRopQngc",
-        sessionToken: "A".repeat(43), expiresAt: Date.now() + 900_000,
+        sessionToken: "A".repeat(43), expiresAt: Date.now() + 900_000, verifiedAt: new Date().toISOString(),
       }), { status: 200, headers: { "content-type": "application/json" } }));
     const client = new DropboxBackupClient(vault, "test-client", "samtravels://oauth", fetcher);
     const transactionId = "123e4567-e89b-12d3-a456-426614174000";
