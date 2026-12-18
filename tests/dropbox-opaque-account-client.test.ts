@@ -21,8 +21,8 @@ describe("Dropbox OPAQUE account client", () => {
     const opaque = {
       startClientRegistration: vi.fn(() => ({ clientRegistrationState: "client-state", registrationRequest: "opaque-registration-request" })),
       finishClientRegistration: vi.fn(() => ({ registrationRecord: "opaque-registration-record", exportKey: "client-only-export-key" })),
-      startClientLogin: vi.fn(),
-      finishClientLogin: vi.fn(),
+      startClientLogin: vi.fn(() => ({ clientLoginState: "unused", startLoginRequest: "unused" })),
+      finishClientLogin: vi.fn(() => null),
     };
     const fetcher = vi.fn()
       .mockResolvedValueOnce(json({ registrationResponse: "opaque-registration-response" }))
@@ -36,8 +36,8 @@ describe("Dropbox OPAQUE account client", () => {
     const [finishUrl, finishInit] = fetcher.mock.calls[1];
     expect(String(startUrl)).toBe("https://account.example/opaque/registration/start");
     expect(String(finishUrl)).toBe("https://account.example/opaque/registration/finish");
-    expect((startInit?.headers as Record<string, string>).authorization).toBe("Bearer " + sessionToken);
-    expect((finishInit?.headers as Record<string, string>).authorization).toBe("Bearer " + sessionToken);
+    expect(new Headers(startInit?.headers).get("authorization")).toBe("Bearer " + sessionToken);
+    expect(new Headers(finishInit?.headers).get("authorization")).toBe("Bearer " + sessionToken);
     expect(String(startInit?.body)).not.toContain("123456");
     expect(String(finishInit?.body)).not.toContain("123456");
     expect(String(startUrl)).not.toContain(accountId);
