@@ -215,7 +215,7 @@ Routes in the account Worker source:
 - `POST /opaque/login/start`
 - `POST /opaque/login/finish`
 
-These routes provide OPAQUE registration/login and account-scoped recovery authorization. PIN status, PIN change/recovery, device enrollment/revocation, and account-ARK backup integration are implemented in the subsequent slices.
+These routes provide OPAQUE registration/login, account-scoped recovery authorization, PIN lifecycle, device enrollment/revocation, and account-ARK bootstrap/access. The final source/test slice hardens account-key bootstrap and concurrent recovery.
 
 
 ### Implementation safety gate
@@ -256,3 +256,14 @@ The lifecycle endpoints are source-implemented and remain subject to the complet
 - Browser rendered acceptance covers Dropbox connection retry, PIN setup/change/recovery cancellation, device revocation, account-ARK-gated backup/restore, and restore checkpoint verification/rollback. Android WebView acceptance continues to exercise the pinned OPAQUE client and SecureVault persistence across WebView restart.
 - No external email notification provider is introduced. Recovery warning and cancellation remain in-app only. No production secrets, deployment, or merge are authorized by this slice.
 
+
+
+### Account-key bootstrap and recovery completion (Slice 5 — final)
+
+- Successful OPAQUE login finish issues a cryptographically random 256-bit, account-scoped, single-use grant. Only the SHA-256 digest of the grant is persisted in the account Durable Object; the grant expires after 60 seconds.
+- The account-key access endpoint derives the Dropbox account identity from the server-verified, bearer-bound account session. It does not trust a caller-supplied account ID to select another account. The grant is consumed atomically with the account-envelope read-or-create operation.
+- First access generates one random 256-bit ARK, wraps it with AES-256-GCM using the existing ACCOUNT_KEY_WRAPPING_SECRET, authenticates the Dropbox account ID and purpose as associated data, verifies a successful unwrap, and persists only the protected envelope and non-secret metadata.
+- Subsequent authenticated logins unwrap and return the same ARK. Concurrent first logins with distinct grants converge on the single envelope committed by the Durable Object transaction; a replayed grant cannot retrieve the key again.
+- The client accepts the ARK only after OPAQUE login and grant validation, then stores it in the existing account-scoped secure credential vault. The Android WorkManager adapter reads the same entry. No second vault, PIN-derived wrapping key, backup format, KMS, or external recovery account is added.
+- Slice 5 acceptance covers one-time grant replay, cross-account isolation, same-grant concurrency, distinct-grant concurrent bootstrap, wrong-account envelope context, modified ciphertext authentication, missing wrapping secret, same-ARK subsequent login, and confirmation that plaintext ARK is not persisted.
+- The Worker wrapping secret is a Cloudflare secret, not a checked-in Wrangler variable. It has not been configured in production; no live Cloudflare bootstrap/restore or deployment is claimed. The source/test slice can pass CI while production account provisioning remains disabled until secret provisioning and live acceptance are separately authorized.
