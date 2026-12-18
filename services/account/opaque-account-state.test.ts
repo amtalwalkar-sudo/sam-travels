@@ -4,10 +4,17 @@ import type { DurableObjectState, DurableObjectStorage, DurableObjectTransaction
 
 class MemoryStorage implements DurableObjectStorage {
   values = new Map<string, unknown>();
+  private transactionTail: Promise<void> = Promise.resolve();
   async get<T>(key: string): Promise<T | undefined> { return this.values.get(key) as T | undefined; }
   async put<T>(key: string, value: T): Promise<void> { this.values.set(key, value); }
   async delete(key: string): Promise<boolean> { return this.values.delete(key); }
-  async transaction<T>(callback: (txn: DurableObjectTransaction) => Promise<T>): Promise<T> { return callback(this); }
+  async transaction<T>(callback: (txn: DurableObjectTransaction) => Promise<T>): Promise<T> {
+    const previous = this.transactionTail;
+    let release!: () => void;
+    this.transactionTail = new Promise<void>(resolve => { release = resolve; });
+    await previous;
+    try { return await callback(this); } finally { release(); }
+  }
 }
 
 const accountId = "dbid:VerifiedDropboxSubject";
@@ -157,12 +164,14 @@ describe("production account OPAQUE Durable Object handler", () => {
       const originalEnvelope = { ciphertext: "same-ark-through-recovery", version: 1 };
       await storage.put("opaque:registrationRecord", "old-registration-record");
       await storage.put("account:key-envelope", originalEnvelope);
-      const first = await handleOpaqueAccountRequest(state, serverSetup, request("/pin/recovery/start", { registrationRequest: "first-new-pin" }), "/pin/recovery/start", opaque);
-      expect(first.status).toBe(200);
+      const [firstAttempt, racingAttempt] = await Promise.all([
+        handleOpaqueAccountRequest(state, serverSetup, request("/pin/recovery/start", { registrationRequest: "first-new-pin" }), "/pin/recovery/start", opaque),
+        handleOpaqueAccountRequest(state, serverSetup, request("/pin/recovery/start", { registrationRequest: "racing-pin" }), "/pin/recovery/start", opaque),
+      ]);
+      expect([firstAttempt.status, racingAttempt.status].sort()).toEqual([200, 429]);
+      const first = firstAttempt.status === 200 ? firstAttempt : racingAttempt;
       const firstBody = await first.json() as { recoveryId: string; cooldownEndsAt: number };
       expect(firstBody.cooldownEndsAt).toBe(now.getTime() + 24 * 60 * 60_000);
-      const concurrent = await handleOpaqueAccountRequest(state, serverSetup, request("/pin/recovery/start", { registrationRequest: "racing-pin" }), "/pin/recovery/start", opaque);
-      expect(concurrent.status).toBe(429);
       const cancelled = await handleOpaqueAccountRequest(state, serverSetup, request("/pin/recovery/cancel", { recoveryId: firstBody.recoveryId }), "/pin/recovery/cancel", opaque);
       expect(cancelled.status).toBe(200);
       expect(await storage.get("opaque:registrationRecord")).toBe("old-registration-record");
