@@ -63,7 +63,7 @@ function json(body: unknown, status: number, origin: string, allowed: boolean): 
   if (allowed && origin) {
     headers.set("Access-Control-Allow-Origin", origin);
     headers.set("Access-Control-Allow-Methods", "POST, OPTIONS");
-    headers.set("Access-Control-Allow-Headers", "Content-Type");
+    headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
     headers.set("Access-Control-Max-Age", "600");
   }
   return new Response(JSON.stringify(body), { status, headers });
