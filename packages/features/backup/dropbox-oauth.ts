@@ -134,6 +134,8 @@ export class DropboxBackupClient {
     const response = await this.fetcher(endpoint, {
       method: "POST",
       headers: { "content-type": "application/json" },
+      cache: "no-store",
+      credentials: "omit",
       body: JSON.stringify({ transactionId: proof.transactionId, idToken: proof.idToken }),
     });
     const result = await responseJson<{ accountId: string; sessionToken: string; expiresAt: number }>(response);
