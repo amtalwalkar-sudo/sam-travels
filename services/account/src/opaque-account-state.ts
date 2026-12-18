@@ -178,7 +178,8 @@ export async function handleOpaqueAccountRequest(
         const registrationRequest = field("registrationRequest");
         if (!registrationRequest) return json({ error: "invalid_registration_request" }, 400);
         const now = Date.now();
-        const allowed = await state.storage.transaction(async txn => {
+        const recoveryId = crypto.randomUUID();
+        const reserved = await state.storage.transaction(async txn => {
           const current = await txn.get<PinLifecycleRateWindow>("pin:recovery-rate");
           const window = !current || now - current.startedAt >= PIN_RECOVERY_RATE_WINDOW_MS
             ? { startedAt: now, count: 0 } : current;
@@ -190,17 +191,24 @@ export async function handleOpaqueAccountRequest(
           if (active?.status === "pending" && active.cooldownEndsAt > now) return false;
           window.count += 1;
           await txn.put("pin:recovery-rate", window);
+          await txn.put("pin:recovery", {
+            id: recoveryId, status: "pending", cooldownEndsAt: now + PIN_RECOVERY_COOLDOWN_MS,
+            registrationResponse: "",
+          } satisfies PinRecovery);
           return true;
         });
-        if (!allowed) return json({ error: "recovery_rate_limited_or_already_pending" }, 429);
+        if (!reserved) return json({ error: "recovery_rate_limited_or_already_pending" }, 429);
         const registrationResponse = opaque.createServerRegistrationResponse({
           serverSetup, userIdentifier: accountId, registrationRequest,
         }).registrationResponse;
-        const recovery: PinRecovery = {
-          id: crypto.randomUUID(), status: "pending", cooldownEndsAt: now + PIN_RECOVERY_COOLDOWN_MS,
-          registrationResponse,
-        };
-        await state.storage.put("pin:recovery", recovery);
+        const recovery = await state.storage.transaction(async txn => {
+          const current = await txn.get<PinRecovery>("pin:recovery");
+          if (!current || current.id !== recoveryId || current.status !== "pending") return null;
+          const updated = { ...current, registrationResponse };
+          await txn.put("pin:recovery", updated);
+          return updated;
+        });
+        if (!recovery) return json({ error: "recovery_superseded" }, 409);
         return json({
           recoveryId: recovery.id, registrationResponse: recovery.registrationResponse,
           cooldownEndsAt: recovery.cooldownEndsAt, notification: "in_app_warning_only",
