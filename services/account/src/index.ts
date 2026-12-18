@@ -116,11 +116,12 @@ async function consumeChallenge(env: AccountIdentityEnv, transactionId: string, 
   return response.ok;
 }
 
-async function verifyDropboxIdToken(
+export async function verifyDropboxIdToken(
   token: string,
   expectedNonce: string,
   clientId: string,
   nowSeconds = Math.floor(Date.now() / 1000),
+  jwksFetcher: typeof fetch = fetch,
 ): Promise<string> {
   if (token.length > MAX_TOKEN_LENGTH) throw new Error("oidc_token_too_large");
   const parts = token.split(".");
@@ -144,7 +145,7 @@ async function verifyDropboxIdToken(
     throw new Error("oidc_invalid_subject");
   }
 
-  const jwksResponse = await fetch(DROPBOX_JWKS, { headers: { Accept: "application/json" } });
+  const jwksResponse = await jwksFetcher(DROPBOX_JWKS, { headers: { Accept: "application/json" } });
   if (!jwksResponse.ok) throw new Error("oidc_key_service_unavailable");
   const jwks = await jwksResponse.json() as Jwks;
   const jwk = jwks.keys?.find(key => key.kid === header.kid && (!key.alg || key.alg === "RS256") && (!key.use || key.use === "sig"));
