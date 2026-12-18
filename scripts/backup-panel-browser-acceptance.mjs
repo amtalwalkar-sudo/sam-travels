@@ -128,7 +128,7 @@ try {
   assert.equal(await backupButton.isDisabled(), true, "backup action must enter a disabled pending state while the upload request is unresolved");
   assert.equal(await page.getByRole("button", { name: "Refresh history", exact: true }).isDisabled(), true,
     "other backup mutations must remain disabled while an upload is pending");
-  releaseFirstUpload();
+  mocks.releaseFirstUpload();
   await page.waitForFunction((previous) => {
     const message = document.querySelector(".backup-message")?.textContent?.trim() ?? "";
     return message.length > 0 && message !== previous;
