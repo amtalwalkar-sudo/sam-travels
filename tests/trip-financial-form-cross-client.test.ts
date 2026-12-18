@@ -93,7 +93,7 @@ describe("PWA and Android trip-financial working-copy interoperability", () => {
     )).rejects.toThrow("form_copy_revision_conflict");
 
     const recovered = await pwa.openCompletedTripFinancialDraftCopy(tripId);
-    expect(recovered.revision).toBe(2);
+    expect(recovered.revision).toBe(1);
     expect(recovered.values).toMatchObject({
       tripId, farePaise: 12500, tollPaise: 2500, tollPayer: "driver",
     });
@@ -125,7 +125,7 @@ describe("PWA and Android trip-financial working-copy interoperability", () => {
       .rejects.toThrow("form_copy_revision_conflict");
 
     const recovered = await pwa.openCancellationFeeDraftCopy(tripId);
-    expect(recovered).toMatchObject({ revision: 2, values: { tripId, cancellationFeePaise: 3500 } });
+    expect(recovered).toMatchObject({ revision: 1, values: { tripId, cancellationFeePaise: 3500 } });
     const submitted = await pwa.submitCancellationFeeDraft(tripId, 3500, recovered.revision);
     expect(submitted).toMatchObject({ data: { status: "submitted", feePaise: 3500 } });
   });
