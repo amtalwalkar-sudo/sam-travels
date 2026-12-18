@@ -59,7 +59,7 @@ The service stores OPAQUE registration records, not plaintext PINs. Apply accoun
 
 ## Recovery authority
 
-The approved reset policy is Dropbox-account-based reset with notification, cooldown, cancellation window, replay protection, and server-side rate limits. Trusted-device confirmation is not mandatory.
+The approved reset policy is Dropbox-account-based reset with an in-app warning, 24-hour cooldown, cancellation window, replay protection, and server-side rate limits. No external email delivery is implemented or claimed. Trusted-device confirmation is not mandatory.
 
 Dropbox account control is the ultimate recovery authority. A takeover of the Dropbox account can therefore enable a reset; notification and cooldown provide warning and response time but do not eliminate this risk.
 
@@ -86,9 +86,9 @@ The account service must be separate from the existing geocoder Worker. The geoc
 6. Verify the envelope can be opened before marking setup complete.
 7. Only after setup is verified may the app create its first backup using the ARK.
 
-PIN change authenticates the existing PIN, recovers the ARK, and creates a new versioned envelope. It must not re-encrypt backup archives.
+PIN change authenticates the existing PIN and replaces the OPAQUE registration record. The current ARK envelope is protected by the Worker wrapping secret, not by the PIN-derived OPAQUE export key, so this implementation preserves the same ARK by leaving that envelope unchanged. It does not perform a PIN-keyed ARK rewrap or re-encrypt backup archives; if PIN-keyed rewrapping is a hard product requirement, that is a separate architecture change before production.
 
-Forgotten-PIN reset verifies Dropbox identity, creates a recovery transaction, sends notification, waits through the configured cooldown, and then re-protects the same ARK under the newly registered PIN. Use atomic version checks and one-time transaction consumption to prevent replay or concurrent stale writes.
+Forgotten-PIN reset verifies Dropbox identity, creates a recovery transaction, displays an in-app warning, waits through the 24-hour cooldown, and replaces the OPAQUE registration record. The Worker-secret-protected ARK envelope remains unchanged. Use atomic version checks and one-time transaction consumption to prevent replay or concurrent stale writes.
 
 ## Storage boundaries
 
@@ -215,7 +215,7 @@ Routes in the account Worker source:
 - `POST /opaque/login/start`
 - `POST /opaque/login/finish`
 
-These routes are not a complete account setup/recovery implementation. ARK provisioning, PIN reset/change, notification/cooldown, device enrollment, and backup integration remain separate slices.
+These routes provide OPAQUE registration/login and account-scoped recovery authorization. ARK provisioning, PIN reset/change, cooldown/cancellation, device enrollment, and backup integration are separate implementation slices.
 
 
 ### Implementation safety gate
@@ -226,7 +226,7 @@ Account setup remains disabled until Dropbox identity verification, the Worker-s
 
 The PR contains Dropbox OIDC identity verification, a Worker-secret-backed AES-256-GCM account-key envelope, account-bound authenticated context, typed envelope metadata, and a bootstrap helper that generates a random 256-bit ARK and verifies a wrap/unwrap round trip before returning the protected envelope. Unit tests cover round-trip recovery, fresh nonces, wrong-account rejection, tampering, wrong secrets, malformed keys, missing configuration, and bootstrap fail-closed behavior. The old KMS module path is retained only as a deprecated re-export for source compatibility. The Worker secret is not configured in any environment, and no live Cloudflare wrap/unwrap round trip has been performed. The pinned Serenity Kit OPAQUE source revision `e7b7664bcd0ad80453a4fa256b08f7f67791f949` passes the isolated local Wrangler/Cloudflare Worker/DO browser proof. The actual Android Capacitor WebView also passes the pinned client + existing SecureVault persistence/restart acceptance test. The account Worker source now issues short-lived sessions only after Dropbox OIDC verification and exposes account-scoped OPAQUE registration/login routes that resolve the account from that server-issued session. The app has a client wrapper that sends only OPAQUE messages and stores the export key through the existing credential vault.
 
-This implementation is still under CI verification on the current PR head. The `OPAQUE_SERVER_SETUP` secret is not configured, no live Cloudflare Worker test or deployment has occurred, and the OPAQUE routes therefore fail closed outside the test environment. Cross-runtime Browser/Android registration and login against the same production Worker registration record, reviewed Argon2id settings/device resource measurements, ARK provisioning, PIN change/reset, notification/cooldown, device enrollment, and backup integration remain outstanding. No account can be marked configured or recoverable yet.
+This implementation is still under CI verification on the current PR head. The `OPAQUE_SERVER_SETUP` secret is not configured, no live Cloudflare Worker test or deployment has occurred, and the OPAQUE routes therefore fail closed outside the test environment. Cross-runtime Browser/Android registration and login against the same production Worker registration record, reviewed Argon2id settings/device resource measurements, live Worker configuration, device enrollment, and backup integration remain outstanding. PIN change and cooldown-based recovery are now source-implemented and under CI verification. No account can be marked configured or recoverable yet.
 
 ### PIN lifecycle implementation (Slice 3)
 
@@ -240,4 +240,6 @@ The account Worker now supports PIN changes after a successful OPAQUE login and 
 - The pending recovery registration record and cancellation handle are held through the existing credential vault. No PIN is persisted. A fresh Dropbox identity session is required after the existing 15-minute account-session expiry.
 - Tests cover authenticated PIN change, wrong-PIN rejection, single-use grants, concurrent recovery reservation, cancellation, cooldown enforcement, recovery replay, and unchanged ARK envelope continuity.
 
-The lifecycle endpoints are source-implemented and remain subject to the complete PR CI and cross-runtime acceptance gates. No production Worker secrets have been configured and no deployment is authorized.
+
+- **Key-wrapping boundary:** this PIN lifecycle changes the OPAQUE registration record only. The existing ARK is encrypted under the Worker wrapping secret, independently of the PIN. The tests prove the same ARK remains available because the account envelope is not changed. This is not a PIN-keyed rewrap; do not describe it as one.
+\nThe lifecycle endpoints are source-implemented and remain subject to the complete PR CI and cross-runtime acceptance gates. No production Worker secrets have been configured and no deployment is authorized.
