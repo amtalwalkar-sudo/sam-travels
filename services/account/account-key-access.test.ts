@@ -44,6 +44,17 @@ describe("OPAQUE-authorized account-key access", () => {
     await expect(replay.json()).resolves.toMatchObject({ error: "opaque_grant_expired_or_consumed" });
   });
 
+  it("returns the same ARK on a later authenticated device login", async () => {
+    const account = state(); const env = config();
+    const firstGrant = await issueOpaqueAccountKeyGrant(account);
+    const first = await handleAccountKeyAccess(account, env, request("dbid:account12345678", firstGrant));
+    const firstKey = (await first.json() as { accountRecoveryKey: string }).accountRecoveryKey;
+    const secondGrant = await issueOpaqueAccountKeyGrant(account);
+    const second = await handleAccountKeyAccess(account, env, request("dbid:account12345678", secondGrant));
+    const secondKey = (await second.json() as { accountRecoveryKey: string }).accountRecoveryKey;
+    expect(second.status).toBe(200);
+    expect(secondKey).toBe(firstKey);
+  });
   it("allows only one concurrent bootstrap using a single grant", async () => {
     const account = state(); const grant = await issueOpaqueAccountKeyGrant(account); const env = config();
     const results = await Promise.all([
