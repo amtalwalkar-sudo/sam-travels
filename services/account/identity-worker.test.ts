@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import accountWorker, { AccountState, type AccountIdentityEnv, type DurableObjectStorage, type DurableObjectTransaction } from "./src/index";
+import { getOpaqueServerRuntime } from "./src/opaque-worker-runtime";
 
 class MemoryStorage implements DurableObjectStorage {
   private readonly values = new Map<string, unknown>();
@@ -17,11 +18,12 @@ class MemoryStorage implements DurableObjectStorage {
 }
 class MemoryAccountNamespace {
   private readonly objects = new Map<string, AccountState>();
+  constructor(private readonly accountEnv: Pick<AccountIdentityEnv, "OPAQUE_SERVER_SETUP" | "ACCOUNT_KEY_WRAPPING_SECRET" | "ACCOUNT_KEY_WRAPPING_KEY_ID"> = {}) {}
   idFromName(name: string): string { return name; }
   get(id: unknown): AccountState {
     const key = String(id);
     let object = this.objects.get(key);
-    if (!object) { object = new AccountState({ storage: new MemoryStorage() }); this.objects.set(key, object); }
+    if (!object) { object = new AccountState({ storage: new MemoryStorage() }, this.accountEnv); this.objects.set(key, object); }
     return object;
   }
 }
