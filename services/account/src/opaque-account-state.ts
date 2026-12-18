@@ -73,7 +73,7 @@ export async function handleOpaqueAccountRequest(
           return json({ error: "already_registered" }, 409);
         }
         const started = opaque.createServerRegistrationResponse({
-          serverSetup, userIdentifier: accountId, registrationRequest,
+          serverSetup: serverSetup!, userIdentifier: accountId, registrationRequest,
         });
         return json({ registrationResponse: started.registrationResponse });
       }
@@ -107,7 +107,7 @@ export async function handleOpaqueAccountRequest(
         const registrationRecord = await state.storage.get<string>("opaque:registrationRecord");
         if (!registrationRecord) return json({ error: "not_registered" }, 404);
         const started = opaque.startServerLogin({
-          serverSetup, userIdentifier: accountId, registrationRecord, startLoginRequest,
+          serverSetup: serverSetup!, userIdentifier: accountId, registrationRecord, startLoginRequest,
         });
         const challengeId = crypto.randomUUID();
         await state.storage.put("opaque:challenge:" + challengeId, {
@@ -146,7 +146,7 @@ export async function handleOpaqueAccountRequest(
           return json({ error: "pin_change_authorization_expired" }, 401);
         }
         const registrationResponse = opaque.createServerRegistrationResponse({
-          serverSetup, userIdentifier: accountId, registrationRequest,
+          serverSetup: serverSetup!, userIdentifier: accountId, registrationRequest,
         }).registrationResponse;
         const version = await state.storage.get<number>("opaque:registrationVersion") ?? 1;
         const challengeId = crypto.randomUUID();
@@ -208,7 +208,7 @@ export async function handleOpaqueAccountRequest(
         let registrationResponse: string;
         try {
           registrationResponse = opaque.createServerRegistrationResponse({
-            serverSetup, userIdentifier: accountId, registrationRequest,
+            serverSetup: serverSetup!, userIdentifier: accountId, registrationRequest,
           }).registrationResponse;
         } catch (error) {
           await state.storage.transaction(async txn => {
