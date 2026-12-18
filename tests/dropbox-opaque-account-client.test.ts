@@ -22,20 +22,27 @@ describe("Dropbox OPAQUE account client", () => {
       startClientRegistration: vi.fn(() => ({ clientRegistrationState: "client-state", registrationRequest: "opaque-registration-request" })),
       finishClientRegistration: vi.fn(() => ({ registrationRecord: "opaque-registration-record", exportKey: "client-only-export-key" })),
       startClientLogin: vi.fn(() => ({ clientLoginState: "unused", startLoginRequest: "unused" })),
-      finishClientLogin: vi.fn(() => null),
+      finishClientLogin: vi.fn(() => ({ finishLoginRequest: "opaque-login-finish", exportKey: "client-only-export-key" })),
     };
     const fetcher = vi.fn()
       .mockResolvedValueOnce(json({ registrationResponse: "opaque-registration-response" }))
-      .mockResolvedValueOnce(json({ registered: true }));
+      .mockResolvedValueOnce(json({ registered: true }))
+      .mockResolvedValueOnce(json({ challengeId: "123e4567-e89b-12d3-a456-426614174000", loginResponse: "opaque-login-response" }))
+      .mockResolvedValueOnce(json({ authenticated: true, authorizationGrant: "G".repeat(43) }))
+      .mockResolvedValueOnce(json({ accountRecoveryKey: "K".repeat(43) }));
     const client = new DropboxOpaqueAccountClient(
       opaque, vault, accountId, sessionToken, "https://account.example", fetcher,
     );
     await client.registerPin("123456");
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher).toHaveBeenCalledTimes(5);
     const [startUrl, startInit] = fetcher.mock.calls[0];
     const [finishUrl, finishInit] = fetcher.mock.calls[1];
+    const [keyUrl, keyInit] = fetcher.mock.calls[4];
     expect(String(startUrl)).toBe("https://account.example/opaque/registration/start");
     expect(String(finishUrl)).toBe("https://account.example/opaque/registration/finish");
+    expect(String(keyUrl)).toBe("https://account.example/account-key/access");
+    expect(new Headers(keyInit?.headers).get("authorization")).toBe("Bearer " + sessionToken);
+    expect(vault.values.get("sam-travels.account.recovery-key.v1:" + accountId)).toBe("K".repeat(43));
     expect(new Headers(startInit?.headers).get("authorization")).toBe("Bearer " + sessionToken);
     expect(new Headers(finishInit?.headers).get("authorization")).toBe("Bearer " + sessionToken);
     expect(String(startInit?.body)).not.toContain("123456");
