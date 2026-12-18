@@ -1,4 +1,5 @@
 name: Sam Travels CI
+# The Slice OPAQUE proof exercises the local account Worker from the installed Android WebView.
 # Keep rendered Work workflow acceptance in the required browser gate.
 on:
   workflow_dispatch:
