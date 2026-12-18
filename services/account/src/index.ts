@@ -261,7 +261,8 @@ export default {
     if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405, origin, true);
 
     const path = new URL(request.url).pathname;
-    const opaqueRoute = /^\/opaque\/(registration\/start|registration\/finish|login\/start|login\/finish)$/.test(path);
+    const opaqueRoute = /^\/opaque\/(registration\/start|registration\/finish|login\/start|login\/finish|pin-change\/start|pin-change\/finish)$/.test(path);
+    const recoveryRoute = /^\/pin\/recovery\/(start|status|cancel|complete)$/.test(path);
     const accountKeyRoute = path === "/account-key/access";
     if (!opaqueRoute && !recoveryRoute && !accountKeyRoute && path !== "/identity/challenge" && path !== "/identity/verify") {
       return json({ error: "not_found" }, 404, origin, true);
