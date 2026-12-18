@@ -82,6 +82,13 @@
         "fetch"
       ],
       "boundary": "Same-origin calls to the isolated local Wrangler Worker only; PIN and export key remain in the browser; synthetic test credentials only; never shipped in the production app."
+    },
+    "apps/web/src/opaque-android-webview-proof.ts": {
+      "purpose": "Android Capacitor WebView acceptance client connecting to the local account Worker through the production OPAQUE account client.",
+      "patterns": [
+        "fetch"
+      ],
+      "boundary": "CI-only proof hook; obtains a server-verified Dropbox identity session, sends OPAQUE protocol messages to the account Worker, and verifies SecureVault continuity after WebView restart. Test JWKS is loopback-only and enabled only in test mode."
     }
   }
 }
