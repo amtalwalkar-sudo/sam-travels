@@ -1,0 +1,78 @@
+import { describe, expect, it, vi } from "vitest";
+import { DropboxOpaqueAccountClient } from "../packages/features/backup/opaque-account-client";
+import type { CredentialVault } from "../packages/core/src/credentials";
+
+class MemoryVault implements CredentialVault {
+  values = new Map<string, string>();
+  async get(name: string) { return this.values.get(name); }
+  async set(name: string, value: string) { this.values.set(name, value); }
+  async remove(name: string) { this.values.delete(name); }
+}
+
+const accountId = "dbid:AAH4f99T0taONIb-OurWxbNQ6ywGRopQngc";
+const sessionToken = "S".repeat(43);
+const json = (value: unknown) => new Response(JSON.stringify(value), {
+  status: 200, headers: { "content-type": "application/json" },
+});
+
+describe("Dropbox OPAQUE account client", () => {
+  it("sends only OPAQUE messages with the server-issued session and stores the export key in the credential vault", async () => {
+    const vault = new MemoryVault();
+    const opaque = {
+      startClientRegistration: vi.fn(() => ({ clientRegistrationState: "client-state", registrationRequest: "opaque-registration-request" })),
+      finishClientRegistration: vi.fn(() => ({ registrationRecord: "opaque-registration-record", exportKey: "client-only-export-key" })),
+      startClientLogin: vi.fn(),
+      finishClientLogin: vi.fn(),
+    };
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(json({ registrationResponse: "opaque-registration-response" }))
+      .mockResolvedValueOnce(json({ registered: true }));
+    const client = new DropboxOpaqueAccountClient(
+      opaque, vault, accountId, sessionToken, "https://account.example", fetcher,
+    );
+    await client.registerPin("123456");
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    const [startUrl, startInit] = fetcher.mock.calls[0];
+    const [finishUrl, finishInit] = fetcher.mock.calls[1];
+    expect(String(startUrl)).toBe("https://account.example/opaque/registration/start");
+    expect(String(finishUrl)).toBe("https://account.example/opaque/registration/finish");
+    expect((startInit?.headers as Record<string, string>).authorization).toBe("Bearer " + sessionToken);
+    expect((finishInit?.headers as Record<string, string>).authorization).toBe("Bearer " + sessionToken);
+    expect(String(startInit?.body)).not.toContain("123456");
+    expect(String(finishInit?.body)).not.toContain("123456");
+    expect(String(startUrl)).not.toContain(accountId);
+    await expect(client.getStoredExportKey()).resolves.toBe("client-only-export-key");
+  });
+
+  it("does not send a login completion or replace the stored key when the PIN is wrong", async () => {
+    const vault = new MemoryVault();
+    const opaque = {
+      startClientRegistration: vi.fn(),
+      finishClientRegistration: vi.fn(),
+      startClientLogin: vi.fn(() => ({ clientLoginState: "login-state", startLoginRequest: "opaque-login-request" })),
+      finishClientLogin: vi.fn(() => null),
+    };
+    vault.values.set("sam-travels.opaque.export-key.v1:" + accountId, "previous-export-key");
+    const fetcher = vi.fn().mockResolvedValueOnce(json({
+      challengeId: "123e4567-e89b-12d3-a456-426614174000",
+      loginResponse: "opaque-login-response",
+    }));
+    const client = new DropboxOpaqueAccountClient(
+      opaque, vault, accountId, sessionToken, "https://account.example", fetcher,
+    );
+    await expect(client.loginPin("654321")).rejects.toThrow("account_pin_incorrect");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(String(fetcher.mock.calls[0][0])).toBe("https://account.example/opaque/login/start");
+    await expect(client.getStoredExportKey()).resolves.toBe("previous-export-key");
+  });
+
+  it("rejects malformed PINs before making a Worker request", async () => {
+    const fetcher = vi.fn();
+    const client = new DropboxOpaqueAccountClient(
+      {} as never, new MemoryVault(), accountId, sessionToken, "https://account.example", fetcher,
+    );
+    await expect(client.registerPin("12345")).rejects.toThrow("account_pin_invalid");
+    await expect(client.loginPin("1234567")).rejects.toThrow("account_pin_invalid");
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+});
