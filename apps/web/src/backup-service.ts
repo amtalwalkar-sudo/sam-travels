@@ -119,30 +119,46 @@ export async function ensureAccountDevice(session: DropboxBackupSession): Promis
     throw new Error("dropbox_account_session_expired");
   }
 
-  let publicKey = await session.vault.get("sam-travels.account.device-public-key.v1:" + accountId);
-  let privateKey = await session.vault.get("sam-travels.account.device-private-key.v1:" + accountId);
-  if (!publicKey || !privateKey) {
+  async function createDeviceKey(): Promise<string> {
     const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
     const publicJwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
     const privateJwk = await crypto.subtle.exportKey("jwk", pair.privateKey);
-    publicKey = JSON.stringify(publicJwk);
-    privateKey = JSON.stringify(privateJwk);
-    await session.vault.set("sam-travels.account.device-public-key.v1:" + accountId, publicKey);
-    await session.vault.set("sam-travels.account.device-private-key.v1:" + accountId, privateKey);
+    const serializedPublicKey = JSON.stringify(publicJwk);
+    await session.vault.set("sam-travels.account.device-public-key.v1:" + accountId, serializedPublicKey);
+    await session.vault.set("sam-travels.account.device-private-key.v1:" + accountId, JSON.stringify(privateJwk));
+    return serializedPublicKey;
   }
 
-  const response = await fetch(accountServiceEndpoint(session.accountServiceUrl, "/devices/register"), {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: "Bearer " + identity.sessionToken },
-    cache: "no-store",
-    credentials: "omit",
-    body: JSON.stringify({ publicKey, label: session.native ? "Android device" : "Browser device" }),
-  });
-  let result: { deviceId?: unknown; error?: unknown } = {};
-  try { result = await response.json() as typeof result; } catch { /* handled below */ }
-  if (!response.ok) {
-    throw new Error(typeof result.error === "string" ? result.error : "account_device_registration_failed");
+  let publicKey = await session.vault.get("sam-travels.account.device-public-key.v1:" + accountId);
+  const privateKey = await session.vault.get("sam-travels.account.device-private-key.v1:" + accountId);
+  if (!publicKey || !privateKey) publicKey = await createDeviceKey();
+
+  async function registerDevice(key: string): Promise<{ response: Response; result: { deviceId?: unknown; error?: unknown } }> {
+    const response = await fetch(accountServiceEndpoint(session.accountServiceUrl, "/devices/register"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + identity.sessionToken },
+      cache: "no-store",
+      credentials: "omit",
+      body: JSON.stringify({ publicKey: key, label: session.native ? "Android device" : "Browser device" }),
+    });
+    let result: { deviceId?: unknown; error?: unknown } = {};
+    try { result = await response.json() as typeof result; } catch { /* handled below */ }
+    return { response, result };
   }
+
+  let registration = await registerDevice(publicKey);
+  if (!registration.response.ok && registration.result.error === "device_revoked") {
+    await session.vault.remove("sam-travels.account.device-public-key.v1:" + accountId);
+    await session.vault.remove("sam-travels.account.device-private-key.v1:" + accountId);
+    await session.vault.remove("sam-travels.account.device-id.v1:" + accountId);
+    publicKey = await createDeviceKey();
+    registration = await registerDevice(publicKey);
+  }
+  if (!registration.response.ok) {
+    throw new Error(typeof registration.result.error === "string"
+      ? registration.result.error : "account_device_registration_failed");
+  }
+  const result = registration.result;
   if (typeof result.deviceId !== "string" || !/^[0-9a-f-]{36}$/i.test(result.deviceId)) {
     throw new Error("account_device_registration_invalid_response");
   }
