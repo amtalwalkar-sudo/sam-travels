@@ -235,8 +235,13 @@ jobs:
           npm ci
       - name: Build the pinned Serenity OPAQUE WebAssembly client for Android WebView
         run: bash scripts/build-opaque-client-wasm.sh public/opaque
-      - name: Bundle the Android-only OPAQUE proof hook
-        run: VITE_OPAQUE_ANDROID_WEBVIEW_PROOF=1 npm run cap:sync
+      - name: Bundle the Android-only OPAQUE proof hook for pull-request acceptance
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            VITE_OPAQUE_ANDROID_WEBVIEW_PROOF=1 npm run cap:sync
+          else
+            npm run cap:sync
+          fi
       - name: Stage repository persistence fixtures for Android instrumentation
         run: mkdir -p android/app/src/androidTest/assets && cp -R fixtures/. android/app/src/androidTest/assets/
       - name: Download TypeScript-produced populated semantic backup package
