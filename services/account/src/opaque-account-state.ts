@@ -49,7 +49,7 @@ export async function handleOpaqueAccountRequest(state: DurableObjectState, serv
       if (path === "/opaque/registration/finish") {
         const registrationRecord = field("registrationRecord");
         if (!registrationRecord) return json({ error: "invalid_registration_record" }, 400);
-        const saved = await this.state.storage.transaction(async txn => {
+        const saved = await state.storage.transaction(async txn => {
           if (await txn.get<string>("opaque:registrationRecord")) return false;
           await txn.put("opaque:registrationRecord", registrationRecord);
           return true;
@@ -60,7 +60,7 @@ export async function handleOpaqueAccountRequest(state: DurableObjectState, serv
         const startLoginRequest = field("startLoginRequest");
         if (!startLoginRequest) return json({ error: "invalid_login_request" }, 400);
         const now = Date.now();
-        const allowed = await this.state.storage.transaction(async txn => {
+        const allowed = await state.storage.transaction(async txn => {
           const current = await txn.get<OpaqueRateWindow>("opaque:rateWindow");
           const window = !current || now - current.startedAt >= 15 * 60_000
             ? { startedAt: now, count: 0 } : current;
@@ -73,13 +73,13 @@ export async function handleOpaqueAccountRequest(state: DurableObjectState, serv
           return true;
         });
         if (!allowed) return json({ error: "rate_limited" }, 429);
-        const registrationRecord = await this.state.storage.get<string>("opaque:registrationRecord");
+        const registrationRecord = await state.storage.get<string>("opaque:registrationRecord");
         if (!registrationRecord) return json({ error: "not_registered" }, 404);
         const started = opaque.startServerLogin({
           serverSetup, userIdentifier: accountId, registrationRecord, startLoginRequest,
         });
         const challengeId = crypto.randomUUID();
-        await this.state.storage.put("opaque:challenge:" + challengeId, {
+        await state.storage.put("opaque:challenge:" + challengeId, {
           serverLoginState: started.serverLoginState,
           expiresAt: now + 60_000,
         } satisfies OpaqueLoginChallenge);
@@ -91,7 +91,7 @@ export async function handleOpaqueAccountRequest(state: DurableObjectState, serv
         if (!challengeId || !finishLoginRequest || !/^[0-9a-f-]{36}$/i.test(challengeId)) {
           return json({ error: "invalid_login_completion" }, 400);
         }
-        const challenge = await this.state.storage.transaction(async txn => {
+        const challenge = await state.storage.transaction(async txn => {
           const key = "opaque:challenge:" + challengeId;
           const found = await txn.get<OpaqueLoginChallenge>(key);
           if (!found) return null;
