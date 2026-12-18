@@ -29,9 +29,6 @@ export function BackupPanel() {
   const [callback, setCallback] = useState<{ code: string; state: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [currentPin, setCurrentPin] = useState("");
-  const [newPin, setNewPin] = useState("");
-  const [pinRecovery, setPinRecovery] = useState<{ status: string; cooldownEndsAt?: number; cancellable?: boolean } | null>(null);
 
   useEffect(() => {
     const handleCallback = (url: string) => {
