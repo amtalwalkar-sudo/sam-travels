@@ -176,7 +176,7 @@ export class AccountState {
 
   async fetch(request: Request): Promise<Response> {
     const path = new URL(request.url).pathname;
-    if (path.startsWith("/opaque/") && request.method === "POST") {
+    if ((path.startsWith("/opaque/") || path.startsWith("/pin/recovery/")) && request.method === "POST") {
       if (this.opaqueHandler) return this.opaqueHandler(request, path);
       return Promise.all([
         import("./opaque-account-state"),
@@ -263,14 +263,14 @@ export default {
     const path = new URL(request.url).pathname;
     const opaqueRoute = /^\/opaque\/(registration\/start|registration\/finish|login\/start|login\/finish)$/.test(path);
     const accountKeyRoute = path === "/account-key/access";
-    if (!opaqueRoute && !accountKeyRoute && path !== "/identity/challenge" && path !== "/identity/verify") {
+    if (!opaqueRoute && !recoveryRoute && !accountKeyRoute && path !== "/identity/challenge" && path !== "/identity/verify") {
       return json({ error: "not_found" }, 404, origin, true);
     }
     if (!env.DROPBOX_CLIENT_ID || !env.ACCOUNT_STATE) {
       return json({ error: "service_not_configured" }, 503, origin, true);
     }
-    if (opaqueRoute || accountKeyRoute) {
-      if (opaqueRoute && !env.OPAQUE_SERVER_SETUP) return json({ error: "opaque_service_not_configured" }, 503, origin, true);
+    if (opaqueRoute || recoveryRoute || accountKeyRoute) {
+      if ((opaqueRoute || recoveryRoute) && !env.OPAQUE_SERVER_SETUP) return json({ error: "opaque_service_not_configured" }, 503, origin, true);
       const authorization = request.headers.get("Authorization") ?? "";
       const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
       if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return json({ error: "account_session_required" }, 401, origin, true);
