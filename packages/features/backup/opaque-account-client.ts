@@ -155,7 +155,7 @@ export class DropboxOpaqueAccountClient {
   }
 
   /** Starts Dropbox-identity-verified recovery. The server enforces the 24-hour cancellation window. */
-  async beginPinRecovery(newPin: string): Promise<{ recoveryId: string; cooldownEndsAt: number }> {
+  async beginPinRecovery(newPin: string): Promise<{ recoveryId: string; cooldownEndsAt: number; warning: string }> {
     if (!/^\\d{6}$/.test(newPin)) throw new Error("account_pin_invalid");
     const started = this.opaque.startClientRegistration({ password: newPin });
     const recovery = await this.post<{ recoveryId: string; registrationResponse: string; cooldownEndsAt: number }>(
@@ -168,7 +168,7 @@ export class DropboxOpaqueAccountClient {
     });
     await this.vault.set("sam-travels.pin-recovery.id.v1:" + this.accountId, recovery.recoveryId);
     await this.vault.set("sam-travels.pin-recovery.record.v1:" + this.accountId, finished.registrationRecord);
-    return { recoveryId: recovery.recoveryId, cooldownEndsAt: recovery.cooldownEndsAt };
+    return { recoveryId: recovery.recoveryId, cooldownEndsAt: recovery.cooldownEndsAt, warning: "PIN recovery is pending. Your current PIN remains active until the cooldown ends; cancel recovery if you did not request it." };
   }
 
   async getPinRecoveryStatus(): Promise<{ status: string; recoveryId?: string; cooldownEndsAt?: number; cancellable?: boolean }> {
