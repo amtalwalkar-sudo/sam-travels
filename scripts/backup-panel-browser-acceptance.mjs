@@ -51,6 +51,8 @@ try {
   const page = await context.newPage();
   page.on("pageerror", error => console.log("[backup-acceptance] page error:", error.message));
   page.on("console", message => { if (message.type() === "error") console.log("[backup-acceptance] browser console error:", message.text()); });
+  page.on("response", response => { if (response.status() >= 400) console.log("[backup-acceptance] HTTP response:", response.status(), response.url()); });
+  page.on("requestfailed", request => console.log("[backup-acceptance] request failed:", request.url(), request.failure()?.errorText));
 
   const mocks = await installBackupPanelAcceptanceMocks(page, baseUrl);
 
