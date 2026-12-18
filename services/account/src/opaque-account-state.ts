@@ -5,7 +5,7 @@ import type { DurableObjectState } from "./index";
 
 let opaqueInitialized: Promise<unknown> | undefined;
 function initializeOpaqueOnce(): Promise<unknown> {
-  return opaqueInitialized ??= initializeOpaque(wasmModule);
+  return (opaqueInitialized ??= initializeOpaque(wasmModule));
 }
 
 type OpaqueLoginChallenge = { serverLoginState: string; expiresAt: number };
