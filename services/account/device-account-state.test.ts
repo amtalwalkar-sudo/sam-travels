@@ -43,6 +43,9 @@ describe("account-scoped device registry", () => {
       "/devices/authorize",
     );
     expect(activeAuthorization.status).toBe(200);
+    const refreshedList = await handleAccountDeviceRequest(state, request("/devices/list"), "/devices/list");
+    const refreshedDevices = (await refreshedList.json() as { devices: Array<{ deviceId: string; lastSeenAt: number }> }).devices;
+    expect(refreshedDevices.find(device => device.deviceId === deviceId)?.lastSeenAt).toBeGreaterThanOrEqual(0);
 
     const revoked = await handleAccountDeviceRequest(state, request("/devices/revoke", { deviceId }), "/devices/revoke");
     await expect(revoked.json()).resolves.toEqual({ revoked: true, alreadyRevoked: false });
