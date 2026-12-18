@@ -170,7 +170,7 @@ async function verifyDropboxIdToken(
 export class AccountState {
   constructor(
     private readonly state: DurableObjectState,
-    private readonly env: Pick<AccountIdentityEnv, "OPAQUE_SERVER_SETUP"> = {},
+    private readonly env: Pick<AccountIdentityEnv, "OPAQUE_SERVER_SETUP" | "ACCOUNT_KEY_WRAPPING_SECRET" | "ACCOUNT_KEY_WRAPPING_KEY_ID"> = {},
     private readonly opaqueHandler?: (request: Request, path: string) => Promise<Response>,
   ) {}
 
@@ -186,6 +186,10 @@ export class AccountState {
           this.state, this.env.OPAQUE_SERVER_SETUP, request, path,
           await runtime.getOpaqueServerRuntime(),
         ));
+    }
+    if (path === "/account-key/access" && request.method === "POST") {
+      const { handleAccountKeyAccess } = await import("./account-key-access");
+      return handleAccountKeyAccess(this.state, this.env, request);
     }
     if (path === "/session/create" && request.method === "POST") {
       const input = await request.json() as { accountId?: unknown; expiresAt?: unknown } | null;
@@ -258,14 +262,15 @@ export default {
 
     const path = new URL(request.url).pathname;
     const opaqueRoute = /^\/opaque\/(registration\/start|registration\/finish|login\/start|login\/finish)$/.test(path);
-    if (!opaqueRoute && path !== "/identity/challenge" && path !== "/identity/verify") {
+    const accountKeyRoute = path === "/account-key/access";
+    if (!opaqueRoute && !accountKeyRoute && path !== "/identity/challenge" && path !== "/identity/verify") {
       return json({ error: "not_found" }, 404, origin, true);
     }
     if (!env.DROPBOX_CLIENT_ID || !env.ACCOUNT_STATE) {
       return json({ error: "service_not_configured" }, 503, origin, true);
     }
-    if (opaqueRoute) {
-      if (!env.OPAQUE_SERVER_SETUP) return json({ error: "opaque_service_not_configured" }, 503, origin, true);
+    if (opaqueRoute || accountKeyRoute) {
+      if (opaqueRoute && !env.OPAQUE_SERVER_SETUP) return json({ error: "opaque_service_not_configured" }, 503, origin, true);
       const authorization = request.headers.get("Authorization") ?? "";
       const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
       if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return json({ error: "account_session_required" }, 401, origin, true);
