@@ -74,7 +74,9 @@ describe("Dropbox OIDC account identity worker", () => {
 
   async function setup() {
     const wasmBytes = await readFile(new URL("./src/opaque_bg.wasm", import.meta.url));
-    await initializeOpaque(await WebAssembly.compile(wasmBytes));
+    const wasmBuffer = new Uint8Array(wasmBytes.byteLength);
+    wasmBuffer.set(wasmBytes);
+    await initializeOpaque(await WebAssembly.compile(wasmBuffer.buffer));
     const serverSetup = opaque.createServerSetup();
     const pair = await crypto.subtle.generateKey({
       name: "RSASSA-PKCS1-v1_5",
