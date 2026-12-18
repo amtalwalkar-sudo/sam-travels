@@ -83,8 +83,8 @@ internal object SharedFixtureWorkSeeder {
         val fingerprint = "{\"action\":\"submit\",\"formId\":\"work.trip-completed-financials\",\"formVersion\":1,\"instanceId\":\"$tripId\",\"values\":{\"farePaise\":252000,\"parkingPaise\":25000,\"parkingPayer\":\"driver\",\"tollPaise\":32000,\"tollPayer\":\"driver\",\"tripId\":\"$tripId\"}}"
         val submission = JSONObject().put("action", "submit").put("payloadFingerprint", fingerprint)
             .put("submittedAt", submittedAt).put("values", copyValues)
-        submittedCopy.put("revision", 9).put("updatedAt", submittedAt).put("submission", submission)
-        submittedEnvelope.put("revision", 10).put("updatedAt", submittedAt).put("data", submittedCopy)
+        submittedCopy.put("revision", 8).put("updatedAt", submittedAt).put("submission", submission)
+        submittedEnvelope.put("revision", 9).put("updatedAt", submittedAt).put("data", submittedCopy)
         database.records().put(StoredRecord(draftId, submittedEnvelope.toString(), submittedRow.schemaVersion, submittedAt))
     }
 }
