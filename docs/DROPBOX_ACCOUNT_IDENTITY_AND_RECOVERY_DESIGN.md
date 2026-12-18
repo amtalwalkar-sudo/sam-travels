@@ -215,7 +215,7 @@ Routes in the account Worker source:
 - `POST /opaque/login/start`
 - `POST /opaque/login/finish`
 
-These routes provide OPAQUE registration/login and account-scoped recovery authorization. ARK provisioning, PIN reset/change, cooldown/cancellation, device enrollment, and backup integration are separate implementation slices.
+These routes provide OPAQUE registration/login and account-scoped recovery authorization. PIN status, PIN change/recovery, device enrollment/revocation, and account-ARK backup integration are implemented in the subsequent slices.
 
 
 ### Implementation safety gate
@@ -226,7 +226,7 @@ Account setup remains disabled until Dropbox identity verification, the Worker-s
 
 The PR contains Dropbox OIDC identity verification, a Worker-secret-backed AES-256-GCM account-key envelope, account-bound authenticated context, typed envelope metadata, and a bootstrap helper that generates a random 256-bit ARK and verifies a wrap/unwrap round trip before returning the protected envelope. Unit tests cover round-trip recovery, fresh nonces, wrong-account rejection, tampering, wrong secrets, malformed keys, missing configuration, and bootstrap fail-closed behavior. The old KMS module path is retained only as a deprecated re-export for source compatibility. The Worker secret is not configured in any environment, and no live Cloudflare wrap/unwrap round trip has been performed. The pinned Serenity Kit OPAQUE source revision `e7b7664bcd0ad80453a4fa256b08f7f67791f949` passes the isolated local Wrangler/Cloudflare Worker/DO browser proof. The actual Android Capacitor WebView also passes the pinned client + existing SecureVault persistence/restart acceptance test. The account Worker source now issues short-lived sessions only after Dropbox OIDC verification and exposes account-scoped OPAQUE registration/login routes that resolve the account from that server-issued session. The app has a client wrapper that sends only OPAQUE messages and stores the export key through the existing credential vault.
 
-This implementation is still under CI verification on the current PR head. The `OPAQUE_SERVER_SETUP` secret is not configured, no live Cloudflare Worker test or deployment has occurred, and the OPAQUE routes therefore fail closed outside the test environment. Cross-runtime Browser/Android registration and login against the same production Worker registration record, reviewed Argon2id settings/device resource measurements, live Worker configuration, device enrollment, and backup integration remain outstanding. PIN change and cooldown-based recovery are now source-implemented and under CI verification. No account can be marked configured or recoverable yet.
+The implementation remains fail-closed outside configured test environments. The `OPAQUE_SERVER_SETUP` and `ACCOUNT_KEY_WRAPPING_SECRET` Worker secrets are not configured in production; no live Cloudflare Worker test or deployment has occurred. The pinned Serenity Kit client has passed isolated Worker compatibility and actual Android WebView SecureVault restart acceptance, but shared production Worker cross-runtime registration/login and reviewed Argon2id resource measurements remain final acceptance requirements. PIN lifecycle and user-facing account flows are source-implemented; device enrollment/revocation and account-ARK backup/restore are included in Slice 4. No account can be considered production-configured or recoverable until final integrated acceptance and live configuration are separately authorized.
 
 ### PIN lifecycle implementation (Slice 3)
 
@@ -242,4 +242,17 @@ The account Worker now supports PIN changes after a successful OPAQUE login and 
 
 
 - **Key-wrapping boundary:** this PIN lifecycle changes the OPAQUE registration record only. The existing ARK is encrypted under the Worker wrapping secret, independently of the PIN. The tests prove the same ARK remains available because the account envelope is not changed. This is not a PIN-keyed rewrap; do not describe it as one.
-\nThe lifecycle endpoints are source-implemented and remain subject to the complete PR CI and cross-runtime acceptance gates. No production Worker secrets have been configured and no deployment is authorized.
+
+The lifecycle endpoints are source-implemented and remain subject to the complete PR CI and cross-runtime acceptance gates. No production Worker secrets have been configured and no deployment is authorized.
+
+### User-facing account and device flows (Slice 4)
+
+- The Backup settings surface now distinguishes first-time PIN setup from login on a new device. It reads registration status from the account Worker, allows a six-digit PIN to be set once, and exposes an explicit unlock action when the account ARK is not present in the current device vault.
+- After successful PIN login, the existing credential-vault abstraction retains the OPAQUE export key and the same account ARK. The PIN itself is never persisted. A device with its ARK already stored does not prompt for the PIN during normal daily use.
+- PIN change and forgotten-PIN recovery are exposed in the same settings surface. Recovery requires a Dropbox identity session no older than five minutes at both the UI and Worker boundary, uses the existing 24-hour cancellation window, and provides retry/status/cancel feedback.
+- The account ARK now supplies the recovery key for new encrypted backup uploads and restores. The UI no longer exposes a copyable recovery key or a manual recovery-key field; a replacement device signs in to the same Dropbox account and unlocks the same ARK with the account PIN. Backup archive formats and readers are unchanged.
+- Each installation creates a P-256 device keypair and stores its private JWK through the existing secure credential vault. The public key and a generic device label are registered in the account-scoped Durable Object. The server-issued Dropbox session is bound to that device ID. For bound sessions, every authenticated account API request checks that the device remains active; revoking a device therefore invalidates its session without rotating the PIN, ARK, or backup archives.
+- Legacy sessions created before device enrollment remain temporarily unbound and continue only until their existing 15-minute expiry; the updated app enrolls the installation when it reconnects. A revoked installation must re-verify Dropbox ownership before it can enroll a new device identity.
+- Browser rendered acceptance covers Dropbox connection retry, PIN setup/change/recovery cancellation, device revocation, account-ARK-gated backup/restore, and restore checkpoint verification/rollback. Android WebView acceptance continues to exercise the pinned OPAQUE client and SecureVault persistence across WebView restart.
+- No external email notification provider is introduced. Recovery warning and cancellation remain in-app only. No production secrets, deployment, or merge are authorized by this slice.
+
