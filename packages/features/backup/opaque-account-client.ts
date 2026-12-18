@@ -108,11 +108,11 @@ export class DropboxOpaqueAccountClient {
       password: pin,
     });
     if (!finished) throw new Error("account_pin_incorrect");
-    const authenticated = await this.post<{ authenticated: boolean; authorizationGrant?: string }>(
+    const authenticated = await this.post<{ authenticated: boolean; authorizationGrant?: string; pinChangeGrant?: string }>(
       "opaque/login/finish",
       { challengeId: challenge.challengeId, finishLoginRequest: finished.finishLoginRequest },
     );
-    if (typeof authenticated.authorizationGrant !== "string" ||
+    this.pinChangeGrant = typeof authenticated.pinChangeGrant === "string" ? authenticated.pinChangeGrant : undefined;\n    if (typeof authenticated.authorizationGrant !== "string" ||
         !/^[A-Za-z0-9_-]{43}$/.test(authenticated.authorizationGrant)) {
       throw new Error("account_key_authorization_grant_missing");
     }
@@ -127,6 +127,71 @@ export class DropboxOpaqueAccountClient {
     await this.vault.set(EXPORT_KEY_PREFIX + this.accountId, finished.exportKey);
     await this.vault.set(ACCOUNT_ARK_PREFIX + this.accountId, keyResult.accountRecoveryKey);
     return finished.exportKey;
+  }
+
+
+  /** Changes the OPAQUE PIN after authenticating the current PIN; the account ARK is not rewritten. */
+  async changePin(currentPin: string, newPin: string): Promise<void> {
+    if (!/^\\d{6}$/.test(newPin)) throw new Error("account_pin_invalid");
+    await this.loginPin(currentPin);
+    const grant = this.pinChangeGrant;
+    if (!grant) throw new Error("pin_change_authorization_missing");
+    const started = this.opaque.startClientRegistration({ password: newPin });
+    const challenge = await this.post<{ challengeId: string; registrationResponse: string }>(
+      "opaque/pin-change/start",
+      { pinChangeGrant: grant, registrationRequest: started.registrationRequest },
+    );
+    const finished = this.opaque.finishClientRegistration({
+      clientRegistrationState: started.clientRegistrationState,
+      registrationResponse: challenge.registrationResponse,
+      password: newPin,
+    });
+    await this.post<{ changed: boolean }>("opaque/pin-change/finish", {
+      pinChangeGrant: grant, challengeId: challenge.challengeId, registrationRecord: finished.registrationRecord,
+    });
+    this.pinChangeGrant = undefined;
+    await this.loginPin(newPin);
+  }
+
+  /** Starts Dropbox-identity-verified recovery. The server enforces the 24-hour cancellation window. */
+  async beginPinRecovery(newPin: string): Promise<{ recoveryId: string; cooldownEndsAt: number }> {
+    if (!/^\\d{6}$/.test(newPin)) throw new Error("account_pin_invalid");
+    const started = this.opaque.startClientRegistration({ password: newPin });
+    const recovery = await this.post<{ recoveryId: string; registrationResponse: string; cooldownEndsAt: number }>(
+      "pin/recovery/start", { registrationRequest: started.registrationRequest },
+    );
+    const finished = this.opaque.finishClientRegistration({
+      clientRegistrationState: started.clientRegistrationState,
+      registrationResponse: recovery.registrationResponse,
+      password: newPin,
+    });
+    await this.vault.set("sam-travels.pin-recovery.id.v1:" + this.accountId, recovery.recoveryId);
+    await this.vault.set("sam-travels.pin-recovery.record.v1:" + this.accountId, finished.registrationRecord);
+    return { recoveryId: recovery.recoveryId, cooldownEndsAt: recovery.cooldownEndsAt };
+  }
+
+  async getPinRecoveryStatus(): Promise<{ status: string; recoveryId?: string; cooldownEndsAt?: number; cancellable?: boolean }> {
+    return this.post("pin/recovery/status", {});
+  }
+
+  async cancelPinRecovery(): Promise<void> {
+    const recoveryId = await this.vault.get("sam-travels.pin-recovery.id.v1:" + this.accountId);
+    if (!recoveryId) throw new Error("pin_recovery_not_found");
+    await this.post<{ cancelled: boolean }>("pin/recovery/cancel", { recoveryId });
+    await this.vault.remove("sam-travels.pin-recovery.id.v1:" + this.accountId);
+    await this.vault.remove("sam-travels.pin-recovery.record.v1:" + this.accountId);
+  }
+
+  /** Call after the server-reported cooldown. Login with newPin then retrieves the unchanged ARK. */
+  async completePinRecovery(newPin: string): Promise<void> {
+    if (!/^\\d{6}$/.test(newPin)) throw new Error("account_pin_invalid");
+    const recoveryId = await this.vault.get("sam-travels.pin-recovery.id.v1:" + this.accountId);
+    const registrationRecord = await this.vault.get("sam-travels.pin-recovery.record.v1:" + this.accountId);
+    if (!recoveryId || !registrationRecord) throw new Error("pin_recovery_not_found");
+    await this.post<{ recovered: boolean }>("pin/recovery/complete", { recoveryId, registrationRecord });
+    await this.vault.remove("sam-travels.pin-recovery.id.v1:" + this.accountId);
+    await this.vault.remove("sam-travels.pin-recovery.record.v1:" + this.accountId);
+    await this.loginPin(newPin);
   }
 
   async getStoredExportKey(): Promise<string | undefined> {
