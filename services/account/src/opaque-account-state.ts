@@ -44,7 +44,9 @@ export async function handleOpaqueAccountRequest(
   path: string,
   opaque: OpaqueServerRuntime,
 ): Promise<Response> {
-    if (!serverSetup) return Response.json({ error: "opaque_service_not_configured" }, { status: 503 });
+    if (!serverSetup && path !== "/pin/recovery/status" && path !== "/pin/recovery/cancel") {
+      return Response.json({ error: "opaque_service_not_configured" }, { status: 503 });
+    }
     const accountId = new URL(request.url).searchParams.get("account") ?? "";
     if (!/^dbid:[A-Za-z0-9_-]{8,}$/.test(accountId)) {
       return Response.json({ error: "account_identity_invalid" }, { status: 401 });
