@@ -39,6 +39,11 @@ jobs:
         run: |
           npm install --package-lock-only --ignore-scripts
           npm ci
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Build the pinned OPAQUE client and account Worker Wasm modules
+        run: bash scripts/build-opaque-client-wasm.sh public/opaque services/account/src
       - name: Publish generated npm lockfile for deterministic CI installs
         uses: actions/upload-artifact@v4
         with:
