@@ -10,7 +10,7 @@ import {
   rollbackRecoveryCheckpoint,
   getSavedRecoveryKey,
 } from "../backup-runtime";
-import { createDropboxBackupSession, DROPBOX_CLIENT_ID, requestDropboxIdentityChallenge, verifyDropboxIdentity, type DropboxBackupSession } from "../backup-service";
+import { createDropboxBackupSession, DROPBOX_CLIENT_ID, requestDropboxIdentityChallenge, type DropboxBackupSession } from "../backup-service";
 import { generateBackupRecoveryKey } from "../../../../packages/features/backup";
 
 type BackupEntry = { name: string; path: string; serverModified: string; size: number };
@@ -109,8 +109,7 @@ export function BackupPanel() {
       next = await openSession();
       const proof = await next.client.completeAuthorization(callback.code, callback.state);
       if (!proof) throw new Error("dropbox_identity_proof_missing");
-      const identity = await verifyDropboxIdentity(next.accountServiceUrl, proof);
-      await next.client.commitIdentityAuthorization(proof.transactionId);
+      const identity = await next.client.verifyIdentityProof(proof, next.accountServiceUrl);
       await next.vault.set("sam-travels.account.dropbox-id.v1", identity.accountId);
       await next.vault.set("sam-travels.account.session.v1", JSON.stringify({
         sessionToken: identity.sessionToken,
