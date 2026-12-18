@@ -20,6 +20,9 @@ jwks.listen(8788,"0.0.0.0");
 const worker=spawn("npx",["wrangler","dev","--local","--ip","0.0.0.0","--port","8787","--config","services/account/wrangler.toml"],{cwd:new URL("../",import.meta.url),stdio:["ignore","pipe","pipe"],env:process.env});
 let output="";worker.stdout.on("data",x=>output+=x.toString());worker.stderr.on("data",x=>output+=x.toString());
 try{
+ const install=spawn("gradle",["-p","android",":app:installDebug",":app:installDebugAndroidTest"],{stdio:"inherit"});
+ const installCode=await new Promise((resolve,reject)=>{install.on("error",reject);install.on("exit",resolve);});
+ if(installCode!==0)throw Error("Could not install Android target and instrumentation APKs: "+installCode);
  let ready=false;
  for(let i=0;i<90;i++){if(worker.exitCode!==null)throw Error("Wrangler exited: "+output);try{const r=await fetch("http://127.0.0.1:8787/identity/challenge",{method:"POST",headers:{Origin:"https://localhost"},body:"{}"});if(r.status===200){ready=true;break;}}catch{}await delay(1000);}
  if(!ready)throw Error("Local account Worker failed to start: "+output);
