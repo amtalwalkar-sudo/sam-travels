@@ -63,7 +63,7 @@ class DriverFinancialPanelExecutorRejectionTest {
                 val views = allViews(root)
                 fare = views.filterIsInstance<EditText>().single { it.hint == "Fare (₹)" }
                 submit = views.filterIsInstance<Button>().single { it.text == "Submit trip financials" }
-                status = views.filterIsInstance<TextView>().last()
+                status = views.filterIsInstance<TextView>().single { it.contentDescription == "Trip financial status" }
                 fare.setText("0")
             }
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
