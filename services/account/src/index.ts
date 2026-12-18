@@ -227,7 +227,6 @@ export class AccountState {
     }
     return new Response("not_found", { status: 404 });
   }
-
 }
 
 export default {
