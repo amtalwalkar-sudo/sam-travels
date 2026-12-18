@@ -52,7 +52,8 @@ export async function handleAccountKeyAccess(
   try {
     const vault = new WorkerSecretAccountKeyVault(config);
     // Fail closed before consuming the grant if the wrapping secret is missing.
-    const candidate = await bootstrapAccountKey(vault, accountId);
+    const candidate = await state.storage.get<EnvelopeRecord>(ENVELOPE_KEY)
+      ? undefined : await bootstrapAccountKey(vault, accountId);
     const grantDigest = await digest(body.grant);
     const result = await state.storage.transaction(async txn => {
       const grant = await txn.get<GrantRecord>(GRANT_KEY);
@@ -62,6 +63,7 @@ export async function handleAccountKeyAccess(
       await txn.delete(GRANT_KEY);
       let record = await txn.get<EnvelopeRecord>(ENVELOPE_KEY);
       if (!record) {
+        if (!candidate) return { error: "account_key_bootstrap_unavailable" } as const;
         record = { envelope: candidate, createdAt: Date.now() };
         await txn.put(ENVELOPE_KEY, record);
       }
