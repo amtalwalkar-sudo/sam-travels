@@ -49,6 +49,20 @@ function fixture() {
 }
 
 describe("production account OPAQUE Durable Object handler", () => {
+  it("reports whether the account has a registered PIN without exposing the registration record", async () => {
+    const { state, storage, opaque } = fixture();
+    const empty = await handleOpaqueAccountRequest(
+      state, serverSetup, request("/opaque/status", {}), "/opaque/status", opaque,
+    );
+    await expect(empty.json()).resolves.toEqual({ registered: false });
+    await storage.put("opaque:registrationRecord", "private-registration-record");
+    const registered = await handleOpaqueAccountRequest(
+      state, serverSetup, request("/opaque/status", {}), "/opaque/status", opaque,
+    );
+    await expect(registered.json()).resolves.toEqual({ registered: true });
+    expect(JSON.stringify(await registered.json())).not.toContain("private-registration-record");
+  });
+
   it("stores a single registration and completes a single-use login challenge", async () => {
     const { state, storage, opaque } = fixture();
     const registrationStart = await handleOpaqueAccountRequest(
