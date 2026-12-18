@@ -93,10 +93,10 @@ export function createOpaqueAndroidWebViewProof() {
       if (!/^\d{6}$/.test(pin) || !/^[a-zA-Z0-9_-]{1,64}$/.test(accountId)) {
         throw new Error("invalid_opaque_android_proof_input");
       }
+      const vault = createCredentialVault();
       const stored = await vault.get(proofServerPrefix + accountId);
       if (!stored) throw new Error("opaque_android_proof_registration_missing");
       const serverState = JSON.parse(stored) as { serverSetup: string; registrationRecord: string };
-      const vault = createCredentialVault();
       const opaque = await loadPinnedOpaqueClient();
       const started = opaque.startClientLogin({ password: pin });
       const server = opaque.startServerLogin({
