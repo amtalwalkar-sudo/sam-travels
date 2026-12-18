@@ -112,7 +112,8 @@ export class DropboxOpaqueAccountClient {
       "opaque/login/finish",
       { challengeId: challenge.challengeId, finishLoginRequest: finished.finishLoginRequest },
     );
-    this.pinChangeGrant = typeof authenticated.pinChangeGrant === "string" ? authenticated.pinChangeGrant : undefined;\n    if (typeof authenticated.authorizationGrant !== "string" ||
+    this.pinChangeGrant = typeof authenticated.pinChangeGrant === "string" ? authenticated.pinChangeGrant : undefined;
+    if (typeof authenticated.authorizationGrant !== "string" ||
         !/^[A-Za-z0-9_-]{43}$/.test(authenticated.authorizationGrant)) {
       throw new Error("account_key_authorization_grant_missing");
     }
