@@ -42,7 +42,7 @@ export function DeviceManagementPanel({ session, onMessage }: {
     try {
       const client = await createDropboxOpaqueAccountClient(session);
       await client.revokeDevice(device.deviceId);
-      onMessage(device.label + " was revoked. Its account session can no longer access this account.");
+      onMessage(device.label + " was revoked. Its account Worker session is blocked; keys or backup files already stored on that device cannot be remotely erased.");
       const result = await client.listDevices();
       setDevices(result.devices);
     } catch (error) {
@@ -57,7 +57,7 @@ export function DeviceManagementPanel({ session, onMessage }: {
         <h3 id="account-devices-heading">Devices</h3>
         <button className="backup-secondary" disabled={busy} onClick={() => void refresh()}>Refresh devices</button>
       </div>
-      <p className="backup-empty">Each enrolled installation has its own account access. Revoking a device blocks its account session without changing your PIN, account recovery key, or backups.</p>
+      <p className="backup-empty">Devices are registered separately. Revoking one blocks its bound account Worker session without changing your PIN, account recovery key, or backups. It cannot remotely erase an ARK or backup files already stored on that device.</p>
       {devices.length === 0 ? <p className="backup-empty">No enrolled devices were found.</p> : devices.map(device => (
         <div className="backup-checkpoint" key={device.deviceId}>
           <div>
