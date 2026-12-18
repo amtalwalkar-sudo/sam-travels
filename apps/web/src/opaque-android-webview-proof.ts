@@ -59,13 +59,12 @@ async function loadPinnedOpaqueClient(): Promise<OpaqueClient> {
  * The local peer state is deliberately non-production test data.
  */
 export function createOpaqueAndroidWebViewProof() {
-  const vault = createCredentialVault();
-
   return {
     async register(pin: string, accountId: string): Promise<{ registered: boolean; secureVaultWrite: boolean }> {
       if (!/^\d{6}$/.test(pin) || !/^[a-zA-Z0-9_-]{1,64}$/.test(accountId)) {
         throw new Error("invalid_opaque_android_proof_input");
       }
+      const vault = createCredentialVault();
       const opaque = await loadPinnedOpaqueClient();
       const serverSetup = opaque.createServerSetup();
       const started = opaque.startClientRegistration({ password: pin });
@@ -97,6 +96,7 @@ export function createOpaqueAndroidWebViewProof() {
       const stored = await vault.get(proofServerPrefix + accountId);
       if (!stored) throw new Error("opaque_android_proof_registration_missing");
       const serverState = JSON.parse(stored) as { serverSetup: string; registrationRecord: string };
+      const vault = createCredentialVault();
       const opaque = await loadPinnedOpaqueClient();
       const started = opaque.startClientLogin({ password: pin });
       const server = opaque.startServerLogin({
@@ -123,6 +123,7 @@ export function createOpaqueAndroidWebViewProof() {
     },
 
     async clear(accountId: string): Promise<void> {
+      const vault = createCredentialVault();
       await vault.remove(proofCredentialPrefix + accountId);
       await vault.remove(proofServerPrefix + accountId);
     },
