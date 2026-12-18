@@ -105,7 +105,9 @@ export async function handleOpaqueAccountRequest(
         });
         if (!challenge) return json({ error: "challenge_expired_or_consumed" }, 409);
         opaque.finishServerLogin({ serverLoginState: challenge.serverLoginState, finishLoginRequest });
-        return json({ authenticated: true });
+        const { issueOpaqueAccountKeyGrant } = await import("./account-key-access");
+        const authorizationGrant = await issueOpaqueAccountKeyGrant(state);
+        return json({ authenticated: true, authorizationGrant, grantExpiresInMs: 60_000 });
       }
       return json({ error: "not_found" }, 404);
     } catch {
