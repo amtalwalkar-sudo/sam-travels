@@ -95,9 +95,16 @@ export async function handleAccountDeviceRequest(
 
   if (path === "/devices/authorize") {
     const deviceId = new URL(request.url).searchParams.get("deviceId") ?? "";
-    const devices = await state.storage.get<AccountDevice[]>(DEVICES_KEY) ?? [];
-    const device = devices.find(item => item.deviceId === deviceId && item.status === "active");
-    return device ? json({ active: true }) : json({ error: "device_revoked_or_unknown" }, 403);
+    const active = await state.storage.transaction(async txn => {
+      const devices = await txn.get<AccountDevice[]>(DEVICES_KEY) ?? [];
+      const device = devices.find(item => item.deviceId === deviceId && item.status === "active");
+      if (!device) return false;
+      await txn.put(DEVICES_KEY, devices.map(item => item.deviceId === deviceId
+        ? { ...item, lastSeenAt: Date.now() }
+        : item));
+      return true;
+    });
+    return active ? json({ active: true }) : json({ error: "device_revoked_or_unknown" }, 403);
   }
 
   return json({ error: "not_found" }, 404);
