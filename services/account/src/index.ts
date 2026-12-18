@@ -24,6 +24,9 @@ export type AccountIdentityEnv = AccountKeyVaultConfig & {
 };
 
 type ChallengeRecord = { nonce: string; expiresAt: number; consumed: boolean };
+type SessionRecord = { accountId: string; expiresAt: number };
+type OpaqueLoginChallenge = { serverLoginState: string; expiresAt: number };
+type OpaqueRateWindow = { startedAt: number; count: number };
 type OidcHeader = { alg?: unknown; kid?: unknown; typ?: unknown };
 type OidcClaims = {
   iss?: unknown;
@@ -41,6 +44,7 @@ const DROPBOX_ISSUER = "https://www.dropbox.com";
 const DROPBOX_JWKS = "https://www.dropbox.com/.well-known/jwks";
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const MAX_TOKEN_LENGTH = 16_384;
+const ACCOUNT_SESSION_TTL_MS = 15 * 60 * 1000;
 
 function json(body: unknown, status: number, origin: string, allowed: boolean): Response {
   const headers = new Headers({
@@ -79,6 +83,19 @@ function randomBase64Url(byteLength: number): string {
 
 async function challengeObject(env: AccountIdentityEnv, transactionId: string): Promise<DurableObjectStub> {
   return env.ACCOUNT_STATE.get(env.ACCOUNT_STATE.idFromName("identity-challenge:" + transactionId));
+}
+
+function accountObject(env: AccountIdentityEnv, accountId: string): DurableObjectStub {
+  return env.ACCOUNT_STATE.get(env.ACCOUNT_STATE.idFromName("account:" + accountId));
+}
+
+function accountSessionObject(env: AccountIdentityEnv, tokenHash: string): DurableObjectStub {
+  return env.ACCOUNT_STATE.get(env.ACCOUNT_STATE.idFromName("account-session:" + tokenHash));
+}
+
+async function sessionDigest(token: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
 async function readChallenge(env: AccountIdentityEnv, transactionId: string): Promise<ChallengeRecord | undefined> {
@@ -154,6 +171,24 @@ export class AccountState {
 
   async fetch(request: Request): Promise<Response> {
     const path = new URL(request.url).pathname;
+    if (path === "/session/create" && request.method === "POST") {
+      const input = await request.json() as { accountId?: unknown; expiresAt?: unknown } | null;
+      if (!input || typeof input.accountId !== "string" || !/^dbid:[A-Za-z0-9_-]{8,}$/.test(input.accountId) ||
+          typeof input.expiresAt !== "number" || input.expiresAt <= Date.now() ||
+          input.expiresAt > Date.now() + ACCOUNT_SESSION_TTL_MS + 5_000) {
+        return new Response("invalid_session", { status: 400 });
+      }
+      await this.state.storage.put("session", { accountId: input.accountId, expiresAt: input.expiresAt } satisfies SessionRecord);
+      return new Response(null, { status: 204 });
+    }
+    if (path === "/session/resolve" && request.method === "POST") {
+      const session = await this.state.storage.get<SessionRecord>("session");
+      if (!session || session.expiresAt <= Date.now()) {
+        if (session) await this.state.storage.delete("session");
+        return new Response("session_unavailable", { status: 401 });
+      }
+      return Response.json({ accountId: session.accountId }, { headers: { "Cache-Control": "no-store" } });
+    }
     if (path === "/create" && request.method === "POST") {
       const input = await request.json() as ChallengeRecord;
       if (!input || typeof input.nonce !== "string" || typeof input.expiresAt !== "number") {
@@ -192,7 +227,7 @@ export default {
         ? new Response(null, { status: 204, headers: {
             "Access-Control-Allow-Origin": origin,
             "Access-Control-Allow-Methods": "POST, OPTIONS",
-            "Access-Control-Allow-Headers": "Content-Type",
+            "Access-Control-Allow-Headers": "Content-Type, Authorization",
             "Access-Control-Max-Age": "600",
             "Vary": "Origin",
           } })
@@ -202,11 +237,34 @@ export default {
     if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405, origin, true);
 
     const path = new URL(request.url).pathname;
-    if (path !== "/identity/challenge" && path !== "/identity/verify") {
+    const opaqueRoute = /^\/opaque\/(registration\/start|registration\/finish|login\/start|login\/finish)$/.test(path);
+    if (!opaqueRoute && path !== "/identity/challenge" && path !== "/identity/verify") {
       return json({ error: "not_found" }, 404, origin, true);
     }
     if (!env.DROPBOX_CLIENT_ID || !env.ACCOUNT_STATE) {
       return json({ error: "service_not_configured" }, 503, origin, true);
+    }
+    if (opaqueRoute) {
+      if (!env.OPAQUE_SERVER_SETUP) return json({ error: "opaque_service_not_configured" }, 503, origin, true);
+      const authorization = request.headers.get("Authorization") ?? "";
+      const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+      if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return json({ error: "account_session_required" }, 401, origin, true);
+      const tokenHash = await sessionDigest(token);
+      const sessionResponse = await accountSessionObject(env, tokenHash).fetch(new Request("https://account-session/resolve", { method: "POST" }));
+      if (!sessionResponse.ok) return json({ error: "account_session_expired" }, 401, origin, true);
+      const session = await sessionResponse.json() as { accountId?: unknown };
+      if (typeof session.accountId !== "string" || !/^dbid:[A-Za-z0-9_-]{8,}$/.test(session.accountId)) {
+        return json({ error: "account_session_invalid" }, 401, origin, true);
+      }
+      const stub = accountObject(env, session.accountId);
+      const target = new URL(path + "?account=" + encodeURIComponent(session.accountId), "https://account-state.internal");
+      const response = await stub.fetch(new Request(target, request));
+      const headers = new Headers(response.headers);
+      headers.set("Access-Control-Allow-Origin", origin);
+      headers.set("Access-Control-Allow-Methods", "POST, OPTIONS");
+      headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
+      headers.set("Vary", "Origin");
+      return new Response(response.body, { status: response.status, headers });
     }
 
     if (path === "/identity/challenge") {
@@ -249,6 +307,15 @@ export default {
     if (!await consumeChallenge(env, input.transactionId, challenge.nonce)) {
       return json({ error: "identity_challenge_expired_or_used" }, 401, origin, true);
     }
-    return json({ accountId, verifiedAt: new Date().toISOString() }, 200, origin, true);
+    const sessionToken = randomBase64Url(32);
+    const expiresAt = Date.now() + ACCOUNT_SESSION_TTL_MS;
+    const tokenHash = await sessionDigest(sessionToken);
+    const sessionStored = await accountSessionObject(env, tokenHash).fetch(new Request("https://account-session/create", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accountId, expiresAt }),
+    }));
+    if (!sessionStored.ok) return json({ error: "account_session_unavailable" }, 503, origin, true);
+    return json({ accountId, sessionToken, expiresAt, verifiedAt: new Date().toISOString() }, 200, origin, true);
   },
 };
