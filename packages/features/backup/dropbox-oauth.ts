@@ -122,7 +122,7 @@ export class DropboxBackupClient {
   async verifyIdentityProof(
     proof: DropboxIdentityProof,
     accountServiceUrl: string,
-  ): Promise<{ accountId: string; sessionToken: string; expiresAt: number }> {
+  ): Promise<{ accountId: string; sessionToken: string; expiresAt: number; verifiedAt: string }> {
     const staged = this.pendingIdentityTokens;
     if (!staged || staged.transactionId !== proof.transactionId) {
       throw new Error("dropbox_identity_authorization_not_pending");
@@ -138,13 +138,13 @@ export class DropboxBackupClient {
       credentials: "omit",
       body: JSON.stringify({ transactionId: proof.transactionId, idToken: proof.idToken }),
     });
-    const result = await responseJson<{ accountId: string; sessionToken: string; expiresAt: number }>(response);
+    const result = await responseJson<{ accountId: string; sessionToken: string; expiresAt: number; verifiedAt?: string }>(response);
     if (!/^dbid:[A-Za-z0-9_-]{8,}$/.test(result.accountId) ||
         !/^[A-Za-z0-9_-]{43}$/.test(result.sessionToken) ||
-        !Number.isFinite(result.expiresAt) || result.expiresAt <= Date.now()) {
+        !Number.isFinite(result.expiresAt) || result.expiresAt <= Date.now() ||\n        typeof result.verifiedAt !== "string" || !Number.isFinite(Date.parse(result.verifiedAt))) {
       throw new Error("dropbox_account_session_invalid");
     }
-    return result;
+    return { ...result, verifiedAt: result.verifiedAt };
   }
 
   async discardIdentityAuthorization(transactionId?: string): Promise<void> {
