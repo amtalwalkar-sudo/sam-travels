@@ -68,7 +68,11 @@ export async function handleAccountKeyAccess(
       const ark = await vault.unwrapAccountKey(record.envelope, {
         accountId, purpose: "sam-travels-account-recovery-key",
       });
-      return { ark: encode(ark) } as const;
+      try {
+        return { ark: encode(ark) } as const;
+      } finally {
+        ark.fill(0);
+      }
     });
     if ("error" in result) return Response.json({ error: result.error }, { status: 401 });
     return Response.json({ accountRecoveryKey: result.ark }, {
