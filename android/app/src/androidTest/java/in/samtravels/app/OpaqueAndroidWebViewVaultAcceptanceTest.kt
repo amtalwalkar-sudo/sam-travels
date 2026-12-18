@@ -86,7 +86,8 @@ class OpaqueAndroidWebViewVaultAcceptanceTest {
         try {
             val (first, firstWebView) = launchActivity()
             firstActivity = first
-            assumeTrue("Android OPAQUE proof is enabled only in pull-request CI builds", evaluate(firstWebView, "!!window.__opaqueAndroidWebViewProof") == "true")
+            assumeTrue("Android OPAQUE proof is enabled only in pull-request CI builds", evaluate(firstWebView, "window.__opaqueAndroidProofBuild === true") == "true")
+            assertTrue("Android OPAQUE proof hook must load in the test build", evaluate(firstWebView, "!!window.__opaqueAndroidWebViewProof") == "true")
             assertTrue(
                 "Proof must run in the native Capacitor WebView",
                 evaluate(firstWebView, "window.Capacitor?.isNativePlatform?.() === true") == "true",
