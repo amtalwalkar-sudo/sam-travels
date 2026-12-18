@@ -56,6 +56,7 @@ describe("account Worker Dropbox identity and Durable Object session", () => {
       method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: "{}",
     }), env);
     expect(challengeResponse.status).toBe(200);
+    expect(challengeResponse.headers.get("Access-Control-Allow-Origin")).toBe(origin);
     const challenge = await challengeResponse.json() as { transactionId: string; nonce: string };
     const idToken = await makeIdentityToken(pair.privateKey, challenge.nonce);
     const verifyRequest = () => new Request("https://account.test/identity/verify", {
