@@ -141,7 +141,8 @@ export class DropboxBackupClient {
     const result = await responseJson<{ accountId: string; sessionToken: string; expiresAt: number; verifiedAt?: string }>(response);
     if (!/^dbid:[A-Za-z0-9_-]{8,}$/.test(result.accountId) ||
         !/^[A-Za-z0-9_-]{43}$/.test(result.sessionToken) ||
-        !Number.isFinite(result.expiresAt) || result.expiresAt <= Date.now() ||\n        typeof result.verifiedAt !== "string" || !Number.isFinite(Date.parse(result.verifiedAt))) {
+        !Number.isFinite(result.expiresAt) || result.expiresAt <= Date.now() ||
+        typeof result.verifiedAt !== "string" || !Number.isFinite(Date.parse(result.verifiedAt))) {
       throw new Error("dropbox_account_session_invalid");
     }
     return { ...result, verifiedAt: result.verifiedAt };
