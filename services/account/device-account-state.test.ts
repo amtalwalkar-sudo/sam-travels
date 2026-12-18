@@ -37,6 +37,12 @@ describe("account-scoped device registry", () => {
     await expect(listed.json()).resolves.toMatchObject({
       devices: [{ deviceId, label: "Android app", status: "active" }],
     });
+    const activeAuthorization = await handleAccountDeviceRequest(
+      state,
+      new Request("https://account-state.internal/devices/authorize?account=" + encodeURIComponent(accountId) + "&deviceId=" + deviceId, { method: "POST", body: "{}" }),
+      "/devices/authorize",
+    );
+    expect(activeAuthorization.status).toBe(200);
 
     const revoked = await handleAccountDeviceRequest(state, request("/devices/revoke", { deviceId }), "/devices/revoke");
     await expect(revoked.json()).resolves.toEqual({ revoked: true, alreadyRevoked: false });
@@ -44,7 +50,9 @@ describe("account-scoped device registry", () => {
     await expect(repeatedRevoke.json()).resolves.toEqual({ revoked: true, alreadyRevoked: true });
 
     const authorization = await handleAccountDeviceRequest(
-      state, request("/devices/authorize"), "/devices/authorize",
+      state,
+      new Request("https://account-state.internal/devices/authorize?account=" + encodeURIComponent(accountId) + "&deviceId=" + deviceId, { method: "POST", body: "{}" }),
+      "/devices/authorize",
     );
     expect(authorization.status).toBe(403);
   });
