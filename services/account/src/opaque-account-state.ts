@@ -198,9 +198,20 @@ export async function handleOpaqueAccountRequest(
           return true;
         });
         if (!reserved) return json({ error: "recovery_rate_limited_or_already_pending" }, 429);
-        const registrationResponse = opaque.createServerRegistrationResponse({
-          serverSetup, userIdentifier: accountId, registrationRequest,
-        }).registrationResponse;
+        let registrationResponse: string;
+        try {
+          registrationResponse = opaque.createServerRegistrationResponse({
+            serverSetup, userIdentifier: accountId, registrationRequest,
+          }).registrationResponse;
+        } catch (error) {
+          await state.storage.transaction(async txn => {
+            const current = await txn.get<PinRecovery>("pin:recovery");
+            if (current?.id === recoveryId && current.status === "pending") {
+              await txn.put("pin:recovery", { ...current, status: "cancelled" });
+            }
+          });
+          throw error;
+        }
         const recovery = await state.storage.transaction(async txn => {
           const current = await txn.get<PinRecovery>("pin:recovery");
           if (!current || current.id !== recoveryId || current.status !== "pending") return null;
