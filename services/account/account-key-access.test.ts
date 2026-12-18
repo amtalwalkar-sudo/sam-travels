@@ -94,7 +94,7 @@ describe("OPAQUE-authorized account-key access", () => {
       accountId: "dbid:account12345678", purpose: "sam-travels-account-recovery-key",
     });
     ark.fill(0);
-    const corrupted = { ...envelope, ciphertext: envelope.ciphertext.slice(0, -1) + (envelope.ciphertext.endsWith("A") ? "B" : "A") };
+    const corrupted = { ...envelope, ciphertext: (envelope.ciphertext.startsWith("A") ? "B" : "A") + envelope.ciphertext.slice(1) };
     await account.storage.put("account:key-envelope", { envelope: corrupted, createdAt: Date.now() });
     const grant = await issueOpaqueAccountKeyGrant(account);
     const response = await handleAccountKeyAccess(account, env, request("dbid:account12345678", grant));
