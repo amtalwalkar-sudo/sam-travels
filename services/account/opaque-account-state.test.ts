@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { handleOpaqueAccountRequest, type OpaqueServerRuntime } from "./src/opaque-account-state";
 import type { DurableObjectState, DurableObjectStorage, DurableObjectTransaction } from "./src/index";
+import { handleAccountKeyAccess } from "./src/account-key-access";
 
 class MemoryStorage implements DurableObjectStorage {
   values = new Map<string, unknown>();
@@ -104,6 +105,17 @@ describe("production account OPAQUE Durable Object handler", () => {
     expect(loginResult.authenticated).toBe(true);
     expect(loginResult.authorizationGrant).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(loginResult.grantExpiresInMs).toBe(60_000);
+
+    const access = await handleAccountKeyAccess(state, {
+      ACCOUNT_KEY_WRAPPING_SECRET: base64Url(crypto.getRandomValues(new Uint8Array(32))),
+      ACCOUNT_KEY_WRAPPING_KEY_ID: "account-wrap-v1",
+    }, new Request("https://account-state.internal/account-key/access?account=" + encodeURIComponent(accountId), {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ grant: loginResult.authorizationGrant }),
+    }));
+    expect(access.status).toBe(200);
+    const recovered = await access.json() as { accountRecoveryKey: string };
+    expect(recovered.accountRecoveryKey).toMatch(/^[A-Za-z0-9_-]{43}$/);
 
     const replay = await handleOpaqueAccountRequest(
       state, serverSetup, request("/opaque/login/finish", {
