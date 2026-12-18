@@ -29,6 +29,11 @@ const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "--host
 let browser;
 let uploadedBytes;
 let uploadedPath;
+let accountPinRegistered = false;
+let activePin = "";
+let accountDevices = [{ deviceId: "22222222-2222-4222-8222-222222222222", label: "Previous browser", status: "active", createdAt: Date.now() - 86_400_000, lastSeenAt: Date.now() - 3_600_000 }];
+const currentDeviceId = "11111111-1111-4111-8111-111111111111";
+const accountArk = "K".repeat(43);
 let failedUploadAttemptsRemaining = 3;
 let tokenAttempts = 0;
 let releaseFirstToken;
@@ -72,6 +77,32 @@ try {
   page.on("pageerror", error => console.log("[backup-acceptance] page error:", error.message));
   page.on("console", message => { if (message.type() === "error") console.log("[backup-acceptance] browser console error:", message.text()); });
 
+  await page.route("**/opaque/opaque.js", async route => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/javascript",
+      body: `
+        window.__mockActivePin = "";
+        window.__mockPendingPin = "";
+        export default async function initialize() { return true; }
+        export function startClientRegistration({ password }) {
+          return { clientRegistrationState: password, registrationRequest: "register:" + password };
+        }
+        export function finishClientRegistration({ clientRegistrationState }) {
+          window.__mockPendingPin = clientRegistrationState;
+          return { registrationRecord: "record:" + clientRegistrationState, exportKey: "export:" + clientRegistrationState };
+        }
+        export function startClientLogin({ password }) {
+          return { clientLoginState: password, startLoginRequest: "login:" + password };
+        }
+        export function finishClientLogin({ clientLoginState }) {
+          if (clientLoginState !== window.__mockActivePin) return null;
+          return { finishLoginRequest: "finish:" + clientLoginState, exportKey: "export:" + clientLoginState };
+        }
+      `,
+    });
+  });
+
   await page.route("https://account.example/**", async (route) => {
     if (route.request().method() === "OPTIONS") {
       await route.fulfill({ status: 204, headers: corsHeaders });
@@ -105,6 +136,82 @@ try {
           verifiedAt: new Date().toISOString(),
         }),
       });
+      return;
+    }
+    if (url.pathname === "/devices/register") {
+      const registration = JSON.parse(route.request().postData() || "{}");
+      const publicKey = JSON.parse(registration.publicKey || "{}");
+      assert.equal(publicKey.kty, "EC");
+      assert.equal(publicKey.crv, "P-256");
+      if (!accountDevices.some(device => device.deviceId === currentDeviceId)) {
+        accountDevices.push({ deviceId: currentDeviceId, label: registration.label, status: "active", createdAt: Date.now(), lastSeenAt: Date.now() });
+      }
+      await route.fulfill({ status: 200, headers: corsHeaders, contentType: "application/json", body: JSON.stringify({ deviceId: currentDeviceId }) });
+      return;
+    }
+    if (url.pathname === "/devices/list") {
+      await route.fulfill({ status: 200, headers: corsHeaders, contentType: "application/json", body: JSON.stringify({ devices: accountDevices }) });
+      return;
+    }
+    if (url.pathname === "/devices/revoke") {
+      const input = JSON.parse(route.request().postData() || "{}");
+      accountDevices = accountDevices.map(device => device.deviceId === input.deviceId ? { ...device, status: "revoked", revokedAt: Date.now() } : device);
+      await route.fulfill({ status: 200, headers: corsHeaders, contentType: "application/json", body: JSON.stringify({ revoked: true, alreadyRevoked: false }) });
+      return;
+    }
+    if (url.pathname === "/opaque/status") {
+      await route.fulfill({ status: 200, headers: corsHeaders, contentType: "application/json", body: JSON.stringify({ registered: accountPinRegistered }) });
+      return;
+    }
+    if (url.pathname === "/opaque/registration/start" || url.pathname === "/opaque/pin-change/start" || url.pathname === "/pin/recovery/start") {
+      await route.fulfill({
+        status: 200, headers: corsHeaders, contentType: "application/json",
+        body: JSON.stringify({
+          challengeId: "33333333-3333-4333-8333-333333333333",
+          recoveryId: "44444444-4444-4444-8444-444444444444",
+          registrationResponse: "mock-registration-response",
+          cooldownEndsAt: Date.now() + 24 * 60 * 60 * 1000,
+        }),
+      });
+      return;
+    }
+    if (url.pathname === "/opaque/registration/finish") {
+      const input = JSON.parse(route.request().postData() || "{}");
+      activePin = String(input.registrationRecord || "").replace(/^record:/, "");
+      accountPinRegistered = true;
+      await route.fulfill({ status: 200, headers: corsHeaders, contentType: "application/json", body: JSON.stringify({ registered: true }) });
+      return;
+    }
+    if (url.pathname === "/opaque/pin-change/finish") {
+      const input = JSON.parse(route.request().postData() || "{}");
+      activePin = String(input.registrationRecord || "").replace(/^record:/, "");
+      await route.fulfill({ status: 200, headers: corsHeaders, contentType: "application/json", body: JSON.stringify({ changed: true }) });
+      return;
+    }
+    if (url.pathname === "/opaque/login/start") {
+      await route.fulfill({ status: 200, headers: corsHeaders, contentType: "application/json", body: JSON.stringify({ challengeId: "55555555-5555-4555-8555-555555555555", loginResponse: "mock-login-response" }) });
+      return;
+    }
+    if (url.pathname === "/opaque/login/finish") {
+      await route.fulfill({ status: 200, headers: corsHeaders, contentType: "application/json", body: JSON.stringify({ authenticated: true, authorizationGrant: "G".repeat(43), pinChangeGrant: "P".repeat(43) }) });
+      return;
+    }
+    if (url.pathname === "/account-key/access") {
+      await route.fulfill({ status: 200, headers: corsHeaders, contentType: "application/json", body: JSON.stringify({ accountRecoveryKey: accountArk }) });
+      return;
+    }
+    if (url.pathname === "/pin/recovery/status") {
+      await route.fulfill({ status: 200, headers: corsHeaders, contentType: "application/json", body: JSON.stringify({ status: "none" }) });
+      return;
+    }
+    if (url.pathname === "/pin/recovery/cancel") {
+      await route.fulfill({ status: 200, headers: corsHeaders, contentType: "application/json", body: JSON.stringify({ cancelled: true }) });
+      return;
+    }
+    if (url.pathname === "/pin/recovery/complete") {
+      const input = JSON.parse(route.request().postData() || "{}");
+      activePin = String(input.registrationRecord || "").replace(/^record:/, "");
+      await route.fulfill({ status: 200, headers: corsHeaders, contentType: "application/json", body: JSON.stringify({ recovered: true }) });
       return;
     }
     await route.fulfill({ status: 404, body: "unmocked_account_service" });
@@ -268,6 +375,26 @@ try {
   await page.waitForFunction(() => !window.location.search.includes("code="));
   await page.waitForFunction(() => document.querySelector(".backup-heading .pill.good")?.textContent?.includes("CONNECTED"));
   await assertVisibleControlsAccessible(page, "Connected Dropbox backup controls");
+  const backupButton = page.getByRole("button", { name: "Back up now", exact: true });
+  assert.equal(await backupButton.isDisabled(), true, "backup must remain gated until the account PIN is set up");
+  await page.getByLabel("New six-digit PIN", { exact: true }).fill("135790");
+  await page.getByRole("button", { name: "Set up account PIN", exact: true }).click();
+  await page.getByText("Account PIN created and account unlocked on this device.", { exact: true }).waitFor();
+  await page.getByText("Previous browser", { exact: true }).waitFor();
+  const previousDevice = page.locator(".backup-checkpoint").filter({ hasText: "Previous browser" });
+  await previousDevice.getByRole("button", { name: "Revoke device", exact: true }).click();
+  await page.getByText("Previous browser was revoked. Its account session can no longer access this account.", { exact: true }).waitFor();
+  await page.getByLabel("Current PIN", { exact: true }).fill("135790");
+  await page.getByLabel("New six-digit PIN", { exact: true }).fill("246810");
+  await page.getByRole("button", { name: "Change PIN", exact: true }).click();
+  await page.getByText("PIN changed. The account recovery key and encrypted backups are unchanged.", { exact: true }).waitFor();
+  await page.getByLabel("Recovery new six-digit PIN", { exact: true }).fill("975310");
+  await page.getByRole("button", { name: "Start PIN recovery", exact: true }).click();
+  await page.getByText(/PIN recovery is pending\./).waitFor();
+  await page.getByRole("button", { name: "Cancel recovery", exact: true }).click();
+  await page.getByText("PIN recovery cancelled. Your existing PIN remains active.", { exact: true }).waitFor();
+  assert.equal(await backupButton.isEnabled(), true, "backup must be enabled after account PIN setup");
+
   const connectionMessage = await page.locator(".backup-message").innerText();
   assert.equal(
     await page.locator(".backup-heading .pill.good").getByText("CONNECTED").count(),
@@ -276,7 +403,6 @@ try {
   );
   await page.getByRole("button", { name: "Refresh history", exact: true }).click();
   await page.getByText("Dropbox is connected; no backup files exist yet.", { exact: true }).waitFor();
-  const backupButton = page.getByRole("button", { name: "Back up now", exact: true });
   const priorBackupMessage = await page.locator(".backup-message").innerText();
   await backupButton.click();
   await firstUploadStarted;
@@ -302,13 +428,6 @@ try {
   await page.getByRole("button", { name: "Apply retention", exact: true }).click();
   await page.getByText(/Retention applied\./).waitFor();
 
-  await page.getByRole("button", { name: "Show recovery key for another device", exact: true }).click();
-  const recoveryKey = await page.locator(".backup-recovery-key textarea").inputValue();
-  assert.ok(recoveryKey.length >= 24, "recovery key must be available for cross-device restore");
-  await page.getByRole("button", { name: "Copy recovery key", exact: true }).click();
-  await page.getByText("Recovery key copied.", { exact: true }).waitFor();
-  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), recoveryKey);
-  await page.getByRole("textbox", { name: "Recovery key (only needed when restoring on another device)" }).fill(recoveryKey);
   const restoreButton = page.getByRole("button", { name: "Restore selected backup", exact: true });
   assert.equal(await restoreButton.isEnabled(), false, "restore must remain disabled until explicit confirmation");
   await page.locator(".backup-confirm input").check();
@@ -339,7 +458,7 @@ try {
     "local Disconnect must complete even when remote token revocation is unavailable");
   await page.getByRole("button", { name: "Connect Dropbox", exact: true }).waitFor({ state: "visible" });
 
-  console.log("BackupPanel acceptance passed: Connect pending/failure/retry, Disconnect pending with remote-revocation failure and successful local sign-out fallback, encrypted backup upload/download, retention, recovery-key copy, restore verification and rollback.");
+  console.log("BackupPanel acceptance passed: Dropbox connect failure/retry, account PIN setup/change/recovery cancellation, device revocation, account-key-gated encrypted backup/restore, retention, and recovery checkpoint verification/rollback.");
 } finally {
   await browser?.close();
   server.kill("SIGTERM");
