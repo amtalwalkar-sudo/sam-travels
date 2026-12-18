@@ -68,6 +68,8 @@ export class DropboxOpaqueAccountClient {
         "content-type": "application/json",
         authorization: "Bearer " + this.sessionToken,
       },
+      cache: "no-store",
+      credentials: "omit",
       body: JSON.stringify(body),
     }));
   }
