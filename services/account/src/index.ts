@@ -178,8 +178,14 @@ export class AccountState {
     const path = new URL(request.url).pathname;
     if (path.startsWith("/opaque/") && request.method === "POST") {
       if (this.opaqueHandler) return this.opaqueHandler(request, path);
-      return import("./opaque-account-state").then(({ handleOpaqueAccountRequest }) =>
-        handleOpaqueAccountRequest(this.state, this.env.OPAQUE_SERVER_SETUP, request, path));
+      return Promise.all([
+        import("./opaque-account-state"),
+        import("./opaque-worker-runtime"),
+      ]).then(async ([handler, runtime]) =>
+        handler.handleOpaqueAccountRequest(
+          this.state, this.env.OPAQUE_SERVER_SETUP, request, path,
+          await runtime.getOpaqueServerRuntime(),
+        ));
     }
     if (path === "/session/create" && request.method === "POST") {
       const input = await request.json() as { accountId?: unknown; expiresAt?: unknown } | null;
