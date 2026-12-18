@@ -15,6 +15,7 @@ export function AccountPinPanel({ session, onMessage, onAccountReady }: {
   const [statusError, setStatusError] = useState("");
   const [currentPin, setCurrentPin] = useState("");
   const [newPin, setNewPin] = useState("");
+  const [recoveryPin, setRecoveryPin] = useState("");
   const [pinRecovery, setPinRecovery] = useState<RecoveryStatus | null>(null);
 
   async function withOpaqueClient<T>(action: (client: DropboxOpaqueAccountClient) => Promise<T>): Promise<T> {
@@ -75,7 +76,7 @@ export function AccountPinPanel({ session, onMessage, onAccountReady }: {
         ? client.changePin(currentPin, newPin)
         : client.registerPin(newPin));
       setCurrentPin("");
-      setNewPin("");
+      setRecoveryPin("");
       setRegistered(true);
       setUnlocked(true);
       onAccountReady?.(true);
@@ -95,9 +96,9 @@ export function AccountPinPanel({ session, onMessage, onAccountReady }: {
       if (typeof identity.verifiedAt !== "number" || Date.now() - identity.verifiedAt > 5 * 60_000 || identity.verifiedAt > Date.now()) {
         throw new Error("Dropbox ownership must be re-verified immediately before starting PIN recovery. Select Re-verify Dropbox ownership, then start recovery again.");
       }
-      const result = await withOpaqueClient(client => client.beginPinRecovery(newPin));
+      const result = await withOpaqueClient(client => client.beginPinRecovery(recoveryPin));
       setPinRecovery({ status: "pending", cooldownEndsAt: result.cooldownEndsAt, cancellable: true });
-      setNewPin("");
+      setRecoveryPin("");
       onMessage(result.warning + " Cooldown ends " + new Date(result.cooldownEndsAt).toLocaleString() + ".");
     } catch (error) {
       onMessage(error instanceof Error ? error.message : "Could not start PIN recovery");
@@ -131,7 +132,7 @@ export function AccountPinPanel({ session, onMessage, onAccountReady }: {
   async function completePinRecovery() {
     setBusy(true);
     try {
-      await withOpaqueClient(client => client.completePinRecovery(newPin));
+      await withOpaqueClient(client => client.completePinRecovery(recoveryPin));
       setPinRecovery({ status: "completed" });
       setNewPin("");
       setRegistered(true);
@@ -201,7 +202,7 @@ export function AccountPinPanel({ session, onMessage, onAccountReady }: {
         </p>
       )}
       {pinRecovery?.status === "pending" && pinRecovery.cancellable === false && (
-        <button className="backup-primary" disabled={busy || newPin.length !== 6} onClick={completePinRecovery}>Complete PIN recovery</button>
+        <button className="backup-primary" disabled={busy || recoveryPin.length !== 6} onClick={completePinRecovery}>Complete PIN recovery</button>
       )}
     </div>
   );
