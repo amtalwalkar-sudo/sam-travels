@@ -4,13 +4,17 @@ import android.content.Intent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
+import android.webkit.WebSettings
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
+@RunWith(AndroidJUnit4::class)
 /** Actual pinned OPAQUE client -> local account Worker -> SQLite Durable Object -> Android Keystore. */
 class OpaqueAndroidWebViewVaultAcceptanceTest {
     private fun findWebView(view: View): WebView? {
@@ -44,6 +48,7 @@ class OpaqueAndroidWebViewVaultAcceptanceTest {
         while (System.currentTimeMillis() < deadline) {
             instrumentation.waitForIdleSync()
             val view = findWebView(activity.window.decorView)
+            if (view != null) InstrumentationRegistry.getInstrumentation().runOnMainSync { view.settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW }
             if (view != null && evaluate(view, "document.readyState === 'complete' && !!window.__opaqueAndroidWebViewProof") == "true")
                 return activity to view
             Thread.sleep(200)
