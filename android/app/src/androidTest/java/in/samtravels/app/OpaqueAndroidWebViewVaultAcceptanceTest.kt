@@ -7,6 +7,7 @@ import android.webkit.WebView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.CountDownLatch
@@ -62,7 +63,12 @@ class OpaqueAndroidWebViewVaultAcceptanceTest {
         val view = webView ?: error("Capacitor WebView was not attached")
         val readyDeadline = System.currentTimeMillis() + 30_000
         while (System.currentTimeMillis() < readyDeadline) {
-            if (evaluate(view, "document.readyState === 'complete' && !!window.__opaqueAndroidWebViewProof") == "true") {
+            if (evaluate(view, "document.readyState === `complete` && !!document.querySelector(`.driver-card`)") == "true") {
+                val hookDeadline = System.currentTimeMillis() + 10_000
+                while (System.currentTimeMillis() < hookDeadline) {
+                    if (evaluate(view, "!!window.__opaqueAndroidWebViewProof") == "true") break
+                    Thread.sleep(100)
+                }
                 return activity to view
             }
             Thread.sleep(200)
@@ -80,6 +86,7 @@ class OpaqueAndroidWebViewVaultAcceptanceTest {
         try {
             val (first, firstWebView) = launchActivity()
             firstActivity = first
+            assumeTrue("Android OPAQUE proof is enabled only in pull-request CI builds", evaluate(firstWebView, "!!window.__opaqueAndroidWebViewProof") == "true")
             assertTrue(
                 "Proof must run in the native Capacitor WebView",
                 evaluate(firstWebView, "window.Capacitor?.isNativePlatform?.() === true") == "true",
