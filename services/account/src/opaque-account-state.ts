@@ -177,6 +177,9 @@ export async function handleOpaqueAccountRequest(
       if (path === "/pin/recovery/start") {
         const registrationRequest = field("registrationRequest");
         if (!registrationRequest) return json({ error: "invalid_registration_request" }, 400);
+        if (!await state.storage.get<string>("opaque:registrationRecord")) {
+          return json({ error: "account_pin_not_registered" }, 409);
+        }
         const now = Date.now();
         const recoveryId = crypto.randomUUID();
         const reserved = await state.storage.transaction(async txn => {
