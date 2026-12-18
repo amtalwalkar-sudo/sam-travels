@@ -72,6 +72,7 @@ internal class DriverTripFinancialPanel(
   private var submissionInFlight=false
   private val status=TextView(context).apply{
    textSize=visual.labelSp;setTextColor(visual.state("pending").text)
+   contentDescription="Trip financial status"
    importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_YES
    accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE
   }
