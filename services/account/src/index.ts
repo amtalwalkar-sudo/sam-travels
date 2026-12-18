@@ -270,7 +270,7 @@ export default {
       const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
       if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return json({ error: "account_session_required" }, 401, origin, true);
       const tokenHash = await sessionDigest(token);
-      const sessionResponse = await accountSessionObject(env, tokenHash).fetch(new Request("https://account-session/resolve", { method: "POST" }));
+      const sessionResponse = await accountSessionObject(env, tokenHash).fetch(new Request("https://account-state/session/resolve", { method: "POST" }));
       if (!sessionResponse.ok) return json({ error: "account_session_expired" }, 401, origin, true);
       const session = await sessionResponse.json() as { accountId?: unknown };
       if (typeof session.accountId !== "string" || !/^dbid:[A-Za-z0-9_-]{8,}$/.test(session.accountId)) {
@@ -330,7 +330,7 @@ export default {
     const sessionToken = randomBase64Url(32);
     const expiresAt = Date.now() + ACCOUNT_SESSION_TTL_MS;
     const tokenHash = await sessionDigest(sessionToken);
-    const sessionStored = await accountSessionObject(env, tokenHash).fetch(new Request("https://account-session/create", {
+    const sessionStored = await accountSessionObject(env, tokenHash).fetch(new Request("https://account-state/session/create", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ accountId, expiresAt }),
