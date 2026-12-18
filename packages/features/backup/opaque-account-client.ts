@@ -57,7 +57,12 @@ export class DropboxOpaqueAccountClient {
       throw new Error("dropbox_account_session_invalid");
     }
     const endpoint = new URL("/", accountServiceUrl);
-    if (endpoint.protocol !== "https:" && endpoint.hostname !== "localhost" && endpoint.hostname !== "127.0.0.1") {
+    const isLocalDevelopmentHost =
+      endpoint.hostname === "localhost" ||
+      endpoint.hostname === "127.0.0.1" ||
+      // Android Emulator routes 10.0.2.2 to the host machine's loopback interface.
+      endpoint.hostname === "10.0.2.2";
+    if (endpoint.protocol !== "https:" && !isLocalDevelopmentHost) {
       throw new Error("dropbox_account_service_url_invalid");
     }
   }
