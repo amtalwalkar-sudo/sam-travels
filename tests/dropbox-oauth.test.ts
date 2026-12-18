@@ -68,6 +68,8 @@ describe("Dropbox OAuth gateway boundary", () => {
     const session = await client.verifyIdentityProof(completed!, "https://account.example");
     expect(session.accountId).toBe("dbid:AAH4f99T0taONIb-OurWxbNQ6ywGRopQngc");
     expect(session.sessionToken).toBe("A".repeat(43));
+    expect(await client.isConnected()).toBe(false);
+    await client.commitIdentityAuthorization(transactionId);
     expect(await client.isConnected()).toBe(true);
     expect(fetcher).toHaveBeenCalledTimes(2);
     expect(fetcher.mock.calls[1][0]).toBeInstanceOf(URL);
