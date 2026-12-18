@@ -114,7 +114,7 @@ describe("Dropbox OIDC account identity worker", () => {
     const tokenDigest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifiedBody.sessionToken));
     const tokenHash = Array.from(new Uint8Array(tokenDigest), byte => byte.toString(16).padStart(2, "0")).join("");
     const sessionState = env.ACCOUNT_STATE.get(env.ACCOUNT_STATE.idFromName("account-session:" + tokenHash));
-    const validSession = await sessionState.fetch(new Request("https://account-session/resolve", { method: "POST" }));
+    const validSession = await sessionState.fetch(new Request("https://account-state/session/resolve", { method: "POST" }));
     expect(validSession.status).toBe(200);
     await expect(validSession.json()).resolves.toEqual({ accountId: verifiedBody.accountId });
     const otherSessionState = env.ACCOUNT_STATE.get(env.ACCOUNT_STATE.idFromName("account-session:" + "0".repeat(64)));
