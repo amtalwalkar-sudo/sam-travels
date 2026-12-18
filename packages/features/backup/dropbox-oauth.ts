@@ -119,6 +119,33 @@ export class DropboxBackupClient {
     this.pendingIdentityTokens = undefined;
   }
 
+  async verifyIdentityProof(
+    proof: DropboxIdentityProof,
+    accountServiceUrl: string,
+  ): Promise<{ accountId: string; sessionToken: string; expiresAt: number }> {
+    const staged = this.pendingIdentityTokens;
+    if (!staged || staged.transactionId !== proof.transactionId) {
+      throw new Error("dropbox_identity_authorization_not_pending");
+    }
+    const endpoint = new URL("/identity/verify", accountServiceUrl);
+    if (endpoint.protocol !== "https:" && endpoint.hostname !== "localhost" && endpoint.hostname !== "127.0.0.1") {
+      throw new Error("dropbox_account_service_url_invalid");
+    }
+    const response = await this.fetcher(endpoint, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ transactionId: proof.transactionId, idToken: proof.idToken }),
+    });
+    const result = await responseJson<{ accountId: string; sessionToken: string; expiresAt: number }>(response);
+    if (!/^dbid:[A-Za-z0-9_-]{8,}$/.test(result.accountId) ||
+        !/^[A-Za-z0-9_-]{43}$/.test(result.sessionToken) ||
+        !Number.isFinite(result.expiresAt) || result.expiresAt <= Date.now()) {
+      throw new Error("dropbox_account_session_invalid");
+    }
+    await this.commitIdentityAuthorization(proof.transactionId);
+    return result;
+  }
+
   async discardIdentityAuthorization(transactionId?: string): Promise<void> {
     if (!transactionId || this.pendingIdentityTokens?.transactionId === transactionId) {
       this.pendingIdentityTokens = undefined;
