@@ -39,7 +39,8 @@ android {
     }
 
     buildTypes {
-        release {
+        debug { manifestPlaceholders = [usesCleartextTraffic: "true"] }
+        release { manifestPlaceholders = [usesCleartextTraffic: "false"]
             if (releaseKeystorePath) {
                 signingConfig signingConfigs.release
             }

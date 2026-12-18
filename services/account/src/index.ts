@@ -24,6 +24,8 @@ export type AccountIdentityEnv = AccountKeyVaultConfig & {
   ALLOWED_ORIGINS: string;
   ACCOUNT_STATE: DurableObjectNamespace;
   OPAQUE_SERVER_SETUP?: string;
+  ACCOUNT_TEST_MODE?: string;
+  ACCOUNT_TEST_JWKS_URL?: string;
 };
 
 type ChallengeRecord = { nonce: string; expiresAt: number; consumed: boolean };
@@ -122,6 +124,7 @@ export async function verifyDropboxIdToken(
   clientId: string,
   nowSeconds = Math.floor(Date.now() / 1000),
   jwksFetcher: typeof fetch = fetch,
+  jwksUrl = DROPBOX_JWKS,
 ): Promise<string> {
   if (token.length > MAX_TOKEN_LENGTH) throw new Error("oidc_token_too_large");
   const parts = token.split(".");
@@ -145,7 +148,7 @@ export async function verifyDropboxIdToken(
     throw new Error("oidc_invalid_subject");
   }
 
-  const jwksResponse = await jwksFetcher(DROPBOX_JWKS, { headers: { Accept: "application/json" } });
+  const jwksResponse = await jwksFetcher(jwksUrl, { headers: { Accept: "application/json" } });
   if (!jwksResponse.ok) throw new Error("oidc_key_service_unavailable");
   const jwks = await jwksResponse.json() as Jwks;
   const jwk = jwks.keys?.find(key => key.kid === header.kid && (!key.alg || key.alg === "RS256") && (!key.use || key.use === "sig"));
@@ -363,7 +366,15 @@ export default {
     if (!challenge) return json({ error: "identity_challenge_expired_or_used" }, 401, origin, true);
     let accountId: string;
     try {
-      accountId = await verifyDropboxIdToken(input.idToken, challenge.nonce, env.DROPBOX_CLIENT_ID);
+      let jwksUrl = DROPBOX_JWKS;
+      if (env.ACCOUNT_TEST_MODE === "1" && env.ACCOUNT_TEST_JWKS_URL) {
+        const testUrl = new URL(env.ACCOUNT_TEST_JWKS_URL);
+        if (testUrl.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(testUrl.hostname)) {
+          throw new Error("account_test_jwks_url_must_be_loopback");
+        }
+        jwksUrl = testUrl.toString();
+      }
+      accountId = await verifyDropboxIdToken(input.idToken, challenge.nonce, env.DROPBOX_CLIENT_ID, Math.floor(Date.now() / 1000), fetch, jwksUrl);
     } catch (error) {
       const reason = error instanceof Error ? error.message : "oidc_verification_failed";
       return json({ error: reason }, 401, origin, true);
