@@ -161,6 +161,8 @@ export class DropboxOpaqueAccountClient {
     const recovery = await this.post<{ recoveryId: string; registrationResponse: string; cooldownEndsAt: number }>(
       "pin/recovery/start", { registrationRequest: started.registrationRequest },
     );
+    // Persist the cancellation handle immediately so an interrupted local finish remains cancellable.
+    await this.vault.set("sam-travels.pin-recovery.id.v1:" + this.accountId, recovery.recoveryId);
     const finished = this.opaque.finishClientRegistration({
       clientRegistrationState: started.clientRegistrationState,
       registrationResponse: recovery.registrationResponse,
