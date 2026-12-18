@@ -271,7 +271,7 @@ export default {
       return json({ error: "service_not_configured" }, 503, origin, true);
     }
     if (opaqueRoute || recoveryRoute || accountKeyRoute) {
-      if ((opaqueRoute || recoveryRoute) && !env.OPAQUE_SERVER_SETUP) return json({ error: "opaque_service_not_configured" }, 503, origin, true);
+      if ((opaqueRoute || path === "/pin/recovery/start" || path === "/pin/recovery/complete") && !env.OPAQUE_SERVER_SETUP) return json({ error: "opaque_service_not_configured" }, 503, origin, true);
       const authorization = request.headers.get("Authorization") ?? "";
       const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
       if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return json({ error: "account_session_required" }, 401, origin, true);
