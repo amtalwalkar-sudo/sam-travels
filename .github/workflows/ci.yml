@@ -242,7 +242,7 @@ jobs:
         run: bash scripts/build-opaque-client-wasm.sh public/opaque
       - name: Bundle the Android-only OPAQUE proof hook for pull-request acceptance
         run: |
-          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ] || [[ "$GITHUB_REF" == refs/heads/slice-*/* ]]; then
             VITE_OPAQUE_ANDROID_WEBVIEW_PROOF=1 npm run cap:sync
           else
             npm run cap:sync
