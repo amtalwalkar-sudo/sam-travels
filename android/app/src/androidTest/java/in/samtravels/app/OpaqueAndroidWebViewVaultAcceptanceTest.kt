@@ -38,6 +38,14 @@ class OpaqueAndroidWebViewVaultAcceptanceTest {
         return result.get() ?: error("WebView returned no result")
     }
 
+    private fun waitForTrue(webView: WebView, expression: String, description: String) {
+        val deadline = System.currentTimeMillis() + 30_000
+        while (System.currentTimeMillis() < deadline) {
+            if (evaluate(webView, expression) == "true") return
+            Thread.sleep(100)
+        }
+        error(description)
+    }
     private fun launchActivity(): Pair<MainActivity, WebView> {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val app = instrumentation.targetContext.applicationContext
@@ -76,22 +84,27 @@ class OpaqueAndroidWebViewVaultAcceptanceTest {
                 "Proof must run in the native Capacitor WebView",
                 evaluate(firstWebView, "window.Capacitor?.isNativePlatform?.() === true") == "true",
             )
-            val registered = evaluate(
+            evaluate(
                 firstWebView,
-                "window.__opaqueAndroidWebViewProof.register('$pin', '$accountId').then(r => r.registered && r.secureVaultWrite)",
+                "window.__opaqueAndroidWebViewProof.register('$pin', '$accountId').then(r => { window.__opaqueAndroidProofRegistered = r.registered && r.secureVaultWrite; })",
             )
-            assertTrue("Pinned OPAQUE registration and Android Keystore write must succeed", registered == "true")
+            waitForTrue(
+                firstWebView,
+                "window.__opaqueAndroidProofRegistered === true",
+                "Pinned OPAQUE registration and Android Keystore write did not complete",
+            )
 
             instrumentation.runOnMainSync { first.finish() }
             val (second, secondWebView) = launchActivity()
             secondActivity = second
-            val login = evaluate(
+            evaluate(
                 secondWebView,
-                "window.__opaqueAndroidWebViewProof.login('$pin', '$accountId').then(r => r.authenticated && r.storedExportKeyMatches)",
+                "window.__opaqueAndroidWebViewProof.login('$pin', '$accountId').then(r => { window.__opaqueAndroidProofLogin = r.authenticated && r.storedExportKeyMatches; })",
             )
-            assertTrue(
-                "OPAQUE login after WebView restart must reproduce the same export key held in SecureVault",
-                login == "true",
+            waitForTrue(
+                secondWebView,
+                "window.__opaqueAndroidProofLogin === true",
+                "OPAQUE login after WebView restart did not reproduce the export key held in SecureVault",
             )
             evaluate(secondWebView, "window.__opaqueAndroidWebViewProof.clear('$accountId').then(() => true)")
         } finally {
