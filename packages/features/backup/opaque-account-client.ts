@@ -198,6 +198,22 @@ export class DropboxOpaqueAccountClient {
     await this.loginPin(newPin);
   }
 
+  async getPinStatus(): Promise<{ registered: boolean }> {
+    return this.post("opaque/status", {});
+  }
+
+  async listDevices(): Promise<{ devices: Array<{
+    deviceId: string; label: string; status: "active" | "revoked";
+    createdAt: number; lastSeenAt: number; revokedAt?: number;
+  }> }> {
+    return this.post("devices/list", {});
+  }
+
+  async revokeDevice(deviceId: string): Promise<void> {
+    if (!/^[0-9a-f-]{36}$/i.test(deviceId)) throw new Error("device_id_invalid");
+    await this.post<{ revoked: boolean }>("devices/revoke", { deviceId });
+  }
+
   async getStoredExportKey(): Promise<string | undefined> {
     return this.vault.get(EXPORT_KEY_PREFIX + this.accountId);
   }
