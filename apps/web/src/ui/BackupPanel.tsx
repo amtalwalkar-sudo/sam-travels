@@ -115,12 +115,15 @@ export function BackupPanel() {
         sessionToken: identity.sessionToken,
         expiresAt: identity.expiresAt,
       }));
+      await next.client.commitIdentityAuthorization(proof.transactionId);
       setSession(next);
       setCallback(null);
       setMessage("Dropbox account verified and connected.");
       await refreshHistory(next);
     } catch (error) {
       await next?.client.discardIdentityAuthorization();
+      await next?.vault.remove("sam-travels.account.dropbox-id.v1");
+      await next?.vault.remove("sam-travels.account.session.v1");
       next?.lock();
       setSession(null);
       setCallback(null);
