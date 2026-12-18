@@ -9,8 +9,7 @@ import {
   restoreDropboxBackup,
   rollbackRecoveryCheckpoint,
 } from "../backup-runtime";
-import { createDropboxBackupSession, DROPBOX_CLIENT_ID, ensureAccountDevice, requestDropboxIdentityChallenge, type DropboxBackupSession } from "../backup-service";
-import { createDropboxOpaqueAccountClient } from "../../../../packages/features/backup";
+import { createDropboxBackupSession, createDropboxOpaqueAccountClient, DROPBOX_CLIENT_ID, ensureAccountDevice, requestDropboxIdentityChallenge, type DropboxBackupSession } from "../backup-service";
 import { AccountPinPanel } from "./AccountPinPanel";
 import { DeviceManagementPanel } from "./DeviceManagementPanel";
 
