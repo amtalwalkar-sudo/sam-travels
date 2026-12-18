@@ -108,6 +108,48 @@ export async function verifyDropboxIdentity(
 }
 
 
+/** Enroll this installation using a per-device keypair held by the existing secure vault. */
+export async function ensureAccountDevice(session: DropboxBackupSession): Promise<string> {
+  const accountId = await session.vault.get("sam-travels.account.dropbox-id.v1");
+  const storedSession = await session.vault.get("sam-travels.account.session.v1");
+  if (!accountId || !storedSession) throw new Error("dropbox_account_session_missing");
+  const identity = JSON.parse(storedSession) as { sessionToken?: unknown; expiresAt?: unknown };
+  if (typeof identity.sessionToken !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(identity.sessionToken) ||
+      typeof identity.expiresAt !== "number" || identity.expiresAt <= Date.now()) {
+    throw new Error("dropbox_account_session_expired");
+  }
+
+  let publicKey = await session.vault.get("sam-travels.account.device-public-key.v1:" + accountId);
+  let privateKey = await session.vault.get("sam-travels.account.device-private-key.v1:" + accountId);
+  if (!publicKey || !privateKey) {
+    const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+    const publicJwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
+    const privateJwk = await crypto.subtle.exportKey("jwk", pair.privateKey);
+    publicKey = JSON.stringify(publicJwk);
+    privateKey = JSON.stringify(privateJwk);
+    await session.vault.set("sam-travels.account.device-public-key.v1:" + accountId, publicKey);
+    await session.vault.set("sam-travels.account.device-private-key.v1:" + accountId, privateKey);
+  }
+
+  const response = await fetch(accountServiceEndpoint(session.accountServiceUrl, "/devices/register"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + identity.sessionToken },
+    cache: "no-store",
+    credentials: "omit",
+    body: JSON.stringify({ publicKey, label: session.native ? "Android device" : "Browser device" }),
+  });
+  let result: { deviceId?: unknown; error?: unknown } = {};
+  try { result = await response.json() as typeof result; } catch { /* handled below */ }
+  if (!response.ok) {
+    throw new Error(typeof result.error === "string" ? result.error : "account_device_registration_failed");
+  }
+  if (typeof result.deviceId !== "string" || !/^[0-9a-f-]{36}$/i.test(result.deviceId)) {
+    throw new Error("account_device_registration_invalid_response");
+  }
+  await session.vault.set("sam-travels.account.device-id.v1:" + accountId, result.deviceId);
+  return result.deviceId;
+}
+
 /** Build the pinned OPAQUE client inside the current Browser/Android WebView. */
 export async function createDropboxOpaqueAccountClient(session: DropboxBackupSession): Promise<DropboxOpaqueAccountClient> {
   if (!session.accountServiceUrl) throw new Error("account_identity_service_not_configured");
