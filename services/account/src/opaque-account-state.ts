@@ -12,6 +12,30 @@ export interface OpaqueServerRuntime {
 
 type OpaqueLoginChallenge = { serverLoginState: string; expiresAt: number };
 type OpaqueRateWindow = { startedAt: number; count: number };
+type PendingPinChange = { id: string; expectedVersion: number; expiresAt: number };
+type PinRecovery = { id: string; status: "pending" | "cancelled" | "completed"; cooldownEndsAt: number; registrationResponse: string };
+type PinLifecycleRateWindow = { startedAt: number; count: number };
+const PIN_CHANGE_GRANT_PREFIX = "opaque:pin-change-grant:";
+const PIN_RECOVERY_COOLDOWN_MS = 24 * 60 * 60_000;
+const PIN_RECOVERY_RATE_LIMIT = 3;
+const PIN_RECOVERY_RATE_WINDOW_MS = 24 * 60 * 60_000;
+
+async function sha256(value: string): Promise<string> {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+function randomToken(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/g, "");
+}
+async function issuePinChangeGrant(state: DurableObjectState): Promise<string> {
+  const token = randomToken();
+  const digest = await sha256(token);
+  await state.storage.put(PIN_CHANGE_GRANT_PREFIX + digest, { digest, expiresAt: Date.now() + 60_000 });
+  return token;
+}
 
 export async function handleOpaqueAccountRequest(
   state: DurableObjectState,
@@ -108,6 +132,112 @@ export async function handleOpaqueAccountRequest(
         const { issueOpaqueAccountKeyGrant } = await import("./account-key-access");
         const authorizationGrant = await issueOpaqueAccountKeyGrant(state);
         return json({ authenticated: true, authorizationGrant, grantExpiresInMs: 60_000 });
+      }
+      if (path === "/opaque/pin-change/start") {
+        const grant = field("pinChangeGrant");
+        const registrationRequest = field("registrationRequest");
+        if (!grant || !registrationRequest) return json({ error: "pin_change_authorization_required" }, 401);
+        const grantDigest = await sha256(grant);
+        const valid = await state.storage.get<{ digest: string; expiresAt: number }>(PIN_CHANGE_GRANT_PREFIX + grantDigest);
+        if (!valid || valid.expiresAt <= Date.now() || valid.digest !== grantDigest) {
+          return json({ error: "pin_change_authorization_expired" }, 401);
+        }
+        const registrationResponse = opaque.createServerRegistrationResponse({
+          serverSetup, userIdentifier: accountId, registrationRequest,
+        }).registrationResponse;
+        const version = await state.storage.get<number>("opaque:registrationVersion") ?? 1;
+        const challengeId = crypto.randomUUID();
+        await state.storage.put("opaque:pin-change:" + challengeId, {
+          id: challengeId, expectedVersion: version, expiresAt: Date.now() + 60_000,
+        } satisfies PendingPinChange);
+        return json({ challengeId, registrationResponse });
+      }
+      if (path === "/opaque/pin-change/finish") {
+        const grant = field("pinChangeGrant");
+        const challengeId = field("challengeId");
+        const registrationRecord = field("registrationRecord");
+        if (!grant || !challengeId || !registrationRecord) return json({ error: "pin_change_completion_invalid" }, 400);
+        const grantDigest = await sha256(grant);
+        const committed = await state.storage.transaction(async txn => {
+          const grantKey = PIN_CHANGE_GRANT_PREFIX + grantDigest;
+          const storedGrant = await txn.get<{ digest: string; expiresAt: number }>(grantKey);
+          const pending = await txn.get<PendingPinChange>("opaque:pin-change:" + challengeId);
+          const version = await txn.get<number>("opaque:registrationVersion") ?? 1;
+          if (!storedGrant || storedGrant.digest !== grantDigest || storedGrant.expiresAt <= Date.now() ||
+              !pending || pending.expiresAt <= Date.now() || pending.expectedVersion !== version ||
+              !await txn.get<string>("opaque:registrationRecord")) return false;
+          await txn.delete(grantKey);
+          await txn.delete("opaque:pin-change:" + challengeId);
+          await txn.put("opaque:registrationRecord", registrationRecord);
+          await txn.put("opaque:registrationVersion", version + 1);
+          return true;
+        });
+        return committed ? json({ changed: true }) : json({ error: "pin_change_expired_replayed_or_superseded" }, 409);
+      }
+      if (path === "/pin/recovery/start") {
+        const registrationRequest = field("registrationRequest");
+        if (!registrationRequest) return json({ error: "invalid_registration_request" }, 400);
+        const now = Date.now();
+        const allowed = await state.storage.transaction(async txn => {
+          const current = await txn.get<PinLifecycleRateWindow>("pin:recovery-rate");
+          const window = !current || now - current.startedAt >= PIN_RECOVERY_RATE_WINDOW_MS
+            ? { startedAt: now, count: 0 } : current;
+          if (window.count >= PIN_RECOVERY_RATE_LIMIT) {
+            await txn.put("pin:recovery-rate", window);
+            return false;
+          }
+          const active = await txn.get<PinRecovery>("pin:recovery");
+          if (active?.status === "pending" && active.cooldownEndsAt > now) return false;
+          window.count += 1;
+          await txn.put("pin:recovery-rate", window);
+          return true;
+        });
+        if (!allowed) return json({ error: "recovery_rate_limited_or_already_pending" }, 429);
+        const registrationResponse = opaque.createServerRegistrationResponse({
+          serverSetup, userIdentifier: accountId, registrationRequest,
+        }).registrationResponse;
+        const recovery: PinRecovery = {
+          id: crypto.randomUUID(), status: "pending", cooldownEndsAt: now + PIN_RECOVERY_COOLDOWN_MS,
+          registrationResponse,
+        };
+        await state.storage.put("pin:recovery", recovery);
+        return json({
+          recoveryId: recovery.id, registrationResponse: recovery.registrationResponse,
+          cooldownEndsAt: recovery.cooldownEndsAt, notification: "in_app_warning_only",
+        });
+      }
+      if (path === "/pin/recovery/status") {
+        const recovery = await state.storage.get<PinRecovery>("pin:recovery");
+        if (!recovery || recovery.status !== "pending") return json({ status: recovery?.status ?? "none" });
+        return json({ status: "pending", recoveryId: recovery.id, cooldownEndsAt: recovery.cooldownEndsAt,
+          cancellable: Date.now() < recovery.cooldownEndsAt });
+      }
+      if (path === "/pin/recovery/cancel") {
+        const recoveryId = field("recoveryId");
+        const cancelled = await state.storage.transaction(async txn => {
+          const recovery = await txn.get<PinRecovery>("pin:recovery");
+          if (!recovery || recovery.status !== "pending" || recovery.id !== recoveryId ||
+              Date.now() >= recovery.cooldownEndsAt) return false;
+          await txn.put("pin:recovery", { ...recovery, status: "cancelled" });
+          return true;
+        });
+        return cancelled ? json({ cancelled: true }) : json({ error: "recovery_not_cancellable" }, 409);
+      }
+      if (path === "/pin/recovery/complete") {
+        const recoveryId = field("recoveryId");
+        const registrationRecord = field("registrationRecord");
+        if (!recoveryId || !registrationRecord) return json({ error: "recovery_completion_invalid" }, 400);
+        const completed = await state.storage.transaction(async txn => {
+          const recovery = await txn.get<PinRecovery>("pin:recovery");
+          if (!recovery || recovery.status !== "pending" || recovery.id !== recoveryId ||
+              Date.now() < recovery.cooldownEndsAt) return false;
+          const version = await txn.get<number>("opaque:registrationVersion") ?? 1;
+          await txn.put("opaque:registrationRecord", registrationRecord);
+          await txn.put("opaque:registrationVersion", version + 1);
+          await txn.put("pin:recovery", { ...recovery, status: "completed" });
+          return true;
+        });
+        return completed ? json({ recovered: true }) : json({ error: "recovery_not_ready_replayed_or_cancelled" }, 409);
       }
       return json({ error: "not_found" }, 404);
     } catch {
