@@ -42,7 +42,10 @@ export function createTripFinancialFormRuntimeV1(
     },
   });
   async function openCopy(definition: typeof TRIP_CANCELLATION_FEE_FORM_V1 | typeof TRIP_COMPLETED_FINANCIALS_FORM_V1, tripId: string) {
-    let copy = await forms.open(definition, tripId);
+    // The Android Room reader validates the trip identity on every read.
+    // Seed it in the first atomic write so a cross-client reader can never
+    // observe a half-initialized working copy between open() and update().
+    let copy = await forms.open(definition, tripId, { tripId });
     if (copy.values.tripId !== tripId) copy = await forms.update(definition, copy, "tripId", tripId);
     return copy;
   }
