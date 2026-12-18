@@ -23,6 +23,7 @@ type OpaqueClient = {
 
 type Fetcher = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 const EXPORT_KEY_PREFIX = "sam-travels.opaque.export-key.v1:";
+const ACCOUNT_ARK_PREFIX = "sam-travels.account.recovery-key.v1:";
 
 async function readResponse<T>(response: Response): Promise<T> {
   let body: unknown;
@@ -91,6 +92,7 @@ export class DropboxOpaqueAccountClient {
       { registrationRecord: finished.registrationRecord },
     );
     await this.vault.set(EXPORT_KEY_PREFIX + this.accountId, finished.exportKey);
+    await this.loginPin(pin);
   }
 
   async loginPin(pin: string): Promise<string> {
@@ -106,11 +108,24 @@ export class DropboxOpaqueAccountClient {
       password: pin,
     });
     if (!finished) throw new Error("account_pin_incorrect");
-    await this.post<{ authenticated: boolean }>(
+    const authenticated = await this.post<{ authenticated: boolean; authorizationGrant?: string }>(
       "opaque/login/finish",
       { challengeId: challenge.challengeId, finishLoginRequest: finished.finishLoginRequest },
     );
+    if (typeof authenticated.authorizationGrant !== "string" ||
+        !/^[A-Za-z0-9_-]{43}$/.test(authenticated.authorizationGrant)) {
+      throw new Error("account_key_authorization_grant_missing");
+    }
+    const keyResult = await this.post<{ accountRecoveryKey?: string }>(
+      "account-key/access",
+      { grant: authenticated.authorizationGrant },
+    );
+    if (typeof keyResult.accountRecoveryKey !== "string" ||
+        !/^[A-Za-z0-9_-]{43}$/.test(keyResult.accountRecoveryKey)) {
+      throw new Error("account_recovery_key_invalid_response");
+    }
     await this.vault.set(EXPORT_KEY_PREFIX + this.accountId, finished.exportKey);
+    await this.vault.set(ACCOUNT_ARK_PREFIX + this.accountId, keyResult.accountRecoveryKey);
     return finished.exportKey;
   }
 
