@@ -302,8 +302,6 @@ export default {
           { method: "POST" },
         ));
         if (!authorization.ok) return json({ error: "account_device_revoked" }, 403, origin, true);
-      } else if (path !== "/devices/register") {
-        return json({ error: "account_device_enrollment_required" }, 403, origin, true);
       }
       const target = new URL(path + "?account=" + encodeURIComponent(session.accountId), "https://account-state.internal");
       const response = await stub.fetch(new Request(target, request));
