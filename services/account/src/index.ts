@@ -19,16 +19,6 @@ export interface DurableObjectNamespace {
 }
 
 import type { AccountKeyVaultConfig } from "./account-key-vault";
-import wasmModule from "./opaque_bg.wasm";
-// @ts-expect-error Generated from the pinned Serenity Kit revision by the OPAQUE build step.
-import initializeOpaque, * as opaque from "./opaque.js";
-
-let opaqueInitialized: Promise<unknown> | undefined;
-function initializeOpaqueOnce(): Promise<unknown> {
-  opaqueInitialized ??= initializeOpaque(wasmModule);
-  return opaqueInitialized;
-}
-
 export type AccountIdentityEnv = AccountKeyVaultConfig & {
   DROPBOX_CLIENT_ID: string;
   ALLOWED_ORIGINS: string;
@@ -38,9 +28,7 @@ export type AccountIdentityEnv = AccountKeyVaultConfig & {
 
 type ChallengeRecord = { nonce: string; expiresAt: number; consumed: boolean };
 type SessionRecord = { accountId: string; expiresAt: number };
-type OpaqueLoginChallenge = { serverLoginState: string; expiresAt: number };
-type OpaqueRateWindow = { startedAt: number; count: number };
-type OidcHeader = { alg?: unknown; kid?: unknown; typ?: unknown };
+ type OidcHeader = { alg?: unknown; kid?: unknown; typ?: unknown };
 type OidcClaims = {
   iss?: unknown;
   sub?: unknown;
@@ -188,7 +176,8 @@ export class AccountState {
   async fetch(request: Request): Promise<Response> {
     const path = new URL(request.url).pathname;
     if (path.startsWith("/opaque/") && request.method === "POST") {
-      return this.handleOpaque(request, path);
+      return import("./opaque-account-state").then(({ handleOpaqueAccountRequest }) =>
+        handleOpaqueAccountRequest(this.state, this.env.OPAQUE_SERVER_SETUP, request, path));
     }
     if (path === "/session/create" && request.method === "POST") {
       const input = await request.json() as { accountId?: unknown; expiresAt?: unknown } | null;
@@ -239,101 +228,6 @@ export class AccountState {
     return new Response("not_found", { status: 404 });
   }
 
-  private async handleOpaque(request: Request, path: string): Promise<Response> {
-    await initializeOpaqueOnce();
-    const serverSetup = this.env.OPAQUE_SERVER_SETUP;
-    if (!serverSetup) return Response.json({ error: "opaque_service_not_configured" }, { status: 503 });
-    const accountId = new URL(request.url).searchParams.get("account") ?? "";
-    if (!/^dbid:[A-Za-z0-9_-]{8,}$/.test(accountId)) {
-      return Response.json({ error: "account_identity_invalid" }, { status: 401 });
-    }
-    const raw = await request.text();
-    if (raw.length > 16_384) return Response.json({ error: "request_too_large" }, { status: 413 });
-    let body: Record<string, unknown>;
-    try {
-      const parsed: unknown = JSON.parse(raw);
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("invalid");
-      body = parsed as Record<string, unknown>;
-    } catch { return Response.json({ error: "invalid_request" }, { status: 400 }); }
-    const field = (name: string): string | null => {
-      const value = body[name];
-      return typeof value === "string" && value.length > 0 && value.length <= 16_384 ? value : null;
-    };
-    const json = (value: unknown, status = 200) =>
-      Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
-    try {
-      if (path === "/opaque/registration/start") {
-        const registrationRequest = field("registrationRequest");
-        if (!registrationRequest) return json({ error: "invalid_registration_request" }, 400);
-        if (await this.state.storage.get<string>("opaque:registrationRecord")) {
-          return json({ error: "already_registered" }, 409);
-        }
-        const started = opaque.createServerRegistrationResponse({
-          serverSetup, userIdentifier: accountId, registrationRequest,
-        });
-        return json({ registrationResponse: started.registrationResponse });
-      }
-      if (path === "/opaque/registration/finish") {
-        const registrationRecord = field("registrationRecord");
-        if (!registrationRecord) return json({ error: "invalid_registration_record" }, 400);
-        const saved = await this.state.storage.transaction(async txn => {
-          if (await txn.get<string>("opaque:registrationRecord")) return false;
-          await txn.put("opaque:registrationRecord", registrationRecord);
-          return true;
-        });
-        return saved ? json({ registered: true }) : json({ error: "already_registered" }, 409);
-      }
-      if (path === "/opaque/login/start") {
-        const startLoginRequest = field("startLoginRequest");
-        if (!startLoginRequest) return json({ error: "invalid_login_request" }, 400);
-        const now = Date.now();
-        const allowed = await this.state.storage.transaction(async txn => {
-          const current = await txn.get<OpaqueRateWindow>("opaque:rateWindow");
-          const window = !current || now - current.startedAt >= 15 * 60_000
-            ? { startedAt: now, count: 0 } : current;
-          if (window.count >= 20) {
-            await txn.put("opaque:rateWindow", window);
-            return false;
-          }
-          window.count += 1;
-          await txn.put("opaque:rateWindow", window);
-          return true;
-        });
-        if (!allowed) return json({ error: "rate_limited" }, 429);
-        const registrationRecord = await this.state.storage.get<string>("opaque:registrationRecord");
-        if (!registrationRecord) return json({ error: "not_registered" }, 404);
-        const started = opaque.startServerLogin({
-          serverSetup, userIdentifier: accountId, registrationRecord, startLoginRequest,
-        });
-        const challengeId = crypto.randomUUID();
-        await this.state.storage.put("opaque:challenge:" + challengeId, {
-          serverLoginState: started.serverLoginState,
-          expiresAt: now + 60_000,
-        } satisfies OpaqueLoginChallenge);
-        return json({ challengeId, loginResponse: started.loginResponse, expiresInMs: 60_000 });
-      }
-      if (path === "/opaque/login/finish") {
-        const challengeId = field("challengeId");
-        const finishLoginRequest = field("finishLoginRequest");
-        if (!challengeId || !finishLoginRequest || !/^[0-9a-f-]{36}$/i.test(challengeId)) {
-          return json({ error: "invalid_login_completion" }, 400);
-        }
-        const challenge = await this.state.storage.transaction(async txn => {
-          const key = "opaque:challenge:" + challengeId;
-          const found = await txn.get<OpaqueLoginChallenge>(key);
-          if (!found) return null;
-          await txn.delete(key);
-          return found.expiresAt > Date.now() ? found : null;
-        });
-        if (!challenge) return json({ error: "challenge_expired_or_consumed" }, 409);
-        opaque.finishServerLogin({ serverLoginState: challenge.serverLoginState, finishLoginRequest });
-        return json({ authenticated: true });
-      }
-      return json({ error: "not_found" }, 404);
-    } catch {
-      return json({ error: "opaque_protocol_failed" }, 400);
-    }
-  }
 }
 
 export default {
