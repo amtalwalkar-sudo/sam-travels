@@ -49,6 +49,7 @@ import "./ui/shell-theme.css";
 // Keep the proof hook out of normal builds; Android CI enables it only for the
 // instrumentation run that exercises the pinned client and native secure vault.
 if (import.meta.env.VITE_OPAQUE_ANDROID_WEBVIEW_PROOF === "1") {
+  window.__opaqueAndroidProofBuild = true;
   void import("./opaque-android-webview-proof").then(({ createOpaqueAndroidWebViewProof }) => {
     window.__opaqueAndroidWebViewProof = createOpaqueAndroidWebViewProof();
   });
