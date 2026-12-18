@@ -27,7 +27,7 @@ export type AccountIdentityEnv = AccountKeyVaultConfig & {
 };
 
 type ChallengeRecord = { nonce: string; expiresAt: number; consumed: boolean };
-type SessionRecord = { accountId: string; expiresAt: number; deviceId?: string };
+type SessionRecord = { accountId: string; expiresAt: number; createdAt?: number; deviceId?: string };
  type OidcHeader = { alg?: unknown; kid?: unknown; typ?: unknown };
 type OidcClaims = {
   iss?: unknown;
@@ -202,7 +202,7 @@ export class AccountState {
           input.expiresAt > Date.now() + ACCOUNT_SESSION_TTL_MS + 5_000) {
         return new Response("invalid_session", { status: 400 });
       }
-      await this.state.storage.put("session", { accountId: input.accountId, expiresAt: input.expiresAt } satisfies SessionRecord);
+      await this.state.storage.put("session", { accountId: input.accountId, expiresAt: input.expiresAt, createdAt: Date.now() } satisfies SessionRecord);
       return new Response(null, { status: 204 });
     }
     if (path === "/session/bind-device" && request.method === "POST") {
@@ -220,7 +220,7 @@ export class AccountState {
         if (session) await this.state.storage.delete("session");
         return new Response("session_unavailable", { status: 401 });
       }
-      return Response.json({ accountId: session.accountId, ...(session.deviceId ? { deviceId: session.deviceId } : {}) }, { headers: { "Cache-Control": "no-store" } });
+      return Response.json({ accountId: session.accountId, ...(session.deviceId ? { deviceId: session.deviceId } : {}), ...(typeof session.createdAt === "number" ? { createdAt: session.createdAt } : {}) }, { headers: { "Cache-Control": "no-store" } });
     }
     if (path === "/create" && request.method === "POST") {
       const input = await request.json() as ChallengeRecord;
@@ -292,9 +292,13 @@ export default {
       const tokenHash = await sessionDigest(token);
       const sessionResponse = await accountSessionObject(env, tokenHash).fetch(new Request("https://account-state/session/resolve", { method: "POST" }));
       if (!sessionResponse.ok) return json({ error: "account_session_expired" }, 401, origin, true);
-      const session = await sessionResponse.json() as { accountId?: unknown; deviceId?: unknown };
+      const session = await sessionResponse.json() as { accountId?: unknown; deviceId?: unknown; createdAt?: unknown };
       if (typeof session.accountId !== "string" || !/^dbid:[A-Za-z0-9_-]{8,}$/.test(session.accountId)) {
         return json({ error: "account_session_invalid" }, 401, origin, true);
+      }
+      if ((path === "/pin/recovery/start" || path === "/pin/recovery/complete") &&
+          (typeof session.createdAt !== "number" || session.createdAt > Date.now() || Date.now() - session.createdAt > 5 * 60_000)) {
+        return json({ error: "dropbox_identity_reverification_required" }, 403, origin, true);
       }
       const stub = accountObject(env, session.accountId);
       const sessionStub = accountSessionObject(env, tokenHash);
