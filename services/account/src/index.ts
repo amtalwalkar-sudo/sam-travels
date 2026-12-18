@@ -24,6 +24,7 @@ export type AccountIdentityEnv = AccountKeyVaultConfig & {
 };
 
 type ChallengeRecord = { nonce: string; expiresAt: number; consumed: boolean };
+type SessionRecord = { expiresAt: number };
 type OidcHeader = { alg?: unknown; kid?: unknown; typ?: unknown };
 type OidcClaims = {
   iss?: unknown;
@@ -41,6 +42,7 @@ const DROPBOX_ISSUER = "https://www.dropbox.com";
 const DROPBOX_JWKS = "https://www.dropbox.com/.well-known/jwks";
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const MAX_TOKEN_LENGTH = 16_384;
+const ACCOUNT_SESSION_TTL_MS = 15 * 60 * 1000;
 
 function json(body: unknown, status: number, origin: string, allowed: boolean): Response {
   const headers = new Headers({
@@ -154,7 +156,7 @@ export class AccountState {
 
   async fetch(request: Request): Promise<Response> {
     const path = new URL(request.url).pathname;
-    if (path === "/create" && request.method === "POST") {
+    if (path === "/session/create" && request.method === "POST") {\n      const input = await request.json() as { tokenHash?: unknown; expiresAt?: unknown } | null;\n      if (!input || typeof input.tokenHash !== "string" || !/^[a-f0-9]{64}$/.test(input.tokenHash) ||\n          typeof input.expiresAt !== "number" || input.expiresAt <= Date.now() || input.expiresAt > Date.now() + ACCOUNT_SESSION_TTL_MS + 5_000) {\n        return new Response("invalid_session", { status: 400 });\n      }\n      await this.state.storage.put("session:" + input.tokenHash, { expiresAt: input.expiresAt } satisfies SessionRecord);\n      return new Response(null, { status: 204 });\n    }\n    if (path === "/session/validate" && request.method === "POST") {\n      const input = await request.json() as { tokenHash?: unknown } | null;\n      if (!input || typeof input.tokenHash !== "string" || !/^[a-f0-9]{64}$/.test(input.tokenHash)) {\n        return new Response("invalid_session", { status: 400 });\n      }\n      const key = "session:" + input.tokenHash;\n      const session = await this.state.storage.get<SessionRecord>(key);\n      if (!session || session.expiresAt <= Date.now()) {\n        if (session) await this.state.storage.delete(key);\n        return new Response("session_unavailable", { status: 401 });\n      }\n      return new Response(null, { status: 204 });\n    }\n    if (path === "/create" && request.method === "POST") {
       const input = await request.json() as ChallengeRecord;
       if (!input || typeof input.nonce !== "string" || typeof input.expiresAt !== "number") {
         return new Response("invalid_challenge", { status: 400 });
@@ -192,7 +194,7 @@ export default {
         ? new Response(null, { status: 204, headers: {
             "Access-Control-Allow-Origin": origin,
             "Access-Control-Allow-Methods": "POST, OPTIONS",
-            "Access-Control-Allow-Headers": "Content-Type",
+            "Access-Control-Allow-Headers": "Content-Type, Authorization",
             "Access-Control-Max-Age": "600",
             "Vary": "Origin",
           } })
@@ -249,6 +251,6 @@ export default {
     if (!await consumeChallenge(env, input.transactionId, challenge.nonce)) {
       return json({ error: "identity_challenge_expired_or_used" }, 401, origin, true);
     }
-    return json({ accountId, verifiedAt: new Date().toISOString() }, 200, origin, true);
+    const sessionToken = randomBase64Url(32);\n    const expiresAt = Date.now() + ACCOUNT_SESSION_TTL_MS;\n    const tokenHash = await sessionDigest(sessionToken);\n    const sessionStored = await accountObject(env, accountId).fetch(new Request("https://account-state/session/create", {\n      method: "POST", headers: { "Content-Type": "application/json" },\n      body: JSON.stringify({ tokenHash, expiresAt }),\n    }));\n    if (!sessionStored.ok) return json({ error: "account_session_unavailable" }, 503, origin, true);\n    return json({ accountId, sessionToken, expiresAt, verifiedAt: new Date().toISOString() }, 200, origin, true);
   },
 };
