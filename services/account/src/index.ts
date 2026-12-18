@@ -272,7 +272,7 @@ export default {
     if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405, origin, true);
 
     const path = new URL(request.url).pathname;
-    const opaqueRoute = /^\/opaque\/(registration\/start|registration\/finish|login\/start|login\/finish|pin-change\/start|pin-change\/finish)$/.test(path);
+    const opaqueRoute = /^\\/opaque\\/(registration\\/start|registration\\/finish|login\\/start|login\\/finish|status|pin-change\\/start|pin-change\\/finish)$/.test(path);
     const recoveryRoute = /^\/pin\/recovery\/(start|status|cancel|complete)$/.test(path);
     const accountKeyRoute = path === "/account-key/access";
     const deviceRoute = /^\/devices\/(register|list|revoke)$/.test(path);
