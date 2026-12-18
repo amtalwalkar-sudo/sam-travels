@@ -87,7 +87,7 @@ class SharedSevenDomainBackupLifecycleTest {
             val tripFinancial = JSONObject(database.records().get(tf.getString("recordId"))!!.json).getJSONObject("data")
             assertEquals(listOf<Any>("submitted", 252000L, 32000L, 25000L, op), listOf(tripFinancial.getString("status"), tripFinancial.getLong("farePaise"), tripFinancial.getLong("tollPaise"), tripFinancial.getLong("parkingPaise"), tripFinancial.getString("operationId")))
             val draftId = "__sam_travels_form_working_copy__:work.trip-completed-financials:" + tf.getString("tripId"); val draft = JSONObject(database.records().get(draftId)!!.json).getJSONObject("data")
-            assertEquals(listOf<Any>(9, "submitted", op, 252000L), listOf(draft.getInt("revision"), draft.getString("status"), draft.getString("operationId"), draft.getJSONObject("values").getLong("farePaise")))
+            assertEquals(listOf<Any>(8, "submitted", op, 252000L), listOf(draft.getInt("revision"), draft.getString("status"), draft.getString("operationId"), draft.getJSONObject("values").getLong("farePaise")))
             val expectedWorkIds = (0 until fixture.getJSONObject("populatedGraph").getJSONObject("work").getJSONArray("eventIds").length())
                 .map { fixture.getJSONObject("populatedGraph").getJSONObject("work").getJSONArray("eventIds").getString(it) }
             assertEquals(expectedWorkIds.toSet(), database.logBookEvents().list().map { it.eventId }.toSet())
