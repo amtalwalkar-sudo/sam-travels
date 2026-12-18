@@ -66,6 +66,9 @@ export async function handleOpaqueAccountRequest(
     const json = (value: unknown, status = 200) =>
       Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
     try {
+      if (path === "/opaque/status") {
+        return json({ registered: !!await state.storage.get<string>("opaque:registrationRecord") });
+      }
       if (path === "/opaque/registration/start") {
         const registrationRequest = field("registrationRequest");
         if (!registrationRequest) return json({ error: "invalid_registration_request" }, 400);
