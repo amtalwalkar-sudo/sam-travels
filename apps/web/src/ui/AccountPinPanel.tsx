@@ -189,7 +189,7 @@ export function AccountPinPanel({ session, onMessage, onAccountReady }: {
         <label>New six-digit PIN for recovery<input aria-label="Recovery new six-digit PIN" type="password" inputMode="numeric" maxLength={6} value={newPin} onChange={event => setNewPin(event.target.value.replace(/\D/g, "").slice(0, 6))} autoComplete="new-password" /></label>
       </div>
       <div className="backup-actions">
-        <button className="backup-secondary" disabled={busy || !registered || newPin.length !== 6} onClick={startPinRecovery}>Start PIN recovery</button>
+        <button className="backup-secondary" disabled={busy || !registered || recoveryPin.length !== 6} onClick={startPinRecovery}>Start PIN recovery</button>
         <button className="backup-secondary" disabled={busy} onClick={checkPinRecovery}>Check recovery status</button>
         {pinRecovery?.status === "pending" && pinRecovery.cancellable !== false && (
           <button className="backup-secondary" disabled={busy} onClick={cancelPinRecovery}>Cancel recovery</button>
