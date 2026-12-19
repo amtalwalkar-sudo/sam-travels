@@ -17,15 +17,23 @@ const jwks=createServer(async(req,res)=>{
  res.writeHead(404).end();
 });
 jwks.listen(8788,"0.0.0.0");
-const worker=spawn("npx",["wrangler","dev","--local","--ip","0.0.0.0","--port","8787","--config","services/account/wrangler.toml"],{cwd:new URL("../",import.meta.url),stdio:["ignore","pipe","pipe"],env:process.env});
-let output="";worker.stdout.on("data",x=>output+=x.toString());worker.stderr.on("data",x=>output+=x.toString());
+const worker=spawn("npx",["wrangler","dev","--local","--ip","0.0.0.0","--port","8787","--config","services/account/wrangler.toml"],{cwd:new URL("../",import.meta.url),stdio:["ignore","ignore","ignore"],detached:true,env:process.env});
 try{
  const install=spawn("gradle",["-p","android",":app:installDebug",":app:installDebugAndroidTest"],{stdio:"inherit"});
  const installCode=await new Promise((resolve,reject)=>{install.on("error",reject);install.on("exit",resolve);});
  if(installCode!==0)throw Error("Could not install Android target and instrumentation APKs: "+installCode);
  let ready=false;
- for(let i=0;i<90;i++){if(worker.exitCode!==null)throw Error("Wrangler exited: "+output);try{const r=await fetch("http://127.0.0.1:8787/identity/challenge",{method:"POST",headers:{Origin:"https://localhost"},body:"{}"});if(r.status===200){ready=true;break;}}catch{}await delay(1000);}
- if(!ready)throw Error("Local account Worker failed to start: "+output);
+ for(let i=0;i<90;i++){if(worker.exitCode!==null)throw Error("Wrangler exited before becoming ready (exit "+worker.exitCode+")");try{const r=await fetch("http://127.0.0.1:8787/identity/challenge",{method:"POST",headers:{Origin:"https://localhost"},body:"{}"});if(r.status===200){ready=true;break;}}catch{}await delay(1000);}
+ if(!ready)throw Error("Local account Worker failed to start within 90 seconds");
  const test=spawn("adb",["shell","am","instrument","-w","-e","class","in.samtravels.app.OpaqueAndroidWebViewVaultAcceptanceTest","-e","accountWorkerUrl","http://10.0.2.2:8787","-e","jwksFixtureUrl","http://10.0.2.2:8788/jwks","in.samtravels.app.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:"inherit"});
  const code=await new Promise((resolve,reject)=>{test.on("error",reject);test.on("exit",resolve);});if(code!==0)throw Error("Android real account Worker acceptance failed: "+code);
-}finally{worker.kill("SIGTERM");jwks.close();await rm(devVars,{force:true});}
+ }finally{
+ try{process.kill(-worker.pid,"SIGTERM");}catch{}
+ await Promise.race([
+  new Promise(resolve=>worker.once("exit",resolve)),
+  delay(5000),
+ ]);
+ if(worker.exitCode===null){try{process.kill(-worker.pid,"SIGKILL");}catch{}}
+ await new Promise(resolve=>jwks.close(resolve));
+ await rm(devVars,{force:true});
+}
